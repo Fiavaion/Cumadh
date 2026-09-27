@@ -1,0 +1,41 @@
+# cre_render: the viewport renderer (ARCHITECTURE §6). Qt-free; draws through cre_gpu.
+
+# Shaders: GLSL in shaders/ -> SPIR-V at build time, with glslc from vcpkg's `shaderc`
+# (a host tool, so it is the build machine's glslc even when cross-compiling). The
+# SPIR-V is written as C initialiser lists (-mfmt=c) and compiled into the binary by
+# shader_code.cpp.
+find_program(CRE_GLSLC glslc
+  PATHS "${VCPKG_INSTALLED_DIR}/${VCPKG_HOST_TRIPLET}/tools/shaderc"
+  NO_DEFAULT_PATH
+  REQUIRED)
+
+set(shader_dir "${PROJECT_SOURCE_DIR}/shaders")
+set(shader_output_dir "${CMAKE_CURRENT_BINARY_DIR}/shaders")
+set(shader_outputs "")
+foreach(shader IN ITEMS mesh.vert mesh.frag wireframe.vert wireframe.frag grid.vert grid.frag)
+  set(output "${shader_output_dir}/${shader}.spv.inc")
+  add_custom_command(
+    OUTPUT "${output}"
+    COMMAND "${CMAKE_COMMAND}" -E make_directory "${shader_output_dir}"
+    COMMAND "${CRE_GLSLC}" --target-env=vulkan1.3 -O -Werror -mfmt=c -o "${output}" "${shader_dir}/${shader}"
+    MAIN_DEPENDENCY "${shader_dir}/${shader}"
+    COMMENT "glslc ${shader}"
+    VERBATIM)
+  list(APPEND shader_outputs "${output}")
+endforeach()
+
+add_library(cre_render STATIC
+  gpu_mesh.h
+  gpu_mesh.cpp
+  matcap.h
+  matcap.cpp
+  renderer.h
+  renderer.cpp
+  shader_code.h
+  shader_code.cpp
+  ${shader_outputs})
+
+target_include_directories(cre_render PRIVATE "${shader_output_dir}")
+target_link_libraries(cre_render PUBLIC cre_core cre_gpu)
+target_compile_definitions(cre_render PRIVATE VK_NO_PROTOTYPES)
+cre_set_warnings(cre_render)

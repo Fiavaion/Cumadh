@@ -1,0 +1,39 @@
+#include "render/shader_code.h"
+
+// Each .spv.inc file is written by `glslc -mfmt=c` at build time (render/CMakeLists.txt):
+// a brace-enclosed list of the SPIR-V words, e.g. {0x07230203, 0x00010600, ...}.
+
+namespace cre::render::shaders {
+namespace {
+
+// clang-format off
+constexpr uint32_t kMeshVert[] =
+#include "mesh.vert.spv.inc"
+;
+constexpr uint32_t kMeshFrag[] =
+#include "mesh.frag.spv.inc"
+;
+constexpr uint32_t kWireframeVert[] =
+#include "wireframe.vert.spv.inc"
+;
+constexpr uint32_t kWireframeFrag[] =
+#include "wireframe.frag.spv.inc"
+;
+constexpr uint32_t kGridVert[] =
+#include "grid.vert.spv.inc"
+;
+constexpr uint32_t kGridFrag[] =
+#include "grid.frag.spv.inc"
+;
+// clang-format on
+
+} // namespace
+
+std::span<const uint32_t> meshVert() { return kMeshVert; }
+std::span<const uint32_t> meshFrag() { return kMeshFrag; }
+std::span<const uint32_t> wireframeVert() { return kWireframeVert; }
+std::span<const uint32_t> wireframeFrag() { return kWireframeFrag; }
+std::span<const uint32_t> gridVert() { return kGridVert; }
+std::span<const uint32_t> gridFrag() { return kGridFrag; }
+
+} // namespace cre::render::shaders

@@ -44,4 +44,13 @@ add_test(NAME cre_headless_imports_no_qt_or_vulkan
     "-DEXPECTED=${expected_import}"
     -P "${PROJECT_SOURCE_DIR}/cmake/CheckNoQtOrVulkanImports.cmake")
 
+# cre_render_tests: CPU-side tests of the renderer's module. It links Vulkan headers
+# (through cre_render) but never calls Vulkan, so it runs without a GPU.
+add_executable(cre_render_tests
+  render/matcap_test.cpp)
+target_include_directories(cre_render_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(cre_render_tests PRIVATE cre_render Catch2::Catch2WithMain)
+cre_set_warnings(cre_render_tests)
+catch_discover_tests(cre_render_tests DISCOVERY_MODE PRE_TEST)
+
 add_subdirectory(app)

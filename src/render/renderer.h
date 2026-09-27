@@ -1,0 +1,124 @@
+#pragma once
+
+// The viewport renderer (ARCHITECTURE §6): draws the scene into a frame target.
+//
+// Passes, in order, inside one dynamic-rendering scope:
+//   1. mesh surface, matcap shaded                       (MUDBOX_PARITY §10)
+//   2. wireframe overlay of the polygon edges, optional  (§10, hotkey W in §8)
+//   3. ground plane and grid on y = 0, each optional     (§10)
+// Rendering is multisampled (4x where supported) into the renderer's own colour and
+// depth targets and resolved into the frame target, typically a swapchain image.
+//
+// The renderer does not know about windows or Qt. The caller owns the camera and the
+// display options and passes them to record() every frame.
+
+#include "core/math/bounds.h"
+#include "gpu/pipeline.h"
+#include "gpu/resources.h"
+#include "render/gpu_mesh.h"
+
+#include <cstdint>
+#include <memory>
+#include <string>
+
+namespace cre {
+struct Camera;
+struct Mesh;
+} // namespace cre
+
+namespace cre::gpu {
+class Device;
+}
+
+namespace cre::render {
+
+// An 8-bit display (sRGB-encoded) colour.
+struct Rgb8 {
+    uint8_t r = 0;
+    uint8_t g = 0;
+    uint8_t b = 0;
+
+    friend bool operator==(const Rgb8&, const Rgb8&) = default;
+};
+
+// The viewport background. Whatever the target's format (UNORM or sRGB), presented
+// pixels hold exactly these bytes where nothing is drawn.
+inline constexpr Rgb8 kBackgroundColor{38, 44, 56}; // dark slate
+
+struct DisplayOptions {
+    bool wireframe = false;
+    bool grid = true;
+    bool groundPlane = true;
+};
+
+// The image a frame ends up in. The renderer transitions it from UNDEFINED (its old
+// contents are discarded) to `finalLayout`.
+struct FrameTarget {
+    VkImage image = VK_NULL_HANDLE;
+    VkImageView view = VK_NULL_HANDLE;
+    VkExtent2D extent{};
+    VkImageLayout finalLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
+};
+
+class Renderer {
+  public:
+    // `targetFormat` is the format of every FrameTarget this renderer will draw into.
+    static std::unique_ptr<Renderer> create(gpu::Device& device, VkFormat targetFormat, std::string& error);
+    ~Renderer();
+
+    Renderer(const Renderer&) = delete;
+    Renderer& operator=(const Renderer&) = delete;
+
+    // (Re)creates the multisample colour and depth targets for a new frame size.
+    bool resize(VkExtent2D extent);
+    // Frees them (e.g. while the window is hidden).
+    void releaseTargets();
+
+    // Replaces the displayed mesh. Waits for the GPU to finish with the old one.
+    bool setMesh(const Mesh& mesh, std::string& error);
+    void clearMesh();
+    bool hasMesh() const { return m_mesh != nullptr; }
+    const GpuMesh* mesh() const { return m_mesh.get(); }
+
+    // Bounds of what is displayed; a unit box at the origin when there is no mesh.
+    Aabb sceneBounds() const;
+
+    // Records one frame into `commands` (which must be recording). resize() must have
+    // been called with target.extent.
+    void record(VkCommandBuffer commands, const FrameTarget& target, const Camera& camera,
+                const DisplayOptions& options) const;
+
+    VkSampleCountFlagBits sampleCount() const { return m_samples; }
+
+  private:
+    explicit Renderer(gpu::Device& device) : m_device(device) {}
+    bool createMatcap(std::string& error);
+    bool createPipelines(std::string& error);
+    void recordMesh(VkCommandBuffer commands, const Camera& camera, float aspect, bool wireframe) const;
+    void recordGrid(VkCommandBuffer commands, const Camera& camera, float aspect,
+                    const DisplayOptions& options) const;
+
+    gpu::Device& m_device;
+    VkFormat m_targetFormat = VK_FORMAT_UNDEFINED;
+    bool m_targetIsSrgb = false;
+    VkFormat m_depthFormat = VK_FORMAT_UNDEFINED;
+    VkSampleCountFlagBits m_samples = VK_SAMPLE_COUNT_1_BIT;
+
+    gpu::Image m_colorTarget; // multisampled; absent when m_samples == 1
+    gpu::Image m_depthTarget;
+    VkExtent2D m_extent{};
+
+    gpu::Image m_matcap;
+    VkSampler m_sampler = VK_NULL_HANDLE;
+    VkDescriptorSetLayout m_setLayout = VK_NULL_HANDLE;
+    VkDescriptorPool m_descriptorPool = VK_NULL_HANDLE;
+    VkDescriptorSet m_matcapSet = VK_NULL_HANDLE;
+
+    gpu::Pipeline m_meshPipeline;
+    gpu::Pipeline m_wireframePipeline;
+    gpu::Pipeline m_gridPipeline;
+
+    std::unique_ptr<GpuMesh> m_mesh;
+};
+
+} // namespace cre::render
