@@ -8,8 +8,13 @@
   "dependencies": [
     "catch2",
     "fast-float",
+    {
+      "name": "shaderc",
+      "host": true
+    },
     "spdlog",
-    "vulkan-headers"
+    "vulkan-headers",
+    "vulkan-memory-allocator"
   ],
   "features": {
     "qt": {

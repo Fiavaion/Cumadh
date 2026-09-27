@@ -20,6 +20,7 @@ find_package(FastFloat CONFIG REQUIRED)
 # Vulkan headers always come from vcpkg, whether Qt is built by vcpkg (local default,
 # manifest feature "qt") or is a prebuilt official Qt found via CMAKE_PREFIX_PATH (CI).
 find_package(VulkanHeaders CONFIG REQUIRED)
+find_package(VulkanMemoryAllocator CONFIG REQUIRED)
 find_package(Qt6 6.7 REQUIRED COMPONENTS Gui Widgets)
 
 add_subdirectory(src)
