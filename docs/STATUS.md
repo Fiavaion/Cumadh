@@ -32,11 +32,15 @@ Also verified:
 
 ## Decisions made in M0
 
-- **Qt: vcpkg locally, prebuilt in CI.** The `qt` manifest feature (on in the presets)
-  builds qtbase 6.11.2 locally, about 90 minutes the first time. CI configures with
-  `-DVCPKG_MANIFEST_FEATURES=` and uses official prebuilt Qt from install-qt-action:
-  6.11.2 on Linux and macOS, 6.10.3 on Windows. aqtinstall 3.3.0 cannot yet read Qt's
-  new per-arch Windows repository layout for 6.11. `find_package(Qt6 6.7 …)` is the floor.
+- **Qt: vcpkg locally and on macOS CI, prebuilt on Windows/Linux CI.** The `qt`
+  manifest feature (on in the presets) builds qtbase 6.11.2 locally, about 90 minutes
+  the first time. Windows and Linux CI configure with `-DVCPKG_MANIFEST_FEATURES=` and
+  use official prebuilt Qt from install-qt-action: 6.11.2 on Linux, 6.10.3 on Windows
+  (aqtinstall 3.3.0 cannot yet read Qt's per-arch Windows repository layout for 6.11).
+  macOS CI builds qtbase[vulkan] 6.11.2 through vcpkg with a release-only overlay
+  triplet (`cmake/triplets/arm64-osx-dynamic-release.cmake`), because the official
+  prebuilt macOS Qt has no Vulkan (LESSON-BUILD-002). The cold build is slow and the
+  vcpkg binary cache keeps it. `find_package(Qt6 6.7 …)` is the floor.
 - **Vulkan headers always come from vcpkg** (`vulkan-headers`, a direct dependency;
   the app links `Vulkan::Headers`), with or without the `qt` feature. Qt loads the loader
   at run time: the GPU driver's `vulkan-1.dll` on Windows; on Linux the system

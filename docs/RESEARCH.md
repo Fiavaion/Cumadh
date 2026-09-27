@@ -129,7 +129,7 @@ the first commit. Rationale in PRD §Decisions D1–D3.
 
 | Library | Licence | Use |
 |---|---|---|
-| Qt 6 | LGPL-3 (dynamic) | UI. Built by vcpkg locally; CI uses the official prebuilt LGPL Qt binaries (install-qt-action), also dynamically linked |
+| Qt 6 | LGPL-3 (dynamic) | UI. Built by vcpkg locally and in macOS CI (the official prebuilt macOS Qt has no Vulkan); Windows and Linux CI use the official prebuilt LGPL Qt binaries (install-qt-action). Always dynamically linked |
 | Vulkan SDK / MoltenVK | Apache-2 | GPU |
 | Vulkan-Headers (vcpkg `vulkan-headers`) | Apache-2 or MIT | GPU headers; build infrastructure (M0) |
 | Vulkan-Loader (vcpkg `vulkan-loader`) | Apache-2 | Vulkan loader; build infrastructure (M0) |

@@ -39,7 +39,9 @@ ctest --preset windows-msvc-debug
 The first configure builds every dependency, including Qt, from source through vcpkg.
 That takes around 90 minutes on a fast machine; later configures reuse vcpkg's binary
 cache and take seconds. To use an already-installed Qt 6.7+ instead, configure with
-`-DVCPKG_MANIFEST_FEATURES= -DCMAKE_PREFIX_PATH=<path to Qt>` (this is what CI does).
+`-DVCPKG_MANIFEST_FEATURES= -DCMAKE_PREFIX_PATH=<path to Qt>` (CI does this on Windows and Linux).
+The Qt must be built with Vulkan support; the official prebuilt macOS Qt is not, so on
+macOS use the vcpkg-built Qt.
 
 `cre --smoke` opens the viewport, checks that it clears to the expected colour, and
 exits 0 on success.

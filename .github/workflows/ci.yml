@@ -16,37 +16,48 @@ jobs:
   build-test:
     name: ${{ matrix.preset }}
     runs-on: ${{ matrix.os }}
-    # vcpkg builds only catch2, spdlog/fmt, fast-float and vulkan-headers here, a few
-    # minutes cold; the binary cache makes later runs faster still.
-    timeout-minutes: 60
+    # Windows/Linux: vcpkg builds only catch2, spdlog/fmt, fast-float and vulkan-headers,
+    # a few minutes cold. macOS: vcpkg also builds Qt, hours cold, minutes once cached.
+    timeout-minutes: ${{ matrix.timeout }}
     strategy:
       fail-fast: false
       matrix:
         include:
           # GitHub-hosted Windows and macOS runners have no GPU and no Vulkan driver, so
           # the `gpu`-labelled viewport smoke test is excluded there (-LE gpu).
-          # Official prebuilt Qt (CI never builds Qt: on 2-vCPU runners that takes hours).
-          # Linux and macOS use 6.11.2, the qtbase version vcpkg builds locally at the
-          # vcpkg.json baseline. Windows uses 6.10.3 because aqtinstall 3.3.0 (used by
-          # install-qt-action) cannot yet read the per-arch repository layout Qt adopted
-          # for Windows 6.11 packages; move it to 6.11.x once aqtinstall supports that.
+          #
+          # Qt source (qt_source):
+          # - prebuilt: official Qt from install-qt-action (building Qt on 2-vCPU runners
+          #   takes hours). Linux uses 6.11.2, the qtbase version vcpkg builds locally at
+          #   the vcpkg.json baseline. Windows uses 6.10.3 because aqtinstall 3.3.0 (used by
+          #   install-qt-action) cannot yet read the per-arch repository layout Qt adopted
+          #   for Windows 6.11 packages; move it to 6.11.x once aqtinstall supports that.
+          # - vcpkg: macOS only. The official prebuilt macOS Qt is built without Vulkan
+          #   (QT_FEATURE_vulkan -1, no QVulkanWindow), so qtbase[vulkan] 6.11.2 is built
+          #   by vcpkg, release-only (cmake/triplets/arm64-osx-dynamic-release.cmake),
+          #   and kept in the vcpkg binary cache.
           - os: windows-2022
             preset: windows-msvc-debug
+            qt_source: prebuilt
             qt_version: "6.10.3"
             qt_arch: win64_msvc2022_64
             ctest_args: -LE gpu
+            timeout: 60
           - os: macos-15
             preset: macos-clang-debug
-            qt_version: "6.11.2"
-            qt_arch: clang_64
+            qt_source: vcpkg
+            vcpkg_triplet: arm64-osx-dynamic-release
             ctest_args: -LE gpu
+            timeout: 300
           # Linux runs everything, including `cre --smoke`, on Mesa lavapipe (a CPU
           # Vulkan driver) under a virtual X server.
           - os: ubuntu-24.04
             preset: linux-gcc-debug
+            qt_source: prebuilt
             qt_version: "6.11.2"
             qt_arch: linux_gcc_64
             ctest_args: ""
+            timeout: 60
 
     steps:
       - uses: actions/checkout@v4
@@ -68,13 +79,13 @@ jobs:
             libxcb-sync1 libxcb-xfixes0 libxcb-xinerama0 libxcb-xkb1 \
             libvulkan1 mesa-vulkan-drivers xvfb xauth
 
-      # Only Ninja is needed: with the `qt` manifest feature off, no vcpkg port in this
-      # job uses autotools, so autoconf/automake/libtool are not installed.
+      # Ninja, plus the autotools vcpkg needs to build Qt's dependencies (libb2).
       - name: Install system packages (macOS)
         if: runner.os == 'macOS'
-        run: brew install ninja
+        run: brew install ninja autoconf autoconf-archive automake libtool
 
       - name: Install prebuilt Qt ${{ matrix.qt_version }}
+        if: matrix.qt_source == 'prebuilt'
         uses: jurplel/install-qt-action@v4
         with:
           version: ${{ matrix.qt_version }}
@@ -115,13 +126,36 @@ jobs:
         shell: bash
         run: echo "count=$(find "$RUNNER_TEMP/vcpkg-cache" -type f | wc -l)" >> "$GITHUB_OUTPUT"
 
-      # VCPKG_MANIFEST_FEATURES= turns off the `qt` feature the presets enable, so vcpkg
-      # does not build Qt; CMAKE_PREFIX_PATH points find_package(Qt6) at the prebuilt one.
-      - name: Configure (installs vcpkg dependencies)
+      # macOS builds Qt here, in its own step with a step timeout below the job timeout.
+      # If the step fails or runs out of time, the always() cache steps below still run,
+      # and every package vcpkg finished (Qt included) has already been written to the
+      # binary cache, so the next run resumes instead of starting over.
+      - name: Install vcpkg dependencies, including Qt (macOS)
+        if: matrix.qt_source == 'vcpkg'
+        timeout-minutes: 270
         shell: bash
         run: |
-          qt_root=$(echo "$QT_ROOT_DIR" | tr '\\' '/') # forward slashes for CMake on Windows
-          cmake --preset ${{ matrix.preset }} "-DVCPKG_MANIFEST_FEATURES=" "-DCMAKE_PREFIX_PATH=$qt_root"
+          "$VCPKG_ROOT/vcpkg" install --x-feature=qt \
+            --overlay-triplets="$PWD/cmake/triplets" \
+            --triplet=${{ matrix.vcpkg_triplet }} --host-triplet=${{ matrix.vcpkg_triplet }} \
+            --x-install-root="$PWD/vcpkg_installed"
+
+      # prebuilt: VCPKG_MANIFEST_FEATURES= turns off the `qt` feature the presets enable,
+      # and CMAKE_PREFIX_PATH points find_package(Qt6) at the prebuilt Qt.
+      # vcpkg: keep the `qt` feature and use the release-only overlay triplet; the
+      # packages installed by the previous step are reused.
+      - name: Configure
+        shell: bash
+        run: |
+          if [ "${{ matrix.qt_source }}" = "vcpkg" ]; then
+            cmake --preset ${{ matrix.preset }} \
+              "-DVCPKG_OVERLAY_TRIPLETS=$PWD/cmake/triplets" \
+              "-DVCPKG_TARGET_TRIPLET=${{ matrix.vcpkg_triplet }}" \
+              "-DVCPKG_HOST_TRIPLET=${{ matrix.vcpkg_triplet }}"
+          else
+            qt_root=$(echo "$QT_ROOT_DIR" | tr '\\' '/') # forward slashes for CMake on Windows
+            cmake --preset ${{ matrix.preset }} "-DVCPKG_MANIFEST_FEATURES=" "-DCMAKE_PREFIX_PATH=$qt_root"
+          fi
 
       - name: Check for new cached packages
         if: always()

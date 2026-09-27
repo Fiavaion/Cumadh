@@ -13,3 +13,6 @@ retrospectively.
   `istream`-based parsing path rejects subnormals via `ERANGE`. Use `fast_float` for
   bit-exact float parsing everywhere (OBJ import/export and elsewhere), not
   `std::from_chars` or `istream`.
+- **LESSON-BUILD-002:** the official prebuilt macOS Qt lacks Vulkan (`QT_FEATURE_vulkan -1`,
+  no `QVulkanWindow`); build qtbase[vulkan] via vcpkg on macOS CI (release-only triplet,
+  kept in the vcpkg binary cache).
