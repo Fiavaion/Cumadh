@@ -1,24 +1,26 @@
 // Cré application entry point.
 
 #include "app/main_window.h"
+#include "app/qt_paths.h"
 #include "app/smoke_test.h"
 #include "app/viewport/vulkan_viewport.h"
+#include "app/vulkan_validation.h"
 #include "core/log/log.h"
 #include "platform/crash_handler.h"
 
 #include <QApplication>
 #include <QByteArray>
 #include <QCommandLineParser>
+#include <QLocale>
 #include <QMessageBox>
 #include <QStandardPaths>
+#include <QTranslator>
 #include <QVersionNumber>
 #include <QVulkanInstance>
 
 #include <spdlog/spdlog.h>
 
-#include <filesystem>
 #include <memory>
-#include <string>
 
 namespace {
 
@@ -37,22 +39,15 @@ void qtMessageToLog(QtMsgType type, const QMessageLogContext&, const QString& me
     }
 }
 
-// QString -> filesystem path without going through the process's narrow code page.
-std::filesystem::path toPath(const QString& text) {
-    const QByteArray utf8 = text.toUtf8();
-    return std::filesystem::path(std::u8string(reinterpret_cast<const char8_t*>(utf8.constData()),
-                                               static_cast<std::size_t>(utf8.size())));
-}
-
 bool createVulkanInstance(QVulkanInstance& instance) {
-    // PRD D3: Vulkan 1.3. The device's own version is checked once it is chosen
-    // (logged as a warning normally; --smoke fails on it).
+    // PRD D3: Vulkan 1.3. The device's own version is checked once it is chosen.
     instance.setApiVersion(QVersionNumber(1, 3));
 #ifndef NDEBUG
     // Debug builds use the Khronos validation layer when it is installed (Vulkan SDK).
     const QByteArray validation = "VK_LAYER_KHRONOS_validation";
     if (instance.supportedLayers().contains(validation)) {
         instance.setLayers({validation});
+        cre::app::installValidationErrorCounter(instance);
         spdlog::info("Vulkan validation layer enabled");
     }
 #endif
@@ -64,6 +59,17 @@ bool createVulkanInstance(QVulkanInstance& instance) {
     return true;
 }
 
+// Loads the interface translation for `locale` (English and Irish ship with Cré,
+// PRD §5), from the .qm files compiled into the binary under :/i18n.
+void installTranslation(QTranslator& translator, const QLocale& locale) {
+    if (translator.load(locale, QStringLiteral("cre"), QStringLiteral("_"), QStringLiteral(":/i18n"))) {
+        QApplication::installTranslator(&translator);
+        spdlog::info("Interface language: {}", translator.language().toStdString());
+    } else {
+        spdlog::info("No interface translation for {}; using English", locale.name().toStdString());
+    }
+}
+
 } // namespace
 
 int main(int argc, char* argv[]) {
@@ -73,22 +79,47 @@ int main(int argc, char* argv[]) {
     QApplication::setApplicationVersion(QStringLiteral(CRE_VERSION));
 
     QCommandLineParser parser;
-    parser.setApplicationDescription(QStringLiteral("Cré: free, open-source digital sculpting."));
+    parser.setApplicationDescription(
+        QApplication::translate("main", "Cré: free, open-source digital sculpting."));
     parser.addHelpOption();
     parser.addVersionOption();
+    parser.addPositionalArgument(QStringLiteral("mesh"),
+                                 QApplication::translate("main", "A mesh file to open."),
+                                 QStringLiteral("[mesh]"));
     const QCommandLineOption smokeOption(
         QStringLiteral("smoke"),
-        QStringLiteral("Show the viewport, check that it presents frames cleared to the expected colour, "
-                       "then exit. Exit code 0 means pass."));
+        QApplication::translate("main",
+                                "Show the empty viewport, check that it presents frames of the background "
+                                "colour, then exit. Exit code 0 means pass."));
+    const QCommandLineOption smokeRenderOption(
+        QStringLiteral("smoke-render"),
+        QApplication::translate("main",
+                                "Import <mesh>, check that the viewport draws it (matcap, wireframe, "
+                                "grid and ground), report the frame rate, then exit. Exit code 0 means "
+                                "pass."),
+        QStringLiteral("mesh"));
+    const QCommandLineOption languageOption(
+        QStringLiteral("language"),
+        QApplication::translate("main",
+                                "Interface language, e.g. 'ga' (Irish) or 'en'. Default: the system's."),
+        QStringLiteral("code"));
     parser.addOption(smokeOption);
+    parser.addOption(smokeRenderOption);
+    parser.addOption(languageOption);
     parser.process(app);
-    const bool smoke = parser.isSet(smokeOption);
+    const bool smokeClear = parser.isSet(smokeOption);
+    const bool smokeRender = parser.isSet(smokeRenderOption);
+    const bool smoke = smokeClear || smokeRender;
 
     const QString dataDir = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
-    cre::logging::init(toPath(dataDir) / "logs" / "cre.log");
+    cre::logging::init(cre::app::toPath(dataDir) / "logs" / "cre.log");
     cre::platform::installCrashHandler();
     qInstallMessageHandler(&qtMessageToLog);
     spdlog::info("Cré {} starting{}", CRE_VERSION, smoke ? " in smoke-test mode" : "");
+
+    QTranslator translator;
+    installTranslation(translator, parser.isSet(languageOption) ? QLocale(parser.value(languageOption))
+                                                                : QLocale::system());
 
     QVulkanInstance vulkan; // must outlive every window that renders with it
     if (!createVulkanInstance(vulkan)) {
@@ -97,18 +128,34 @@ int main(int argc, char* argv[]) {
                                         QStringLiteral("FAIL, no Vulkan instance could be created"));
             return static_cast<int>(cre::app::SmokeResult::NoVulkan);
         }
-        QMessageBox::critical(nullptr, QStringLiteral("Cré"),
-                              QObject::tr("Cré could not start Vulkan. Please install or update the graphics "
-                                          "driver; Cré needs a Vulkan-capable GPU."));
+        QMessageBox::critical(
+            nullptr, QStringLiteral("Cré"),
+            QApplication::translate("main", "Cré could not start Vulkan. Please install or update "
+                                            "the graphics driver; Cré needs a Vulkan-capable GPU."));
         return 1;
     }
 
     cre::app::MainWindow window(&vulkan);
     window.show();
 
+    const QString meshPath =
+        smokeRender ? parser.value(smokeRenderOption) : parser.positionalArguments().value(0);
+    if (!meshPath.isEmpty()) {
+        QString error;
+        if (!window.importMeshFile(meshPath, &error)) {
+            if (smoke) {
+                cre::app::reportSmokeResult(cre::app::SmokeResult::ImportFailed,
+                                            QStringLiteral("FAIL, ") + error);
+                return static_cast<int>(cre::app::SmokeResult::ImportFailed);
+            }
+            QMessageBox::warning(&window, QStringLiteral("Cré"), error);
+        }
+    }
+
     std::unique_ptr<cre::app::SmokeTest> smokeTest;
     if (smoke) {
-        smokeTest = std::make_unique<cre::app::SmokeTest>(window.viewport());
+        smokeTest = std::make_unique<cre::app::SmokeTest>(
+            window.viewport(), smokeRender ? cre::app::SmokeMode::Render : cre::app::SmokeMode::Clear);
         smokeTest->start();
     }
 

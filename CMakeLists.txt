@@ -21,7 +21,9 @@ find_package(FastFloat CONFIG REQUIRED)
 # manifest feature "qt") or is a prebuilt official Qt found via CMAKE_PREFIX_PATH (CI).
 find_package(VulkanHeaders CONFIG REQUIRED)
 find_package(VulkanMemoryAllocator CONFIG REQUIRED)
-find_package(Qt6 6.7 REQUIRED COMPONENTS Gui Widgets)
+# 6.7: QVulkanWindow::setEnabledFeaturesModifier(EnabledFeatures2Modifier) and
+# qt_add_translations(TARGETS ...). LinguistTools provides lupdate/lrelease.
+find_package(Qt6 6.7 REQUIRED COMPONENTS Gui Widgets LinguistTools)
 
 add_subdirectory(src)
 add_subdirectory(tests)

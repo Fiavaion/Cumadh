@@ -1,12 +1,18 @@
-# cre: the Qt application. The only layer (with render/ and gpu/ from M1) allowed to use
-# Qt and Vulkan. Vulkan is reached through Qt's QVulkanInstance/QVulkanWindow, which load
-# the Vulkan loader at run time, so only the Vulkan headers are linked (from vcpkg).
+# cre: the Qt application, the only layer that uses Qt. Vulkan is reached through Qt's
+# QVulkanInstance/QVulkanWindow, which load the Vulkan loader at run time; the renderer
+# (cre_render, cre_gpu) fetches its function pointers from there, so nothing links the
+# loader.
 add_executable(cre
   main.cpp
   main_window.h
   main_window.cpp
+  qt_paths.h
   smoke_test.h
   smoke_test.cpp
+  vulkan_validation.h
+  vulkan_validation.cpp
+  viewport/viewport_renderer.h
+  viewport/viewport_renderer.cpp
   viewport/vulkan_viewport.h
   viewport/vulkan_viewport.cpp)
 
@@ -15,8 +21,18 @@ set_target_properties(cre PROPERTIES
   WIN32_EXECUTABLE ON) # no console window on Windows; smoke output still reaches pipes
 
 target_compile_definitions(cre PRIVATE CRE_VERSION="${PROJECT_VERSION}")
-target_link_libraries(cre PRIVATE cre_core cre_platform Qt6::Gui Qt6::Widgets Vulkan::Headers)
+target_link_libraries(cre PRIVATE cre_core cre_io cre_render cre_platform Qt6::Gui Qt6::Widgets Vulkan::Headers)
 cre_set_warnings(cre)
+
+# Interface translations (PRD §5: strings externalised from M1; English + Irish).
+# Build target `update_translations` runs lupdate to refresh the .ts files from tr()
+# calls; the build runs lrelease and embeds the .qm files under :/i18n.
+qt_add_translations(TARGETS cre
+  TS_FILES
+    "${PROJECT_SOURCE_DIR}/translations/cre_en.ts"
+    "${PROJECT_SOURCE_DIR}/translations/cre_ga.ts"
+  RESOURCE_PREFIX /i18n
+  LUPDATE_OPTIONS -locations none) # no line numbers: code edits do not churn the .ts files
 
 # Windows build tree: copy the DLLs cre.exe needs next to it (vcpkg's applocal step
 # does this only for vcpkg-built libraries, not for a prebuilt Qt), then the platform
