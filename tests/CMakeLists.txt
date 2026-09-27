@@ -6,6 +6,7 @@ add_executable(cre_headless
   core/mesh/adjacency_test.cpp
   core/mesh/display_topology_test.cpp
   core/scene/camera_test.cpp
+  io/import_test.cpp
   io/obj_test.cpp)
 
 target_include_directories(cre_headless PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}") # test_printers.h

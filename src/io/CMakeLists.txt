@@ -1,5 +1,7 @@
 # cre_io: file formats. Qt- and Vulkan-free so headless tools and tests can use it.
 add_library(cre_io STATIC
+  import.h
+  import.cpp
   obj.h
   obj.cpp)
 
