@@ -149,6 +149,9 @@ the first commit. Rationale in PRD §Decisions D1–D3.
 | nlohmann/json | MIT | Project files |
 | libzip / miniz | BSD / MIT | .cre container |
 | fast_float (vcpkg `fast-float`) | MIT (tri-licensed Apache-2 / BSL-1.0 / MIT) | Locale-independent, correctly rounded float parsing in OBJ reading (M0) |
+| Vulkan Memory Allocator (vcpkg `vulkan-memory-allocator`) | MIT | GPU buffer and image memory in the RHI, `src/gpu` (M1). Header-only, compiled into `cre_gpu` |
+| shaderc / glslc (vcpkg `shaderc`, host tool) | Apache-2 | GLSL → SPIR-V compiler run at build time (M1). Never linked into Cré; the SPIR-V it emits is Cré's own |
+| Qt Linguist tools (vcpkg `qttools[linguist]`; prebuilt Qt in Windows/Linux CI) | LGPL-3 / GPL-3 (tools) | `lupdate` / `lrelease` for the `.ts` → `.qm` translations (M1). Build-time tools only; no Qt Tools library is linked |
 
 Transitive dependencies pulled in by the libraries above (vcpkg builds them; none is
 used directly by Cré code):
@@ -169,9 +172,14 @@ used directly by Cré code):
 | bzip2 | bzip2 (BSD-style) | FreeType (Linux) |
 | libpng | libpng-2.0 (zlib-style) | FreeType (Linux) |
 | libuuid (vcpkg port) | BSD-3 | Fontconfig (Linux) |
+| libpng | libpng-2.0 (zlib-style) | Qt's `png` feature, required by `qttools[linguist]` (all platforms where vcpkg builds Qt) |
+| glslang | BSD-3 / BSD-2 / MIT (no Bison-generated code) | shaderc (build-time compiler only) |
+| SPIRV-Tools | Apache-2 | shaderc (build-time compiler only) |
+| SPIRV-Headers | MIT | glslang, SPIRV-Tools (headers) |
 
 Build-time host tools that vcpkg runs but that are never linked into Cré: gperf (GPL-3,
-generates Fontconfig source on Linux), Meson, Ninja, CMake, Strawberry Perl (Windows).
+generates Fontconfig source on Linux), Meson, Ninja, CMake, Strawberry Perl (Windows),
+glslc (shaderc) and the Qt Linguist tools (see the table above).
 The official prebuilt Qt used in CI bundles its own ICU (Unicode licence) on Linux.
 
 ## 6. Open questions (promote to ADRs in `ARCHITECTURE.md` §9 as they resolve)

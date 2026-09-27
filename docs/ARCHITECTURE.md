@@ -153,5 +153,19 @@ Readers must accept older schema versions (PRD D11).
 | ADR-002 | 2026-09-26 | CPU brush evaluation; GPU compute deferred |
 | ADR-003 | 2026-09-26 | Vulkan + MoltenVK over bgfx/wgpu |
 | ADR-004 | 2026-09-26 | Layer offsets in tangent frame of smoothed level position |
+| ADR-005 | 2026-09-27 | RHI on a Qt-created device: VMA for memory, function pointers loaded at run time, no Vulkan loader linked |
 
 Add a row and a short section below it whenever a binding decision changes.
+
+### ADR-005: the RHI wraps the device Qt creates
+
+`QVulkanWindow` creates the instance, device, queue and swapchain, and presents. The
+RHI (`src/gpu`, Qt-free) wraps those handles in `gpu::Device`, loads every Vulkan entry
+point it uses from the `vkGetInstanceProcAddr` Qt hands it (`gpu/vulkan_functions.h`;
+built with `VK_NO_PROTOTYPES`, so a direct call does not compile), and allocates through
+the Vulkan Memory Allocator (MIT). Rendering uses Vulkan 1.3 dynamic rendering and
+synchronization2 into the renderer's own 4x MSAA colour and depth targets, resolved into
+Qt's swapchain image. The camera (`core/scene/camera.h`) is Qt- and Vulkan-free and uses
+reversed depth (near = 1). Consequence: Qt owns frame pacing and presentation; if that
+ever limits us (present modes, frames in flight, a render thread), replacing
+`QVulkanWindow` touches `src/app/viewport` only.
