@@ -1,5 +1,7 @@
 #include "io/obj.h"
 
+#include "io/file_util.h"
+
 #include <fast_float/fast_float.h>
 
 #include <charconv>
@@ -8,10 +10,13 @@
 #include <stdexcept>
 #include <string>
 #include <system_error>
+#include <utility>
 #include <vector>
 
 namespace cre::io {
 namespace {
+
+using detail::displayPath;
 
 // ---- Tokenising --------------------------------------------------------------
 
@@ -195,13 +200,6 @@ void appendIndex(std::string& out, std::size_t zeroBasedIndex) {
     out.append(buffer, result.ptr);
 }
 
-// Paths in error messages are shown as UTF-8. path::string() would use the Windows
-// code page and can throw for characters outside it.
-std::string displayPath(const std::filesystem::path& path) {
-    const std::u8string utf8 = path.generic_u8string();
-    return std::string(utf8.begin(), utf8.end());
-}
-
 } // namespace
 
 ObjReadResult readObj(std::string_view text) {
@@ -245,18 +243,9 @@ ObjReadResult readObj(std::string_view text) {
 }
 
 ObjReadResult loadObjFile(const std::filesystem::path& path) {
-    std::ifstream file(path, std::ios::binary);
-    if (!file) {
-        return ObjReadResult{Mesh{}, "cannot open " + displayPath(path)};
-    }
-    std::error_code ec;
-    const auto size = std::filesystem::file_size(path, ec);
-    if (ec) {
-        return ObjReadResult{Mesh{}, "cannot read size of " + displayPath(path) + ": " + ec.message()};
-    }
-    std::string text(static_cast<std::size_t>(size), '\0');
-    if (!file.read(text.data(), static_cast<std::streamsize>(size))) {
-        return ObjReadResult{Mesh{}, "cannot read " + displayPath(path)};
+    std::string text;
+    if (std::string error = detail::readWholeFile(path, text); !error.empty()) {
+        return ObjReadResult{Mesh{}, std::move(error)};
     }
     return readObj(text);
 }
