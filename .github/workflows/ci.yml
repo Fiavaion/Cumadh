@@ -79,10 +79,14 @@ jobs:
             libxcb-sync1 libxcb-xfixes0 libxcb-xinerama0 libxcb-xkb1 \
             libvulkan1 mesa-vulkan-drivers xvfb xauth
 
-      # Ninja, plus the autotools vcpkg needs to build Qt's dependencies (libb2).
+      # Ninja; the autotools vcpkg needs to build Qt's dependencies (libb2); MoltenVK for
+      # the <MoltenVK/mvk_vulkan.h> header Qt's Cocoa plugin needs when Vulkan is on (see
+      # cmake/triplets/arm64-osx-dynamic-release.cmake).
       - name: Install system packages (macOS)
         if: runner.os == 'macOS'
-        run: brew install ninja autoconf autoconf-archive automake libtool
+        run: |
+          brew install ninja autoconf autoconf-archive automake libtool molten-vk
+          test -f /opt/homebrew/opt/molten-vk/include/MoltenVK/mvk_vulkan.h
 
       - name: Install prebuilt Qt ${{ matrix.qt_version }}
         if: matrix.qt_source == 'prebuilt'

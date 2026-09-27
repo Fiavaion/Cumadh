@@ -10,3 +10,11 @@ set(VCPKG_CMAKE_SYSTEM_NAME Darwin)
 set(VCPKG_OSX_ARCHITECTURES arm64)
 
 set(VCPKG_BUILD_TYPE release)
+
+# With Vulkan on, Qt's Cocoa platform plugin (Objective-C++) includes
+# <MoltenVK/mvk_vulkan.h>. vcpkg has no MoltenVK port, so qtbase takes the header from
+# Homebrew (`brew install molten-vk`). Only the header: Qt still loads the Vulkan loader
+# at run time and links no MoltenVK library.
+if(PORT STREQUAL "qtbase")
+  set(VCPKG_CMAKE_CONFIGURE_OPTIONS "-DCMAKE_OBJCXX_FLAGS=-I/opt/homebrew/opt/molten-vk/include")
+endif()
