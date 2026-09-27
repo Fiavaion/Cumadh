@@ -1,0 +1,183 @@
+# RESEARCH.md — Cré
+
+Survey of the problem space, prior art, and the library/stack options that led to the
+binding decisions in `PRD.md`. Update this when a decision is revisited.
+
+## 1. Problem statement
+
+Autodesk has discontinued Mudbox. It was the last mainstream sculpting tool with a
+Maya-style navigation model, a multiresolution (Catmull-Clark) workflow, and a clean,
+teachable UI. ZBrush (Maxon, subscription) now holds an effective monopoly on
+professional sculpting; Blender's sculpt mode is capable but its workflow, navigation
+and UI conventions are a poor match for students moving between Maya, Mudbox and ZBrush.
+
+Goal: a free, open-source, cross-platform application that (1) reproduces Mudbox's
+final feature set and feel, (2) adds ZBrush's two most-missed pieces — quad remeshing
+and automatic UVs — and (3) becomes a platform for novel workflows.
+
+## 2. Prior art and what to learn from each
+
+| Tool | Take | Leave |
+|---|---|---|
+| Mudbox (final) | Multires levels, sculpt + paint layer system, Maya navigation, stamps/stencils, vector displacement extraction, Ptex, camera bookmarks, docked UI, curve-based falloff | Slow viewport on dense meshes, no remesher, no auto-UV, weak masking/polygroups |
+| ZBrush | ZRemesher (guide curves, symmetry, polygroup awareness), UV Master (protect/attract painting), DynaMesh, polygroups, masking workflow | Non-standard navigation and UI, 2.5D pixol model, subtool-not-scene model |
+| Blender sculpt | Open reference for brush maths, multires + vector displacement bake, Voxel and QuadriFlow remesh, Smart UV, dyntopo | Its UI/navigation and everything-app scope |
+| 3D-Coat | Voxel sculpting, Autopo, PBR paint | Closed source |
+| Nomad Sculpt | Excellent tablet UX, small-codebase philosophy | Mobile-first |
+
+Blender's sculpt code is GPL: it may be **read to understand** algorithms; **no code may
+be copied**. Mudbox/ZBrush behaviour is documented from the user manuals and from use,
+never from binaries.
+
+## 3. Core technical problems
+
+### 3.1 Mesh representation
+Sculpting needs fast vertex-neighbour queries, per-level multires storage, per-layer
+displacement storage, spatial acceleration for brush hit-testing, and incremental GPU
+upload of dirty regions.
+
+- **Base mesh:** indexed faces + adjacency tables (vertex→faces, vertex→vertices,
+  edge table). Half-edge is only needed if topology editing beyond remesh is added.
+- **Multires:** OpenSubdiv `Far::TopologyRefiner` for uniform Catmull-Clark
+  refinement. Each level stores an array of vertex positions. Each **layer** stores
+  per-vertex offsets in the local tangent frame of the *smoothed* position at that
+  level, so layers survive edits to lower levels — this is the Mudbox layer model.
+- **Acceleration:** BVH over base-level faces, refined at hit time to the active level.
+  Blender's PBVH (bounding-volume hierarchy over vertex nodes) is the public reference
+  concept; we build our own.
+- **Dirty tracking:** per-BVH-node dirty flags → partial vertex/normal buffer updates.
+
+### 3.2 Brush engine
+A Mudbox brush is: falloff curve (editable spline), size, strength, stamp (alpha image),
+stencil (screen-projected image), spacing / steady stroke, symmetry (axis, tangent,
+topological), and a per-tool operator (Sculpt, Smooth, Grab, Pinch, Flatten, Foamy,
+Spray, Repeat, Imprint, Wax, Scrape, Fill, Knife, Smear, Bulge, Amplify, Contrast,
+Freeze, Mask, Erase).
+
+Stroke pipeline: tablet events → steady-stroke smoothing → spacing resampling →
+per-dab hit test → per-vertex weight = falloff(d / r) × stamp sample × pressure map
+→ operator applies displacement → dirty flags → GPU upload.
+
+Falloff curves are a small set of control points (≤ 8) evaluated as a Catmull-Rom
+spline over [0,1], baked into a 256-entry LUT per stroke. See `MUDBOX_PARITY.md` §4.
+
+### 3.3 Map extraction
+- **Normal maps:** ray from low-level (or separate target) surface to high-level
+  surface; tangent- or object-space; configurable search distance, supersampling,
+  edge padding. Tangent basis = MikkTSpace (zlib, public reference implementation).
+- **Displacement (scalar):** signed distance along the normal, 32-bit float
+  EXR/TIFF; absolute or normalised.
+- **Vector displacement:** full 3D offset in tangent, object, world, or *absolute
+  tangent* space. Absolute tangent is what Maya/Arnold/Mari/RenderMan expect and is
+  the one free tools most often get wrong. Golden-image test suite is mandatory.
+- **AO / cavity:** hemisphere sampling per texel.
+- UV-space rasterisation with conservative coverage; UDIM tile support.
+
+### 3.4 Quad remeshing
+- **QuadriFlow** (Apache-2): robust, all-quad output, sharp-feature preservation,
+  used in Blender. No native guide-curve support.
+- **Instant Meshes** (BSD-3): orientation-field painting maps well to ZRemesher's
+  guide curves; pure-quad option.
+- Plan: QuadriFlow as the default engine; add guide-curve → orientation-field
+  constraints (Instant Meshes approach) in M5. Polygroup-aware boundaries via hard
+  edge constraints. Target-polycount, adaptive density, symmetry.
+
+### 3.5 Auto UV
+- **xatlas** (MIT): charting + parameterisation + packing with good defaults.
+- UV Master-style protect/attract painting → per-face chart-segmentation weights
+  (xatlas exposes per-face options; a light fork may be needed).
+- Symmetry-aware unwrap: unwrap one half, mirror. Seam painting for manual control.
+
+### 3.6 Rendering
+Interactive at 20–50 M polygons on lab hardware (mid-range NVIDIA, Intel Arc, Apple
+M-series). Needs partial buffer updates, matcap and PBR lit modes, per-level
+wireframe, mask/freeze overlay, per-layer visibility, screen-space stencil overlay,
+optional SSAO, GPU id-buffer picking.
+
+Considered: raw Vulkan, wgpu-native, bgfx, Diligent Engine. Chosen **Vulkan 1.3
+behind a small in-house RHI**, MoltenVK on macOS. Reasons: fully open; no runtime
+abstraction cost; dynamic rendering + timeline semaphores keep the RHI small; best
+tooling (RenderDoc); keeps compute-shader brush evaluation open for later. bgfx was a
+close second (simpler, but less control over partial updates).
+
+### 3.7 UI framework
+Considered Qt 6, Dear ImGui, custom. Chosen **Qt 6**: docking, tablet events, file
+dialogs, i18n, accessibility, HiDPI on all three OSes, and the team already knows Qt
+from PySide6 work. ImGui remains an option for in-viewport overlays (HUD, radial
+menus). Qt LGPL dynamic linking is compatible with Apache-2 Cré.
+
+### 3.8 Tablet input
+- Windows: Qt handles Wintab and Windows Ink; expose a preference to choose.
+- macOS: `NSEvent` pressure/tilt via Qt.
+- Linux: XInput2 / Wayland via Qt.
+Pressure → size/strength mapping is per-brush with editable curves, as in Mudbox.
+
+### 3.9 File formats
+- Project: `.cre` — zip container: `manifest.json`, base mesh, per-level/per-layer
+  displacement blobs, paint layers (EXR/PNG or Ptex), cameras, brush presets.
+  Versioned schema from v1.
+- Import/export: OBJ, FBX (ufbx read; export via Assimp or recommend USD), PLY, STL,
+  USD (M6+).
+- Maps: EXR (32f), TIFF (16/32), PNG (8/16), Ptex.
+
+## 4. Platform strategy
+
+Develop and debug on Windows (the target fleet). CI builds all three platforms from
+the first commit. Rationale in PRD §Decisions D1–D3.
+
+## 5. Licences of planned dependencies
+
+| Library | Licence | Use |
+|---|---|---|
+| Qt 6 | LGPL-3 (dynamic) | UI. Built by vcpkg locally; CI uses the official prebuilt LGPL Qt binaries (install-qt-action), also dynamically linked |
+| Vulkan SDK / MoltenVK | Apache-2 | GPU |
+| Vulkan-Headers (vcpkg `vulkan-headers`) | Apache-2 or MIT | GPU headers; build infrastructure (M0) |
+| Vulkan-Loader (vcpkg `vulkan-loader`) | Apache-2 | Vulkan loader; build infrastructure (M0) |
+| OpenSubdiv | Apache-2 (modified) | Multires |
+| QuadriFlow | Apache-2 | Remesh |
+| Instant Meshes | BSD-3 | Remesh (orientation fields) |
+| xatlas | MIT | UV |
+| Ptex | BSD-3 | UV-less paint |
+| OpenImageIO | Apache-2 | Images |
+| MikkTSpace | zlib | Tangents |
+| ufbx | MIT | FBX read |
+| Assimp | BSD-3 | Misc import/export |
+| GLM | MIT | Maths |
+| Eigen | MPL-2 | Solvers |
+| Catch2 | BSL-1.0 | Tests |
+| spdlog | MIT | Logging |
+| nlohmann/json | MIT | Project files |
+| libzip / miniz | BSD / MIT | .cre container |
+| fast_float (vcpkg `fast-float`) | MIT (tri-licensed Apache-2 / BSL-1.0 / MIT) | Locale-independent, correctly rounded float parsing in OBJ reading (M0) |
+
+Transitive dependencies pulled in by the libraries above (vcpkg builds them; none is
+used directly by Cré code):
+
+| Library | Licence | Pulled in by |
+|---|---|---|
+| fmt | MIT | spdlog |
+| double-conversion | BSD-3 | Qt |
+| PCRE2 | BSD-3 (with PCRE2 exception) | Qt |
+| zlib | zlib | Qt, libpng, freetype |
+| md4c | MIT | Qt |
+| libb2 (BLAKE2) | CC0-1.0 | Qt (macOS, Linux) |
+| OpenGL-Registry / EGL-Registry headers | Apache-2 / MIT | Qt (headers only) |
+| FreeType | FTL (BSD-style; chosen over its GPL-2 option) | Qt (Linux) |
+| Fontconfig | MIT-style (HPND) | Qt (Linux) |
+| Expat | MIT | Fontconfig (Linux) |
+| brotli | MIT | FreeType (Linux) |
+| bzip2 | bzip2 (BSD-style) | FreeType (Linux) |
+| libpng | libpng-2.0 (zlib-style) | FreeType (Linux) |
+| libuuid (vcpkg port) | BSD-3 | Fontconfig (Linux) |
+
+Build-time host tools that vcpkg runs but that are never linked into Cré: gperf (GPL-3,
+generates Fontconfig source on Linux), Meson, Ninja, CMake, Strawberry Perl (Windows).
+The official prebuilt Qt used in CI bundles its own ICU (Unicode licence) on Linux.
+
+## 6. Open questions (promote to ADRs in `ARCHITECTURE.md` §9 as they resolve)
+
+- Compute-shader brush evaluation vs CPU: CPU first (deterministic, testable); GPU is
+  a post-MVP optimisation.
+- Ptex in MVP (parity) or deferred (complexity): currently M4 "should".
+- Python scripting API via pybind11: post-MVP, but keep `core` bindable (no Qt types).
+- DynaMesh-style voxel remesh: post-MVP; OpenVDB is Apache-2 if needed.

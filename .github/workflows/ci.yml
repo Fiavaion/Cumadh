@@ -1,0 +1,160 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  # Superseded pull-request runs are cancelled; pushes to main always finish.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+
+jobs:
+  build-test:
+    name: ${{ matrix.preset }}
+    runs-on: ${{ matrix.os }}
+    # vcpkg builds only catch2, spdlog/fmt, fast-float and vulkan-headers here, a few
+    # minutes cold; the binary cache makes later runs faster still.
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # GitHub-hosted Windows and macOS runners have no GPU and no Vulkan driver, so
+          # the `gpu`-labelled viewport smoke test is excluded there (-LE gpu).
+          # Official prebuilt Qt (CI never builds Qt: on 2-vCPU runners that takes hours).
+          # Linux and macOS use 6.11.2, the qtbase version vcpkg builds locally at the
+          # vcpkg.json baseline. Windows uses 6.10.3 because aqtinstall 3.3.0 (used by
+          # install-qt-action) cannot yet read the per-arch repository layout Qt adopted
+          # for Windows 6.11 packages; move it to 6.11.x once aqtinstall supports that.
+          - os: windows-2022
+            preset: windows-msvc-debug
+            qt_version: "6.10.3"
+            qt_arch: win64_msvc2022_64
+            ctest_args: -LE gpu
+          - os: macos-15
+            preset: macos-clang-debug
+            qt_version: "6.11.2"
+            qt_arch: clang_64
+            ctest_args: -LE gpu
+          # Linux runs everything, including `cre --smoke`, on Mesa lavapipe (a CPU
+          # Vulkan driver) under a virtual X server.
+          - os: ubuntu-24.04
+            preset: linux-gcc-debug
+            qt_version: "6.11.2"
+            qt_arch: linux_gcc_64
+            ctest_args: ""
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install system packages (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          # Ninja; OpenGL/EGL/xkbcommon development files (the prebuilt Qt's Qt6Gui CMake
+          # package requires them); glib and the X11/xcb/GL libraries the prebuilt Qt
+          # links and its xcb platform plugin loads; the system Vulkan loader + lavapipe
+          # driver + xvfb for the smoke test. Validated in an ubuntu:24.04 container.
+          sudo apt-get install -y --no-install-recommends \
+            ninja-build \
+            libgl-dev libopengl-dev libglx-dev libegl-dev libxkbcommon-dev libglib2.0-0t64 \
+            libgl1 libegl1 libglx-mesa0 libfontconfig1 libfreetype6 libdbus-1-3 \
+            libxkbcommon0 libxkbcommon-x11-0 libx11-xcb1 libxcb1 libxcb-cursor0 libxcb-icccm4 \
+            libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-shape0 \
+            libxcb-sync1 libxcb-xfixes0 libxcb-xinerama0 libxcb-xkb1 \
+            libvulkan1 mesa-vulkan-drivers xvfb xauth
+
+      # Only Ninja is needed: with the `qt` manifest feature off, no vcpkg port in this
+      # job uses autotools, so autoconf/automake/libtool are not installed.
+      - name: Install system packages (macOS)
+        if: runner.os == 'macOS'
+        run: brew install ninja
+
+      - name: Install prebuilt Qt ${{ matrix.qt_version }}
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ matrix.qt_version }}
+          arch: ${{ matrix.qt_arch }}
+          # qtbase only (no extra modules): QVulkanWindow is part of Qt Gui.
+          cache: true
+          install-deps: "false" # the Linux packages are installed explicitly above
+
+      - name: Set up vcpkg at the manifest baseline
+        shell: bash
+        run: |
+          baseline=$(python3 -c "import json; print(json.load(open('vcpkg.json'))['builtin-baseline'])")
+          vcpkg_root="$RUNNER_TEMP/vcpkg"
+          git clone --filter=blob:none https://github.com/microsoft/vcpkg "$vcpkg_root"
+          git -C "$vcpkg_root" checkout "$baseline"
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            (cd "$vcpkg_root" && cmd //c bootstrap-vcpkg.bat -disableMetrics)
+          else
+            "$vcpkg_root/bootstrap-vcpkg.sh" -disableMetrics
+          fi
+          echo "VCPKG_ROOT=$vcpkg_root" >> "$GITHUB_ENV"
+          echo "VCPKG_BINARY_SOURCES=clear;files,$RUNNER_TEMP/vcpkg-cache,readwrite" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/vcpkg-cache"
+
+      # vcpkg's own binary cache ("files" provider) in a directory that actions/cache
+      # persists. Entries are keyed by vcpkg's ABI hashes, so a stale restore is harmless.
+      - name: Restore vcpkg binary cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/vcpkg-cache
+          key: vcpkg-${{ matrix.preset }}-${{ hashFiles('vcpkg.json') }}-${{ github.run_id }}
+          restore-keys: |
+            vcpkg-${{ matrix.preset }}-${{ hashFiles('vcpkg.json') }}-
+            vcpkg-${{ matrix.preset }}-
+
+      - name: Count cached packages
+        id: cache-before
+        shell: bash
+        run: echo "count=$(find "$RUNNER_TEMP/vcpkg-cache" -type f | wc -l)" >> "$GITHUB_OUTPUT"
+
+      # VCPKG_MANIFEST_FEATURES= turns off the `qt` feature the presets enable, so vcpkg
+      # does not build Qt; CMAKE_PREFIX_PATH points find_package(Qt6) at the prebuilt one.
+      - name: Configure (installs vcpkg dependencies)
+        shell: bash
+        run: |
+          qt_root=$(echo "$QT_ROOT_DIR" | tr '\\' '/') # forward slashes for CMake on Windows
+          cmake --preset ${{ matrix.preset }} "-DVCPKG_MANIFEST_FEATURES=" "-DCMAKE_PREFIX_PATH=$qt_root"
+
+      - name: Check for new cached packages
+        if: always()
+        id: cache-after
+        shell: bash
+        run: echo "count=$(find "$RUNNER_TEMP/vcpkg-cache" -type f | wc -l)" >> "$GITHUB_OUTPUT"
+
+      - name: Save vcpkg binary cache
+        if: always() && steps.cache-after.outputs.count != steps.cache-before.outputs.count
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/vcpkg-cache
+          key: vcpkg-${{ matrix.preset }}-${{ hashFiles('vcpkg.json') }}-${{ github.run_id }}
+
+      - name: Build
+        run: cmake --build --preset ${{ matrix.preset }}
+
+      - name: Test
+        if: runner.os != 'Linux'
+        run: ctest --preset ${{ matrix.preset }} ${{ matrix.ctest_args }}
+
+      - name: Test (virtual X server, lavapipe Vulkan)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a -s "-screen 0 1280x1024x24" ctest --preset ${{ matrix.preset }} ${{ matrix.ctest_args }}
+
+  clang-format:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # Pinned to the same major version developers use locally (see .clang-format).
+      - run: pip install clang-format==23.1.1
+      - run: python tools/check_format.py

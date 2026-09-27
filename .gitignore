@@ -1,0 +1,21 @@
+# Build output
+/build/
+/out/
+/vcpkg_installed/
+CMakeUserPresets.json
+
+# IDEs
+/.vs/
+/.vscode/
+/.idea/
+*.user
+
+# Local-only Claude Code files
+CLAUDE.local.md
+.claude/settings.local.json
+
+# OS clutter
+.DS_Store
+Thumbs.db
+
+*.log

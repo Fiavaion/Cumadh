@@ -1,0 +1,44 @@
+# cre_headless: every test of the Qt- and Vulkan-free layers in one executable.
+# It links only headless targets; the configure step (cre_assert_no_qt_or_vulkan) and
+# the import check below prove it (ARCHITECTURE §1).
+add_executable(cre_headless
+  core/math/vec_test.cpp
+  core/mesh/adjacency_test.cpp
+  io/obj_test.cpp)
+
+target_include_directories(cre_headless PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}") # test_printers.h
+target_link_libraries(cre_headless PRIVATE cre_core cre_io Catch2::Catch2WithMain)
+cre_set_warnings(cre_headless)
+
+include(Catch)
+# PRE_TEST: discover at ctest time, after the build has copied any runtime DLLs.
+catch_discover_tests(cre_headless DISCOVERY_MODE PRE_TEST)
+
+# Inspect the linked binary itself: its import table must name no Qt or Vulkan library.
+# `expected` is a library every C++ program imports, which proves the tool really read
+# the import table (an empty listing would otherwise pass).
+if(MSVC)
+  cmake_path(GET CMAKE_LINKER PARENT_PATH msvc_bin_dir)
+  set(import_tool "${msvc_bin_dir}/dumpbin.exe")
+  set(import_tool_arg "/dependents")
+  set(expected_import "vcruntime140")
+elseif(APPLE)
+  find_program(CRE_OTOOL otool REQUIRED)
+  set(import_tool "${CRE_OTOOL}")
+  set(import_tool_arg "-L")
+  set(expected_import "libc\\+\\+")
+else()
+  set(import_tool "${CMAKE_OBJDUMP}")
+  set(import_tool_arg "-p")
+  set(expected_import "libstdc\\+\\+")
+endif()
+
+add_test(NAME cre_headless_imports_no_qt_or_vulkan
+  COMMAND "${CMAKE_COMMAND}"
+    "-DBINARY=$<TARGET_FILE:cre_headless>"
+    "-DTOOL=${import_tool}"
+    "-DTOOL_ARG=${import_tool_arg}"
+    "-DEXPECTED=${expected_import}"
+    -P "${PROJECT_SOURCE_DIR}/cmake/CheckNoQtOrVulkanImports.cmake")
+
+add_subdirectory(app)

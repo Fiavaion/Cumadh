@@ -1,0 +1,157 @@
+# ARCHITECTURE.md — Cré
+
+Module layout, data model, threading and rendering design. Keep in sync with the
+code; ADRs at the end record changes.
+
+## 1. Layering
+
+```
+┌──────────────────────────────────────────────────────────┐
+│ app/        Qt UI · docks · viewport widget · hotkeys    │  Qt
+├──────────────────────────────────────────────────────────┤
+│ render/     scene renderer · materials · picking         │  Vulkan via gpu/
+│ gpu/        RHI (device, buffers, pipelines, sync)       │
+├──────────────────────────────────────────────────────────┤
+│ sculpt/  paint/  bake/  remesh/  uv/   (engines)         │  no Qt, no Vulkan
+├──────────────────────────────────────────────────────────┤
+│ core/       mesh · multires · layers · undo · math · io  │  no Qt, no Vulkan
+├──────────────────────────────────────────────────────────┤
+│ platform/   OS specifics behind interfaces               │
+└──────────────────────────────────────────────────────────┘
+```
+
+Dependencies point downward only. `core` and the engines are separate CMake targets
+that link neither Qt nor Vulkan; a `cre_headless` test executable proves it.
+
+## 2. Core data model
+
+### 2.1 `Mesh`
+```
+struct Mesh {
+  std::vector<vec3>   positions;
+  std::vector<Face>   faces;        // polygon, triangulated on upload
+  Adjacency           adj;          // v→faces, v→verts, edge table (rebuilt on topology change)
+  std::vector<vec2>   uv;  // per face-corner
+  Attributes          attrs;        // named per-vertex / per-corner arrays
+};
+```
+
+### 2.2 `MultiresMesh`
+```
+struct Level {
+  uint32_t                index;          // 0 = base
+  std::vector<vec3>       smoothed;       // Catmull-Clark position from level below
+  std::vector<vec3>       final;          // smoothed + Σ visible layer offsets (cached)
+  std::vector<SculptLayer> layers;
+  TangentFrames           frames;         // per-vertex, derived from `smoothed`
+  Bvh                     bvh;            // refined from base BVH
+  DirtyFlags              dirty;
+};
+struct SculptLayer {
+  std::string name; float opacity; bool visible, locked;
+  std::vector<vec3> offset;              // in `frames` (tangent space)  — PRD D7
+};
+```
+Rebuild rule: editing level *n* invalidates `smoothed` for levels > *n*; `final` is
+recomputed lazily per BVH node. Layer offsets at higher levels are *not* touched, which
+is what makes detail survive lower-level edits.
+
+### 2.3 `Freeze` (mask)
+Per-level `std::vector<float>` in [0,1]; brushes multiply weight by `1 − freeze`.
+
+### 2.4 `Scene`
+Objects (each a `MultiresMesh` + materials + paint layers), cameras, lights, bookmarks,
+stamps/stencils libraries, brush presets. Serialises to `.cre`.
+
+### 2.5 Undo
+Command pattern with **delta records**: a stroke stores (level, node id, vertex ids,
+old offsets) for touched nodes only. Memory-capped ring; oldest entries coalesced.
+Topology-changing ops (subdivide, remesh) store full snapshots.
+
+## 3. Stroke pipeline
+
+```
+QTabletEvent ──► InputRecorder (UI thread) ──► StrokeQueue
+                                                   │
+                       StrokeWorker (worker thread) ▼
+   smooth(steady) ─► resample(spacing) ─► for each dab:
+        hit = bvh.raycast(dab.ray)            // active level
+        verts = bvh.gather(hit, radius)
+        w[v] = falloffLUT[d/r] * stamp(uv) * pressureCurve(p) * (1 - freeze[v])
+        op->apply(level, verts, w, dab)       // Sculpt/Grab/…
+        mark dirty(nodes)
+                                                   │
+   GpuUploader (render thread) ◄───────────────────┘  partial buffer updates
+```
+
+- The worker owns the mesh during a stroke; the UI thread never writes vertices.
+- `Grab`-class brushes latch the vertex set on stroke start (Mudbox behaviour).
+- Symmetry duplicates dabs (axis mirror) or vertex sets (topological).
+
+## 4. Brush operators
+
+```
+class BrushOp {
+ public:
+  virtual void begin(StrokeCtx&) {}
+  virtual void apply(Level&, Span<uint32_t> verts, Span<float> w, const Dab&) = 0;
+  virtual void end(StrokeCtx&) {}
+  virtual bool latchesVertices() const { return false; }  // Grab, Smear
+};
+```
+Each operator lives in its own file under `sculpt/ops/` and references the parity
+spec section it implements. Parameters are a `BrushPreset` (JSON-serialisable).
+
+## 5. Falloff curves
+
+`FalloffCurve { std::array<vec2, 8> pts; uint8_t n; }` → Catmull-Rom → `LUT256`.
+Presets: Mudbox defaults (see `MUDBOX_PARITY.md` §4). The curve editor widget in
+`app/` edits the same struct used by sculpt and paint.
+
+## 6. Rendering
+
+- **RHI (`gpu/`):** Vulkan 1.3, dynamic rendering, timeline semaphores, one graphics
+  queue + one transfer queue. Buffers: per-BVH-node vertex ranges so partial
+  `vkCmdCopyBuffer` updates touch only dirty nodes. Descriptor indexing for materials.
+- **Renderer (`render/`):** passes: opaque (matcap | PBR), wireframe overlay, freeze
+  overlay, stencil overlay (screen-space quad), grid, gizmos, id-buffer for picking.
+  SSAO optional pass.
+- **Shaders:** GLSL → SPIR-V at build via `glslc`; hot-reload in debug builds.
+- **macOS:** MoltenVK; restrict to features in Vulkan 1.3 core + `VK_KHR_dynamic_rendering`,
+  `VK_KHR_timeline_semaphore`, `VK_EXT_descriptor_indexing`. CI validates.
+
+## 7. Threading model
+
+| Thread | Owns |
+|---|---|
+| UI (Qt main) | Widgets, input recording, undo command dispatch |
+| StrokeWorker | Mesh writes during strokes, BVH updates |
+| Render | Vulkan command recording, buffer uploads |
+| Job pool | Subdivision, baking, remesh, UV — cancellable jobs with progress |
+
+Rule: one writer per mesh at a time; jobs take a mesh lock, strokes are rejected while
+a topology job runs.
+
+## 8. Project format (`.cre`)
+
+Zip container (store, not deflate, for large blobs):
+```
+manifest.json          schema version, object list, cameras, lights, bookmarks
+objects/<id>/base.obj  (or base.bin)
+objects/<id>/level<n>/layer<k>.f32   tangent-space offsets
+objects/<id>/freeze<n>.f32
+objects/<id>/paint/<channel>/<layer>.exr | ptex
+presets/brushes/*.json
+```
+Readers must accept older schema versions (PRD D11).
+
+## 9. Architecture Decision Records
+
+| ADR | Date | Decision |
+|---|---|---|
+| ADR-001 | 2026-09-26 | Indexed mesh + adjacency instead of half-edge for MVP |
+| ADR-002 | 2026-09-26 | CPU brush evaluation; GPU compute deferred |
+| ADR-003 | 2026-09-26 | Vulkan + MoltenVK over bgfx/wgpu |
+| ADR-004 | 2026-09-26 | Layer offsets in tangent frame of smoothed level position |
+
+Add a row and a short section below it whenever a binding decision changes.
