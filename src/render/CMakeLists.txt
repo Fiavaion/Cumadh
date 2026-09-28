@@ -31,6 +31,8 @@ add_library(cre_render STATIC
   matcap.cpp
   renderer.h
   renderer.cpp
+  offscreen_frames.h
+  offscreen_frames.cpp
   shader_code.h
   shader_code.cpp
   ${shader_outputs})

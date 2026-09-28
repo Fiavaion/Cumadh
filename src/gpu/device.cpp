@@ -9,6 +9,7 @@
 #include <cstring>
 #include <limits>
 #include <utility>
+#include <vector>
 
 namespace cre::gpu {
 namespace {
@@ -35,6 +36,14 @@ std::unique_ptr<Device> Device::create(const DeviceCreateInfo& info, std::string
     }
     if (!device->m_vk.load(device->m_vki.vkGetDeviceProcAddr, info.device, error)) {
         return nullptr;
+    }
+    uint32_t familyCount = 0;
+    device->m_vki.vkGetPhysicalDeviceQueueFamilyProperties(info.physicalDevice, &familyCount, nullptr);
+    std::vector<VkQueueFamilyProperties> families(familyCount);
+    device->m_vki.vkGetPhysicalDeviceQueueFamilyProperties(info.physicalDevice, &familyCount,
+                                                           families.data());
+    if (info.queueFamilyIndex < familyCount) {
+        device->m_timestampValidBits = families[info.queueFamilyIndex].timestampValidBits;
     }
 
     // VMA fetches the functions it needs itself, through these two entry points.
@@ -339,6 +348,20 @@ void Image::destroy() {
         m_image = VK_NULL_HANDLE;
         m_allocation = nullptr;
     }
+}
+
+VkDeviceSize Device::allocatedDeviceLocalBytes() const {
+    const VkPhysicalDeviceMemoryProperties* memory = nullptr;
+    vmaGetMemoryProperties(m_allocator, &memory);
+    std::vector<VmaBudget> budgets(memory->memoryHeapCount);
+    vmaGetHeapBudgets(m_allocator, budgets.data());
+    VkDeviceSize bytes = 0;
+    for (uint32_t heap = 0; heap < memory->memoryHeapCount; ++heap) {
+        if (memory->memoryHeaps[heap].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT) {
+            bytes += budgets[heap].statistics.allocationBytes;
+        }
+    }
+    return bytes;
 }
 
 } // namespace cre::gpu

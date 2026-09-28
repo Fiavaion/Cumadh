@@ -18,7 +18,8 @@ namespace cre::gpu {
 #define CRE_VK_INSTANCE_FUNCTIONS(CRE_VK_FN)                                                                 \
     CRE_VK_FN(vkGetDeviceProcAddr)                                                                           \
     CRE_VK_FN(vkGetPhysicalDeviceProperties)                                                                 \
-    CRE_VK_FN(vkGetPhysicalDeviceFormatProperties)
+    CRE_VK_FN(vkGetPhysicalDeviceFormatProperties)                                                           \
+    CRE_VK_FN(vkGetPhysicalDeviceQueueFamilyProperties)
 
 // Device-level functions. Vulkan 1.3 core only (PRD D3), no extensions.
 #define CRE_VK_DEVICE_FUNCTIONS(CRE_VK_FN)                                                                   \
@@ -64,7 +65,12 @@ namespace cre::gpu {
     CRE_VK_FN(vkCmdDrawIndexed)                                                                              \
     CRE_VK_FN(vkCmdCopyBuffer)                                                                               \
     CRE_VK_FN(vkCmdCopyBufferToImage)                                                                        \
-    CRE_VK_FN(vkCmdCopyImageToBuffer)
+    CRE_VK_FN(vkCmdCopyImageToBuffer)                                                                        \
+    CRE_VK_FN(vkCreateQueryPool)                                                                             \
+    CRE_VK_FN(vkDestroyQueryPool)                                                                            \
+    CRE_VK_FN(vkCmdResetQueryPool)                                                                           \
+    CRE_VK_FN(vkCmdWriteTimestamp2)                                                                          \
+    CRE_VK_FN(vkGetQueryPoolResults)
 
 struct InstanceFunctions {
 #define CRE_VK_DECLARE(name) PFN_##name name = nullptr;

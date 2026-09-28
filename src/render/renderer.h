@@ -89,6 +89,8 @@ class Renderer {
                 const DisplayOptions& options) const;
 
     VkSampleCountFlagBits sampleCount() const { return m_samples; }
+    VkFormat targetFormat() const { return m_targetFormat; }
+    VkExtent2D extent() const { return m_extent; } // of the last resize()
 
   private:
     explicit Renderer(gpu::Device& device) : m_device(device) {}

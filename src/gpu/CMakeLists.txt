@@ -9,6 +9,8 @@ add_library(cre_gpu STATIC
   pipeline.h
   pipeline.cpp
   resources.h
+  timestamps.h
+  timestamps.cpp
   vma.cpp
   vulkan_functions.h
   vulkan_functions.cpp)

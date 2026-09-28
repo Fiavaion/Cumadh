@@ -43,6 +43,9 @@ class Device {
     VkDevice handle() const { return m_info.device; }
     VkPhysicalDevice physicalDevice() const { return m_info.physicalDevice; }
     const VkPhysicalDeviceProperties& properties() const { return m_properties; }
+    uint32_t queueFamilyIndex() const { return m_info.queueFamilyIndex; }
+    // Meaningful bits in the queue's timestamps; 0 if it cannot write timestamps.
+    uint32_t timestampValidBits() const { return m_timestampValidBits; }
     const DeviceFunctions& vk() const { return m_vk; }
     const InstanceFunctions& vkInstance() const { return m_vki; }
 
@@ -72,12 +75,17 @@ class Device {
 
     void waitIdle() const;
 
+    // Bytes of device-local memory this Device has allocated (buffers and images made
+    // through it, not Qt's swapchain), as the allocator counts them.
+    VkDeviceSize allocatedDeviceLocalBytes() const;
+
   private:
     friend class Image; // frees its memory through m_allocator
     Device() = default;
 
     DeviceCreateInfo m_info;
     VkPhysicalDeviceProperties m_properties{};
+    uint32_t m_timestampValidBits = 0;
     InstanceFunctions m_vki;
     DeviceFunctions m_vk;
     VmaAllocator m_allocator = nullptr;
