@@ -9,7 +9,9 @@
 #include <array>
 #include <bit>
 #include <charconv>
+#include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -154,4 +156,21 @@ TEST_CASE("STL: loads from a file", "[io][stl]") {
     const cre::test::TempFile file("cre_stl_load", ".stl");
     REQUIRE(cre::test::writeFile(file.path(), binaryCube("solid")));
     checkWeldedCube(cre::io::loadStlFile(file.path()));
+}
+
+TEST_CASE("STL: non-finite positions are refused", "[io][stl]") {
+    CHECK_THAT(cre::io::readStl("solid s\nfacet normal 0 0 1\nouter loop\nvertex 0 0 0\nvertex inf 0 0\n"
+                                "vertex 0 1 0\nendloop\nendfacet\nendsolid s\n")
+                   .error,
+               ContainsSubstring("line 5") && ContainsSubstring("not a finite number"));
+
+    std::string binary = binaryCube("binary");
+    // The first corner of the fifth triangle: prefix, 4 triangles, the normal.
+    const std::size_t offset = 84 + 4 * 50 + 12;
+    const float nan = std::numeric_limits<float>::quiet_NaN();
+    const auto bytes = std::bit_cast<std::array<char, 4>>(nan);
+    std::copy(bytes.begin(), bytes.end(), binary.begin() + static_cast<std::ptrdiff_t>(offset + 4));
+    const auto result = cre::io::readStl(binary);
+    CHECK_THAT(result.error, ContainsSubstring("triangle 5") && ContainsSubstring("not a finite number"));
+    CHECK(result.mesh.positions.empty());
 }

@@ -28,7 +28,8 @@ std::span<const ImportFormat> importFormats();
 // The format for `path`'s extension (compared case-insensitively), or nullptr.
 const ImportFormat* findImportFormat(const std::filesystem::path& path);
 
-// Reads a mesh with the reader for its extension. An unknown extension is an error.
+// Reads a mesh with the reader for its extension. An unknown extension is an error, and
+// so is running out of memory ("not enough memory to import <path>").
 // The mesh comes back without adjacency; call rebuildAdjacency() if it is needed.
 MeshReadResult importMesh(const std::filesystem::path& path);
 

@@ -208,6 +208,18 @@ class BodyReader {
     const std::string& error() const { return m_error; }
     std::size_t remainingBytes() const { return m_rest.size(); }
 
+    // The fewest bytes one item of `element` can take: binary, the size of each scalar
+    // (a list at least its count); text, one character and one separator per value.
+    std::size_t minimumRecordBytes(const Element& element) const {
+        std::size_t bytes = 0;
+        for (const Property& property : element.properties) {
+            bytes += m_format == Format::Ascii
+                         ? 2
+                         : scalarSize(property.isList ? property.countType : property.type);
+        }
+        return std::max<std::size_t>(bytes, 1);
+    }
+
   private:
     bool readText(ScalarType type, double& out) {
         // Items usually sit one per line, but any whitespace separates values.
@@ -372,8 +384,10 @@ std::string readVertices(const Element& element, BodyReader& reader, PlyState& s
     }
     const bool hasUvs = u && v;
 
-    // A lying count must not trigger a huge allocation: every value needs a byte.
-    const auto reserve = static_cast<std::size_t>(std::min<uint64_t>(element.count, reader.remainingBytes()));
+    // A lying count must not trigger a huge allocation: reserve no more vertices than
+    // the remaining bytes can hold at the smallest possible record size.
+    const auto reserve = static_cast<std::size_t>(
+        std::min<uint64_t>(element.count, reader.remainingBytes() / reader.minimumRecordBytes(element)));
     state.mesh.positions.reserve(reserve);
     if (hasUvs) {
         state.vertexUvs.reserve(reserve);
@@ -383,8 +397,12 @@ std::string readVertices(const Element& element, BodyReader& reader, PlyState& s
             return error;
         }
         const std::vector<double>& values = state.item.scalars;
-        state.mesh.positions.push_back(Vec3{static_cast<float>(values[*x]), static_cast<float>(values[*y]),
-                                            static_cast<float>(values[*z])});
+        const Vec3 position{static_cast<float>(values[*x]), static_cast<float>(values[*y]),
+                            static_cast<float>(values[*z])};
+        if (!detail::isFinitePosition(position)) {
+            return itemError(element, index, detail::kNonFinitePosition);
+        }
+        state.mesh.positions.push_back(position);
         if (hasUvs) {
             state.vertexUvs.push_back(Vec2{static_cast<float>(values[*u]), static_cast<float>(values[*v])});
         }

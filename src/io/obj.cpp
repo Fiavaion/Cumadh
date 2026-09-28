@@ -112,6 +112,9 @@ std::string parseVertex(std::string_view rest, ParseState& state) {
     if (extras != 0 && extras != 1 && extras != 3) {
         return "'v' takes x y z, optionally followed by w or by r g b";
     }
+    if (!detail::isFinitePosition(p)) {
+        return std::string(detail::kNonFinitePosition);
+    }
     state.mesh.positions.push_back(p);
     return {};
 }

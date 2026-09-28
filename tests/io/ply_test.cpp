@@ -257,3 +257,17 @@ TEST_CASE("PLY: loads from a file", "[io][ply]") {
     CHECK_THAT(cre::io::loadPlyFile(file.path().parent_path() / "cre_no_such_file_5d1c.ply").error,
                ContainsSubstring("cre_no_such_file_5d1c.ply"));
 }
+
+TEST_CASE("PLY: non-finite positions are refused", "[io][ply]") {
+    const std::string header = "ply\nformat ascii 1.0\nelement vertex 3\nproperty float x\nproperty float y\n"
+                               "property double z\nelement face 1\nproperty list uchar int vertex_indices\n"
+                               "end_header\n";
+    CHECK_THAT(cre::io::readPly(header + "0 0 0\n1 inf 0\n0 1 0\n3 0 1 2\n").error,
+               ContainsSubstring("item 1") && ContainsSubstring("not a finite number"));
+    CHECK_THAT(cre::io::readPly(header + "0 0 0\n1 0 nan\n0 1 0\n3 0 1 2\n").error,
+               ContainsSubstring("not a finite number"));
+    // A double beyond the float range would become infinity.
+    const auto result = cre::io::readPly(header + "0 0 0\n1 0 1e300\n0 1 0\n3 0 1 2\n");
+    CHECK_THAT(result.error, ContainsSubstring("not a finite number"));
+    CHECK(result.mesh.positions.empty());
+}

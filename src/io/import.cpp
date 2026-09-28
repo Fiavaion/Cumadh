@@ -7,6 +7,7 @@
 #include "io/stl.h"
 
 #include <array>
+#include <new>
 #include <string>
 
 namespace cre::io {
@@ -51,7 +52,14 @@ MeshReadResult importMesh(const std::filesystem::path& path) {
                               "unsupported mesh file type '" + lowerAscii(path.extension().u8string()) +
                                   "' (expected .obj, .fbx, .ply or .stl): " + detail::displayPath(path)};
     }
-    return format->read(path);
+    // Readers reserve memory from the counts in a file's header (bounded by the file's
+    // size, but a large honest file can still exceed what the machine has); running out
+    // is a failed import, not a crash.
+    try {
+        return format->read(path);
+    } catch (const std::bad_alloc&) {
+        return MeshReadResult{Mesh{}, "not enough memory to import " + detail::displayPath(path)};
+    }
 }
 
 } // namespace cre::io

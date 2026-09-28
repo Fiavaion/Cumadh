@@ -100,9 +100,15 @@ std::string readBinary(std::string_view data, Mesh& mesh) {
     const char* triangle = data.data() + kBinaryPrefixSize;
     for (uint32_t i = 0; i < triangles; ++i, triangle += kBinaryTriangleSize) {
         // Bytes 0-11: facet normal (ignored). 12-47: three corners. 48-49: attribute word.
-        const uint32_t a = welder.add(loadVec3(triangle + 12));
-        const uint32_t b = welder.add(loadVec3(triangle + 24));
-        const uint32_t c = welder.add(loadVec3(triangle + 36));
+        const Vec3 corners[3] = {loadVec3(triangle + 12), loadVec3(triangle + 24), loadVec3(triangle + 36)};
+        for (const Vec3& corner : corners) {
+            if (!detail::isFinitePosition(corner)) {
+                return "triangle " + std::to_string(i + 1) + ": " + std::string(detail::kNonFinitePosition);
+            }
+        }
+        const uint32_t a = welder.add(corners[0]);
+        const uint32_t b = welder.add(corners[1]);
+        const uint32_t c = welder.add(corners[2]);
         mesh.addFace({a, b, c});
     }
     return {};
@@ -154,6 +160,9 @@ std::string parseAsciiLine(std::string_view line, bool& inLoop, std::vector<Vec3
         }
         if (!parseVec3(line, value)) {
             return "expected three numbers after 'vertex'";
+        }
+        if (!detail::isFinitePosition(value)) {
+            return std::string(detail::kNonFinitePosition);
         }
         loop.push_back(value);
     } else if (keyword == "facet") {

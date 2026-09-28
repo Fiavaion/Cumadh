@@ -168,3 +168,14 @@ TEST_CASE("FBX: unreadable data and scenes without meshes are errors", "[io][fbx
     CHECK_THAT(empty.error, ContainsSubstring("no polygon meshes"));
     CHECK(empty.mesh.positions.empty());
 }
+
+TEST_CASE("FBX: positions beyond the float range are refused", "[io][fbx]") {
+    std::string scene = kSceneFbx;
+    const std::string translation = "\"A\",10,0,0";
+    const std::size_t at = scene.find(translation);
+    REQUIRE(at != std::string::npos);
+    scene.replace(at, translation.size(), "\"A\",1e39,0,0"); // a double; no float holds it
+    const auto result = cre::io::readFbx(scene);
+    CHECK_THAT(result.error, ContainsSubstring("Quad") && ContainsSubstring("not a finite number"));
+    CHECK(result.mesh.positions.empty());
+}

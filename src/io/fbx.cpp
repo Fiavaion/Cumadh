@@ -46,8 +46,12 @@ std::string appendInstance(const ufbx_node& node, const ufbx_mesh& source, Merge
     mesh.positions.reserve(base + source.num_vertices);
     for (std::size_t i = 0; i < source.vertices.count; ++i) {
         const ufbx_vec3 p = ufbx_transform_position(&toWorld, source.vertices.data[i]);
-        mesh.positions.push_back(
-            Vec3{static_cast<float>(p.x), static_cast<float>(p.y), static_cast<float>(p.z)});
+        const Vec3 position{static_cast<float>(p.x), static_cast<float>(p.y), static_cast<float>(p.z)};
+        if (!detail::isFinitePosition(position)) {
+            return "mesh '" + std::string(node.name.data, node.name.length) +
+                   "': " + std::string(detail::kNonFinitePosition);
+        }
+        mesh.positions.push_back(position);
     }
 
     const bool mirrored = ufbx_matrix_determinant(&toWorld) < 0.0;
