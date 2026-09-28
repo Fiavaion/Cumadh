@@ -19,6 +19,7 @@
 
 #include <spdlog/spdlog.h>
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -31,6 +32,7 @@ constexpr int kWarmupFrames = 30;
 constexpr int kTimeoutMs = 900'000; // loading 20 M triangles from disk takes a while
 constexpr double kTwoPi = 6.283185307179586;
 constexpr double kTargetFps = 30.0; // PRD §5
+constexpr int kUiProbeMs = 4;       // UI-thread timer period while measuring
 
 double rounded(double value, int decimals = 2) {
     const double scale = std::pow(10.0, decimals);
@@ -58,6 +60,9 @@ double fpsOf(const std::vector<double>& ms) {
 
 RenderBenchmark::RenderBenchmark(MainWindow* window, const BenchOptions& options)
     : m_window(window), m_options(options) {
+    m_uiProbe.setTimerType(Qt::PreciseTimer);
+    m_uiProbe.setInterval(kUiProbeMs);
+    connect(&m_uiProbe, &QTimer::timeout, this, &RenderBenchmark::onUiProbe);
     m_watchdog.setSingleShot(true);
     connect(&m_watchdog, &QTimer::timeout, this, [this] { fail(QStringLiteral("timed out")); });
     connect(m_window->viewport(), &VulkanViewport::framePresented, this, &RenderBenchmark::onFramePresented);
@@ -98,6 +103,9 @@ void RenderBenchmark::onFramePresented() {
             spdlog::warn("GPU timestamps unavailable; reporting CPU times only");
         }
         m_lastPresentNs = m_clock.nsecsElapsed();
+        m_probeSink = &m_onScreenLatenessMs;
+        m_lastProbeNs = m_lastPresentNs;
+        m_uiProbe.start();
         orbit(m_frame);
         return;
     case Stage::Measuring: {
@@ -114,6 +122,15 @@ void RenderBenchmark::onFramePresented() {
     }
     case Stage::Done: return;
     }
+}
+
+void RenderBenchmark::onUiProbe() {
+    const qint64 now = m_clock.nsecsElapsed();
+    if (m_probeSink != nullptr) {
+        const double lateMs = static_cast<double>(now - m_lastProbeNs) / 1.0e6 - kUiProbeMs;
+        m_probeSink->push_back(std::max(0.0, lateMs));
+    }
+    m_lastProbeNs = now;
 }
 
 void RenderBenchmark::orbit(int frame) {
@@ -164,6 +181,7 @@ void RenderBenchmark::finishOnScreen() {
     ViewportRenderer* bridge = viewport->viewportRenderer();
     const std::vector<double> onScreenGpu = bridge->takeGpuFrameTimes();
     bridge->setFrameTiming(false);
+    m_probeSink = &m_offScreenLatenessMs;
 
     // Off screen: the same orbit, not tied to the display's refresh.
     Camera camera = viewport->camera();
@@ -179,6 +197,9 @@ void RenderBenchmark::finishOnScreen() {
             return c;
         },
         viewport->displayOptions(), offscreen, error);
+    onUiProbe(); // the tick the UI thread would have taken now, however late
+    m_uiProbe.stop();
+    m_probeSink = nullptr;
     if (!offscreenOk) {
         fail(QString::fromStdString(error));
         return;
@@ -220,6 +241,9 @@ void RenderBenchmark::finishOnScreen() {
                                    {"cpuFrameMs", summaryJson(offscreen.cpuMs)},
                                    {"gpuFrameMs", summaryJson(offscreen.gpuMs)},
                                    {"fps", offscreenFps}}},
+        {"uiTimerLatenessMs", json::Object{{"timerPeriodMs", static_cast<double>(kUiProbeMs)},
+                                           {"onScreen", summaryJson(m_onScreenLatenessMs)},
+                                           {"offScreen", summaryJson(m_offScreenLatenessMs)}}},
         {"gpuLimitedFps", gpuFps},
         {"targetFps", kTargetFps},
         {"meetsTarget", offscreenFps >= kTargetFps || onScreenFps >= kTargetFps},

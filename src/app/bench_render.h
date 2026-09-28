@@ -14,6 +14,10 @@
 //      is not capped by the display (render/offscreen_frames.h).
 // Then it prints one JSON document on stdout (mean, p50 and p95 frame times, fps,
 // load and upload times, GPU memory) and exits 0, or non-zero with a message.
+//
+// Throughout both phases a UI-thread timer ticks every kUiProbeMs; how late each tick
+// arrives ("uiTimerLatenessMs") shows how long rendering keeps the UI thread from
+// handling events (ARCHITECTURE §7, ADR-006).
 
 #include <QElapsedTimer>
 #include <QObject>
@@ -50,6 +54,7 @@ class RenderBenchmark final : public QObject {
     void orbit(int frame);
     void finishOnScreen();
     void fail(const QString& message);
+    void onUiProbe();
 
     MainWindow* m_window;
     BenchOptions m_options;
@@ -64,6 +69,11 @@ class RenderBenchmark final : public QObject {
     QString m_source;
     QTimer m_watchdog;
     bool m_finished = false;
+    QTimer m_uiProbe;
+    qint64 m_lastProbeNs = 0;
+    std::vector<double>* m_probeSink = nullptr; // where lateness goes; null = not recording
+    std::vector<double> m_onScreenLatenessMs;
+    std::vector<double> m_offScreenLatenessMs;
 };
 
 } // namespace cre::app
