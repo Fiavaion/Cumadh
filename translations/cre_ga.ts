@@ -226,6 +226,29 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
 </context>
 <context>
+    <name>cre::app::ImportOptionsDialog</name>
+    <message>
+        <source>Import Options</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 can contain several meshes. By default each one becomes its own object in the Objects panel.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Combine into one mesh</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>When checked, every mesh in the file is merged into a single object named after the file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Import</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>cre::app::MainWindow</name>
     <message>
         <source>3D viewport</source>
@@ -317,6 +340,14 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
     <message>
         <source>Show the ground plane</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Object&amp;s Panel</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show or hide the list of objects and their visibility</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -448,6 +479,10 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>%1: %2 objects, %3 vertices, %4 triangles, imported in %5 s</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>%1 - Cré</source>
         <translation type="unfinished"></translation>
     </message>
@@ -520,6 +555,21 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
     <message>
         <source>Right click</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>cre::app::ObjectsDock</name>
+    <message>
+        <source>Objects</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Objects:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Press Space to show or hide the current object</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -831,6 +881,10 @@ Press Esc to cancel.</source>
     </message>
     <message>
         <source>The 3D viewport ran out of GPU memory for its render targets.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The 3D viewport stopped: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

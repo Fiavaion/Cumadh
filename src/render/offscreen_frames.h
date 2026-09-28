@@ -22,8 +22,8 @@ struct OffscreenTimes {
 };
 
 // Draws `frames` frames with `renderer` at its current target size (resize() must have
-// been called) and format, using cameraFor(i) for frame i. False with `error` on
-// failure.
+// been called) and format, using cameraFor(i) for frame i, with every mesh shown.
+// False with `error` on failure.
 bool renderOffscreenFrames(gpu::Device& device, const Renderer& renderer, int frames,
                            const std::function<Camera(int)>& cameraFor, const DisplayOptions& options,
                            OffscreenTimes& times, std::string& error);

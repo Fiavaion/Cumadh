@@ -8,12 +8,16 @@ add_executable(cre
   bench_render.cpp
   main_window.h
   main_window.cpp
+  objects_dock.h
+  objects_dock.cpp
   camera_dock.h
   camera_dock.cpp
   colour_contrast.h
   colour_contrast.cpp
   hotkeys.h
   hotkeys.cpp
+  import_options_dialog.h
+  import_options_dialog.cpp
   preferences/app_preferences.h
   preferences/app_preferences.cpp
   preferences/hotkey_page.h

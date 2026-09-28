@@ -2,12 +2,14 @@
 
 #include "app/hotkeys.h"
 #include "app/main_window.h"
+#include "app/objects_dock.h"
 #include "app/smoke_ui_checks.h"
 #include "app/viewport/viewport_navigator.h"
 #include "app/viewport/vulkan_viewport.h"
 #include "app/vulkan_validation.h"
 #include "core/math/bounds.h"
 #include "core/mesh/mesh.h"
+#include "core/scene/scene.h"
 
 #include <QAction>
 #include <QCoreApplication>
@@ -15,7 +17,9 @@
 #include <QDoubleSpinBox>
 #include <QGuiApplication>
 #include <QImage>
+#include <QKeyEvent>
 #include <QKeySequence>
+#include <QListWidget>
 #include <QPointF>
 #include <QSize>
 #include <QWheelEvent>
@@ -25,6 +29,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <memory>
 
 // Qt Test's input injection, exported by QtGui (declared in qtestkeyboard.h and
 // qtestmouse.h). They feed QWindowSystemInterface synchronously, like the platform
@@ -176,7 +181,7 @@ void NavigationSmokeTest::buildSteps() {
         return problems.join(QStringLiteral("; "));
     };
     const NavigationSettings settings = m_window->navigator()->controller().settings();
-    const auto meshBounds = [this] { return boundsOf(m_window->viewport()->mesh()->positions); };
+    const auto meshBounds = [this] { return m_window->viewport()->visibleBounds(); };
 
     // Framing puts the focus and the tumble pivot at the centre (§2 "last framed").
     const auto framedOnMesh = [meshBounds](const Camera& after) {
@@ -356,6 +361,7 @@ void NavigationSmokeTest::buildSteps() {
                            key(Qt::Key_F, Qt::NoModifier);
                        },
                        [framedOnMesh](const Camera&, const Camera& after) { return framedOnMesh(after); }});
+    buildObjectSteps();
     // §2: editing the field of view in the Camera panel changes only the field of view.
     // The clip planes hold more digits than their boxes show, so writing the boxes
     // back would move them.
@@ -391,12 +397,134 @@ void NavigationSmokeTest::buildSteps() {
          Picture::Any});
 }
 
+QPoint NavigationSmokeTest::imagePixel(const ReadbackImage& image, Vec3 point) const {
+    const QSize size = m_window->viewport()->size();
+    const QPointF logical = toPixel(m_window->viewport()->camera(), point, size);
+    return {static_cast<int>(logical.x() * image.width / std::max(size.width(), 1)),
+            static_cast<int>(logical.y() * image.height / std::max(size.height(), 1))};
+}
+
+// MUDBOX_PARITY §11 (several objects, visibility) with §2 framing and picking: a second
+// copy of the sphere beside the first.
+void NavigationSmokeTest::buildObjectSteps() {
+    // True if `image` shows a mesh (not the background) at `pixel`; the grid and ground
+    // are off in these steps, so anything else there is the background.
+    const auto meshAt = [](const ReadbackImage& image, QPoint pixel) {
+        if (pixel.x() < 0 || pixel.y() < 0 || pixel.x() >= image.width || pixel.y() >= image.height) {
+            return false;
+        }
+        const render::Rgb8 c = image.at(pixel.x(), pixel.y());
+        const render::Rgb8 bg = render::kBackgroundColor;
+        return std::max({std::abs(c.r - bg.r), std::abs(c.g - bg.g), std::abs(c.b - bg.b)}) > 4;
+    };
+    const auto framedOn = [](const Camera& after, Vec3 centre) {
+        return closeTo(after.focus, centre, 1e-3f)
+                   ? QString()
+                   : QStringLiteral("focus %1, expected %2").arg(vec(after.focus), vec(centre));
+    };
+
+    // Two objects: both drawn, and A frames both.
+    m_steps.push_back({QStringLiteral("two-objects"),
+                       [this] {
+                           VulkanViewport* viewport = m_window->viewport();
+                           render::DisplayOptions bare;
+                           bare.grid = false;
+                           bare.groundPlane = false;
+                           viewport->setDisplayOptions(bare);
+                           const SceneObject& sphere = viewport->scene()->objects.front();
+                           const Aabb box = boundsOf(sphere.mesh.positions);
+                           m_objectRadius = box.size().x * 0.5f;
+                           const Vec3 offset{box.size().x * 2.5f, 0.0f, 0.0f};
+                           auto scene = std::make_shared<Scene>();
+                           scene->objects.push_back(SceneObject{"sphere", sphere.mesh, true});
+                           SceneObject copy{uniqueObjectName(scene->objects, "sphere"), sphere.mesh, true};
+                           for (Vec3& p : copy.mesh.positions) {
+                               p = p + offset;
+                           }
+                           scene->objects.push_back(std::move(copy));
+                           m_objectCentres[0] = box.center();
+                           m_objectCentres[1] = box.center() + offset;
+                           QString error;
+                           if (!viewport->setScene(std::move(scene), &error)) {
+                               m_log << error;
+                           }
+                           key(Qt::Key_A, Qt::NoModifier);
+                       },
+                       [this, framedOn](const Camera&, const Camera& after) {
+                           const QListWidget* list = m_window->objectsDock()->list();
+                           if (list->count() != 2 || list->item(1)->text() != QStringLiteral("sphere_2") ||
+                               list->item(1)->checkState() != Qt::Checked) {
+                               return QStringLiteral(
+                                   "the Objects panel does not list both objects as visible");
+                           }
+                           return framedOn(after, (m_objectCentres[0] + m_objectCentres[1]) * 0.5f);
+                       },
+                       Picture::Changes,
+                       [this, meshAt](const ReadbackImage& image) {
+                           for (const Vec3& centre : m_objectCentres) {
+                               if (!meshAt(image, imagePixel(image, centre))) {
+                                   return QStringLiteral("an object is not drawn at %1").arg(vec(centre));
+                               }
+                           }
+                           return QString();
+                       }});
+    // Tumble on object picks whichever visible object is under the cursor.
+    m_steps.push_back(
+        {QStringLiteral("pivot-on-second-object"),
+         [this] {
+             const QSize size = m_window->viewport()->size();
+             click(Qt::MiddleButton, Qt::AltModifier,
+                   toPixel(m_window->viewport()->camera(), m_objectCentres[1], size));
+         },
+         [this](const Camera&, const Camera& after) {
+             const float fromCentre = length(after.pivot - m_objectCentres[1]);
+             return closeTo(fromCentre, m_objectRadius, m_objectRadius * 0.03f)
+                        ? QString()
+                        : QStringLiteral("the pivot %1 is not on the second object").arg(vec(after.pivot));
+         },
+         Picture::Same});
+    // Space in the Objects panel hides the current object; A then frames only the other.
+    m_steps.push_back(
+        {QStringLiteral("hide-object"),
+         [this] {
+             QListWidget* list = m_window->objectsDock()->list();
+             list->setCurrentRow(1);
+             QKeyEvent space(QEvent::KeyPress, Qt::Key_Space, Qt::NoModifier, QStringLiteral(" "));
+             QCoreApplication::sendEvent(list, &space);
+             key(Qt::Key_A, Qt::NoModifier);
+         },
+         [this, framedOn](const Camera&, const Camera& after) {
+             const Scene* scene = m_window->viewport()->scene();
+             if (scene->objects[1].visible ||
+                 m_window->objectsDock()->list()->item(1)->checkState() != Qt::Unchecked) {
+                 return QStringLiteral("Space in the Objects panel did not hide the second object");
+             }
+             // The panel must keep Space from the viewport's Space hotkey (ortho toggle).
+             QKeyEvent override(QEvent::ShortcutOverride, Qt::Key_Space, Qt::NoModifier, QStringLiteral(" "));
+             override.ignore();
+             QCoreApplication::sendEvent(m_window->objectsDock()->list(), &override);
+             if (!override.isAccepted()) {
+                 return QStringLiteral("the Objects panel lets the Space hotkey take Space");
+             }
+             return framedOn(after, m_objectCentres[0]);
+         },
+         Picture::Changes,
+         [this, meshAt](const ReadbackImage& image) {
+             if (!meshAt(image, imagePixel(image, m_objectCentres[0]))) {
+                 return QStringLiteral("the visible object is not drawn");
+             }
+             return meshAt(image, imagePixel(image, m_objectCentres[1]))
+                        ? QStringLiteral("the hidden object is still drawn")
+                        : QString();
+         }});
+}
+
 void NavigationSmokeTest::onFramePresented() {
     if (m_finished) {
         return;
     }
     if (!m_started) {
-        if (++m_warmupFrames < kWarmupFrames || !m_window->viewport()->mesh()) {
+        if (++m_warmupFrames < kWarmupFrames || m_window->viewport()->scene() == nullptr) {
             m_window->viewport()->requestUpdate();
             return;
         }
@@ -471,6 +599,12 @@ void NavigationSmokeTest::captureDone() {
                    QStringLiteral("FAIL, step '%1': %2 % of pixels differ from the bookmarked view")
                        .arg(step.name)
                        .arg(differs * 100.0, 0, 'f', 2));
+            return;
+        }
+    }
+    if (step.image) {
+        if (const QString failure = step.image(image); !failure.isEmpty()) {
+            finish(SmokeResult::WrongColour, QStringLiteral("FAIL, step '%1': %2").arg(step.name, failure));
             return;
         }
     }

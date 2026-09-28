@@ -39,6 +39,11 @@ void saveNavigationPreferences(const NavigationPreferences& preferences);
 platform::TabletApi loadTabletApi();
 void saveTabletApi(platform::TabletApi api);
 
+// The import options last chosen in File > Import (MUDBOX_PARITY §12 import options):
+// whether a multi-object file is combined into one mesh. Off unless the user chose it.
+bool loadCombineImportedObjects();
+void saveCombineImportedObjects(bool combine);
+
 // The builtin schemes (Maya first) followed by valid files from <config>/navigation.
 // A user file whose id matches an earlier scheme is skipped, so Maya cannot be
 // replaced or removed (PRD D8). Problems with user files are appended to `warnings`.

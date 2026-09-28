@@ -4,12 +4,12 @@
 #include "core/mesh/mesh.h"
 #include "core/mesh/raycast.h"
 #include "core/scene/navigation.h"
+#include "core/scene/scene.h"
 
 #include <QMouseEvent>
 #include <QSize>
 #include <QWheelEvent>
 
-#include <memory>
 #include <optional>
 
 namespace cre::app {
@@ -101,14 +101,24 @@ bool ViewportNavigator::handleMouse(QEvent::Type type, const QMouseEvent& event)
 }
 
 bool ViewportNavigator::pivotAt(QPointF pixel) {
-    const std::shared_ptr<const Mesh>& mesh = m_viewport->mesh();
-    if (!mesh) {
+    const Scene* scene = m_viewport->scene();
+    if (scene == nullptr) {
         return false;
     }
     const QSize size = m_viewport->size();
     const Ray ray =
         rayThroughPixel(m_viewport->camera(), toVec2(pixel), Vec2{float(size.width()), float(size.height())});
-    const std::optional<RayHit> hit = raycast(*mesh, ray);
+    // The nearest hit on any visible object: hidden objects cannot be picked.
+    std::optional<RayHit> hit;
+    for (const SceneObject& object : scene->objects) {
+        if (!object.visible) {
+            continue;
+        }
+        const std::optional<RayHit> objectHit = raycast(object.mesh, ray);
+        if (objectHit && (!hit || objectHit->distance < hit->distance)) {
+            hit = objectHit;
+        }
+    }
     if (!hit) {
         return false;
     }

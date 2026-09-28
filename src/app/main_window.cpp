@@ -2,15 +2,17 @@
 
 #include "app/camera_dock.h"
 #include "app/hotkeys.h"
+#include "app/import_options_dialog.h"
+#include "app/objects_dock.h"
 #include "app/preferences/preferences_dialog.h"
 #include "app/qt_paths.h"
 #include "app/tablet_dock.h"
 #include "app/viewport/pointer_input.h"
 #include "app/viewport/viewport_navigator.h"
 #include "app/viewport/vulkan_viewport.h"
-#include "core/mesh/mesh.h"
 #include "core/mesh/triangulate.h"
 #include "core/scene/navigation.h"
+#include "core/scene/scene.h"
 #include "io/import.h"
 
 #include <QAction>
@@ -56,6 +58,8 @@ MainWindow::MainWindow(QVulkanInstance* vulkan)
     // Installed last, so its filter runs first and sees the input navigation consumes.
     m_pointerInput = new PointerInputRecorder(m_viewport);
 
+    m_objectsDock = new ObjectsDock(m_viewport, this);
+    addDockWidget(Qt::RightDockWidgetArea, m_objectsDock);
     m_cameraDock = new CameraDock(m_viewport, this);
     addDockWidget(Qt::RightDockWidgetArea, m_cameraDock);
     m_tabletDock = new TabletDock(m_pointerInput, this);
@@ -173,6 +177,14 @@ void MainWindow::createViewMenu() {
 
     createCameraMenus(viewMenu);
     viewMenu->addSeparator();
+    // MUDBOX_PARITY §11: the objects in the scene, with their visibility.
+    QAction* objectsPanel = m_objectsDock->toggleViewAction();
+    objectsPanel->setObjectName(QStringLiteral("window.objectsPanel"));
+    objectsPanel->setText(tr("Object&s Panel"));
+    objectsPanel->setStatusTip(tr("Show or hide the list of objects and their visibility"));
+    viewMenu->addAction(objectsPanel);
+    m_hotkeys->registerAction(objectsPanel, QString());
+
     QAction* cameraPanel = m_cameraDock->toggleViewAction();
     cameraPanel->setObjectName(QStringLiteral("window.cameraPanel"));
     cameraPanel->setText(tr("&Camera Panel"));
@@ -324,6 +336,16 @@ void MainWindow::importMeshWithDialog() {
         return;
     }
     m_lastImportDirectory = QFileInfo(path).absolutePath();
+    // MUDBOX_PARITY §12 import options, for formats that can hold several objects. The
+    // choice is remembered and offered again next time.
+    const io::ImportFormat* format = io::findImportFormat(toPath(path));
+    if (format != nullptr && format->severalObjects) {
+        ImportOptionsDialog options(QFileInfo(path).fileName(), loadCombineImportedObjects(), this);
+        if (options.exec() != QDialog::Accepted) {
+            return;
+        }
+        saveCombineImportedObjects(options.combineObjects());
+    }
     QString error;
     if (!importMeshFile(path, &error)) {
         QMessageBox::warning(this, tr("Import Mesh"), error);
@@ -337,30 +359,45 @@ bool MainWindow::importMeshFile(const QString& path, QString* error) {
     QElapsedTimer timer;
     timer.start();
 
-    io::MeshReadResult result = io::importMesh(toPath(path));
+    io::ImportOptions options;
+    options.combineObjects = loadCombineImportedObjects();
+    io::SceneReadResult result = io::importScene(toPath(path), options);
     const double readSeconds = static_cast<double>(timer.elapsed()) / 1000.0;
     bool ok = result.ok();
     QString message;
     if (!ok) {
         message = tr("Could not import %1: %2").arg(fileName, QString::fromStdString(result.error));
     } else {
-        auto mesh = std::make_shared<const Mesh>(std::move(result.mesh));
-        const uint64_t triangles = triangleCount(*mesh);
-        const uint32_t vertices = mesh->vertexCount();
+        auto scene = std::make_shared<Scene>(std::move(result.scene));
+        const std::size_t objects = scene->objects.size();
+        uint64_t triangles = 0;
+        uint64_t vertices = 0;
+        for (const SceneObject& object : scene->objects) {
+            triangles += triangleCount(object.mesh);
+            vertices += object.mesh.vertexCount();
+        }
         try {
-            ok = m_viewport->setMesh(std::move(mesh), &message);
+            ok = m_viewport->setScene(std::move(scene), &message);
         } catch (const std::bad_alloc&) {
             // Display needs triangulated copies of the mesh; a huge one can exhaust memory.
             ok = false;
             message = tr("Not enough memory to display %1").arg(fileName);
         }
         const double totalSeconds = static_cast<double>(timer.elapsed()) / 1000.0;
-        spdlog::info("Imported {}: {} vertices, {} triangles; read in {:.2f} s, displayed after {:.2f} s",
-                     fileName.toStdString(), vertices, triangles, readSeconds, totalSeconds);
-        if (ok) {
+        spdlog::info("Imported {}: {} objects, {} vertices, {} triangles; read in {:.2f} s, displayed after "
+                     "{:.2f} s",
+                     fileName.toStdString(), objects, vertices, triangles, readSeconds, totalSeconds);
+        if (ok && objects == 1) {
             message = tr("%1: %2 vertices, %3 triangles, imported in %4 s")
                           .arg(fileName)
-                          .arg(QLocale().toString(vertices))
+                          .arg(QLocale().toString(static_cast<qulonglong>(vertices)))
+                          .arg(QLocale().toString(static_cast<qulonglong>(triangles)))
+                          .arg(QLocale().toString(totalSeconds, 'f', 1));
+        } else if (ok) {
+            message = tr("%1: %2 objects, %3 vertices, %4 triangles, imported in %5 s")
+                          .arg(fileName)
+                          .arg(QLocale().toString(static_cast<qulonglong>(objects)))
+                          .arg(QLocale().toString(static_cast<qulonglong>(vertices)))
                           .arg(QLocale().toString(static_cast<qulonglong>(triangles)))
                           .arg(QLocale().toString(totalSeconds, 'f', 1));
         }

@@ -6,6 +6,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
+#include <string>
 #include <string_view>
 
 using Catch::Matchers::ContainsSubstring;
@@ -35,10 +36,27 @@ void checkTriangleImports(std::string_view extension, std::string_view contents)
     INFO("extension " << extension);
     const cre::test::TempFile file("cre_import", extension);
     REQUIRE(cre::test::writeFile(file.path(), contents));
-    const cre::io::MeshReadResult result = cre::io::importMesh(file.path());
+    // Every reader gives exactly one object; the single-mesh formats name it after the
+    // file, FBX after its node.
+    const cre::io::SceneReadResult result = cre::io::importScene(file.path());
     REQUIRE(result.ok());
-    CHECK(result.mesh.vertexCount() == 3);
-    CHECK(result.mesh.faceCount() == 1);
+    REQUIRE(result.scene.objects.size() == 1);
+    const cre::SceneObject& object = result.scene.objects[0];
+    CHECK(object.name == (cre::io::findImportFormat(file.path())->severalObjects
+                              ? std::string("T")
+                              : cre::io::objectNameForFile(file.path())));
+    CHECK(object.visible);
+    CHECK(object.mesh.vertexCount() == 3);
+    CHECK(object.mesh.faceCount() == 1);
+
+    // Combining a single object changes nothing.
+    cre::io::ImportOptions combine;
+    combine.combineObjects = true;
+    const cre::io::SceneReadResult combined = cre::io::importScene(file.path(), combine);
+    REQUIRE(combined.ok());
+    REQUIRE(combined.scene.objects.size() == 1);
+    CHECK(combined.scene.objects[0].name == object.name);
+    CHECK(combined.scene.objects[0].mesh.vertexCount() == 3);
 }
 
 } // namespace
@@ -70,15 +88,16 @@ TEST_CASE("Import: each format is read through the dispatch", "[io][import]") {
 TEST_CASE("Import: unknown extensions and reader errors are reported", "[io][import]") {
     const cre::test::TempFile unknown("cre_import", ".xyz");
     REQUIRE(cre::test::writeFile(unknown.path(), kObj));
-    CHECK_THAT(cre::io::importMesh(unknown.path()).error,
+    CHECK_THAT(cre::io::importScene(unknown.path()).error,
                ContainsSubstring("unsupported mesh file type '.xyz'") && ContainsSubstring("cre_import"));
-    CHECK_THAT(cre::io::importMesh("no_extension").error, ContainsSubstring("unsupported mesh file type ''"));
+    CHECK_THAT(cre::io::importScene("no_extension").error,
+               ContainsSubstring("unsupported mesh file type ''"));
 
     // The right reader runs: PLY text in a .stl file is not an STL.
     const cre::test::TempFile wrong("cre_import", ".stl");
     REQUIRE(cre::test::writeFile(wrong.path(), kPly));
-    CHECK_FALSE(cre::io::importMesh(wrong.path()).ok());
+    CHECK_FALSE(cre::io::importScene(wrong.path()).ok());
 
-    CHECK_THAT(cre::io::importMesh(unknown.path().parent_path() / "cre_no_such_mesh_9e2b.fbx").error,
+    CHECK_THAT(cre::io::importScene(unknown.path().parent_path() / "cre_no_such_mesh_9e2b.fbx").error,
                ContainsSubstring("cre_no_such_mesh_9e2b.fbx"));
 }

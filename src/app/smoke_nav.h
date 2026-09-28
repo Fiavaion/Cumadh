@@ -14,19 +14,24 @@
 // Steps: framed view; Alt+LMB tumble; Alt+MMB track; Alt+RMB dolly; wheel zoom; A frame
 // all; Alt+MMB click pivot (tumble on object: the frame must NOT change); Alt+LMB tumble
 // about the pivot (the picked point keeps its pixel); Num+1 front ortho; Space perspective;
-// Ctrl+1 store, tumble, 1 recall; Blender scheme MMB tumble; F frame selected; a field
-// of view edit in the Camera panel; keyboard and accessibility checks (smoke_ui_checks.h).
+// Ctrl+1 store, tumble, 1 recall; Blender scheme MMB tumble; F frame selected; a scene
+// of two objects (both drawn and framed by A, the pivot click picks the second one,
+// Space in the Objects panel hides it and A then frames only the first, MUDBOX_PARITY
+// §11); a field of view edit in the Camera panel; keyboard and accessibility checks
+// (smoke_ui_checks.h).
 //
 // Shortcuts only fire in the active window. If the window manager refuses to activate
 // the window (a background process on Windows), key steps trigger the bound action
 // directly after checking that the key is bound to it, and the result says so.
 
 #include "app/smoke_test.h"
+#include "core/math/vec.h"
 #include "core/scene/camera.h"
 #include "render/renderer.h"
 
 #include <QElapsedTimer>
 #include <QObject>
+#include <QPoint>
 #include <QPointF>
 #include <QString>
 #include <QStringList>
@@ -38,6 +43,7 @@
 namespace cre::app {
 
 class MainWindow;
+struct ReadbackImage;
 
 class NavigationSmokeTest final : public QObject {
     Q_OBJECT
@@ -59,9 +65,14 @@ class NavigationSmokeTest final : public QObject {
         // Returns an empty string if the camera is as expected after act().
         std::function<QString(const Camera& before, const Camera& after)> check;
         Picture picture = Picture::Changes;
+        // Optional: returns an empty string if the frame read back after act() is right.
+        std::function<QString(const ReadbackImage& image)> image = nullptr;
     };
 
     void buildSteps();
+    void buildObjectSteps();
+    // Where a world point is drawn in a read-back frame, in its (physical) pixels.
+    QPoint imagePixel(const ReadbackImage& image, Vec3 point) const;
     void onFramePresented();
     void runStep();
     void captureDone();
@@ -88,7 +99,9 @@ class NavigationSmokeTest final : public QObject {
     std::vector<render::Rgb8> m_previous;
     std::vector<render::Rgb8> m_bookmarkedFrame;
     Camera m_bookmarkedCamera;
-    QPointF m_pivotClick; // where the pivot step clicked, in viewport pixels
+    QPointF m_pivotClick;        // where the pivot step clicked, in viewport pixels
+    Vec3 m_objectCentres[2];     // the two-object steps: each object's bounds centre
+    float m_objectRadius = 0.0f; // and its radius (both are the same sphere)
     QTimer m_watchdog;
     QStringList m_log;
     QStringList m_uiFailures; // from the keyboard-ui step

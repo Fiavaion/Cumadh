@@ -15,14 +15,15 @@ namespace cre::app {
 
 class CameraDock;
 class HotkeyManager;
+class ObjectsDock;
 class PointerInputRecorder;
 class TabletDock;
 class ViewportNavigator;
 class VulkanViewport;
 
 // The application shell: the Vulkan viewport, the File, Edit and View menus, the
-// Camera and Tablet Diagnostics panels and a status bar. More docks arrive with the milestones that need
-// them.
+// Objects, Camera and Tablet Diagnostics panels and a status bar. More docks arrive
+// with the milestones that need them.
 //
 // Every command is a QAction with a stable object name (e.g. "view.wireframe")
 // registered with the hotkey system (hotkeys.h), which owns its shortcut, so every
@@ -38,6 +39,7 @@ class MainWindow final : public QMainWindow {
     HotkeyManager* hotkeys() const { return m_hotkeys; }
     PointerInputRecorder* pointerInput() const { return m_pointerInput; }
     TabletDock* tabletDock() const { return m_tabletDock; }
+    ObjectsDock* objectsDock() const { return m_objectsDock; }
 
     // The tablet API in effect (platform::activeTabletApi()), shown in the Tablet
     // Diagnostics panel.
@@ -46,8 +48,10 @@ class MainWindow final : public QMainWindow {
     // Applies navigation preferences (scheme, tumble on object, wheel target).
     void applyNavigationPreferences(const NavigationPreferences& preferences);
 
-    // Reads a mesh file (format chosen by extension, io/import.h) and shows it.
-    // Returns false and sets `error` (user-readable) on failure.
+    // Reads a mesh file (format chosen by extension, io/import.h) and shows its objects
+    // in place of the current scene, combined into one mesh if the saved import option
+    // says so (File > Import asks and saves it). Returns false and sets `error`
+    // (user-readable) on failure.
     bool importMeshFile(const QString& path, QString* error);
 
   protected:
@@ -71,6 +75,7 @@ class MainWindow final : public QMainWindow {
     ViewportNavigator* m_navigator = nullptr;
     HotkeyManager* m_hotkeys = nullptr;
     CameraDock* m_cameraDock = nullptr;
+    ObjectsDock* m_objectsDock = nullptr;
     PointerInputRecorder* m_pointerInput = nullptr;
     TabletDock* m_tabletDock = nullptr;
     platform::TabletApi m_tabletApiInUse = platform::TabletApi::SystemDefault;

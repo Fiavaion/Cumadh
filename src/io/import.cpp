@@ -9,15 +9,28 @@
 #include <array>
 #include <new>
 #include <string>
+#include <utility>
 
 namespace cre::io {
 namespace {
 
+// Adapts a single-mesh reader (OBJ, PLY, STL) to a scene of one object.
+template <MeshReadResult (*Load)(const std::filesystem::path&)>
+SceneReadResult readSingleObject(const std::filesystem::path& path) {
+    MeshReadResult read = Load(path);
+    SceneReadResult result;
+    result.error = std::move(read.error);
+    if (result.ok()) {
+        result.scene.objects.push_back(SceneObject{objectNameForFile(path), std::move(read.mesh), true});
+    }
+    return result;
+}
+
 constexpr std::array kFormats = {
-    ImportFormat{".obj", "Wavefront OBJ", &loadObjFile},
-    ImportFormat{".fbx", "Autodesk FBX", &loadFbxFile},
-    ImportFormat{".ply", "Stanford PLY", &loadPlyFile},
-    ImportFormat{".stl", "STL", &loadStlFile},
+    ImportFormat{".obj", "Wavefront OBJ", &readSingleObject<&loadObjFile>, false},
+    ImportFormat{".fbx", "Autodesk FBX", &loadFbxFile, true},
+    ImportFormat{".ply", "Stanford PLY", &readSingleObject<&loadPlyFile>, false},
+    ImportFormat{".stl", "STL", &readSingleObject<&loadStlFile>, false},
 };
 
 // ASCII-only lower-casing: every extension we recognise is ASCII, and anything else
@@ -29,6 +42,12 @@ std::string lowerAscii(std::u8string_view text) {
         out += (c >= u8'A' && c <= u8'Z') ? static_cast<char>(c - u8'A' + u8'a') : static_cast<char>(c);
     }
     return out;
+}
+
+SceneReadResult failure(std::string message) {
+    SceneReadResult result;
+    result.error = std::move(message);
+    return result;
 }
 
 } // namespace
@@ -45,20 +64,30 @@ const ImportFormat* findImportFormat(const std::filesystem::path& path) {
     return nullptr;
 }
 
-MeshReadResult importMesh(const std::filesystem::path& path) {
+std::string objectNameForFile(const std::filesystem::path& path) {
+    const std::u8string stem = path.stem().u8string();
+    return stem.empty() ? std::string("mesh") : std::string(stem.begin(), stem.end());
+}
+
+SceneReadResult importScene(const std::filesystem::path& path, const ImportOptions& options) {
     const ImportFormat* format = findImportFormat(path);
     if (format == nullptr) {
-        return MeshReadResult{Mesh{},
-                              "unsupported mesh file type '" + lowerAscii(path.extension().u8string()) +
-                                  "' (expected .obj, .fbx, .ply or .stl): " + detail::displayPath(path)};
+        return failure("unsupported mesh file type '" + lowerAscii(path.extension().u8string()) +
+                       "' (expected .obj, .fbx, .ply or .stl): " + detail::displayPath(path));
     }
     // Readers reserve memory from the counts in a file's header (bounded by the file's
     // size, but a large honest file can still exceed what the machine has); running out
     // is a failed import, not a crash.
     try {
-        return format->read(path);
+        SceneReadResult result = format->read(path);
+        if (result.ok() && options.combineObjects && result.scene.objects.size() > 1 &&
+            !combineObjects(result.scene, objectNameForFile(path))) {
+            return failure("the objects in " + detail::displayPath(path) +
+                           " together have too many vertices to combine into one mesh (2^32 or more)");
+        }
+        return result;
     } catch (const std::bad_alloc&) {
-        return MeshReadResult{Mesh{}, "not enough memory to import " + detail::displayPath(path)};
+        return failure("not enough memory to import " + detail::displayPath(path));
     }
 }
 

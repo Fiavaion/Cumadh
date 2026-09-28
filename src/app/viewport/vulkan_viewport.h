@@ -5,12 +5,19 @@
 // (render_thread.h, ADR-006); this class lives on the UI thread and never calls Vulkan
 // itself beyond asking Qt for the window's surface.
 //
-// The viewport owns what is shown and how: the mesh, the camera and the display
-// options. Navigation edits camera() and then calls notifyCameraChanged(), which hands
-// a copy to the render thread; frames are drawn only when something asks for one, so
-// an idle viewport costs no GPU time.
+// The viewport owns what is shown and how: the scene (its objects and their
+// visibility), the camera and the display options. Navigation edits camera() and then
+// calls notifyCameraChanged(), which hands a copy to the render thread; frames are
+// drawn only when something asks for one, so an idle viewport costs no GPU time.
+//
+// Each scene object is uploaded as its own buffer set and drawn with its own draw call
+// (render/renderer.h). The render thread reads the objects' meshes through shared
+// pointers into the scene, so a scene's object list and meshes never change once it is
+// shown; only the visibility flags do, on the UI thread, and they reach the render
+// thread as a copy in FrameState. A new scene replaces the old one entirely.
 
 #include "app/viewport/render_thread.h"
+#include "core/math/bounds.h"
 #include "core/scene/camera.h"
 #include "core/scene/camera_bookmarks.h"
 #include "render/renderer.h"
@@ -18,13 +25,14 @@
 #include <QString>
 #include <QWindow>
 
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <memory>
 #include <vector>
 
 namespace cre {
-struct Mesh;
+struct Scene;
 }
 
 namespace cre::app {
@@ -47,11 +55,19 @@ class VulkanViewport final : public QWindow {
     VulkanViewport();
     ~VulkanViewport() override;
 
-    // Shows `mesh` and frames the camera on it. If the renderer runs, this waits for
-    // the render thread to upload it (false + `error` on failure); otherwise the upload
-    // happens when it starts and a failure is reported through renderError().
-    bool setMesh(std::shared_ptr<const Mesh> mesh, QString* error);
-    const std::shared_ptr<const Mesh>& mesh() const { return m_mesh; }
+    // Shows `scene` instead of the current one (whose GPU buffers are freed first) and
+    // frames the camera on it. If the renderer runs, this waits for the render thread
+    // to upload every object (false + `error` on failure, and nothing is shown);
+    // otherwise the upload happens when it starts and a failure is reported through
+    // renderError(). Null shows nothing. Emits sceneChanged().
+    bool setScene(std::shared_ptr<Scene> scene, QString* error);
+    // The scene shown, or null. Change visibility through setObjectVisible() only.
+    const Scene* scene() const { return m_scene.get(); }
+    // Shows or hides object `index` (MUDBOX_PARITY §11 Object List visibility) and
+    // emits objectVisibilityChanged(). The camera does not move. Out-of-range: no-op.
+    void setObjectVisible(std::size_t index, bool visible);
+    // Bounds of the visible objects (empty if none), what frameAll() fits in the view.
+    Aabb visibleBounds() const;
 
     // The camera, for navigation. Call notifyCameraChanged() after changing it.
     Camera& camera() { return m_camera; }
@@ -60,11 +76,11 @@ class VulkanViewport final : public QWindow {
     void notifyCameraChanged();
     // Width / height of the drawable area (1 before the window has a size).
     float aspectRatio() const;
-    // Frames everything displayed (MUDBOX_PARITY §2, `A`), keeping the view direction.
+    // Frames every visible object (MUDBOX_PARITY §2, `A`), keeping the view direction.
     void frameAll();
-    // Frames the selection (MUDBOX_PARITY §2, `F`). Cré has no selection yet and shows
-    // one object, which counts as selected, so this frames that object: the same view
-    // as frameAll() until M3 brings face and object selection.
+    // Frames the selection (MUDBOX_PARITY §2, `F`). Cré has no selection yet, so this
+    // frames the visible objects: the same view as frameAll() until M3 brings face and
+    // object selection.
     void frameSelection();
 
     // Camera bookmarks 1..9 (MUDBOX_PARITY §2). Recalling an empty slot does nothing
@@ -106,6 +122,9 @@ class VulkanViewport final : public QWindow {
     void framePresented(int totalFrames);
     void cameraChanged();
     void bookmarksChanged();
+    // The scene was replaced (setScene): the object list is new.
+    void sceneChanged();
+    void objectVisibilityChanged(int index);
     // The renderer could not start or stopped, or a mesh could not be uploaded
     // (user-readable).
     void renderError(const QString& message);
@@ -125,7 +144,7 @@ class VulkanViewport final : public QWindow {
     void frameIfPending();
 
     std::unique_ptr<RenderThread> m_renderThread;
-    std::shared_ptr<const Mesh> m_mesh;
+    std::shared_ptr<Scene> m_scene;
     Camera m_camera;
     CameraBookmarks m_bookmarks;
     render::DisplayOptions m_displayOptions;

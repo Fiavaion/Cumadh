@@ -2,18 +2,19 @@
 
 // FBX reading through ufbx (MUDBOX_PARITY §12: import FBX). Binary and ASCII FBX.
 //
-// Every node that carries a mesh contributes one copy of it (so instanced meshes appear
-// once per instance), with the node's full geometry-to-world transform baked into the
-// positions, and all of them are merged into one Mesh. One mesh is what the rest of
-// M1 works with; returning separate objects waits until the scene has more than one
-// sculptable mesh. Nodes whose transform mirrors (negative determinant) have their
-// face winding reversed so their faces keep facing outward.
+// Every node that carries a mesh becomes one scene object (MUDBOX_PARITY §11, several
+// meshes in the Object List), named after the node and made unique ("Body", "Body_2"),
+// in hierarchy order (depth first: a node, then its children in file order, as an
+// outliner lists them). Instanced meshes appear once per node that uses them. The
+// node's full geometry-to-world transform is baked into the positions, and nodes whose
+// transform mirrors (negative determinant) have their face winding reversed so their
+// faces keep facing outward. io::importScene can combine the objects into one mesh.
 //
-// Polygons stay polygons. UVs are kept per corner from the first UV set of each mesh;
-// meshes without UVs get (0, 0) corners if any other mesh has them. The scene is
-// converted to right-handed Y-up (the Cré and Mudbox convention); units are left as
-// the file has them. Point and line "faces" (fewer than three corners) are dropped.
-// Normals, materials, skinning, blend shapes and animation are ignored.
+// Polygons stay polygons. UVs are kept per corner from the first UV set of each mesh.
+// The scene is converted to right-handed Y-up (the Cré and Mudbox convention); units
+// are left as the file has them. Point and line "faces" (fewer than three corners) are
+// dropped, and a node left with no faces gives no object. Normals, materials, skinning,
+// blend shapes and animation are ignored.
 
 #include "io/mesh_read_result.h"
 
@@ -22,11 +23,11 @@
 
 namespace cre::io {
 
-// Parses FBX file contents. The returned mesh has no adjacency; call rebuildAdjacency()
-// if needed. A file with no polygon meshes is an error.
-MeshReadResult readFbx(std::string_view data);
+// Parses FBX file contents. The meshes have no adjacency; call rebuildAdjacency() if
+// needed. A file with no polygon meshes is an error.
+SceneReadResult readFbx(std::string_view data);
 
 // Reads and parses a file. Errors include I/O failures.
-MeshReadResult loadFbxFile(const std::filesystem::path& path);
+SceneReadResult loadFbxFile(const std::filesystem::path& path);
 
 } // namespace cre::io

@@ -225,35 +225,45 @@ void Renderer::releaseTargets() {
     m_extent = {};
 }
 
-bool Renderer::setMesh(const Mesh& mesh, std::string& error) {
-    clearMesh();
-    auto uploaded = std::make_unique<GpuMesh>();
-    if (!uploaded->upload(m_device, mesh, error)) {
-        return false;
+bool Renderer::setMeshes(std::span<const Mesh* const> meshes, std::string& error) {
+    clearMeshes(); // before uploading, so old and new never need GPU memory together
+    std::vector<std::unique_ptr<GpuMesh>> uploaded;
+    uploaded.reserve(meshes.size());
+    for (const Mesh* mesh : meshes) {
+        auto gpuMesh = std::make_unique<GpuMesh>();
+        if (!gpuMesh->upload(m_device, *mesh, error)) {
+            return false; // `uploaded` frees what did fit
+        }
+        uploaded.push_back(std::move(gpuMesh));
     }
-    m_mesh = std::move(uploaded);
+    m_meshes = std::move(uploaded);
     return true;
 }
 
-void Renderer::clearMesh() {
-    if (m_mesh) {
+void Renderer::clearMeshes() {
+    if (!m_meshes.empty()) {
         m_device.waitIdle(); // frames in flight may still read the old buffers
-        m_mesh.reset();
+        m_meshes.clear();
     }
 }
 
 Aabb Renderer::sceneBounds() const {
-    if (m_mesh && !m_mesh->bounds.empty()) {
-        return m_mesh->bounds;
+    Aabb bounds;
+    for (const std::unique_ptr<GpuMesh>& mesh : m_meshes) {
+        if (!mesh->bounds.empty()) {
+            bounds.extend(mesh->bounds.min);
+            bounds.extend(mesh->bounds.max);
+        }
     }
-    Aabb unit;
-    unit.extend({-1.0f, -1.0f, -1.0f});
-    unit.extend({1.0f, 1.0f, 1.0f});
-    return unit;
+    if (bounds.empty()) {
+        bounds.extend({-1.0f, -1.0f, -1.0f});
+        bounds.extend({1.0f, 1.0f, 1.0f});
+    }
+    return bounds;
 }
 
 void Renderer::record(VkCommandBuffer commands, const FrameTarget& target, const Camera& camera,
-                      const DisplayOptions& options) const {
+                      const DisplayOptions& options, const std::vector<bool>& visible) const {
     const gpu::DeviceFunctions& vk = m_device.vk();
     const bool multisampled = m_samples != VK_SAMPLE_COUNT_1_BIT;
 
@@ -329,8 +339,8 @@ void Renderer::record(VkCommandBuffer commands, const FrameTarget& target, const
 
     const float aspect =
         static_cast<float>(target.extent.width) / std::max(1.0f, float(target.extent.height));
-    if (m_mesh) {
-        recordMesh(commands, camera, aspect, options.wireframe);
+    if (!m_meshes.empty()) {
+        recordMeshes(commands, camera, aspect, options.wireframe, visible);
     }
     if (options.grid || options.groundPlane) {
         recordGrid(commands, camera, aspect, options);
@@ -346,31 +356,49 @@ void Renderer::record(VkCommandBuffer commands, const FrameTarget& target, const
                           forCopy ? VK_ACCESS_2_TRANSFER_READ_BIT : VK_ACCESS_2_NONE});
 }
 
-void Renderer::recordMesh(VkCommandBuffer commands, const Camera& camera, float aspect,
-                          bool wireframe) const {
+// One indexed draw per shown object (and one more per object for the wireframe); the
+// pipeline, matcap and camera are bound once for all of them.
+void Renderer::recordMeshes(VkCommandBuffer commands, const Camera& camera, float aspect, bool wireframe,
+                            const std::vector<bool>& visible) const {
     const gpu::DeviceFunctions& vk = m_device.vk();
+    const auto shown = [&visible](std::size_t index) { return index >= visible.size() || visible[index]; };
+    const VkDeviceSize offsets[] = {0, 0};
+
     const MeshPush push{camera.viewProjection(aspect), camera.viewMatrix()};
     vk.vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, m_meshPipeline.handle());
     vk.vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, m_meshPipeline.layout(), 0, 1,
                                &m_matcapSet, 0, nullptr);
     vk.vkCmdPushConstants(commands, m_meshPipeline.layout(),
                           VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(push), &push);
-    const VkBuffer streams[] = {m_mesh->positions.handle(), m_mesh->normals.handle()};
-    const VkDeviceSize offsets[] = {0, 0};
-    vk.vkCmdBindVertexBuffers(commands, 0, 2, streams, offsets);
-    vk.vkCmdBindIndexBuffer(commands, m_mesh->triangles.handle(), 0, VK_INDEX_TYPE_UINT32);
-    vk.vkCmdDrawIndexed(commands, m_mesh->triangleIndexCount, 1, 0, 0, 0);
+    for (std::size_t i = 0; i < m_meshes.size(); ++i) {
+        if (!shown(i)) {
+            continue;
+        }
+        const GpuMesh& mesh = *m_meshes[i];
+        const VkBuffer streams[] = {mesh.positions.handle(), mesh.normals.handle()};
+        vk.vkCmdBindVertexBuffers(commands, 0, 2, streams, offsets);
+        vk.vkCmdBindIndexBuffer(commands, mesh.triangles.handle(), 0, VK_INDEX_TYPE_UINT32);
+        vk.vkCmdDrawIndexed(commands, mesh.triangleIndexCount, 1, 0, 0, 0);
+    }
 
-    if (wireframe && m_mesh->edgeIndexCount > 0) {
-        WireframePush wirePush{push.viewProjection, {}};
-        std::copy(std::begin(kWireframeColor), std::end(kWireframeColor), wirePush.color);
-        vk.vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, m_wireframePipeline.handle());
-        vk.vkCmdPushConstants(commands, m_wireframePipeline.layout(),
-                              VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(wirePush),
-                              &wirePush);
-        vk.vkCmdBindVertexBuffers(commands, 0, 1, streams, offsets); // positions only
-        vk.vkCmdBindIndexBuffer(commands, m_mesh->edges.handle(), 0, VK_INDEX_TYPE_UINT32);
-        vk.vkCmdDrawIndexed(commands, m_mesh->edgeIndexCount, 1, 0, 0, 0);
+    if (!wireframe) {
+        return;
+    }
+    WireframePush wirePush{push.viewProjection, {}};
+    std::copy(std::begin(kWireframeColor), std::end(kWireframeColor), wirePush.color);
+    vk.vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, m_wireframePipeline.handle());
+    vk.vkCmdPushConstants(commands, m_wireframePipeline.layout(),
+                          VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(wirePush),
+                          &wirePush);
+    for (std::size_t i = 0; i < m_meshes.size(); ++i) {
+        const GpuMesh& mesh = *m_meshes[i];
+        if (!shown(i) || mesh.edgeIndexCount == 0) {
+            continue;
+        }
+        const VkBuffer positions = mesh.positions.handle();
+        vk.vkCmdBindVertexBuffers(commands, 0, 1, &positions, offsets);
+        vk.vkCmdBindIndexBuffer(commands, mesh.edges.handle(), 0, VK_INDEX_TYPE_UINT32);
+        vk.vkCmdDrawIndexed(commands, mesh.edgeIndexCount, 1, 0, 0, 0);
     }
 }
 

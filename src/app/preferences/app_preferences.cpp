@@ -19,6 +19,7 @@ const QString kSchemeKey = QStringLiteral("navigation/scheme");
 const QString kTumbleOnObjectKey = QStringLiteral("navigation/tumbleOnObject");
 const QString kWheelTowardCursorKey = QStringLiteral("navigation/wheelTowardCursor");
 const QString kTabletApiKey = QStringLiteral("tablet/api");
+const QString kCombineObjectsKey = QStringLiteral("import/combineObjects");
 
 QSettings openSettings() {
     return QSettings(configDirectory() + QStringLiteral("/preferences.ini"), QSettings::IniFormat);
@@ -62,6 +63,17 @@ void saveTabletApi(platform::TabletApi api) {
     QSettings settings = openSettings();
     const std::string_view id = platform::tabletApiId(api);
     settings.setValue(kTabletApiKey, QString::fromUtf8(id.data(), static_cast<qsizetype>(id.size())));
+    settings.sync();
+    if (settings.status() != QSettings::NoError) {
+        spdlog::error("Preferences could not be written to {}", settings.fileName().toStdString());
+    }
+}
+
+bool loadCombineImportedObjects() { return openSettings().value(kCombineObjectsKey, false).toBool(); }
+
+void saveCombineImportedObjects(bool combine) {
+    QSettings settings = openSettings();
+    settings.setValue(kCombineObjectsKey, combine);
     settings.sync();
     if (settings.status() != QSettings::NoError) {
         spdlog::error("Preferences could not be written to {}", settings.fileName().toStdString());

@@ -44,7 +44,7 @@ bool renderOffscreenFrames(gpu::Device& device, const Renderer& renderer, int fr
             if (timer) {
                 timer->begin(commands, 0);
             }
-            renderer.record(commands, target, camera, options);
+            renderer.record(commands, target, camera, options, {}); // every object shown
             if (timer) {
                 timer->end(commands, 0);
             }

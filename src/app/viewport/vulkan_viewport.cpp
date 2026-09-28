@@ -1,8 +1,8 @@
 #include "app/viewport/vulkan_viewport.h"
 
-#include "core/math/bounds.h"
 #include "core/mesh/mesh.h"
 #include "core/scene/navigation.h"
+#include "core/scene/scene.h"
 
 #include <QExposeEvent>
 #include <QPlatformSurfaceEvent>
@@ -19,6 +19,17 @@ namespace cre::app {
 namespace {
 
 constexpr float kDegrees = 3.14159265359f / 180.0f;
+
+// One pointer per object's mesh, each sharing ownership of the whole scene.
+std::vector<std::shared_ptr<const Mesh>> meshesOf(const std::shared_ptr<Scene>& scene) {
+    std::vector<std::shared_ptr<const Mesh>> meshes;
+    if (scene) {
+        for (const SceneObject& object : scene->objects) {
+            meshes.emplace_back(scene, &object.mesh); // aliasing constructor
+        }
+    }
+    return meshes;
+}
 
 } // namespace
 
@@ -69,6 +80,11 @@ FrameState VulkanViewport::frameState() const {
     state.pixelSize = {static_cast<uint32_t>(std::lround(width() * scale)),
                        static_cast<uint32_t>(std::lround(height() * scale))};
     state.exposed = isExposed();
+    if (m_scene) {
+        for (const SceneObject& object : m_scene->objects) {
+            state.visible.push_back(object.visible);
+        }
+    }
     return state;
 }
 
@@ -93,7 +109,7 @@ void VulkanViewport::startRendering() {
         reinterpret_cast<PFN_vkGetInstanceProcAddr>(instance->getInstanceProcAddr("vkGetInstanceProcAddr"));
     setup.instance = instance->vkInstance();
     setup.surface = surface;
-    setup.mesh = m_mesh;
+    setup.meshes = meshesOf(m_scene);
     setup.state = frameState();
 
     // The callbacks run on the render thread: forward each to the UI thread. The
@@ -155,34 +171,59 @@ void VulkanViewport::onRenderFailure(RenderFailure failure, const QString& detai
     }
 }
 
-bool VulkanViewport::setMesh(std::shared_ptr<const Mesh> mesh, QString* error) {
-    m_mesh = std::move(mesh);
+bool VulkanViewport::setScene(std::shared_ptr<Scene> scene, QString* error) {
+    m_scene = std::move(scene);
     m_framePending = true;
     bool uploaded = true;
     if (m_renderThread) {
-        const std::shared_ptr<const Mesh> shown = m_mesh;
+        const std::vector<std::shared_ptr<const Mesh>> shown = meshesOf(m_scene);
         std::string uploadError;
-        // Waits for the upload; std::bad_alloc from it is rethrown here.
+        // Waits for the upload; std::bad_alloc from it is rethrown here. One job for
+        // every object: the old buffers are freed, then each object gets its own.
         m_renderThread->call([&](RenderContext* context) {
             if (context == nullptr) {
                 return; // no renderer: nothing to upload to
             }
-            if (!shown) {
-                context->renderer.clearMesh();
-                return;
+            std::vector<const Mesh*> meshes;
+            for (const std::shared_ptr<const Mesh>& mesh : shown) {
+                meshes.push_back(mesh.get());
             }
-            uploaded = context->renderer.setMesh(*shown, uploadError);
+            uploaded = context->renderer.setMeshes(meshes, uploadError);
         });
         if (!uploaded && error != nullptr) {
             *error = tr("The mesh could not be displayed: %1").arg(QString::fromStdString(uploadError));
         }
     }
     if (!uploaded) {
-        m_mesh.reset();
+        m_scene.reset();
     }
+    emit sceneChanged();
     frameIfPending();
     scheduleFrame();
     return uploaded;
+}
+
+void VulkanViewport::setObjectVisible(std::size_t index, bool visible) {
+    if (!m_scene || index >= m_scene->objects.size() || m_scene->objects[index].visible == visible) {
+        return;
+    }
+    m_scene->objects[index].visible = visible;
+    emit objectVisibilityChanged(static_cast<int>(index));
+    scheduleFrame();
+}
+
+Aabb VulkanViewport::visibleBounds() const {
+    Aabb bounds;
+    if (m_scene) {
+        for (const SceneObject& object : m_scene->objects) {
+            if (object.visible) {
+                for (const Vec3& p : object.mesh.positions) {
+                    bounds.extend(p);
+                }
+            }
+        }
+    }
+    return bounds;
 }
 
 float VulkanViewport::aspectRatio() const {
@@ -206,11 +247,7 @@ void VulkanViewport::frameIfPending() {
 }
 
 void VulkanViewport::frameAll() {
-    Aabb bounds;
-    if (m_mesh) {
-        bounds = boundsOf(m_mesh->positions);
-    }
-    frameBox(m_camera, bounds, aspectRatio()); // an empty box frames the unit cube
+    frameBox(m_camera, visibleBounds(), aspectRatio()); // an empty box frames the unit cube
     notifyCameraChanged();
 }
 

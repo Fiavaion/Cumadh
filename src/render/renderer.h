@@ -3,7 +3,7 @@
 // The viewport renderer (ARCHITECTURE §6): draws the scene into a frame target.
 //
 // Passes, in order, inside one dynamic-rendering scope:
-//   1. mesh surface, matcap shaded                       (MUDBOX_PARITY §10)
+//   1. mesh surfaces, matcap shaded, one draw per object  (MUDBOX_PARITY §10, §11)
 //   2. wireframe overlay of the polygon edges, optional  (§10, hotkey W in §8)
 //   3. ground plane and grid on y = 0, each optional     (§10)
 // Rendering is multisampled (4x where supported) into the renderer's own colour and
@@ -19,7 +19,9 @@
 
 #include <cstdint>
 #include <memory>
+#include <span>
 #include <string>
+#include <vector>
 
 namespace cre {
 struct Camera;
@@ -74,18 +76,22 @@ class Renderer {
     // Frees them (e.g. while the window is hidden).
     void releaseTargets();
 
-    // Replaces the displayed mesh. Waits for the GPU to finish with the old one.
-    bool setMesh(const Mesh& mesh, std::string& error);
-    void clearMesh();
-    const GpuMesh* mesh() const { return m_mesh.get(); }
+    // Replaces the displayed meshes, one GpuMesh (buffer set) per scene object, in
+    // order. Frees the old ones first, after waiting for the GPU to finish with them.
+    // On failure nothing is displayed and `error` says why.
+    bool setMeshes(std::span<const Mesh* const> meshes, std::string& error);
+    void clearMeshes();
+    const std::vector<std::unique_ptr<GpuMesh>>& meshes() const { return m_meshes; }
 
-    // Bounds of what is displayed; a unit box at the origin when there is no mesh.
+    // Bounds of every mesh, shown or hidden (the grid keeps its size when objects are
+    // hidden); a unit box at the origin when there are none.
     Aabb sceneBounds() const;
 
     // Records one frame into `commands` (which must be recording). resize() must have
-    // been called with target.extent.
+    // been called with target.extent. `visible[i]` false hides mesh i; meshes past the
+    // end of `visible` are shown.
     void record(VkCommandBuffer commands, const FrameTarget& target, const Camera& camera,
-                const DisplayOptions& options) const;
+                const DisplayOptions& options, const std::vector<bool>& visible) const;
 
     VkSampleCountFlagBits sampleCount() const { return m_samples; }
     VkFormat targetFormat() const { return m_targetFormat; }
@@ -95,7 +101,8 @@ class Renderer {
     explicit Renderer(gpu::Device& device) : m_device(device) {}
     bool createMatcap(std::string& error);
     bool createPipelines(std::string& error);
-    void recordMesh(VkCommandBuffer commands, const Camera& camera, float aspect, bool wireframe) const;
+    void recordMeshes(VkCommandBuffer commands, const Camera& camera, float aspect, bool wireframe,
+                      const std::vector<bool>& visible) const;
     void recordGrid(VkCommandBuffer commands, const Camera& camera, float aspect,
                     const DisplayOptions& options) const;
 
@@ -119,7 +126,7 @@ class Renderer {
     gpu::Pipeline m_wireframePipeline;
     gpu::Pipeline m_gridPipeline;
 
-    std::unique_ptr<GpuMesh> m_mesh;
+    std::vector<std::unique_ptr<GpuMesh>> m_meshes;
 };
 
 } // namespace cre::render

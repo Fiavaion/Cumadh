@@ -249,18 +249,22 @@ bool RenderThread::start() {
                  VK_API_VERSION_PATCH(props.apiVersion));
     m_callbacks.started(started);
 
-    if (m_setup.mesh) {
+    if (!m_setup.meshes.empty()) {
+        std::vector<const Mesh*> meshes;
+        for (const std::shared_ptr<const Mesh>& mesh : m_setup.meshes) {
+            meshes.push_back(mesh.get());
+        }
         std::string uploadError;
         bool uploaded = false;
         try {
-            uploaded = m_renderer->setMesh(*m_setup.mesh, uploadError);
+            uploaded = m_renderer->setMeshes(meshes, uploadError);
         } catch (const std::bad_alloc&) {
             uploadError = "not enough memory";
         }
         if (!uploaded) {
             m_callbacks.failed(RenderFailure::Upload, uploadError);
         }
-        m_setup.mesh.reset(); // the viewport holds its own reference
+        m_setup.meshes.clear(); // the viewport holds its own references
     }
     return true;
 }
@@ -320,7 +324,7 @@ RenderThread::FrameResult RenderThread::drawFrame(const FrameState& state, bool 
         m_frameTimer->begin(slot.commands, slotIndex);
         slot.timed = true;
     }
-    m_renderer->record(slot.commands, target, state.camera, state.options);
+    m_renderer->record(slot.commands, target, state.camera, state.options, state.visible);
     if (m_frameTimer) {
         m_frameTimer->end(slot.commands, slotIndex);
     }

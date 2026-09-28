@@ -10,8 +10,8 @@
 //   - setState(): the camera, display options, drawable size and visibility, copied
 //     under a lock; the latest state wins and a frame is drawn if one was asked for;
 //   - post() / call(): jobs that run on this thread between frames with the device and
-//     renderer. Mesh uploads go through here; M2's partial uploads of dirty BVH nodes
-//     are meant to be posted the same way (ARCHITECTURE §3, "GpuUploader").
+//     renderer. Mesh uploads (one buffer set per scene object) go through here; M2's partial uploads of dirty
+//     BVH nodes are meant to be posted the same way (ARCHITECTURE §3, "GpuUploader").
 // Results come back through Callbacks, invoked on this thread; the viewport forwards
 // them to the UI thread as queued calls. Nothing here ever waits for the UI thread, so
 // the UI thread may wait for this one (call(), the destructor) without deadlock.
@@ -56,8 +56,9 @@ struct RenderContext {
 struct FrameState {
     Camera camera;
     render::DisplayOptions options;
-    VkExtent2D pixelSize{}; // drawable size in physical pixels
-    bool exposed = false;   // false while hidden or minimised: nothing is drawn
+    VkExtent2D pixelSize{};    // drawable size in physical pixels
+    bool exposed = false;      // false while hidden or minimised: nothing is drawn
+    std::vector<bool> visible; // per uploaded mesh (scene object); missing entries are shown
 };
 
 // Facts about the device, reported once it is running.
@@ -77,7 +78,7 @@ struct FrameReadback {
 
 enum class RenderFailure {
     Start,  // no device or renderer: the viewport cannot draw
-    Upload, // the initial mesh could not be uploaded; rendering continues without it
+    Upload, // the initial meshes could not be uploaded; rendering continues without them
     Memory, // no GPU memory for the render targets; rendering stopped
     Lost,   // the device or the window surface was lost; rendering stopped
 };
@@ -88,7 +89,7 @@ class RenderThread {
         PFN_vkGetInstanceProcAddr getInstanceProcAddr = nullptr;
         VkInstance instance = VK_NULL_HANDLE;
         VkSurfaceKHR surface = VK_NULL_HANDLE;
-        std::shared_ptr<const Mesh> mesh; // uploaded once the renderer is running
+        std::vector<std::shared_ptr<const Mesh>> meshes; // uploaded once the renderer is running
         FrameState state;
     };
     struct Callbacks {

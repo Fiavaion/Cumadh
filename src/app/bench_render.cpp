@@ -10,6 +10,7 @@
 #include "core/mesh/mesh.h"
 #include "core/mesh/primitives.h"
 #include "core/mesh/triangulate.h"
+#include "core/scene/scene.h"
 #include "gpu/device.h"
 #include "io/import.h"
 #include "render/offscreen_frames.h"
@@ -143,25 +144,26 @@ void RenderBenchmark::orbit(int frame) {
 void RenderBenchmark::load() {
     using Clock = std::chrono::steady_clock;
     const auto start = Clock::now();
-    Mesh mesh;
+    auto scene = std::make_shared<Scene>();
     if (!m_options.meshPath.isEmpty()) {
-        io::MeshReadResult result = io::importMesh(toPath(m_options.meshPath));
+        // A multi-object file is measured as it would be shown: one draw per object.
+        io::SceneReadResult result = io::importScene(toPath(m_options.meshPath));
         if (!result.ok()) {
             fail(QStringLiteral("could not import %1: %2")
                      .arg(m_options.meshPath, QString::fromStdString(result.error)));
             return;
         }
-        mesh = std::move(result.mesh);
+        *scene = std::move(result.scene);
         m_source = QFileInfo(m_options.meshPath).fileName();
     } else {
-        mesh = makeBenchmarkTorus(m_options.generateTriangles);
+        scene->objects.push_back(SceneObject{"torus", makeBenchmarkTorus(m_options.generateTriangles), true});
         m_source = QStringLiteral("generated torus");
     }
     const auto loaded = Clock::now();
     m_loadSeconds = std::chrono::duration<double>(loaded - start).count();
 
     QString error;
-    if (!m_window->viewport()->setMesh(std::make_shared<const Mesh>(std::move(mesh)), &error)) {
+    if (!m_window->viewport()->setScene(std::move(scene), &error)) {
         fail(error);
         return;
     }
@@ -216,10 +218,9 @@ void RenderBenchmark::finishOnScreen() {
                     return c;
                 },
                 options, run->times, run->error);
-            const render::GpuMesh* gpuMesh = context->renderer.mesh();
-            if (gpuMesh != nullptr) {
-                run->meshBytes = gpuMesh->positions.size() + gpuMesh->normals.size() +
-                                 gpuMesh->triangles.size() + gpuMesh->edges.size();
+            for (const std::unique_ptr<render::GpuMesh>& gpuMesh : context->renderer.meshes()) {
+                run->meshBytes += gpuMesh->positions.size() + gpuMesh->normals.size() +
+                                  gpuMesh->triangles.size() + gpuMesh->edges.size();
             }
             run->deviceName = context->device.properties().deviceName;
             run->allocatedBytes = context->device.allocatedDeviceLocalBytes();
@@ -238,45 +239,53 @@ void RenderBenchmark::report(const OffscreenRun& run, const std::vector<double>&
         return;
     }
 
-    const std::shared_ptr<const Mesh>& mesh = m_window->viewport()->mesh();
+    uint64_t vertices = 0;
+    uint64_t faces = 0;
+    uint64_t triangles = 0;
+    for (const SceneObject& object : m_window->viewport()->scene()->objects) {
+        vertices += object.mesh.vertexCount();
+        faces += object.mesh.faceCount();
+        triangles += triangleCount(object.mesh);
+    }
     const render::OffscreenTimes& offscreen = run.times;
     const double onScreenFps = fpsOf(m_presentIntervalsMs);
     const double offscreenFps = fpsOf(offscreen.cpuMs);
     const double gpuFps = fpsOf(offscreen.gpuMs.empty() ? onScreenGpu : offscreen.gpuMs);
 
-    const json::Value report =
-        json::Object{{"benchmark", "cre --bench-render"},
-                     {"version", CRE_VERSION},
-                     {"device", run.deviceName},
-                     {"mesh", json::Object{{"source", m_source.toStdString()},
-                                           {"vertices", static_cast<double>(mesh->vertexCount())},
-                                           {"faces", static_cast<double>(mesh->faceCount())},
-                                           {"triangles", static_cast<double>(triangleCount(*mesh))},
-                                           {"loadSeconds", rounded(m_loadSeconds)},
-                                           {"uploadSeconds", rounded(m_uploadSeconds)}}},
-                     {"gpuMemoryMiB", json::Object{{"meshBuffers", mebibytes(run.meshBytes)},
-                                                   {"allocatedByCre", mebibytes(run.allocatedBytes)}}},
-                     {"viewport", json::Object{{"width", static_cast<double>(run.extent.width)},
-                                               {"height", static_cast<double>(run.extent.height)},
-                                               {"msaaSamples", static_cast<double>(run.samples)},
-                                               {"display", "matcap, grid and ground plane, no wireframe"}}},
-                     {"onScreen", json::Object{{"presentMode", "FIFO (vsync), render thread"},
-                                               {"frames", static_cast<double>(m_presentIntervalsMs.size())},
-                                               {"presentToPresentMs", summaryJson(m_presentIntervalsMs)},
-                                               {"gpuFrameMs", summaryJson(onScreenGpu)},
-                                               {"fps", onScreenFps}}},
-                     {"offScreen", json::Object{{"presentMode", "none (no vsync), one frame at a time"},
-                                                {"frames", static_cast<double>(offscreen.cpuMs.size())},
-                                                {"cpuFrameMs", summaryJson(offscreen.cpuMs)},
-                                                {"gpuFrameMs", summaryJson(offscreen.gpuMs)},
-                                                {"fps", offscreenFps}}},
-                     {"uiTimerLatenessMs", json::Object{{"timerPeriodMs", static_cast<double>(kUiProbeMs)},
-                                                        {"onScreen", summaryJson(m_onScreenLatenessMs)},
-                                                        {"offScreen", summaryJson(m_offScreenLatenessMs)}}},
-                     {"gpuLimitedFps", gpuFps},
-                     {"targetFps", kTargetFps},
-                     {"meetsTarget", offscreenFps >= kTargetFps || onScreenFps >= kTargetFps},
-                     {"validationErrors", validationErrorCount()}};
+    const json::Value report = json::Object{
+        {"benchmark", "cre --bench-render"},
+        {"version", CRE_VERSION},
+        {"device", run.deviceName},
+        {"mesh", json::Object{{"source", m_source.toStdString()},
+                              {"objects", static_cast<double>(m_window->viewport()->scene()->objects.size())},
+                              {"vertices", static_cast<double>(vertices)},
+                              {"faces", static_cast<double>(faces)},
+                              {"triangles", static_cast<double>(triangles)},
+                              {"loadSeconds", rounded(m_loadSeconds)},
+                              {"uploadSeconds", rounded(m_uploadSeconds)}}},
+        {"gpuMemoryMiB", json::Object{{"meshBuffers", mebibytes(run.meshBytes)},
+                                      {"allocatedByCre", mebibytes(run.allocatedBytes)}}},
+        {"viewport", json::Object{{"width", static_cast<double>(run.extent.width)},
+                                  {"height", static_cast<double>(run.extent.height)},
+                                  {"msaaSamples", static_cast<double>(run.samples)},
+                                  {"display", "matcap, grid and ground plane, no wireframe"}}},
+        {"onScreen", json::Object{{"presentMode", "FIFO (vsync), render thread"},
+                                  {"frames", static_cast<double>(m_presentIntervalsMs.size())},
+                                  {"presentToPresentMs", summaryJson(m_presentIntervalsMs)},
+                                  {"gpuFrameMs", summaryJson(onScreenGpu)},
+                                  {"fps", onScreenFps}}},
+        {"offScreen", json::Object{{"presentMode", "none (no vsync), one frame at a time"},
+                                   {"frames", static_cast<double>(offscreen.cpuMs.size())},
+                                   {"cpuFrameMs", summaryJson(offscreen.cpuMs)},
+                                   {"gpuFrameMs", summaryJson(offscreen.gpuMs)},
+                                   {"fps", offscreenFps}}},
+        {"uiTimerLatenessMs", json::Object{{"timerPeriodMs", static_cast<double>(kUiProbeMs)},
+                                           {"onScreen", summaryJson(m_onScreenLatenessMs)},
+                                           {"offScreen", summaryJson(m_offScreenLatenessMs)}}},
+        {"gpuLimitedFps", gpuFps},
+        {"targetFps", kTargetFps},
+        {"meetsTarget", offscreenFps >= kTargetFps || onScreenFps >= kTargetFps},
+        {"validationErrors", validationErrorCount()}};
     const std::string text = json::write(report);
     std::fputs(text.c_str(), stdout);
     std::fflush(stdout);

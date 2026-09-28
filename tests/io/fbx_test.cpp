@@ -1,4 +1,5 @@
 #include "io/fbx.h"
+#include "io/import.h"
 #include "io/temp_file.h"
 #include "test_printers.h"
 
@@ -122,9 +123,49 @@ int findFace(const Mesh& mesh, const std::vector<Vec3>& positions) {
     return -1;
 }
 
-void checkScene(const cre::io::MeshReadResult& result) {
+std::string withText(std::string text, const std::string& from, const std::string& to) {
+    const std::size_t at = text.find(from);
+    REQUIRE(at != std::string::npos);
+    return text.replace(at, from.size(), to);
+}
+
+// One object per mesh node, in node order, each with its node's transform baked in.
+void checkSeparateObjects(const cre::io::SceneReadResult& result) {
     REQUIRE(result.ok());
-    const Mesh& mesh = result.mesh;
+    const auto& objects = result.scene.objects;
+    REQUIRE(objects.size() == 3);
+    CHECK(objects[0].name == "Quad");
+    CHECK(objects[1].name == "Child");
+    CHECK(objects[2].name == "Mirror");
+    for (const cre::SceneObject& object : objects) {
+        CHECK(object.visible);
+        CHECK(object.mesh.faceCount() == 1);
+    }
+
+    const Mesh& quad = objects[0].mesh;
+    CHECK(quad.vertexCount() == 4);
+    CHECK(facePositions(quad, 0) == std::vector<Vec3>{{10, 0, 0}, {11, 0, 0}, {11, 1, 0}, {10, 1, 0}});
+    REQUIRE(quad.uvs.size() == 4);
+    CHECK(quad.uvs[2] == Vec2{1, 1});
+
+    // Child is under Quad, so the parent's translation applies too. It has no UVs.
+    const Mesh& child = objects[1].mesh;
+    CHECK(child.vertexCount() == 3);
+    CHECK(facePositions(child, 0) == std::vector<Vec3>{{10, 0, 0}, {12, 0, 0}, {10, 2, 0}});
+    CHECK(child.uvs.empty());
+
+    // The same geometry instanced again, mirrored: winding reversed to keep facing out.
+    const Mesh& mirror = objects[2].mesh;
+    CHECK(mirror.vertexCount() == 3);
+    CHECK(facePositions(mirror, 0) == std::vector<Vec3>{{0, 1, 0}, {-1, 0, 0}, {0, 0, 0}});
+}
+
+// The objects merged into one mesh (ImportOptions::combineObjects).
+void checkCombined(const cre::io::SceneReadResult& result, const std::string& name) {
+    REQUIRE(result.ok());
+    REQUIRE(result.scene.objects.size() == 1);
+    CHECK(result.scene.objects[0].name == name);
+    const Mesh& mesh = result.scene.objects[0].mesh;
     CHECK(mesh.vertexCount() == 10); // 4 + 3 + 3: each instance gets its own vertices
     REQUIRE(mesh.faceCount() == 3);
 
@@ -148,14 +189,29 @@ void checkScene(const cre::io::MeshReadResult& result) {
 
 } // namespace
 
-TEST_CASE("FBX: ASCII scene merges mesh nodes with transforms baked in", "[io][fbx]") {
-    checkScene(cre::io::readFbx(kSceneFbx));
+TEST_CASE("FBX: each mesh node is an object with its transform baked in", "[io][fbx]") {
+    checkSeparateObjects(cre::io::readFbx(kSceneFbx));
 }
 
 TEST_CASE("FBX: loads from a file", "[io][fbx]") {
     const cre::test::TempFile file("cre_fbx_load", ".fbx");
     REQUIRE(cre::test::writeFile(file.path(), kSceneFbx));
-    checkScene(cre::io::loadFbxFile(file.path()));
+    checkSeparateObjects(cre::io::loadFbxFile(file.path()));
+    // Through the import dispatch: separate by default, one mesh when combining.
+    checkSeparateObjects(cre::io::importScene(file.path()));
+    cre::io::ImportOptions combine;
+    combine.combineObjects = true;
+    checkCombined(cre::io::importScene(file.path(), combine), cre::io::objectNameForFile(file.path()));
+}
+
+TEST_CASE("FBX: nodes with the same name get unique object names", "[io][fbx]") {
+    const std::string scene = withText(kSceneFbx, "\"Model::Mirror\"", "\"Model::Quad\"");
+    const cre::io::SceneReadResult result = cre::io::readFbx(scene);
+    REQUIRE(result.ok());
+    REQUIRE(result.scene.objects.size() == 3);
+    CHECK(result.scene.objects[0].name == "Quad");
+    CHECK(result.scene.objects[1].name == "Child");
+    CHECK(result.scene.objects[2].name == "Quad_2");
 }
 
 TEST_CASE("FBX: unreadable data and scenes without meshes are errors", "[io][fbx]") {
@@ -166,16 +222,13 @@ TEST_CASE("FBX: unreadable data and scenes without meshes are errors", "[io][fbx
     const auto empty = cre::io::readFbx("; FBX 7.4.0 project file\n"
                                         "FBXHeaderExtension:  {\n\tFBXVersion: 7400\n}\n");
     CHECK_THAT(empty.error, ContainsSubstring("no polygon meshes"));
-    CHECK(empty.mesh.positions.empty());
+    CHECK(empty.scene.objects.empty());
 }
 
 TEST_CASE("FBX: positions beyond the float range are refused", "[io][fbx]") {
-    std::string scene = kSceneFbx;
-    const std::string translation = "\"A\",10,0,0";
-    const std::size_t at = scene.find(translation);
-    REQUIRE(at != std::string::npos);
-    scene.replace(at, translation.size(), "\"A\",1e39,0,0"); // a double; no float holds it
+    // A double; no float holds it.
+    const std::string scene = withText(kSceneFbx, "\"A\",10,0,0", "\"A\",1e39,0,0");
     const auto result = cre::io::readFbx(scene);
     CHECK_THAT(result.error, ContainsSubstring("Quad") && ContainsSubstring("not a finite number"));
-    CHECK(result.mesh.positions.empty());
+    CHECK(result.scene.objects.empty());
 }
