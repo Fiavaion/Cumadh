@@ -6,9 +6,12 @@ add_library(cre_gpu STATIC
   barrier.cpp
   device.h
   device.cpp
+  device_surface.cpp
   pipeline.h
   pipeline.cpp
   resources.h
+  swapchain.h
+  swapchain.cpp
   timestamps.h
   timestamps.cpp
   vma.cpp

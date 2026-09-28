@@ -14,16 +14,28 @@
 
 namespace cre::gpu {
 
-// Instance-level functions (they take a VkInstance or VkPhysicalDevice).
+// Instance-level functions (they take a VkInstance or VkPhysicalDevice). The *SurfaceKHR
+// ones come from VK_KHR_surface, which Qt's QVulkanInstance always enables.
 #define CRE_VK_INSTANCE_FUNCTIONS(CRE_VK_FN)                                                                 \
     CRE_VK_FN(vkGetDeviceProcAddr)                                                                           \
     CRE_VK_FN(vkGetPhysicalDeviceProperties)                                                                 \
     CRE_VK_FN(vkGetPhysicalDeviceFormatProperties)                                                           \
-    CRE_VK_FN(vkGetPhysicalDeviceQueueFamilyProperties)
+    CRE_VK_FN(vkGetPhysicalDeviceQueueFamilyProperties)                                                      \
+    CRE_VK_FN(vkGetPhysicalDeviceFeatures2)                                                                  \
+    CRE_VK_FN(vkEnumeratePhysicalDevices)                                                                    \
+    CRE_VK_FN(vkEnumerateDeviceExtensionProperties)                                                          \
+    CRE_VK_FN(vkCreateDevice)                                                                                \
+    CRE_VK_FN(vkGetPhysicalDeviceSurfaceSupportKHR)                                                          \
+    CRE_VK_FN(vkGetPhysicalDeviceSurfaceCapabilitiesKHR)                                                     \
+    CRE_VK_FN(vkGetPhysicalDeviceSurfaceFormatsKHR)
 
 // Device-level functions. Vulkan 1.3 core only (PRD D3), no extensions.
 #define CRE_VK_DEVICE_FUNCTIONS(CRE_VK_FN)                                                                   \
     CRE_VK_FN(vkDeviceWaitIdle)                                                                              \
+    CRE_VK_FN(vkDestroyDevice)                                                                               \
+    CRE_VK_FN(vkGetDeviceQueue)                                                                              \
+    CRE_VK_FN(vkCreateSemaphore)                                                                             \
+    CRE_VK_FN(vkDestroySemaphore)                                                                            \
     CRE_VK_FN(vkQueueSubmit)                                                                                 \
     CRE_VK_FN(vkCreateFence)                                                                                 \
     CRE_VK_FN(vkDestroyFence)                                                                                \
@@ -72,6 +84,14 @@ namespace cre::gpu {
     CRE_VK_FN(vkCmdWriteTimestamp2)                                                                          \
     CRE_VK_FN(vkGetQueryPoolResults)
 
+// VK_KHR_swapchain, loaded only for a device created with it (gpu/swapchain.h).
+#define CRE_VK_SWAPCHAIN_FUNCTIONS(CRE_VK_FN)                                                                \
+    CRE_VK_FN(vkCreateSwapchainKHR)                                                                          \
+    CRE_VK_FN(vkDestroySwapchainKHR)                                                                         \
+    CRE_VK_FN(vkGetSwapchainImagesKHR)                                                                       \
+    CRE_VK_FN(vkAcquireNextImageKHR)                                                                         \
+    CRE_VK_FN(vkQueuePresentKHR)
+
 struct InstanceFunctions {
 #define CRE_VK_DECLARE(name) PFN_##name name = nullptr;
     CRE_VK_INSTANCE_FUNCTIONS(CRE_VK_DECLARE)
@@ -84,6 +104,14 @@ struct InstanceFunctions {
 struct DeviceFunctions {
 #define CRE_VK_DECLARE(name) PFN_##name name = nullptr;
     CRE_VK_DEVICE_FUNCTIONS(CRE_VK_DECLARE)
+#undef CRE_VK_DECLARE
+
+    bool load(PFN_vkGetDeviceProcAddr getDeviceProcAddr, VkDevice device, std::string& error);
+};
+
+struct SwapchainFunctions {
+#define CRE_VK_DECLARE(name) PFN_##name name = nullptr;
+    CRE_VK_SWAPCHAIN_FUNCTIONS(CRE_VK_DECLARE)
 #undef CRE_VK_DECLARE
 
     bool load(PFN_vkGetDeviceProcAddr getDeviceProcAddr, VkDevice device, std::string& error);

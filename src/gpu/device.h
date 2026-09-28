@@ -1,14 +1,16 @@
 #pragma once
 
-// The RHI's device: a thin layer over a VkDevice that someone else created.
+// The RHI's device: a thin layer over a VkDevice.
 //
-// In the app, Qt's QVulkanWindow creates the instance, device and queue; Device wraps
-// those handles and adds what the renderer needs on top: loaded function tables, a
-// memory allocator (VMA), buffer and image creation, and blocking uploads through a
-// staging buffer. It does not own the VkDevice and never destroys it.
+// Device adds what the renderer needs on top of the Vulkan handles: loaded function
+// tables, a memory allocator (VMA), buffer and image creation, and blocking uploads
+// through a staging buffer. create() wraps a VkDevice someone else made and never
+// destroys it; createForSurface() makes its own device, able to present to a window
+// surface (ADR-006), and destroys it last.
 //
 // Threading: use a Device from one thread at a time, the thread that also submits
-// frames on its queue (Vulkan requires queue access to be externally synchronised).
+// frames on its queue (Vulkan requires queue access to be externally synchronised). In
+// the app that is the viewport's render thread (app/viewport/render_thread.h).
 
 #include "gpu/resources.h"
 #include "gpu/vulkan_functions.h"
@@ -30,11 +32,23 @@ struct DeviceCreateInfo {
     uint32_t queueFamilyIndex = 0;
 };
 
+// For createForSurface(): the instance (its loader entry point) and the window surface
+// the device must be able to present to.
+struct SurfaceDeviceCreateInfo {
+    PFN_vkGetInstanceProcAddr getInstanceProcAddr = nullptr;
+    VkInstance instance = VK_NULL_HANDLE;
+    VkSurfaceKHR surface = VK_NULL_HANDLE;
+};
+
 class Device {
   public:
     // Fails (nullptr, with `error` set) if the device is below Vulkan 1.3 or a
     // required function or the allocator cannot be set up.
     static std::unique_ptr<Device> create(const DeviceCreateInfo& info, std::string& error);
+    // Picks a Vulkan 1.3 GPU (discrete first) with a queue family that can draw and
+    // present to `info.surface`, and creates a device on it with VK_KHR_swapchain,
+    // dynamic rendering and synchronization2. The Device owns that VkDevice.
+    static std::unique_ptr<Device> createForSurface(const SurfaceDeviceCreateInfo& info, std::string& error);
     ~Device();
 
     Device(const Device&) = delete;
@@ -44,6 +58,8 @@ class Device {
     VkPhysicalDevice physicalDevice() const { return m_info.physicalDevice; }
     const VkPhysicalDeviceProperties& properties() const { return m_properties; }
     uint32_t queueFamilyIndex() const { return m_info.queueFamilyIndex; }
+    VkQueue queue() const { return m_info.queue; }
+    VkInstance instance() const { return m_info.instance; }
     // Meaningful bits in the queue's timestamps; 0 if it cannot write timestamps.
     uint32_t timestampValidBits() const { return m_timestampValidBits; }
     const DeviceFunctions& vk() const { return m_vk; }
@@ -93,6 +109,7 @@ class Device {
     VkCommandBuffer m_commandBuffer = VK_NULL_HANDLE;
     VkFence m_fence = VK_NULL_HANDLE;
     Buffer m_staging;
+    bool m_ownsDevice = false; // createForSurface(): destroy the VkDevice last
 };
 
 } // namespace cre::gpu

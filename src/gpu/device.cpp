@@ -104,6 +104,9 @@ Device::~Device() {
     if (m_allocator != nullptr) {
         vmaDestroyAllocator(m_allocator);
     }
+    if (m_ownsDevice) {
+        m_vk.vkDestroyDevice(m_info.device, nullptr);
+    }
 }
 
 Buffer Device::createBuffer(VkDeviceSize size, VkBufferUsageFlags usage, MemoryUsage memory) const {

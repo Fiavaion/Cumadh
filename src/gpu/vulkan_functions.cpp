@@ -27,4 +27,17 @@ bool DeviceFunctions::load(PFN_vkGetDeviceProcAddr getDeviceProcAddr, VkDevice d
     return true;
 }
 
+bool SwapchainFunctions::load(PFN_vkGetDeviceProcAddr getDeviceProcAddr, VkDevice device,
+                              std::string& error) {
+#define CRE_VK_LOAD(name)                                                                                    \
+    name = reinterpret_cast<PFN_##name>(getDeviceProcAddr(device, #name));                                   \
+    if (name == nullptr) {                                                                                   \
+        error = "Vulkan swapchain function " #name " is not available";                                      \
+        return false;                                                                                        \
+    }
+    CRE_VK_SWAPCHAIN_FUNCTIONS(CRE_VK_LOAD)
+#undef CRE_VK_LOAD
+    return true;
+}
+
 } // namespace cre::gpu
