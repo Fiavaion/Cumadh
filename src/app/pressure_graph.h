@@ -36,9 +36,6 @@ class PressureGraph final : public QWidget {
     QSize sizeHint() const override { return {240, 90}; }
     QSize minimumSizeHint() const override { return {120, 60}; }
 
-    // Makes QAccessible use PressureGraph's own interface (Chart role). Call once.
-    static void installAccessibility();
-
   protected:
     void paintEvent(QPaintEvent* event) override;
 

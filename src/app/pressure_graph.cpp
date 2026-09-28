@@ -37,12 +37,16 @@ QAccessibleInterface* accessibleFactory(const QString& className, QObject* objec
 } // namespace
 
 PressureGraph::PressureGraph(QWidget* parent) : QWidget(parent) {
+    // QAccessible asks the factory for an interface for every widget; install it once.
+    static const bool factoryInstalled = [] {
+        QAccessible::installFactory(&accessibleFactory);
+        return true;
+    }();
+    Q_UNUSED(factoryInstalled);
     setAccessibleName(tr("Pressure graph"));
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     setMinimumHeight(minimumSizeHint().height());
 }
-
-void PressureGraph::installAccessibility() { QAccessible::installFactory(&accessibleFactory); }
 
 void PressureGraph::setSamples(const input::InputRecorder& recorder) {
     m_points.clear();

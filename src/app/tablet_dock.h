@@ -38,6 +38,7 @@ class TabletDock final : public QDockWidget {
     QString pressureText() const;
     QString pointerText() const;
     QString tiltText() const;
+    PressureGraph* graph() const { return m_graph; }
 
   private:
     bool idle() const; // no sample for longer than the rate window

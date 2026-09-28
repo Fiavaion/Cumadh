@@ -2,11 +2,13 @@
 
 #include "app/hotkeys.h"
 #include "app/main_window.h"
+#include "app/pressure_graph.h"
 #include "app/tablet_dock.h"
 #include "app/viewport/pointer_input.h"
 #include "app/viewport/vulkan_viewport.h"
 #include "platform/tablet_api.h"
 
+#include <QAccessible>
 #include <QAction>
 #include <QCoreApplication>
 #include <QDir>
@@ -279,6 +281,16 @@ void TabletSmokeTest::run() {
     if (std::fabs(rate - 1000.0 / kStepMs) > 0.5) {
         finish(SmokeResult::WrongInput,
                QStringLiteral("FAIL, event rate %1 per second, expected %2").arg(rate).arg(1000.0 / kStepMs));
+        return;
+    }
+    // The pressure graph is a custom widget: it must expose its own accessible
+    // interface (a Chart with a summary), not a nameless generic one.
+    QAccessibleInterface* graph = QAccessible::queryAccessibleInterface(m_window->tabletDock()->graph());
+    const QString highest = QLocale().toString(1.0, 'f', 2); // the mouse samples
+    if (graph == nullptr || graph->role() != QAccessible::Chart ||
+        !graph->text(QAccessible::Description).contains(highest)) {
+        finish(SmokeResult::WrongInput, QStringLiteral("FAIL, the pressure graph's accessible interface is "
+                                                       "missing or does not describe the pressure"));
         return;
     }
     const QString api = checkTabletApiSwitch();
