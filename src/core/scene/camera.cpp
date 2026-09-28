@@ -85,12 +85,23 @@ float Camera::worldUnitsPerPixel(float viewportHeightPixels) const {
 }
 
 void Camera::orbit(float yawDelta, float pitchDelta) {
+    // §2 tumble about the pivot. Write the focus's offset from the pivot in the camera's
+    // axes, turn the camera, and rebuild the offset from the same coordinates in the new
+    // axes. Eye and focus then turn rigidly about the pivot with the camera, so the
+    // pivot's view-space coordinates, R^T (pivot - eye), do not change.
+    const Vec3 offset = focus - pivot;
+    const float alongRight = dot(offset, right());
+    const float alongUp = dot(offset, up());
+    const float alongForward = dot(offset, forward());
+
     // Keep the angles in [-pi, pi) so they never grow without bound (float precision).
     const auto wrap = [](float angle) {
         return angle - 2.0f * kPi * std::floor((angle + kPi) / (2.0f * kPi));
     };
     yaw = wrap(yaw + yawDelta);
     pitch = wrap(pitch + pitchDelta);
+
+    focus = pivot + right() * alongRight + up() * alongUp + forward() * alongForward;
 }
 
 void Camera::track(float rightDelta, float upDelta) { focus += right() * rightDelta + up() * upDelta; }
@@ -128,6 +139,7 @@ void Camera::frame(const Aabb& box, float aspect) {
     }
 
     focus = framed.center();
+    pivot = focus; // §2: the tumble pivot is the last framed (or clicked) point
     distance = radius / std::sin(halfAngle);
     nearClip = radius * 0.001f;
     farClip = radius * 1000.0f;

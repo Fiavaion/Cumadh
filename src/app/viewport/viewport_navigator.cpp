@@ -112,7 +112,7 @@ bool ViewportNavigator::pivotAt(QPointF pixel) {
     if (!hit) {
         return false;
     }
-    focusOnPoint(m_viewport->camera(), hit->point); // §2 tumble on object
+    setTumblePivot(m_viewport->camera(), hit->point); // §2 tumble on object: the view stays still
     m_viewport->notifyCameraChanged();
     return true;
 }

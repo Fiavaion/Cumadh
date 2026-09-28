@@ -88,15 +88,4 @@ Ray rayThroughPixel(const Camera& camera, Vec2 pixel, Vec2 viewportPixels) {
     return {camera.eye(), normalize(direction)};
 }
 
-void focusOnPoint(Camera& camera, Vec3 point) {
-    const Vec3 eye = camera.eye();
-    const float depth = dot(point - eye, camera.forward());
-    // A point behind or level with the eye cannot be a focus in front of it: keep the
-    // current distance and just move the focus there.
-    if (camera.projection == ProjectionMode::Perspective && depth > camera.nearClip) {
-        camera.distance = depth;
-    }
-    camera.focus = point;
-}
-
 } // namespace cre

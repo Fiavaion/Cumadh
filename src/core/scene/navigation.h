@@ -39,19 +39,22 @@ struct NavigationSettings {
     float clickTolerancePixels = 3.0f;
 };
 
-// §2 tumble (Maya: Alt+LMB). Orbits the eye around the focus point; the focus and the
-// distance do not change. Dragging right turns the model to the right (the eye moves
+// §2 tumble (Maya: Alt+LMB). Orbits the camera about its pivot (Camera::orbit): the
+// pivot stays on the same pixel and at the same distance from the eye, and the focus
+// distance does not change. With the pivot at the focus (after framing) the focus stays
+// put. Dragging right turns the model to the right (the eye moves
 // left); dragging down tilts its top toward the viewer (the eye rises). When the view
 // is upside down the horizontal direction flips so the model still follows the cursor.
 void tumble(Camera& camera, Vec2 dragPixels, const NavigationSettings& settings);
 
 // §2 track (Maya: Alt+MMB). Pans in the view plane so the point under the cursor at the
-// focus depth stays under the cursor. Focus and eye move together.
+// focus depth stays under the cursor. Focus and eye move together; the pivot, a world
+// point, does not.
 void track(Camera& camera, Vec2 dragPixels, float viewportHeightPixels);
 
-// §2 dolly (Maya: Alt+RMB). Moves the eye toward or away from the focus, which does not
-// move. Dragging right or up moves in; left or down moves out (`dragPixels.x -
-// dragPixels.y` is the amount). The eye never reaches or passes the focus.
+// §2 dolly (Maya: Alt+RMB). Moves the eye toward or away from the focus (the view
+// centre), which does not move; the pivot does not move either. Dragging right or up moves in; left or down
+// moves out (`dragPixels.x - dragPixels.y` is the amount). The eye never reaches or passes the focus.
 void dollyDrag(Camera& camera, Vec2 dragPixels, const NavigationSettings& settings);
 
 // §2 wheel. `notches` > 0 (wheel forward) zooms in. With settings.wheelTowardCursor
@@ -71,13 +74,19 @@ void togglePerspective(Camera& camera);
 // view shows.
 Ray rayThroughPixel(const Camera& camera, Vec2 pixel, Vec2 viewportPixels);
 
-// §2 tumble on object: makes `point` the new focus without changing the view
-// direction. The view pans so the point is centred; in perspective the eye keeps its
-// depth, so the distance becomes the point's depth. Orthographic views keep their
-// distance (it sets the zoom).
-void focusOnPoint(Camera& camera, Vec3 point);
+// §2 tumble on object (Alt+MMB click): makes `point`, the surface under the cursor, the
+// tumble pivot. As in Mudbox the view does not move: eye, focus, distance and angles
+// are untouched, so the picture is the same until the next tumble, which orbits about
+// the point and keeps it on its pixel.
+//
+// Orthographic views take the pivot the same way. An orthographic orbit about the
+// pivot also keeps its view-space position, and the zoom (set by the focus distance)
+// does not change, so the picked point stays under the cursor there too. Picking the
+// pivot never switches the projection.
+inline void setTumblePivot(Camera& camera, Vec3 point) { camera.pivot = point; }
 
-// §2 `F` / `A`: frame a box. Keeps the view direction and projection.
+// §2 `F` / `A`: frame a box. Keeps the view direction and projection; the pivot moves
+// to the box centre with the focus.
 inline void frameBox(Camera& camera, const Aabb& box, float aspect) { camera.frame(box, aspect); }
 
 } // namespace cre

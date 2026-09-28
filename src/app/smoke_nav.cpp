@@ -16,6 +16,8 @@
 #include <QGuiApplication>
 #include <QImage>
 #include <QKeySequence>
+#include <QPointF>
+#include <QSize>
 #include <QWheelEvent>
 
 #include <spdlog/spdlog.h>
@@ -60,6 +62,14 @@ bool closeTo(float a, float b, float tolerance) { return std::fabs(a - b) <= tol
 bool closeTo(Vec3 a, Vec3 b, float tolerance) { return length(a - b) <= tolerance; }
 
 QString vec(Vec3 v) { return QStringLiteral("(%1, %2, %3)").arg(v.x).arg(v.y).arg(v.z); }
+
+// Where a world point lands in a viewport of `size`, in pixels (top-left origin).
+QPointF toPixel(const Camera& camera, Vec3 point, QSize size) {
+    const float width = float(std::max(size.width(), 1));
+    const float height = float(std::max(size.height(), 1));
+    const Vec3 ndc = transformPoint(camera.viewProjection(width / height), point);
+    return {(ndc.x + 1.0) * 0.5 * width, (ndc.y + 1.0) * 0.5 * height};
+}
 
 // Angle difference wrapped to [-pi, pi).
 float angleDelta(float to, float from) {
@@ -168,12 +178,19 @@ void NavigationSmokeTest::buildSteps() {
     const NavigationSettings settings = m_window->navigator()->controller().settings();
     const auto meshBounds = [this] { return boundsOf(m_window->viewport()->mesh()->positions); };
 
+    // Framing puts the focus and the tumble pivot at the centre (§2 "last framed").
+    const auto framedOnMesh = [meshBounds](const Camera& after) {
+        const Vec3 centre = meshBounds().center();
+        if (!closeTo(after.focus, centre, 1e-3f)) {
+            return QStringLiteral("focus %1 is not the mesh centre").arg(vec(after.focus));
+        }
+        return closeTo(after.pivot, centre, 1e-3f)
+                   ? QString()
+                   : QStringLiteral("pivot %1 is not the mesh centre").arg(vec(after.pivot));
+    };
+
     m_steps.push_back({QStringLiteral("framed"), [] {},
-                       [meshBounds](const Camera&, const Camera& after) {
-                           return closeTo(after.focus, meshBounds().center(), 1e-3f)
-                                      ? QString()
-                                      : QStringLiteral("the import did not frame the mesh");
-                       },
+                       [framedOnMesh](const Camera&, const Camera& after) { return framedOnMesh(after); },
                        Picture::Any});
     // §2: Alt+LMB tumble, 120 px right = 60 degrees at 0.5 degrees per pixel.
     m_steps.push_back(
@@ -222,34 +239,61 @@ void NavigationSmokeTest::buildSteps() {
                         : QStringLiteral("distance %1, expected %2").arg(after.distance).arg(expected);
          }});
     // §2: A frames all.
-    m_steps.push_back(
-        {QStringLiteral("frame-all"), [this] { key(Qt::Key_A, Qt::NoModifier); },
-         [meshBounds](const Camera&, const Camera& after) {
-             return closeTo(after.focus, meshBounds().center(), 1e-3f)
-                        ? QString()
-                        : QStringLiteral("focus %1 is not the mesh centre").arg(vec(after.focus));
-         }});
-    // §2: Alt+MMB click with "Tumble on object" puts the pivot on the surface.
+    m_steps.push_back({QStringLiteral("frame-all"), [this] { key(Qt::Key_A, Qt::NoModifier); },
+                       [framedOnMesh](const Camera&, const Camera& after) { return framedOnMesh(after); }});
+    // §2: Alt+MMB click with "Tumble on object" puts the pivot on the surface. As in
+    // Mudbox the view does not move: the camera and the rendered frame stay the same.
     m_steps.push_back({QStringLiteral("pivot"),
                        [this] {
                            m_window->navigator()->setTumbleOnObject(true);
                            const double h = m_window->viewport()->height();
-                           click(Qt::MiddleButton, Qt::AltModifier, centre() + QPointF(0.12 * h, -0.08 * h));
+                           m_pivotClick = centre() + QPointF(0.12 * h, -0.08 * h);
+                           click(Qt::MiddleButton, Qt::AltModifier, m_pivotClick);
                        },
-                       [meshBounds](const Camera& before, const Camera& after) {
+                       [meshBounds, unchangedExcept](const Camera& before, const Camera& after) {
                            const Aabb box = meshBounds();
                            const float radius = box.size().x * 0.5f;
-                           const float fromCentre = length(after.focus - box.center());
-                           if (closeTo(after.focus, before.focus, 1e-4f)) {
+                           const float fromCentre = length(after.pivot - box.center());
+                           if (closeTo(after.pivot, before.pivot, 1e-4f)) {
                                return QStringLiteral("the pivot did not move");
                            }
-                           return closeTo(fromCentre, radius, radius * 0.03f)
-                                      ? QString()
-                                      : QStringLiteral(
-                                            "the pivot is %1 from the centre, not on the surface (radius %2)")
-                                            .arg(fromCentre)
-                                            .arg(radius);
-                       }});
+                           if (!closeTo(fromCentre, radius, radius * 0.03f)) {
+                               return QStringLiteral(
+                                          "the pivot is %1 from the centre, not on the surface (radius %2)")
+                                   .arg(fromCentre)
+                                   .arg(radius);
+                           }
+                           if (after.projection != before.projection) {
+                               return QStringLiteral("the click changed the projection");
+                           }
+                           return unchangedExcept(before, after, false, false, false);
+                       },
+                       Picture::Same});
+    // §2: the next Alt+LMB tumble orbits about the picked point, which stays on the
+    // pixel that was clicked and at the same distance from the eye.
+    m_steps.push_back(
+        {QStringLiteral("tumble-about-pivot"),
+         [this] { drag(Qt::LeftButton, Qt::AltModifier, centre(), centre() + QPointF(100, 40)); },
+         [this](const Camera& before, const Camera& after) {
+             const QSize size = m_window->viewport()->size();
+             const QPointF pixel = toPixel(after, after.pivot, size);
+             const QPointF offBy = pixel - m_pivotClick;
+             if (std::hypot(offBy.x(), offBy.y()) > 1.0) {
+                 return QStringLiteral("the picked point moved from pixel (%1, %2) to (%3, %4)")
+                     .arg(m_pivotClick.x())
+                     .arg(m_pivotClick.y())
+                     .arg(pixel.x())
+                     .arg(pixel.y());
+             }
+             const float distanceBefore = length(before.pivot - before.eye());
+             const float distanceAfter = length(after.pivot - after.eye());
+             if (!closeTo(distanceAfter, distanceBefore, 1e-4f * distanceBefore)) {
+                 return QStringLiteral("the eye-to-pivot distance changed from %1 to %2")
+                     .arg(distanceBefore)
+                     .arg(distanceAfter);
+             }
+             return after.pivot == before.pivot ? QString() : QStringLiteral("the tumble moved the pivot");
+         }});
     // §2: numpad 1 = front orthographic.
     m_steps.push_back({QStringLiteral("front-ortho"), [this] { key(Qt::Key_1, Qt::KeypadModifier); },
                        [](const Camera&, const Camera& after) {
@@ -284,8 +328,9 @@ void NavigationSmokeTest::buildSteps() {
     m_steps.push_back({QStringLiteral("recall"), [this] { key(Qt::Key_1, Qt::NoModifier); },
                        [this](const Camera&, const Camera& after) {
                            const Camera& stored = m_bookmarkedCamera;
-                           return closeTo(after.focus, stored.focus, 1e-6f) && after.yaw == stored.yaw &&
-                                          after.pitch == stored.pitch && after.distance == stored.distance
+                           return closeTo(after.focus, stored.focus, 1e-6f) && after.pivot == stored.pivot &&
+                                          after.yaw == stored.yaw && after.pitch == stored.pitch &&
+                                          after.distance == stored.distance
                                       ? QString()
                                       : QStringLiteral("the recalled camera differs from the stored one");
                        },
@@ -305,17 +350,12 @@ void NavigationSmokeTest::buildSteps() {
                                       : QStringLiteral("Blender MMB drag did not tumble");
                        }});
     // §2: F frames the selection (the one object).
-    m_steps.push_back(
-        {QStringLiteral("frame-selected"),
-         [this] {
-             drag(Qt::MiddleButton, Qt::AltModifier, centre(), centre() + QPointF(150, 0));
-             key(Qt::Key_F, Qt::NoModifier);
-         },
-         [meshBounds](const Camera&, const Camera& after) {
-             return closeTo(after.focus, meshBounds().center(), 1e-3f)
-                        ? QString()
-                        : QStringLiteral("focus %1 is not the mesh centre").arg(vec(after.focus));
-         }});
+    m_steps.push_back({QStringLiteral("frame-selected"),
+                       [this] {
+                           drag(Qt::MiddleButton, Qt::AltModifier, centre(), centre() + QPointF(150, 0));
+                           key(Qt::Key_F, Qt::NoModifier);
+                       },
+                       [framedOnMesh](const Camera&, const Camera& after) { return framedOnMesh(after); }});
     // §2: editing the field of view in the Camera panel changes only the field of view.
     // The clip planes hold more digits than their boxes show, so writing the boxes
     // back would move them.
@@ -413,6 +453,13 @@ void NavigationSmokeTest::captureDone() {
     if (step.picture == Picture::Changes && changed < kChangedAtLeast) {
         finish(SmokeResult::WrongColour,
                QStringLiteral("FAIL, step '%1': the picture did not change (%2 % of pixels)")
+                   .arg(step.name)
+                   .arg(changed * 100.0, 0, 'f', 2));
+        return;
+    }
+    if (step.picture == Picture::Same && changed > kRestoredAtMost) {
+        finish(SmokeResult::WrongColour,
+               QStringLiteral("FAIL, step '%1': the view moved (%2 % of pixels changed)")
                    .arg(step.name)
                    .arg(changed * 100.0, 0, 'f', 2));
         return;

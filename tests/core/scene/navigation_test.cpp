@@ -36,6 +36,7 @@ void checkVec(Vec3 actual, Vec3 expected, double tolerance = 1e-4) {
 Camera tiltedCamera() {
     Camera camera;
     camera.focus = {1, 2, 3};
+    camera.pivot = camera.focus; // as after framing
     camera.distance = 7;
     camera.yaw = 30 * kDegrees;
     camera.pitch = -20 * kDegrees;
@@ -55,7 +56,8 @@ void checkPixel(Vec2 actual, Vec2 expected, double tolerance = 0.05) {
 
 } // namespace
 
-TEST_CASE("Tumble orbits about the focus and keeps the distance", "[navigation][tumble]") {
+TEST_CASE("Tumble with the pivot at the focus orbits about the focus and keeps the distance",
+          "[navigation][tumble]") {
     Camera camera = tiltedCamera();
     const Vec3 focus = camera.focus;
     const NavigationSettings settings;
@@ -234,20 +236,67 @@ TEST_CASE("Orthographic pixel rays start on the view plane, offset by the pixel,
     }
 }
 
-TEST_CASE("Focus on a picked point centres it without turning the view", "[navigation][pick]") {
-    Camera camera = tiltedCamera();
-    const Vec3 forward = camera.forward();
-    const Vec3 point = camera.focus + camera.right() * 1.0f + forward * -2.0f; // nearer than the focus
-    cre::focusOnPoint(camera, point);
-    checkVec(camera.focus, point);
-    checkVec(camera.forward(), forward);
-    CHECK_THAT(camera.distance, WithinAbs(5.0, 1e-4)); // the eye kept its depth
-    checkPixel(toPixel(camera, point), {400, 300});
+namespace {
 
-    Camera ortho = tiltedCamera();
-    ortho.projection = ProjectionMode::Orthographic;
-    cre::focusOnPoint(ortho, point);
-    CHECK_THAT(ortho.distance, WithinAbs(7.0, 1e-6)); // ortho distance is the zoom: kept
+// A surface point off the view centre and nearer than the focus, as a pick returns.
+Vec3 offCentrePoint(const Camera& camera) {
+    return camera.focus + camera.right() * 1.2f + camera.up() * -0.5f + camera.forward() * -1.5f;
+}
+
+} // namespace
+
+TEST_CASE("Setting the tumble pivot leaves the view and projection bit-identical", "[navigation][pivot]") {
+    // §2 tumble on object, as in Mudbox: the click does not move the view.
+    const ProjectionMode mode = GENERATE(ProjectionMode::Perspective, ProjectionMode::Orthographic);
+    Camera camera = tiltedCamera();
+    camera.projection = mode;
+    const float aspect = kViewport.x / kViewport.y;
+    const cre::Mat4 view = camera.viewMatrix();
+    const cre::Mat4 projection = camera.projectionMatrix(aspect);
+    const Vec3 point = offCentrePoint(camera);
+
+    cre::setTumblePivot(camera, point);
+    CHECK(camera.pivot == point);
+    const cre::Mat4 viewAfter = camera.viewMatrix();
+    const cre::Mat4 projectionAfter = camera.projectionMatrix(aspect);
+    for (int row = 0; row < 4; ++row) {
+        for (int column = 0; column < 4; ++column) {
+            CHECK(viewAfter.at(row, column) == view.at(row, column));
+            CHECK(projectionAfter.at(row, column) == projection.at(row, column));
+        }
+    }
+}
+
+TEST_CASE("A tumble after a pivot pick keeps the picked point on its pixel and at its distance",
+          "[navigation][pivot]") {
+    const ProjectionMode mode = GENERATE(ProjectionMode::Perspective, ProjectionMode::Orthographic);
+    const Vec2 drag = GENERATE(Vec2{120, 0}, Vec2{0, -80}, Vec2{35, 250}, Vec2{-400, 90});
+    Camera camera = tiltedCamera();
+    camera.projection = mode;
+    const Vec3 point = offCentrePoint(camera);
+    const Vec2 pixelAtClick = toPixel(camera, point);
+    const float distanceAtClick = cre::length(point - camera.eye());
+
+    cre::setTumblePivot(camera, point);
+    cre::tumble(camera, drag, NavigationSettings{});
+
+    // The point never moved on screen: not on the click, not during the tumble.
+    checkPixel(toPixel(camera, point), pixelAtClick, 0.05);
+    CHECK_THAT(cre::length(point - camera.eye()), WithinRel(distanceAtClick, 1e-5f));
+    CHECK_THAT(camera.distance, WithinAbs(7.0, 1e-6)); // focus distance (ortho zoom) kept
+    CHECK(camera.pivot == point);
+    const bool turned = camera.yaw != tiltedCamera().yaw || camera.pitch != tiltedCamera().pitch;
+    CHECK(turned);
+}
+
+TEST_CASE("Track, dolly and wheel leave the pivot where it is in the world", "[navigation][pivot]") {
+    Camera camera = tiltedCamera();
+    const Vec3 point = offCentrePoint(camera);
+    cre::setTumblePivot(camera, point);
+    cre::track(camera, {37, -21}, kViewport.y);
+    cre::dollyDrag(camera, {60, 0}, NavigationSettings{});
+    cre::wheelZoom(camera, 2.0f, Vec2{620, 150}, kViewport, NavigationSettings{});
+    CHECK(camera.pivot == point);
 }
 
 TEST_CASE("Camera bookmarks round-trip the whole camera", "[navigation][bookmarks]") {
@@ -255,6 +304,7 @@ TEST_CASE("Camera bookmarks round-trip the whole camera", "[navigation][bookmark
     Camera camera = tiltedCamera();
     camera.projection = ProjectionMode::Orthographic;
     camera.fieldOfViewY = 0.5f;
+    cre::setTumblePivot(camera, offCentrePoint(camera));
     bookmarks.store(3, camera);
     CHECK(bookmarks.isStored(3));
     CHECK_FALSE(bookmarks.isStored(1));
@@ -265,6 +315,7 @@ TEST_CASE("Camera bookmarks round-trip the whole camera", "[navigation][bookmark
     const std::optional<Camera> recalled = bookmarks.recall(3);
     REQUIRE(recalled);
     CHECK(recalled->focus == camera.focus);
+    CHECK(recalled->pivot == camera.pivot);
     CHECK(recalled->distance == camera.distance);
     CHECK(recalled->yaw == camera.yaw);
     CHECK(recalled->pitch == camera.pitch);

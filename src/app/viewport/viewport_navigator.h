@@ -25,13 +25,14 @@ class ViewportNavigator final : public QObject {
 
     input::NavigationController& controller() { return m_controller; }
 
-    // §2 "Tumble on object": a bound click (Maya: Alt+MMB) moves the focus point to
-    // the surface under the cursor.
+    // §2 "Tumble on object": a bound click (Maya: Alt+MMB) puts the tumble pivot on
+    // the surface under the cursor, without moving the view.
     void setTumbleOnObject(bool on) { m_tumbleOnObject = on; }
     bool tumbleOnObject() const { return m_tumbleOnObject; }
 
-    // Moves the focus to the surface under `pixel` (viewport coordinates). Returns
-    // false, leaving the camera alone, when nothing is under it.
+    // Sets the tumble pivot to the surface under `pixel` (viewport coordinates); the
+    // view does not move. Returns false, leaving the camera alone, when nothing is
+    // under it.
     bool pivotAt(QPointF pixel);
 
   protected:
