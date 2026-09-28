@@ -40,6 +40,7 @@ Aabb box(Vec3 min, Vec3 max) {
 Camera tiltedCamera() {
     Camera camera;
     camera.focus = {1, 2, 3};
+    camera.pivot = camera.focus; // as after framing
     camera.distance = 7;
     camera.yaw = 30 * kDegrees;
     camera.pitch = -20 * kDegrees;
@@ -150,8 +151,10 @@ TEST_CASE("Camera: frame fits the whole box in view", "[camera]") {
     for (const float aspect : {0.5f, 1.0f, 2.5f}) {
         Camera camera = tiltedCamera();
         const Aabb b = box({-3, 0, -1}, {5, 2, 1});
+        camera.pivot = {9, 9, 9}; // a pivot picked earlier
         camera.frame(b, aspect);
         checkVec(camera.focus, b.center());
+        checkVec(camera.pivot, b.center()); // §2: framing resets the tumble pivot
         CHECK(camera.nearClip < camera.distance - b.radius());
         CHECK(camera.farClip > camera.distance + b.radius());
 
@@ -212,7 +215,25 @@ TEST_CASE("Camera: frame of a non-finite box falls back to a usable view", "[cam
     }
 }
 
-TEST_CASE("Camera: orbit tumbles about the focus point", "[camera]") {
+TEST_CASE("Camera: orbit about a pivot off the focus keeps its view-space position", "[camera]") {
+    for (const ProjectionMode mode : {ProjectionMode::Perspective, ProjectionMode::Orthographic}) {
+        Camera camera = tiltedCamera();
+        camera.projection = mode;
+        camera.pivot = camera.focus + camera.right() * 1.5f + camera.up() * 0.7f - camera.forward() * 2.0f;
+        const Vec3 inView = cre::transformPoint(camera.viewMatrix(), camera.pivot);
+        const Vec3 onScreen = cre::transformPoint(camera.viewProjection(1.5f), camera.pivot);
+        const float focusDistance = camera.distance;
+
+        camera.orbit(0.8f, -0.4f);
+        checkVec(cre::transformPoint(camera.viewMatrix(), camera.pivot), inView, 1e-4);
+        checkVec(cre::transformPoint(camera.viewProjection(1.5f), camera.pivot), onScreen, 1e-4);
+        CHECK_THAT(camera.distance, WithinAbs(focusDistance, 1e-6));
+        // The focus turned with the camera: it is no longer where it was.
+        CHECK(cre::length(camera.focus - tiltedCamera().focus) > 0.1f);
+    }
+}
+
+TEST_CASE("Camera: orbit tumbles about the focus point when the pivot is there", "[camera]") {
     Camera camera = tiltedCamera();
     const Vec3 focus = camera.focus;
     camera.orbit(1.0f, 0.5f);

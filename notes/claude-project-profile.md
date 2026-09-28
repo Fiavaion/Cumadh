@@ -32,3 +32,13 @@ Bootstrap interview record, 2026-09-27. Read once; do not re-derive by re-interv
   CLAUDE.md § Testing).
 - CI release presets configured from M1.
 - `--smoke` console behaviour left as-is (no change requested).
+
+## Decisions made on 2026-09-28 (M1 review)
+
+- Tumble on object: "match Mudbox". The pivot click keeps the view still and sets only
+  a pivot, separate from the look-at focus; tumbles orbit about it. Framing resets it,
+  bookmarks store it, track/dolly/wheel leave it fixed in the world, dolly targets the
+  focus (view centre), and ortho views use it the same way.
+- Hotkey table selection: strengthen it. Selected rows use the palette Highlight fill
+  (≥ 3:1 against the background) with black or white text (≥ 4.5:1), in every style
+  and in light and dark schemes; checked by `cre --smoke-nav`.

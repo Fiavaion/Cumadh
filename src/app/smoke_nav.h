@@ -12,7 +12,8 @@
 // is saved as a PNG for inspection.
 //
 // Steps: framed view; Alt+LMB tumble; Alt+MMB track; Alt+RMB dolly; wheel zoom; A frame
-// all; Alt+MMB click pivot (tumble on object); Num+1 front ortho; Space perspective;
+// all; Alt+MMB click pivot (tumble on object: the frame must NOT change); Alt+LMB tumble
+// about the pivot (the picked point keeps its pixel); Num+1 front ortho; Space perspective;
 // Ctrl+1 store, tumble, 1 recall; Blender scheme MMB tumble; F frame selected; a field
 // of view edit in the Camera panel; keyboard and accessibility checks (smoke_ui_checks.h).
 //
@@ -26,6 +27,7 @@
 
 #include <QElapsedTimer>
 #include <QObject>
+#include <QPointF>
 #include <QString>
 #include <QStringList>
 #include <QTimer>
@@ -48,8 +50,8 @@ class NavigationSmokeTest final : public QObject {
 
   private:
     // What a step must do to the rendered frame: change it, restore the bookmarked
-    // one, or anything (the first frame).
-    enum class Picture { Changes, Restores, Any };
+    // one, keep the previous one, or anything (the first frame).
+    enum class Picture { Changes, Restores, Same, Any };
 
     struct Step {
         QString name;
@@ -86,6 +88,7 @@ class NavigationSmokeTest final : public QObject {
     std::vector<render::Rgb8> m_previous;
     std::vector<render::Rgb8> m_bookmarkedFrame;
     Camera m_bookmarkedCamera;
+    QPointF m_pivotClick; // where the pivot step clicked, in viewport pixels
     QTimer m_watchdog;
     QStringList m_log;
     QStringList m_uiFailures; // from the keyboard-ui step

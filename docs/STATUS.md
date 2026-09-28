@@ -64,9 +64,18 @@ frames on keyboard-readable labels, Camera panel edits writing back only their o
 field, and dead code removed. Debug and release: 132/132 ctest. The deferred items are
 costed in `TECHNICAL_DEBT.md` (TD-001..005).
 
-Hotkey table selection, Windows 11 style (measured by `cre --smoke-nav`): the fill is
-`#f5f5f5` on `#ffffff`, 1.09:1, the same as the hover fill; the 2 px accent bar on each
-cell of the current row is 6.04:1 against the row. Above 3:1, so left as Qt draws it.
+Hotkey table selection (user decision 2026-09-28: strengthen it). Windows 11 drew
+`#f5f5f5` on `#ffffff` (1.09:1, the same as hover) and `#393939` on `#2d2d2d` in dark
+(1.19:1). `SelectionDelegate` now fills selected rows with the palette Highlight
+(lightness-adjusted to reach 3:1 against Base if an accent is too faint) and black or
+white text. Measured by `cre --smoke-nav` in both schemes, which now fails below a 3:1
+fill or 4.5:1 text: light `#0067c0` on `#ffffff` 5.67:1, white text 5.67:1; dark
+`#0078d4` on `#2d2d2d` 3.04:1, black text 4.64:1. Hover stays faint.
+
+Tumble on object (user decision 2026-09-28: match Mudbox). The pivot click no longer
+pans: `Camera::pivot` is separate from the focus, the click sets only the pivot, and
+tumbles orbit eye and focus about it. Dolly still goes toward the focus (view centre).
+Debug and release: 135/135 ctest.
 
 ## M1 slice 4 evidence (Windows, RTX 3080 Laptop, local, 2026-09-28)
 
@@ -110,12 +119,12 @@ cell of the current row is 6.04:1 against the row. Above 3:1, so left as Qt draw
 
 | §2 item | Status |
 |---|---|
-| Alt+LMB tumbles about the focus point; speed as Mudbox | **auto**: focus/distance kept, 0.5°/px, model follows cursor. **User**: feel of the rate |
+| Alt+LMB tumbles about the focus point; speed as Mudbox | **auto**: orbits about the pivot (last framed / clicked point), which keeps its pixel and eye distance; 0.5°/px, model follows cursor. **User**: feel of the rate |
 | Alt+MMB tracks in the screen plane | **auto**: point under the cursor stays under it |
 | Alt+RMB dolly, "horizontal in, vertical out" | **auto**: right/up in, left/down out, e-fold per 200 px, never crosses focus. **User**: confirm this reading of the directions and the rate |
 | Wheel dollies toward cursor (pref: centre) | **auto**: both modes, 0.9x per notch. **User**: rate |
 | `F` frames selected, `A` frames all | **auto** via hotkeys. No selection until M3, so F frames the one object (same as A) |
-| Alt+MMB click sets pivot on surface ("Tumble on object") | **auto**: pivot lands on the surface; the view pans to centre it. **User**: compare with Mudbox (it may keep the view still) |
+| Alt+MMB click sets pivot on surface ("Tumble on object") | **auto**: pivot lands on the surface and the frame does not change (0 % of pixels); the next tumble keeps the picked point on its pixel (≤ 1 px). Works the same in ortho. Track/dolly/wheel leave the pivot in place; `F`/`A` reset it to the framed centre; bookmarks store it. **User**: side-by-side feel |
 | Ortho presets (numpad / View menu); Space toggles | **auto**: six axes, Num+1/3/7 (Ctrl = opposite), Space |
 | Bookmarks Ctrl+1..9 store, 1..9 recall; panel lists them | **auto**: round-trip, identical picture; Camera panel lists 1..9. Not saved with the scene until `.cre` (M6) |
 | FOV and clipping editable in camera properties | Camera panel spin boxes; **user**: not covered by an automated test |
@@ -187,13 +196,12 @@ at least 30.
 ## Open
 
 - §2 feel check with Mudbox side by side: tumble 0.5°/px, dolly direction and rate,
-  wheel 0.9x/notch, pivot click recentring (all in `NavigationSettings` / `focusOnPoint`).
+  wheel 0.9x/notch (all in `NavigationSettings`); whether Mudbox also keeps a picked
+  pivot fixed in the world when tracking (Cré does, per §2 "last framed / clicked").
 - Irish (`cre_ga.ts`): the navigation, hotkey, preferences, tablet and benchmark
   strings are untranslated (lupdate marks them unfinished).
 - Tablet API switch and tablet-event injection use Qt private API (`Qt6::GuiPrivate`);
   recheck both when moving to a new Qt minor version.
-- Hotkey table selection in the Windows 11 style: only the 2 px accent bar passes 3:1
-  (above); decide whether a stronger fill is wanted.
 - macOS manual `cre --smoke` / `--smoke-render` on a real Mac (M0 #3).
 - Import on the UI thread, no crash-handler test, untranslated core error strings, far
   clip reachable by zooming out: `TECHNICAL_DEBT.md` TD-001, TD-003..005 (TD-002, the

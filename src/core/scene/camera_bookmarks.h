@@ -1,8 +1,9 @@
 #pragma once
 
 // Camera bookmarks (MUDBOX_PARITY §2): nine slots, stored with `Ctrl+1..9` and
-// recalled with `1..9` by default (§8). A bookmark is a whole camera, projection
-// included, so recalling an orthographic bookmark returns to orthographic.
+// recalled with `1..9` by default (§8). A bookmark is a whole camera, projection and
+// tumble pivot included, so recalling an orthographic bookmark returns to orthographic
+// and the next tumble turns about the pivot that was set when it was stored.
 
 #include "core/scene/camera.h"
 
