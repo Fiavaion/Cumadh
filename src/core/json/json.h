@@ -26,7 +26,9 @@ using Object = std::vector<Member>; // keys in insertion order; parse rejects du
 
 class Value {
   public:
-    enum class Type { Null, Bool, Number, String, Array, Object };
+    // Enumerators carry a suffix so they do not shadow the Array and Object aliases
+    // (gcc -Wshadow).
+    enum class Type { Null, Bool, Number, String, ArrayValue, ObjectValue };
 
     Value() = default; // null
     Value(std::nullptr_t) {}
@@ -43,8 +45,8 @@ class Value {
     bool isBool() const { return type() == Type::Bool; }
     bool isNumber() const { return type() == Type::Number; }
     bool isString() const { return type() == Type::String; }
-    bool isArray() const { return type() == Type::Array; }
-    bool isObject() const { return type() == Type::Object; }
+    bool isArray() const { return type() == Type::ArrayValue; }
+    bool isObject() const { return type() == Type::ObjectValue; }
 
     // Accessors. Calling one for the wrong type is a programming error (it throws
     // std::bad_variant_access); check the type first.

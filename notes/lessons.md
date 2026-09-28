@@ -48,3 +48,8 @@ retrospectively.
   `SetProcessDPIAware()` first (else window rects and screenshots are DPI-virtualised
   and cropped), use `SwitchToThisWindow` when `SetForegroundWindow` is refused, and
   match dialog titles with a wildcard (Qt appends " - Cré" on Windows).
+- **LESSON-BUILD-004:** MSVC `/W4` passes code that gcc `-Wshadow` and clang
+  `-Wunused-variable` reject (an enumerator named like a namespace-scope alias; an unused
+  local of a class type). Before pushing core code, run
+  `g++ -std=c++20 -fsyntax-only -Wall -Wextra -Wpedantic -Wshadow -Werror -Isrc -Itests
+  -isystem vcpkg_installed/x64-windows/include <file>` with the local Strawberry gcc.

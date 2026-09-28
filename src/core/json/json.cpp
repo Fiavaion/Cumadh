@@ -386,7 +386,7 @@ void writeValue(std::string& out, const Value& value, int indent) {
     case Value::Type::Bool: out += value.asBool() ? "true" : "false"; break;
     case Value::Type::Number: writeNumber(out, value.asNumber()); break;
     case Value::Type::String: writeString(out, value.asString()); break;
-    case Value::Type::Array: {
+    case Value::Type::ArrayValue: {
         const Array& array = value.asArray();
         if (array.empty()) {
             out += "[]";
@@ -404,7 +404,7 @@ void writeValue(std::string& out, const Value& value, int indent) {
         out += ']';
         break;
     }
-    case Value::Type::Object: {
+    case Value::Type::ObjectValue: {
         const Object& object = value.asObject();
         if (object.empty()) {
             out += "{}";
