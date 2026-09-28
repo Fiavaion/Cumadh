@@ -10,6 +10,11 @@ set_tests_properties(cre_smoke PROPERTIES LABELS gpu TIMEOUT 60)
 add_test(NAME cre_smoke_render COMMAND cre --smoke-render "${PROJECT_SOURCE_DIR}/tests/data/quad_sphere.obj")
 set_tests_properties(cre_smoke_render PROPERTIES LABELS gpu TIMEOUT 180)
 
+# Navigation (PRD M1, MUDBOX_PARITY §2): synthetic Alt+drag, wheel and hotkey input
+# through Qt's input pipeline; checks the camera and the picture after each step.
+add_test(NAME cre_smoke_nav COMMAND cre --smoke-nav "${PROJECT_SOURCE_DIR}/tests/data/quad_sphere.obj")
+set_tests_properties(cre_smoke_nav PROPERTIES LABELS gpu TIMEOUT 180)
+
 # Control for cre_headless_imports_no_qt_or_vulkan: the same check run on the Qt app
 # must fail with the Qt-import message (not merely fail), which shows the check can
 # detect a Qt import at all.

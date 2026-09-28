@@ -1,0 +1,427 @@
+#include "app/smoke_nav.h"
+
+#include "app/hotkeys.h"
+#include "app/main_window.h"
+#include "app/viewport/viewport_navigator.h"
+#include "app/viewport/vulkan_viewport.h"
+#include "app/vulkan_validation.h"
+#include "core/math/bounds.h"
+#include "core/mesh/mesh.h"
+
+#include <QAction>
+#include <QCoreApplication>
+#include <QDir>
+#include <QGuiApplication>
+#include <QImage>
+#include <QKeySequence>
+#include <QWheelEvent>
+
+#include <spdlog/spdlog.h>
+
+#include <algorithm>
+#include <cmath>
+#include <cstdlib>
+
+// Qt Test's input injection, exported by QtGui (declared in qtestkeyboard.h and
+// qtestmouse.h). They feed QWindowSystemInterface synchronously, like the platform
+// plugin does for hardware input. Qt Test itself is not a dependency of Cré.
+Q_GUI_EXPORT void qt_handleMouseEvent(QWindow* window, const QPointF& local, const QPointF& global,
+                                      Qt::MouseButtons state, Qt::MouseButton button, QEvent::Type type,
+                                      Qt::KeyboardModifiers modifiers, int timestamp);
+Q_GUI_EXPORT void qt_handleKeyEvent(QWindow* window, QEvent::Type type, int key,
+                                    Qt::KeyboardModifiers modifiers, const QString& text = QString(),
+                                    bool autorepeat = false, ushort count = 1);
+
+namespace cre::app {
+namespace {
+
+constexpr int kWarmupFrames = 5;
+constexpr int kTimeoutMs = 120'000;
+constexpr float kDegrees = 3.14159265359f / 180.0f;
+constexpr double kChangedAtLeast = 0.005; // 0.5 % of pixels differ: "the picture changed"
+constexpr double kRestoredAtMost = 0.001; // at most 0.1 % differ: "the same picture"
+
+double changedFraction(const std::vector<render::Rgb8>& a, const std::vector<render::Rgb8>& b) {
+    if (a.size() != b.size() || a.empty()) {
+        return 1.0;
+    }
+    std::size_t changed = 0;
+    for (std::size_t i = 0; i < a.size(); ++i) {
+        const int d =
+            std::max({std::abs(a[i].r - b[i].r), std::abs(a[i].g - b[i].g), std::abs(a[i].b - b[i].b)});
+        changed += d > 4 ? 1 : 0;
+    }
+    return static_cast<double>(changed) / static_cast<double>(a.size());
+}
+
+bool near(float a, float b, float tolerance) { return std::fabs(a - b) <= tolerance; }
+bool near(Vec3 a, Vec3 b, float tolerance) { return length(a - b) <= tolerance; }
+
+QString vec(Vec3 v) { return QStringLiteral("(%1, %2, %3)").arg(v.x).arg(v.y).arg(v.z); }
+
+// Angle difference wrapped to [-pi, pi).
+float angleDelta(float to, float from) {
+    const float pi = 3.14159265359f;
+    float d = to - from;
+    d -= 2.0f * pi * std::floor((d + pi) / (2.0f * pi));
+    return d;
+}
+
+} // namespace
+
+NavigationSmokeTest::NavigationSmokeTest(MainWindow* window, const QString& outputDirectory)
+    : m_window(window), m_outputDirectory(outputDirectory) {
+    m_watchdog.setSingleShot(true);
+    connect(&m_watchdog, &QTimer::timeout, this, [this] {
+        finish(SmokeResult::Timeout, QStringLiteral("FAIL, timed out in step %1").arg(m_step));
+    });
+    connect(m_window->viewport(), &VulkanViewport::framePresented, this,
+            &NavigationSmokeTest::onFramePresented);
+    connect(m_window->viewport(), &VulkanViewport::renderError, this, [this](const QString& message) {
+        finish(SmokeResult::VulkanTooOld, QStringLiteral("FAIL, renderer: %1").arg(message));
+    });
+    if (!m_outputDirectory.isEmpty()) {
+        QDir().mkpath(m_outputDirectory);
+    }
+    buildSteps();
+}
+
+void NavigationSmokeTest::start() {
+    m_watchdog.start(kTimeoutMs);
+    m_window->activateWindow();
+    m_window->viewport()->requestActivate();
+    m_window->viewport()->requestUpdate();
+}
+
+QPointF NavigationSmokeTest::centre() const {
+    const QSize size = m_window->viewport()->size();
+    return {size.width() / 2.0, size.height() / 2.0};
+}
+
+void NavigationSmokeTest::drag(Qt::MouseButton button, Qt::KeyboardModifiers modifiers, QPointF from,
+                               QPointF to) {
+    QWindow* window = m_window->viewport();
+    const auto send = [&](QPointF at, Qt::MouseButtons state, Qt::MouseButton changed, QEvent::Type type) {
+        qt_handleMouseEvent(window, at, window->mapToGlobal(at), state, changed, type, modifiers,
+                            m_timestamp);
+        m_timestamp += 20;
+    };
+    send(from, Qt::NoButton, Qt::NoButton, QEvent::MouseMove);
+    send(from, button, button, QEvent::MouseButtonPress);
+    constexpr int kSteps = 10; // several moves, as a real drag delivers
+    for (int i = 1; i <= kSteps; ++i) {
+        send(from + (to - from) * (static_cast<double>(i) / kSteps), button, Qt::NoButton, QEvent::MouseMove);
+    }
+    send(to, Qt::NoButton, button, QEvent::MouseButtonRelease);
+}
+
+void NavigationSmokeTest::click(Qt::MouseButton button, Qt::KeyboardModifiers modifiers, QPointF at) {
+    drag(button, modifiers, at, at);
+}
+
+void NavigationSmokeTest::wheel(int angleDelta, QPointF at) {
+    // QWheelEvent has no Qt Test entry point in QtGui; deliver it to the window
+    // directly (the navigator filters the window's events either way).
+    QWindow* window = m_window->viewport();
+    QWheelEvent event(at, window->mapToGlobal(at), QPoint(), QPoint(0, angleDelta), Qt::NoButton,
+                      Qt::NoModifier, Qt::NoScrollPhase, false);
+    QCoreApplication::sendEvent(window, &event);
+}
+
+void NavigationSmokeTest::key(int keyCode, Qt::KeyboardModifiers modifiers) {
+    // Keys go to the focus window, as the platform plugin sends them; the shortcut
+    // map then matches the main window's actions.
+    if (QWindow* focus = QGuiApplication::focusWindow()) {
+        qt_handleKeyEvent(focus, QEvent::KeyPress, keyCode, modifiers);
+        qt_handleKeyEvent(focus, QEvent::KeyRelease, keyCode, modifiers);
+        return;
+    }
+    // Not active: shortcuts cannot fire. Trigger the action the key is bound to.
+    const QKeySequence pressed(QKeyCombination(modifiers, static_cast<Qt::Key>(keyCode)));
+    for (QAction* action : m_window->hotkeys()->actions()) {
+        if (action->shortcut() == pressed) {
+            ++m_directTriggers;
+            action->trigger();
+            return;
+        }
+    }
+    m_log << QStringLiteral("no action is bound to %1").arg(pressed.toString(QKeySequence::PortableText));
+}
+
+void NavigationSmokeTest::buildSteps() {
+    const auto unchangedExcept = [](const Camera& a, const Camera& b, bool focus, bool distance,
+                                    bool angles) {
+        QStringList problems;
+        if (!focus && !near(a.focus, b.focus, 1e-4f * std::max(1.0f, a.distance))) {
+            problems << QStringLiteral("focus moved from %1 to %2").arg(vec(a.focus), vec(b.focus));
+        }
+        if (!distance && !near(a.distance, b.distance, 1e-4f * a.distance)) {
+            problems << QStringLiteral("distance changed from %1 to %2").arg(a.distance).arg(b.distance);
+        }
+        if (!angles && (!near(a.yaw, b.yaw, 1e-4f) || !near(a.pitch, b.pitch, 1e-4f))) {
+            problems << QStringLiteral("orientation changed");
+        }
+        return problems.join(QStringLiteral("; "));
+    };
+    const NavigationSettings settings = m_window->navigator()->controller().settings();
+    const auto meshBounds = [this] { return boundsOf(m_window->viewport()->mesh()->positions); };
+
+    m_steps.push_back({QStringLiteral("framed"), [] {},
+                       [meshBounds](const Camera&, const Camera& after) {
+                           return near(after.focus, meshBounds().center(), 1e-3f)
+                                      ? QString()
+                                      : QStringLiteral("the import did not frame the mesh");
+                       },
+                       Picture::Any});
+    // §2: Alt+LMB tumble, 120 px right = 60 degrees at 0.5 degrees per pixel.
+    m_steps.push_back(
+        {QStringLiteral("tumble"),
+         [this] { drag(Qt::LeftButton, Qt::AltModifier, centre(), centre() + QPointF(120, 0)); },
+         [=](const Camera& before, const Camera& after) {
+             const float expected = -120.0f * settings.tumbleDegreesPerPixel * kDegrees;
+             if (!near(angleDelta(after.yaw, before.yaw), expected, 1e-3f)) {
+                 return QStringLiteral("yaw changed by %1 rad, expected %2")
+                     .arg(angleDelta(after.yaw, before.yaw))
+                     .arg(expected);
+             }
+             return unchangedExcept(before, after, false, false, true);
+         }});
+    // §2: Alt+MMB track: the focus moves in the view plane by pixels x world units per pixel.
+    m_steps.push_back(
+        {QStringLiteral("track"),
+         [this] { drag(Qt::MiddleButton, Qt::AltModifier, centre(), centre() + QPointF(80, 40)); },
+         [this, unchangedExcept](const Camera& before, const Camera& after) {
+             const float perPixel = before.worldUnitsPerPixel(float(m_window->viewport()->height()));
+             const Vec3 expected =
+                 before.focus + before.right() * (-80 * perPixel) + before.up() * (40 * perPixel);
+             if (!near(after.focus, expected, perPixel * 0.5f)) {
+                 return QStringLiteral("focus %1, expected %2").arg(vec(after.focus), vec(expected));
+             }
+             return unchangedExcept(before, after, true, false, false);
+         }});
+    // §2: Alt+RMB dolly, 100 px right = in by exp(-0.5).
+    m_steps.push_back(
+        {QStringLiteral("dolly"),
+         [this] { drag(Qt::RightButton, Qt::AltModifier, centre(), centre() + QPointF(100, 0)); },
+         [=](const Camera& before, const Camera& after) {
+             const float expected = before.distance * std::exp(-100.0f * settings.dollyRatePerPixel);
+             if (!near(after.distance, expected, expected * 1e-3f)) {
+                 return QStringLiteral("distance %1, expected %2").arg(after.distance).arg(expected);
+             }
+             return unchangedExcept(before, after, false, true, false);
+         }});
+    // §2: wheel forward one notch at the centre zooms in by the per-notch factor.
+    m_steps.push_back(
+        {QStringLiteral("wheel"), [this] { wheel(120, centre()); },
+         [=](const Camera& before, const Camera& after) {
+             const float expected = before.distance * settings.wheelZoomPerNotch;
+             return near(after.distance, expected, expected * 1e-3f)
+                        ? QString()
+                        : QStringLiteral("distance %1, expected %2").arg(after.distance).arg(expected);
+         }});
+    // §2: A frames all.
+    m_steps.push_back(
+        {QStringLiteral("frame-all"), [this] { key(Qt::Key_A, Qt::NoModifier); },
+         [meshBounds](const Camera&, const Camera& after) {
+             return near(after.focus, meshBounds().center(), 1e-3f)
+                        ? QString()
+                        : QStringLiteral("focus %1 is not the mesh centre").arg(vec(after.focus));
+         }});
+    // §2: Alt+MMB click with "Tumble on object" puts the pivot on the surface.
+    m_steps.push_back({QStringLiteral("pivot"),
+                       [this] {
+                           m_window->navigator()->setTumbleOnObject(true);
+                           const double h = m_window->viewport()->height();
+                           click(Qt::MiddleButton, Qt::AltModifier, centre() + QPointF(0.12 * h, -0.08 * h));
+                       },
+                       [meshBounds](const Camera& before, const Camera& after) {
+                           const Aabb box = meshBounds();
+                           const float radius = box.size().x * 0.5f;
+                           const float fromCentre = length(after.focus - box.center());
+                           if (near(after.focus, before.focus, 1e-4f)) {
+                               return QStringLiteral("the pivot did not move");
+                           }
+                           return near(fromCentre, radius, radius * 0.03f)
+                                      ? QString()
+                                      : QStringLiteral(
+                                            "the pivot is %1 from the centre, not on the surface (radius %2)")
+                                            .arg(fromCentre)
+                                            .arg(radius);
+                       }});
+    // §2: numpad 1 = front orthographic.
+    m_steps.push_back({QStringLiteral("front-ortho"), [this] { key(Qt::Key_1, Qt::KeypadModifier); },
+                       [](const Camera&, const Camera& after) {
+                           if (after.projection != ProjectionMode::Orthographic) {
+                               return QStringLiteral("not orthographic");
+                           }
+                           return near(after.forward(), Vec3{0, 0, -1}, 1e-4f)
+                                      ? QString()
+                                      : QStringLiteral("looks along %1, not -Z").arg(vec(after.forward()));
+                       }});
+    // §2: Space toggles back to perspective.
+    m_steps.push_back({QStringLiteral("perspective"), [this] { key(Qt::Key_Space, Qt::NoModifier); },
+                       [](const Camera&, const Camera& after) {
+                           return after.projection == ProjectionMode::Perspective
+                                      ? QString()
+                                      : QStringLiteral("still orthographic");
+                       }});
+    // §2: Ctrl+1 stores bookmark 1, then a tumble moves away from it.
+    m_steps.push_back({QStringLiteral("store-and-tumble"),
+                       [this] {
+                           key(Qt::Key_1, Qt::ControlModifier);
+                           m_bookmarkedCamera = m_window->viewport()->camera();
+                           m_bookmarkedFrame = m_previous;
+                           drag(Qt::LeftButton, Qt::AltModifier, centre(), centre() + QPointF(-90, 60));
+                       },
+                       [this](const Camera&, const Camera&) {
+                           return m_window->viewport()->bookmarks().isStored(1)
+                                      ? QString()
+                                      : QStringLiteral("bookmark 1 not stored");
+                       }});
+    // §2: 1 recalls bookmark 1: the same camera and the same picture as when stored.
+    m_steps.push_back({QStringLiteral("recall"), [this] { key(Qt::Key_1, Qt::NoModifier); },
+                       [this](const Camera&, const Camera& after) {
+                           const Camera& stored = m_bookmarkedCamera;
+                           return near(after.focus, stored.focus, 1e-6f) && after.yaw == stored.yaw &&
+                                          after.pitch == stored.pitch && after.distance == stored.distance
+                                      ? QString()
+                                      : QStringLiteral("the recalled camera differs from the stored one");
+                       },
+                       Picture::Restores});
+    // §2: a preset scheme switches the chords: Blender tumbles with MMB, no modifier.
+    m_steps.push_back({QStringLiteral("blender-scheme"),
+                       [this] {
+                           input::NavigationController& controller = m_window->navigator()->controller();
+                           controller.setScheme(input::builtinSchemes()[2]);
+                           drag(Qt::MiddleButton, Qt::NoModifier, centre(), centre() + QPointF(0, 60));
+                           controller.setScheme(input::builtinSchemes()[0]);
+                       },
+                       [=](const Camera& before, const Camera& after) {
+                           const float expected = -60.0f * settings.tumbleDegreesPerPixel * kDegrees;
+                           return near(angleDelta(after.pitch, before.pitch), expected, 1e-3f)
+                                      ? QString()
+                                      : QStringLiteral("Blender MMB drag did not tumble");
+                       }});
+    // §2: F frames the selection (the one object).
+    m_steps.push_back(
+        {QStringLiteral("frame-selected"),
+         [this] {
+             drag(Qt::MiddleButton, Qt::AltModifier, centre(), centre() + QPointF(150, 0));
+             key(Qt::Key_F, Qt::NoModifier);
+         },
+         [meshBounds](const Camera&, const Camera& after) {
+             return near(after.focus, meshBounds().center(), 1e-3f)
+                        ? QString()
+                        : QStringLiteral("focus %1 is not the mesh centre").arg(vec(after.focus));
+         }});
+}
+
+void NavigationSmokeTest::onFramePresented() {
+    if (m_finished) {
+        return;
+    }
+    if (!m_started) {
+        if (++m_warmupFrames < kWarmupFrames || !m_window->viewport()->mesh()) {
+            m_window->viewport()->requestUpdate();
+            return;
+        }
+        m_started = true;
+        QTimer::singleShot(0, this, &NavigationSmokeTest::runStep);
+        return;
+    }
+    if (m_captureRequested && m_window->viewport()->readbackRecorded()) {
+        m_captureRequested = false;
+        QTimer::singleShot(0, this, &NavigationSmokeTest::captureDone);
+    }
+}
+
+void NavigationSmokeTest::runStep() {
+    const Step& step = m_steps[m_step];
+    VulkanViewport* viewport = m_window->viewport();
+    m_before = viewport->camera();
+    step.act();
+    const QString failure = step.check(m_before, viewport->camera());
+    if (!failure.isEmpty()) {
+        finish(SmokeResult::WrongColour, QStringLiteral("FAIL, step '%1': %2").arg(step.name, failure));
+        return;
+    }
+    viewport->requestReadback();
+    m_captureRequested = true;
+    viewport->requestUpdate();
+}
+
+void NavigationSmokeTest::captureDone() {
+    const Step& step = m_steps[m_step];
+    const ReadbackImage image = m_window->viewport()->takeReadback();
+    if (!image.error.isEmpty()) {
+        finish(SmokeResult::ReadbackUnsupported, QStringLiteral("FAIL, readback: %1").arg(image.error));
+        return;
+    }
+    if (!m_outputDirectory.isEmpty()) {
+        QImage png(image.width, image.height, QImage::Format_RGB888);
+        for (int y = 0; y < image.height; ++y) {
+            for (int x = 0; x < image.width; ++x) {
+                const render::Rgb8 c = image.at(x, y);
+                png.setPixel(x, y, qRgb(c.r, c.g, c.b));
+            }
+        }
+        const QString path =
+            QDir(m_outputDirectory)
+                .filePath(
+                    QStringLiteral("nav_%1_%2.png").arg(m_step, 2, 10, QLatin1Char('0')).arg(step.name));
+        if (!png.save(path)) {
+            spdlog::warn("Could not save {}", path.toStdString());
+        }
+    }
+    const double changed = changedFraction(image.pixels, m_previous);
+    m_log << QStringLiteral("%1 %2%").arg(step.name).arg(changed * 100.0, 0, 'f', 1);
+    if (step.picture == Picture::Changes && changed < kChangedAtLeast) {
+        finish(SmokeResult::WrongColour,
+               QStringLiteral("FAIL, step '%1': the picture did not change (%2 % of pixels)")
+                   .arg(step.name)
+                   .arg(changed * 100.0, 0, 'f', 2));
+        return;
+    }
+    if (step.picture == Picture::Restores) {
+        const double differs = changedFraction(image.pixels, m_bookmarkedFrame);
+        if (differs > kRestoredAtMost) {
+            finish(SmokeResult::WrongColour,
+                   QStringLiteral("FAIL, step '%1': %2 % of pixels differ from the bookmarked view")
+                       .arg(step.name)
+                       .arg(differs * 100.0, 0, 'f', 2));
+            return;
+        }
+    }
+    if (validationErrorCount() > 0) {
+        finish(SmokeResult::ValidationErrors,
+               QStringLiteral("FAIL, the Vulkan validation layer reported %1 error(s)")
+                   .arg(validationErrorCount()));
+        return;
+    }
+    m_previous = image.pixels;
+    if (++m_step < m_steps.size()) {
+        runStep();
+        return;
+    }
+    finish(SmokeResult::Pass,
+           QStringLiteral("PASS, %1 navigation steps; picture changed per step: %2; keys %3")
+               .arg(m_steps.size())
+               .arg(m_log.join(QStringLiteral(", ")))
+               .arg(m_directTriggers == 0
+                        ? QStringLiteral("went through the shortcut map")
+                        : QStringLiteral(
+                              "triggered their bound actions directly (%1; the window was not active)")
+                              .arg(m_directTriggers)));
+}
+
+void NavigationSmokeTest::finish(SmokeResult result, const QString& message) {
+    if (m_finished) {
+        return;
+    }
+    m_finished = true;
+    m_watchdog.stop();
+    reportSmokeResult(result, message);
+    QCoreApplication::exit(static_cast<int>(result));
+}
+
+} // namespace cre::app

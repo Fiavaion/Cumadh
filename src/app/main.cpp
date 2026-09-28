@@ -2,6 +2,7 @@
 
 #include "app/main_window.h"
 #include "app/qt_paths.h"
+#include "app/smoke_nav.h"
 #include "app/smoke_test.h"
 #include "app/viewport/vulkan_viewport.h"
 #include "app/vulkan_validation.h"
@@ -98,6 +99,17 @@ int main(int argc, char* argv[]) {
                                 "grid and ground), report the frame rate, then exit. Exit code 0 means "
                                 "pass."),
         QStringLiteral("mesh"));
+    const QCommandLineOption smokeNavOption(
+        QStringLiteral("smoke-nav"),
+        QApplication::translate("main",
+                                "Import <mesh>, drive navigation (tumble, track, dolly, wheel, framing, "
+                                "pivot, orthographic views, bookmarks) with synthetic input, check the "
+                                "camera and the picture after each step, then exit. Exit code 0 means pass."),
+        QStringLiteral("mesh"));
+    const QCommandLineOption smokeOutputOption(
+        QStringLiteral("smoke-output"),
+        QApplication::translate("main", "With --smoke-nav: save each checked frame as a PNG in <dir>."),
+        QStringLiteral("dir"));
     const QCommandLineOption languageOption(
         QStringLiteral("language"),
         QApplication::translate("main",
@@ -105,17 +117,26 @@ int main(int argc, char* argv[]) {
         QStringLiteral("code"));
     parser.addOption(smokeOption);
     parser.addOption(smokeRenderOption);
+    parser.addOption(smokeNavOption);
+    parser.addOption(smokeOutputOption);
     parser.addOption(languageOption);
     parser.process(app);
     const bool smokeClear = parser.isSet(smokeOption);
     const bool smokeRender = parser.isSet(smokeRenderOption);
-    const bool smoke = smokeClear || smokeRender;
+    const bool smokeNav = parser.isSet(smokeNavOption);
+    const bool smoke = smokeClear || smokeRender || smokeNav;
 
     const QString dataDir = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
     cre::logging::init(cre::app::toPath(dataDir) / "logs" / "cre.log");
     cre::platform::installCrashHandler();
     qInstallMessageHandler(&qtMessageToLog);
     spdlog::info("Cré {} starting{}", CRE_VERSION, smoke ? " in smoke-test mode" : "");
+
+    if (smokeNav) {
+        // Keep the user's hotkeys and preferences out of the test, and the test's
+        // changes out of them: configuration goes to a separate test location.
+        QStandardPaths::setTestModeEnabled(true);
+    }
 
     QTranslator translator;
     installTranslation(translator, parser.isSet(languageOption) ? QLocale(parser.value(languageOption))
@@ -138,8 +159,9 @@ int main(int argc, char* argv[]) {
     cre::app::MainWindow window(&vulkan);
     window.show();
 
-    const QString meshPath =
-        smokeRender ? parser.value(smokeRenderOption) : parser.positionalArguments().value(0);
+    const QString meshPath = smokeRender ? parser.value(smokeRenderOption)
+                             : smokeNav  ? parser.value(smokeNavOption)
+                                         : parser.positionalArguments().value(0);
     if (!meshPath.isEmpty()) {
         QString error;
         if (!window.importMeshFile(meshPath, &error)) {
@@ -153,7 +175,12 @@ int main(int argc, char* argv[]) {
     }
 
     std::unique_ptr<cre::app::SmokeTest> smokeTest;
-    if (smoke) {
+    std::unique_ptr<cre::app::NavigationSmokeTest> navigationTest;
+    if (smokeNav) {
+        navigationTest =
+            std::make_unique<cre::app::NavigationSmokeTest>(&window, parser.value(smokeOutputOption));
+        navigationTest->start();
+    } else if (smoke) {
         smokeTest = std::make_unique<cre::app::SmokeTest>(
             window.viewport(), smokeRender ? cre::app::SmokeMode::Render : cre::app::SmokeMode::Clear);
         smokeTest->start();

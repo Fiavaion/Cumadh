@@ -1,0 +1,91 @@
+#pragma once
+
+// `cre --smoke-nav <mesh> [--smoke-output <dir>]`: drives viewport navigation through
+// Qt's real input pipeline and checks both the camera and the rendered pixels
+// (PRD M1, MUDBOX_PARITY §2 checklist).
+//
+// Mouse and key events are injected with the same QtGui entry points Qt Test uses
+// (qt_handleMouseEvent / qt_handleKeyEvent), so they pass through QGuiApplication's
+// event processing and the shortcut map exactly as hardware input does. Each step
+// then reads a frame back from the GPU: steps that move the camera must change the
+// picture, and recalling a bookmark must restore it. With --smoke-output every frame
+// is saved as a PNG for inspection.
+//
+// Steps: framed view; Alt+LMB tumble; Alt+MMB track; Alt+RMB dolly; wheel zoom; A frame
+// all; Alt+MMB click pivot (tumble on object); Num+1 front ortho; Space perspective;
+// Ctrl+1 store, tumble, 1 recall; Blender scheme MMB tumble; F frame selected.
+//
+// Shortcuts only fire in the active window. If the window manager refuses to activate
+// the window (a background process on Windows), key steps trigger the bound action
+// directly after checking that the key is bound to it, and the result says so.
+
+#include "app/smoke_test.h"
+#include "core/scene/camera.h"
+#include "render/renderer.h"
+
+#include <QElapsedTimer>
+#include <QObject>
+#include <QString>
+#include <QTimer>
+
+#include <functional>
+#include <vector>
+
+namespace cre::app {
+
+class MainWindow;
+
+class NavigationSmokeTest final : public QObject {
+    Q_OBJECT
+
+  public:
+    NavigationSmokeTest(MainWindow* window, const QString& outputDirectory);
+
+    // Starts the run. Calls QCoreApplication::exit with a SmokeResult.
+    void start();
+
+  private:
+    // What a step must do to the rendered frame: change it, restore the bookmarked
+    // one, or anything (the first frame).
+    enum class Picture { Changes, Restores, Any };
+
+    struct Step {
+        QString name;
+        std::function<void()> act;
+        // Returns an empty string if the camera is as expected after act().
+        std::function<QString(const Camera& before, const Camera& after)> check;
+        Picture picture = Picture::Changes;
+    };
+
+    void buildSteps();
+    void onFramePresented();
+    void runStep();
+    void captureDone();
+    void finish(SmokeResult result, const QString& message);
+
+    // Input injection, in viewport coordinates.
+    void drag(Qt::MouseButton button, Qt::KeyboardModifiers modifiers, QPointF from, QPointF to);
+    void click(Qt::MouseButton button, Qt::KeyboardModifiers modifiers, QPointF at);
+    void wheel(int angleDelta, QPointF at);
+    void key(int key, Qt::KeyboardModifiers modifiers);
+    QPointF centre() const;
+
+    MainWindow* m_window;
+    QString m_outputDirectory;
+    std::vector<Step> m_steps;
+    std::size_t m_step = 0;
+    Camera m_before;
+    int m_warmupFrames = 0;
+    bool m_started = false;
+    bool m_captureRequested = false;
+    bool m_finished = false;
+    int m_timestamp = 1;
+    int m_directTriggers = 0; // key steps that could not use the shortcut map
+    std::vector<render::Rgb8> m_previous;
+    std::vector<render::Rgb8> m_bookmarkedFrame;
+    Camera m_bookmarkedCamera;
+    QTimer m_watchdog;
+    QStringList m_log;
+};
+
+} // namespace cre::app

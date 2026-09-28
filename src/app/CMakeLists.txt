@@ -21,6 +21,8 @@ add_executable(cre
   preferences/shortcut_capture_dialog.h
   preferences/shortcut_capture_dialog.cpp
   qt_paths.h
+  smoke_nav.h
+  smoke_nav.cpp
   smoke_test.h
   smoke_test.cpp
   vulkan_validation.h
