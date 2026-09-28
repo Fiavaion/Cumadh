@@ -54,8 +54,8 @@ double changedFraction(const std::vector<render::Rgb8>& a, const std::vector<ren
     return static_cast<double>(changed) / static_cast<double>(a.size());
 }
 
-bool near(float a, float b, float tolerance) { return std::fabs(a - b) <= tolerance; }
-bool near(Vec3 a, Vec3 b, float tolerance) { return length(a - b) <= tolerance; }
+bool closeTo(float a, float b, float tolerance) { return std::fabs(a - b) <= tolerance; }
+bool closeTo(Vec3 a, Vec3 b, float tolerance) { return length(a - b) <= tolerance; }
 
 QString vec(Vec3 v) { return QStringLiteral("(%1, %2, %3)").arg(v.x).arg(v.y).arg(v.z); }
 
@@ -152,13 +152,13 @@ void NavigationSmokeTest::buildSteps() {
     const auto unchangedExcept = [](const Camera& a, const Camera& b, bool focus, bool distance,
                                     bool angles) {
         QStringList problems;
-        if (!focus && !near(a.focus, b.focus, 1e-4f * std::max(1.0f, a.distance))) {
+        if (!focus && !closeTo(a.focus, b.focus, 1e-4f * std::max(1.0f, a.distance))) {
             problems << QStringLiteral("focus moved from %1 to %2").arg(vec(a.focus), vec(b.focus));
         }
-        if (!distance && !near(a.distance, b.distance, 1e-4f * a.distance)) {
+        if (!distance && !closeTo(a.distance, b.distance, 1e-4f * a.distance)) {
             problems << QStringLiteral("distance changed from %1 to %2").arg(a.distance).arg(b.distance);
         }
-        if (!angles && (!near(a.yaw, b.yaw, 1e-4f) || !near(a.pitch, b.pitch, 1e-4f))) {
+        if (!angles && (!closeTo(a.yaw, b.yaw, 1e-4f) || !closeTo(a.pitch, b.pitch, 1e-4f))) {
             problems << QStringLiteral("orientation changed");
         }
         return problems.join(QStringLiteral("; "));
@@ -168,7 +168,7 @@ void NavigationSmokeTest::buildSteps() {
 
     m_steps.push_back({QStringLiteral("framed"), [] {},
                        [meshBounds](const Camera&, const Camera& after) {
-                           return near(after.focus, meshBounds().center(), 1e-3f)
+                           return closeTo(after.focus, meshBounds().center(), 1e-3f)
                                       ? QString()
                                       : QStringLiteral("the import did not frame the mesh");
                        },
@@ -179,7 +179,7 @@ void NavigationSmokeTest::buildSteps() {
          [this] { drag(Qt::LeftButton, Qt::AltModifier, centre(), centre() + QPointF(120, 0)); },
          [=](const Camera& before, const Camera& after) {
              const float expected = -120.0f * settings.tumbleDegreesPerPixel * kDegrees;
-             if (!near(angleDelta(after.yaw, before.yaw), expected, 1e-3f)) {
+             if (!closeTo(angleDelta(after.yaw, before.yaw), expected, 1e-3f)) {
                  return QStringLiteral("yaw changed by %1 rad, expected %2")
                      .arg(angleDelta(after.yaw, before.yaw))
                      .arg(expected);
@@ -194,7 +194,7 @@ void NavigationSmokeTest::buildSteps() {
              const float perPixel = before.worldUnitsPerPixel(float(m_window->viewport()->height()));
              const Vec3 expected =
                  before.focus + before.right() * (-80 * perPixel) + before.up() * (40 * perPixel);
-             if (!near(after.focus, expected, perPixel * 0.5f)) {
+             if (!closeTo(after.focus, expected, perPixel * 0.5f)) {
                  return QStringLiteral("focus %1, expected %2").arg(vec(after.focus), vec(expected));
              }
              return unchangedExcept(before, after, true, false, false);
@@ -205,7 +205,7 @@ void NavigationSmokeTest::buildSteps() {
          [this] { drag(Qt::RightButton, Qt::AltModifier, centre(), centre() + QPointF(100, 0)); },
          [=](const Camera& before, const Camera& after) {
              const float expected = before.distance * std::exp(-100.0f * settings.dollyRatePerPixel);
-             if (!near(after.distance, expected, expected * 1e-3f)) {
+             if (!closeTo(after.distance, expected, expected * 1e-3f)) {
                  return QStringLiteral("distance %1, expected %2").arg(after.distance).arg(expected);
              }
              return unchangedExcept(before, after, false, true, false);
@@ -215,7 +215,7 @@ void NavigationSmokeTest::buildSteps() {
         {QStringLiteral("wheel"), [this] { wheel(120, centre()); },
          [=](const Camera& before, const Camera& after) {
              const float expected = before.distance * settings.wheelZoomPerNotch;
-             return near(after.distance, expected, expected * 1e-3f)
+             return closeTo(after.distance, expected, expected * 1e-3f)
                         ? QString()
                         : QStringLiteral("distance %1, expected %2").arg(after.distance).arg(expected);
          }});
@@ -223,7 +223,7 @@ void NavigationSmokeTest::buildSteps() {
     m_steps.push_back(
         {QStringLiteral("frame-all"), [this] { key(Qt::Key_A, Qt::NoModifier); },
          [meshBounds](const Camera&, const Camera& after) {
-             return near(after.focus, meshBounds().center(), 1e-3f)
+             return closeTo(after.focus, meshBounds().center(), 1e-3f)
                         ? QString()
                         : QStringLiteral("focus %1 is not the mesh centre").arg(vec(after.focus));
          }});
@@ -238,10 +238,10 @@ void NavigationSmokeTest::buildSteps() {
                            const Aabb box = meshBounds();
                            const float radius = box.size().x * 0.5f;
                            const float fromCentre = length(after.focus - box.center());
-                           if (near(after.focus, before.focus, 1e-4f)) {
+                           if (closeTo(after.focus, before.focus, 1e-4f)) {
                                return QStringLiteral("the pivot did not move");
                            }
-                           return near(fromCentre, radius, radius * 0.03f)
+                           return closeTo(fromCentre, radius, radius * 0.03f)
                                       ? QString()
                                       : QStringLiteral(
                                             "the pivot is %1 from the centre, not on the surface (radius %2)")
@@ -254,7 +254,7 @@ void NavigationSmokeTest::buildSteps() {
                            if (after.projection != ProjectionMode::Orthographic) {
                                return QStringLiteral("not orthographic");
                            }
-                           return near(after.forward(), Vec3{0, 0, -1}, 1e-4f)
+                           return closeTo(after.forward(), Vec3{0, 0, -1}, 1e-4f)
                                       ? QString()
                                       : QStringLiteral("looks along %1, not -Z").arg(vec(after.forward()));
                        }});
@@ -282,7 +282,7 @@ void NavigationSmokeTest::buildSteps() {
     m_steps.push_back({QStringLiteral("recall"), [this] { key(Qt::Key_1, Qt::NoModifier); },
                        [this](const Camera&, const Camera& after) {
                            const Camera& stored = m_bookmarkedCamera;
-                           return near(after.focus, stored.focus, 1e-6f) && after.yaw == stored.yaw &&
+                           return closeTo(after.focus, stored.focus, 1e-6f) && after.yaw == stored.yaw &&
                                           after.pitch == stored.pitch && after.distance == stored.distance
                                       ? QString()
                                       : QStringLiteral("the recalled camera differs from the stored one");
@@ -298,7 +298,7 @@ void NavigationSmokeTest::buildSteps() {
                        },
                        [=](const Camera& before, const Camera& after) {
                            const float expected = -60.0f * settings.tumbleDegreesPerPixel * kDegrees;
-                           return near(angleDelta(after.pitch, before.pitch), expected, 1e-3f)
+                           return closeTo(angleDelta(after.pitch, before.pitch), expected, 1e-3f)
                                       ? QString()
                                       : QStringLiteral("Blender MMB drag did not tumble");
                        }});
@@ -310,7 +310,7 @@ void NavigationSmokeTest::buildSteps() {
              key(Qt::Key_F, Qt::NoModifier);
          },
          [meshBounds](const Camera&, const Camera& after) {
-             return near(after.focus, meshBounds().center(), 1e-3f)
+             return closeTo(after.focus, meshBounds().center(), 1e-3f)
                         ? QString()
                         : QStringLiteral("focus %1 is not the mesh centre").arg(vec(after.focus));
          }});

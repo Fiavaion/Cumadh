@@ -52,4 +52,6 @@ retrospectively.
   `-Wunused-variable` reject (an enumerator named like a namespace-scope alias; an unused
   local of a class type). Before pushing core code, run
   `g++ -std=c++20 -fsyntax-only -Wall -Wextra -Wpedantic -Wshadow -Werror -Isrc -Itests
-  -isystem vcpkg_installed/x64-windows/include <file>` with the local Strawberry gcc.
+  -isystem vcpkg_installed/x64-windows/include <file>` with the local Strawberry gcc; for
+  `src/app` add `-isystem .../include/Qt6{,/QtCore,/QtGui,/QtWidgets}`. gcc 13 also
+  flags `const T& r = f(x, makeTemporary())` (`-Wdangling-reference`): name the argument.

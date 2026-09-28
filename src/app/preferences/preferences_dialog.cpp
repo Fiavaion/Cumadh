@@ -70,7 +70,10 @@ PreferencesDialog::PreferencesDialog(const input::HotkeyMap& hotkeys, const QLis
 }
 
 void PreferencesDialog::schemeChanged() {
-    const input::NavigationScheme& scheme = schemeById(m_schemes, m_scheme->currentData().toString());
+    // The id is a named local: binding the returned reference in an expression that
+    // also creates a temporary argument trips gcc's -Wdangling-reference.
+    const QString id = m_scheme->currentData().toString();
+    const input::NavigationScheme& scheme = schemeById(m_schemes, id);
     QStringList lines;
     for (const input::NavBinding& binding : scheme.bindings) {
         lines << tr("%1: %2").arg(describeNavAction(binding.action), describeNavInput(binding));
