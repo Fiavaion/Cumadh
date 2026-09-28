@@ -24,6 +24,14 @@ find_package(VulkanMemoryAllocator CONFIG REQUIRED)
 # 6.7: QVulkanWindow::setEnabledFeaturesModifier(EnabledFeatures2Modifier) and
 # qt_add_translations(TARGETS ...). LinguistTools provides lupdate/lrelease.
 find_package(Qt6 6.7 REQUIRED COMPONENTS Gui Widgets LinguistTools)
+# Qt's private GUI API, for two things with no public equivalent: the Windows tablet API
+# switch (src/platform/tablet_api_windows.cpp) and injecting tablet events in the tablet
+# smoke test (src/app/smoke_tablet.cpp). From Qt 6.10 private modules are separate
+# packages; Qt warns that private APIs may change between releases, which is accepted.
+if(Qt6_VERSION VERSION_GREATER_EQUAL 6.10)
+  set(QT_NO_PRIVATE_MODULE_WARNING ON)
+  find_package(Qt6 REQUIRED COMPONENTS GuiPrivate)
+endif()
 
 add_subdirectory(src)
 add_subdirectory(tests)
