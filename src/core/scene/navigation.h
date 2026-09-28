@@ -1,0 +1,83 @@
+#pragma once
+
+// Camera navigation from input deltas (MUDBOX_PARITY §2, PRD D8).
+//
+// These functions turn mouse motion measured in pixels into camera changes. They know
+// nothing about buttons or modifier keys: which gesture a drag performs is decided by
+// the navigation scheme (core/input/navigation_scheme.h), and the Qt layer only
+// translates events. Keeping the maths here means it is unit-tested without a window.
+//
+// Screen conventions: pixel coordinates have their origin at the top-left of the
+// viewport, +x to the right and +y down, as Qt reports them.
+
+#include "core/math/bounds.h"
+#include "core/math/ray.h"
+#include "core/math/vec.h"
+#include "core/scene/camera.h"
+
+#include <optional>
+
+namespace cre {
+
+// Rates and directions. The defaults are Cré's reading of the Mudbox feel at default
+// sensitivity; they are the first thing a side-by-side "feel" check tunes.
+struct NavigationSettings {
+    // §2 tumble: degrees of orbit per pixel of drag, horizontally and vertically.
+    // 0.5 turns the model half a revolution over a 360-pixel drag.
+    float tumbleDegreesPerPixel = 0.5f;
+    // §2 dolly: the focus distance is multiplied by exp(-rate * pixels), so every pixel
+    // of drag changes the distance by the same fraction (dolly slows near the model and
+    // speeds up far away: it is proportional to the distance to the focus). 200 pixels
+    // is one factor of e (about 2.7x).
+    float dollyRatePerPixel = 0.005f;
+    // §2 wheel: distance factor per wheel notch toward the model. Wheels that scroll
+    // smoothly report fractions of a notch.
+    float wheelZoomPerNotch = 0.9f;
+    // §2 wheel: zoom toward the point under the cursor (true) or the view centre.
+    bool wheelTowardCursor = true;
+    // A press that moves less than this before release is a click, not a drag.
+    float clickTolerancePixels = 3.0f;
+};
+
+// §2 tumble (Maya: Alt+LMB). Orbits the eye around the focus point; the focus and the
+// distance do not change. Dragging right turns the model to the right (the eye moves
+// left); dragging down tilts its top toward the viewer (the eye rises). When the view
+// is upside down the horizontal direction flips so the model still follows the cursor.
+void tumble(Camera& camera, Vec2 dragPixels, const NavigationSettings& settings);
+
+// §2 track (Maya: Alt+MMB). Pans in the view plane so the point under the cursor at the
+// focus depth stays under the cursor. Focus and eye move together.
+void track(Camera& camera, Vec2 dragPixels, float viewportHeightPixels);
+
+// §2 dolly (Maya: Alt+RMB). Moves the eye toward or away from the focus, which does not
+// move. Dragging right or up moves in; left or down moves out (`dragPixels.x -
+// dragPixels.y` is the amount). The eye never reaches or passes the focus.
+void dollyDrag(Camera& camera, Vec2 dragPixels, const NavigationSettings& settings);
+
+// §2 wheel. `notches` > 0 (wheel forward) zooms in. With settings.wheelTowardCursor
+// and a cursor position, the point under the cursor on the focus plane stays under the
+// cursor, as when zooming toward it; otherwise the zoom is toward the view centre.
+void wheelZoom(Camera& camera, float notches, std::optional<Vec2> cursorPixel, Vec2 viewportPixels,
+               const NavigationSettings& settings);
+
+// §2 orthographic presets: look along one world axis in orthographic projection.
+void setOrthographicView(Camera& camera, ViewAxis axis);
+
+// §2 `Space`: switches between perspective and orthographic, keeping the view.
+void togglePerspective(Camera& camera);
+
+// The ray through a pixel of the viewport (pixel centres at +0.5). For orthographic
+// views the rays are parallel and start behind the eye, so they reach everything the
+// view shows.
+Ray rayThroughPixel(const Camera& camera, Vec2 pixel, Vec2 viewportPixels);
+
+// §2 tumble on object: makes `point` the new focus without changing the view
+// direction. The view pans so the point is centred; in perspective the eye keeps its
+// depth, so the distance becomes the point's depth. Orthographic views keep their
+// distance (it sets the zoom).
+void focusOnPoint(Camera& camera, Vec3 point);
+
+// §2 `F` / `A`: frame a box. Keeps the view direction and projection.
+inline void frameBox(Camera& camera, const Aabb& box, float aspect) { camera.frame(box, aspect); }
+
+} // namespace cre

@@ -5,7 +5,10 @@ add_executable(cre_headless
   core/math/vec_test.cpp
   core/mesh/adjacency_test.cpp
   core/mesh/display_topology_test.cpp
+  core/json/json_test.cpp
+  core/mesh/raycast_test.cpp
   core/scene/camera_test.cpp
+  core/scene/navigation_test.cpp
   io/fbx_test.cpp
   io/import_test.cpp
   io/obj_test.cpp

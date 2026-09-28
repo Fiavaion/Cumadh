@@ -1,0 +1,259 @@
+// Navigation maths (MUDBOX_PARITY §2): tumble, track, dolly, wheel, ortho presets,
+// pixel rays, focus on a picked point, and bookmarks.
+
+#include "core/math/mat4.h"
+#include "core/scene/camera.h"
+#include "core/scene/camera_bookmarks.h"
+#include "core/scene/navigation.h"
+#include "test_printers.h"
+
+#include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
+#include <catch2/matchers/catch_matchers_floating_point.hpp>
+
+#include <cmath>
+
+using Catch::Matchers::WithinAbs;
+using Catch::Matchers::WithinRel;
+using cre::Camera;
+using cre::NavigationSettings;
+using cre::ProjectionMode;
+using cre::Vec2;
+using cre::Vec3;
+using cre::ViewAxis;
+
+namespace {
+
+constexpr float kDegrees = 3.14159265359f / 180.0f;
+constexpr Vec2 kViewport{800.0f, 600.0f};
+
+void checkVec(Vec3 actual, Vec3 expected, double tolerance = 1e-4) {
+    CHECK_THAT(actual.x, WithinAbs(expected.x, tolerance));
+    CHECK_THAT(actual.y, WithinAbs(expected.y, tolerance));
+    CHECK_THAT(actual.z, WithinAbs(expected.z, tolerance));
+}
+
+Camera tiltedCamera() {
+    Camera camera;
+    camera.focus = {1, 2, 3};
+    camera.distance = 7;
+    camera.yaw = 30 * kDegrees;
+    camera.pitch = -20 * kDegrees;
+    return camera;
+}
+
+// Where a world point lands in the viewport, in pixels (top-left origin, +y down).
+Vec2 toPixel(const Camera& camera, Vec3 point) {
+    const Vec3 ndc = cre::transformPoint(camera.viewProjection(kViewport.x / kViewport.y), point);
+    return {(ndc.x + 1.0f) * 0.5f * kViewport.x, (ndc.y + 1.0f) * 0.5f * kViewport.y};
+}
+
+void checkPixel(Vec2 actual, Vec2 expected, double tolerance = 0.05) {
+    CHECK_THAT(actual.x, WithinAbs(expected.x, tolerance));
+    CHECK_THAT(actual.y, WithinAbs(expected.y, tolerance));
+}
+
+} // namespace
+
+TEST_CASE("Tumble orbits about the focus and keeps the distance", "[navigation][tumble]") {
+    Camera camera = tiltedCamera();
+    const Vec3 focus = camera.focus;
+    const NavigationSettings settings;
+    const Vec2 drag = GENERATE(Vec2{120, 0}, Vec2{0, -80}, Vec2{35, 250}, Vec2{-400, 90});
+    cre::tumble(camera, drag, settings);
+    checkVec(camera.focus, focus);
+    CHECK_THAT(camera.distance, WithinAbs(7.0, 1e-6));
+    CHECK_THAT(cre::length(camera.eye() - camera.focus), WithinAbs(7.0, 1e-4));
+}
+
+TEST_CASE("Tumble rate and direction: pixels to degrees, the model follows the cursor",
+          "[navigation][tumble]") {
+    Camera camera; // front view
+    NavigationSettings settings;
+    settings.tumbleDegreesPerPixel = 0.5f;
+    cre::tumble(camera, {90, 0}, settings); // 90 px right = 45 degrees
+    CHECK_THAT(camera.yaw, WithinAbs(-45 * kDegrees, 1e-5));
+    CHECK(camera.eye().x < 0.0f);           // the eye moved left, so the model turned right
+    cre::tumble(camera, {0, 60}, settings); // 60 px down = 30 degrees, the eye rises
+    CHECK_THAT(camera.pitch, WithinAbs(-30 * kDegrees, 1e-5));
+    CHECK(camera.eye().y > 0.0f);
+}
+
+TEST_CASE("Tumble upside down keeps the horizontal sense on screen", "[navigation][tumble]") {
+    Camera camera;
+    camera.pitch = 150 * kDegrees; // tumbled over the top
+    REQUIRE(camera.up().y < 0.0f);
+    const float yaw = camera.yaw;
+    cre::tumble(camera, {10, 0}, NavigationSettings{});
+    CHECK(camera.yaw > yaw); // opposite to the upright case
+}
+
+TEST_CASE("Track moves focus and eye together and keeps the picked point under the cursor",
+          "[navigation][track]") {
+    Camera camera = tiltedCamera();
+    const Vec3 offset = camera.eye() - camera.focus;
+    const Vec3 onFocusPlane = camera.focus + camera.right() * 1.3f + camera.up() * -0.4f;
+    const Vec2 before = toPixel(camera, onFocusPlane);
+
+    cre::track(camera, {37, -21}, kViewport.y);
+    checkVec(camera.eye() - camera.focus, offset); // same orientation and distance
+    CHECK_THAT(camera.distance, WithinAbs(7.0, 1e-6));
+    checkPixel(toPixel(camera, onFocusPlane), {before.x + 37, before.y - 21});
+}
+
+TEST_CASE("Track works the same in orthographic views", "[navigation][track]") {
+    Camera camera = tiltedCamera();
+    camera.projection = ProjectionMode::Orthographic;
+    const Vec3 point = camera.focus + camera.right() * 0.5f;
+    const Vec2 before = toPixel(camera, point);
+    cre::track(camera, {-12, 30}, kViewport.y);
+    checkPixel(toPixel(camera, point), {before.x - 12, before.y + 30});
+}
+
+TEST_CASE("Dolly is proportional to the distance and never crosses the focus", "[navigation][dolly]") {
+    Camera camera = tiltedCamera();
+    const Vec3 focus = camera.focus;
+    const Vec3 forward = camera.forward();
+    NavigationSettings settings;
+    settings.dollyRatePerPixel = 0.005f;
+
+    cre::dollyDrag(camera, {200, 0}, settings); // right: in, by a factor of e
+    CHECK_THAT(camera.distance, WithinRel(7.0 / std::exp(1.0), 1e-5));
+    checkVec(camera.focus, focus);
+    checkVec(camera.forward(), forward);
+
+    cre::dollyDrag(camera, {0, 200}, settings); // down: out again
+    CHECK_THAT(camera.distance, WithinRel(7.0, 1e-5));
+    cre::dollyDrag(camera, {0, -200}, settings); // up: in
+    CHECK_THAT(camera.distance, WithinRel(7.0 / std::exp(1.0), 1e-5));
+
+    // The same drag in pixels is the same fraction at any distance.
+    Camera far = tiltedCamera();
+    far.distance = 700;
+    cre::dollyDrag(far, {50, 0}, settings);
+    CHECK_THAT(far.distance / 700.0, WithinRel(std::exp(-0.25), 1e-5));
+
+    // A huge drag stops short of the focus: the eye stays in front of it.
+    cre::dollyDrag(camera, {1e6f, 0}, settings);
+    CHECK(camera.distance > 0.0f);
+    CHECK(cre::dot(camera.focus - camera.eye(), forward) > 0.0f);
+    checkVec(camera.focus, focus);
+}
+
+TEST_CASE("Wheel zooms in on forward notches, toward the centre or the cursor", "[navigation][wheel]") {
+    NavigationSettings settings;
+    settings.wheelZoomPerNotch = 0.9f;
+
+    SECTION("toward the centre") {
+        settings.wheelTowardCursor = false;
+        Camera camera = tiltedCamera();
+        cre::wheelZoom(camera, 2.0f, Vec2{100, 100}, kViewport, settings);
+        CHECK_THAT(camera.distance, WithinRel(7.0 * 0.81, 1e-5));
+        checkVec(camera.focus, tiltedCamera().focus);
+        cre::wheelZoom(camera, -2.0f, std::nullopt, kViewport, settings);
+        CHECK_THAT(camera.distance, WithinRel(7.0, 1e-5));
+    }
+    SECTION("toward the cursor keeps the focus-plane point under it") {
+        const ProjectionMode mode = GENERATE(ProjectionMode::Perspective, ProjectionMode::Orthographic);
+        Camera camera = tiltedCamera();
+        camera.projection = mode;
+        const Vec2 cursor{620, 150};
+        const cre::Ray ray = cre::rayThroughPixel(camera, cursor, kViewport);
+        const float t =
+            cre::dot(camera.focus - ray.origin, camera.forward()) / cre::dot(ray.direction, camera.forward());
+        const Vec3 underCursor = ray.origin + ray.direction * t;
+        cre::wheelZoom(camera, 3.0f, cursor, kViewport, settings);
+        CHECK(camera.distance < 7.0f);
+        checkPixel(toPixel(camera, underCursor), {cursor.x, cursor.y}, 0.1);
+    }
+}
+
+TEST_CASE("Orthographic presets look down the right axes", "[navigation][ortho]") {
+    struct Case {
+        ViewAxis axis;
+        Vec3 forward;
+    };
+    const Case c = GENERATE(Case{ViewAxis::Front, {0, 0, -1}}, Case{ViewAxis::Back, {0, 0, 1}},
+                            Case{ViewAxis::Right, {-1, 0, 0}}, Case{ViewAxis::Left, {1, 0, 0}},
+                            Case{ViewAxis::Top, {0, -1, 0}}, Case{ViewAxis::Bottom, {0, 1, 0}});
+    Camera camera = tiltedCamera();
+    cre::setOrthographicView(camera, c.axis);
+    CHECK(camera.projection == ProjectionMode::Orthographic);
+    checkVec(camera.forward(), c.forward, 1e-6);
+    checkVec(camera.focus, tiltedCamera().focus);
+    CHECK_THAT(camera.distance, WithinAbs(7.0, 1e-6));
+    // Screen up stays world up for the side views; Top has -Z (the back) up, as in Maya.
+    if (c.axis == ViewAxis::Top) {
+        checkVec(camera.up(), {0, 0, -1}, 1e-6);
+    } else if (c.axis != ViewAxis::Bottom) {
+        checkVec(camera.up(), {0, 1, 0}, 1e-6);
+    }
+}
+
+TEST_CASE("Space toggles perspective and orthographic and keeps the view", "[navigation][ortho]") {
+    Camera camera = tiltedCamera();
+    cre::togglePerspective(camera);
+    CHECK(camera.projection == ProjectionMode::Orthographic);
+    cre::togglePerspective(camera);
+    CHECK(camera.projection == ProjectionMode::Perspective);
+    checkVec(camera.eye(), tiltedCamera().eye());
+}
+
+TEST_CASE("Pixel rays go through the pixel they were made for", "[navigation][pick]") {
+    const ProjectionMode mode = GENERATE(ProjectionMode::Perspective, ProjectionMode::Orthographic);
+    Camera camera = tiltedCamera();
+    camera.projection = mode;
+    const Vec2 pixel = GENERATE(Vec2{400, 300}, Vec2{10, 590}, Vec2{777, 42});
+    const cre::Ray ray = cre::rayThroughPixel(camera, pixel, kViewport);
+    CHECK_THAT(cre::length(ray.direction), WithinAbs(1.0, 1e-5));
+    const Vec3 somewhereAhead = ray.origin + ray.direction * (camera.farClip + 5.0f);
+    checkPixel(toPixel(camera, somewhereAhead), pixel, 0.05);
+    if (mode == ProjectionMode::Perspective && pixel == Vec2{400, 300}) {
+        checkVec(ray.direction, camera.forward(), 1e-5); // the centre ray is the view axis
+    }
+}
+
+TEST_CASE("Focus on a picked point centres it without turning the view", "[navigation][pick]") {
+    Camera camera = tiltedCamera();
+    const Vec3 forward = camera.forward();
+    const Vec3 point = camera.focus + camera.right() * 1.0f + forward * -2.0f; // nearer than the focus
+    cre::focusOnPoint(camera, point);
+    checkVec(camera.focus, point);
+    checkVec(camera.forward(), forward);
+    CHECK_THAT(camera.distance, WithinAbs(5.0, 1e-4)); // the eye kept its depth
+    checkPixel(toPixel(camera, point), {400, 300});
+
+    Camera ortho = tiltedCamera();
+    ortho.projection = ProjectionMode::Orthographic;
+    cre::focusOnPoint(ortho, point);
+    CHECK_THAT(ortho.distance, WithinAbs(7.0, 1e-6)); // ortho distance is the zoom: kept
+}
+
+TEST_CASE("Camera bookmarks round-trip the whole camera", "[navigation][bookmarks]") {
+    cre::CameraBookmarks bookmarks;
+    Camera camera = tiltedCamera();
+    camera.projection = ProjectionMode::Orthographic;
+    camera.fieldOfViewY = 0.5f;
+    bookmarks.store(3, camera);
+    CHECK(bookmarks.isStored(3));
+    CHECK_FALSE(bookmarks.isStored(1));
+
+    Camera moved = camera;
+    cre::tumble(moved, {100, 50}, NavigationSettings{});
+    bookmarks.store(9, moved);
+    const std::optional<Camera> recalled = bookmarks.recall(3);
+    REQUIRE(recalled);
+    CHECK(recalled->focus == camera.focus);
+    CHECK(recalled->distance == camera.distance);
+    CHECK(recalled->yaw == camera.yaw);
+    CHECK(recalled->pitch == camera.pitch);
+    CHECK(recalled->projection == ProjectionMode::Orthographic);
+    CHECK(recalled->fieldOfViewY == 0.5f);
+    CHECK(bookmarks.recall(9)->yaw == moved.yaw);
+
+    CHECK_FALSE(bookmarks.recall(0));
+    CHECK_FALSE(bookmarks.recall(10));
+    bookmarks.store(10, camera); // ignored
+    bookmarks.clear(3);
+    CHECK_FALSE(bookmarks.isStored(3));
+}

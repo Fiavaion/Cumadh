@@ -1,8 +1,10 @@
-# cre_core: maths, mesh, scene, logging. Must never link Qt or Vulkan (PRD D4).
+# cre_core: maths, mesh, scene, input, settings files, logging. Must never link Qt or
+# Vulkan (PRD D4).
 add_library(cre_core STATIC
   math/vec.h
   math/mat4.h
   math/bounds.h
+  math/ray.h
   mesh/mesh.h
   mesh/mesh.cpp
   mesh/adjacency.h
@@ -11,14 +13,21 @@ add_library(cre_core STATIC
   mesh/edges.cpp
   mesh/normals.h
   mesh/normals.cpp
+  mesh/raycast.h
+  mesh/raycast.cpp
   mesh/triangulate.h
   mesh/triangulate.cpp
   scene/camera.h
   scene/camera.cpp
+  scene/camera_bookmarks.h
+  scene/navigation.h
+  scene/navigation.cpp
+  json/json.h
+  json/json.cpp
   log/log.h
   log/log.cpp)
 
 target_include_directories(cre_core PUBLIC "${PROJECT_SOURCE_DIR}/src")
-target_link_libraries(cre_core PUBLIC spdlog::spdlog)
+target_link_libraries(cre_core PUBLIC spdlog::spdlog PRIVATE FastFloat::fast_float)
 target_compile_features(cre_core PUBLIC cxx_std_20)
 cre_set_warnings(cre_core)
