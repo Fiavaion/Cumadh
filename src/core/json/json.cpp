@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 
 namespace cre::json {
 
@@ -371,7 +372,14 @@ void writeNumber(std::string& out, double n) {
     if (n == std::floor(n) && std::fabs(n) < 1e15) {
         std::snprintf(buffer, sizeof buffer, "%lld", static_cast<long long>(n));
     } else {
-        std::snprintf(buffer, sizeof buffer, "%.17g", n); // enough digits to round-trip
+        // The fewest digits that read back as the same double ("0.1", not
+        // "0.10000000000000001"); 17 always suffice.
+        for (int digits = 15; digits <= 17; ++digits) {
+            std::snprintf(buffer, sizeof buffer, "%.*g", digits, n);
+            if (std::strtod(buffer, nullptr) == n) {
+                break;
+            }
+        }
     }
     out += buffer;
 }

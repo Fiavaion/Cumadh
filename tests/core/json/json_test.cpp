@@ -67,6 +67,15 @@ TEST_CASE("JSON: write then parse round-trips", "[json]") {
         {"empty", Object{}}, {"text", "quote \" tab \t"},
     };
     const std::string text = cre::json::write(original);
-    CHECK(text.find("\"count\": 3,") != std::string::npos); // integers without a fraction
+    CHECK(text.find("\"count\": 3,") != std::string::npos);   // integers without a fraction
+    CHECK(text.find("\"ratio\": 0.1,") != std::string::npos); // the shortest exact digits
     CHECK(parseOk(text) == original);
+}
+
+TEST_CASE("JSON: numbers are written with the fewest digits that read back exactly", "[json]") {
+    for (const double n : {0.1, 6.06, 1.0 / 3.0, 2.0 / 3.0, 1e-300, 123456.789, 5e-324}) {
+        const std::string text = cre::json::write(Value(n));
+        CHECK(parseOk(text).asNumber() == n);
+    }
+    CHECK(cre::json::write(Value(6.06)) == "6.06\n");
 }
