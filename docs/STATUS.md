@@ -24,6 +24,7 @@ one manual `cre --smoke` on a real Mac. Everything else in M0 passes (below).
 ## M1 slice 3 evidence (Windows, RTX 3080 Laptop, local, 2026-09-28)
 
 - Debug and release, `/W4 /WX`: 105/105 ctest each, including `cre_smoke_nav` (gpu).
+  CI run 36387892710 green on all four jobs (clang-format, Windows, macOS, Linux).
 - `cre --smoke-nav tests/data/quad_sphere.obj`: 13 steps through Qt's input pipeline
   and shortcut map; camera checked numerically and every frame read back (tumble,
   track, dolly, wheel, A, Alt+MMB pivot, Num+1, Space, Ctrl+1/tumble/1 restores the
