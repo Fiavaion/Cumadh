@@ -15,6 +15,7 @@ add_executable(cre_headless
   core/mesh/raycast_test.cpp
   core/scene/camera_test.cpp
   core/scene/navigation_test.cpp
+  core/scene/scene_test.cpp
   io/fbx_test.cpp
   io/import_test.cpp
   io/obj_test.cpp

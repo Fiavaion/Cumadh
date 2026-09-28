@@ -26,6 +26,8 @@ add_library(cre_core STATIC
   scene/camera_bookmarks.h
   scene/navigation.h
   scene/navigation.cpp
+  scene/scene.h
+  scene/scene.cpp
   input/hotkey_map.h
   input/hotkey_map.cpp
   input/input_recorder.h
