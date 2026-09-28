@@ -5,6 +5,9 @@ add_executable(cre_headless
   core/math/vec_test.cpp
   core/mesh/adjacency_test.cpp
   core/mesh/display_topology_test.cpp
+  core/input/hotkey_map_test.cpp
+  core/input/navigation_controller_test.cpp
+  core/input/navigation_scheme_test.cpp
   core/json/json_test.cpp
   core/mesh/raycast_test.cpp
   core/scene/camera_test.cpp
