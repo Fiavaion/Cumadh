@@ -71,7 +71,6 @@ TEST_CASE("A press without motion is a click; with motion it is a drag", "[contr
 
 TEST_CASE("The gesture ends only with its own button", "[controller]") {
     NavigationController controller;
-    Camera camera;
     REQUIRE(controller.press(MouseButton::Left, Alt, {0, 0}));
     CHECK(controller.press(MouseButton::Right, NoModifier, {0, 0})); // swallowed
     CHECK(controller.release(MouseButton::Right, {0, 0}) == NavAction::None);
