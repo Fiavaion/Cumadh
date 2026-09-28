@@ -1,0 +1,69 @@
+#pragma once
+
+// `cre --bench-render [--bench-generate <triangles>] [--bench-frames <n>] [mesh]`: the
+// viewport performance benchmark (PRD §5 and M1: "20 M-poly OBJ renders at >= 30 fps on
+// RTX 4060 / M2 in matcap mode"; PRD §7 benchmark binary).
+//
+// It loads `mesh` or generates a closed quad torus of about `triangles` triangles
+// (core/mesh/primitives.h: nothing large is committed), uploads it, then renders
+// frames while the camera orbits the model once:
+//   1. on screen: the real viewport, presented in FIFO mode (vsync; QVulkanWindow
+//      offers no other present mode). Reports the CPU time between presented frames
+//      and GPU timestamps around each frame;
+//   2. off screen: the same frames into an image that is never presented, so the rate
+//      is not capped by the display (render/offscreen_frames.h).
+// Then it prints one JSON document on stdout (mean, p50 and p95 frame times, fps,
+// load and upload times, GPU memory) and exits 0, or non-zero with a message.
+
+#include <QElapsedTimer>
+#include <QObject>
+#include <QString>
+#include <QTimer>
+
+#include <cstdint>
+#include <vector>
+
+namespace cre::app {
+
+class MainWindow;
+
+struct BenchOptions {
+    QString meshPath;               // read this mesh file, or ...
+    uint64_t generateTriangles = 0; // ... generate a torus of this many triangles
+    int frames = 300;               // measured frames per phase
+};
+
+class RenderBenchmark final : public QObject {
+    Q_OBJECT
+
+  public:
+    RenderBenchmark(MainWindow* window, const BenchOptions& options);
+
+    // Starts once the viewport shows frames. Calls QCoreApplication::exit.
+    void start();
+
+  private:
+    enum class Stage { WaitingForRenderer, WarmingUp, Measuring, Done };
+
+    void onFramePresented();
+    void load();
+    void orbit(int frame);
+    void finishOnScreen();
+    void fail(const QString& message);
+
+    MainWindow* m_window;
+    BenchOptions m_options;
+    Stage m_stage = Stage::WaitingForRenderer;
+    int m_frame = 0;
+    float m_startYaw = 0.0f;
+    QElapsedTimer m_clock;
+    qint64 m_lastPresentNs = 0;
+    std::vector<double> m_presentIntervalsMs;
+    double m_loadSeconds = 0.0;
+    double m_uploadSeconds = 0.0;
+    QString m_source;
+    QTimer m_watchdog;
+    bool m_finished = false;
+};
+
+} // namespace cre::app

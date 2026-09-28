@@ -18,7 +18,8 @@ namespace cre::app {
 
 PreferencesDialog::PreferencesDialog(const input::HotkeyMap& hotkeys, const QList<QAction*>& actions,
                                      const NavigationPreferences& navigation,
-                                     std::vector<input::NavigationScheme> schemes, QWidget* parent)
+                                     std::vector<input::NavigationScheme> schemes,
+                                     platform::TabletApi tabletApi, QWidget* parent)
     : QDialog(parent), m_schemes(std::move(schemes)) {
     setWindowTitle(tr("Preferences"));
     resize(720, 560);
@@ -57,6 +58,7 @@ PreferencesDialog::PreferencesDialog(const input::HotkeyMap& hotkeys, const QLis
     auto* tabs = new QTabWidget(this);
     tabs->addTab(interfacePage, tr("&Interface"));
     tabs->addTab(m_hotkeys, tr("&Hotkeys"));
+    tabs->addTab(createTabletPage(tabletApi), tr("&Tablet"));
     tabs->setAccessibleName(tr("Preference pages"));
 
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
@@ -67,6 +69,37 @@ PreferencesDialog::PreferencesDialog(const input::HotkeyMap& hotkeys, const QLis
     layout->addWidget(tabs, 1);
     layout->addWidget(buttons);
     schemeChanged();
+}
+
+QWidget* PreferencesDialog::createTabletPage(platform::TabletApi tabletApi) {
+    auto* page = new QWidget(this);
+    auto* layout = new QVBoxLayout(page);
+    auto* note = new QLabel(page);
+    note->setWordWrap(true);
+    note->setTextInteractionFlags(Qt::TextSelectableByKeyboard | Qt::TextSelectableByMouse);
+    if (!platform::tabletApiSelectable()) {
+        note->setText(tr("Cré reads pen pressure and tilt through the system's own tablet support "
+                         "(macOS: the system pen events, including Apple Pencil through Sidecar; "
+                         "Linux: XInput2 or the Wayland tablet protocol). There is nothing to choose."));
+    } else {
+        m_tabletApi = new QComboBox(page);
+        m_tabletApi->addItem(
+            tr("Windows Ink (recommended)"),
+            QString::fromUtf8(platform::tabletApiId(platform::TabletApi::WindowsInk).data()));
+        m_tabletApi->addItem(tr("Wintab (older Wacom-compatible drivers)"),
+                             QString::fromUtf8(platform::tabletApiId(platform::TabletApi::Wintab).data()));
+        m_tabletApi->setCurrentIndex(tabletApi == platform::TabletApi::Wintab ? 1 : 0);
+        m_tabletApi->setAccessibleName(tr("Tablet API"));
+        m_tabletApi->setToolTip(tr("How Windows passes pen pressure and tilt to Cré"));
+        note->setText(tr("Use Wintab only if pressure does not work with Windows Ink; it needs the tablet "
+                         "maker's driver."));
+        auto* form = new QFormLayout;
+        form->addRow(tr("Tablet &API:"), m_tabletApi);
+        layout->addLayout(form);
+    }
+    layout->addWidget(note);
+    layout->addStretch();
+    return page;
 }
 
 void PreferencesDialog::schemeChanged() {
@@ -90,6 +123,13 @@ NavigationPreferences PreferencesDialog::navigation() const {
     preferences.tumbleOnObject = m_tumbleOnObject->isChecked();
     preferences.wheelTowardCursor = m_wheelTowardCursor->isChecked();
     return preferences;
+}
+
+platform::TabletApi PreferencesDialog::tabletApi() const {
+    if (m_tabletApi == nullptr) {
+        return platform::TabletApi::SystemDefault;
+    }
+    return platform::tabletApiFromId(m_tabletApi->currentData().toString().toStdString());
 }
 
 void PreferencesDialog::accept() {

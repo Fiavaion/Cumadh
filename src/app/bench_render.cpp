@@ -1,0 +1,248 @@
+#include "app/bench_render.h"
+
+#include "app/main_window.h"
+#include "app/qt_paths.h"
+#include "app/smoke_test.h"
+#include "app/viewport/viewport_renderer.h"
+#include "app/viewport/vulkan_viewport.h"
+#include "app/vulkan_validation.h"
+#include "core/json/json.h"
+#include "core/math/stats.h"
+#include "core/mesh/mesh.h"
+#include "core/mesh/primitives.h"
+#include "core/mesh/triangulate.h"
+#include "io/import.h"
+#include "render/offscreen_frames.h"
+
+#include <QCoreApplication>
+#include <QFileInfo>
+
+#include <spdlog/spdlog.h>
+
+#include <chrono>
+#include <cmath>
+#include <cstdio>
+#include <memory>
+
+namespace cre::app {
+namespace {
+
+constexpr int kWarmupFrames = 30;
+constexpr int kTimeoutMs = 900'000; // loading 20 M triangles from disk takes a while
+constexpr double kTwoPi = 6.283185307179586;
+constexpr double kTargetFps = 30.0; // PRD §5
+
+double rounded(double value, int decimals = 2) {
+    const double scale = std::pow(10.0, decimals);
+    return std::round(value * scale) / scale;
+}
+
+double mebibytes(uint64_t bytes) { return rounded(static_cast<double>(bytes) / (1024.0 * 1024.0), 1); }
+
+json::Value summaryJson(const std::vector<double>& ms) {
+    const Summary s = summarize(ms);
+    return json::Object{{"samples", static_cast<double>(s.count)},
+                        {"mean", rounded(s.mean)},
+                        {"p50", rounded(s.p50)},
+                        {"p95", rounded(s.p95)},
+                        {"min", rounded(s.min)},
+                        {"max", rounded(s.max)}};
+}
+
+double fpsOf(const std::vector<double>& ms) {
+    const Summary s = summarize(ms);
+    return s.mean > 0.0 ? rounded(1000.0 / s.mean, 1) : 0.0;
+}
+
+} // namespace
+
+RenderBenchmark::RenderBenchmark(MainWindow* window, const BenchOptions& options)
+    : m_window(window), m_options(options) {
+    m_watchdog.setSingleShot(true);
+    connect(&m_watchdog, &QTimer::timeout, this, [this] { fail(QStringLiteral("timed out")); });
+    connect(m_window->viewport(), &VulkanViewport::framePresented, this, &RenderBenchmark::onFramePresented);
+    connect(m_window->viewport(), &VulkanViewport::renderError, this,
+            [this](const QString& message) { fail(QStringLiteral("renderer: ") + message); });
+}
+
+void RenderBenchmark::start() {
+    m_watchdog.start(kTimeoutMs);
+    m_clock.start();
+    m_window->viewport()->requestUpdate();
+}
+
+void RenderBenchmark::onFramePresented() {
+    if (m_finished) {
+        return;
+    }
+    VulkanViewport* viewport = m_window->viewport();
+    switch (m_stage) {
+    case Stage::WaitingForRenderer:
+        // Load once the renderer runs, so the upload is timed on its own.
+        if (viewport->viewportRenderer() != nullptr && viewport->viewportRenderer()->running()) {
+            m_stage = Stage::Done; // no re-entry while loading
+            QTimer::singleShot(0, this, &RenderBenchmark::load);
+        } else {
+            viewport->requestUpdate();
+        }
+        return;
+    case Stage::WarmingUp:
+        if (++m_frame < kWarmupFrames) {
+            viewport->requestUpdate();
+            return;
+        }
+        m_stage = Stage::Measuring;
+        m_frame = 0;
+        m_startYaw = viewport->camera().yaw; // as framed after the upload
+        if (!viewport->viewportRenderer()->setFrameTiming(true)) {
+            spdlog::warn("GPU timestamps unavailable; reporting CPU times only");
+        }
+        m_lastPresentNs = m_clock.nsecsElapsed();
+        orbit(m_frame);
+        return;
+    case Stage::Measuring: {
+        const qint64 now = m_clock.nsecsElapsed();
+        m_presentIntervalsMs.push_back(static_cast<double>(now - m_lastPresentNs) / 1.0e6);
+        m_lastPresentNs = now;
+        if (++m_frame >= m_options.frames) {
+            m_stage = Stage::Done;
+            QTimer::singleShot(0, this, &RenderBenchmark::finishOnScreen);
+            return;
+        }
+        orbit(m_frame);
+        return;
+    }
+    case Stage::Done: return;
+    }
+}
+
+void RenderBenchmark::orbit(int frame) {
+    // One full turn around the model over the measured frames.
+    VulkanViewport* viewport = m_window->viewport();
+    viewport->camera().yaw = m_startYaw + static_cast<float>(kTwoPi * frame / std::max(1, m_options.frames));
+    viewport->notifyCameraChanged(); // schedules the next frame
+}
+
+void RenderBenchmark::load() {
+    using Clock = std::chrono::steady_clock;
+    const auto start = Clock::now();
+    Mesh mesh;
+    if (!m_options.meshPath.isEmpty()) {
+        io::MeshReadResult result = io::importMesh(toPath(m_options.meshPath));
+        if (!result.ok()) {
+            fail(QStringLiteral("could not import %1: %2")
+                     .arg(m_options.meshPath, QString::fromStdString(result.error)));
+            return;
+        }
+        mesh = std::move(result.mesh);
+        m_source = QFileInfo(m_options.meshPath).fileName();
+    } else {
+        mesh = makeBenchmarkTorus(m_options.generateTriangles);
+        m_source = QStringLiteral("generated torus");
+    }
+    const auto loaded = Clock::now();
+    m_loadSeconds = std::chrono::duration<double>(loaded - start).count();
+
+    QString error;
+    if (!m_window->viewport()->setMesh(std::make_shared<const Mesh>(std::move(mesh)), &error)) {
+        fail(error);
+        return;
+    }
+    m_uploadSeconds = std::chrono::duration<double>(Clock::now() - loaded).count();
+    spdlog::info("Benchmark mesh loaded in {:.2f} s, uploaded in {:.2f} s", m_loadSeconds, m_uploadSeconds);
+
+    render::DisplayOptions options = m_window->viewport()->displayOptions();
+    options.wireframe = false; // PRD M1: matcap mode
+    m_window->viewport()->setDisplayOptions(options);
+    m_stage = Stage::WarmingUp;
+    m_frame = 0;
+    m_window->viewport()->requestUpdate();
+}
+
+void RenderBenchmark::finishOnScreen() {
+    VulkanViewport* viewport = m_window->viewport();
+    ViewportRenderer* bridge = viewport->viewportRenderer();
+    const std::vector<double> onScreenGpu = bridge->takeGpuFrameTimes();
+    bridge->setFrameTiming(false);
+
+    // Off screen: the same orbit, not tied to the display's refresh.
+    Camera camera = viewport->camera();
+    const float startYaw = m_startYaw;
+    const int frames = m_options.frames;
+    render::OffscreenTimes offscreen;
+    std::string error;
+    const bool offscreenOk = render::renderOffscreenFrames(
+        *bridge->device(), *bridge->renderer(), frames,
+        [&camera, startYaw, frames](int frame) {
+            Camera c = camera;
+            c.yaw = startYaw + static_cast<float>(kTwoPi * frame / std::max(1, frames));
+            return c;
+        },
+        viewport->displayOptions(), offscreen, error);
+    if (!offscreenOk) {
+        fail(QString::fromStdString(error));
+        return;
+    }
+
+    const std::shared_ptr<const Mesh>& mesh = viewport->mesh();
+    const render::GpuMesh* gpuMesh = bridge->renderer()->mesh();
+    const uint64_t meshBytes = gpuMesh->positions.size() + gpuMesh->normals.size() +
+                               gpuMesh->triangles.size() + gpuMesh->edges.size();
+    const VkExtent2D extent = bridge->renderer()->extent();
+    const double onScreenFps = fpsOf(m_presentIntervalsMs);
+    const double offscreenFps = fpsOf(offscreen.cpuMs);
+    const double gpuFps = fpsOf(offscreen.gpuMs.empty() ? onScreenGpu : offscreen.gpuMs);
+
+    const json::Value report = json::Object{
+        {"benchmark", "cre --bench-render"},
+        {"version", CRE_VERSION},
+        {"device", bridge->device()->properties().deviceName},
+        {"mesh", json::Object{{"source", m_source.toStdString()},
+                              {"vertices", static_cast<double>(mesh->vertexCount())},
+                              {"faces", static_cast<double>(mesh->faceCount())},
+                              {"triangles", static_cast<double>(triangleCount(*mesh))},
+                              {"loadSeconds", rounded(m_loadSeconds)},
+                              {"uploadSeconds", rounded(m_uploadSeconds)}}},
+        {"gpuMemoryMiB",
+         json::Object{{"meshBuffers", mebibytes(meshBytes)},
+                      {"allocatedByCre", mebibytes(bridge->device()->allocatedDeviceLocalBytes())}}},
+        {"viewport", json::Object{{"width", static_cast<double>(extent.width)},
+                                  {"height", static_cast<double>(extent.height)},
+                                  {"msaaSamples", static_cast<double>(bridge->renderer()->sampleCount())},
+                                  {"display", "matcap, grid and ground plane, no wireframe"}}},
+        {"onScreen", json::Object{{"presentMode", "FIFO (vsync)"},
+                                  {"frames", static_cast<double>(m_presentIntervalsMs.size())},
+                                  {"presentToPresentMs", summaryJson(m_presentIntervalsMs)},
+                                  {"gpuFrameMs", summaryJson(onScreenGpu)},
+                                  {"fps", onScreenFps}}},
+        {"offScreen", json::Object{{"presentMode", "none (no vsync), one frame at a time"},
+                                   {"frames", static_cast<double>(offscreen.cpuMs.size())},
+                                   {"cpuFrameMs", summaryJson(offscreen.cpuMs)},
+                                   {"gpuFrameMs", summaryJson(offscreen.gpuMs)},
+                                   {"fps", offscreenFps}}},
+        {"gpuLimitedFps", gpuFps},
+        {"targetFps", kTargetFps},
+        {"meetsTarget", offscreenFps >= kTargetFps || onScreenFps >= kTargetFps},
+        {"validationErrors", validationErrorCount()}};
+    const std::string text = json::write(report);
+    std::fputs(text.c_str(), stdout);
+    std::fflush(stdout);
+    spdlog::info("Benchmark result:\n{}", text);
+
+    m_finished = true;
+    m_watchdog.stop();
+    const SmokeResult result = validationErrorCount() > 0 ? SmokeResult::ValidationErrors : SmokeResult::Pass;
+    QCoreApplication::exit(static_cast<int>(result));
+}
+
+void RenderBenchmark::fail(const QString& message) {
+    if (m_finished) {
+        return;
+    }
+    m_finished = true;
+    m_watchdog.stop();
+    reportSmokeResult(SmokeResult::ImportFailed, QStringLiteral("FAIL, bench-render: ") + message);
+    QCoreApplication::exit(static_cast<int>(SmokeResult::ImportFailed));
+}
+
+} // namespace cre::app

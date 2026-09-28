@@ -7,12 +7,14 @@
 
 #include "app/viewport/vulkan_viewport.h"
 #include "gpu/device.h"
+#include "gpu/timestamps.h"
 #include "render/renderer.h"
 
 #include <QSize>
 #include <QVulkanWindow>
 
 #include <memory>
+#include <vector>
 
 namespace cre::app {
 
@@ -29,6 +31,15 @@ class ViewportRenderer final : public QVulkanWindowRenderer {
     // Uploads the viewport's mesh now. False (with `error`) if it could not.
     bool uploadMesh(QString* error);
     bool running() const { return m_renderer != nullptr; }
+    // Null until the renderer has started (or if it failed to).
+    gpu::Device* device() const { return m_device.get(); }
+    const render::Renderer* renderer() const { return m_renderer.get(); }
+
+    // GPU timestamps around every frame, for the benchmark. A frame's time is read
+    // once Qt has waited for its fence, so times arrive a few frames late. Returns
+    // false if the GPU cannot time frames.
+    bool setFrameTiming(bool on);
+    std::vector<double> takeGpuFrameTimes();
 
     void requestReadback() { m_readbackRequested = true; }
     bool readbackRecorded() const { return static_cast<bool>(m_readbackBuffer); }
@@ -44,6 +55,8 @@ class ViewportRenderer final : public QVulkanWindowRenderer {
     bool m_readbackRequested = false;
     gpu::Buffer m_readbackBuffer;
     QSize m_readbackSize;
+    std::unique_ptr<gpu::TimestampQueries> m_frameTimer;
+    std::vector<double> m_gpuFrameTimes; // milliseconds
 };
 
 } // namespace cre::app

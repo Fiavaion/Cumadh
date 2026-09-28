@@ -16,6 +16,7 @@ namespace {
 const QString kSchemeKey = QStringLiteral("navigation/scheme");
 const QString kTumbleOnObjectKey = QStringLiteral("navigation/tumbleOnObject");
 const QString kWheelTowardCursorKey = QStringLiteral("navigation/wheelTowardCursor");
+const QString kTabletApiKey = QStringLiteral("tablet/api");
 
 QSettings openSettings() {
     return QSettings(configDirectory() + QStringLiteral("/preferences.ini"), QSettings::IniFormat);
@@ -44,6 +45,21 @@ void saveNavigationPreferences(const NavigationPreferences& preferences) {
     settings.setValue(kSchemeKey, preferences.schemeId);
     settings.setValue(kTumbleOnObjectKey, preferences.tumbleOnObject);
     settings.setValue(kWheelTowardCursorKey, preferences.wheelTowardCursor);
+    settings.sync();
+    if (settings.status() != QSettings::NoError) {
+        spdlog::error("Preferences could not be written to {}", settings.fileName().toStdString());
+    }
+}
+
+platform::TabletApi loadTabletApi() {
+    const QSettings settings = openSettings();
+    return platform::tabletApiFromId(settings.value(kTabletApiKey).toString().toStdString());
+}
+
+void saveTabletApi(platform::TabletApi api) {
+    QSettings settings = openSettings();
+    const std::string_view id = platform::tabletApiId(api);
+    settings.setValue(kTabletApiKey, QString::fromUtf8(id.data(), static_cast<qsizetype>(id.size())));
     settings.sync();
     if (settings.status() != QSettings::NoError) {
         spdlog::error("Preferences could not be written to {}", settings.fileName().toStdString());

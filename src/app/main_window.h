@@ -15,11 +15,14 @@ namespace cre::app {
 
 class CameraDock;
 class HotkeyManager;
+class PointerInputRecorder;
+class TabletDock;
 class ViewportNavigator;
 class VulkanViewport;
 
 // The application shell: the Vulkan viewport, the File, Edit and View menus, the
-// Camera panel and a status bar. More docks arrive with the milestones that need them.
+// Camera and Tablet Diagnostics panels and a status bar. More docks arrive with the milestones that need
+// them.
 //
 // Every command is a QAction with a stable object name (e.g. "view.wireframe")
 // registered with the hotkey system (hotkeys.h), which owns its shortcut, so every
@@ -33,6 +36,12 @@ class MainWindow final : public QMainWindow {
     VulkanViewport* viewport() const { return m_viewport; }
     ViewportNavigator* navigator() const { return m_navigator; }
     HotkeyManager* hotkeys() const { return m_hotkeys; }
+    PointerInputRecorder* pointerInput() const { return m_pointerInput; }
+    TabletDock* tabletDock() const { return m_tabletDock; }
+
+    // The tablet API in effect (platform::activeTabletApi()), shown in the Tablet
+    // Diagnostics panel.
+    void setTabletApiInUse(platform::TabletApi api);
 
     // Applies navigation preferences (scheme, tumble on object, wheel target).
     void applyNavigationPreferences(const NavigationPreferences& preferences);
@@ -62,6 +71,9 @@ class MainWindow final : public QMainWindow {
     ViewportNavigator* m_navigator = nullptr;
     HotkeyManager* m_hotkeys = nullptr;
     CameraDock* m_cameraDock = nullptr;
+    PointerInputRecorder* m_pointerInput = nullptr;
+    TabletDock* m_tabletDock = nullptr;
+    platform::TabletApi m_tabletApiInUse = platform::TabletApi::SystemDefault;
     std::vector<input::NavigationScheme> m_schemes;
     NavigationPreferences m_navigation;
     QAction* m_wireframeAction = nullptr;

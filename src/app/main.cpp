@@ -1,13 +1,17 @@
 // Cré application entry point.
 
+#include "app/bench_render.h"
 #include "app/main_window.h"
+#include "app/preferences/app_preferences.h"
 #include "app/qt_paths.h"
 #include "app/smoke_nav.h"
+#include "app/smoke_tablet.h"
 #include "app/smoke_test.h"
 #include "app/viewport/vulkan_viewport.h"
 #include "app/vulkan_validation.h"
 #include "core/log/log.h"
 #include "platform/crash_handler.h"
+#include "platform/tablet_api.h"
 
 #include <QApplication>
 #include <QByteArray>
@@ -21,6 +25,7 @@
 
 #include <spdlog/spdlog.h>
 
+#include <cstdio>
 #include <memory>
 
 namespace {
@@ -108,35 +113,80 @@ int main(int argc, char* argv[]) {
         QStringLiteral("mesh"));
     const QCommandLineOption smokeOutputOption(
         QStringLiteral("smoke-output"),
-        QApplication::translate("main", "With --smoke-nav: save each checked frame as a PNG in <dir>."),
+        QApplication::translate(
+            "main",
+            "With --smoke-nav or --smoke-tablet: save the checked frames or panels as PNG files in <dir>."),
         QStringLiteral("dir"));
     const QCommandLineOption languageOption(
         QStringLiteral("language"),
         QApplication::translate("main",
                                 "Interface language, e.g. 'ga' (Irish) or 'en'. Default: the system's."),
         QStringLiteral("code"));
+    const QCommandLineOption smokeTabletOption(
+        QStringLiteral("smoke-tablet"),
+        QApplication::translate("main",
+                                "Send synthetic pen, eraser and mouse input to the viewport, check that it "
+                                "is recorded and shown in Tablet Diagnostics as sent, then exit. Exit code 0 "
+                                "means pass."));
+    const QCommandLineOption benchOption(
+        QStringLiteral("bench-render"),
+        QApplication::translate("main",
+                                "Viewport benchmark: show [mesh] (or a generated one, see --bench-generate), "
+                                "orbit the camera, print frame times as JSON, then exit."));
+    const QCommandLineOption benchGenerateOption(
+        QStringLiteral("bench-generate"),
+        QApplication::translate("main",
+                                "With --bench-render: generate a torus of about <triangles> triangles."),
+        QStringLiteral("triangles"));
+    const QCommandLineOption benchFramesOption(
+        QStringLiteral("bench-frames"),
+        QApplication::translate("main", "With --bench-render: frames to measure per phase (default 300)."),
+        QStringLiteral("n"), QStringLiteral("300"));
     parser.addOption(smokeOption);
     parser.addOption(smokeRenderOption);
     parser.addOption(smokeNavOption);
+    parser.addOption(smokeTabletOption);
     parser.addOption(smokeOutputOption);
+    parser.addOption(benchOption);
+    parser.addOption(benchGenerateOption);
+    parser.addOption(benchFramesOption);
     parser.addOption(languageOption);
     parser.process(app);
     const bool smokeClear = parser.isSet(smokeOption);
     const bool smokeRender = parser.isSet(smokeRenderOption);
     const bool smokeNav = parser.isSet(smokeNavOption);
-    const bool smoke = smokeClear || smokeRender || smokeNav;
+    const bool smokeTablet = parser.isSet(smokeTabletOption);
+    const bool bench = parser.isSet(benchOption);
+    const bool smoke = smokeClear || smokeRender || smokeNav || smokeTablet || bench;
 
+    cre::app::BenchOptions benchOptions;
+    if (bench) {
+        bool triangleCountOk = true;
+        bool framesOk = true;
+        benchOptions.meshPath = parser.positionalArguments().value(0);
+        if (parser.isSet(benchGenerateOption)) {
+            benchOptions.generateTriangles = parser.value(benchGenerateOption).toULongLong(&triangleCountOk);
+        }
+        benchOptions.frames = parser.value(benchFramesOption).toInt(&framesOk);
+        if (!triangleCountOk || !framesOk || benchOptions.frames < 1 ||
+            (benchOptions.meshPath.isEmpty() == (benchOptions.generateTriangles == 0))) {
+            std::fputs("cre --bench-render: give either a mesh file or --bench-generate <triangles>, and "
+                       "--bench-frames >= 1\n",
+                       stderr);
+            return 2;
+        }
+    }
+
+    if (smoke) {
+        // Keep the user's hotkeys, preferences and log out of scripted runs, and the
+        // runs' changes out of them: everything goes to Qt's separate test locations.
+        QStandardPaths::setTestModeEnabled(true);
+    }
     const QString dataDir = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
     cre::logging::init(cre::app::toPath(dataDir) / "logs" / "cre.log");
     cre::platform::installCrashHandler();
     qInstallMessageHandler(&qtMessageToLog);
     spdlog::info("Cré {} starting{}", CRE_VERSION, smoke ? " in smoke-test mode" : "");
-
-    if (smokeNav) {
-        // Keep the user's hotkeys and preferences out of the test, and the test's
-        // changes out of them: configuration goes to a separate test location.
-        QStandardPaths::setTestModeEnabled(true);
-    }
 
     QTranslator translator;
     installTranslation(translator, parser.isSet(languageOption) ? QLocale(parser.value(languageOption))
@@ -156,11 +206,17 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
+    // Preferences > Tablet (platform/tablet_api.h); scripted runs keep Qt's default.
+    if (!smoke) {
+        cre::platform::setTabletApi(cre::app::loadTabletApi());
+    }
     cre::app::MainWindow window(&vulkan);
+    window.setTabletApiInUse(cre::platform::activeTabletApi());
     window.show();
 
     const QString meshPath = smokeRender ? parser.value(smokeRenderOption)
                              : smokeNav  ? parser.value(smokeNavOption)
+                             : bench     ? QString() // the benchmark loads it itself, timed
                                          : parser.positionalArguments().value(0);
     if (!meshPath.isEmpty()) {
         QString error;
@@ -176,7 +232,15 @@ int main(int argc, char* argv[]) {
 
     std::unique_ptr<cre::app::SmokeTest> smokeTest;
     std::unique_ptr<cre::app::NavigationSmokeTest> navigationTest;
-    if (smokeNav) {
+    std::unique_ptr<cre::app::TabletSmokeTest> tabletTest;
+    std::unique_ptr<cre::app::RenderBenchmark> benchmark;
+    if (bench) {
+        benchmark = std::make_unique<cre::app::RenderBenchmark>(&window, benchOptions);
+        benchmark->start();
+    } else if (smokeTablet) {
+        tabletTest = std::make_unique<cre::app::TabletSmokeTest>(&window, parser.value(smokeOutputOption));
+        tabletTest->start();
+    } else if (smokeNav) {
         navigationTest =
             std::make_unique<cre::app::NavigationSmokeTest>(&window, parser.value(smokeOutputOption));
         navigationTest->start();

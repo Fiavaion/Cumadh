@@ -9,7 +9,9 @@
 
 #include <spdlog/spdlog.h>
 
+#include <optional>
 #include <string>
+#include <utility>
 
 namespace cre::app {
 
@@ -72,6 +74,7 @@ void ViewportRenderer::releaseSwapChainResources() {
 
 void ViewportRenderer::releaseResources() {
     m_readbackBuffer = gpu::Buffer{};
+    m_frameTimer.reset();
     m_renderer.reset(); // before the device it uses
     m_device.reset();
 }
@@ -115,7 +118,18 @@ void ViewportRenderer::startNextFrame() {
         target.extent = {static_cast<uint32_t>(size.width()), static_cast<uint32_t>(size.height())};
         target.finalLayout =
             readback ? VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL : VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
+        const uint32_t slot = static_cast<uint32_t>(m_window->currentFrame());
+        if (m_frameTimer) {
+            // Qt has waited for this slot's previous frame, so its time is ready.
+            if (const std::optional<double> ms = m_frameTimer->read(slot)) {
+                m_gpuFrameTimes.push_back(*ms);
+            }
+            m_frameTimer->begin(commands, slot);
+        }
         m_renderer->record(commands, target, m_window->camera(), m_window->displayOptions());
+        if (m_frameTimer) {
+            m_frameTimer->end(commands, slot);
+        }
         if (readback) {
             recordReadback(commands, target.image);
         }
@@ -125,6 +139,26 @@ void ViewportRenderer::startNextFrame() {
     m_window->frameReady();
     m_window->notifyFramePresented();
 }
+
+bool ViewportRenderer::setFrameTiming(bool on) {
+    if (m_frameTimer) {
+        m_device->waitIdle(); // frames in flight still write to the old query pool
+    }
+    m_gpuFrameTimes.clear();
+    if (!on || !m_device) {
+        m_frameTimer.reset();
+        return !on;
+    }
+    std::string error;
+    m_frameTimer = gpu::TimestampQueries::create(
+        *m_device, static_cast<uint32_t>(QVulkanWindow::MAX_CONCURRENT_FRAME_COUNT), error);
+    if (!m_frameTimer) {
+        spdlog::warn("Frame timing unavailable: {}", error);
+    }
+    return m_frameTimer != nullptr;
+}
+
+std::vector<double> ViewportRenderer::takeGpuFrameTimes() { return std::exchange(m_gpuFrameTimes, {}); }
 
 // Without a renderer (it failed to start) the frame is still presented, cleared to the
 // background through Qt's default render pass, while the app reports the error.

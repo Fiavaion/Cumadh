@@ -4,6 +4,8 @@
 #include "app/hotkeys.h"
 #include "app/preferences/preferences_dialog.h"
 #include "app/qt_paths.h"
+#include "app/tablet_dock.h"
+#include "app/viewport/pointer_input.h"
 #include "app/viewport/viewport_navigator.h"
 #include "app/viewport/vulkan_viewport.h"
 #include "core/mesh/mesh.h"
@@ -50,9 +52,15 @@ MainWindow::MainWindow(QVulkanInstance* vulkan)
     connect(m_viewport, &VulkanViewport::cameraChanged, this, &MainWindow::syncProjectionAction);
     m_navigator = new ViewportNavigator(m_viewport);
     m_viewport->installEventFilter(this); // Tab out of the viewport (eventFilter)
+    // Installed last, so its filter runs first and sees the input navigation consumes.
+    m_pointerInput = new PointerInputRecorder(m_viewport);
 
     m_cameraDock = new CameraDock(m_viewport, this);
     addDockWidget(Qt::RightDockWidgetArea, m_cameraDock);
+    m_tabletDock = new TabletDock(m_pointerInput, this);
+    addDockWidget(Qt::RightDockWidgetArea, m_tabletDock);
+    m_tabletDock->hide(); // a diagnostic: shown from the View menu or its hotkey
+    setTabletApiInUse(m_tabletApiInUse);
 
     createMenus();
 
@@ -170,6 +178,27 @@ void MainWindow::createViewMenu() {
     cameraPanel->setStatusTip(tr("Show or hide the camera properties and bookmarks"));
     viewMenu->addAction(cameraPanel);
     m_hotkeys->registerAction(cameraPanel, QString());
+
+    // PRD M1 tablet input: pressure and tilt shown live.
+    QAction* tabletPanel = m_tabletDock->toggleViewAction();
+    tabletPanel->setObjectName(QStringLiteral("window.tabletDiagnostics"));
+    tabletPanel->setText(tr("&Tablet Diagnostics"));
+    tabletPanel->setStatusTip(tr("Show or hide live pen pressure, tilt and event rate"));
+    viewMenu->addAction(tabletPanel);
+    m_hotkeys->registerAction(tabletPanel, QStringLiteral("Ctrl+Shift+T"));
+}
+
+void MainWindow::setTabletApiInUse(platform::TabletApi api) {
+    m_tabletApiInUse = api;
+    QString description;
+    if (!platform::tabletApiSelectable()) {
+        description = tr("System tablet support");
+    } else if (api == platform::TabletApi::Wintab) {
+        description = tr("Wintab");
+    } else {
+        description = tr("Windows Ink");
+    }
+    m_tabletDock->setTabletApi(description);
 }
 
 void MainWindow::createCameraMenus(QMenu* viewMenu) {
@@ -251,9 +280,22 @@ void MainWindow::syncDisplayOptions() {
 }
 
 void MainWindow::showPreferences() {
-    PreferencesDialog dialog(m_hotkeys->map(), m_hotkeys->actions(), m_navigation, m_schemes, this);
+    const platform::TabletApi savedTabletApi = loadTabletApi();
+    PreferencesDialog dialog(m_hotkeys->map(), m_hotkeys->actions(), m_navigation, m_schemes, savedTabletApi,
+                             this);
     if (dialog.exec() != QDialog::Accepted) {
         return;
+    }
+    if (dialog.tabletApi() != savedTabletApi) {
+        saveTabletApi(dialog.tabletApi());
+        setTabletApiInUse(platform::setTabletApi(dialog.tabletApi()));
+        if (dialog.tabletApi() == platform::TabletApi::Wintab &&
+            m_tabletApiInUse != platform::TabletApi::Wintab) {
+            QMessageBox::warning(
+                this, tr("Preferences"),
+                tr("Wintab could not be started, so Cré keeps using Windows Ink. Wintab needs "
+                   "the tablet maker's driver (wintab32.dll)."));
+        }
     }
     m_hotkeys->setMap(dialog.hotkeys());
     QString error;

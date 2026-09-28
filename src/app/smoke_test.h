@@ -36,6 +36,7 @@ enum class SmokeResult : int {
     VulkanTooOld = 5,        // device lacks Vulkan 1.3 (PRD D3), or the renderer failed to start
     ValidationErrors = 6,    // the Vulkan validation layer reported errors
     ImportFailed = 7,        // --smoke-render: the mesh file could not be read or uploaded
+    WrongInput = 8,          // --smoke-tablet: recorded input differs from what was sent
 };
 
 enum class SmokeMode { Clear, Render };

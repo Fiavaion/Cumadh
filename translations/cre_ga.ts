@@ -324,6 +324,26 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>&amp;Tablet Diagnostics</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show or hide live pen pressure, tilt and event rate</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>System tablet support</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Wintab</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Windows Ink</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Switch between perspective and orthographic projection</source>
         <translation type="unfinished"></translation>
     </message>
@@ -389,6 +409,10 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
     <message>
         <source>Preferences</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Wintab could not be started, so Cré keeps using Windows Ink. Wintab needs the tablet maker&apos;s driver (wintab32.dll).</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -541,7 +565,39 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>&amp;Tablet</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Preference pages</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cré reads pen pressure and tilt through the system&apos;s own tablet support (macOS: the system pen events, including Apple Pencil through Sidecar; Linux: XInput2 or the Wayland tablet protocol). There is nothing to choose.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Windows Ink (recommended)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Wintab (older Wacom-compatible drivers)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tablet API</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>How Windows passes pen pressure and tilt to Cré</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Use Wintab only if pressure does not work with Windows Ink; it needs the tablet maker&apos;s driver.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tablet &amp;API:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -550,6 +606,21 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
     <message>
         <source>Some shortcuts are used by more than one command, so none of them would work. Change or clear them on the Hotkeys page first.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>cre::app::PressureGraph</name>
+    <message>
+        <source>Pressure graph</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No pen or mouse input yet</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pressure over the last %1 s: lowest %2, highest %3</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -570,6 +641,173 @@ Press Esc to cancel.</source>
     </message>
     <message>
         <source>Press the new key combination, or Esc to cancel.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>cre::app::TabletDock</name>
+    <message>
+        <source>Eraser</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Mouse</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stylus</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Airbrush</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Puck</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Touch screen</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Touch pad</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unknown</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pen tip</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Puck cursor</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Finger</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>hovering</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>pressed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>in contact</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>released</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>–</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tablet Diagnostics</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Input device</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pointer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pressure, 0 to 1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tilt</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Rotation</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Position in the viewport</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Events per second</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Samples recorded</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tablet API</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>C&amp;lear</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Forget the recorded samples</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Device:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pointer:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pressure:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tilt:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Rotation:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Position:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Event rate:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Samples:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tablet API:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1, %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>X %1°, Y %2°</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1°</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 per second</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -611,11 +849,27 @@ Press Esc to cancel.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>With --smoke-nav: save each checked frame as a PNG in &lt;dir&gt;.</source>
+        <source>With --smoke-nav or --smoke-tablet: save the checked frames or panels as PNG files in &lt;dir&gt;.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Interface language, e.g. &apos;ga&apos; (Irish) or &apos;en&apos;. Default: the system&apos;s.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Send synthetic pen, eraser and mouse input to the viewport, check that it is recorded and shown in Tablet Diagnostics as sent, then exit. Exit code 0 means pass.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Viewport benchmark: show [mesh] (or a generated one, see --bench-generate), orbit the camera, print frame times as JSON, then exit.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>With --bench-render: generate a torus of about &lt;triangles&gt; triangles.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>With --bench-render: frames to measure per phase (default 300).</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

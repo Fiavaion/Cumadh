@@ -10,6 +10,7 @@
 //   navigation/*.json extra navigation schemes (core/input/navigation_scheme.h)
 
 #include "core/input/navigation_scheme.h"
+#include "platform/tablet_api.h"
 
 #include <QString>
 #include <QStringList>
@@ -32,6 +33,11 @@ struct NavigationPreferences {
 
 NavigationPreferences loadNavigationPreferences();
 void saveNavigationPreferences(const NavigationPreferences& preferences);
+
+// MUDBOX_PARITY §1 Tablet preferences (RESEARCH §3.8): which tablet API Qt uses on
+// Windows (platform/tablet_api.h). Applied at start-up and when Preferences change it.
+platform::TabletApi loadTabletApi();
+void saveTabletApi(platform::TabletApi api);
 
 // The builtin schemes (Maya first) followed by valid files from <config>/navigation.
 // A user file whose id matches an earlier scheme is skipped, so Maya cannot be

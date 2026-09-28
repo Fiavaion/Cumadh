@@ -85,6 +85,9 @@ class VulkanViewport final : public QVulkanWindow {
     bool readbackRecorded() const;
     ReadbackImage takeReadback();
 
+    // The renderer bridge, for the benchmark; null before Qt has created it.
+    ViewportRenderer* viewportRenderer() const { return m_renderer; }
+
     // For ViewportRenderer.
     void reportRenderError(const QString& message);
     bool takeFramePending();

@@ -15,6 +15,19 @@ set_tests_properties(cre_smoke_render PROPERTIES LABELS gpu TIMEOUT 180)
 add_test(NAME cre_smoke_nav COMMAND cre --smoke-nav "${PROJECT_SOURCE_DIR}/tests/data/quad_sphere.obj")
 set_tests_properties(cre_smoke_nav PROPERTIES LABELS gpu TIMEOUT 180)
 
+# Tablet input (PRD M1): synthetic pen, eraser and mouse events through Qt's platform
+# input entry point; checks the recorded samples and the Tablet Diagnostics panel.
+add_test(NAME cre_smoke_tablet COMMAND cre --smoke-tablet)
+set_tests_properties(cre_smoke_tablet PROPERTIES LABELS gpu TIMEOUT 120)
+
+# Viewport benchmark (PRD §7) at a small size: checks that it runs end to end and prints
+# its report (it exits 0 only after that). The 20 M-triangle measurement is run by hand
+# in a release build (docs/STATUS.md). Label `bench`: excluded from CI, whose runners
+# measure nothing useful.
+add_test(NAME cre_bench_render_small
+  COMMAND cre --bench-render --bench-generate 200000 --bench-frames 30)
+set_tests_properties(cre_bench_render_small PROPERTIES LABELS "gpu;bench" TIMEOUT 300)
+
 # Control for cre_headless_imports_no_qt_or_vulkan: the same check run on the Qt app
 # must fail with the Qt-import message (not merely fail), which shows the check can
 # detect a Qt import at all.

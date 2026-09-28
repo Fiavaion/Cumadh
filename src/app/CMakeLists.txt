@@ -4,6 +4,8 @@
 # loader.
 add_executable(cre
   main.cpp
+  bench_render.h
+  bench_render.cpp
   main_window.h
   main_window.cpp
   camera_dock.h
@@ -20,15 +22,23 @@ add_executable(cre
   preferences/preferences_dialog.cpp
   preferences/shortcut_capture_dialog.h
   preferences/shortcut_capture_dialog.cpp
+  pressure_graph.h
+  pressure_graph.cpp
   qt_paths.h
   smoke_nav.h
   smoke_nav.cpp
+  smoke_tablet.h
+  smoke_tablet.cpp
   smoke_test.h
   smoke_test.cpp
+  tablet_dock.h
+  tablet_dock.cpp
   vulkan_validation.h
   vulkan_validation.cpp
   widget_keys.h
   widget_keys.cpp
+  viewport/pointer_input.h
+  viewport/pointer_input.cpp
   viewport/viewport_renderer.h
   viewport/viewport_renderer.cpp
   viewport/viewport_navigator.h
@@ -41,7 +51,11 @@ set_target_properties(cre PROPERTIES
   WIN32_EXECUTABLE ON) # no console window on Windows; smoke output still reaches pipes
 
 target_compile_definitions(cre PRIVATE CRE_VERSION="${PROJECT_VERSION}")
-target_link_libraries(cre PRIVATE cre_core cre_io cre_render cre_platform Qt6::Gui Qt6::Widgets Vulkan::Headers)
+# Qt6::GuiPrivate gives smoke_tablet.cpp QWindowSystemInterface, the entry point Qt's
+# platform plugins use for input: Qt has no public way to inject tablet events.
+target_link_libraries(cre PRIVATE
+  cre_core cre_io cre_render cre_platform cre_platform_gui
+  Qt6::Gui Qt6::GuiPrivate Qt6::Widgets Vulkan::Headers)
 cre_set_warnings(cre)
 
 # Interface translations (PRD §5: strings externalised from M1; English + Irish).
