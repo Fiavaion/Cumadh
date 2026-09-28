@@ -2,7 +2,7 @@
 
 // Renders frames into an image that is never presented, so their rate is not tied to
 // the display's refresh (vsync). The viewport benchmark (`cre --bench-render`) uses it
-// for its uncapped numbers: Qt's QVulkanWindow always presents in FIFO mode.
+// for its uncapped numbers: the viewport always presents in FIFO mode.
 //
 // Each frame is recorded, submitted and waited for before the next one, so the CPU
 // time per frame is an upper bound of what a pipelined loop would take; the GPU time

@@ -1,0 +1,171 @@
+#pragma once
+
+// The viewport's render thread (ARCHITECTURE §7, ADR-006).
+//
+// Ownership: once started, this thread is the only one that calls Vulkan for the
+// viewport. It creates the device on the window's surface, owns the swapchain, the
+// command buffers, the renderer and every per-frame object, records and submits
+// frames, presents them (FIFO, so present paces the frames) and tears it all down in
+// order when it stops. The UI thread only hands it state:
+//   - setState(): the camera, display options, drawable size and visibility, copied
+//     under a lock; the latest state wins and a frame is drawn if one was asked for;
+//   - post() / call(): jobs that run on this thread between frames with the device and
+//     renderer. Mesh uploads go through here; M2's partial uploads of dirty BVH nodes
+//     are meant to be posted the same way (ARCHITECTURE §3, "GpuUploader").
+// Results come back through Callbacks, invoked on this thread; the viewport forwards
+// them to the UI thread as queued calls. Nothing here ever waits for the UI thread, so
+// the UI thread may wait for this one (call(), the destructor) without deadlock.
+//
+// Qt-free: the window system layer supplies the Vulkan instance and surface, and must
+// keep the surface alive until the RenderThread is destroyed.
+
+#include "core/scene/camera.h"
+#include "gpu/resources.h"
+#include "render/renderer.h"
+
+#include <vulkan/vulkan.h>
+
+#include <condition_variable>
+#include <deque>
+#include <functional>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <thread>
+#include <vector>
+
+namespace cre {
+struct Mesh;
+}
+
+namespace cre::gpu {
+class Device;
+class Swapchain;
+class TimestampQueries;
+} // namespace cre::gpu
+
+namespace cre::app {
+
+// What a job gets: the render thread's device and renderer.
+struct RenderContext {
+    gpu::Device& device;
+    render::Renderer& renderer;
+};
+
+// What the UI thread hands over for the next frame.
+struct FrameState {
+    Camera camera;
+    render::DisplayOptions options;
+    VkExtent2D pixelSize{}; // drawable size in physical pixels
+    bool exposed = false;   // false while hidden or minimised: nothing is drawn
+};
+
+// Facts about the device, reported once it is running.
+struct RenderInfo {
+    VkPhysicalDeviceProperties properties{};
+    VkFormat colorFormat = VK_FORMAT_UNDEFINED;
+    bool readbackSupported = false;
+};
+
+// A presented frame copied back to the CPU, decoded to RGB.
+struct FrameReadback {
+    int width = 0;
+    int height = 0;
+    std::vector<render::Rgb8> pixels; // row-major, top row first
+    std::string error;                // set instead of pixels if the readback failed
+};
+
+enum class RenderFailure {
+    Start,  // no device or renderer: the viewport cannot draw
+    Upload, // the initial mesh could not be uploaded; rendering continues without it
+    Memory, // no GPU memory for the render targets; rendering stopped
+    Lost,   // the device or the window surface was lost; rendering stopped
+};
+
+class RenderThread {
+  public:
+    struct Setup {
+        PFN_vkGetInstanceProcAddr getInstanceProcAddr = nullptr;
+        VkInstance instance = VK_NULL_HANDLE;
+        VkSurfaceKHR surface = VK_NULL_HANDLE;
+        std::shared_ptr<const Mesh> mesh; // uploaded once the renderer is running
+        FrameState state;
+    };
+    struct Callbacks {
+        std::function<void(const RenderInfo&)> started;
+        std::function<void()> framePresented; // after the frame is queued for presentation
+        std::function<void(RenderFailure, const std::string&)> failed;
+    };
+    using Job = std::function<void(RenderContext*)>; // null context: no renderer
+
+    RenderThread(Setup setup, Callbacks callbacks);
+    // Stops the thread and joins it; by then the GPU is idle and every Vulkan object
+    // the thread made, the device included, is destroyed.
+    ~RenderThread();
+
+    RenderThread(const RenderThread&) = delete;
+    RenderThread& operator=(const RenderThread&) = delete;
+
+    // Replaces the state for the next frame and, if `drawFrame`, asks for one.
+    void setState(const FrameState& state, bool drawFrame);
+
+    // Runs `job` on the render thread before the next frame. If the thread has no
+    // renderer (it failed or stopped), the job runs at once, here, with nullptr.
+    void post(Job job);
+    // post() and wait for the job to finish.
+    void call(const Job& job);
+
+    // Copies the next presented frame back to the CPU. readbackReady() turns true
+    // before the framePresented callback of that frame.
+    void requestReadback();
+    bool readbackReady() const;
+    FrameReadback takeReadback();
+
+    // GPU timestamps around every frame (benchmark). False if the GPU cannot time them.
+    bool setFrameTiming(bool on);
+    std::vector<double> takeGpuFrameTimes(); // milliseconds, oldest first
+
+  private:
+    struct FrameSlot;
+    enum class FrameResult { Presented, Retry, Skipped, Stop };
+
+    void run();
+    bool start();
+    FrameResult drawFrame(const FrameState& state, bool readback);
+    bool ensureSwapchain(const FrameState& state, bool& zeroSize);
+    void recordReadback(VkCommandBuffer commands, VkImage image);
+    void decodeReadback();
+    void shutDown();
+
+    Setup m_setup;
+    Callbacks m_callbacks;
+
+    // Shared with the UI thread, under m_mutex.
+    mutable std::mutex m_mutex;
+    std::condition_variable m_wake;
+    FrameState m_state;
+    bool m_frameRequested = false;
+    bool m_readbackRequested = false;
+    bool m_stopRequested = false;
+    bool m_finished = false; // the thread no longer runs jobs
+    std::deque<Job> m_jobs;
+    FrameReadback m_readback;
+    bool m_readbackReady = false;
+
+    // Render thread only.
+    std::unique_ptr<gpu::Device> m_device;
+    std::unique_ptr<gpu::Swapchain> m_swapchain;
+    std::unique_ptr<render::Renderer> m_renderer;
+    std::unique_ptr<gpu::TimestampQueries> m_frameTimer;
+    std::vector<FrameSlot> m_slots;
+    uint64_t m_frameNumber = 0;
+    VkExtent2D m_requestedSize{}; // the UI size the swapchain was last built for
+    bool m_swapchainDirty = true;
+    std::vector<double> m_gpuFrameTimes;
+    gpu::Buffer m_readbackBuffer; // the copy of the frame that carried a readback
+    VkExtent2D m_readbackExtent{};
+
+    std::thread m_thread; // last: starts after every member above exists
+};
+
+} // namespace cre::app

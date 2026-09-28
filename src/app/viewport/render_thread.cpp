@@ -1,0 +1,490 @@
+#include "app/viewport/render_thread.h"
+
+#include "core/mesh/mesh.h"
+#include "gpu/barrier.h"
+#include "gpu/device.h"
+#include "gpu/swapchain.h"
+#include "gpu/timestamps.h"
+
+#include <spdlog/spdlog.h>
+
+#include <exception>
+#include <future>
+#include <limits>
+#include <utility>
+
+namespace cre::app {
+namespace {
+
+constexpr uint32_t kFramesInFlight = 2;
+// Short, so a thread waiting for an image notices a stop request quickly.
+constexpr uint64_t kAcquireTimeoutNs = 100'000'000;
+
+void runJob(const RenderThread::Job& job, RenderContext* context) {
+    try {
+        job(context);
+    } catch (const std::exception& e) {
+        spdlog::error("A render-thread job failed: {}", e.what());
+    }
+}
+
+} // namespace
+
+// The objects one frame in flight uses; kFramesInFlight of them take turns.
+struct RenderThread::FrameSlot {
+    VkCommandPool pool = VK_NULL_HANDLE;
+    VkCommandBuffer commands = VK_NULL_HANDLE;
+    VkFence fence = VK_NULL_HANDLE;          // signalled when the slot's last frame has finished
+    VkSemaphore imageReady = VK_NULL_HANDLE; // signalled when the acquired image may be written
+    bool timed = false;                      // its last frame wrote GPU timestamps
+};
+
+RenderThread::RenderThread(Setup setup, Callbacks callbacks)
+    : m_setup(std::move(setup)), m_callbacks(std::move(callbacks)), m_state(m_setup.state),
+      m_frameRequested(true) {
+    m_thread = std::thread([this] { run(); });
+}
+
+RenderThread::~RenderThread() {
+    {
+        const std::lock_guard lock(m_mutex);
+        m_stopRequested = true;
+    }
+    m_wake.notify_all();
+    m_thread.join();
+}
+
+void RenderThread::setState(const FrameState& state, bool drawFrame) {
+    {
+        const std::lock_guard lock(m_mutex);
+        m_state = state;
+        m_frameRequested = m_frameRequested || drawFrame;
+    }
+    m_wake.notify_all();
+}
+
+void RenderThread::post(Job job) {
+    {
+        const std::lock_guard lock(m_mutex);
+        if (!m_finished) {
+            m_jobs.push_back(std::move(job));
+            m_wake.notify_all();
+            return;
+        }
+    }
+    runJob(job, nullptr);
+}
+
+void RenderThread::call(const Job& job) {
+    std::promise<void> done;
+    std::future<void> finished = done.get_future();
+    post([&job, &done](RenderContext* context) {
+        try {
+            job(context);
+            done.set_value();
+        } catch (...) {
+            done.set_exception(std::current_exception()); // rethrown to the caller below
+        }
+    });
+    finished.get();
+}
+
+void RenderThread::requestReadback() {
+    const std::lock_guard lock(m_mutex);
+    m_readbackRequested = true;
+    m_readbackReady = false;
+    m_readback = FrameReadback{};
+}
+
+bool RenderThread::readbackReady() const {
+    const std::lock_guard lock(m_mutex);
+    return m_readbackReady;
+}
+
+FrameReadback RenderThread::takeReadback() {
+    const std::lock_guard lock(m_mutex);
+    if (!m_readbackReady) {
+        FrameReadback none;
+        none.error = "no readback was recorded";
+        return none;
+    }
+    m_readbackReady = false;
+    return std::exchange(m_readback, FrameReadback{});
+}
+
+bool RenderThread::setFrameTiming(bool on) {
+    bool ok = false;
+    call([&](RenderContext* context) {
+        m_gpuFrameTimes.clear();
+        if (context == nullptr) {
+            ok = !on;
+            return;
+        }
+        context->device.waitIdle(); // frames in flight still write to the old query pool
+        for (FrameSlot& slot : m_slots) {
+            slot.timed = false;
+        }
+        m_frameTimer.reset();
+        if (!on) {
+            ok = true;
+            return;
+        }
+        std::string error;
+        m_frameTimer = gpu::TimestampQueries::create(context->device, kFramesInFlight, error);
+        if (!m_frameTimer) {
+            spdlog::warn("Frame timing unavailable: {}", error);
+        }
+        ok = m_frameTimer != nullptr;
+    });
+    return ok;
+}
+
+std::vector<double> RenderThread::takeGpuFrameTimes() {
+    std::vector<double> times;
+    call([&](RenderContext*) { times = std::exchange(m_gpuFrameTimes, {}); });
+    return times;
+}
+
+// ---- The thread ---------------------------------------------------------------
+
+void RenderThread::run() {
+    bool running = start();
+    while (running) {
+        std::unique_lock lock(m_mutex);
+        const auto canDraw = [this] {
+            return m_frameRequested && m_state.exposed && m_state.pixelSize.width > 0 &&
+                   m_state.pixelSize.height > 0;
+        };
+        m_wake.wait(lock, [&] { return m_stopRequested || !m_jobs.empty() || canDraw(); });
+        if (m_stopRequested) {
+            break;
+        }
+        std::deque<Job> jobs;
+        jobs.swap(m_jobs);
+        const bool frame = canDraw();
+        const FrameState state = m_state;
+        const bool readback = frame && m_readbackRequested;
+        if (frame) {
+            m_frameRequested = false;
+            m_readbackRequested = false;
+        }
+        lock.unlock();
+
+        RenderContext context{*m_device, *m_renderer};
+        for (const Job& job : jobs) {
+            runJob(job, &context); // uploads land before the frame that shows them
+        }
+        if (!frame) {
+            continue;
+        }
+        switch (drawFrame(state, readback)) {
+        case FrameResult::Presented:
+        case FrameResult::Skipped: break;
+        case FrameResult::Retry: {
+            const std::lock_guard relock(m_mutex);
+            m_frameRequested = true;
+            m_readbackRequested = m_readbackRequested || readback;
+            break;
+        }
+        case FrameResult::Stop: running = false; break;
+        }
+    }
+    shutDown();
+}
+
+bool RenderThread::start() {
+    std::string error;
+    gpu::SurfaceDeviceCreateInfo info;
+    info.getInstanceProcAddr = m_setup.getInstanceProcAddr;
+    info.instance = m_setup.instance;
+    info.surface = m_setup.surface;
+    m_device = gpu::Device::createForSurface(info, error);
+    if (m_device) {
+        m_swapchain = gpu::Swapchain::create(*m_device, m_setup.surface, error);
+    }
+    if (m_swapchain) {
+        m_renderer = render::Renderer::create(*m_device, m_swapchain->format(), error);
+    }
+    const gpu::DeviceFunctions* vk = m_device ? &m_device->vk() : nullptr;
+    m_slots.resize(m_renderer ? kFramesInFlight : 0);
+    for (FrameSlot& slot : m_slots) {
+        VkCommandPoolCreateInfo poolInfo = {};
+        poolInfo.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
+        poolInfo.flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
+        poolInfo.queueFamilyIndex = m_device->queueFamilyIndex();
+        VkCommandBufferAllocateInfo bufferInfo = {};
+        bufferInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
+        bufferInfo.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
+        bufferInfo.commandBufferCount = 1;
+        VkFenceCreateInfo fenceInfo = {};
+        fenceInfo.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
+        fenceInfo.flags = VK_FENCE_CREATE_SIGNALED_BIT; // the first wait returns at once
+        VkSemaphoreCreateInfo semaphoreInfo = {};
+        semaphoreInfo.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
+        const VkDevice device = m_device->handle();
+        bool ok = vk->vkCreateCommandPool(device, &poolInfo, nullptr, &slot.pool) == VK_SUCCESS;
+        bufferInfo.commandPool = slot.pool;
+        ok = ok && vk->vkAllocateCommandBuffers(device, &bufferInfo, &slot.commands) == VK_SUCCESS;
+        ok = ok && vk->vkCreateFence(device, &fenceInfo, nullptr, &slot.fence) == VK_SUCCESS;
+        ok = ok && vk->vkCreateSemaphore(device, &semaphoreInfo, nullptr, &slot.imageReady) == VK_SUCCESS;
+        if (!ok) {
+            error = "could not create the per-frame command buffers";
+            m_renderer.reset();
+            break;
+        }
+    }
+    if (!m_renderer) {
+        spdlog::error("The renderer could not start: {}", error);
+        m_callbacks.failed(RenderFailure::Start, error);
+        return false;
+    }
+
+    RenderInfo started;
+    started.properties = m_device->properties();
+    started.colorFormat = m_swapchain->format();
+    started.readbackSupported = m_swapchain->transferSource();
+    const VkPhysicalDeviceProperties& props = started.properties;
+    spdlog::info("Vulkan device: {} (API {}.{}.{}), rendering on its own thread", props.deviceName,
+                 VK_API_VERSION_MAJOR(props.apiVersion), VK_API_VERSION_MINOR(props.apiVersion),
+                 VK_API_VERSION_PATCH(props.apiVersion));
+    m_callbacks.started(started);
+
+    if (m_setup.mesh) {
+        std::string uploadError;
+        bool uploaded = false;
+        try {
+            uploaded = m_renderer->setMesh(*m_setup.mesh, uploadError);
+        } catch (const std::bad_alloc&) {
+            uploadError = "not enough memory";
+        }
+        if (!uploaded) {
+            m_callbacks.failed(RenderFailure::Upload, uploadError);
+        }
+        m_setup.mesh.reset(); // the viewport holds its own reference
+    }
+    return true;
+}
+
+RenderThread::FrameResult RenderThread::drawFrame(const FrameState& state, bool readback) {
+    bool zeroSize = false;
+    if (!ensureSwapchain(state, zeroSize)) {
+        return FrameResult::Stop;
+    }
+    if (zeroSize) {
+        return FrameResult::Skipped; // minimised; the next resize asks for a frame
+    }
+    const gpu::DeviceFunctions& vk = m_device->vk();
+    const VkDevice device = m_device->handle();
+    const uint32_t slotIndex = static_cast<uint32_t>(m_frameNumber % kFramesInFlight);
+    FrameSlot& slot = m_slots[slotIndex];
+    const auto lost = [this](const char* what) {
+        spdlog::error("The viewport stopped rendering: {}", what);
+        m_callbacks.failed(RenderFailure::Lost, what);
+        return FrameResult::Stop;
+    };
+
+    if (vk.vkWaitForFences(device, 1, &slot.fence, VK_TRUE, std::numeric_limits<uint64_t>::max()) !=
+        VK_SUCCESS) {
+        return lost("the GPU device was lost");
+    }
+    if (slot.timed && m_frameTimer) { // that frame has finished, so its time is ready
+        if (const std::optional<double> ms = m_frameTimer->read(slotIndex)) {
+            m_gpuFrameTimes.push_back(*ms);
+        }
+    }
+    slot.timed = false;
+
+    uint32_t imageIndex = 0;
+    switch (m_swapchain->acquire(slot.imageReady, kAcquireTimeoutNs, imageIndex)) {
+    case gpu::SwapchainStatus::Ok: break;
+    case gpu::SwapchainStatus::OutOfDate: m_swapchainDirty = true; return FrameResult::Retry;
+    case gpu::SwapchainStatus::Timeout: return FrameResult::Retry;
+    case gpu::SwapchainStatus::SurfaceLost: return lost("the window surface was lost");
+    case gpu::SwapchainStatus::ZeroSize:
+    case gpu::SwapchainStatus::Failed: return lost("no swapchain image could be acquired");
+    }
+
+    const bool copyBack = readback && m_swapchain->transferSource();
+    vk.vkResetFences(device, 1, &slot.fence);
+    vk.vkResetCommandBuffer(slot.commands, 0);
+    VkCommandBufferBeginInfo beginInfo = {};
+    beginInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
+    beginInfo.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
+    vk.vkBeginCommandBuffer(slot.commands, &beginInfo);
+    render::FrameTarget target;
+    target.image = m_swapchain->image(imageIndex);
+    target.view = m_swapchain->view(imageIndex);
+    target.extent = m_swapchain->extent();
+    target.finalLayout = copyBack ? VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL : VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
+    if (m_frameTimer) {
+        m_frameTimer->begin(slot.commands, slotIndex);
+        slot.timed = true;
+    }
+    m_renderer->record(slot.commands, target, state.camera, state.options);
+    if (m_frameTimer) {
+        m_frameTimer->end(slot.commands, slotIndex);
+    }
+    if (copyBack) {
+        recordReadback(slot.commands, target.image);
+    }
+    vk.vkEndCommandBuffer(slot.commands);
+
+    // The renderer's first write to the image is at colour-attachment output.
+    const VkPipelineStageFlags waitStage = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+    const VkSemaphore renderFinished = m_swapchain->renderFinished(imageIndex);
+    VkSubmitInfo submitInfo = {};
+    submitInfo.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
+    submitInfo.waitSemaphoreCount = 1;
+    submitInfo.pWaitSemaphores = &slot.imageReady;
+    submitInfo.pWaitDstStageMask = &waitStage;
+    submitInfo.commandBufferCount = 1;
+    submitInfo.pCommandBuffers = &slot.commands;
+    submitInfo.signalSemaphoreCount = 1;
+    submitInfo.pSignalSemaphores = &renderFinished;
+    if (vk.vkQueueSubmit(m_device->queue(), 1, &submitInfo, slot.fence) != VK_SUCCESS) {
+        return lost("a frame could not be submitted");
+    }
+    ++m_frameNumber;
+
+    switch (m_swapchain->present(imageIndex)) { // FIFO: blocks here when frames queue up
+    case gpu::SwapchainStatus::Ok:
+    case gpu::SwapchainStatus::Timeout: break;
+    case gpu::SwapchainStatus::OutOfDate:
+    case gpu::SwapchainStatus::ZeroSize: m_swapchainDirty = true; break;
+    case gpu::SwapchainStatus::SurfaceLost: return lost("the window surface was lost");
+    case gpu::SwapchainStatus::Failed: return lost("a frame could not be presented");
+    }
+
+    if (readback) {
+        vk.vkWaitForFences(device, 1, &slot.fence, VK_TRUE, std::numeric_limits<uint64_t>::max());
+        decodeReadback();
+    }
+    m_callbacks.framePresented();
+    return FrameResult::Presented;
+}
+
+bool RenderThread::ensureSwapchain(const FrameState& state, bool& zeroSize) {
+    const bool sizeChanged =
+        state.pixelSize.width != m_requestedSize.width || state.pixelSize.height != m_requestedSize.height;
+    if (!m_swapchainDirty && !sizeChanged && m_swapchain->valid()) {
+        return true;
+    }
+    m_requestedSize = state.pixelSize;
+    switch (m_swapchain->resize(state.pixelSize)) {
+    case gpu::SwapchainStatus::Ok: break;
+    case gpu::SwapchainStatus::ZeroSize:
+        m_renderer->releaseTargets();
+        m_swapchainDirty = true;
+        zeroSize = true;
+        return true;
+    case gpu::SwapchainStatus::SurfaceLost:
+        m_callbacks.failed(RenderFailure::Lost, "the window surface was lost");
+        return false;
+    default: m_callbacks.failed(RenderFailure::Lost, "the swapchain could not be created"); return false;
+    }
+    m_swapchainDirty = false;
+    if (!m_renderer->resize(m_swapchain->extent())) {
+        spdlog::error("The viewport's render targets could not be allocated");
+        m_callbacks.failed(RenderFailure::Memory, "no GPU memory for the render targets");
+        return false;
+    }
+    return true;
+}
+
+// The renderer left `image` in TRANSFER_SRC_OPTIMAL. Copy it into a host-visible buffer,
+// then hand the image back for presentation.
+void RenderThread::recordReadback(VkCommandBuffer commands, VkImage image) {
+    m_readbackExtent = m_swapchain->extent();
+    const VkDeviceSize byteCount =
+        static_cast<VkDeviceSize>(m_readbackExtent.width) * m_readbackExtent.height * 4;
+    m_readbackBuffer =
+        m_device->createBuffer(byteCount, VK_BUFFER_USAGE_TRANSFER_DST_BIT, gpu::MemoryUsage::Readback);
+    const gpu::DeviceFunctions& vk = m_device->vk();
+    if (m_readbackBuffer) {
+        VkBufferImageCopy region = {};
+        region.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+        region.imageExtent = {m_readbackExtent.width, m_readbackExtent.height, 1};
+        vk.vkCmdCopyImageToBuffer(commands, image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                                  m_readbackBuffer.handle(), 1, &region);
+        gpu::memoryBarrier(vk, commands, VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT,
+                           VK_PIPELINE_STAGE_2_HOST_BIT, VK_ACCESS_2_HOST_READ_BIT);
+    }
+    gpu::transitionImage(vk, commands,
+                         {image, VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                          VK_IMAGE_LAYOUT_PRESENT_SRC_KHR, VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_NONE,
+                          VK_PIPELINE_STAGE_2_NONE, VK_ACCESS_2_NONE});
+}
+
+// Called once the frame that carried the copy has finished on the GPU.
+void RenderThread::decodeReadback() {
+    FrameReadback image;
+    // Which byte is red depends on the swapchain format.
+    const VkFormat format = m_swapchain->format();
+    int redByte = 0;
+    int blueByte = 2;
+    if (format == VK_FORMAT_B8G8R8A8_UNORM || format == VK_FORMAT_B8G8R8A8_SRGB) {
+        redByte = 2;
+        blueByte = 0;
+    }
+    if (!m_swapchain->transferSource()) {
+        image.error = "the swapchain does not allow copying images back";
+    } else if (!m_readbackBuffer) {
+        image.error = "no memory for the readback buffer";
+    } else if (format != VK_FORMAT_B8G8R8A8_UNORM && format != VK_FORMAT_B8G8R8A8_SRGB &&
+               format != VK_FORMAT_R8G8B8A8_UNORM && format != VK_FORMAT_R8G8B8A8_SRGB) {
+        image.error = "unsupported swapchain format " + std::to_string(static_cast<int>(format));
+    } else {
+        m_readbackBuffer.invalidate();
+        image.width = static_cast<int>(m_readbackExtent.width);
+        image.height = static_cast<int>(m_readbackExtent.height);
+        image.pixels.resize(static_cast<std::size_t>(image.width) * image.height);
+        const std::byte* bytes = m_readbackBuffer.mapped();
+        for (std::size_t i = 0; i < image.pixels.size(); ++i) {
+            const auto* pixel = reinterpret_cast<const uint8_t*>(bytes + i * 4);
+            image.pixels[i] = render::Rgb8{pixel[redByte], pixel[1], pixel[blueByte]};
+        }
+    }
+    m_readbackBuffer = gpu::Buffer{};
+    const std::lock_guard lock(m_mutex);
+    m_readback = std::move(image);
+    m_readbackReady = true;
+}
+
+// Destroys everything in dependency order once the GPU is idle, then answers any jobs
+// still queued with "no renderer".
+void RenderThread::shutDown() {
+    if (m_device) {
+        m_device->waitIdle();
+        m_readbackBuffer = gpu::Buffer{};
+        m_frameTimer.reset();
+        const gpu::DeviceFunctions& vk = m_device->vk();
+        for (const FrameSlot& slot : m_slots) {
+            if (slot.imageReady != VK_NULL_HANDLE) {
+                vk.vkDestroySemaphore(m_device->handle(), slot.imageReady, nullptr);
+            }
+            if (slot.fence != VK_NULL_HANDLE) {
+                vk.vkDestroyFence(m_device->handle(), slot.fence, nullptr);
+            }
+            if (slot.pool != VK_NULL_HANDLE) {
+                vk.vkDestroyCommandPool(m_device->handle(), slot.pool, nullptr); // frees its buffer
+            }
+        }
+    }
+    m_slots.clear();
+    m_renderer.reset();
+    m_swapchain.reset(); // before the device; the surface stays with the window
+    m_device.reset();
+    spdlog::info("Viewport render thread stopped");
+
+    std::deque<Job> leftovers;
+    {
+        const std::lock_guard lock(m_mutex);
+        m_finished = true;
+        leftovers.swap(m_jobs);
+    }
+    for (const Job& job : leftovers) {
+        runJob(job, nullptr);
+    }
+}
+
+} // namespace cre::app

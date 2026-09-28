@@ -1,7 +1,7 @@
 # cre: the Qt application, the only layer that uses Qt. Vulkan is reached through Qt's
-# QVulkanInstance/QVulkanWindow, which load the Vulkan loader at run time; the renderer
-# (cre_render, cre_gpu) fetches its function pointers from there, so nothing links the
-# loader.
+# QVulkanInstance, which loads the Vulkan loader at run time and gives the viewport its
+# window surface; the renderer (cre_render, cre_gpu) fetches its function pointers from
+# there, so nothing links the loader. The viewport renders on its own thread (ADR-006).
 add_executable(cre
   main.cpp
   bench_render.h
@@ -41,8 +41,8 @@ add_executable(cre
   widget_keys.cpp
   viewport/pointer_input.h
   viewport/pointer_input.cpp
-  viewport/viewport_renderer.h
-  viewport/viewport_renderer.cpp
+  viewport/render_thread.h
+  viewport/render_thread.cpp
   viewport/viewport_navigator.h
   viewport/viewport_navigator.cpp
   viewport/vulkan_viewport.h

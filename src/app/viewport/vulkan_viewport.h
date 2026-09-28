@@ -1,21 +1,25 @@
 #pragma once
 
-// The 3D viewport: a QVulkanWindow embedded in the main window with
-// QWidget::createWindowContainer. Qt owns the Vulkan device and swapchain; drawing is
-// done by render::Renderer through ViewportRenderer (viewport_renderer.h).
+// The 3D viewport: a plain QWindow with a Vulkan surface, embedded in the main window
+// with QWidget::createWindowContainer. Frames are drawn on a render thread
+// (render_thread.h, ADR-006); this class lives on the UI thread and never calls Vulkan
+// itself beyond asking Qt for the window's surface.
 //
 // The viewport owns what is shown and how: the mesh, the camera and the display
-// options. Navigation edits camera() and then calls notifyCameraChanged(); frames are
-// drawn only when something asks for one, so an idle viewport costs no GPU time.
+// options. Navigation edits camera() and then calls notifyCameraChanged(), which hands
+// a copy to the render thread; frames are drawn only when something asks for one, so
+// an idle viewport costs no GPU time.
 
+#include "app/viewport/render_thread.h"
 #include "core/scene/camera.h"
 #include "core/scene/camera_bookmarks.h"
 #include "render/renderer.h"
 
 #include <QString>
-#include <QVulkanWindow>
+#include <QWindow>
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <vector>
 
@@ -36,19 +40,16 @@ struct ReadbackImage {
     render::Rgb8 at(int x, int y) const { return pixels[static_cast<std::size_t>(y) * width + x]; }
 };
 
-class ViewportRenderer;
-
-class VulkanViewport final : public QVulkanWindow {
+class VulkanViewport final : public QWindow {
     Q_OBJECT
 
   public:
     VulkanViewport();
+    ~VulkanViewport() override;
 
-    QVulkanWindowRenderer* createRenderer() override;
-
-    // Shows `mesh` and frames the camera on it. The GPU upload happens now if the
-    // renderer is running, else as soon as it starts; an upload failure is returned
-    // here (false + `error`) or reported through renderError() later.
+    // Shows `mesh` and frames the camera on it. If the renderer runs, this waits for
+    // the render thread to upload it (false + `error` on failure); otherwise the upload
+    // happens when it starts and a failure is reported through renderError().
     bool setMesh(std::shared_ptr<const Mesh> mesh, QString* error);
     const std::shared_ptr<const Mesh>& mesh() const { return m_mesh; }
 
@@ -75,39 +76,64 @@ class VulkanViewport final : public QVulkanWindow {
     const render::DisplayOptions& displayOptions() const { return m_displayOptions; }
     void setDisplayOptions(const render::DisplayOptions& options);
 
-    // Called by the renderer after each frame has been submitted for presentation.
-    void notifyFramePresented();
     int framesPresented() const { return m_framesPresented; }
 
-    // Pixel readback, used by `cre --smoke`. Request it, wait for the next
-    // framePresented, then take it. Taking waits for the GPU to finish that frame.
+    // True once the render thread has a device and renderer (until it stops).
+    bool rendererRunning() const { return m_rendererRunning; }
+    // The device and swapchain, as reported when the renderer started (zeroed before).
+    const VkPhysicalDeviceProperties* physicalDeviceProperties() const { return &m_info.properties; }
+    VkFormat colorFormat() const { return m_info.colorFormat; }
+    // Whether presented frames can be copied back (readback).
+    bool supportsGrab() const { return m_info.readbackSupported; }
+
+    // Pixel readback, used by the smoke tests. Request it, wait for framePresented
+    // until readbackRecorded(), then take it.
     void requestReadback();
     bool readbackRecorded() const;
     ReadbackImage takeReadback();
 
-    // The renderer bridge, for the benchmark; null before Qt has created it.
-    ViewportRenderer* viewportRenderer() const { return m_renderer; }
-
-    // For ViewportRenderer.
-    void reportRenderError(const QString& message);
-    bool takeFramePending();
+    // Runs `job` on the render thread with its device and renderer, and waits for it
+    // (null context if the renderer is not running). For the benchmark.
+    void runOnRenderThread(const RenderThread::Job& job);
+    // Runs `job` on the render thread without waiting; `done` then runs on the UI
+    // thread (unless the viewport is gone by then).
+    void postToRenderThread(RenderThread::Job job, std::function<void()> done);
+    // GPU timestamps around every frame, for the benchmark (render_thread.h).
+    bool setFrameTiming(bool on);
+    std::vector<double> takeGpuFrameTimes();
 
   signals:
     void framePresented(int totalFrames);
     void cameraChanged();
     void bookmarksChanged();
-    // The renderer could not start, or a mesh could not be uploaded (user-readable).
+    // The renderer could not start or stopped, or a mesh could not be uploaded
+    // (user-readable).
     void renderError(const QString& message);
 
+  protected:
+    bool event(QEvent* event) override;
+    void exposeEvent(QExposeEvent* event) override;
+    void resizeEvent(QResizeEvent* event) override;
+
   private:
-    ViewportRenderer* m_renderer = nullptr; // owned by QVulkanWindow
+    FrameState frameState() const;
+    // Hands the current state to the render thread and asks for a frame.
+    void scheduleFrame();
+    void startRendering();
+    void stopRendering();
+    void onRenderFailure(RenderFailure failure, const QString& detail);
+    void frameIfPending();
+
+    std::unique_ptr<RenderThread> m_renderThread;
     std::shared_ptr<const Mesh> m_mesh;
     Camera m_camera;
     CameraBookmarks m_bookmarks;
     render::DisplayOptions m_displayOptions;
-    bool m_framePending = true; // frame the camera once the window has a size
+    RenderInfo m_info;
+    bool m_rendererRunning = false;
+    bool m_renderFailed = false; // do not restart a renderer that could not start
+    bool m_framePending = true;  // frame the camera once the window has a size
     int m_framesPresented = 0;
-    VkPhysicalDeviceVulkan13Features m_enabledVulkan13{}; // device creation reads it
 };
 
 } // namespace cre::app
