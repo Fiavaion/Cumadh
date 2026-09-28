@@ -52,17 +52,6 @@ TEST_CASE("Builtin schemes: Maya first and default, then ZBrush and Blender", "[
     CHECK(schemes[2].match(InputKind::Drag, MouseButton::Middle, Shift) == NavAction::Track);
 }
 
-TEST_CASE("Scheme JSON: write then parse round-trips every builtin", "[scheme]") {
-    for (const NavigationScheme& scheme : builtinSchemes()) {
-        std::string error;
-        const std::optional<NavigationScheme> reread =
-            parseNavigationScheme(writeNavigationScheme(scheme), error);
-        INFO(error);
-        REQUIRE(reread);
-        CHECK(*reread == scheme);
-    }
-}
-
 TEST_CASE("Scheme JSON: a user scheme parses with modifier sets", "[scheme]") {
     std::string error;
     const auto scheme = parseNavigationScheme(schemeWith(kBasics), error);

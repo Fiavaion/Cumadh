@@ -74,14 +74,10 @@ inline constexpr std::string_view kDefaultSchemeId = "maya";
 
 // Parses and validates a scheme document. On failure returns nothing and sets `error`.
 std::optional<NavigationScheme> parseNavigationScheme(std::string_view jsonText, std::string& error);
-// Writes a scheme in the format above; parseNavigationScheme reads it back unchanged.
-std::string writeNavigationScheme(const NavigationScheme& scheme);
 
 // The presets shipped with Cré, Maya first. They are parsed from JSON text compiled
 // into the library, through the same parser as user files.
 const std::vector<NavigationScheme>& builtinSchemes();
-// The JSON text of each builtin, in the same order, for exporting as examples.
-const std::vector<std::string_view>& builtinSchemeSources();
 
 // Words used in scheme files, also used by the UI to describe a binding.
 std::string_view actionName(NavAction action);   // "tumble"

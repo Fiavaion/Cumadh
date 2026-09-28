@@ -29,8 +29,6 @@ class TimestampQueries {
     TimestampQueries(const TimestampQueries&) = delete;
     TimestampQueries& operator=(const TimestampQueries&) = delete;
 
-    uint32_t slotCount() const { return static_cast<uint32_t>(m_written.size()); }
-
     // Records a reset of the slot and its start timestamp. Outside any rendering scope.
     void begin(VkCommandBuffer commands, uint32_t slot);
     // Records the end timestamp, after all of the slot's commands.

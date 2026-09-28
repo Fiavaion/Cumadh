@@ -160,7 +160,7 @@ std::optional<NavBinding> parseBinding(const json::Value& value, std::size_t ind
 
 std::vector<NavigationScheme> parseBuiltins() {
     std::vector<NavigationScheme> schemes;
-    for (const std::string_view source : builtinSchemeSources()) {
+    for (const std::string_view source : {kMaya, kZBrush, kBlender}) {
         std::string error;
         std::optional<NavigationScheme> scheme = parseNavigationScheme(source, error);
         if (!scheme) {
@@ -239,33 +239,6 @@ std::optional<NavigationScheme> parseNavigationScheme(std::string_view jsonText,
         }
     }
     return scheme;
-}
-
-std::string writeNavigationScheme(const NavigationScheme& scheme) {
-    json::Array bindings;
-    for (const NavBinding& binding : scheme.bindings) {
-        json::Array modifiers;
-        for (const ModifierWord& modifier : kModifiers) {
-            if ((binding.modifiers & modifier.flag) != 0) {
-                modifiers.emplace_back(std::string(modifier.word));
-            }
-        }
-        bindings.emplace_back(json::Object{
-            {"action", std::string(actionName(binding.action))},
-            {"input", std::string(inputName(binding))},
-            {"modifiers", std::move(modifiers)},
-        });
-    }
-    const json::Object document{
-        {"format", std::string(kFormat)},  {"version", kVersion}, {"id", scheme.id}, {"name", scheme.name},
-        {"bindings", std::move(bindings)},
-    };
-    return json::write(document);
-}
-
-const std::vector<std::string_view>& builtinSchemeSources() {
-    static const std::vector<std::string_view> sources = {kMaya, kZBrush, kBlender};
-    return sources;
 }
 
 const std::vector<NavigationScheme>& builtinSchemes() {

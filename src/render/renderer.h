@@ -77,7 +77,6 @@ class Renderer {
     // Replaces the displayed mesh. Waits for the GPU to finish with the old one.
     bool setMesh(const Mesh& mesh, std::string& error);
     void clearMesh();
-    bool hasMesh() const { return m_mesh != nullptr; }
     const GpuMesh* mesh() const { return m_mesh.get(); }
 
     // Bounds of what is displayed; a unit box at the origin when there is no mesh.
