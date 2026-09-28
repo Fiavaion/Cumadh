@@ -9,6 +9,7 @@
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
 #include <cmath>
+#include <limits>
 
 using Catch::Matchers::WithinAbs;
 using cre::Aabb;
@@ -179,6 +180,36 @@ TEST_CASE("Camera: frame of an empty or point box still gives a usable view", "[
     checkVec(camera.focus, {4, 4, 4});
     CHECK(camera.distance > 0.0f);
     CHECK(camera.nearClip > 0.0f);
+}
+
+TEST_CASE("Camera: frame of a non-finite box falls back to a usable view", "[camera]") {
+    const float inf = std::numeric_limits<float>::infinity();
+    const float nan = std::numeric_limits<float>::quiet_NaN();
+    const float big = std::numeric_limits<float>::max();
+    Aabb withInfinity;
+    withInfinity.extend({0, 0, 0});
+    withInfinity.extend({inf, 1, 1});
+    Aabb withNan; // set directly: extend() drops NaN through its comparisons
+    withNan.min = {0, 0, 0};
+    withNan.max = {1, nan, 1};
+    Aabb nearTheLimit; // finite, but its size overflows a float
+    nearTheLimit.extend({-big, -big, -big});
+    nearTheLimit.extend({big, big, big});
+    for (const Aabb& box : {withInfinity, withNan, nearTheLimit}) {
+        Camera camera;
+        camera.frame(box, 1.5f);
+        checkVec(camera.focus, {0, 0, 0});
+        CHECK(std::isfinite(camera.distance));
+        CHECK(camera.distance > 0.0f);
+        CHECK(std::isfinite(camera.nearClip));
+        CHECK(std::isfinite(camera.farClip));
+        const Mat4 m = camera.viewProjection(1.5f);
+        for (int row = 0; row < 4; ++row) {
+            for (int column = 0; column < 4; ++column) {
+                CHECK(std::isfinite(m.at(row, column)));
+            }
+        }
+    }
 }
 
 TEST_CASE("Camera: orbit tumbles about the focus point", "[camera]") {

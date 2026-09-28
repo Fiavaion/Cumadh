@@ -103,8 +103,22 @@ void Camera::dolly(float factor) {
 }
 
 void Camera::frame(const Aabb& box, float aspect) {
+    // The bounding sphere fits when its radius subtends the smaller half angle.
+    const float halfY = fieldOfViewY * 0.5f;
+    const float halfX = std::atan(std::tan(halfY) * std::max(aspect, 1e-3f));
+    const float halfAngle = std::min(halfX, halfY);
+
+    // An empty box, or one whose centre, size or framing distance is not a finite
+    // float (a NaN or infinite vertex, or coordinates near the float limit), frames a
+    // unit box at the origin instead: a non-finite camera could never be recovered.
+    const auto finite = [](Vec3 v) { return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z); };
     Aabb framed = box;
-    if (framed.empty()) {
+    const float boxRadius = framed.radius();
+    const bool usable = !framed.empty() && finite(framed.min) && finite(framed.max) &&
+                        finite(framed.center()) && std::isfinite(boxRadius) &&
+                        std::isfinite(boxRadius / std::sin(halfAngle)) && std::isfinite(boxRadius * 1000.0f);
+    if (!usable) {
+        framed = Aabb{};
         framed.extend({-1.0f, -1.0f, -1.0f});
         framed.extend({1.0f, 1.0f, 1.0f});
     }
@@ -112,11 +126,6 @@ void Camera::frame(const Aabb& box, float aspect) {
     if (!(radius > 0.0f)) {
         radius = 1.0f; // a single point: frame a unit sphere around it
     }
-
-    // The bounding sphere fits when its radius subtends the smaller half angle.
-    const float halfY = fieldOfViewY * 0.5f;
-    const float halfX = std::atan(std::tan(halfY) * std::max(aspect, 1e-3f));
-    const float halfAngle = std::min(halfX, halfY);
 
     focus = framed.center();
     distance = radius / std::sin(halfAngle);

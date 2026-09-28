@@ -62,8 +62,9 @@ struct Camera {
     void dolly(float factor);                     // distance *= factor (factor > 0)
 
     // Keeps the orientation and moves the camera so the whole box is in view, with the
-    // focus at its centre. Sets the clip planes to suit the box's size. An empty box
-    // is treated as a unit box at the origin.
+    // focus at its centre. Sets the clip planes to suit the box's size. An empty box,
+    // or one that is not finite (NaN or infinite coordinates, or too large to frame in
+    // floats), is treated as a unit box at the origin.
     void frame(const Aabb& box, float aspect);
 
     // Looks along one world axis, keeping focus and distance. Does not change the

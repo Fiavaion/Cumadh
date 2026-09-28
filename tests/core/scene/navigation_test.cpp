@@ -213,6 +213,27 @@ TEST_CASE("Pixel rays go through the pixel they were made for", "[navigation][pi
     }
 }
 
+TEST_CASE("Orthographic pixel rays start on the view plane, offset by the pixel, behind the eye",
+          "[navigation][pick]") {
+    Camera camera = tiltedCamera();
+    camera.projection = ProjectionMode::Orthographic;
+    const float halfHeight = camera.distance * std::tan(camera.fieldOfViewY * 0.5f);
+    const float aspect = kViewport.x / kViewport.y;
+    for (const Vec2 pixel : {Vec2{400, 300}, Vec2{10, 590}, Vec2{777, 42}}) {
+        const cre::Ray ray = cre::rayThroughPixel(camera, pixel, kViewport);
+        checkVec(ray.direction, camera.forward(), 1e-5); // parallel rays
+        // Sideways, the origin is where the pixel is on the view plane, not at the eye.
+        const Vec3 fromEye = ray.origin - camera.eye();
+        const float ndcX = 2.0f * pixel.x / kViewport.x - 1.0f;
+        const float ndcY = 1.0f - 2.0f * pixel.y / kViewport.y;
+        CHECK_THAT(cre::dot(fromEye, camera.right()), WithinAbs(ndcX * halfHeight * aspect, 1e-3));
+        CHECK_THAT(cre::dot(fromEye, camera.up()), WithinAbs(ndcY * halfHeight, 1e-3));
+        // Along the view axis it starts where the orthographic depth range starts,
+        // farClip behind the eye, so a visible point behind the eye can still be picked.
+        CHECK_THAT(cre::dot(fromEye, camera.forward()), WithinRel(-camera.farClip, 1e-5f));
+    }
+}
+
 TEST_CASE("Focus on a picked point centres it without turning the view", "[navigation][pick]") {
     Camera camera = tiltedCamera();
     const Vec3 forward = camera.forward();
