@@ -121,3 +121,18 @@ retrospectively.
   under 1 s in release). M2's upload jobs should be chunked so a stop request lands
   between chunks.
 
+- **LESSON-API-002:** ufbx's `scene->nodes` is sorted by depth, not in file or outliner
+  order (a sibling comes before an earlier sibling's child). Walk `root_node->children`
+  depth first for the order an Object List should show.
+- **LESSON-TEST-008:** with `USERPROFILE` redirected to a scratch folder (LESSON-TEST-006)
+  the native Windows file dialog fails with "Location is not available" until
+  `<profile>\Desktop` exists, and Qt writes `preferences.ini` under
+  `<profile>\AppData\Local\Cre`, not under the redirected `LOCALAPPDATA`.
+- **LESSON-TEST-009:** `QCoreApplication::sendEvent` of a non-spontaneous `KeyPress` to
+  a widget first offers it to the shortcut map as a `ShortcutOverride`, so a sent Space
+  fires the viewport's Space hotkey unless the widget accepts the override
+  (`keepKeysForWidgets`). That makes such a test prove the real keyboard path.
+- **LESSON-BUILD-008:** gcc `-Wextra` (`-Wmissing-field-initializers`) rejects brace
+  initialisers that omit a trailing aggregate member without a default member
+  initializer; MSVC `/W4` does not. Give new members of brace-initialised structs a
+  default (`std::function<...> f = nullptr;`).

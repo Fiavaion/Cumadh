@@ -30,6 +30,29 @@ the §2 feel check, and a Mac.
 **M1 started before M0 closed (user exception, 2026-09-27):** M0 criterion 3 still needs
 one manual `cre --smoke` on a real Mac. Everything else in M0 passes (below).
 
+## Multi-object import (ADR-007, 2026-09-28)
+
+User decision: FBX imports as separate objects by default, with an option to combine.
+`io::importScene` returns a `Scene` of named objects (`core/scene/scene.h`); FBX gives
+one per mesh node (hierarchy order, node transforms baked, mirrored winding flipped,
+instances once per node, names made unique as `Eye`, `Eye_2`); OBJ/PLY/STL give one
+object named after the file (OBJ groups not split). File > Import shows an Import
+Options dialog for FBX with "Combine into one mesh" (remembered in `preferences.ini`,
+`import/combineObjects`), keeping the native file dialog. New Objects panel (View >
+Objects Panel): names and a visibility check box, Space toggles (§11). Each object has
+its own GPU buffers and draw call; A/F frame the visible objects; tumble-on-object picks
+any visible object.
+
+Evidence (RTX 3080 Laptop, local): debug and release 141/141 ctest; `cre --smoke-nav`
+now also checks a two-object scene (both drawn, A frames both, the pivot click lands on
+the second, Space in the panel hides it and A frames the first), each check shown to
+fail under a mutation (draw one object, frame hidden objects, pick only the first, no
+Space override), as are the FBX name, combine and UV-padding tests. Real app, scratch
+profile, keyboard only: `tools/gen_fbx_scene.py` snowman (5 objects) imported separate
+and combined, Head hidden from the panel, the combine choice offered again checked. A
+743-object Kitbash3D FBX: 710 fps off screen. 20 M bench: 278.7 fps off screen, 163.1
+on screen (1503x1119).
+
 ## Render thread (ADR-006, 2026-09-28)
 
 The viewport renders on its own thread (TD-002 resolved): `VulkanViewport` is a plain
@@ -206,6 +229,9 @@ at least 30.
 - Import on the UI thread, no crash-handler test, untranslated core error strings, far
   clip reachable by zooming out: `TECHNICAL_DEBT.md` TD-001, TD-003..005 (TD-002, the
   render thread, is resolved).
+- Multi-object import: FBX units are still left as the file has them (profile
+  decision pending, MUDBOX_PARITY §12); the Irish strings for the Objects panel and
+  Import Options are untranslated like the rest.
 - Render thread: a surface or device loss stops the viewport with a message (no
   automatic restart); closing during a long upload waits for it (LESSON-PERF-003).
 - Windows log path uses the narrow code page (non-Latin profiles log to stderr only).

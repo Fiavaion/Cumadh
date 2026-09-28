@@ -155,6 +155,7 @@ Readers must accept older schema versions (PRD D11).
 | ADR-004 | 2026-09-26 | Layer offsets in tangent frame of smoothed level position |
 | ADR-005 | 2026-09-27 | RHI on a Qt-created device: VMA for memory, function pointers loaded at run time, no Vulkan loader linked |
 | ADR-006 | 2026-09-28 | Viewport renders on its own thread (plain `QWindow`, own device and swapchain); supersedes ADR-005's use of `QVulkanWindow` |
+| ADR-007 | 2026-09-28 | Import yields a `Scene` of named objects, one GPU buffer set and draw per object; FBX separate by default, combining is an option |
 
 Add a row and a short section below it whenever a binding decision changes.
 
@@ -224,3 +225,28 @@ render thread never waits for the UI thread, so the UI thread may wait for it (u
 results, shutdown) without deadlock; this is the same arrangement as Qt Quick's threaded
 render loop. Present mode stays FIFO, and present paces the frames.
 
+### ADR-007: import yields a scene of objects
+
+**Status: accepted and implemented (2026-09-28, user decision: FBX imports as separate
+objects by default, with an option to combine them).** Until then every reader returned
+one `Mesh` and FBX merged all its mesh nodes into it.
+
+- Data model: `core/scene/scene.h` holds the M1 subset of §2.4: `Scene` is a list of
+  `SceneObject { name, Mesh mesh, visible }`, Qt- and Vulkan-free. Multires levels,
+  materials, layers, lock and groups are added to `SceneObject` by the milestones that
+  need them; the list itself is what later work (selection, undo, `.cre`) builds on,
+  which is why this is recorded here.
+- Import: `io::importScene(path, ImportOptions)` returns a `SceneReadResult`. FBX gives
+  one object per mesh node in depth-first hierarchy order, named after the node and made
+  unique with `_2`, `_3` (`uniqueObjectName`); OBJ, PLY and STL give one object named
+  after the file (OBJ `o`/`g` groups are not split). `ImportOptions::combineObjects`
+  merges them with `cre::combineObjects` (per-corner UVs kept, zero-padded).
+- Rendering: `Renderer::setMeshes` uploads one `GpuMesh` per object in a single
+  render-thread job (old buffers freed first); `record` binds the pipeline once and
+  issues one indexed draw per visible object. Visibility travels to the render thread as
+  a copy in `FrameState`. The render thread reads meshes through aliasing `shared_ptr`s
+  into the scene, so a shown scene's object list never changes; a new import replaces
+  the whole scene.
+- Consequence: framing, picking and the benchmark iterate objects; a scene of hundreds
+  of objects (a 743-object Kitbash FBX) costs one draw call each, which was measured at
+  710 fps off screen. Instancing and batching are left until a scene needs them.
