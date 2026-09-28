@@ -65,6 +65,16 @@ bool HotkeyManager::load(QString* error) {
     for (const std::string& id : ignored) {
         spdlog::info("Hotkeys file names an unknown command '{}'; ignored", id);
     }
+    // A hand-edited or old file may bind one shortcut to several commands; then none of
+    // them would fire. Keep the first binding and clear the rest.
+    for (const input::HotkeyConflict& conflict : m_map.clearConflicts()) {
+        std::string others;
+        for (std::size_t i = 1; i < conflict.actionIds.size(); ++i) {
+            others += (i > 1 ? ", " : "") + conflict.actionIds[i];
+        }
+        spdlog::warn("Hotkeys file binds {} to several commands; kept it for '{}' and cleared it from {}",
+                     conflict.shortcut, conflict.actionIds.front(), others);
+    }
     applyToActions();
     return true;
 }

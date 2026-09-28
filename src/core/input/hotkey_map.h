@@ -25,8 +25,10 @@
 
 namespace cre::input {
 
-// Canonical form of a shortcut: modifiers in the order Ctrl, Alt, Shift, Meta, Num,
-// single letters upper-cased, chords of a multi-key sequence joined by ", ".
+// Canonical form of a shortcut: modifiers in the order Ctrl, Alt, Shift, Meta, Num;
+// keys in Qt's portable spelling ("pgup" -> "PgUp", "escape" -> "Esc", "a" -> "A");
+// chords of a multi-key sequence joined by ", ". The comma key is bindable: ",",
+// "Ctrl+," and "Ctrl+K, ," keep it.
 std::string normalizeShortcut(std::string_view shortcut);
 
 struct HotkeyConflict {
@@ -58,6 +60,10 @@ class HotkeyMap {
     std::vector<std::string> actionsUsing(std::string_view shortcut, std::string_view exceptId = {}) const;
     // Every shortcut bound to more than one action.
     std::vector<HotkeyConflict> conflicts() const;
+    // Resolves every conflict by keeping the shortcut on the first action (registration
+    // order) and clearing it from the others. Returns the conflicts it resolved, so the
+    // caller can report them. Used when loading saved hotkeys, where nobody is there to ask.
+    std::vector<HotkeyConflict> clearConflicts();
 
     // Serialisation in the file format above. toJson() lists every action.
     std::string toJson() const;
@@ -66,7 +72,8 @@ class HotkeyMap {
     bool applyJson(std::string_view text, std::string& error, std::vector<std::string>* ignoredIds = nullptr);
 
     // File helpers around toJson / applyJson. A missing file is an error for load();
-    // callers treat "no file yet" as "all defaults" themselves.
+    // callers treat "no file yet" as "all defaults" themselves. load() refuses files
+    // over json::kMaxSettingsFileBytes.
     bool save(const std::filesystem::path& path, std::string& error) const;
     bool load(const std::filesystem::path& path, std::string& error,
               std::vector<std::string>* ignoredIds = nullptr);

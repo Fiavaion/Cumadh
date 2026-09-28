@@ -1,8 +1,10 @@
 #include "app/preferences/app_preferences.h"
 
+#include "app/qt_paths.h"
+#include "core/json/json.h"
+
 #include <QCoreApplication>
 #include <QDir>
-#include <QFile>
 #include <QSettings>
 #include <QStandardPaths>
 
@@ -71,14 +73,12 @@ std::vector<input::NavigationScheme> availableSchemes(QStringList* warnings) {
     const QDir directory(configDirectory() + QStringLiteral("/navigation"));
     const QStringList files = directory.entryList({QStringLiteral("*.json")}, QDir::Files, QDir::Name);
     for (const QString& name : files) {
-        QFile file(directory.filePath(name));
-        if (!file.open(QIODevice::ReadOnly)) {
-            continue;
-        }
-        const QByteArray text = file.readAll();
+        std::string text;
         std::string error;
-        std::optional<input::NavigationScheme> scheme = input::parseNavigationScheme(
-            std::string_view(text.constData(), static_cast<std::size_t>(text.size())), error);
+        std::optional<input::NavigationScheme> scheme;
+        if (json::readSettingsFile(toPath(directory.filePath(name)), text, error)) {
+            scheme = input::parseNavigationScheme(text, error);
+        }
         QString problem;
         if (!scheme) {
             problem = QString::fromStdString(error);

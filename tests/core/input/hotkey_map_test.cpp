@@ -134,3 +134,65 @@ TEST_CASE("Hotkeys persist to a file and load back", "[hotkeys]") {
     CHECK_FALSE(missing.load(file.path().string() + ".absent", error));
     CHECK(error.find("could not open") != std::string::npos);
 }
+
+TEST_CASE("The comma key is bindable, alone and in sequences", "[hotkeys]") {
+    CHECK(normalizeShortcut(",") == ",");
+    CHECK(normalizeShortcut(" , ") == ",");
+    CHECK(normalizeShortcut("Ctrl+K, ,") == "Ctrl+K, ,");
+    CHECK(normalizeShortcut(",, A") == ",, A");
+    CHECK(normalizeShortcut("ctrl+,, ctrl+k") == "Ctrl+,, Ctrl+K");
+
+    HotkeyMap map = sampleMap();
+    REQUIRE(map.setShortcut("file.import", ","));
+    CHECK(map.shortcut("file.import") == ",");
+    CHECK(map.actionsUsing(",") == std::vector<std::string>{"file.import"});
+}
+
+TEST_CASE("Equivalent spellings of a key are the same shortcut", "[hotkeys]") {
+    CHECK(normalizeShortcut("Ctrl+pgup") == "Ctrl+PgUp");
+    CHECK(normalizeShortcut("ctrl+PAGEUP") == "Ctrl+PgUp");
+    CHECK(normalizeShortcut("escape") == "Esc");
+    CHECK(normalizeShortcut("Shift+delete") == "Shift+Del");
+    CHECK(normalizeShortcut("f5") == "F5");
+    CHECK(normalizeShortcut("SPACE") == "Space");
+
+    HotkeyMap map = sampleMap();
+    map.setShortcut("view.frameAll", "Ctrl+PgUp");
+    map.setShortcut("view.wireframe", "Ctrl+pgup");
+    CHECK(map.actionsUsing("CTRL+PGUP", "view.frameAll") == std::vector<std::string>{"view.wireframe"});
+    const auto conflicts = map.conflicts();
+    REQUIRE(conflicts.size() == 1);
+    CHECK(conflicts[0].actionIds == std::vector<std::string>{"view.frameAll", "view.wireframe"});
+}
+
+TEST_CASE("Clearing conflicts keeps the first binding and clears the later ones", "[hotkeys]") {
+    HotkeyMap map = sampleMap();
+    std::string error;
+    REQUIRE(map.applyJson(R"({"format": "cre-hotkeys", "version": 1,
+        "hotkeys": {"view.wireframe": "F", "file.import": "f", "camera.store1": "Ctrl+1"}})",
+                          error));
+    const auto cleared = map.clearConflicts();
+    REQUIRE(cleared.size() == 1);
+    CHECK(cleared[0].shortcut == "F");
+    CHECK(cleared[0].actionIds ==
+          std::vector<std::string>{"view.frameSelected", "view.wireframe", "file.import"});
+    CHECK(map.shortcut("view.frameSelected") == "F");
+    CHECK(map.shortcut("view.wireframe").empty());
+    CHECK(map.shortcut("file.import").empty());
+    CHECK(map.shortcut("camera.store1") == "Ctrl+1");
+    CHECK(map.conflicts().empty());
+    CHECK(map.clearConflicts().empty());
+}
+
+TEST_CASE("Hotkey files over 1 MiB are refused", "[hotkeys]") {
+    cre::test::TempFile file("cre_hotkeys_large", ".json");
+    // A valid hotkey file, padded with whitespace past the limit.
+    const std::string text = R"({"format": "cre-hotkeys", "version": 1, "hotkeys": {"view.frameAll": "B"}})" +
+                             std::string(1024 * 1024, ' ');
+    REQUIRE(cre::test::writeFile(file.path(), text));
+    HotkeyMap map = sampleMap();
+    std::string error;
+    CHECK_FALSE(map.load(file.path(), error));
+    CHECK(error.find("too large") != std::string::npos);
+    CHECK(map.shortcut("view.frameAll") == "A");
+}

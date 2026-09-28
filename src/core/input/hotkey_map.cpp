@@ -5,7 +5,6 @@
 #include <array>
 #include <cctype>
 #include <fstream>
-#include <iterator>
 #include <utility>
 
 namespace cre::input {
@@ -40,33 +39,91 @@ std::string_view trim(std::string_view text) {
     return text;
 }
 
-// One chord, e.g. "shift+ctrl+a" -> "Ctrl+Shift+A". The key is whatever follows the
-// last recognised modifier, so "Ctrl++" (Ctrl and the plus key) survives.
-std::string normalizeChord(std::string_view chord) {
-    chord = trim(chord);
+// Qt's portable key names (QKeySequence::toString(PortableText)) and common
+// alternative spellings, lower case, mapped to the portable name. Qt reads key names
+// case-insensitively, so "pgup" and "PgUp" are the same key: normalising them to one
+// spelling makes equal shortcuts compare equal (conflict detection).
+struct KeyName {
+    std::string_view spelling;
+    std::string_view portable;
+};
+constexpr KeyName kKeyNames[] = {
+    {"space", "Space"},     {"esc", "Esc"},
+    {"escape", "Esc"},      {"tab", "Tab"},
+    {"backtab", "Backtab"}, {"backspace", "Backspace"},
+    {"return", "Return"},   {"enter", "Enter"},
+    {"ins", "Ins"},         {"insert", "Ins"},
+    {"del", "Del"},         {"delete", "Del"},
+    {"pause", "Pause"},     {"print", "Print"},
+    {"sysreq", "SysReq"},   {"home", "Home"},
+    {"end", "End"},         {"left", "Left"},
+    {"up", "Up"},           {"right", "Right"},
+    {"down", "Down"},       {"pgup", "PgUp"},
+    {"pageup", "PgUp"},     {"pgdown", "PgDown"},
+    {"pagedown", "PgDown"}, {"capslock", "CapsLock"},
+    {"numlock", "NumLock"}, {"scrolllock", "ScrollLock"},
+    {"menu", "Menu"},       {"help", "Help"},
+};
+
+// The canonical spelling of one key: its portable name if it has one, otherwise the
+// first letter upper case and the rest lower case ("a" -> "A", "f5" -> "F5").
+std::string canonicalKey(std::string_view key) {
+    std::string lower(key);
+    for (char& c : lower) {
+        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    }
+    for (const KeyName& name : kKeyNames) {
+        if (name.spelling == lower) {
+            return std::string(name.portable);
+        }
+    }
+    if (!lower.empty()) {
+        lower[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(lower[0])));
+    }
+    return lower;
+}
+
+// Removes one chord from the front of `rest`, with the ',' that separates it from the
+// next, and returns it normalised: "shift+ctrl+a" -> "Ctrl+Shift+A". Modifiers are
+// recognised only when followed by '+' and something more, so the key may itself be
+// '+' ("Ctrl++") or ',' ("Ctrl+,", or a lone ","): a ',' where a key is expected is
+// the comma key, not a separator.
+std::string takeChord(std::string_view& rest) {
+    rest = trim(rest);
     std::array<bool, kModifierOrder.size()> present{};
     bool consumed = true;
     while (consumed) {
         consumed = false;
         for (std::size_t m = 0; m < kModifierOrder.size(); ++m) {
             const std::string_view name = kModifierOrder[m];
-            if (chord.size() > name.size() + 1 && chord[name.size()] == '+' &&
-                equalsIgnoringCase(chord.substr(0, name.size()), name)) {
+            if (rest.size() > name.size() + 1 && rest[name.size()] == '+' &&
+                equalsIgnoringCase(rest.substr(0, name.size()), name)) {
                 present[m] = true;
-                chord.remove_prefix(name.size() + 1);
+                rest.remove_prefix(name.size() + 1);
                 consumed = true;
             }
         }
-        if (!consumed && chord.size() > 8 && equalsIgnoringCase(chord.substr(0, 8), "Control+")) {
+        if (!consumed && rest.size() > 8 && equalsIgnoringCase(rest.substr(0, 8), "Control+")) {
             present[0] = true; // accept the long spelling too
-            chord.remove_prefix(8);
+            rest.remove_prefix(8);
             consumed = true;
         }
     }
-    // Letters and named keys start upper case: "a" -> "A", "space" -> "Space".
-    std::string key(trim(chord));
-    if (!key.empty()) {
-        key[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(key[0])));
+    std::string_view key;
+    if (!rest.empty() && rest.front() == ',') {
+        key = rest.substr(0, 1);
+        rest.remove_prefix(1);
+    } else {
+        const std::size_t comma = rest.find(',');
+        key = trim(rest.substr(0, comma));
+        rest.remove_prefix(comma == std::string_view::npos ? rest.size() : comma);
+    }
+    rest = trim(rest);
+    if (!rest.empty() && rest.front() == ',') {
+        rest.remove_prefix(1); // the separator before the next chord
+    }
+    if (key.empty()) {
+        return {};
     }
     std::string out;
     for (std::size_t m = 0; m < kModifierOrder.size(); ++m) {
@@ -75,7 +132,7 @@ std::string normalizeChord(std::string_view chord) {
             out += '+';
         }
     }
-    return key.empty() ? std::string() : out + key;
+    return out + canonicalKey(key);
 }
 
 // A file name for messages, without the narrow code page (non-Latin names survive).
@@ -87,30 +144,18 @@ std::string fileName(const std::filesystem::path& path) {
 } // namespace
 
 std::string normalizeShortcut(std::string_view shortcut) {
-    // Multi-key sequences are chords separated by commas: "Ctrl+K, Ctrl+C". A lone ","
-    // key is the key itself.
+    // Multi-key sequences are chords separated by commas: "Ctrl+K, Ctrl+C".
     std::string out;
-    std::size_t start = 0;
-    while (start <= shortcut.size()) {
-        std::size_t comma = shortcut.find(',', start);
-        // A comma that is itself the key ("Ctrl+,") is followed by nothing or by
-        // another comma separator; treat a comma right after '+' as the key.
-        while (comma != std::string_view::npos && comma > start && shortcut[comma - 1] == '+') {
-            comma = shortcut.find(',', comma + 1);
+    std::string_view rest = shortcut;
+    while (!trim(rest).empty()) {
+        const std::string chord = takeChord(rest);
+        if (chord.empty()) {
+            continue;
         }
-        const std::string_view chord =
-            shortcut.substr(start, comma == std::string_view::npos ? std::string_view::npos : comma - start);
-        const std::string normalized = normalizeChord(chord);
-        if (!normalized.empty()) {
-            if (!out.empty()) {
-                out += ", ";
-            }
-            out += normalized;
+        if (!out.empty()) {
+            out += ", ";
         }
-        if (comma == std::string_view::npos) {
-            break;
-        }
-        start = comma + 1;
+        out += chord;
     }
     return out;
 }
@@ -190,6 +235,16 @@ std::vector<std::string> HotkeyMap::actionsUsing(std::string_view shortcut, std:
         }
     }
     return ids;
+}
+
+std::vector<HotkeyConflict> HotkeyMap::clearConflicts() {
+    std::vector<HotkeyConflict> found = conflicts();
+    for (const HotkeyConflict& conflict : found) {
+        for (std::size_t i = 1; i < conflict.actionIds.size(); ++i) {
+            setShortcut(conflict.actionIds[i], "");
+        }
+    }
+    return found;
 }
 
 std::vector<HotkeyConflict> HotkeyMap::conflicts() const {
@@ -285,12 +340,10 @@ bool HotkeyMap::save(const std::filesystem::path& path, std::string& error) cons
 
 bool HotkeyMap::load(const std::filesystem::path& path, std::string& error,
                      std::vector<std::string>* ignoredIds) {
-    std::ifstream file(path, std::ios::binary);
-    if (!file) {
-        error = "could not open " + fileName(path);
+    std::string text;
+    if (!json::readSettingsFile(path, text, error)) {
         return false;
     }
-    const std::string text((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
     return applyJson(text, error, ignoredIds);
 }
 
