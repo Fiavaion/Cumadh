@@ -6,7 +6,8 @@ Short and current. Updated 2026-09-28.
 
 **M1 (viewport, navigation, mesh display): in progress on branch `m1`.** Done: slice 1
 (render foundation: RHI, matcap renderer, camera, import by extension, `tr()` + en/ga),
-PLY/STL/FBX import, and slice 3 (navigation, hotkeys, preferences):
+PLY/STL/FBX import, slice 3 (navigation, hotkeys, preferences) and slice 4 (tablet
+input, viewport benchmark):
 
 - Qt-free navigation in `core/scene/navigation.h` (tumble/track/dolly/wheel/ortho/pick
   maths), `core/input/` (JSON navigation schemes Maya/ZBrush/Blender, gesture
@@ -15,11 +16,43 @@ PLY/STL/FBX import, and slice 3 (navigation, hotkeys, preferences):
 - App: `ViewportNavigator` (Qt events -> controller), `HotkeyManager` (every command a
   QAction, persisted to `<AppConfigLocation>/hotkeys.json`), Preferences (Interface +
   Hotkeys pages), Camera panel (FOV, clipping, bookmarks), `cre --smoke-nav`.
+- Tablet: Qt-free `core/input/pointer_sample.h` + `input_recorder.h` (ring buffer the
+  UI thread records into; M2's stroke queue reads it), `app/viewport/pointer_input.h`
+  (QTabletEvent/mouse -> samples, mouse = pressure 1.0), Tablet Diagnostics panel
+  (Ctrl+Shift+T), Preferences > Tablet (Windows Ink / Wintab, `platform/tablet_api.h`),
+  `cre --smoke-tablet`.
+- Benchmark: `cre --bench-render [--bench-generate N] [--bench-frames N] [mesh]`, JSON
+  on stdout; ctest `cre_bench_render_small` (label `bench`, not run in CI).
 
-Next slices: tablet input, 20 M-poly benchmark.
+All M1 code is in. What remains is the user's hands-on checks (below): tablet hardware,
+the §2 feel check, and a Mac.
 
 **M1 started before M0 closed (user exception, 2026-09-27):** M0 criterion 3 still needs
 one manual `cre --smoke` on a real Mac. Everything else in M0 passes (below).
+
+## M1 slice 4 evidence (Windows, RTX 3080 Laptop, local, 2026-09-28)
+
+- Debug and release, `/W4 /WX`: 119/119 ctest each, including `cre_smoke_tablet` and
+  `cre_bench_render_small`.
+- `cre --smoke-tablet`: 69 synthetic pen/eraser/mouse events through
+  `QWindowSystemInterface` recorded exactly as sent (pressure 1.7 and -0.2 clamped to
+  1 and 0; no duplicate mouse samples from Qt's pen-to-mouse synthesis), 200 events/s,
+  panel opened by its hotkey and showing the latest pressure; Wintab switch tried and
+  refused here (no `wintab32.dll`), Windows Ink kept. A mutation (recording synthesized
+  mouse events) makes it fail.
+- Real Windows input: Ctrl+Shift+T opens the panel; a left drag shows Mouse, pressure
+  1.000, ~60 events/s and the graph; Tab reaches every value (highlight frame) and
+  Clear; Preferences > Hotkeys lists "Tablet Diagnostics  Ctrl+Shift+T" (remappable).
+- Benchmark, release, 1503x1119, 4x MSAA, matcap + grid, 300 frames orbiting:
+
+  | Mesh | Load | Upload | GPU memory | GPU ms/frame | Uncapped fps | Vsync fps |
+  |---|---|---|---|---|---|---|
+  | 20.0 M-triangle torus (generated) | 0.33 s | 1.11 s | 610 MiB | 3.3 (p95 4.1) | 274 | 162 (165 Hz panel) |
+  | 20.0 M-triangle OBJ (637 MB, `tools/gen_test_meshes.py torus 3163`) | 3.6 s | 1.16 s | 611 MiB | 3.3 | 286 | 162 |
+  | 40.0 M-triangle torus (20 M quads) | 0.54 s | 2.03 s | 1221 MiB | 6.8 | 143 | 127 |
+
+  M1 criterion 1 passes on the stand-in GPU with ~9x headroom. Uncapped = frames into an
+  unpresented image, one at a time (QVulkanWindow presents FIFO only).
 
 ## M1 slice 3 evidence (Windows, RTX 3080 Laptop, local, 2026-09-28)
 
@@ -55,10 +88,31 @@ one manual `cre --smoke` on a real Mac. Everything else in M0 passes (below).
 
 | # | Criterion | Status |
 |---|---|---|
-| 1 | 20 M-poly OBJ ≥ 30 fps on RTX 4060 / M2, matcap | not yet measured (benchmark slice); 5 M at vsync 60 fps on RTX 3080 |
+| 1 | 20 M-poly OBJ ≥ 30 fps on RTX 4060 / M2, matcap | **pass on RTX 3080 Laptop** (stand-in for the 4060, user decision): 20 M-triangle OBJ 286 fps uncapped, 162 vsync. **User**: run on an M2 (below) |
 | 2 | Navigation checklist (MUDBOX_PARITY §2) | automated items pass (table above); needs the user's side-by-side feel check |
-| 3 | Tablet pressure 0–1 (Wacom, Apple Pencil-class) | not started |
+| 3 | Tablet pressure 0–1 (Wacom, Apple Pencil-class) | recording, clamping and panel **auto** (synthetic events); **user**: real pens, steps below |
 | 4 | Hotkeys remappable and persisted | **pass**: remap, conflicts, import/export, persisted and reloaded (unit + real input) |
+
+## Hands-on checks for the user (M1 criteria 1 and 3)
+
+Tablet, Windows (a Wacom, or any Windows Ink pen), release build:
+1. `build\windows-msvc-release\src\app\Release\cre.exe tests\data\quad_sphere.obj`,
+   then Ctrl+Shift+T (View > Tablet Diagnostics).
+2. Hover the pen over the viewport: Device "Stylus", Pointer "Pen tip, hovering",
+   tilt changes as you lean the pen. Press lightly, then hard: Pressure runs from about
+   0.0 to 1.000 and the graph follows; lifting shows "released" and 0.000.
+3. Flip to the eraser end: Pointer "Eraser". Event rate: 100-250 per second is typical.
+4. Edit > Preferences > Tablet: choose Wintab, OK. With the Wacom driver installed the
+   panel's Tablet API line reads "Wintab" (no restart); repeat step 2. Without it Cré
+   warns and stays on Windows Ink. Set it back to Windows Ink afterwards.
+5. Alt+pen drags must still tumble/track/dolly (pen input also reaches navigation).
+
+Apple Pencil-class device on a Mac (Sidecar iPad, or a Wacom): build `macos-clang-release`,
+run as in step 1, repeat steps 2-3 (Preferences > Tablet says there is nothing to choose).
+
+Benchmark on an M2 (and an RTX 4060 if one is available): `cre --bench-render
+--bench-generate 20000000` in a release build; `offScreen.fps` and `onScreen.fps` must be
+at least 30.
 
 ## M0 acceptance checklist (PRD §6)
 
@@ -95,8 +149,10 @@ one manual `cre --smoke` on a real Mac. Everything else in M0 passes (below).
 
 - §2 feel check with Mudbox side by side: tumble 0.5°/px, dolly direction and rate,
   wheel 0.9x/notch, pivot click recentring (all in `NavigationSettings` / `focusOnPoint`).
-- Irish (`cre_ga.ts`): the new navigation, hotkey and preferences strings are
-  untranslated (lupdate marks them unfinished).
+- Irish (`cre_ga.ts`): the navigation, hotkey, preferences, tablet and benchmark
+  strings are untranslated (lupdate marks them unfinished).
+- Tablet API switch and tablet-event injection use Qt private API (`Qt6::GuiPrivate`);
+  recheck both when moving to a new Qt minor version.
 - Hotkey table selection colour in the Windows 11 style is faint; contrast not measured.
 
 - macOS manual `cre --smoke` / `--smoke-render` on a real Mac (M0 #3).

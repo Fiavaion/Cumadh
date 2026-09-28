@@ -55,3 +55,31 @@ retrospectively.
   -isystem vcpkg_installed/x64-windows/include <file>` with the local Strawberry gcc; for
   `src/app` add `-isystem .../include/Qt6{,/QtCore,/QtGui,/QtWidgets}`. gcc 13 also
   flags `const T& r = f(x, makeTemporary())` (`-Wdangling-reference`): name the argument.
+- **LESSON-API-001:** Qt 6.11's windows platform plugin rejects the Qt 5 option
+  `-platform windows:nowmpointer` ("Unknown option", visible only with
+  `QT_FORCE_STDERR_LOGGING=1` because it is printed before any message handler exists).
+  Switch pens to Wintab at run time with the private native interface
+  `QNativeInterface::Private::QWindowsApplication::setWinTabEnabled(true)`; it returns
+  false and keeps Windows Ink when `wintab32.dll` is missing (`platform/tablet_api_windows.cpp`).
+- **LESSON-TEST-004:** there is no exported `qt_handleTabletEvent`; inject pens with
+  `QWindowSystemInterface::handleTabletEvent` (Qt6::GuiPrivate) and then
+  `flushWindowSystemEvents()`. Unlike `qt_handleMouseEvent` it takes *native* pixels:
+  convert with `QHighDpi::toNativeLocalPosition` / `toNativeGlobalPosition`, or at 150 %
+  scaling every position arrives divided by 1.5.
+- **LESSON-BUILD-005:** `slots` is a Qt macro (empty), so a member or parameter named
+  `slots` in a Qt-free header breaks, or silently loses its name, once a Qt header is
+  included first; mingw's `near` macro does the same to a lambda called `near`.
+- **LESSON-BUILD-006:** in the agents' Bash tool, heredoc text (even `<<'EOF'`) loses
+  one level of backslashes: a doubled backslash arrives single, and a Python string
+  then turns `\a` into BEL and `\n` into a newline. Write files containing backslashes
+  with the Write or Edit tool, not through a heredoc.
+- **LESSON-PERF-001:** 20 M triangles in one indexed draw (32-bit indices, separate
+  position/normal streams, nothing uploaded per frame) take about 3 ms of GPU time on an
+  RTX 3080 Laptop at 1503x1119 with 4x MSAA. QVulkanWindow always presents FIFO, so
+  uncapped numbers need frames rendered into an unpresented image, and GPU timestamps
+  per frame slot; CPU intervals between `startNextFrame` calls average to the display
+  rate but their p50/p95 jitter with Qt's frame queueing.
+- **LESSON-UI-004:** a keyboard-focusable read-only `QLabel`
+  (`Qt::TextSelectableByKeyboard`) shows only a text caret when focused; give it a
+  `QLabel:focus { border-color: palette(highlight); }` frame (with a transparent border
+  otherwise) so focus is visible.

@@ -108,8 +108,14 @@ menus). Qt LGPL dynamic linking is compatible with Apache-2 Cré.
 
 ### 3.8 Tablet input
 - Windows: Qt handles Wintab and Windows Ink; expose a preference to choose.
-- macOS: `NSEvent` pressure/tilt via Qt.
-- Linux: XInput2 / Wayland via Qt.
+  Implemented in M1 (`platform/tablet_api.h`, Preferences > Tablet): Qt 6 uses Windows
+  Ink (WM_POINTER) by default and switches a running app to Wintab through its Windows
+  native interface (`QWindowsApplication::setWinTabEnabled`, private API), which fails
+  without the vendor's `wintab32.dll`. Qt 6.11's windows platform plugin rejects the
+  Qt 5 option `-platform windows:nowmpointer` ("Unknown option"); only
+  `tabletabsoluterange=` remains.
+- macOS: `NSEvent` pressure/tilt via Qt. No choice to offer.
+- Linux: XInput2 / Wayland via Qt. No choice to offer.
 Pressure → size/strength mapping is per-brush with editable curves, as in Mudbox.
 
 ### 3.9 File formats
