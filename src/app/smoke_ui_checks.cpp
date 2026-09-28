@@ -1,5 +1,6 @@
 #include "app/smoke_ui_checks.h"
 
+#include "app/colour_contrast.h"
 #include "app/hotkeys.h"
 #include "app/main_window.h"
 #include "app/preferences/preferences_dialog.h"
@@ -10,9 +11,12 @@
 #include <QAction>
 #include <QApplication>
 #include <QColor>
+#include <QCursor>
 #include <QDir>
 #include <QFile>
+#include <QFontMetrics>
 #include <QGroupBox>
+#include <QGuiApplication>
 #include <QImage>
 #include <QKeyEvent>
 #include <QLabel>
@@ -21,12 +25,12 @@
 #include <QPixmap>
 #include <QStackedWidget>
 #include <QStyle>
+#include <QStyleHints>
 #include <QTabBar>
 #include <QTabWidget>
 #include <QTableWidget>
 
 #include <algorithm>
-#include <cmath>
 #include <utility>
 #include <vector>
 
@@ -79,22 +83,6 @@ QString withoutAmpersands(QString text) {
     text.remove(QLatin1Char('&'));
     text.replace(QStringLiteral("\x01"), QStringLiteral("&"));
     return text;
-}
-
-// WCAG 2.2 relative luminance and contrast ratio.
-double luminance(QRgb colour) {
-    const auto channel = [](int value) {
-        const double c = value / 255.0;
-        return c <= 0.04045 ? c / 12.92 : std::pow((c + 0.055) / 1.055, 2.4);
-    };
-    return 0.2126 * channel(qRed(colour)) + 0.7152 * channel(qGreen(colour)) +
-           0.0722 * channel(qBlue(colour));
-}
-
-double contrast(QRgb a, QRgb b) {
-    const double la = luminance(a);
-    const double lb = luminance(b);
-    return (std::max(la, lb) + 0.05) / (std::min(la, lb) + 0.05);
 }
 
 void sendKey(QWidget* target, int key, Qt::KeyboardModifiers modifiers) {
@@ -170,15 +158,19 @@ void checkHotkeyLoadConflicts(MainWindow* window, QStringList& failures) {
     hotkeys->setMap(before);
 }
 
-// What marks the selected row, measured against an unselected row: the row's fill, and
-// the strongest pixel in the first few pixels of its (empty) Status cell, where the
-// Windows 11 style draws an accent bar on the current row.
+// What marks the selected row, measured against an unselected row: the row's fill
+// (WCAG 3:1 for a UI indicator; the hover fill is too faint to be mistaken for it) and
+// the command's text on that fill (4.5:1).
 struct SelectionContrast {
     QRgb fill = 0;
     QRgb plain = 0;
+    QRgb text = 0;
     double fillRatio = 1.0;
-    double barRatio = 1.0;
+    double textRatio = 1.0;
 };
+
+constexpr double kIndicatorRatio = 3.0;
+constexpr double kTextRatio = 4.5;
 
 SelectionContrast sampleSelection(QTableWidget* table, int selectedRow, int plainRow,
                                   const QString& savePath) {
@@ -192,39 +184,51 @@ SelectionContrast sampleSelection(QTableWidget* table, int selectedRow, int plai
     }
     const double scale = pixmap.devicePixelRatio();
     const auto scaled = [scale](int value) { return static_cast<int>(value * scale); };
-    const auto pixelAt = [&](int row, int xFromRight) {
-        const QRect cell = table->visualRect(table->model()->index(row, 0));
-        return image.pixel(scaled(cell.right() - xFromRight), scaled(cell.center().y()));
+    const QRect selectedCell = table->visualRect(table->model()->index(selectedRow, 0));
+    const QRect plainCell = table->visualRect(table->model()->index(plainRow, 0));
+    // Past the end of the command's text, so the fill, not the letters, is sampled.
+    const auto fillOf = [&](const QRect& cell) {
+        return image.pixel(scaled(cell.right() - 8), scaled(cell.center().y()));
     };
     SelectionContrast result;
-    // Past the end of the command's text, so the fill, not the letters, is sampled.
-    result.fill = pixelAt(selectedRow, 8);
-    result.plain = pixelAt(plainRow, 8);
-    result.fillRatio = contrast(result.fill, result.plain);
-    const QRect status = table->visualRect(table->model()->index(selectedRow, 2));
-    for (int y = scaled(status.top()); y < scaled(status.bottom()); ++y) {
-        for (int x = scaled(status.left()); x < scaled(status.left() + 8); ++x) {
-            result.barRatio = std::max(result.barRatio, contrast(image.pixel(x, y), result.plain));
+    result.fill = fillOf(selectedCell);
+    result.plain = fillOf(plainCell);
+    result.fillRatio = contrastRatio(QColor(result.fill), QColor(result.plain));
+    // The text colour is the pixel inside the letters that differs most from the fill
+    // (antialiased edges are in between). The band is inset from the cell's edges so a
+    // focus frame is not taken for text.
+    const QString text = table->item(selectedRow, 0)->text();
+    const QFontMetrics metrics = table->fontMetrics();
+    const int textRight =
+        std::min(selectedCell.right() - 4, selectedCell.left() + 4 + metrics.horizontalAdvance(text));
+    const int halfBand = std::max(1, metrics.ascent() / 3);
+    for (int y = scaled(selectedCell.center().y() - halfBand);
+         y <= scaled(selectedCell.center().y() + halfBand); ++y) {
+        for (int x = scaled(selectedCell.left() + 4); x < scaled(textRight); ++x) {
+            const QRgb pixel = image.pixel(x, y);
+            const double ratio = contrastRatio(QColor(pixel), QColor(result.fill));
+            if (ratio > result.textRatio) {
+                result.textRatio = ratio;
+                result.text = pixel;
+            }
         }
     }
     return result;
 }
 
 QString describe(const SelectionContrast& c) {
-    return QStringLiteral("fill %1 on %2 = %3:1, accent bar %4:1")
+    return QStringLiteral("fill %1 on %2 = %3:1, text %4 on the fill = %5:1")
         .arg(QColor(c.fill).name(), QColor(c.plain).name())
         .arg(c.fillRatio, 0, 'f', 2)
-        .arg(c.barRatio, 0, 'f', 2);
+        .arg(QColor(c.text).name())
+        .arg(c.textRatio, 0, 'f', 2);
 }
 
-// The hotkey table's selection in the Windows 11 style (the only style where it was in
-// doubt), with the table focused and after Tab has moved focus on (to the buttons the
-// selection applies to). Returns a note; adds a failure below 3:1.
-QString measureSelection(PreferencesDialog& dialog, const QString& outputDirectory, QStringList& failures) {
-    const QString style = QApplication::style()->name();
-    if (style.compare(QStringLiteral("windows11"), Qt::CaseInsensitive) != 0) {
-        return QStringLiteral("hotkey selection contrast not measured (style %1)").arg(style);
-    }
+// The hotkey table's selection in the current style and colour scheme, with the table
+// focused and after Tab has moved focus on (to the buttons the selection applies to).
+// Returns a note; adds a failure when the fill is below 3:1 or the text below 4.5:1.
+QString measureSelection(PreferencesDialog& dialog, const QString& outputDirectory, const QString& scheme,
+                         QStringList& failures) {
     auto* tabs = dialog.findChild<QTabWidget*>();
     auto* table = dialog.findChild<QTableWidget*>();
     if (tabs == nullptr || table == nullptr || table->rowCount() < 5) {
@@ -235,27 +239,56 @@ QString measureSelection(PreferencesDialog& dialog, const QString& outputDirecto
     dialog.show();
     dialog.activateWindow();
     table->setFocus();
-    // Row 1 has no status text, so its Status cell shows only the selection.
     table->setCurrentCell(1, 0);
     const QDir output(outputDirectory);
-    const SelectionContrast focused = sampleSelection(
-        table, 1, 3,
-        outputDirectory.isEmpty() ? QString() : output.filePath(QStringLiteral("hotkey_selection.png")));
+    const auto savePath = [&](const QString& state) {
+        return outputDirectory.isEmpty()
+                   ? QString()
+                   : output.filePath(QStringLiteral("hotkey_selection_%1_%2.png").arg(scheme, state));
+    };
+    // The unselected row to compare with must not be under the real mouse pointer,
+    // which would give it the hover fill.
+    const int pointerRow = table->rowAt(table->viewport()->mapFromGlobal(QCursor::pos()).y());
+    const int plainRow = pointerRow == 3 ? 4 : 3;
+    const SelectionContrast focused =
+        sampleSelection(table, 1, plainRow, savePath(QStringLiteral("focused")));
     table->nextInFocusChain()->setFocus(Qt::TabFocusReason);
-    const SelectionContrast unfocused = sampleSelection(
-        table, 1, 3,
-        outputDirectory.isEmpty() ? QString()
-                                  : output.filePath(QStringLiteral("hotkey_selection_unfocused.png")));
+    const SelectionContrast unfocused =
+        sampleSelection(table, 1, plainRow, savePath(QStringLiteral("unfocused")));
     dialog.hide();
-    const QString note = QStringLiteral("hotkey selection (%1): focused %2; unfocused %3")
-                             .arg(style, describe(focused), describe(unfocused));
+    const QString note =
+        QStringLiteral("hotkey selection (%1, %2): focused %3; unfocused %4")
+            .arg(QApplication::style()->name(), scheme, describe(focused), describe(unfocused));
     for (const SelectionContrast* state : {&focused, &unfocused}) {
-        if (std::max(state->fillRatio, state->barRatio) < 3.0) {
-            failures << QStringLiteral("%1: below 3:1").arg(note);
+        if (state->fillRatio < kIndicatorRatio || state->textRatio < kTextRatio) {
+            failures << QStringLiteral("%1: the selection needs a 3:1 fill and 4.5:1 text").arg(note);
             break;
         }
     }
     return note;
+}
+
+// Measures in the light and the dark colour scheme, then gives the choice back to the
+// system. Where the platform cannot switch (the scheme stays as it was), the second
+// measurement repeats the first and the note says which scheme was in effect.
+QStringList measureSelectionInBothSchemes(PreferencesDialog& dialog, const QString& outputDirectory,
+                                          QStringList& failures) {
+    QStyleHints* hints = QGuiApplication::styleHints();
+    QStringList notes;
+    const std::pair<Qt::ColorScheme, QString> schemes[] = {{Qt::ColorScheme::Light, QStringLiteral("light")},
+                                                           {Qt::ColorScheme::Dark, QStringLiteral("dark")}};
+    for (const auto& [requested, name] : schemes) {
+        hints->setColorScheme(requested);
+        for (int i = 0; i < 5; ++i) {
+            QCoreApplication::processEvents();
+        }
+        const QString inEffect =
+            hints->colorScheme() == requested ? name : name + QStringLiteral("-unavailable");
+        notes << measureSelection(dialog, outputDirectory, inEffect, failures);
+    }
+    hints->unsetColorScheme();
+    QCoreApplication::processEvents();
+    return notes;
 }
 
 } // namespace
@@ -314,7 +347,7 @@ QStringList runUiChecks(MainWindow* window, const QString& outputDirectory, QStr
         failures << QStringLiteral("Preferences mnemonic clash %1").arg(clash);
     }
     checkFocusFrames(&dialog, QStringLiteral("Preferences"), failures);
-    notes << measureSelection(dialog, outputDirectory, failures);
+    notes << measureSelectionInBothSchemes(dialog, outputDirectory, failures);
 
     checkShortcutPrompt(window, failures);
     checkHotkeyLoadConflicts(window, failures);

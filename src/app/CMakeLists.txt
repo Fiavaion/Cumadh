@@ -10,6 +10,8 @@ add_executable(cre
   main_window.cpp
   camera_dock.h
   camera_dock.cpp
+  colour_contrast.h
+  colour_contrast.cpp
   hotkeys.h
   hotkeys.cpp
   preferences/app_preferences.h
@@ -20,6 +22,8 @@ add_executable(cre
   preferences/navigation_text.cpp
   preferences/preferences_dialog.h
   preferences/preferences_dialog.cpp
+  preferences/selection_delegate.h
+  preferences/selection_delegate.cpp
   preferences/shortcut_capture_dialog.h
   preferences/shortcut_capture_dialog.cpp
   pressure_graph.h
