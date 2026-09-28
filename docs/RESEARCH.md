@@ -140,7 +140,7 @@ the first commit. Rationale in PRD §Decisions D1–D3.
 | Ptex | BSD-3 | UV-less paint |
 | OpenImageIO | Apache-2 | Images |
 | MikkTSpace | zlib | Tangents |
-| ufbx | MIT | FBX read |
+| ufbx | MIT (or public domain, Unlicense) | FBX read (M1). Vendored in `third_party/ufbx` at release v0.23.1 (`ufbx.c`, `ufbx.h`, `LICENSE`): vcpkg has no `ufbx` port at our baseline |
 | Assimp | BSD-3 | Misc import/export |
 | GLM | MIT | Maths |
 | Eigen | MPL-2 | Solvers |

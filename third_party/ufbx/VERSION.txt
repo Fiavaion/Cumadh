@@ -1,0 +1,10 @@
+ufbx v0.23.1, unmodified, from https://github.com/ufbx/ufbx (tag v0.23.1).
+Licence: MIT or public domain (see LICENSE). Built by src/io/CMakeLists.txt as cre_ufbx.
+
+SHA-256
+4a956c26a708e40d82ecb0aeaee54da709d5ba7c144c9642174970059bda7e1d  ufbx.c
+f787be529af577efc04f3e3e735844a08556718dbb613d1211c2b313d72895dc  ufbx.h
+0dd48ebadf52273c736256325c8f078c03c8bb4facee22a4122de0ad3f615391  LICENSE
+
+To update: replace the three files with those from a newer release tag, update this
+file, and run the io tests.

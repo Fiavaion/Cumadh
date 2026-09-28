@@ -15,6 +15,7 @@
 // the bits exactly. Infinities round-trip as values; NaN payload bits do not.
 
 #include "core/mesh/mesh.h"
+#include "io/mesh_read_result.h"
 
 #include <filesystem>
 #include <string>
@@ -22,12 +23,8 @@
 
 namespace cre::io {
 
-struct ObjReadResult {
-    Mesh mesh;
-    std::string error; // empty on success; otherwise "line N: what went wrong"
-
-    bool ok() const { return error.empty(); }
-};
+// On a parse error, `error` reads "line N: what went wrong".
+using ObjReadResult = MeshReadResult;
 
 // Parses OBJ text. The returned mesh has no adjacency; call rebuildAdjacency() if needed.
 ObjReadResult readObj(std::string_view text);

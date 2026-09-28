@@ -123,7 +123,7 @@ bool MainWindow::importMeshFile(const QString& path, QString* error) {
     QElapsedTimer timer;
     timer.start();
 
-    io::ImportResult result = io::importMesh(toPath(path));
+    io::MeshReadResult result = io::importMesh(toPath(path));
     const double readSeconds = static_cast<double>(timer.elapsed()) / 1000.0;
     bool ok = result.ok();
     QString message;

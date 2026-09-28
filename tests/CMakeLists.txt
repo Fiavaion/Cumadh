@@ -6,8 +6,12 @@ add_executable(cre_headless
   core/mesh/adjacency_test.cpp
   core/mesh/display_topology_test.cpp
   core/scene/camera_test.cpp
+  io/fbx_test.cpp
   io/import_test.cpp
-  io/obj_test.cpp)
+  io/obj_test.cpp
+  io/ply_test.cpp
+  io/stl_test.cpp
+  io/temp_file.h)
 
 target_include_directories(cre_headless PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}") # test_printers.h
 target_link_libraries(cre_headless PRIVATE cre_core cre_io Catch2::Catch2WithMain)

@@ -1,27 +1,33 @@
 #include "io/import.h"
 
+#include "io/fbx.h"
+#include "io/file_util.h"
 #include "io/obj.h"
+#include "io/ply.h"
+#include "io/stl.h"
 
-#include <algorithm>
 #include <array>
-#include <cctype>
+#include <string>
 
 namespace cre::io {
 namespace {
 
-ImportResult readObjFile(const std::filesystem::path& path) {
-    ObjReadResult obj = loadObjFile(path);
-    return ImportResult{std::move(obj.mesh), std::move(obj.error)};
-}
-
 constexpr std::array kFormats = {
-    ImportFormat{".obj", "Wavefront OBJ", &readObjFile},
+    ImportFormat{".obj", "Wavefront OBJ", &loadObjFile},
+    ImportFormat{".fbx", "Autodesk FBX", &loadFbxFile},
+    ImportFormat{".ply", "Stanford PLY", &loadPlyFile},
+    ImportFormat{".stl", "STL", &loadStlFile},
 };
 
-std::string lowerCase(std::string text) {
-    std::transform(text.begin(), text.end(), text.begin(),
-                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-    return text;
+// ASCII-only lower-casing: every extension we recognise is ASCII, and anything else
+// must stay byte-for-byte so it cannot accidentally match.
+std::string lowerAscii(std::u8string_view text) {
+    std::string out;
+    out.reserve(text.size());
+    for (const char8_t c : text) {
+        out += (c >= u8'A' && c <= u8'Z') ? static_cast<char>(c - u8'A' + u8'a') : static_cast<char>(c);
+    }
+    return out;
 }
 
 } // namespace
@@ -29,9 +35,7 @@ std::string lowerCase(std::string text) {
 std::span<const ImportFormat> importFormats() { return kFormats; }
 
 const ImportFormat* findImportFormat(const std::filesystem::path& path) {
-    // Extensions are ASCII, so a UTF-8 byte-wise lower-casing is enough.
-    const std::u8string ext8 = path.extension().u8string();
-    const std::string extension = lowerCase(std::string(ext8.begin(), ext8.end()));
+    const std::string extension = lowerAscii(path.extension().u8string());
     for (const ImportFormat& format : kFormats) {
         if (format.extension == extension) {
             return &format;
@@ -40,13 +44,11 @@ const ImportFormat* findImportFormat(const std::filesystem::path& path) {
     return nullptr;
 }
 
-ImportResult importMesh(const std::filesystem::path& path) {
+MeshReadResult importMesh(const std::filesystem::path& path) {
     const ImportFormat* format = findImportFormat(path);
     if (format == nullptr) {
-        const std::u8string ext8 = path.extension().u8string();
-        ImportResult result;
-        result.error = "unsupported file type '" + std::string(ext8.begin(), ext8.end()) + "'";
-        return result;
+        return MeshReadResult{Mesh{}, "unsupported mesh file type '" + lowerAscii(path.extension().u8string()) +
+                                          "' (expected .obj, .fbx, .ply or .stl): " + detail::displayPath(path)};
     }
     return format->read(path);
 }

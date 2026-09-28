@@ -6,23 +6,15 @@
 // name and a reader function. Adding a format means writing its reader and adding a
 // row; the UI builds its file-dialog filter from importFormats().
 
-#include "core/mesh/mesh.h"
+#include "io/mesh_read_result.h"
 
 #include <filesystem>
 #include <span>
-#include <string>
 #include <string_view>
 
 namespace cre::io {
 
-struct ImportResult {
-    Mesh mesh;
-    std::string error; // empty on success
-
-    bool ok() const { return error.empty(); }
-};
-
-using MeshReader = ImportResult (*)(const std::filesystem::path& path);
+using MeshReader = MeshReadResult (*)(const std::filesystem::path& path);
 
 struct ImportFormat {
     std::string_view extension; // lower case, with the dot: ".obj"
@@ -37,6 +29,7 @@ std::span<const ImportFormat> importFormats();
 const ImportFormat* findImportFormat(const std::filesystem::path& path);
 
 // Reads a mesh with the reader for its extension. An unknown extension is an error.
-ImportResult importMesh(const std::filesystem::path& path);
+// The mesh comes back without adjacency; call rebuildAdjacency() if it is needed.
+MeshReadResult importMesh(const std::filesystem::path& path);
 
 } // namespace cre::io
