@@ -350,7 +350,14 @@ RenderThread::FrameResult RenderThread::drawFrame(const FrameState& state, bool 
     case gpu::SwapchainStatus::Ok:
     case gpu::SwapchainStatus::Timeout: break;
     case gpu::SwapchainStatus::OutOfDate:
-    case gpu::SwapchainStatus::ZeroSize: m_swapchainDirty = true; break;
+    case gpu::SwapchainStatus::ZeroSize: {
+        // The window changed under this frame: rebuild and draw again, even if the
+        // UI thread has no event to report (e.g. a DPI or monitor change).
+        m_swapchainDirty = true;
+        const std::lock_guard lock(m_mutex);
+        m_frameRequested = true;
+        break;
+    }
     case gpu::SwapchainStatus::SurfaceLost: return lost("the window surface was lost");
     case gpu::SwapchainStatus::Failed: return lost("a frame could not be presented");
     }
@@ -366,7 +373,8 @@ RenderThread::FrameResult RenderThread::drawFrame(const FrameState& state, bool 
 bool RenderThread::ensureSwapchain(const FrameState& state, bool& zeroSize) {
     const bool sizeChanged =
         state.pixelSize.width != m_requestedSize.width || state.pixelSize.height != m_requestedSize.height;
-    if (!m_swapchainDirty && !sizeChanged && m_swapchain->valid()) {
+    if (!m_swapchainDirty && !sizeChanged && m_swapchain->valid() &&
+        m_swapchain->matchesSurface(state.pixelSize)) {
         return true;
     }
     m_requestedSize = state.pixelSize;

@@ -78,6 +78,25 @@ SwapchainStatus Swapchain::statusOf(VkResult result) {
     }
 }
 
+VkExtent2D Swapchain::extentFor(const VkSurfaceCapabilitiesKHR& caps, VkExtent2D fallback) {
+    VkExtent2D extent = caps.currentExtent;
+    if (extent.width == UINT32_MAX) { // the surface takes its size from the swapchain
+        extent.width = std::clamp(fallback.width, caps.minImageExtent.width, caps.maxImageExtent.width);
+        extent.height = std::clamp(fallback.height, caps.minImageExtent.height, caps.maxImageExtent.height);
+    }
+    return extent;
+}
+
+bool Swapchain::matchesSurface(VkExtent2D fallback) const {
+    VkSurfaceCapabilitiesKHR caps = {};
+    if (m_device.vkInstance().vkGetPhysicalDeviceSurfaceCapabilitiesKHR(m_device.physicalDevice(), m_surface,
+                                                                        &caps) != VK_SUCCESS) {
+        return false; // let resize() find out what is wrong
+    }
+    const VkExtent2D extent = extentFor(caps, fallback);
+    return extent.width == m_extent.width && extent.height == m_extent.height;
+}
+
 SwapchainStatus Swapchain::resize(VkExtent2D fallback) {
     m_device.waitIdle(); // no frame may still use the old images or semaphores
     const InstanceFunctions& vki = m_device.vkInstance();
@@ -88,11 +107,7 @@ SwapchainStatus Swapchain::resize(VkExtent2D fallback) {
         return statusOf(capsResult) == SwapchainStatus::SurfaceLost ? SwapchainStatus::SurfaceLost
                                                                     : SwapchainStatus::Failed;
     }
-    VkExtent2D extent = caps.currentExtent;
-    if (extent.width == UINT32_MAX) { // the surface takes its size from the swapchain
-        extent.width = std::clamp(fallback.width, caps.minImageExtent.width, caps.maxImageExtent.width);
-        extent.height = std::clamp(fallback.height, caps.minImageExtent.height, caps.maxImageExtent.height);
-    }
+    const VkExtent2D extent = extentFor(caps, fallback);
     if (extent.width == 0 || extent.height == 0) {
         destroyImages();
         if (m_swapchain != VK_NULL_HANDLE) {

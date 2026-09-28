@@ -44,6 +44,10 @@ class Swapchain {
     // where the surface leaves the size to the application. Waits for the device to be
     // idle first. ZeroSize leaves no images.
     SwapchainStatus resize(VkExtent2D fallback);
+    // True if the images still have the size resize() would give them now. The window
+    // can change size in pixels without the UI noticing (a DPI change keeps its size in
+    // points), so the render thread checks this before every frame.
+    bool matchesSurface(VkExtent2D fallback) const;
 
     // Acquires the next image, signalling `imageReady` when it may be written.
     SwapchainStatus acquire(VkSemaphore imageReady, uint64_t timeoutNs, uint32_t& imageIndex);
@@ -64,6 +68,7 @@ class Swapchain {
   private:
     Swapchain(Device& device, VkSurfaceKHR surface) : m_device(device), m_surface(surface) {}
     void destroyImages();
+    static VkExtent2D extentFor(const VkSurfaceCapabilitiesKHR& caps, VkExtent2D fallback);
     static SwapchainStatus statusOf(VkResult result);
 
     Device& m_device;
