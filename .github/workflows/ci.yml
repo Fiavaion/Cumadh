@@ -26,7 +26,9 @@ jobs:
       matrix:
         include:
           # GitHub-hosted Windows and macOS runners have no GPU and no Vulkan driver, so
-          # the `gpu`-labelled viewport smoke tests are excluded there (-LE gpu).
+          # the `gpu`-labelled viewport smoke tests are excluded there (-LE gpu). The
+          # `bench`-labelled benchmark is excluded everywhere: shared runners (and Linux's
+          # CPU Vulkan driver) measure nothing useful.
           #
           # Qt source (qt_source):
           # - prebuilt: official Qt from install-qt-action (building Qt on 2-vCPU runners
@@ -43,22 +45,23 @@ jobs:
             qt_source: prebuilt
             qt_version: "6.10.3"
             qt_arch: win64_msvc2022_64
-            ctest_args: -LE gpu
+            ctest_args: -LE "gpu|bench"
             timeout: 90
           - os: macos-15
             preset: macos-clang-debug
             qt_source: vcpkg
             vcpkg_triplet: arm64-osx-dynamic-release
-            ctest_args: -LE gpu
+            ctest_args: -LE "gpu|bench"
             timeout: 300
-          # Linux runs everything, including `cre --smoke` and `cre --smoke-render`, on
-          # Mesa lavapipe (a CPU Vulkan driver) under a virtual X server.
+          # Linux runs everything but the benchmark, including `cre --smoke` and
+          # `cre --smoke-render`, on Mesa lavapipe (a CPU Vulkan driver) under a virtual X
+          # server.
           - os: ubuntu-24.04
             preset: linux-gcc-debug
             qt_source: prebuilt
             qt_version: "6.11.2"
             qt_arch: linux_gcc_64
-            ctest_args: ""
+            ctest_args: -LE bench
             timeout: 90
 
     steps:
