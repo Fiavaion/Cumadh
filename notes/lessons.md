@@ -31,3 +31,20 @@ retrospectively.
 - **LESSON-BUILD-002:** the official prebuilt macOS Qt lacks Vulkan (`QT_FEATURE_vulkan -1`,
   no `QVulkanWindow`); build qtbase[vulkan] via vcpkg on macOS CI (release-only triplet,
   kept in the vcpkg binary cache).
+- **LESSON-UI-001:** a `QWindow` embedded with `QWidget::createWindowContainer` (the
+  Vulkan viewport) ends Qt's Tab chain: keyboard users are trapped in it. Filter Tab /
+  Shift+Tab on the window and move focus along the container's focus chain yourself.
+- **LESSON-UI-002:** single-key window shortcuts (Space, A, F, 1..9) are tried before the
+  focused widget sees the key, so a focused button in a dock can no longer be pressed
+  with Space. Accept `ShortcutOverride` for unmodified keys on panel controls
+  (`app/widget_keys.h`).
+- **LESSON-UI-003:** `QAbstractItemView` emits `activated` on Enter and then *ignores*
+  the key, so inside a `QDialog` Enter also presses the default button (OK). Consume
+  Enter on the view with an event filter.
+- **LESSON-TEST-002:** QtGui exports `qt_handleMouseEvent` / `qt_handleKeyEvent` (what
+  Qt Test uses); declaring them gives synthetic input through the real shortcut map
+  without linking Qt Test. A shortcut only fires if a window of the app is active.
+- **LESSON-TEST-003:** driving the app with `SendInput` from PowerShell: call
+  `SetProcessDPIAware()` first (else window rects and screenshots are DPI-virtualised
+  and cropped), use `SwitchToThisWindow` when `SetForegroundWindow` is refused, and
+  match dialog titles with a wildcard (Qt appends " - Cré" on Windows).

@@ -1,39 +1,63 @@
 # STATUS.md: Cré
 
-Short and current. Updated 2026-09-27.
+Short and current. Updated 2026-09-28.
 
 ## Now
 
-**M1 (viewport, navigation, mesh display): in progress on branch `m1`.** Slice 1, the
-render foundation, is in: Vulkan RHI (`src/gpu`), renderer (`src/render`: matcap,
-wireframe, grid, ground plane, 4x MSAA), camera model (`core/scene/camera.h`),
-per-vertex normals, File > Import by extension (`io/import.h`), View toggles, `tr()` +
-English/Irish `.ts` files, and `cre --smoke-render <mesh>`. Next slices: Maya
-navigation on the camera API, hotkey system + preferences, tablet input, other import
-formats (PLY/STL/FBX, in progress in parallel), 20 M-poly benchmark.
+**M1 (viewport, navigation, mesh display): in progress on branch `m1`.** Done: slice 1
+(render foundation: RHI, matcap renderer, camera, import by extension, `tr()` + en/ga),
+PLY/STL/FBX import, and slice 3 (navigation, hotkeys, preferences):
+
+- Qt-free navigation in `core/scene/navigation.h` (tumble/track/dolly/wheel/ortho/pick
+  maths), `core/input/` (JSON navigation schemes Maya/ZBrush/Blender, gesture
+  controller, hotkey map with conflicts + JSON import/export), `core/json/` (small
+  RFC 8259 reader/writer; no new dependency), CPU ray-mesh pick (`core/mesh/raycast.h`).
+- App: `ViewportNavigator` (Qt events -> controller), `HotkeyManager` (every command a
+  QAction, persisted to `<AppConfigLocation>/hotkeys.json`), Preferences (Interface +
+  Hotkeys pages), Camera panel (FOV, clipping, bookmarks), `cre --smoke-nav`.
+
+Next slices: tablet input, 20 M-poly benchmark.
 
 **M1 started before M0 closed (user exception, 2026-09-27):** M0 criterion 3 still needs
 one manual `cre --smoke` on a real Mac. Everything else in M0 passes (below).
 
-## M1 slice 1 evidence (Windows, RTX 3080 Laptop, local)
+## M1 slice 3 evidence (Windows, RTX 3080 Laptop, local, 2026-09-28)
 
-- Debug and release build with `/W4 /WX`; all ctest pass, including `cre_smoke_render`
-  (label `gpu`): matcap shading, wireframe and ground verified by frame readback.
-- 5.12 M-triangle OBJ (generated torus, 152 MB): read 2.0 s, GPU upload 0.4 s
-  (156 MiB of buffers), 60 fps with vsync (release).
-- Validation layer (SDK 1.4.357) on in debug runs: 0 errors from Cré. Qt's own
-  `QVulkanWindow` trips `VUID-vkQueueSubmit-pSignalSemaphores-00067` intermittently
-  (LESSON-BUG-002); it is logged as a warning, not counted.
-- Screenshots checked by eye: matcap, wireframe (W), grid (G) off, orthographic, Irish UI.
+- Debug and release, `/W4 /WX`: 105/105 ctest each, including `cre_smoke_nav` (gpu).
+- `cre --smoke-nav tests/data/quad_sphere.obj`: 13 steps through Qt's input pipeline
+  and shortcut map; camera checked numerically and every frame read back (tumble,
+  track, dolly, wheel, A, Alt+MMB pivot, Num+1, Space, Ctrl+1/tumble/1 restores the
+  identical picture, Blender MMB tumble, F).
+- Real Windows input (SendInput): Alt+LMB tumble, Alt+RMB dolly, `A` right after an
+  Alt release (the menu bar does not take it), Ctrl+, Preferences, Ctrl+Tab, search,
+  Enter to rebind Frame All to W, conflict question, Changed status, OK, restart:
+  `hotkeys.json` kept it. Tab walks viewport -> FOV -> clips -> bookmarks -> Store;
+  Space presses the focused button, not the ortho toggle.
+
+## MUDBOX_PARITY §2 checklist (M1 criterion 2)
+
+| §2 item | Status |
+|---|---|
+| Alt+LMB tumbles about the focus point; speed as Mudbox | **auto**: focus/distance kept, 0.5°/px, model follows cursor. **User**: feel of the rate |
+| Alt+MMB tracks in the screen plane | **auto**: point under the cursor stays under it |
+| Alt+RMB dolly, "horizontal in, vertical out" | **auto**: right/up in, left/down out, e-fold per 200 px, never crosses focus. **User**: confirm this reading of the directions and the rate |
+| Wheel dollies toward cursor (pref: centre) | **auto**: both modes, 0.9x per notch. **User**: rate |
+| `F` frames selected, `A` frames all | **auto** via hotkeys. No selection until M3, so F frames the one object (same as A) |
+| Alt+MMB click sets pivot on surface ("Tumble on object") | **auto**: pivot lands on the surface; the view pans to centre it. **User**: compare with Mudbox (it may keep the view still) |
+| Ortho presets (numpad / View menu); Space toggles | **auto**: six axes, Num+1/3/7 (Ctrl = opposite), Space |
+| Bookmarks Ctrl+1..9 store, 1..9 recall; panel lists them | **auto**: round-trip, identical picture; Camera panel lists 1..9. Not saved with the scene until `.cre` (M6) |
+| FOV and clipping editable in camera properties | Camera panel spin boxes; **user**: not covered by an automated test |
+| Navigation works outside strokes; Alt mid-stroke ends the stroke | Navigation: yes. Stroke part: **M2** (no strokes exist yet) |
+| ZBrush / Blender presets in Preferences > Interface; hotkey table follows | **auto**: scheme parsing/matching, Blender MMB tumble in smoke; table rows follow the chosen scheme |
 
 ## M1 acceptance checklist (PRD §6)
 
 | # | Criterion | Status |
 |---|---|---|
 | 1 | 20 M-poly OBJ ≥ 30 fps on RTX 4060 / M2, matcap | not yet measured (benchmark slice); 5 M at vsync 60 fps on RTX 3080 |
-| 2 | Navigation checklist (MUDBOX_PARITY §2) | not started (navigation slice) |
+| 2 | Navigation checklist (MUDBOX_PARITY §2) | automated items pass (table above); needs the user's side-by-side feel check |
 | 3 | Tablet pressure 0–1 (Wacom, Apple Pencil-class) | not started |
-| 4 | Hotkeys remappable and persisted | not started; W/G/Ctrl+I are QActions with stable object names for the hotkey system |
+| 4 | Hotkeys remappable and persisted | **pass**: remap, conflicts, import/export, persisted and reloaded (unit + real input) |
 
 ## M0 acceptance checklist (PRD §6)
 
@@ -67,6 +91,12 @@ one manual `cre --smoke` on a real Mac. Everything else in M0 passes (below).
 | macOS | no (`-LE gpu`) | no usable Metal device for MoltenVK on runners |
 
 ## Open
+
+- §2 feel check with Mudbox side by side: tumble 0.5°/px, dolly direction and rate,
+  wheel 0.9x/notch, pivot click recentring (all in `NavigationSettings` / `focusOnPoint`).
+- Irish (`cre_ga.ts`): the new navigation, hotkey and preferences strings are
+  untranslated (lupdate marks them unfinished).
+- Hotkey table selection colour in the Windows 11 style is faint; contrast not measured.
 
 - macOS manual `cre --smoke` / `--smoke-render` on a real Mac (M0 #3).
 - Mesh import runs on the UI thread (a 5 M-triangle OBJ blocks for about 2 s).
