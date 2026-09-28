@@ -47,8 +47,9 @@ const ImportFormat* findImportFormat(const std::filesystem::path& path) {
 MeshReadResult importMesh(const std::filesystem::path& path) {
     const ImportFormat* format = findImportFormat(path);
     if (format == nullptr) {
-        return MeshReadResult{Mesh{}, "unsupported mesh file type '" + lowerAscii(path.extension().u8string()) +
-                                          "' (expected .obj, .fbx, .ply or .stl): " + detail::displayPath(path)};
+        return MeshReadResult{Mesh{},
+                              "unsupported mesh file type '" + lowerAscii(path.extension().u8string()) +
+                                  "' (expected .obj, .fbx, .ply or .stl): " + detail::displayPath(path)};
     }
     return format->read(path);
 }
