@@ -2,6 +2,7 @@
 
 #include "app/hotkeys.h"
 #include "app/main_window.h"
+#include "app/smoke_ui_checks.h"
 #include "app/viewport/viewport_navigator.h"
 #include "app/viewport/vulkan_viewport.h"
 #include "app/vulkan_validation.h"
@@ -11,6 +12,7 @@
 #include <QAction>
 #include <QCoreApplication>
 #include <QDir>
+#include <QDoubleSpinBox>
 #include <QGuiApplication>
 #include <QImage>
 #include <QKeySequence>
@@ -314,6 +316,39 @@ void NavigationSmokeTest::buildSteps() {
                         ? QString()
                         : QStringLiteral("focus %1 is not the mesh centre").arg(vec(after.focus));
          }});
+    // §2: editing the field of view in the Camera panel changes only the field of view.
+    // The clip planes hold more digits than their boxes show, so writing the boxes
+    // back would move them.
+    m_steps.push_back(
+        {QStringLiteral("fov-edit"),
+         [this] {
+             Camera& camera = m_window->viewport()->camera();
+             camera.nearClip = 0.0123456f;
+             camera.farClip = 12345.678f;
+             m_window->viewport()->notifyCameraChanged(); // the panel shows the rounded values
+             auto* fieldOfView = m_window->findChild<QDoubleSpinBox*>(QStringLiteral("camera.fieldOfView"));
+             if (fieldOfView != nullptr) {
+                 fieldOfView->setValue(55.0);
+             }
+         },
+         [](const Camera&, const Camera& after) {
+             if (!closeTo(after.fieldOfViewY, 55.0f * kDegrees, 1e-5f)) {
+                 return QStringLiteral("the field of view is %1 rad, not 55 degrees").arg(after.fieldOfViewY);
+             }
+             return after.nearClip == 0.0123456f && after.farClip == 12345.678f
+                        ? QString()
+                        : QStringLiteral("editing the field of view changed the clip planes "
+                                         "to %1 and %2")
+                              .arg(after.nearClip)
+                              .arg(after.farClip);
+         },
+         Picture::Any});
+    // Keyboard and accessibility checks on the real widgets (smoke_ui_checks.h).
+    m_steps.push_back(
+        {QStringLiteral("keyboard-ui"),
+         [this] { m_uiFailures = runUiChecks(m_window, m_outputDirectory, m_uiNotes); },
+         [this](const Camera&, const Camera&) { return m_uiFailures.join(QStringLiteral("; ")); },
+         Picture::Any});
 }
 
 void NavigationSmokeTest::onFramePresented() {
@@ -404,9 +439,9 @@ void NavigationSmokeTest::captureDone() {
         return;
     }
     finish(SmokeResult::Pass,
-           QStringLiteral("PASS, %1 navigation steps; picture changed per step: %2; keys %3")
+           QStringLiteral("PASS, %1 navigation steps; picture changed per step: %2; %3; keys %4")
                .arg(m_steps.size())
-               .arg(m_log.join(QStringLiteral(", ")))
+               .arg(m_log.join(QStringLiteral(", ")), m_uiNotes.join(QStringLiteral("; ")))
                .arg(m_directTriggers == 0
                         ? QStringLiteral("went through the shortcut map")
                         : QStringLiteral(

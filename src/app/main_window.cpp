@@ -34,6 +34,7 @@
 #include <spdlog/spdlog.h>
 
 #include <memory>
+#include <new>
 
 namespace cre::app {
 
@@ -207,9 +208,9 @@ void MainWindow::createCameraMenus(QMenu* viewMenu) {
         addCommand(viewMenu, QStringLiteral("view.orthographic"), tr("&Orthographic"),
                    QStringLiteral("Space"), tr("Switch between perspective and orthographic projection"));
     m_orthographicAction->setCheckable(true);
-    connect(m_orthographicAction, &QAction::triggered, this, [this](bool orthographic) {
-        m_viewport->camera().projection =
-            orthographic ? ProjectionMode::Orthographic : ProjectionMode::Perspective;
+    // The check mark follows the camera (syncProjectionAction), so a trigger toggles.
+    connect(m_orthographicAction, &QAction::triggered, this, [this] {
+        togglePerspective(m_viewport->camera());
         m_viewport->notifyCameraChanged();
     });
 
@@ -346,7 +347,13 @@ bool MainWindow::importMeshFile(const QString& path, QString* error) {
         auto mesh = std::make_shared<const Mesh>(std::move(result.mesh));
         const uint64_t triangles = triangleCount(*mesh);
         const uint32_t vertices = mesh->vertexCount();
-        ok = m_viewport->setMesh(std::move(mesh), &message);
+        try {
+            ok = m_viewport->setMesh(std::move(mesh), &message);
+        } catch (const std::bad_alloc&) {
+            // Display needs triangulated copies of the mesh; a huge one can exhaust memory.
+            ok = false;
+            message = tr("Not enough memory to display %1").arg(fileName);
+        }
         const double totalSeconds = static_cast<double>(timer.elapsed()) / 1000.0;
         spdlog::info("Imported {}: {} vertices, {} triangles; read in {:.2f} s, displayed after {:.2f} s",
                      fileName.toStdString(), vertices, triangles, readSeconds, totalSeconds);

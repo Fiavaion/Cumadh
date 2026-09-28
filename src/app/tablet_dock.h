@@ -37,7 +37,6 @@ class TabletDock final : public QDockWidget {
     // The displayed texts, for the tablet smoke test.
     QString pressureText() const;
     QString pointerText() const;
-    QString tiltText() const;
     PressureGraph* graph() const { return m_graph; }
 
   private:

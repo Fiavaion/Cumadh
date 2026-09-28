@@ -55,13 +55,8 @@ QString phaseName(input::PointerPhase phase) {
 // A read-only value that Tab can reach, so screen-reader users can read it.
 QLabel* makeValue(QWidget* parent, const QString& accessibleName) {
     auto* label = new QLabel(TabletDock::tr("–"), parent);
-    label->setTextInteractionFlags(Qt::TextSelectableByKeyboard | Qt::TextSelectableByMouse);
-    label->setFocusPolicy(Qt::StrongFocus);
+    makeKeyboardReadable(label); // with a visible focus frame (.claude/rules/accessibility.md)
     label->setAccessibleName(accessibleName);
-    // A focused label shows only a text caret; frame it in the highlight colour so
-    // keyboard focus is plainly visible (.claude/rules/accessibility.md).
-    label->setStyleSheet(QStringLiteral("QLabel { border: 2px solid transparent; padding: 1px; }"
-                                        "QLabel:focus { border-color: palette(highlight); }"));
     return label;
 }
 
@@ -169,6 +164,5 @@ void TabletDock::refresh() {
 
 QString TabletDock::pressureText() const { return m_pressure->text(); }
 QString TabletDock::pointerText() const { return m_pointer->text(); }
-QString TabletDock::tiltText() const { return m_tilt->text(); }
 
 } // namespace cre::app

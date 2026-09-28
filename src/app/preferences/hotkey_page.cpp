@@ -4,6 +4,7 @@
 #include "app/preferences/navigation_text.h"
 #include "app/preferences/shortcut_capture_dialog.h"
 #include "app/qt_paths.h"
+#include "app/widget_keys.h"
 
 #include <QAction>
 #include <QFileDialog>
@@ -71,13 +72,13 @@ HotkeyPage::HotkeyPage(const input::HotkeyMap& map, const QList<QAction*>& actio
 
     m_conflictSummary = new QLabel(this);
     m_conflictSummary->setWordWrap(true);
-    m_conflictSummary->setTextInteractionFlags(Qt::TextSelectableByKeyboard | Qt::TextSelectableByMouse);
+    makeKeyboardReadable(m_conflictSummary);
 
     m_change = new QPushButton(tr("&Change…"), this);
     m_clear = new QPushButton(tr("C&lear"), this);
     m_reset = new QPushButton(tr("&Reset"), this);
     auto* resetAllButton = new QPushButton(tr("Reset &All"), this);
-    auto* importButton = new QPushButton(tr("&Import…"), this);
+    auto* importButton = new QPushButton(tr("I&mport…"), this); // Alt+I is the Interface tab
     auto* exportButton = new QPushButton(tr("E&xport…"), this);
     m_change->setToolTip(tr("Record a new shortcut for the selected command"));
     m_clear->setToolTip(tr("Remove the selected command's shortcut"));

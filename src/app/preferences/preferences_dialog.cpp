@@ -2,6 +2,7 @@
 
 #include "app/preferences/hotkey_page.h"
 #include "app/preferences/navigation_text.h"
+#include "app/widget_keys.h"
 
 #include <QCheckBox>
 #include <QComboBox>
@@ -35,8 +36,9 @@ PreferencesDialog::PreferencesDialog(const input::HotkeyMap& hotkeys, const QLis
     m_scheme->setToolTip(tr("Which mouse buttons and keys tumble, track and dolly the camera"));
     m_schemeSummary = new QLabel(interfacePage);
     m_schemeSummary->setWordWrap(true);
-    m_schemeSummary->setTextInteractionFlags(Qt::TextSelectableByKeyboard | Qt::TextSelectableByMouse);
-    m_tumbleOnObject = new QCheckBox(tr("&Tumble on object"), interfacePage);
+    makeKeyboardReadable(m_schemeSummary);
+    // Mnemonics are unique in the dialog: Alt+T is the Tablet tab.
+    m_tumbleOnObject = new QCheckBox(tr("T&umble on object"), interfacePage);
     m_tumbleOnObject->setChecked(navigation.tumbleOnObject);
     m_tumbleOnObject->setToolTip(tr("Clicking with the scheme's pivot chord (Maya: Alt+middle click) makes "
                                     "the point under the cursor the "
@@ -76,7 +78,7 @@ QWidget* PreferencesDialog::createTabletPage(platform::TabletApi tabletApi) {
     auto* layout = new QVBoxLayout(page);
     auto* note = new QLabel(page);
     note->setWordWrap(true);
-    note->setTextInteractionFlags(Qt::TextSelectableByKeyboard | Qt::TextSelectableByMouse);
+    makeKeyboardReadable(note);
     if (!platform::tabletApiSelectable()) {
         note->setText(tr("Cré reads pen pressure and tilt through the system's own tablet support "
                          "(macOS: the system pen events, including Apple Pencil through Sidecar; "

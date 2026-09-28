@@ -15,8 +15,15 @@ ShortcutCaptureDialog::ShortcutCaptureDialog(QWidget* parent, const QString& com
         new QLabel(tr("Press the new shortcut for “%1”.\nPress Esc to cancel.").arg(commandName), this);
     prompt->setWordWrap(true);
     prompt->setAlignment(Qt::AlignCenter);
+    m_refusal = new QLabel(tr("Tab and Shift+Tab move between controls, so they cannot be shortcuts. "
+                              "Press another key, or Esc to cancel."),
+                           this);
+    m_refusal->setWordWrap(true);
+    m_refusal->setAlignment(Qt::AlignCenter);
+    m_refusal->hide();
     auto* layout = new QVBoxLayout(this);
     layout->addWidget(prompt);
+    layout->addWidget(m_refusal);
     setAccessibleName(tr("Set shortcut for %1").arg(commandName));
     setAccessibleDescription(tr("Press the new key combination, or Esc to cancel."));
 }
@@ -28,6 +35,8 @@ std::optional<QKeySequence> ShortcutCaptureDialog::capture(QWidget* parent, cons
     }
     return dialog.m_result;
 }
+
+bool ShortcutCaptureDialog::tabRefusalShown() const { return !m_refusal->isHidden(); }
 
 void ShortcutCaptureDialog::showEvent(QShowEvent* event) {
     QDialog::showEvent(event);
@@ -62,9 +71,16 @@ bool ShortcutCaptureDialog::event(QEvent* event) {
             return true;
         }
         break;
+    case Qt::Key_Tab:
     case Qt::Key_Backtab: // Shift+Tab arrives as Backtab
-        code = Qt::Key_Tab;
-        modifiers |= Qt::ShiftModifier;
+        if ((modifiers & ~(Qt::ShiftModifier | Qt::KeypadModifier)) == Qt::NoModifier) {
+            m_refusal->show(); // plain Tab / Shift+Tab: keep them for moving focus
+            return true;
+        }
+        if (code == Qt::Key_Backtab) {
+            code = Qt::Key_Tab;
+            modifiers |= Qt::ShiftModifier;
+        }
         break;
     default: break;
     }

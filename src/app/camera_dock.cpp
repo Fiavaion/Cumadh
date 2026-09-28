@@ -40,18 +40,36 @@ CameraDock::CameraDock(VulkanViewport* viewport, QWidget* parent)
     m_fieldOfView = makeSpinBox(contents, 5.0, 150.0, 1, tr("°"));
     m_nearClip = makeSpinBox(contents, 0.0001, 1.0e6, 4, QString());
     m_farClip = makeSpinBox(contents, 0.001, 1.0e9, 2, QString());
+    m_fieldOfView->setObjectName(QStringLiteral("camera.fieldOfView"));
+    m_nearClip->setObjectName(QStringLiteral("camera.nearClip"));
+    m_farClip->setObjectName(QStringLiteral("camera.farClip"));
     m_fieldOfView->setAccessibleName(tr("Field of view in degrees"));
     m_nearClip->setAccessibleName(tr("Near clipping plane distance"));
     m_farClip->setAccessibleName(tr("Far clipping plane distance"));
     m_nearClip->setToolTip(tr("Framing (F, A) sets the clipping planes to suit the model"));
     m_farClip->setToolTip(m_nearClip->toolTip());
     auto* form = new QFormLayout;
-    form->addRow(tr("&Field of view:"), m_fieldOfView);
+    form->addRow(tr("F&ield of view:"), m_fieldOfView); // Alt+F is the File menu
     form->addRow(tr("&Near clip:"), m_nearClip);
     form->addRow(tr("F&ar clip:"), m_farClip);
-    for (QDoubleSpinBox* box : {m_fieldOfView, m_nearClip, m_farClip}) {
-        connect(box, &QDoubleSpinBox::valueChanged, this, &CameraDock::applyToCamera);
-    }
+    // Each box writes back only its own value: the boxes round (near clip to four
+    // decimals), so writing all three would change the planes on every FOV edit.
+    connect(m_fieldOfView, &QDoubleSpinBox::valueChanged, this, [this](double degrees) {
+        applyToCamera([degrees](Camera& camera) {
+            camera.fieldOfViewY = static_cast<float>(degrees / kDegreesPerRadian);
+        });
+    });
+    connect(m_nearClip, &QDoubleSpinBox::valueChanged, this, [this](double nearClip) {
+        applyToCamera([nearClip](Camera& camera) {
+            camera.nearClip = static_cast<float>(nearClip);
+            camera.farClip = std::max(camera.farClip, camera.nearClip * 2.0f);
+        });
+    });
+    connect(m_farClip, &QDoubleSpinBox::valueChanged, this, [this](double farClip) {
+        applyToCamera([farClip](Camera& camera) {
+            camera.farClip = std::max(static_cast<float>(farClip), camera.nearClip * 2.0f);
+        });
+    });
 
     // §2: camera bookmarks panel.
     auto* bookmarksLabel = new QLabel(tr("&Bookmarks:"), contents);
@@ -106,14 +124,11 @@ void CameraDock::syncFromCamera() {
     m_syncing = false;
 }
 
-void CameraDock::applyToCamera() {
+void CameraDock::applyToCamera(const std::function<void(Camera&)>& change) {
     if (m_syncing) {
         return;
     }
-    Camera& camera = m_viewport->camera();
-    camera.fieldOfViewY = static_cast<float>(m_fieldOfView->value() / kDegreesPerRadian);
-    camera.nearClip = static_cast<float>(m_nearClip->value());
-    camera.farClip = static_cast<float>(std::max(m_farClip->value(), m_nearClip->value() * 2.0));
+    change(m_viewport->camera());
     m_viewport->notifyCameraChanged();
 }
 

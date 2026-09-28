@@ -28,7 +28,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>&amp;Field of view:</source>
+        <source>F&amp;ield of view:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -128,7 +128,11 @@
     </message>
     <message>
         <source>&amp;Import…</source>
-        <translation type="unfinished">&amp;Iompórtáil…</translation>
+        <translation type="obsolete">&amp;Iompórtáil…</translation>
+    </message>
+    <message>
+        <source>I&amp;mport…</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>E&amp;xport…</source>
@@ -436,6 +440,10 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Not enough memory to display %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>%1: %2 vertices, %3 triangles, imported in %4 s</source>
         <translation type="unfinished"></translation>
     </message>
@@ -537,7 +545,7 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>&amp;Tumble on object</source>
+        <source>T&amp;umble on object</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -633,6 +641,10 @@ Use it for %3 instead, and remove it from %2?</source>
     <message>
         <source>Press the new shortcut for “%1”.
 Press Esc to cancel.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tab and Shift+Tab move between controls, so they cannot be shortcuts. Press another key, or Esc to cancel.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

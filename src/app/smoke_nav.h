@@ -13,7 +13,8 @@
 //
 // Steps: framed view; Alt+LMB tumble; Alt+MMB track; Alt+RMB dolly; wheel zoom; A frame
 // all; Alt+MMB click pivot (tumble on object); Num+1 front ortho; Space perspective;
-// Ctrl+1 store, tumble, 1 recall; Blender scheme MMB tumble; F frame selected.
+// Ctrl+1 store, tumble, 1 recall; Blender scheme MMB tumble; F frame selected; a field
+// of view edit in the Camera panel; keyboard and accessibility checks (smoke_ui_checks.h).
 //
 // Shortcuts only fire in the active window. If the window manager refuses to activate
 // the window (a background process on Windows), key steps trigger the bound action
@@ -26,6 +27,7 @@
 #include <QElapsedTimer>
 #include <QObject>
 #include <QString>
+#include <QStringList>
 #include <QTimer>
 
 #include <functional>
@@ -86,6 +88,8 @@ class NavigationSmokeTest final : public QObject {
     Camera m_bookmarkedCamera;
     QTimer m_watchdog;
     QStringList m_log;
+    QStringList m_uiFailures; // from the keyboard-ui step
+    QStringList m_uiNotes;
 };
 
 } // namespace cre::app

@@ -6,7 +6,11 @@
 // Bookmark keys (`Ctrl+1..9` store, `1..9` recall, §8) are QActions in the hotkey
 // system; this panel is the list §2 asks for and a mouse/keyboard alternative to them.
 
+#include "core/scene/camera.h"
+
 #include <QDockWidget>
+
+#include <functional>
 
 class QDoubleSpinBox;
 class QListWidget;
@@ -24,7 +28,8 @@ class CameraDock final : public QDockWidget {
 
   private:
     void syncFromCamera();
-    void applyToCamera();
+    // Applies an edit from one of the boxes to the viewport camera (not while syncing).
+    void applyToCamera(const std::function<void(Camera&)>& change);
     void refreshBookmarks();
     int selectedSlot() const; // 1..9, or 0
 

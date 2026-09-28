@@ -31,6 +31,8 @@ add_executable(cre
   smoke_tablet.cpp
   smoke_test.h
   smoke_test.cpp
+  smoke_ui_checks.h
+  smoke_ui_checks.cpp
   tablet_dock.h
   tablet_dock.cpp
   vulkan_validation.h

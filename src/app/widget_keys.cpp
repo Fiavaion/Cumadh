@@ -1,6 +1,7 @@
 #include "app/widget_keys.h"
 
 #include <QKeyEvent>
+#include <QLabel>
 #include <QObject>
 #include <QWidget>
 
@@ -26,6 +27,8 @@ class KeepKeysFilter final : public QObject {
     }
 };
 
+constexpr const char* kFocusFrameProperty = "creFocusFrame";
+
 } // namespace
 
 void keepKeysForWidgets(QWidget* root) {
@@ -36,5 +39,15 @@ void keepKeysForWidgets(QWidget* root) {
         }
     }
 }
+
+void makeKeyboardReadable(QLabel* label) {
+    label->setTextInteractionFlags(Qt::TextSelectableByKeyboard | Qt::TextSelectableByMouse);
+    label->setFocusPolicy(Qt::StrongFocus);
+    label->setStyleSheet(QStringLiteral("QLabel { border: 2px solid transparent; padding: 1px; }"
+                                        "QLabel:focus { border-color: palette(highlight); }"));
+    label->setProperty(kFocusFrameProperty, true);
+}
+
+bool hasFocusFrame(const QLabel* label) { return label->property(kFocusFrameProperty).toBool(); }
 
 } // namespace cre::app
