@@ -9,6 +9,7 @@
 // and diffs well. There is no DOM mutation API beyond building values directly.
 
 #include <cstddef>
+#include <filesystem>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -75,7 +76,16 @@ inline constexpr int kMaxDepth = 64;
 std::optional<Value> parse(std::string_view text, std::string& error);
 
 // Writes `value` as UTF-8 JSON, indented by two spaces per level, ending in a newline.
-// Integral numbers are written without a fraction ("3", not "3.0").
+// Integral numbers are written without a fraction ("3", not "3.0"). The output does
+// not depend on the C locale.
 std::string write(const Value& value);
+
+// Settings files (hotkeys, navigation schemes) are a few kilobytes; anything larger is
+// not one, and parsing it would stall the UI thread at start-up.
+inline constexpr std::size_t kMaxSettingsFileBytes = 1024 * 1024;
+
+// Reads a whole settings file into `text`. Fails with a user-readable `error` if the
+// file cannot be opened or is larger than kMaxSettingsFileBytes.
+bool readSettingsFile(const std::filesystem::path& path, std::string& text, std::string& error);
 
 } // namespace cre::json

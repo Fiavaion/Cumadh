@@ -2,10 +2,15 @@
 
 #include <fast_float/fast_float.h>
 
+#include <charconv>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
-#include <cstdlib>
+#include <fstream>
+#include <iterator>
+#include <string>
+#include <system_error>
+#include <unordered_set>
 
 namespace cre::json {
 
@@ -130,6 +135,9 @@ class Parser {
         if (consume('}')) {
             return Value(std::move(object));
         }
+        // Keys seen so far, for the duplicate check: a linear scan of `object` would make
+        // a large object quadratic (60 000 keys took seconds on the UI thread).
+        std::unordered_set<std::string> seen;
         do {
             skipSpace();
             if (m_pos >= m_text.size() || m_text[m_pos] != '"') {
@@ -140,11 +148,9 @@ class Parser {
             if (!key) {
                 return std::nullopt;
             }
-            for (const Member& existing : object) {
-                if (existing.first == *key) {
-                    fail("duplicate member \"" + *key + "\"");
-                    return std::nullopt;
-                }
+            if (!seen.insert(*key).second) {
+                fail("duplicate member \"" + *key + "\"");
+                return std::nullopt;
             }
             if (!consume(':')) {
                 fail("expected ':'");
@@ -368,20 +374,17 @@ void writeNumber(std::string& out, double n) {
         out += "null"; // JSON has no infinities or NaN
         return;
     }
+    // std::to_chars ignores the C locale (Qt sets it to the user's, where the decimal
+    // separator may be ','), and without a precision it writes the fewest digits that
+    // read back as the same double ("0.1", not "0.10000000000000001").
     char buffer[32];
+    std::to_chars_result result{};
     if (n == std::floor(n) && std::fabs(n) < 1e15) {
-        std::snprintf(buffer, sizeof buffer, "%lld", static_cast<long long>(n));
+        result = std::to_chars(buffer, buffer + sizeof buffer, static_cast<long long>(n));
     } else {
-        // The fewest digits that read back as the same double ("0.1", not
-        // "0.10000000000000001"); 17 always suffice.
-        for (int digits = 15; digits <= 17; ++digits) {
-            std::snprintf(buffer, sizeof buffer, "%.*g", digits, n);
-            if (std::strtod(buffer, nullptr) == n) {
-                break;
-            }
-        }
+        result = std::to_chars(buffer, buffer + sizeof buffer, n);
     }
-    out += buffer;
+    out.append(buffer, result.ptr);
 }
 
 void writeValue(std::string& out, const Value& value, int indent) {
@@ -444,6 +447,30 @@ std::string write(const Value& value) {
     writeValue(out, value, 0);
     out += '\n';
     return out;
+}
+
+bool readSettingsFile(const std::filesystem::path& path, std::string& text, std::string& error) {
+    // The name without the narrow code page, so non-Latin names survive in messages.
+    const std::u8string utf8Name = path.filename().u8string();
+    const std::string name(utf8Name.begin(), utf8Name.end());
+    std::ifstream file(path, std::ios::binary);
+    if (!file) {
+        error = "could not open " + name;
+        return false;
+    }
+    std::error_code ec;
+    const std::uintmax_t size = std::filesystem::file_size(path, ec);
+    if (ec) {
+        error = "could not read " + name;
+        return false;
+    }
+    if (size > kMaxSettingsFileBytes) {
+        error = name + " is too large for a settings file (" + std::to_string(size) +
+                " bytes; the limit is 1 MiB)";
+        return false;
+    }
+    text.assign(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
+    return true;
 }
 
 } // namespace cre::json
