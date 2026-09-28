@@ -30,6 +30,24 @@ the §2 feel check, and a Mac.
 **M1 started before M0 closed (user exception, 2026-09-27):** M0 criterion 3 still needs
 one manual `cre --smoke` on a real Mac. Everything else in M0 passes (below).
 
+## M1 review follow-ups (2026-09-28)
+
+The independent review found M1 mergeable; its follow-ups are fixed, each with a test
+shown to fail without the fix: JSON duplicate keys in O(n) (100 000 keys: 127 s -> well
+under 3 s in debug), nesting-limit test, locale-independent JSON numbers, 1 MiB cap on
+hotkey and scheme files, non-finite positions refused by every reader, `Camera::frame`
+safe on non-finite boxes, bounded PLY reserve and "not enough memory" instead of a
+crash, comma key bindable, canonical key names in conflict checks, conflicts in a saved
+`hotkeys.json` cleared on load (first binding kept, warning logged), unique mnemonics
+(checked in `cre --smoke-nav`), the shortcut prompt refusing Tab/Shift+Tab, focus
+frames on keyboard-readable labels, Camera panel edits writing back only their own
+field, and dead code removed. Debug and release: 132/132 ctest. The deferred items are
+costed in `TECHNICAL_DEBT.md` (TD-001..005).
+
+Hotkey table selection, Windows 11 style (measured by `cre --smoke-nav`): the fill is
+`#f5f5f5` on `#ffffff`, 1.09:1, the same as the hover fill; the 2 px accent bar on each
+cell of the current row is 6.04:1 against the row. Above 3:1, so left as Qt draws it.
+
 ## M1 slice 4 evidence (Windows, RTX 3080 Laptop, local, 2026-09-28)
 
 - Debug and release, `/W4 /WX`: 119/119 ctest each, including `cre_smoke_tablet` and
@@ -153,11 +171,9 @@ at least 30.
   strings are untranslated (lupdate marks them unfinished).
 - Tablet API switch and tablet-event injection use Qt private API (`Qt6::GuiPrivate`);
   recheck both when moving to a new Qt minor version.
-- Hotkey table selection colour in the Windows 11 style is faint; contrast not measured.
-
+- Hotkey table selection in the Windows 11 style: only the 2 px accent bar passes 3:1
+  (above); decide whether a stronger fill is wanted.
 - macOS manual `cre --smoke` / `--smoke-render` on a real Mac (M0 #3).
-- Mesh import runs on the UI thread (a 5 M-triangle OBJ blocks for about 2 s).
-- Frames render on the UI thread through `QVulkanWindow` (ARCHITECTURE §7 plans a
-  render thread).
-- `crash_handler_posix.cpp` has no automated crash test.
+- Import and rendering on the UI thread, no crash-handler test, untranslated core error
+  strings, far clip reachable by zooming out: `TECHNICAL_DEBT.md` TD-001..005.
 - Windows log path uses the narrow code page (non-Latin profiles log to stderr only).

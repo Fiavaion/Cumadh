@@ -83,3 +83,23 @@ retrospectively.
   (`Qt::TextSelectableByKeyboard`) shows only a text caret when focused; give it a
   `QLabel:focus { border-color: palette(highlight); }` frame (with a transparent border
   otherwise) so focus is visible.
+- **LESSON-BUG-004:** `snprintf("%g")` and `strtod` follow the C locale, which Qt sets to
+  the user's: under de-DE the JSON writer wrote `0,5`. Write numbers with `std::to_chars`
+  (shortest round-trip for `double`; fine on MSVC, libstdc++ 11+ and Apple libc++ at the
+  macOS 14 deployment target) and read them with `fast_float`.
+- **LESSON-TEST-005:** a limit test must fail only because of the limit. `[` x 200 fails
+  as unterminated input whether or not the nesting cap exists; use balanced input and
+  assert the specific message. Prove each new test by reverting the fix (the M1 review
+  follow-ups did this for every item).
+- **LESSON-BUILD-007:** restoring sources from a tar (or anything that keeps the old
+  mtimes) after an experiment leaves MSBuild's objects "up to date" with the experiment:
+  `touch` the restored files before rebuilding, or the tests run stale binaries.
+- **LESSON-UI-005:** `QLabel::setTextInteractionFlags(Qt::TextSelectableByKeyboard)`
+  gives the label `ClickFocus`, not a Tab stop. Keyboard-readable labels need
+  `StrongFocus` and a focus frame: use `makeKeyboardReadable()` (`app/widget_keys.h`).
+- **LESSON-UI-006:** the Windows 11 style marks a selected table row with a fill of
+  `#f5f5f5` on white (1.09:1, the same as its hover fill) plus a 2 px accent bar per cell
+  (6.0:1). The bar is the only cue above 3:1; `cre --smoke-nav` measures both.
+- **LESSON-PERF-002:** a debug MSVC build overflowed its 1 MiB stack parsing about 200
+  nested JSON arrays (the recursive parser's frames are large there). Keep
+  `json::kMaxDepth` small (64) rather than raising it.
