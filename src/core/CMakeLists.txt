@@ -5,6 +5,8 @@ add_library(cre_core STATIC
   math/mat4.h
   math/bounds.h
   math/ray.h
+  math/stats.h
+  math/stats.cpp
   mesh/mesh.h
   mesh/mesh.cpp
   mesh/adjacency.h
@@ -13,6 +15,8 @@ add_library(cre_core STATIC
   mesh/edges.cpp
   mesh/normals.h
   mesh/normals.cpp
+  mesh/primitives.h
+  mesh/primitives.cpp
   mesh/raycast.h
   mesh/raycast.cpp
   mesh/triangulate.h
@@ -24,10 +28,14 @@ add_library(cre_core STATIC
   scene/navigation.cpp
   input/hotkey_map.h
   input/hotkey_map.cpp
+  input/input_recorder.h
+  input/input_recorder.cpp
   input/navigation_controller.h
   input/navigation_controller.cpp
   input/navigation_scheme.h
   input/navigation_scheme.cpp
+  input/pointer_sample.h
+  input/pointer_sample.cpp
   json/json.h
   json/json.cpp
   log/log.h

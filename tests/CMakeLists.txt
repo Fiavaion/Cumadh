@@ -2,12 +2,15 @@
 # It links only headless targets; the configure step (cre_assert_no_qt_or_vulkan) and
 # the import check below prove it (ARCHITECTURE §1).
 add_executable(cre_headless
+  core/math/stats_test.cpp
   core/math/vec_test.cpp
   core/mesh/adjacency_test.cpp
   core/mesh/display_topology_test.cpp
+  core/mesh/primitives_test.cpp
   core/input/hotkey_map_test.cpp
   core/input/navigation_controller_test.cpp
   core/input/navigation_scheme_test.cpp
+  core/input/pointer_input_test.cpp
   core/json/json_test.cpp
   core/mesh/raycast_test.cpp
   core/scene/camera_test.cpp
