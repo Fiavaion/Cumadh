@@ -30,6 +30,26 @@ the §2 feel check, and a Mac.
 **M1 started before M0 closed (user exception, 2026-09-27):** M0 criterion 3 still needs
 one manual `cre --smoke` on a real Mac. Everything else in M0 passes (below).
 
+## Render thread (ADR-006, 2026-09-28)
+
+The viewport renders on its own thread (TD-002 resolved): `VulkanViewport` is a plain
+`QWindow`; `app/viewport/render_thread.h` creates the device on the window surface and
+owns the swapchain (`gpu/swapchain.h`, FIFO), command buffers and renderer. The UI
+thread hands over camera/display state under a lock and posts jobs (mesh uploads now,
+M2's partial uploads next). Evidence (RTX 3080 Laptop, laptop panel, release):
+
+| 20 M-triangle bench | UI thread (before) | Render thread |
+|---|---|---|
+| On screen fps (vsync 165 Hz) | 163.8 | 163.7 |
+| Off screen fps | 287.5 | 280.5 |
+| UI timer lateness on screen, p95 / max | 11.2 / 23.5 ms | 0.9 / 2.2 ms |
+| UI blocked by the off-screen phase | 1.05 s | p95 0.8 ms, max 7.8 ms |
+
+Over 8 interleaved A/B pairs on a busy machine (medians): UI lateness p95 12.6 -> 1.0 ms,
+max 37 -> 16 ms. Debug and release 132/132 ctest, validation clean. Real app (scratch
+profile, LESSON-TEST-006): quad sphere and a 5 M-triangle torus imported, tumbled,
+resized, minimised, restored, closed (exit 0).
+
 ## M1 review follow-ups (2026-09-28)
 
 The independent review found M1 mergeable; its follow-ups are fixed, each with a test
@@ -70,7 +90,7 @@ cell of the current row is 6.04:1 against the row. Above 3:1, so left as Qt draw
   | 40.0 M-triangle torus (20 M quads) | 0.54 s | 2.03 s | 1221 MiB | 6.8 | 143 | 127 |
 
   M1 criterion 1 passes on the stand-in GPU with ~9x headroom. Uncapped = frames into an
-  unpresented image, one at a time (QVulkanWindow presents FIFO only).
+  unpresented image, one at a time (the viewport presents FIFO only).
 
 ## M1 slice 3 evidence (Windows, RTX 3080 Laptop, local, 2026-09-28)
 
@@ -148,7 +168,8 @@ at least 30.
   The `qt` feature now includes `qttools[linguist]`, which also turns on qtbase
   `network`/`png` (LESSON-BUILD-003). Prebuilt Qt ships the Linguist tools.
 - **Vulkan:** headers from vcpkg; the loader comes from the driver via Qt, never linked.
-  The RHI loads function pointers from Qt's `vkGetInstanceProcAddr` (ADR-005). Debug
+  The RHI loads function pointers from Qt's `vkGetInstanceProcAddr` (ADR-005) and, since
+  ADR-006, creates its own device and swapchain on a render thread. Debug
   builds enable the Khronos validation layer when installed and `--smoke*` fail on its
   errors.
 - **Shaders:** GLSL in `shaders/`, compiled by vcpkg's `glslc` (host tool) and embedded.
@@ -174,6 +195,9 @@ at least 30.
 - Hotkey table selection in the Windows 11 style: only the 2 px accent bar passes 3:1
   (above); decide whether a stronger fill is wanted.
 - macOS manual `cre --smoke` / `--smoke-render` on a real Mac (M0 #3).
-- Import and rendering on the UI thread, no crash-handler test, untranslated core error
-  strings, far clip reachable by zooming out: `TECHNICAL_DEBT.md` TD-001..005.
+- Import on the UI thread, no crash-handler test, untranslated core error strings, far
+  clip reachable by zooming out: `TECHNICAL_DEBT.md` TD-001, TD-003..005 (TD-002, the
+  render thread, is resolved).
+- Render thread: a surface or device loss stops the viewport with a message (no
+  automatic restart); closing during a long upload waits for it (LESSON-PERF-003).
 - Windows log path uses the narrow code page (non-Latin profiles log to stderr only).

@@ -154,7 +154,7 @@ Readers must accept older schema versions (PRD D11).
 | ADR-003 | 2026-09-26 | Vulkan + MoltenVK over bgfx/wgpu |
 | ADR-004 | 2026-09-26 | Layer offsets in tangent frame of smoothed level position |
 | ADR-005 | 2026-09-27 | RHI on a Qt-created device: VMA for memory, function pointers loaded at run time, no Vulkan loader linked |
-| ADR-006 | 2026-09-28 | Viewport renders on its own thread (plain `QWindow`, own device and swapchain); status in its section |
+| ADR-006 | 2026-09-28 | Viewport renders on its own thread (plain `QWindow`, own device and swapchain); supersedes ADR-005's use of `QVulkanWindow` |
 
 Add a row and a short section below it whenever a binding decision changes.
 
@@ -169,11 +169,13 @@ synchronization2 into the renderer's own 4x MSAA colour and depth targets, resol
 Qt's swapchain image. The camera (`core/scene/camera.h`) is Qt- and Vulkan-free and uses
 reversed depth (near = 1). Consequence: Qt owns frame pacing and presentation; if that
 ever limits us (present modes, frames in flight, a render thread), replacing
-`QVulkanWindow` touches `src/app/viewport` only.
+`QVulkanWindow` touches `src/app/viewport` only. *Superseded in part by ADR-006:* Qt
+still creates the instance and the window surface, but the device, swapchain and
+presentation are now Cré's own, on the render thread.
 
 ### ADR-006: a dedicated render thread for the viewport
 
-**Status: proposed (spike in progress).** Rendering runs on the Qt UI thread because
+**Status: accepted and implemented (2026-09-28).** Rendering ran on the Qt UI thread because
 `QVulkanWindow` drives its renderer there (TD-002), where §7 plans a render thread. A
 render thread means replacing `QVulkanWindow` with a plain `QWindow`
 (`surfaceType() == VulkanSurface`) and our own device, swapchain and present in
@@ -189,4 +191,36 @@ the UI thread and take M2's stroke worker + upload queue to a GUI-thread rendere
 - (c) `--smoke`, `--smoke-render`, `--smoke-nav`, `--smoke-tablet` and `--bench-render`
   keep working with harness-only changes;
 - (d) the estimate is at most about 1500 changed lines.
+
+Spike findings against the rule (all held, so the thread was built):
+- (a) Changed: `src/gpu` (additive: `Device::createForSurface`, `Device::queue()`,
+  `gpu::Swapchain`, more entries in the function tables), `src/app/viewport`
+  (`RenderThread`, `VulkanViewport` now a `QWindow`; the `QVulkanWindowRenderer` bridge
+  deleted), one comment in `src/render`, and the harnesses (`bench_render`, the
+  validation filter). No core API changed.
+- (b) Ownership: after `QVulkanInstance::surfaceForWindow` on the UI thread, only the
+  render thread calls Vulkan. It creates the device on the surface, owns the swapchain,
+  command buffers, fences, semaphores, timestamps and renderer, and destroys them in
+  order when it stops. Resize: the UI thread passes the size in pixels; before every
+  frame the thread compares it and the surface's current extent with the swapchain and
+  rebuilds (after `vkDeviceWaitIdle`), also after an out-of-date or suboptimal
+  acquire/present. Minimise: a zero extent frees the images and draws nothing until the
+  next resize or expose. Surface or device loss: the thread reports it (`renderError`),
+  tears everything down and stops; the surface belongs to Qt, so it cannot be rebuilt
+  on it. `SurfaceAboutToBeDestroyed` and the viewport's destructor join the thread
+  before Qt destroys the surface.
+- (c) Every smoke test and the benchmark pass with harness-only changes: the viewport
+  keeps `requestUpdate()`, `framePresented`, `requestReadback()`/`takeReadback()`,
+  `supportsGrab()`, `physicalDeviceProperties()` and `colorFormat()`.
+- (d) Estimated about 1300 lines; the result is 1571 added and 493 removed in `src`
+  (net +1078), of which about 300 are the deleted bridge and 150 the benchmark's
+  off-screen phase moved onto the render thread.
+
+The seam for M2: the UI thread hands state over under a lock (latest wins) and queues
+jobs with `RenderThread::post()` / `call()`, which run on the render thread between
+frames with the device and renderer. Mesh uploads go through it now; M2's partial
+uploads of dirty BVH nodes (§3 "GpuUploader") are meant to be posted the same way. The
+render thread never waits for the UI thread, so the UI thread may wait for it (upload
+results, shutdown) without deadlock; this is the same arrangement as Qt Quick's threaded
+render loop. Present mode stays FIFO, and present paces the frames.
 

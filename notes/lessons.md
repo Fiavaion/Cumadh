@@ -13,7 +13,7 @@ retrospectively.
   `istream`-based parsing path rejects subnormals via `ERANGE`. Use `fast_float` for
   bit-exact float parsing everywhere (OBJ import/export and elsewhere), not
   `std::from_chars` or `istream`.
-- **LESSON-BUG-002:** Qt 6.10/6.11 `QVulkanWindow` signals one render-finished semaphore
+- **LESSON-BUG-002 (obsolete since ADR-006, the workaround is removed):** Qt 6.10/6.11 `QVulkanWindow` signals one render-finished semaphore
   per frame in flight, not per swapchain image, so recent validation layers report
   `VUID-vkQueueSubmit-pSignalSemaphores-00067` intermittently. It is Qt's code, not
   ours: `app/vulkan_validation.cpp` logs it as a warning and does not count it.
@@ -103,3 +103,21 @@ retrospectively.
 - **LESSON-PERF-002:** a debug MSVC build overflowed its 1 MiB stack parsing about 200
   nested JSON arrays (the recursive parser's frames are large there). Keep
   `json::kMaxDepth` small (64) rather than raising it.
+- **LESSON-ARCH-001:** a render thread on a plain `QWindow` (ADR-006) must not rely on
+  Qt resize events alone: a window moved to a monitor with another scale factor changes
+  size in pixels while its size in points (and so `resizeEvent`) stays the same. Compare
+  the surface's `currentExtent` with the swapchain before every frame, and ask for
+  another frame after an out-of-date present.
+- **LESSON-TEST-006:** to run the real app without touching `%LOCALAPPDATA%\Cre`, start
+  it with `LOCALAPPDATA`, `APPDATA` and `USERPROFILE` pointing at a scratch folder: Qt's
+  `QStandardPaths` on Windows follows them (checked with `qtpaths6 --writable-path`).
+- **LESSON-TEST-007:** this machine has two monitors (laptop panel at 150 %, 165 Hz;
+  external 1920x1080 at 100 %, ~60 Hz) and a new window opens on either. The benchmark's
+  viewport is then 1503x1119 or 1002x746 and vsync-capped fps 163 or ~65, for old and
+  new code alike. Compare runs only at the same `viewport.width`, interleave A/B runs,
+  and expect noise while other work (WSL, a long python job, another agent's ctest) runs.
+- **LESSON-PERF-003:** a render-thread job is not interruptible: closing the window while
+  the initial upload runs waits for it (8.9 s for 5 M triangles in a debug build, well
+  under 1 s in release). M2's upload jobs should be chunked so a stop request lands
+  between chunks.
+
