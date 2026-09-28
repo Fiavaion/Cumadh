@@ -1,9 +1,14 @@
 #include "app/main_window.h"
 
+#include "app/camera_dock.h"
+#include "app/hotkeys.h"
+#include "app/preferences/preferences_dialog.h"
 #include "app/qt_paths.h"
+#include "app/viewport/viewport_navigator.h"
 #include "app/viewport/vulkan_viewport.h"
 #include "core/mesh/mesh.h"
 #include "core/mesh/triangulate.h"
+#include "core/scene/navigation.h"
 #include "io/import.h"
 
 #include <QAction>
@@ -11,15 +16,18 @@
 #include <QElapsedTimer>
 #include <QFileDialog>
 #include <QFileInfo>
+#include <QKeyEvent>
 #include <QKeySequence>
 #include <QLocale>
 #include <QMenu>
 #include <QMenuBar>
 #include <QMessageBox>
+#include <QSignalBlocker>
 #include <QStatusBar>
 #include <QStringList>
 #include <QVulkanInstance>
 #include <QWidget>
+#include <QWindow>
 
 #include <spdlog/spdlog.h>
 
@@ -27,7 +35,8 @@
 
 namespace cre::app {
 
-MainWindow::MainWindow(QVulkanInstance* vulkan) : m_viewport(new VulkanViewport) {
+MainWindow::MainWindow(QVulkanInstance* vulkan)
+    : m_viewport(new VulkanViewport), m_hotkeys(new HotkeyManager(this)) {
     setWindowTitle(QStringLiteral("Cré"));
     resize(1280, 800);
 
@@ -38,48 +47,199 @@ MainWindow::MainWindow(QVulkanInstance* vulkan) : m_viewport(new VulkanViewport)
     container->setFocusPolicy(Qt::StrongFocus);
     setCentralWidget(container);
     connect(m_viewport, &VulkanViewport::renderError, this, &MainWindow::showRenderError);
+    connect(m_viewport, &VulkanViewport::cameraChanged, this, &MainWindow::syncProjectionAction);
+    m_navigator = new ViewportNavigator(m_viewport);
+    m_viewport->installEventFilter(this); // Tab out of the viewport (eventFilter)
+
+    m_cameraDock = new CameraDock(m_viewport, this);
+    addDockWidget(Qt::RightDockWidgetArea, m_cameraDock);
 
     createMenus();
-    statusBar()->showMessage(tr("Ready"));
+
+    QString error;
+    if (m_hotkeys->load(&error)) {
+        statusBar()->showMessage(tr("Ready"));
+    } else {
+        statusBar()->showMessage(tr("Saved hotkeys could not be read (%1); using the defaults.").arg(error));
+    }
+    m_schemes = availableSchemes(nullptr); // problems with user scheme files are logged
+    applyNavigationPreferences(loadNavigationPreferences());
+}
+
+bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
+    // The viewport is a native child window, so Qt's Tab focus chain stops at it:
+    // without this, keyboard users could not Tab from the viewport to the panels
+    // (.claude/rules/accessibility.md, no keyboard traps).
+    if (watched == m_viewport && event->type() == QEvent::KeyPress) {
+        const auto* key = static_cast<QKeyEvent*>(event);
+        const bool tab = key->key() == Qt::Key_Tab || key->key() == Qt::Key_Backtab;
+        if (tab && !(key->modifiers() & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier))) {
+            focusNextWidgetFromViewport(key->key() == Qt::Key_Backtab);
+            return true;
+        }
+    }
+    return QMainWindow::eventFilter(watched, event);
+}
+
+void MainWindow::focusNextWidgetFromViewport(bool backward) {
+    QWidget* container = centralWidget();
+    QWidget* next = container;
+    do {
+        next = backward ? next->previousInFocusChain() : next->nextInFocusChain();
+    } while (next != container &&
+             !(next->isVisible() && next->isEnabled() && (next->focusPolicy() & Qt::TabFocus)));
+    windowHandle()->requestActivate(); // take keyboard focus back from the viewport window
+    next->setFocus(backward ? Qt::BacktabFocusReason : Qt::TabFocusReason);
+}
+
+void MainWindow::applyNavigationPreferences(const NavigationPreferences& preferences) {
+    m_navigation = preferences;
+    // §2 / PRD D8: an unknown scheme id falls back to Maya.
+    m_navigator->controller().setScheme(schemeById(m_schemes, preferences.schemeId));
+    m_navigator->controller().settings().wheelTowardCursor = preferences.wheelTowardCursor;
+    m_navigator->setTumbleOnObject(preferences.tumbleOnObject);
+}
+
+QAction* MainWindow::addCommand(QMenu* menu, const QString& id, const QString& text,
+                                const QString& defaultShortcut, const QString& statusTip) {
+    QAction* action = menu->addAction(text);
+    action->setObjectName(id);
+    action->setStatusTip(statusTip);
+    m_hotkeys->registerAction(action, defaultShortcut);
+    return action;
 }
 
 void MainWindow::createMenus() {
+    // Default shortcuts are Qt portable text and are not translated: they are the
+    // hotkey system's defaults (MUDBOX_PARITY §8), remapped in Preferences.
     QMenu* fileMenu = menuBar()->addMenu(tr("&File"));
-    QAction* importAction = fileMenu->addAction(tr("&Import…"), this, &MainWindow::importMeshWithDialog);
-    importAction->setObjectName(QStringLiteral("file.import"));
-    importAction->setShortcut(QKeySequence(tr("Ctrl+I")));
-    importAction->setStatusTip(tr("Open a mesh file and show it in the viewport"));
+    QAction* importAction =
+        addCommand(fileMenu, QStringLiteral("file.import"), tr("&Import…"), QStringLiteral("Ctrl+I"),
+                   tr("Open a mesh file and show it in the viewport"));
+    connect(importAction, &QAction::triggered, this, &MainWindow::importMeshWithDialog);
     fileMenu->addSeparator();
-    QAction* quitAction = fileMenu->addAction(tr("&Quit"), QKeySequence::Quit, this, &QWidget::close);
-    quitAction->setObjectName(QStringLiteral("file.quit"));
+    QAction* quitAction =
+        addCommand(fileMenu, QStringLiteral("file.quit"), tr("&Quit"),
+                   QKeySequence(QKeySequence::Quit).toString(QKeySequence::PortableText), tr("Close Cré"));
+    connect(quitAction, &QAction::triggered, this, &QWidget::close);
+
+    QMenu* editMenu = menuBar()->addMenu(tr("&Edit"));
+    QAction* preferencesAction = addCommand(editMenu, QStringLiteral("edit.preferences"), tr("&Preferences…"),
+                                            QStringLiteral("Ctrl+,"), tr("Change navigation and hotkeys"));
+    preferencesAction->setMenuRole(QAction::PreferencesRole);
+    connect(preferencesAction, &QAction::triggered, this, &MainWindow::showPreferences);
+
+    createViewMenu();
+}
+
+void MainWindow::createViewMenu() {
+    QMenu* viewMenu = menuBar()->addMenu(tr("&View"));
+
+    // §2 framing: F frames the selection, A frames everything.
+    QAction* frameSelected = addCommand(viewMenu, QStringLiteral("view.frameSelected"), tr("&Frame Selected"),
+                                        QStringLiteral("F"), tr("Fit the selected object in the view"));
+    QAction* frameAll = addCommand(viewMenu, QStringLiteral("view.frameAll"), tr("Frame &All"),
+                                   QStringLiteral("A"), tr("Fit everything in the view"));
+    connect(frameSelected, &QAction::triggered, m_viewport, &VulkanViewport::frameSelection);
+    connect(frameAll, &QAction::triggered, m_viewport, &VulkanViewport::frameAll);
+    viewMenu->addSeparator();
 
     // Display toggles (MUDBOX_PARITY §10). Wireframe's default hotkey W is from §8.
-    const auto addToggle = [this](QMenu* menu, const QString& id, const QString& text,
-                                  const QString& shortcut, bool checked) {
-        QAction* action = menu->addAction(text);
-        action->setObjectName(id);
+    const render::DisplayOptions defaults = m_viewport->displayOptions();
+    const auto addToggle = [this, viewMenu](const QString& id, const QString& text, const QString& shortcut,
+                                            const QString& statusTip, bool checked) {
+        QAction* action = addCommand(viewMenu, id, text, shortcut, statusTip);
         action->setCheckable(true);
         action->setChecked(checked);
-        if (!shortcut.isEmpty()) {
-            action->setShortcut(QKeySequence(shortcut));
-        }
         connect(action, &QAction::toggled, this, &MainWindow::syncDisplayOptions);
         return action;
     };
-    const render::DisplayOptions defaults = m_viewport->displayOptions();
-    QMenu* viewMenu = menuBar()->addMenu(tr("&View"));
-    m_wireframeAction =
-        addToggle(viewMenu, QStringLiteral("view.wireframe"), tr("&Wireframe"), tr("W"), defaults.wireframe);
-    m_gridAction = addToggle(viewMenu, QStringLiteral("view.grid"), tr("&Grid"), tr("G"), defaults.grid);
-    m_groundPlaneAction = addToggle(viewMenu, QStringLiteral("view.groundPlane"), tr("Ground &Plane"),
-                                    QString(), defaults.groundPlane);
+    m_wireframeAction = addToggle(QStringLiteral("view.wireframe"), tr("&Wireframe"), QStringLiteral("W"),
+                                  tr("Show the mesh's polygon edges"), defaults.wireframe);
+    m_gridAction = addToggle(QStringLiteral("view.grid"), tr("&Grid"), QStringLiteral("G"),
+                             tr("Show grid lines on the ground"), defaults.grid);
+    m_groundPlaneAction = addToggle(QStringLiteral("view.groundPlane"), tr("Ground &Plane"), QString(),
+                                    tr("Show the ground plane"), defaults.groundPlane);
     viewMenu->addSeparator();
+
+    createCameraMenus(viewMenu);
+    viewMenu->addSeparator();
+    QAction* cameraPanel = m_cameraDock->toggleViewAction();
+    cameraPanel->setObjectName(QStringLiteral("window.cameraPanel"));
+    cameraPanel->setText(tr("&Camera Panel"));
+    cameraPanel->setStatusTip(tr("Show or hide the camera properties and bookmarks"));
+    viewMenu->addAction(cameraPanel);
+    m_hotkeys->registerAction(cameraPanel, QString());
+}
+
+void MainWindow::createCameraMenus(QMenu* viewMenu) {
+    // §2 / §8: Space toggles perspective and orthographic.
     m_orthographicAction =
-        addToggle(viewMenu, QStringLiteral("view.orthographic"), tr("&Orthographic"), QString(), false);
-    m_wireframeAction->setStatusTip(tr("Show the mesh's polygon edges"));
-    m_gridAction->setStatusTip(tr("Show grid lines on the ground"));
-    m_groundPlaneAction->setStatusTip(tr("Show the ground plane"));
-    m_orthographicAction->setStatusTip(tr("Switch between perspective and orthographic projection"));
+        addCommand(viewMenu, QStringLiteral("view.orthographic"), tr("&Orthographic"),
+                   QStringLiteral("Space"), tr("Switch between perspective and orthographic projection"));
+    m_orthographicAction->setCheckable(true);
+    connect(m_orthographicAction, &QAction::triggered, this, [this](bool orthographic) {
+        m_viewport->camera().projection =
+            orthographic ? ProjectionMode::Orthographic : ProjectionMode::Perspective;
+        m_viewport->notifyCameraChanged();
+    });
+
+    // §2 orthographic presets, on the numeric keypad by default (Ctrl for the opposite
+    // side), as the parity spec's "numpad / View menu" asks.
+    QMenu* views = viewMenu->addMenu(tr("Orthographic &Views"));
+    struct Preset {
+        const char* id;
+        QString text;
+        const char* shortcut;
+        ViewAxis axis;
+    };
+    const Preset presets[] = {
+        {"view.front", tr("&Front"), "Num+1", ViewAxis::Front},
+        {"view.back", tr("&Back"), "Ctrl+Num+1", ViewAxis::Back},
+        {"view.right", tr("&Right"), "Num+3", ViewAxis::Right},
+        {"view.left", tr("&Left"), "Ctrl+Num+3", ViewAxis::Left},
+        {"view.top", tr("&Top"), "Num+7", ViewAxis::Top},
+        {"view.bottom", tr("Botto&m"), "Ctrl+Num+7", ViewAxis::Bottom},
+    };
+    for (const Preset& preset : presets) {
+        QAction* action =
+            addCommand(views, QString::fromLatin1(preset.id), preset.text,
+                       QString::fromLatin1(preset.shortcut), tr("Look at the model from this side"));
+        connect(action, &QAction::triggered, this, [this, axis = preset.axis] { setOrthographicView(axis); });
+    }
+
+    // §2 / §8 camera bookmarks: Ctrl+1..9 store, 1..9 recall.
+    QMenu* bookmarks = viewMenu->addMenu(tr("Camera &Bookmarks"));
+    for (int slot = 1; slot <= CameraBookmarks::kCount; ++slot) {
+        QAction* recall = addCommand(bookmarks, QStringLiteral("camera.recallBookmark%1").arg(slot),
+                                     tr("Recall Bookmark &%1").arg(slot), QString::number(slot),
+                                     tr("Return to the view saved in bookmark %1").arg(slot));
+        connect(recall, &QAction::triggered, this, [this, slot] {
+            if (!m_viewport->recallBookmark(slot)) {
+                statusBar()->showMessage(tr("Camera bookmark %1 is empty").arg(slot), 4000);
+            }
+        });
+    }
+    bookmarks->addSeparator();
+    for (int slot = 1; slot <= CameraBookmarks::kCount; ++slot) {
+        QAction* store = addCommand(bookmarks, QStringLiteral("camera.storeBookmark%1").arg(slot),
+                                    tr("Store Bookmark %1").arg(slot), QStringLiteral("Ctrl+%1").arg(slot),
+                                    tr("Save the current view in bookmark %1").arg(slot));
+        connect(store, &QAction::triggered, this, [this, slot] {
+            m_viewport->storeBookmark(slot);
+            statusBar()->showMessage(tr("Stored camera bookmark %1").arg(slot), 3000);
+        });
+    }
+}
+
+void MainWindow::setOrthographicView(ViewAxis axis) {
+    cre::setOrthographicView(m_viewport->camera(), axis); // §2 orthographic presets
+    m_viewport->notifyCameraChanged();
+}
+
+void MainWindow::syncProjectionAction() {
+    const QSignalBlocker blocker(m_orthographicAction);
+    m_orthographicAction->setChecked(m_viewport->camera().projection == ProjectionMode::Orthographic);
 }
 
 void MainWindow::syncDisplayOptions() {
@@ -88,9 +248,20 @@ void MainWindow::syncDisplayOptions() {
     options.grid = m_gridAction->isChecked();
     options.groundPlane = m_groundPlaneAction->isChecked();
     m_viewport->setDisplayOptions(options);
-    m_viewport->camera().projection =
-        m_orthographicAction->isChecked() ? ProjectionMode::Orthographic : ProjectionMode::Perspective;
-    m_viewport->requestUpdate();
+}
+
+void MainWindow::showPreferences() {
+    PreferencesDialog dialog(m_hotkeys->map(), m_hotkeys->actions(), m_navigation, m_schemes, this);
+    if (dialog.exec() != QDialog::Accepted) {
+        return;
+    }
+    m_hotkeys->setMap(dialog.hotkeys());
+    QString error;
+    if (!m_hotkeys->save(&error)) {
+        QMessageBox::warning(this, tr("Preferences"), tr("The hotkeys could not be saved: %1").arg(error));
+    }
+    applyNavigationPreferences(dialog.navigation());
+    saveNavigationPreferences(m_navigation);
 }
 
 void MainWindow::importMeshWithDialog() {

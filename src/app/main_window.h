@@ -1,19 +1,29 @@
 #pragma once
 
+#include "app/preferences/app_preferences.h"
+#include "core/scene/camera.h"
+
 #include <QMainWindow>
 
+#include <vector>
+
 class QAction;
+class QMenu;
 class QVulkanInstance;
 
 namespace cre::app {
 
+class CameraDock;
+class HotkeyManager;
+class ViewportNavigator;
 class VulkanViewport;
 
-// The application shell: the Vulkan viewport, the File and View menus and a status
-// bar. Docks, toolbars and panels arrive with the milestones that need them.
+// The application shell: the Vulkan viewport, the File, Edit and View menus, the
+// Camera panel and a status bar. More docks arrive with the milestones that need them.
 //
-// Every command is a QAction with a stable object name (e.g. "view.wireframe"), so
-// the hotkey system can find and remap it.
+// Every command is a QAction with a stable object name (e.g. "view.wireframe")
+// registered with the hotkey system (hotkeys.h), which owns its shortcut, so every
+// hotkey is remappable in Preferences.
 class MainWindow final : public QMainWindow {
     Q_OBJECT
 
@@ -21,18 +31,39 @@ class MainWindow final : public QMainWindow {
     explicit MainWindow(QVulkanInstance* vulkan);
 
     VulkanViewport* viewport() const { return m_viewport; }
+    ViewportNavigator* navigator() const { return m_navigator; }
+    HotkeyManager* hotkeys() const { return m_hotkeys; }
+
+    // Applies navigation preferences (scheme, tumble on object, wheel target).
+    void applyNavigationPreferences(const NavigationPreferences& preferences);
 
     // Reads a mesh file (format chosen by extension, io/import.h) and shows it.
     // Returns false and sets `error` (user-readable) on failure.
     bool importMeshFile(const QString& path, QString* error);
 
+  protected:
+    bool eventFilter(QObject* watched, QEvent* event) override;
+
   private:
+    void focusNextWidgetFromViewport(bool backward);
     void createMenus();
+    void createViewMenu();
+    void createCameraMenus(QMenu* viewMenu);
+    QAction* addCommand(QMenu* menu, const QString& id, const QString& text, const QString& defaultShortcut,
+                        const QString& statusTip);
     void importMeshWithDialog();
+    void showPreferences();
     void syncDisplayOptions();
+    void syncProjectionAction();
+    void setOrthographicView(ViewAxis axis);
     void showRenderError(const QString& message);
 
     VulkanViewport* m_viewport; // owned by its window container
+    ViewportNavigator* m_navigator = nullptr;
+    HotkeyManager* m_hotkeys = nullptr;
+    CameraDock* m_cameraDock = nullptr;
+    std::vector<input::NavigationScheme> m_schemes;
+    NavigationPreferences m_navigation;
     QAction* m_wireframeAction = nullptr;
     QAction* m_gridAction = nullptr;
     QAction* m_groundPlaneAction = nullptr;

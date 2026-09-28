@@ -3,6 +3,7 @@
 #include "app/viewport/viewport_renderer.h"
 #include "core/math/bounds.h"
 #include "core/mesh/mesh.h"
+#include "core/scene/navigation.h"
 
 #include <QVulkanFunctions>
 #include <QVulkanInstance>
@@ -81,13 +82,35 @@ float VulkanViewport::aspectRatio() const {
     return static_cast<float>(size.width()) / static_cast<float>(size.height());
 }
 
+void VulkanViewport::notifyCameraChanged() {
+    emit cameraChanged();
+    requestUpdate();
+}
+
 void VulkanViewport::frameAll() {
     Aabb bounds;
     if (m_mesh) {
         bounds = boundsOf(m_mesh->positions);
     }
-    m_camera.frame(bounds, aspectRatio()); // an empty box frames the unit cube
-    requestUpdate();
+    frameBox(m_camera, bounds, aspectRatio()); // an empty box frames the unit cube
+    notifyCameraChanged();
+}
+
+void VulkanViewport::frameSelection() { frameAll(); }
+
+void VulkanViewport::storeBookmark(int slot) {
+    m_bookmarks.store(slot, m_camera);
+    emit bookmarksChanged();
+}
+
+bool VulkanViewport::recallBookmark(int slot) {
+    const std::optional<Camera> stored = m_bookmarks.recall(slot);
+    if (!stored) {
+        return false;
+    }
+    m_camera = *stored;
+    notifyCameraChanged();
+    return true;
 }
 
 bool VulkanViewport::takeFramePending() {

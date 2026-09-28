@@ -6,13 +6,31 @@ add_executable(cre
   main.cpp
   main_window.h
   main_window.cpp
+  camera_dock.h
+  camera_dock.cpp
+  hotkeys.h
+  hotkeys.cpp
+  preferences/app_preferences.h
+  preferences/app_preferences.cpp
+  preferences/hotkey_page.h
+  preferences/hotkey_page.cpp
+  preferences/navigation_text.h
+  preferences/navigation_text.cpp
+  preferences/preferences_dialog.h
+  preferences/preferences_dialog.cpp
+  preferences/shortcut_capture_dialog.h
+  preferences/shortcut_capture_dialog.cpp
   qt_paths.h
   smoke_test.h
   smoke_test.cpp
   vulkan_validation.h
   vulkan_validation.cpp
+  widget_keys.h
+  widget_keys.cpp
   viewport/viewport_renderer.h
   viewport/viewport_renderer.cpp
+  viewport/viewport_navigator.h
+  viewport/viewport_navigator.cpp
   viewport/vulkan_viewport.h
   viewport/vulkan_viewport.cpp)
 

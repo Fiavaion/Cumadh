@@ -5,10 +5,11 @@
 // done by render::Renderer through ViewportRenderer (viewport_renderer.h).
 //
 // The viewport owns what is shown and how: the mesh, the camera and the display
-// options. Navigation edits camera() and then calls requestUpdate(); frames are drawn
-// only when something asks for one, so an idle viewport costs no GPU time.
+// options. Navigation edits camera() and then calls notifyCameraChanged(); frames are
+// drawn only when something asks for one, so an idle viewport costs no GPU time.
 
 #include "core/scene/camera.h"
+#include "core/scene/camera_bookmarks.h"
 #include "render/renderer.h"
 
 #include <QString>
@@ -51,13 +52,25 @@ class VulkanViewport final : public QVulkanWindow {
     bool setMesh(std::shared_ptr<const Mesh> mesh, QString* error);
     const std::shared_ptr<const Mesh>& mesh() const { return m_mesh; }
 
-    // The camera, for navigation. Call requestUpdate() after changing it.
+    // The camera, for navigation. Call notifyCameraChanged() after changing it.
     Camera& camera() { return m_camera; }
     const Camera& camera() const { return m_camera; }
+    // Emits cameraChanged() and schedules a frame.
+    void notifyCameraChanged();
     // Width / height of the drawable area (1 before the window has a size).
     float aspectRatio() const;
     // Frames everything displayed (MUDBOX_PARITY §2, `A`), keeping the view direction.
     void frameAll();
+    // Frames the selection (MUDBOX_PARITY §2, `F`). Cré has no selection yet and shows
+    // one object, which counts as selected, so this frames that object: the same view
+    // as frameAll() until M3 brings face and object selection.
+    void frameSelection();
+
+    // Camera bookmarks 1..9 (MUDBOX_PARITY §2). Recalling an empty slot does nothing
+    // and returns false.
+    const CameraBookmarks& bookmarks() const { return m_bookmarks; }
+    void storeBookmark(int slot);
+    bool recallBookmark(int slot);
 
     const render::DisplayOptions& displayOptions() const { return m_displayOptions; }
     void setDisplayOptions(const render::DisplayOptions& options);
@@ -78,6 +91,8 @@ class VulkanViewport final : public QVulkanWindow {
 
   signals:
     void framePresented(int totalFrames);
+    void cameraChanged();
+    void bookmarksChanged();
     // The renderer could not start, or a mesh could not be uploaded (user-readable).
     void renderError(const QString& message);
 
@@ -85,6 +100,7 @@ class VulkanViewport final : public QVulkanWindow {
     ViewportRenderer* m_renderer = nullptr; // owned by QVulkanWindow
     std::shared_ptr<const Mesh> m_mesh;
     Camera m_camera;
+    CameraBookmarks m_bookmarks;
     render::DisplayOptions m_displayOptions;
     bool m_framePending = true; // frame the camera once the window has a size
     int m_framesPresented = 0;

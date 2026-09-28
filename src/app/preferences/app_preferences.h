@@ -1,0 +1,45 @@
+#pragma once
+
+// Persisted application preferences and where they live.
+//
+// Files are in the per-user configuration directory Qt reports for this platform
+// (QStandardPaths::AppConfigLocation: %LOCALAPPDATA%\Cre on Windows, ~/Library/
+// Preferences/Cre on macOS, ~/.config/Cre on Linux):
+//   preferences.ini   these settings (QSettings, INI format)
+//   hotkeys.json      the hotkey map (app/hotkeys.h)
+//   navigation/*.json extra navigation schemes (core/input/navigation_scheme.h)
+
+#include "core/input/navigation_scheme.h"
+
+#include <QString>
+#include <QStringList>
+
+#include <vector>
+
+namespace cre::app {
+
+// The per-user configuration directory (created on first use).
+QString configDirectory();
+
+// MUDBOX_PARITY §2 navigation preferences (Preferences > Interface).
+struct NavigationPreferences {
+    QString schemeId = QString::fromUtf8(input::kDefaultSchemeId.data(), input::kDefaultSchemeId.size());
+    bool tumbleOnObject = false;   // §2: a bound click sets the pivot on the surface
+    bool wheelTowardCursor = true; // §2: wheel zooms toward the cursor (else the centre)
+
+    friend bool operator==(const NavigationPreferences&, const NavigationPreferences&) = default;
+};
+
+NavigationPreferences loadNavigationPreferences();
+void saveNavigationPreferences(const NavigationPreferences& preferences);
+
+// The builtin schemes (Maya first) followed by valid files from <config>/navigation.
+// A user file whose id matches an earlier scheme is skipped, so Maya cannot be
+// replaced or removed (PRD D8). Problems with user files are appended to `warnings`.
+std::vector<input::NavigationScheme> availableSchemes(QStringList* warnings);
+
+// The scheme with `id`, or the default (Maya) if there is none.
+const input::NavigationScheme& schemeById(const std::vector<input::NavigationScheme>& schemes,
+                                          const QString& id);
+
+} // namespace cre::app

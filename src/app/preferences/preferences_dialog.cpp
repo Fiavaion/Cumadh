@@ -1,0 +1,103 @@
+#include "app/preferences/preferences_dialog.h"
+
+#include "app/preferences/hotkey_page.h"
+#include "app/preferences/navigation_text.h"
+
+#include <QCheckBox>
+#include <QComboBox>
+#include <QDialogButtonBox>
+#include <QFormLayout>
+#include <QLabel>
+#include <QMessageBox>
+#include <QTabWidget>
+#include <QVBoxLayout>
+
+#include <algorithm>
+
+namespace cre::app {
+
+PreferencesDialog::PreferencesDialog(const input::HotkeyMap& hotkeys, const QList<QAction*>& actions,
+                                     const NavigationPreferences& navigation,
+                                     std::vector<input::NavigationScheme> schemes, QWidget* parent)
+    : QDialog(parent), m_schemes(std::move(schemes)) {
+    setWindowTitle(tr("Preferences"));
+    resize(720, 560);
+
+    // Interface (§2 navigation).
+    auto* interfacePage = new QWidget(this);
+    m_scheme = new QComboBox(interfacePage);
+    for (const input::NavigationScheme& scheme : m_schemes) {
+        m_scheme->addItem(QString::fromStdString(scheme.name), QString::fromStdString(scheme.id));
+    }
+    m_scheme->setCurrentIndex(std::max(0, m_scheme->findData(navigation.schemeId)));
+    m_scheme->setAccessibleName(tr("Navigation scheme"));
+    m_scheme->setToolTip(tr("Which mouse buttons and keys tumble, track and dolly the camera"));
+    m_schemeSummary = new QLabel(interfacePage);
+    m_schemeSummary->setWordWrap(true);
+    m_schemeSummary->setTextInteractionFlags(Qt::TextSelectableByKeyboard | Qt::TextSelectableByMouse);
+    m_tumbleOnObject = new QCheckBox(tr("&Tumble on object"), interfacePage);
+    m_tumbleOnObject->setChecked(navigation.tumbleOnObject);
+    m_tumbleOnObject->setToolTip(tr("Clicking with the scheme's pivot chord (Maya: Alt+middle click) makes "
+                                    "the point under the cursor the "
+                                    "centre of tumbling"));
+    m_wheelTowardCursor = new QCheckBox(tr("&Wheel zooms toward the cursor"), interfacePage);
+    m_wheelTowardCursor->setChecked(navigation.wheelTowardCursor);
+    m_wheelTowardCursor->setToolTip(tr("When off, the wheel zooms toward the centre of the view"));
+
+    auto* form = new QFormLayout(interfacePage);
+    form->addRow(tr("&Navigation scheme:"), m_scheme);
+    form->addRow(QString(), m_schemeSummary);
+    form->addRow(QString(), m_tumbleOnObject);
+    form->addRow(QString(), m_wheelTowardCursor);
+    connect(m_scheme, &QComboBox::currentIndexChanged, this, &PreferencesDialog::schemeChanged);
+
+    // Hotkeys (§8).
+    m_hotkeys = new HotkeyPage(hotkeys, actions, this);
+
+    auto* tabs = new QTabWidget(this);
+    tabs->addTab(interfacePage, tr("&Interface"));
+    tabs->addTab(m_hotkeys, tr("&Hotkeys"));
+    tabs->setAccessibleName(tr("Preference pages"));
+
+    auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
+    connect(buttons, &QDialogButtonBox::accepted, this, &PreferencesDialog::accept);
+    connect(buttons, &QDialogButtonBox::rejected, this, &PreferencesDialog::reject);
+
+    auto* layout = new QVBoxLayout(this);
+    layout->addWidget(tabs, 1);
+    layout->addWidget(buttons);
+    schemeChanged();
+}
+
+void PreferencesDialog::schemeChanged() {
+    const input::NavigationScheme& scheme = schemeById(m_schemes, m_scheme->currentData().toString());
+    QStringList lines;
+    for (const input::NavBinding& binding : scheme.bindings) {
+        lines << tr("%1: %2").arg(describeNavAction(binding.action), describeNavInput(binding));
+    }
+    m_schemeSummary->setText(lines.join(QLatin1Char('\n')));
+    m_hotkeys->setNavigationScheme(scheme);
+}
+
+input::HotkeyMap PreferencesDialog::hotkeys() const { return m_hotkeys->map(); }
+
+NavigationPreferences PreferencesDialog::navigation() const {
+    NavigationPreferences preferences;
+    preferences.schemeId = m_scheme->currentData().toString();
+    preferences.tumbleOnObject = m_tumbleOnObject->isChecked();
+    preferences.wheelTowardCursor = m_wheelTowardCursor->isChecked();
+    return preferences;
+}
+
+void PreferencesDialog::accept() {
+    if (m_hotkeys->hasConflicts()) {
+        QMessageBox::warning(
+            this, tr("Preferences"),
+            tr("Some shortcuts are used by more than one command, so none of them would work. "
+               "Change or clear them on the Hotkeys page first."));
+        return;
+    }
+    QDialog::accept();
+}
+
+} // namespace cre::app
