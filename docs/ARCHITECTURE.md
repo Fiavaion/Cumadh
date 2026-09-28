@@ -154,6 +154,7 @@ Readers must accept older schema versions (PRD D11).
 | ADR-003 | 2026-09-26 | Vulkan + MoltenVK over bgfx/wgpu |
 | ADR-004 | 2026-09-26 | Layer offsets in tangent frame of smoothed level position |
 | ADR-005 | 2026-09-27 | RHI on a Qt-created device: VMA for memory, function pointers loaded at run time, no Vulkan loader linked |
+| ADR-006 | 2026-09-28 | Viewport renders on its own thread (plain `QWindow`, own device and swapchain); status in its section |
 
 Add a row and a short section below it whenever a binding decision changes.
 
@@ -169,3 +170,23 @@ Qt's swapchain image. The camera (`core/scene/camera.h`) is Qt- and Vulkan-free 
 reversed depth (near = 1). Consequence: Qt owns frame pacing and presentation; if that
 ever limits us (present modes, frames in flight, a render thread), replacing
 `QVulkanWindow` touches `src/app/viewport` only.
+
+### ADR-006: a dedicated render thread for the viewport
+
+**Status: proposed (spike in progress).** Rendering runs on the Qt UI thread because
+`QVulkanWindow` drives its renderer there (TD-002), where §7 plans a render thread. A
+render thread means replacing `QVulkanWindow` with a plain `QWindow`
+(`surfaceType() == VulkanSurface`) and our own device, swapchain and present in
+`src/gpu`, driven from a `std::thread`.
+
+Decision rule, fixed before any measurement. **Implement** if all hold, else **stay** on
+the UI thread and take M2's stroke worker + upload queue to a GUI-thread renderer:
+- (a) the change stays in `src/gpu`, `src/render`, `src/app/viewport` and the
+  smoke/bench harnesses, with core APIs changed only additively;
+- (b) swapchain create/recreate on resize, minimise (zero size) and surface loss has a
+  clear ownership model in which only the render thread touches Vulkan objects after
+  initialisation;
+- (c) `--smoke`, `--smoke-render`, `--smoke-nav`, `--smoke-tablet` and `--bench-render`
+  keep working with harness-only changes;
+- (d) the estimate is at most about 1500 changed lines.
+
