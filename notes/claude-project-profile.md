@@ -42,3 +42,10 @@ Bootstrap interview record, 2026-09-27. Read once; do not re-derive by re-interv
 - Hotkey table selection: strengthen it. Selected rows use the palette Highlight fill
   (≥ 3:1 against the background) with black or white text (≥ 4.5:1), in every style
   and in light and dark schemes; checked by `cre --smoke-nav`.
+- FBX import: separate objects by default, with a user option to combine them into one
+  mesh. Units stay as the file has them (no answer given; revisit with MUDBOX_PARITY §12).
+- Render thread: separate it "if that isn't too complicated". Done as ADR-006.
+- Kept as built: numpad 1/3/7 (+Ctrl) ortho keys and Ctrl+Shift+T for Tablet Diagnostics;
+  Preferences refuses to save conflicting shortcuts; Qt6::GuiPrivate for the Wintab switch
+  and pen-event injection is accepted.
+- CI workflow edits made during M1 (bench exclusion, timeouts): approved ("change it").
