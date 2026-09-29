@@ -1,8 +1,8 @@
 #include "app/preferences/hotkey_page.h"
 
 #include "app/hotkeys.h"
+#include "app/item_delegate.h"
 #include "app/preferences/navigation_text.h"
-#include "app/preferences/selection_delegate.h"
 #include "app/preferences/shortcut_capture_dialog.h"
 #include "app/qt_paths.h"
 #include "app/widget_keys.h"
@@ -61,8 +61,8 @@ HotkeyPage::HotkeyPage(const input::HotkeyMap& map, const QList<QAction*>& actio
     m_table->setSelectionMode(QAbstractItemView::SingleSelection);
     m_table->setTabKeyNavigation(false); // Tab leaves the table: no keyboard trap
     m_table->verticalHeader()->hide();
-    // A selection fill that stands out in every style (the Windows 11 one is 1.09:1).
-    m_table->setItemDelegate(new SelectionDelegate(m_table));
+    // A selection fill and focus frame that stand out in every style (item_delegate.h).
+    installItemDelegate(m_table);
     m_table->horizontalHeader()->setSectionResizeMode(CommandColumn, QHeaderView::Stretch);
     m_table->horizontalHeader()->setSectionResizeMode(ShortcutColumn, QHeaderView::ResizeToContents);
     m_table->horizontalHeader()->setSectionResizeMode(StatusColumn, QHeaderView::ResizeToContents);

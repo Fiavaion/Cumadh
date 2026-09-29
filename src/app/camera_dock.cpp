@@ -1,5 +1,6 @@
 #include "app/camera_dock.h"
 
+#include "app/item_delegate.h"
 #include "app/viewport/vulkan_viewport.h"
 #include "app/widget_keys.h"
 
@@ -77,6 +78,7 @@ CameraDock::CameraDock(VulkanViewport* viewport, QWidget* parent)
     m_bookmarks->setAccessibleName(tr("Camera bookmarks"));
     m_bookmarks->setAccessibleDescription(tr("Press Enter to recall the selected bookmark"));
     bookmarksLabel->setBuddy(m_bookmarks);
+    installItemDelegate(m_bookmarks); // a visible selection and focus frame (item_delegate.h)
     m_store = new QPushButton(tr("&Store"), contents);
     m_recall = new QPushButton(tr("&Recall"), contents);
     m_store->setToolTip(tr("Save the current view in the selected bookmark"));

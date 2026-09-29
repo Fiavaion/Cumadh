@@ -2,17 +2,20 @@
 
 #include "app/colour_contrast.h"
 #include "app/hotkeys.h"
+#include "app/item_delegate.h"
 #include "app/main_window.h"
 #include "app/preferences/preferences_dialog.h"
 #include "app/preferences/shortcut_capture_dialog.h"
 #include "app/widget_keys.h"
 
 #include <QAbstractButton>
+#include <QAbstractItemView>
 #include <QAction>
 #include <QApplication>
 #include <QColor>
 #include <QCursor>
 #include <QDir>
+#include <QDockWidget>
 #include <QFile>
 #include <QFontMetrics>
 #include <QGroupBox>
@@ -291,6 +294,131 @@ QStringList measureSelectionInBothSchemes(PreferencesDialog& dialog, const QStri
     return notes;
 }
 
+// Every item view (list, table) that Tab reaches must use ItemDelegate and show that it
+// has focus: its current item, grabbed with the view focused and again after Tab moved
+// focus on, must differ in a frame of at least 3:1 against what was there before
+// (WCAG 2.2 focus appearance). Windows 11 draws no focus frame on items at all.
+struct FocusChange {
+    int strongPixels = 0; // pixels whose colour changed by 3:1 or more
+    int needed = 0;       // at least the current cell's width, in device pixels
+    double strongest = 1.0;
+};
+
+// Makes `view` visible: shows the docks it is in and the stacked pages (tabs) it is on.
+void bringIntoView(QAbstractItemView* view) {
+    for (QWidget* child = view; child != nullptr; child = child->parentWidget()) {
+        if (auto* stack = qobject_cast<QStackedWidget*>(child->parentWidget())) {
+            stack->setCurrentWidget(child);
+        }
+        if (auto* dock = qobject_cast<QDockWidget*>(child)) {
+            dock->show();
+            dock->raise();
+        }
+    }
+}
+
+// The next widget after `widget` that Tab can reach, other than `widget` itself.
+QWidget* nextTabStop(QWidget* widget) {
+    for (QWidget* next = widget->nextInFocusChain(); next != widget; next = next->nextInFocusChain()) {
+        if ((next->focusPolicy() & Qt::TabFocus) && next->isVisible() && next->isEnabled() &&
+            next->window() == widget->window()) {
+            return next;
+        }
+    }
+    return nullptr;
+}
+
+QImage grabView(QAbstractItemView* view) {
+    for (int i = 0; i < 5; ++i) {
+        QCoreApplication::processEvents();
+    }
+    return view->viewport()->grab().toImage();
+}
+
+FocusChange compareFocus(const QImage& focused, const QImage& unfocused, int neededPixels) {
+    FocusChange change;
+    change.needed = neededPixels;
+    if (focused.size() != unfocused.size()) {
+        return change;
+    }
+    for (int y = 0; y < focused.height(); ++y) {
+        for (int x = 0; x < focused.width(); ++x) {
+            const QRgb a = focused.pixel(x, y);
+            const QRgb b = unfocused.pixel(x, y);
+            if (a == b) {
+                continue;
+            }
+            const double ratio = contrastRatio(QColor(a), QColor(b));
+            change.strongest = std::max(change.strongest, ratio);
+            if (ratio >= kIndicatorRatio) {
+                ++change.strongPixels;
+            }
+        }
+    }
+    return change;
+}
+
+void checkItemViewFocus(QWidget* root, const QString& where, const QString& outputDirectory,
+                        QStringList& notes, QStringList& failures) {
+    QWidget* focusBefore = QApplication::focusWidget();
+    root->show();
+    root->activateWindow();
+    for (QAbstractItemView* view : root->findChildren<QAbstractItemView*>()) {
+        // Headers take no focus; a combo box's list is a popup window of its own, which
+        // shows its current item as the selection.
+        if (!(view->focusPolicy() & Qt::TabFocus) || view->window() != root) {
+            continue;
+        }
+        const QString name = view->accessibleName().isEmpty() ? view->objectName() : view->accessibleName();
+        if (qobject_cast<ItemDelegate*>(view->itemDelegate()) == nullptr) {
+            failures << QStringLiteral("%1: the item view '%2' does not use ItemDelegate").arg(where, name);
+            continue;
+        }
+        bringIntoView(view);
+        if (view->model() == nullptr || view->model()->rowCount() == 0) {
+            failures
+                << QStringLiteral("%1: the item view '%2' has no rows to check focus on").arg(where, name);
+            continue;
+        }
+        const QModelIndex current = view->model()->index(0, 0);
+        view->setCurrentIndex(current);
+        view->setFocus(Qt::TabFocusReason);
+        const QImage focused = grabView(view);
+        const bool hadFocus = view->hasFocus();
+        if (QWidget* next = nextTabStop(view)) {
+            next->setFocus(Qt::TabFocusReason);
+        }
+        const QImage unfocused = grabView(view);
+        if (!hadFocus || view->hasFocus()) {
+            failures << QStringLiteral("%1: could not move focus into and out of '%2'").arg(where, name);
+            continue;
+        }
+        const double scale = focused.devicePixelRatio();
+        const FocusChange change =
+            compareFocus(focused, unfocused, static_cast<int>(view->visualRect(current).width() * scale));
+        if (!outputDirectory.isEmpty()) {
+            QString file = name.toLower();
+            file.replace(QLatin1Char(' '), QLatin1Char('_'));
+            const QString stem = QDir(outputDirectory).filePath(QStringLiteral("item_focus_%1_").arg(file));
+            focused.save(stem + QStringLiteral("focused.png"));
+            unfocused.save(stem + QStringLiteral("unfocused.png"));
+        }
+        const QString note = QStringLiteral("%1 '%2' focus (%3): %4 pixels changed by 3:1 or more (need %5), "
+                                            "strongest %6:1")
+                                 .arg(where, name, QApplication::style()->name())
+                                 .arg(change.strongPixels)
+                                 .arg(change.needed)
+                                 .arg(change.strongest, 0, 'f', 2);
+        notes << note;
+        if (change.strongPixels < change.needed) {
+            failures << QStringLiteral("%1: no visible focus frame").arg(note);
+        }
+    }
+    if (focusBefore != nullptr) {
+        focusBefore->setFocus(Qt::OtherFocusReason); // the steps after this send keys to it
+    }
+}
+
 } // namespace
 
 QStringList duplicateMnemonics(QWidget* window) {
@@ -340,6 +468,7 @@ QStringList runUiChecks(MainWindow* window, const QString& outputDirectory, QStr
         failures << QStringLiteral("main window mnemonic clash %1").arg(clash);
     }
     checkFocusFrames(window, QStringLiteral("main window"), failures);
+    checkItemViewFocus(window, QStringLiteral("main window"), outputDirectory, notes, failures);
 
     PreferencesDialog dialog(window->hotkeys()->map(), window->hotkeys()->actions(), NavigationPreferences{},
                              input::builtinSchemes(), platform::TabletApi::WindowsInk, window);
@@ -347,6 +476,8 @@ QStringList runUiChecks(MainWindow* window, const QString& outputDirectory, QStr
         failures << QStringLiteral("Preferences mnemonic clash %1").arg(clash);
     }
     checkFocusFrames(&dialog, QStringLiteral("Preferences"), failures);
+    checkItemViewFocus(&dialog, QStringLiteral("Preferences"), outputDirectory, notes, failures);
+    dialog.hide();
     notes << measureSelectionInBothSchemes(dialog, outputDirectory, failures);
 
     checkShortcutPrompt(window, failures);

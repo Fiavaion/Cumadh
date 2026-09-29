@@ -18,6 +18,8 @@ add_executable(cre
   hotkeys.cpp
   import_options_dialog.h
   import_options_dialog.cpp
+  item_delegate.h
+  item_delegate.cpp
   preferences/app_preferences.h
   preferences/app_preferences.cpp
   preferences/hotkey_page.h
@@ -26,8 +28,6 @@ add_executable(cre
   preferences/navigation_text.cpp
   preferences/preferences_dialog.h
   preferences/preferences_dialog.cpp
-  preferences/selection_delegate.h
-  preferences/selection_delegate.cpp
   preferences/shortcut_capture_dialog.h
   preferences/shortcut_capture_dialog.cpp
   pressure_graph.h

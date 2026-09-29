@@ -1,5 +1,6 @@
 #include "app/objects_dock.h"
 
+#include "app/item_delegate.h"
 #include "app/viewport/vulkan_viewport.h"
 #include "app/widget_keys.h"
 #include "core/scene/scene.h"
@@ -21,6 +22,7 @@ ObjectsDock::ObjectsDock(VulkanViewport* viewport, QWidget* parent)
     m_list->setAccessibleName(tr("Objects"));
     m_list->setAccessibleDescription(tr("Press Space to show or hide the current object"));
     m_list->setSelectionMode(QAbstractItemView::SingleSelection);
+    installItemDelegate(m_list); // a visible selection and focus frame (item_delegate.h)
     label->setBuddy(m_list);
     connect(m_list, &QListWidget::itemChanged, this, &ObjectsDock::onItemChanged);
 
