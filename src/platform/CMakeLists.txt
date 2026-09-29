@@ -3,14 +3,22 @@
 if(WIN32)
   set(crash_handler_source crash_handler_windows.cpp)
   set(tablet_api_source tablet_api_windows.cpp)
+  set(process_memory_source process_memory_windows.cpp)
 else()
   set(crash_handler_source crash_handler_posix.cpp)
   set(tablet_api_source tablet_api_posix.cpp)
+  if(APPLE)
+    set(process_memory_source process_memory_macos.cpp)
+  else()
+    set(process_memory_source process_memory_linux.cpp)
+  endif()
 endif()
 
 add_library(cre_platform STATIC
   crash_handler.h
-  ${crash_handler_source})
+  ${crash_handler_source}
+  process_memory.h
+  ${process_memory_source})
 
 target_include_directories(cre_platform PUBLIC "${PROJECT_SOURCE_DIR}/src")
 target_compile_features(cre_platform PUBLIC cxx_std_20)

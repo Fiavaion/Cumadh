@@ -61,6 +61,16 @@ add_test(NAME cre_headless_imports_no_qt_or_vulkan
     "-DEXPECTED=${expected_import}"
     -P "${PROJECT_SOURCE_DIR}/cmake/CheckNoQtOrVulkanImports.cmake")
 
+# cre_multires_bench: the process's real memory against the multires estimate (PRD M2,
+# "subdivide a 10 k-quad base to level 6 ... within 10 %"). The full run is by hand in
+# a release build (docs/STATUS.md); ctest only checks that three levels run end to end.
+# Label `bench`: excluded from CI.
+add_executable(cre_multires_bench bench/multires_bench.cpp)
+target_link_libraries(cre_multires_bench PRIVATE cre_core cre_platform)
+cre_set_warnings(cre_multires_bench)
+add_test(NAME cre_multires_bench_small COMMAND cre_multires_bench --levels 3)
+set_tests_properties(cre_multires_bench_small PROPERTIES LABELS bench TIMEOUT 300)
+
 # cre_render_tests: CPU-side tests of the renderer's module. It links Vulkan headers
 # (through cre_render) but never calls Vulkan, so it runs without a GPU.
 add_executable(cre_render_tests
