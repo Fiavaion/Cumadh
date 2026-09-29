@@ -14,8 +14,9 @@
 // still count paged-out memory, so the comparison holds; it only gets slower). Per level it prints
 // one JSON object: the estimate, the growth of the level arrays' capacities, and the
 // process's used and peak memory growth (platform/process_memory.h), then the time
-// to re-smooth every level after an edit of level 1. Exit code 0 unless something
-// failed. Run it from a release build; debug heaps add their own overhead.
+// to bring every level up to date after an edit of level 1, re-smoothing only what the
+// edit reaches and then everything (ADR-009). Exit code 0 unless something failed. Run
+// it from a release build; debug heaps add their own overhead.
 
 #include "core/mesh/primitives.h"
 #include "core/multires/multires_mesh.h"
@@ -122,14 +123,18 @@ int main(int argc, char** argv) {
     cre::MultiresMesh mesh(std::move(base));
     const uint64_t baseUsed = cre::platform::processMemory()->usedBytes;
     uint64_t estimatedTotal = 0;
+    uint64_t shownBvh = 0; // only the shown level keeps a BVH
     for (int k = 1; k <= levels; ++k) {
         const cre::MemoryEstimate estimate = mesh.estimateNextLevel();
         const uint64_t available = cre::platform::systemMemory()->availableBytes;
-        if (!ignoreAvailable && estimate.cpuBytes + estimate.transientBytes > available / 10 * 9) {
+        // The level keeps its arrays and, while shown, its BVH; the previous level's BVH
+        // is freed at the same time, so growth runs slightly under this.
+        const uint64_t retained = estimate.cpuBytes + estimate.bvhBytes;
+        if (!ignoreAvailable && retained + estimate.transientBytes > available / 10 * 9) {
             std::printf(
                 "{\"stoppedBeforeLevel\":%d,\"needMiB\":%.0f,\"availableMiB\":%.0f,\"estimateCpuMiB\":%.1f,"
                 "\"estimateTransientMiB\":%.1f,\"estimateGpuMiB\":%.1f}\n",
-                k, mib(estimate.cpuBytes + estimate.transientBytes), mib(available), mib(estimate.cpuBytes),
+                k, mib(retained + estimate.transientBytes), mib(available), mib(estimate.cpuBytes),
                 mib(estimate.transientBytes), mib(estimate.gpuBytes));
             break;
         }
@@ -144,18 +149,18 @@ int main(int argc, char** argv) {
             return 1;
         }
         estimatedTotal += estimate.cpuBytes;
+        shownBvh = estimate.bvhBytes;
         const int64_t used = difference(after.usedBytes, before.usedBytes);
         const int64_t peak = difference(after.peakBytes, before.usedBytes);
         std::printf("{\"level\":%d,\"vertices\":%zu,\"faces\":%zu,\"seconds\":%.2f,\"estimateCpuMiB\":%.1f,"
-                    "\"estimateTransientMiB\":%.1f,\"estimateGpuMiB\":%.1f,\"allocatedGrowthMiB\":%.1f,"
-                    "\"usedGrowthMiB\":%.1f,\"usedOverEstimate\":%.4f,\"peakGrowthMiB\":%.1f,"
-                    "\"peakOverEstimatePlusTransient\":%.4f}\n",
+                    "\"estimateBvhMiB\":%.1f,\"estimateTransientMiB\":%.1f,\"estimateGpuMiB\":%.1f,"
+                    "\"allocatedGrowthMiB\":%.1f,\"usedGrowthMiB\":%.1f,\"usedOverEstimate\":%.4f,"
+                    "\"peakGrowthMiB\":%.1f,\"peakOverEstimatePlusTransient\":%.4f}\n",
                     k, mesh.active().positions.size(), mesh.active().faces.size(), seconds,
-                    mib(estimate.cpuBytes), mib(estimate.transientBytes), mib(estimate.gpuBytes),
-                    mib(mesh.allocatedBytes() - allocatedBefore), mib(used),
-                    static_cast<double>(used) / static_cast<double>(estimate.cpuBytes), mib(peak),
-                    static_cast<double>(peak) /
-                        static_cast<double>(estimate.cpuBytes + estimate.transientBytes));
+                    mib(estimate.cpuBytes), mib(estimate.bvhBytes), mib(estimate.transientBytes),
+                    mib(estimate.gpuBytes), mib(mesh.allocatedBytes() - allocatedBefore), mib(used),
+                    static_cast<double>(used) / static_cast<double>(retained), mib(peak),
+                    static_cast<double>(peak) / static_cast<double>(retained + estimate.transientBytes));
         std::fflush(stdout);
     }
 
@@ -164,29 +169,43 @@ int main(int argc, char** argv) {
     std::printf(
         "{\"levels\":%zu,\"estimatedLevelsMiB\":%.1f,\"usedByLevelsMiB\":%.1f,\"usedOverEstimate\":%.4f,"
         "\"processPeakMiB\":%.1f}\n",
-        mesh.levelCount() - 1, mib(estimatedTotal), mib(levelsUsed),
-        estimatedTotal == 0 ? 0.0 : static_cast<double>(levelsUsed) / static_cast<double>(estimatedTotal),
+        mesh.levelCount() - 1, mib(estimatedTotal + shownBvh), mib(levelsUsed),
+        estimatedTotal == 0
+            ? 0.0
+            : static_cast<double>(levelsUsed) / static_cast<double>(estimatedTotal + shownBvh),
         mib(end.peakBytes));
 
-    // Re-smoothing after a lower edit: move one level-1 vertex, then show the top again.
+    // Re-smoothing after a lower edit (ADR-009): move one level-1 vertex, then bring the
+    // levels above up to date, first only where the edit reaches, then all of them.
+    // updateThrough times the re-smoothing alone (showing the top would also build its
+    // BVH).
     if (mesh.levelCount() > 2) {
         const std::size_t top = mesh.highestLevel();
         if (!mesh.setActiveLevel(1)) {
             return 1;
         }
-        const cre::Vec3 moved = mesh.active().positions[0] * 1.1f;
-        const std::vector<uint32_t> vertex{0};
-        const std::vector<cre::Vec3> position{moved};
-        if (!mesh.setPositions(1, vertex, position)) {
-            return 1;
+        double seconds[2] = {0.0, 0.0};
+        for (const bool partial : {true, false}) {
+            mesh.setPartialResmoothing(partial);
+            const uint32_t vertex = partial ? 0 : 1;
+            const std::vector<uint32_t> vertices{vertex};
+            const std::vector<cre::Vec3> positions{mesh.active().positions[vertex] * 1.1f};
+            if (!mesh.setPositions(1, vertices, positions)) {
+                return 1;
+            }
+            const auto started = Clock::now();
+            std::string error;
+            if (!mesh.updateThrough(top, &error)) {
+                std::fprintf(stderr, "re-smoothing failed: %s\n", error.c_str());
+                return 1;
+            }
+            seconds[partial ? 0 : 1] = secondsSince(started);
         }
-        const auto started = Clock::now();
-        std::string error;
-        if (!mesh.setActiveLevel(top, &error)) {
-            std::fprintf(stderr, "re-smoothing failed: %s\n", error.c_str());
-            return 1;
-        }
-        std::printf("{\"resmoothLevels2To%zuSeconds\":%.2f}\n", top, secondsSince(started));
+        const cre::ResmoothStats& stats = mesh.resmoothStats();
+        std::printf("{\"resmoothLevels2To%zuAfterALevel1Edit\":{\"partialSeconds\":%.4f,\"fullSeconds\":%.2f,"
+                    "\"partialLevels\":%u,\"partialVertices\":%llu,\"topLevelVertices\":%zu}}\n",
+                    top, seconds[0], seconds[1], stats.partialLevels,
+                    static_cast<unsigned long long>(stats.partialVertices), mesh.level(top).positions.size());
     }
     return 0;
 }
