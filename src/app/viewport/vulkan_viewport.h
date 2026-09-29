@@ -55,11 +55,14 @@ class VulkanViewport final : public QWindow {
     VulkanViewport();
     ~VulkanViewport() override;
 
-    // Shows `scene` instead of the current one (whose GPU buffers are freed first) and
-    // frames the camera on it. If the renderer runs, this waits for the render thread
-    // to upload every object (false + `error` on failure, and nothing is shown);
-    // otherwise the upload happens when it starts and a failure is reported through
-    // renderError(). Null shows nothing. Emits sceneChanged().
+    // Shows `scene` instead of the current one and frames the camera on it. If the
+    // renderer runs, this first waits for the render thread to upload every object
+    // (the old buffers are freed first); `scene` becomes scene() only once that has
+    // worked. On failure (no GPU or CPU memory, or a render thread that does not
+    // answer) it returns false with `error`, and scene() is what is still drawn: null
+    // if the old buffers were freed, else the previous scene. Without a renderer the
+    // upload happens when it starts and a failure is reported through renderError().
+    // Null shows nothing. Emits sceneChanged() either way.
     bool setScene(std::shared_ptr<Scene> scene, QString* error);
     // The scene shown, or null. Change visibility through setObjectVisible() only.
     const Scene* scene() const { return m_scene.get(); }
@@ -108,9 +111,6 @@ class VulkanViewport final : public QWindow {
     bool readbackRecorded() const;
     ReadbackImage takeReadback();
 
-    // Runs `job` on the render thread with its device and renderer, and waits for it
-    // (null context if the renderer is not running). For the benchmark.
-    void runOnRenderThread(const RenderThread::Job& job);
     // Runs `job` on the render thread without waiting; `done` then runs on the UI
     // thread (unless the viewport is gone by then).
     void postToRenderThread(RenderThread::Job job, std::function<void()> done);
@@ -140,10 +140,17 @@ class VulkanViewport final : public QWindow {
     void scheduleFrame();
     void startRendering();
     void stopRendering();
+    // What setScene() uploads with a running renderer: empty on success, else the
+    // user-readable error. `buffersFreed` tells whether the old meshes are gone.
+    QString uploadScene(const std::shared_ptr<Scene>& scene, bool& buffersFreed);
     void onRenderFailure(RenderFailure failure, const QString& detail);
     void frameIfPending();
 
     std::unique_ptr<RenderThread> m_renderThread;
+    // Changes whenever a render thread starts or stops. Status messages carry the value
+    // their thread started with, and those from an earlier thread are dropped: a
+    // "started" queued just before a join must not mark the viewport as running.
+    uint64_t m_threadGeneration = 0;
     std::shared_ptr<Scene> m_scene;
     Camera m_camera;
     CameraBookmarks m_bookmarks;

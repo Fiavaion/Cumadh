@@ -18,6 +18,7 @@
 #include "render/gpu_mesh.h"
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <span>
 #include <string>
@@ -78,8 +79,11 @@ class Renderer {
 
     // Replaces the displayed meshes, one GpuMesh (buffer set) per scene object, in
     // order. Frees the old ones first, after waiting for the GPU to finish with them.
-    // On failure nothing is displayed and `error` says why.
-    bool setMeshes(std::span<const Mesh* const> meshes, std::string& error);
+    // On failure nothing is displayed and `error` says why. If `stop` is given, it is
+    // asked before each object; when it returns true the upload ends there, as a
+    // failure ("stopped").
+    bool setMeshes(std::span<const Mesh* const> meshes, std::string& error,
+                   const std::function<bool()>& stop = nullptr);
     void clearMeshes();
     const std::vector<std::unique_ptr<GpuMesh>>& meshes() const { return m_meshes; }
 

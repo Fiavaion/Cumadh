@@ -225,11 +225,16 @@ void Renderer::releaseTargets() {
     m_extent = {};
 }
 
-bool Renderer::setMeshes(std::span<const Mesh* const> meshes, std::string& error) {
+bool Renderer::setMeshes(std::span<const Mesh* const> meshes, std::string& error,
+                         const std::function<bool()>& stop) {
     clearMeshes(); // before uploading, so old and new never need GPU memory together
     std::vector<std::unique_ptr<GpuMesh>> uploaded;
     uploaded.reserve(meshes.size());
     for (const Mesh* mesh : meshes) {
+        if (stop && stop()) {
+            error = "stopped";
+            return false; // `uploaded` frees what was done
+        }
         auto gpuMesh = std::make_unique<GpuMesh>();
         if (!gpuMesh->upload(m_device, *mesh, error)) {
             return false; // `uploaded` frees what did fit

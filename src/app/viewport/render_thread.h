@@ -14,7 +14,12 @@
 //     BVH nodes are meant to be posted the same way (ARCHITECTURE §3, "GpuUploader").
 // Results come back through Callbacks, invoked on this thread; the viewport forwards
 // them to the UI thread as queued calls. Nothing here ever waits for the UI thread, so
-// the UI thread may wait for this one (call(), the destructor) without deadlock.
+// the UI thread may wait for this one (call(), stop()) without deadlock.
+//
+// Those waits are bounded (ADR-006 "Bounded waits"): a driver that never returns from
+// a fence wait or a present must not hang the UI. call() gives up on a job that has not
+// started by the deadline; stop() detaches a thread that has not finished by then, and
+// the owner must then leak this object, since the thread still uses it.
 //
 // Qt-free: the window system layer supplies the Vulkan instance and surface, and must
 // keep the surface alive until the RenderThread is destroyed.
@@ -25,6 +30,7 @@
 
 #include <vulkan/vulkan.h>
 
+#include <chrono>
 #include <condition_variable>
 #include <deque>
 #include <functional>
@@ -99,9 +105,14 @@ class RenderThread {
     };
     using Job = std::function<void(RenderContext*)>; // null context: no renderer
 
+    // How long the UI thread waits for this thread by default: far longer than any
+    // frame or small upload, short enough that a hung driver does not look like a
+    // hung application for long.
+    static constexpr std::chrono::milliseconds kDefaultWait{10'000};
+
     RenderThread(Setup setup, Callbacks callbacks);
-    // Stops the thread and joins it; by then the GPU is idle and every Vulkan object
-    // the thread made, the device included, is destroyed.
+    // Stops the thread and joins it, however long that takes. Call stop() first to
+    // bound the wait.
     ~RenderThread();
 
     RenderThread(const RenderThread&) = delete;
@@ -113,8 +124,18 @@ class RenderThread {
     // Runs `job` on the render thread before the next frame. If the thread has no
     // renderer (it failed or stopped), the job runs at once, here, with nullptr.
     void post(Job job);
-    // post() and wait for the job to finish.
-    void call(const Job& job);
+    // post() and wait for the job to finish; an exception from the job is rethrown
+    // here. If the job has not started within `timeout` (the thread is stuck in the
+    // driver), it is cancelled, an error is logged and this returns false. A job that
+    // has started is waited for to the end, since it may use the caller's variables.
+    bool call(const Job& job, std::chrono::milliseconds timeout = kDefaultWait);
+
+    // Asks the thread to stop and waits up to `timeout` for it. True: it has been
+    // joined, the GPU is idle and every Vulkan object the thread made, the device
+    // included, is destroyed. False: it is still running (stuck in the driver); it has
+    // been detached and its callbacks will no longer be called, and this object must
+    // never be destroyed, because the thread still uses it (ADR-006).
+    bool stop(std::chrono::milliseconds timeout = kDefaultWait);
 
     // Copies the next presented frame back to the CPU. readbackReady() turns true
     // before the framePresented callback of that frame.
@@ -132,6 +153,10 @@ class RenderThread {
 
     void run();
     bool start();
+    bool stopRequested() const;
+    // Calls one of m_callbacks unless stop() has given up on this thread.
+    template <typename Report>
+    void report(const Report& callback);
     FrameResult drawFrame(const FrameState& state, bool readback);
     bool ensureSwapchain(const FrameState& state, bool& zeroSize);
     void recordReadback(VkCommandBuffer commands, VkImage image);
@@ -140,6 +165,8 @@ class RenderThread {
 
     Setup m_setup;
     Callbacks m_callbacks;
+    std::mutex m_callbackMutex; // held while a callback runs; guards m_callbacksArmed
+    bool m_callbacksArmed = true;
 
     // Shared with the UI thread, under m_mutex.
     mutable std::mutex m_mutex;
@@ -149,6 +176,8 @@ class RenderThread {
     bool m_readbackRequested = false;
     bool m_stopRequested = false;
     bool m_finished = false; // the thread no longer runs jobs
+    bool m_exited = false;   // run() has returned from everything it does
+    std::condition_variable m_exit;
     std::deque<Job> m_jobs;
     FrameReadback m_readback;
     bool m_readbackReady = false;

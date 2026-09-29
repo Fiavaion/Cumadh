@@ -12,6 +12,8 @@
 #include <spdlog/spdlog.h>
 
 #include <cmath>
+#include <exception>
+#include <new>
 #include <string>
 #include <utility>
 
@@ -113,39 +115,63 @@ void VulkanViewport::startRendering() {
     setup.state = frameState();
 
     // The callbacks run on the render thread: forward each to the UI thread. The
-    // thread is joined before this object goes, and Qt drops queued calls to a
-    // deleted object.
+    // thread is joined (or, if it hangs, disarmed) before this object goes, and Qt
+    // drops queued calls to a deleted object. A message from a thread that has since
+    // been stopped is dropped (m_threadGeneration).
+    const uint64_t generation = ++m_threadGeneration;
     RenderThread::Callbacks callbacks;
-    callbacks.started = [this](const RenderInfo& info) {
+    callbacks.started = [this, generation](const RenderInfo& info) {
         QMetaObject::invokeMethod(
             this,
-            [this, info] {
-                m_info = info;
-                m_rendererRunning = true;
+            [this, generation, info] {
+                if (generation == m_threadGeneration) {
+                    m_info = info;
+                    m_rendererRunning = true;
+                }
             },
             Qt::QueuedConnection);
     };
-    callbacks.framePresented = [this] {
+    callbacks.framePresented = [this, generation] {
         QMetaObject::invokeMethod(
             this,
-            [this] {
+            [this, generation] {
+                if (generation != m_threadGeneration) {
+                    return;
+                }
                 vulkanInstance()->presentQueued(this); // Qt's hook after a present (Wayland)
                 ++m_framesPresented;
                 emit framePresented(m_framesPresented);
             },
             Qt::QueuedConnection);
     };
-    callbacks.failed = [this](RenderFailure failure, const std::string& detail) {
+    callbacks.failed = [this, generation](RenderFailure failure, const std::string& detail) {
         QMetaObject::invokeMethod(
-            this, [this, failure, text = QString::fromStdString(detail)] { onRenderFailure(failure, text); },
+            this,
+            [this, generation, failure, text = QString::fromStdString(detail)] {
+                if (generation == m_threadGeneration) {
+                    onRenderFailure(failure, text);
+                }
+            },
             Qt::QueuedConnection);
     };
     m_renderThread = std::make_unique<RenderThread>(std::move(setup), std::move(callbacks));
 }
 
 void VulkanViewport::stopRendering() {
-    m_renderThread.reset(); // joins: the GPU is idle and the swapchain is gone
+    ++m_threadGeneration; // messages the old thread has queued are now stale
     m_rendererRunning = false;
+    if (!m_renderThread) {
+        return;
+    }
+    if (m_renderThread->stop()) {
+        m_renderThread.reset(); // joined: the GPU is idle and the swapchain is gone
+        return;
+    }
+    // The thread is stuck in the driver and has been detached. It still uses the
+    // RenderThread object, so that is leaked on purpose, with its device (ADR-006
+    // "Bounded waits"). Do not start another on this window.
+    static_cast<void>(m_renderThread.release());
+    m_renderFailed = true;
 }
 
 void VulkanViewport::onRenderFailure(RenderFailure failure, const QString& detail) {
@@ -172,35 +198,62 @@ void VulkanViewport::onRenderFailure(RenderFailure failure, const QString& detai
 }
 
 bool VulkanViewport::setScene(std::shared_ptr<Scene> scene, QString* error) {
-    m_scene = std::move(scene);
-    m_framePending = true;
-    bool uploaded = true;
+    // Transactional: the panel, framing and picking never see a scene that is not drawn.
+    QString failure;
+    bool buffersFreed = false;
     if (m_renderThread) {
-        const std::vector<std::shared_ptr<const Mesh>> shown = meshesOf(m_scene);
-        std::string uploadError;
-        // Waits for the upload; std::bad_alloc from it is rethrown here. One job for
-        // every object: the old buffers are freed, then each object gets its own.
-        m_renderThread->call([&](RenderContext* context) {
+        failure = uploadScene(scene, buffersFreed);
+    }
+    if (failure.isEmpty()) {
+        m_scene = std::move(scene);
+    } else {
+        spdlog::error("{}", failure.toStdString());
+        if (buffersFreed) {
+            m_scene.reset(); // the previous scene is no longer on the GPU either
+        }
+        if (error != nullptr) {
+            *error = failure;
+        }
+    }
+    m_framePending = true;
+    emit sceneChanged();
+    frameIfPending();
+    scheduleFrame();
+    return failure.isEmpty();
+}
+
+QString VulkanViewport::uploadScene(const std::shared_ptr<Scene>& scene, bool& buffersFreed) {
+    buffersFreed = false;
+    bool uploaded = true;
+    std::string uploadError;
+    try {
+        const std::vector<std::shared_ptr<const Mesh>> shown = meshesOf(scene);
+        // One job for every object: the old buffers are freed, then each object gets
+        // its own. Waits for it; an exception from it is rethrown here.
+        const bool answered = m_renderThread->call([&](RenderContext* context) {
             if (context == nullptr) {
                 return; // no renderer: nothing to upload to
             }
+            buffersFreed = true;
             std::vector<const Mesh*> meshes;
             for (const std::shared_ptr<const Mesh>& mesh : shown) {
                 meshes.push_back(mesh.get());
             }
             uploaded = context->renderer.setMeshes(meshes, uploadError);
         });
-        if (!uploaded && error != nullptr) {
-            *error = tr("The mesh could not be displayed: %1").arg(QString::fromStdString(uploadError));
+        if (!answered) {
+            return tr("The mesh could not be displayed: the 3D viewport is not responding.");
         }
+    } catch (const std::bad_alloc&) {
+        // Display needs triangulated copies of the mesh; a huge one can exhaust memory.
+        return tr("There is not enough memory to display the mesh.");
+    } catch (const std::exception& e) {
+        return tr("The mesh could not be displayed: %1").arg(QString::fromUtf8(e.what()));
     }
     if (!uploaded) {
-        m_scene.reset();
+        return tr("The mesh could not be displayed: %1").arg(QString::fromStdString(uploadError));
     }
-    emit sceneChanged();
-    frameIfPending();
-    scheduleFrame();
-    return uploaded;
+    return {};
 }
 
 void VulkanViewport::setObjectVisible(std::size_t index, bool visible) {
@@ -293,14 +346,6 @@ ReadbackImage VulkanViewport::takeReadback() {
     image.pixels = std::move(frame.pixels);
     image.error = QString::fromStdString(frame.error);
     return image;
-}
-
-void VulkanViewport::runOnRenderThread(const RenderThread::Job& job) {
-    if (m_renderThread) {
-        m_renderThread->call(job);
-    } else {
-        job(nullptr);
-    }
 }
 
 void VulkanViewport::postToRenderThread(RenderThread::Job job, std::function<void()> done) {

@@ -36,7 +36,6 @@
 #include <spdlog/spdlog.h>
 
 #include <memory>
-#include <new>
 
 namespace cre::app {
 
@@ -376,13 +375,7 @@ bool MainWindow::importMeshFile(const QString& path, QString* error) {
             triangles += triangleCount(object.mesh);
             vertices += object.mesh.vertexCount();
         }
-        try {
-            ok = m_viewport->setScene(std::move(scene), &message);
-        } catch (const std::bad_alloc&) {
-            // Display needs triangulated copies of the mesh; a huge one can exhaust memory.
-            ok = false;
-            message = tr("Not enough memory to display %1").arg(fileName);
-        }
+        ok = m_viewport->setScene(std::move(scene), &message); // reports running out of memory
         const double totalSeconds = static_cast<double>(timer.elapsed()) / 1000.0;
         spdlog::info("Imported {}: {} objects, {} vertices, {} triangles; read in {:.2f} s, displayed after "
                      "{:.2f} s",

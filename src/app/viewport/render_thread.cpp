@@ -9,8 +9,8 @@
 #include <spdlog/spdlog.h>
 
 #include <exception>
-#include <future>
 #include <limits>
+#include <memory>
 #include <utility>
 
 namespace cre::app {
@@ -46,12 +46,51 @@ RenderThread::RenderThread(Setup setup, Callbacks callbacks)
 }
 
 RenderThread::~RenderThread() {
-    {
-        const std::lock_guard lock(m_mutex);
-        m_stopRequested = true;
+    if (m_thread.joinable()) {
+        {
+            const std::lock_guard lock(m_mutex);
+            m_stopRequested = true;
+        }
+        m_wake.notify_all();
+        m_thread.join();
     }
+}
+
+bool RenderThread::stop(std::chrono::milliseconds timeout) {
+    if (!m_thread.joinable()) {
+        return true;
+    }
+    std::unique_lock lock(m_mutex);
+    m_stopRequested = true;
     m_wake.notify_all();
-    m_thread.join();
+    if (m_exit.wait_for(lock, timeout, [this] { return m_exited; })) {
+        lock.unlock();
+        m_thread.join(); // returns at once: run() has finished
+        return true;
+    }
+    lock.unlock();
+    spdlog::error("The viewport's render thread did not stop within {} ms (stuck in the graphics "
+                  "driver?); it is left running and its GPU device is not destroyed",
+                  timeout.count());
+    {
+        const std::lock_guard callbackLock(m_callbackMutex);
+        m_callbacksArmed = false; // its owner may be gone by the time it reports anything
+    }
+    m_thread.detach();
+    return false;
+}
+
+bool RenderThread::stopRequested() const {
+    const std::lock_guard lock(m_mutex);
+    return m_stopRequested;
+}
+
+template <typename Report>
+void RenderThread::report(const Report& callback) {
+    const std::lock_guard lock(m_callbackMutex);
+    if (m_callbacksArmed) {
+        callback();
+    }
 }
 
 void RenderThread::setState(const FrameState& state, bool drawFrame) {
@@ -75,18 +114,51 @@ void RenderThread::post(Job job) {
     runJob(job, nullptr);
 }
 
-void RenderThread::call(const Job& job) {
-    std::promise<void> done;
-    std::future<void> finished = done.get_future();
-    post([&job, &done](RenderContext* context) {
+bool RenderThread::call(const Job& job, std::chrono::milliseconds timeout) {
+    // Shared with the posted job, which may outlive this call if it is cancelled.
+    struct Call {
+        enum class Stage { Pending, Running, Done, Cancelled };
+        std::mutex mutex;
+        std::condition_variable changed;
+        Stage stage = Stage::Pending;
+        std::exception_ptr error;
+    };
+    const auto shared = std::make_shared<Call>();
+    post([shared, &job](RenderContext* context) {
+        {
+            const std::lock_guard lock(shared->mutex);
+            if (shared->stage == Call::Stage::Cancelled) {
+                return; // the caller has returned: `job` and what it refers to are gone
+            }
+            shared->stage = Call::Stage::Running;
+        }
+        std::exception_ptr error;
         try {
             job(context);
-            done.set_value();
         } catch (...) {
-            done.set_exception(std::current_exception()); // rethrown to the caller below
+            error = std::current_exception(); // rethrown to the caller below
         }
+        {
+            const std::lock_guard lock(shared->mutex);
+            shared->stage = Call::Stage::Done;
+            shared->error = error;
+        }
+        shared->changed.notify_all();
     });
-    finished.get();
+
+    std::unique_lock lock(shared->mutex);
+    if (!shared->changed.wait_for(lock, timeout, [&] { return shared->stage != Call::Stage::Pending; })) {
+        shared->stage = Call::Stage::Cancelled;
+        spdlog::error("The viewport's render thread did not take a job within {} ms (stuck in the "
+                      "graphics driver?); the job was cancelled",
+                      timeout.count());
+        return false;
+    }
+    shared->changed.wait(lock, [&] { return shared->stage == Call::Stage::Done; });
+    if (shared->error) {
+        std::rethrow_exception(shared->error);
+    }
+    return true;
 }
 
 void RenderThread::requestReadback() {
@@ -162,7 +234,7 @@ void RenderThread::run() {
         std::deque<Job> jobs;
         jobs.swap(m_jobs);
         const bool frame = canDraw();
-        const FrameState state = m_state;
+        FrameState state = m_state;
         const bool readback = frame && m_readbackRequested;
         if (frame) {
             m_frameRequested = false;
@@ -170,9 +242,24 @@ void RenderThread::run() {
         }
         lock.unlock();
 
-        RenderContext context{*m_device, *m_renderer};
-        for (const Job& job : jobs) {
-            runJob(job, &context); // uploads land before the frame that shows them
+        if (!jobs.empty()) {
+            RenderContext context{*m_device, *m_renderer};
+            for (const Job& job : jobs) {
+                runJob(job, &context); // uploads land before the frame that shows them
+            }
+            if (!frame) {
+                continue;
+            }
+            // The UI thread may have handed over new state for the new meshes while the
+            // jobs ran (a new scene's visibility, a camera framed on it): draw with that,
+            // never new meshes with the state of the old ones.
+            const std::lock_guard relock(m_mutex);
+            state = m_state;
+            if (!state.exposed || state.pixelSize.width == 0 || state.pixelSize.height == 0) {
+                m_frameRequested = true; // drawn when it is shown again
+                m_readbackRequested = m_readbackRequested || readback;
+                continue;
+            }
         }
         if (!frame) {
             continue;
@@ -190,6 +277,11 @@ void RenderThread::run() {
         }
     }
     shutDown();
+    {
+        const std::lock_guard lock(m_mutex);
+        m_exited = true;
+    }
+    m_exit.notify_all(); // the last use of this object on this thread
 }
 
 bool RenderThread::start() {
@@ -235,7 +327,7 @@ bool RenderThread::start() {
     }
     if (!m_renderer) {
         spdlog::error("The renderer could not start: {}", error);
-        m_callbacks.failed(RenderFailure::Start, error);
+        report([&] { m_callbacks.failed(RenderFailure::Start, error); });
         return false;
     }
 
@@ -247,7 +339,7 @@ bool RenderThread::start() {
     spdlog::info("Vulkan device: {} (API {}.{}.{}), rendering on its own thread", props.deviceName,
                  VK_API_VERSION_MAJOR(props.apiVersion), VK_API_VERSION_MINOR(props.apiVersion),
                  VK_API_VERSION_PATCH(props.apiVersion));
-    m_callbacks.started(started);
+    report([&] { m_callbacks.started(started); });
 
     if (!m_setup.meshes.empty()) {
         std::vector<const Mesh*> meshes;
@@ -257,12 +349,14 @@ bool RenderThread::start() {
         std::string uploadError;
         bool uploaded = false;
         try {
-            uploaded = m_renderer->setMeshes(meshes, uploadError);
+            // A stop request (the window closing) lands between objects, not after all
+            // of them; one large object still uploads to the end (TD-001).
+            uploaded = m_renderer->setMeshes(meshes, uploadError, [this] { return stopRequested(); });
         } catch (const std::bad_alloc&) {
             uploadError = "not enough memory";
         }
-        if (!uploaded) {
-            m_callbacks.failed(RenderFailure::Upload, uploadError);
+        if (!uploaded && !stopRequested()) {
+            report([&] { m_callbacks.failed(RenderFailure::Upload, uploadError); });
         }
         m_setup.meshes.clear(); // the viewport holds its own references
     }
@@ -283,7 +377,7 @@ RenderThread::FrameResult RenderThread::drawFrame(const FrameState& state, bool 
     FrameSlot& slot = m_slots[slotIndex];
     const auto lost = [this](const char* what) {
         spdlog::error("The viewport stopped rendering: {}", what);
-        m_callbacks.failed(RenderFailure::Lost, what);
+        report([&] { m_callbacks.failed(RenderFailure::Lost, what); });
         return FrameResult::Stop;
     };
 
@@ -370,7 +464,7 @@ RenderThread::FrameResult RenderThread::drawFrame(const FrameState& state, bool 
         vk.vkWaitForFences(device, 1, &slot.fence, VK_TRUE, std::numeric_limits<uint64_t>::max());
         decodeReadback();
     }
-    m_callbacks.framePresented();
+    report([&] { m_callbacks.framePresented(); });
     return FrameResult::Presented;
 }
 
@@ -390,14 +484,16 @@ bool RenderThread::ensureSwapchain(const FrameState& state, bool& zeroSize) {
         zeroSize = true;
         return true;
     case gpu::SwapchainStatus::SurfaceLost:
-        m_callbacks.failed(RenderFailure::Lost, "the window surface was lost");
+        report([&] { m_callbacks.failed(RenderFailure::Lost, "the window surface was lost"); });
         return false;
-    default: m_callbacks.failed(RenderFailure::Lost, "the swapchain could not be created"); return false;
+    default:
+        report([&] { m_callbacks.failed(RenderFailure::Lost, "the swapchain could not be created"); });
+        return false;
     }
     m_swapchainDirty = false;
     if (!m_renderer->resize(m_swapchain->extent())) {
         spdlog::error("The viewport's render targets could not be allocated");
-        m_callbacks.failed(RenderFailure::Memory, "no GPU memory for the render targets");
+        report([&] { m_callbacks.failed(RenderFailure::Memory, "no GPU memory for the render targets"); });
         return false;
     }
     return true;
