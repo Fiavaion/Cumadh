@@ -266,6 +266,10 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Level %1 could not be shown: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Level %1 of %2 was not added. It would need about %3 of memory (%4 at the peak while it is built, on top of the %5 the levels hold now) and %6 of GPU memory; the budget is %7 of memory and %8 of GPU memory. The budget can be changed in preferences.ini (multires/memoryBudgetMiB, multires/gpuBudgetMiB).</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1069,6 +1073,10 @@ Press Esc to cancel.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Import &lt;mesh&gt;, subdivide it to level 3, sculpt dabs updated on the GPU in part, and check each frame equals a full upload of the level, then exit. Exit code 0 means pass.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>With --smoke-nav, --smoke-tablet or --smoke-multires: save the checked frames or panels as PNG files in &lt;dir&gt;.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1090,6 +1098,14 @@ Press Esc to cancel.</source>
     </message>
     <message>
         <source>With --bench-render: generate a torus of about &lt;triangles&gt; triangles.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Brush latency benchmark: generate a torus, subdivide it until the shown level has at least &lt;faces&gt; faces, time dabs (gather, displace, normals, partial upload, frame), print JSON, then exit.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>With --bench-dab: dabs to measure (default 200).</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
