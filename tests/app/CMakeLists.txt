@@ -15,6 +15,12 @@ set_tests_properties(cre_smoke_render PROPERTIES LABELS gpu TIMEOUT 180)
 add_test(NAME cre_smoke_nav COMMAND cre --smoke-nav "${PROJECT_SOURCE_DIR}/tests/data/quad_sphere.obj")
 set_tests_properties(cre_smoke_nav PROPERTIES LABELS gpu TIMEOUT 180)
 
+# Subdivision levels (PRD M2, MUDBOX_PARITY §7/§8): Shift+D to level 5, Page Up/Down,
+# the memory-budget refusal, a level-2 edit propagated to level 5 with its detail kept
+# (numeric and pictures), deleting levels. Fails on any validation error.
+add_test(NAME cre_smoke_multires COMMAND cre --smoke-multires "${PROJECT_SOURCE_DIR}/tests/data/quad_sphere.obj")
+set_tests_properties(cre_smoke_multires PROPERTIES LABELS gpu TIMEOUT 300)
+
 # Tablet input (PRD M1): synthetic pen, eraser and mouse events through Qt's platform
 # input entry point; checks the recorded samples and the Tablet Diagnostics panel.
 add_test(NAME cre_smoke_tablet COMMAND cre --smoke-tablet)

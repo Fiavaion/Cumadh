@@ -257,6 +257,55 @@ QString VulkanViewport::uploadScene(const std::shared_ptr<Scene>& scene, bool& b
     return {};
 }
 
+void VulkanViewport::showLevel(std::size_t index, std::size_t level,
+                               std::function<void(const QString& error)> done) {
+    if (!m_scene || index >= m_scene->objects.size() || level >= m_scene->objects[index].mesh.levelCount()) {
+        done(tr("There is no such subdivision level."));
+        return;
+    }
+    // Filled in by the job on the render thread, read in `finished` on this one.
+    struct Upload {
+        bool ok = true;
+        std::string error;
+    };
+    auto upload = std::make_shared<Upload>();
+    const std::shared_ptr<Scene> scene = m_scene;
+    std::shared_ptr<const Mesh> mesh = scene->objects[index].mesh.sharedLevel(level);
+    auto job = [index, mesh = std::move(mesh), upload](RenderContext* context) {
+        if (context == nullptr) {
+            return; // no renderer: the next one uploads the active level when it starts
+        }
+        try {
+            upload->ok = context->renderer.replaceMesh(index, *mesh, upload->error);
+        } catch (const std::bad_alloc&) {
+            upload->ok = false;
+            upload->error = "there is not enough memory";
+        } catch (const std::exception& e) {
+            upload->ok = false;
+            upload->error = e.what();
+        }
+    };
+    auto finished = [this, scene, index, level, upload, done = std::move(done)] {
+        if (scene != m_scene) {
+            done(tr("The scene was replaced before the level could be shown."));
+            return;
+        }
+        if (!upload->ok) {
+            done(tr("The level could not be displayed: %1").arg(QString::fromStdString(upload->error)));
+            return;
+        }
+        scene->objects[index].mesh.setActiveLevel(level); // current, so nothing is re-smoothed here
+        emit objectLevelChanged(static_cast<int>(index));
+        scheduleFrame();
+        done(QString());
+    };
+    postToRenderThread(std::move(job), std::move(finished));
+}
+
+bool VulkanViewport::finishRenderJobs() {
+    return !m_renderThread || m_renderThread->call([](RenderContext*) {});
+}
+
 void VulkanViewport::setObjectVisible(std::size_t index, bool visible) {
     if (!m_scene || index >= m_scene->objects.size() || m_scene->objects[index].visible == visible) {
         return;

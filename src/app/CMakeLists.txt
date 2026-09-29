@@ -20,6 +20,8 @@ add_executable(cre
   import_options_dialog.cpp
   item_delegate.h
   item_delegate.cpp
+  level_controller.h
+  level_controller.cpp
   preferences/app_preferences.h
   preferences/app_preferences.cpp
   preferences/hotkey_page.h
@@ -33,6 +35,8 @@ add_executable(cre
   pressure_graph.h
   pressure_graph.cpp
   qt_paths.h
+  smoke_multires.h
+  smoke_multires.cpp
   smoke_nav.h
   smoke_render_thread.h
   smoke_render_thread.cpp

@@ -243,6 +243,94 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
 </context>
 <context>
+    <name>cre::app::LevelController</name>
+    <message>
+        <source>No object</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: level %2 of 0–%3</source>
+        <extracomment>%1 object name, %2 its shown subdivision level, %3 its highest level (0 = the base mesh)</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>(working…)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Subdivision Levels</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>There is not enough memory.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Level %1 of %2 was not added. It would need about %3 of memory (%4 at the peak while it is built, on top of the %5 the levels hold now) and %6 of GPU memory; the budget is %7 of memory and %8 of GPU memory. The budget can be changed in preferences.ini (multires/memoryBudgetMiB, multires/gpuBudgetMiB).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>unlimited</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add New Subdivision Level</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Adding level %1 to %2…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Level %1 could not be added: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: added level %2 (%3 faces) in %4 s</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is at its highest level (%2).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Updating level %1 of %2…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Level %1 could not be updated: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is at its base level.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 has no level above its base.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Delete level %1 of %2? Its sculpted detail will be lost; this cannot be undone yet.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: deleted level %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 has no level below the one shown.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Delete the levels below level %1 of %2? Level %1 becomes the base; the detail of the lower levels is kept in it. This cannot be undone yet.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: level %2 is now the base</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>cre::app::MainWindow</name>
     <message>
         <source>3D viewport</source>
@@ -293,6 +381,10 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Subdivision level</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Saved hotkeys could not be read (%1); using the defaults.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -310,6 +402,50 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
     <message>
         <source>Change navigation and hotkeys</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Mesh</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Add New Subdivision Level</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Subdivide the current object once more and show the new level</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Step &amp;Up a Level</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show the current object&apos;s next higher level</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Step &amp;Down a Level</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show the current object&apos;s next lower level</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Delete &amp;Highest Level</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Delete the current object&apos;s highest subdivision level</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Delete &amp;Lower Levels</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Make the shown level the current object&apos;s base and delete the levels below it</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -560,6 +696,10 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
     <message>
         <source>Press Space to show or hide the current object</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Subdivision level</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -886,6 +1026,18 @@ Press Esc to cancel.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>There is no such subdivision level.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The scene was replaced before the level could be shown.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The level could not be displayed: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>The mesh could not be displayed: %1</source>
         <translation type="unfinished"></translation>
     </message>
@@ -913,7 +1065,11 @@ Press Esc to cancel.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>With --smoke-nav or --smoke-tablet: save the checked frames or panels as PNG files in &lt;dir&gt;.</source>
+        <source>Import &lt;mesh&gt;, add subdivision levels with Shift+D, step with Page Up and Page Down, edit a lower level and check the edit reaches the higher ones with their detail kept, then exit. Exit code 0 means pass.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>With --smoke-nav, --smoke-tablet or --smoke-multires: save the checked frames or panels as PNG files in &lt;dir&gt;.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

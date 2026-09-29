@@ -72,6 +72,7 @@ struct RenderInfo {
     VkPhysicalDeviceProperties properties{};
     VkFormat colorFormat = VK_FORMAT_UNDEFINED;
     bool readbackSupported = false;
+    VkDeviceSize deviceLocalBytes = 0; // the largest device-local heap (gpu::Device)
 };
 
 // A presented frame copied back to the CPU, decoded to RGB.

@@ -11,10 +11,14 @@
 // drawn only when something asks for one, so an idle viewport costs no GPU time.
 //
 // Each scene object is uploaded as its own buffer set and drawn with its own draw call
-// (render/renderer.h). The render thread reads the objects' meshes through shared
-// pointers into the scene, so a scene's object list and meshes never change once it is
-// shown; only the visibility flags do, on the UI thread, and they reach the render
-// thread as a copy in FrameState. A new scene replaces the old one entirely.
+// (render/renderer.h). What an object shows is its active subdivision level. The
+// render thread reads level meshes only inside upload jobs, holding a shared pointer
+// to the level it uploads, so deleting a level never pulls a mesh from under it. A
+// scene's object list never changes once it is shown (a new scene replaces the old
+// one entirely); visibility flags change on the UI thread and reach the render thread
+// as a copy in FrameState. An object's levels change only through the level commands
+// (level_controller.h), which switch the active level with showLevel() once its mesh
+// is on the GPU, and write level positions only after finishRenderJobs().
 
 #include "app/viewport/render_thread.h"
 #include "core/math/bounds.h"
@@ -66,6 +70,21 @@ class VulkanViewport final : public QWindow {
     bool setScene(std::shared_ptr<Scene> scene, QString* error);
     // The scene shown, or null. Change visibility through setObjectVisible() only.
     const Scene* scene() const { return m_scene.get(); }
+    // The same, for the level commands (level_controller.h), the only code that
+    // changes an object's levels (see the rules above).
+    std::shared_ptr<Scene> sharedScene() const { return m_scene; }
+
+    // Shows subdivision level `level` of object `index` (MUDBOX_PARITY §7, §8 Page
+    // Up/Down): uploads that level's mesh on the render thread without waiting, then,
+    // back on the UI thread, makes it the object's active level, emits
+    // objectLevelChanged() and calls `done` with an empty string. The level must be
+    // current (MultiresMesh::isCurrent). On failure, or if the scene was replaced
+    // meanwhile, nothing changes and `done` gets the reason (user-readable).
+    void showLevel(std::size_t index, std::size_t level, std::function<void(const QString& error)> done);
+    // Waits until the render thread has run every job posted so far (up to
+    // RenderThread::kDefaultWait), so no upload still reads a level mesh. False if it
+    // did not answer.
+    bool finishRenderJobs();
     // Shows or hides object `index` (MUDBOX_PARITY §11 Object List visibility) and
     // emits objectVisibilityChanged(). The camera does not move. Out-of-range: no-op.
     void setObjectVisible(std::size_t index, bool visible);
@@ -104,6 +123,8 @@ class VulkanViewport final : public QWindow {
     VkFormat colorFormat() const { return m_info.colorFormat; }
     // Whether presented frames can be copied back (readback).
     bool supportsGrab() const { return m_info.readbackSupported; }
+    // The largest device-local memory heap (0 before the renderer started).
+    VkDeviceSize deviceLocalBytes() const { return m_info.deviceLocalBytes; }
 
     // Pixel readback, used by the smoke tests. Request it, wait for framePresented
     // until readbackRecorded(), then take it.
@@ -125,6 +146,8 @@ class VulkanViewport final : public QWindow {
     // The scene was replaced (setScene): the object list is new.
     void sceneChanged();
     void objectVisibilityChanged(int index);
+    // Object `index` now shows another subdivision level (showLevel).
+    void objectLevelChanged(int index);
     // The renderer could not start or stopped, or a mesh could not be uploaded
     // (user-readable).
     void renderError(const QString& message);

@@ -26,9 +26,18 @@ ObjectsDock::ObjectsDock(VulkanViewport* viewport, QWidget* parent)
     label->setBuddy(m_list);
     connect(m_list, &QListWidget::itemChanged, this, &ObjectsDock::onItemChanged);
 
+    // §7: the current object's level, readable from the keyboard (a Tab stop after the list).
+    m_levelLabel = new QLabel(contents);
+    m_levelLabel->setObjectName(QStringLiteral("objects.level"));
+    m_levelLabel->setAccessibleName(tr("Subdivision level"));
+    m_levelLabel->setWordWrap(true);
+    makeKeyboardReadable(m_levelLabel);
+    connect(m_list, &QListWidget::currentRowChanged, this, &ObjectsDock::currentObjectChanged);
+
     auto* layout = new QVBoxLayout(contents);
     layout->addWidget(label);
     layout->addWidget(m_list, 1);
+    layout->addWidget(m_levelLabel);
     setWidget(contents);
     keepKeysForWidgets(contents); // Space toggles the current object, not orthographic view
 
@@ -36,6 +45,16 @@ ObjectsDock::ObjectsDock(VulkanViewport* viewport, QWidget* parent)
     connect(m_viewport, &VulkanViewport::objectVisibilityChanged, this, &ObjectsDock::syncVisibility);
     rebuild();
 }
+
+std::optional<std::size_t> ObjectsDock::currentObject() const {
+    const int row = m_list->currentRow();
+    if (row < 0) {
+        return std::nullopt;
+    }
+    return static_cast<std::size_t>(row);
+}
+
+void ObjectsDock::setLevelText(const QString& text) { m_levelLabel->setText(text); }
 
 void ObjectsDock::rebuild() {
     m_syncing = true;

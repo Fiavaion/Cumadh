@@ -15,6 +15,7 @@
 #include <QString>
 #include <QStringList>
 
+#include <cstdint>
 #include <vector>
 
 namespace cre::app {
@@ -43,6 +44,15 @@ void saveTabletApi(platform::TabletApi api);
 // whether a multi-object file is combined into one mesh. Off unless the user chose it.
 bool loadCombineImportedObjects();
 void saveCombineImportedObjects(bool combine);
+
+// The memory budget for adding subdivision levels (level_controller.h), in MiB; 0 means
+// automatic. Set by hand in preferences.ini (multires/memoryBudgetMiB, gpuBudgetMiB)
+// until Preferences shows it.
+struct MultiresBudgetPreferences {
+    uint64_t memoryMiB = 0;
+    uint64_t gpuMiB = 0;
+};
+MultiresBudgetPreferences loadMultiresBudget();
 
 // The builtin schemes (Maya first) followed by valid files from <config>/navigation.
 // A user file whose id matches an earlier scheme is skipped, so Maya cannot be

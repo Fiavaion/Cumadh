@@ -20,6 +20,8 @@ const QString kTumbleOnObjectKey = QStringLiteral("navigation/tumbleOnObject");
 const QString kWheelTowardCursorKey = QStringLiteral("navigation/wheelTowardCursor");
 const QString kTabletApiKey = QStringLiteral("tablet/api");
 const QString kCombineObjectsKey = QStringLiteral("import/combineObjects");
+const QString kMemoryBudgetKey = QStringLiteral("multires/memoryBudgetMiB");
+const QString kGpuBudgetKey = QStringLiteral("multires/gpuBudgetMiB");
 
 QSettings openSettings() {
     return QSettings(configDirectory() + QStringLiteral("/preferences.ini"), QSettings::IniFormat);
@@ -78,6 +80,14 @@ void saveCombineImportedObjects(bool combine) {
     if (settings.status() != QSettings::NoError) {
         spdlog::error("Preferences could not be written to {}", settings.fileName().toStdString());
     }
+}
+
+MultiresBudgetPreferences loadMultiresBudget() {
+    const QSettings settings = openSettings();
+    MultiresBudgetPreferences budget;
+    budget.memoryMiB = settings.value(kMemoryBudgetKey, 0).toULongLong();
+    budget.gpuMiB = settings.value(kGpuBudgetKey, 0).toULongLong();
+    return budget;
 }
 
 std::vector<input::NavigationScheme> availableSchemes(QStringList* warnings) {

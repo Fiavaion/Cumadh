@@ -367,4 +367,16 @@ VkDeviceSize Device::allocatedDeviceLocalBytes() const {
     return bytes;
 }
 
+VkDeviceSize Device::largestDeviceLocalHeap() const {
+    const VkPhysicalDeviceMemoryProperties* memory = nullptr;
+    vmaGetMemoryProperties(m_allocator, &memory);
+    VkDeviceSize largest = 0;
+    for (uint32_t heap = 0; heap < memory->memoryHeapCount; ++heap) {
+        if (memory->memoryHeaps[heap].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT) {
+            largest = std::max(largest, memory->memoryHeaps[heap].size);
+        }
+    }
+    return largest;
+}
+
 } // namespace cre::gpu

@@ -94,6 +94,9 @@ class Device {
     // Bytes of device-local memory this Device has allocated (buffers and images made
     // through it, not Qt's swapchain), as the allocator counts them.
     VkDeviceSize allocatedDeviceLocalBytes() const;
+    // Size of the largest device-local memory heap: the GPU's own memory on a discrete
+    // GPU, shared system memory on an integrated one (multires memory budget, M2).
+    VkDeviceSize largestDeviceLocalHeap() const;
 
   private:
     friend class Image; // frees its memory through m_allocator

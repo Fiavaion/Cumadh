@@ -3,6 +3,7 @@
 #include "app/camera_dock.h"
 #include "app/hotkeys.h"
 #include "app/import_options_dialog.h"
+#include "app/level_controller.h"
 #include "app/objects_dock.h"
 #include "app/preferences/preferences_dialog.h"
 #include "app/qt_paths.h"
@@ -22,6 +23,8 @@
 #include <QFileInfo>
 #include <QKeyEvent>
 #include <QKeySequence>
+#include <QLabel>
+#include <QListWidget>
 #include <QLocale>
 #include <QMenu>
 #include <QMenuBar>
@@ -66,7 +69,22 @@ MainWindow::MainWindow(QVulkanInstance* vulkan)
     m_tabletDock->hide(); // a diagnostic: shown from the View menu or its hotkey
     setTabletApiInUse(m_tabletApiInUse);
 
+    // MUDBOX_PARITY §1 heads-up level and §7 levels: the current object's level, in the
+    // status bar and (keyboard-readable) in the Objects panel.
+    m_levels = new LevelController(m_viewport, m_objectsDock, this);
+    m_levelIndicator = new QLabel(this);
+    m_levelIndicator->setObjectName(QStringLiteral("status.level"));
+    m_levelIndicator->setAccessibleName(tr("Subdivision level"));
+    statusBar()->addPermanentWidget(m_levelIndicator);
+    connect(m_levels, &LevelController::levelsChanged, this, &MainWindow::updateLevelIndicator);
+    connect(m_levels, &LevelController::message, this,
+            [this](const QString& text) { statusBar()->showMessage(text, 10'000); });
+    connect(m_viewport, &VulkanViewport::sceneChanged, this, &MainWindow::updateLevelIndicator);
+    connect(m_viewport, &VulkanViewport::objectLevelChanged, this, &MainWindow::updateLevelIndicator);
+    connect(m_objectsDock, &ObjectsDock::currentObjectChanged, this, &MainWindow::updateLevelIndicator);
+
     createMenus();
+    updateLevelIndicator();
 
     QString error;
     if (m_hotkeys->load(&error)) {
@@ -141,7 +159,58 @@ void MainWindow::createMenus() {
     preferencesAction->setMenuRole(QAction::PreferencesRole);
     connect(preferencesAction, &QAction::triggered, this, &MainWindow::showPreferences);
 
+    createMeshMenu();
     createViewMenu();
+}
+
+void MainWindow::createMeshMenu() {
+    // MUDBOX_PARITY §11 Mesh menu (add and delete levels) with the §8 default hotkeys:
+    // Shift+D adds a level, Page Up/Page Down step between levels.
+    QMenu* meshMenu = menuBar()->addMenu(tr("&Mesh"));
+    struct Command {
+        const char* id;
+        QString text;
+        const char* shortcut;
+        QString statusTip;
+        void (LevelController::*run)();
+    };
+    const Command commands[] = {
+        {"mesh.addLevel", tr("&Add New Subdivision Level"), "Shift+D",
+         tr("Subdivide the current object once more and show the new level"), &LevelController::addLevel},
+        {"mesh.stepUp", tr("Step &Up a Level"), "PgUp", tr("Show the current object's next higher level"),
+         &LevelController::stepUp},
+        {"mesh.stepDown", tr("Step &Down a Level"), "PgDown",
+         tr("Show the current object's next lower level"), &LevelController::stepDown},
+    };
+    for (const Command& command : commands) {
+        QAction* action = addCommand(meshMenu, QString::fromLatin1(command.id), command.text,
+                                     QString::fromLatin1(command.shortcut), command.statusTip);
+        connect(action, &QAction::triggered, m_levels, command.run);
+        m_levelActions.push_back(action);
+    }
+    meshMenu->addSeparator();
+    QAction* deleteHighest =
+        addCommand(meshMenu, QStringLiteral("mesh.deleteHighestLevel"), tr("Delete &Highest Level"),
+                   QString(), tr("Delete the current object's highest subdivision level"));
+    connect(deleteHighest, &QAction::triggered, m_levels, [this] { m_levels->deleteHighestLevel(); });
+    QAction* deleteLower =
+        addCommand(meshMenu, QStringLiteral("mesh.deleteLowerLevels"), tr("Delete &Lower Levels"), QString(),
+                   tr("Make the shown level the current object's base and delete the levels below it"));
+    connect(deleteLower, &QAction::triggered, m_levels, [this] { m_levels->deleteLowerLevels(); });
+    m_levelActions.push_back(deleteHighest);
+    m_levelActions.push_back(deleteLower);
+
+    connect(m_levels, &LevelController::busyChanged, this, [this](bool busy) {
+        for (QAction* action : m_levelActions) {
+            action->setEnabled(!busy);
+        }
+    });
+}
+
+void MainWindow::updateLevelIndicator() {
+    const QString text = m_levels->indicatorText();
+    m_levelIndicator->setText(text);
+    m_objectsDock->setLevelText(text);
 }
 
 void MainWindow::createViewMenu() {

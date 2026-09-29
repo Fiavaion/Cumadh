@@ -17,6 +17,7 @@
 #include "gpu/resources.h"
 #include "render/gpu_mesh.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -84,6 +85,10 @@ class Renderer {
     // failure ("stopped").
     bool setMeshes(std::span<const Mesh* const> meshes, std::string& error,
                    const std::function<bool()>& stop = nullptr);
+    // Replaces mesh `index` alone (an object stepping to another subdivision level).
+    // The new buffers are uploaded before the old ones are freed, so on failure the
+    // old mesh is still drawn; both are on the GPU for a moment.
+    bool replaceMesh(std::size_t index, const Mesh& mesh, std::string& error);
     void clearMeshes();
     const std::vector<std::unique_ptr<GpuMesh>>& meshes() const { return m_meshes; }
 

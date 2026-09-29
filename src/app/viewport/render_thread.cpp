@@ -335,6 +335,7 @@ bool RenderThread::start() {
     started.properties = m_device->properties();
     started.colorFormat = m_swapchain->format();
     started.readbackSupported = m_swapchain->transferSource();
+    started.deviceLocalBytes = m_device->largestDeviceLocalHeap();
     const VkPhysicalDeviceProperties& props = started.properties;
     spdlog::info("Vulkan device: {} (API {}.{}.{}), rendering on its own thread", props.deviceName,
                  VK_API_VERSION_MAJOR(props.apiVersion), VK_API_VERSION_MINOR(props.apiVersion),

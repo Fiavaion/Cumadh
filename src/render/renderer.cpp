@@ -245,6 +245,20 @@ bool Renderer::setMeshes(std::span<const Mesh* const> meshes, std::string& error
     return true;
 }
 
+bool Renderer::replaceMesh(std::size_t index, const Mesh& mesh, std::string& error) {
+    if (index >= m_meshes.size()) {
+        error = "there is no such object to display";
+        return false;
+    }
+    auto gpuMesh = std::make_unique<GpuMesh>();
+    if (!gpuMesh->upload(m_device, mesh, error)) {
+        return false;
+    }
+    m_device.waitIdle(); // frames in flight may still read the old buffers
+    m_meshes[index] = std::move(gpuMesh);
+    return true;
+}
+
 void Renderer::clearMeshes() {
     if (!m_meshes.empty()) {
         m_device.waitIdle(); // frames in flight may still read the old buffers

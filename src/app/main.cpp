@@ -4,6 +4,7 @@
 #include "app/main_window.h"
 #include "app/preferences/app_preferences.h"
 #include "app/qt_paths.h"
+#include "app/smoke_multires.h"
 #include "app/smoke_nav.h"
 #include "app/smoke_render_thread.h"
 #include "app/smoke_tablet.h"
@@ -112,11 +113,18 @@ int main(int argc, char* argv[]) {
                                 "pivot, orthographic views, bookmarks) with synthetic input, check the "
                                 "camera and the picture after each step, then exit. Exit code 0 means pass."),
         QStringLiteral("mesh"));
+    const QCommandLineOption smokeMultiresOption(
+        QStringLiteral("smoke-multires"),
+        QApplication::translate("main",
+                                "Import <mesh>, add subdivision levels with Shift+D, step with Page Up and "
+                                "Page Down, edit a lower level and check the edit reaches the higher ones "
+                                "with their detail kept, then exit. Exit code 0 means pass."),
+        QStringLiteral("mesh"));
     const QCommandLineOption smokeOutputOption(
         QStringLiteral("smoke-output"),
         QApplication::translate(
-            "main",
-            "With --smoke-nav or --smoke-tablet: save the checked frames or panels as PNG files in <dir>."),
+            "main", "With --smoke-nav, --smoke-tablet or --smoke-multires: save the checked frames "
+                    "or panels as PNG files in <dir>."),
         QStringLiteral("dir"));
     const QCommandLineOption languageOption(
         QStringLiteral("language"),
@@ -152,6 +160,7 @@ int main(int argc, char* argv[]) {
     parser.addOption(smokeOption);
     parser.addOption(smokeRenderOption);
     parser.addOption(smokeNavOption);
+    parser.addOption(smokeMultiresOption);
     parser.addOption(smokeTabletOption);
     parser.addOption(smokeRenderThreadOption);
     parser.addOption(smokeOutputOption);
@@ -163,10 +172,12 @@ int main(int argc, char* argv[]) {
     const bool smokeClear = parser.isSet(smokeOption);
     const bool smokeRender = parser.isSet(smokeRenderOption);
     const bool smokeNav = parser.isSet(smokeNavOption);
+    const bool smokeMultires = parser.isSet(smokeMultiresOption);
     const bool smokeTablet = parser.isSet(smokeTabletOption);
     const bool smokeRenderThread = parser.isSet(smokeRenderThreadOption);
     const bool bench = parser.isSet(benchOption);
-    const bool smoke = smokeClear || smokeRender || smokeNav || smokeTablet || smokeRenderThread || bench;
+    const bool smoke =
+        smokeClear || smokeRender || smokeNav || smokeMultires || smokeTablet || smokeRenderThread || bench;
 
     cre::app::BenchOptions benchOptions;
     if (bench) {
@@ -223,10 +234,11 @@ int main(int argc, char* argv[]) {
     window.setTabletApiInUse(cre::platform::activeTabletApi());
     window.show();
 
-    const QString meshPath = smokeRender ? parser.value(smokeRenderOption)
-                             : smokeNav  ? parser.value(smokeNavOption)
-                             : bench     ? QString() // the benchmark loads it itself, timed
-                                         : parser.positionalArguments().value(0);
+    const QString meshPath = smokeRender     ? parser.value(smokeRenderOption)
+                             : smokeNav      ? parser.value(smokeNavOption)
+                             : smokeMultires ? parser.value(smokeMultiresOption)
+                             : bench         ? QString() // the benchmark loads it itself, timed
+                                             : parser.positionalArguments().value(0);
     if (!meshPath.isEmpty()) {
         QString error;
         if (!window.importMeshFile(meshPath, &error)) {
@@ -241,6 +253,7 @@ int main(int argc, char* argv[]) {
 
     std::unique_ptr<cre::app::SmokeTest> smokeTest;
     std::unique_ptr<cre::app::NavigationSmokeTest> navigationTest;
+    std::unique_ptr<cre::app::MultiresSmokeTest> multiresTest;
     std::unique_ptr<cre::app::TabletSmokeTest> tabletTest;
     std::unique_ptr<cre::app::RenderThreadSmokeTest> renderThreadTest;
     std::unique_ptr<cre::app::RenderBenchmark> benchmark;
@@ -253,6 +266,10 @@ int main(int argc, char* argv[]) {
     } else if (smokeTablet) {
         tabletTest = std::make_unique<cre::app::TabletSmokeTest>(&window, parser.value(smokeOutputOption));
         tabletTest->start();
+    } else if (smokeMultires) {
+        multiresTest =
+            std::make_unique<cre::app::MultiresSmokeTest>(&window, parser.value(smokeOutputOption));
+        multiresTest->start();
     } else if (smokeNav) {
         navigationTest =
             std::make_unique<cre::app::NavigationSmokeTest>(&window, parser.value(smokeOutputOption));

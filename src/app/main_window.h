@@ -8,6 +8,7 @@
 #include <vector>
 
 class QAction;
+class QLabel;
 class QMenu;
 class QVulkanInstance;
 
@@ -15,15 +16,17 @@ namespace cre::app {
 
 class CameraDock;
 class HotkeyManager;
+class LevelController;
 class ObjectsDock;
 class PointerInputRecorder;
 class TabletDock;
 class ViewportNavigator;
 class VulkanViewport;
 
-// The application shell: the Vulkan viewport, the File, Edit and View menus, the
-// Objects, Camera and Tablet Diagnostics panels and a status bar. More docks arrive
-// with the milestones that need them.
+// The application shell: the Vulkan viewport, the File, Edit, Mesh and View menus, the
+// Objects, Camera and Tablet Diagnostics panels and a status bar that also shows the
+// current object's subdivision level. More docks arrive with the milestones that need
+// them.
 //
 // Every command is a QAction with a stable object name (e.g. "view.wireframe")
 // registered with the hotkey system (hotkeys.h), which owns its shortcut, so every
@@ -40,6 +43,8 @@ class MainWindow final : public QMainWindow {
     PointerInputRecorder* pointerInput() const { return m_pointerInput; }
     TabletDock* tabletDock() const { return m_tabletDock; }
     ObjectsDock* objectsDock() const { return m_objectsDock; }
+    LevelController* levels() const { return m_levels; }
+    QLabel* levelIndicator() const { return m_levelIndicator; }
 
     // The tablet API in effect (platform::activeTabletApi()), shown in the Tablet
     // Diagnostics panel.
@@ -60,7 +65,9 @@ class MainWindow final : public QMainWindow {
   private:
     void focusNextWidgetFromViewport(bool backward);
     void createMenus();
+    void createMeshMenu();
     void createViewMenu();
+    void updateLevelIndicator();
     void createCameraMenus(QMenu* viewMenu);
     QAction* addCommand(QMenu* menu, const QString& id, const QString& text, const QString& defaultShortcut,
                         const QString& statusTip);
@@ -78,6 +85,9 @@ class MainWindow final : public QMainWindow {
     ObjectsDock* m_objectsDock = nullptr;
     PointerInputRecorder* m_pointerInput = nullptr;
     TabletDock* m_tabletDock = nullptr;
+    LevelController* m_levels = nullptr;
+    QLabel* m_levelIndicator = nullptr;
+    std::vector<QAction*> m_levelActions; // disabled while a level is built or uploaded
     platform::TabletApi m_tabletApiInUse = platform::TabletApi::SystemDefault;
     std::vector<input::NavigationScheme> m_schemes;
     NavigationPreferences m_navigation;
