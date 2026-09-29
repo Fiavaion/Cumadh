@@ -3,11 +3,15 @@
 //
 // The fixture is rewritten only by `python tools/regen_golden.py stroke`, which runs the
 // hidden test "[regen-golden]" below; the resulting diff must be reviewed before it is
-// committed. The comparison is exact, bit for bit: cre_core and cre_sculpt compile
-// without floating-point contraction (cre_set_deterministic_fp in
-// cmake/CreTargets.cmake), so MSVC, gcc and clang, on x64 and arm64, round every
-// operation the same way. Float fields are compared as floats (the fixture holds their
-// shortest round-trip text), the time as a double.
+// committed. The float fields (position, radius, strength, pressure, tilt, direction)
+// must match bit for bit: cre_core and cre_sculpt compile without floating-point
+// contraction (cre_set_deterministic_fp in cmake/CreTargets.cmake), so MSVC, gcc and
+// clang, on x64 and arm64, round every float operation the same way; CI shows the same
+// bits on Windows, Linux and macOS. The time, a double, may differ by up to kTimeUlps
+// units in the last place: it goes through std::hypot, which the C libraries do not
+// round correctly (macOS and Linux differ from Windows by 1 or 2 ulp on 11 and 52 of
+// the 154 dabs). Float fields are compared as floats (the fixture holds their shortest
+// round-trip text).
 
 #include "sculpt/stroke_sampler.h"
 
@@ -17,6 +21,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <array>
+#include <bit>
 #include <charconv>
 #include <filesystem>
 #include <fstream>
@@ -30,6 +35,7 @@ using namespace cre::sculpt;
 namespace {
 
 constexpr std::string_view kFormat = "cre-golden-stroke";
+constexpr uint64_t kTimeUlps = 4;
 constexpr std::size_t kInputFields = 6; // time, x, y, pressure, tiltX, tiltY
 constexpr std::size_t kDabFields = 10;  // x, y, radius, strength, pressure, tiltX, tiltY, dirX, dirY, time
 
@@ -83,6 +89,12 @@ Fixture loadFixture() {
     return fixture;
 }
 
+// How many doubles lie between a and b (both finite, of the same sign).
+uint64_t ulpsApart(double a, double b) {
+    const int64_t difference = std::bit_cast<int64_t>(a) - std::bit_cast<int64_t>(b);
+    return static_cast<uint64_t>(difference < 0 ? -difference : difference);
+}
+
 std::array<double, kDabFields> fieldsOf(const Dab& dab) {
     return {dab.position.x, dab.position.y, dab.radius,      dab.strength,    dab.pressure,
             dab.tiltX,      dab.tiltY,      dab.direction.x, dab.direction.y, dab.timeSeconds};
@@ -119,8 +131,8 @@ TEST_CASE("Golden stroke: the recorded stroke gives the stored dab list", "[stro
         const std::array<double, kDabFields> actual = fieldsOf(dabs[i]);
         for (std::size_t f = 0; f < kDabFields; ++f) {
             INFO("dab " << i << ", field " << f);
-            if (f == kDabFields - 1) {
-                CHECK(actual[f] == fixture.dabs[i][f]); // the time, a double
+            if (f == kDabFields - 1) { // the time, a double
+                CHECK(ulpsApart(actual[f], fixture.dabs[i][f]) <= kTimeUlps);
             } else {
                 CHECK(static_cast<float>(actual[f]) == static_cast<float>(fixture.dabs[i][f]));
             }
