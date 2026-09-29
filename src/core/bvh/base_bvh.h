@@ -32,8 +32,10 @@ struct Mesh;
 class BaseBvh {
   public:
     BaseBvh() = default;
-    // Every face's corners must be in range (subdivision.h cornersInRange).
-    explicit BaseBvh(const Mesh& base);
+    // Every face's corners must be in range (subdivision.h cornersInRange). `threads`:
+    // 0 picks a count from the base's size and the machine (one below 65 536 faces);
+    // any count gives the same order.
+    explicit BaseBvh(const Mesh& base, unsigned threads = 0);
 
     uint32_t faceCount() const { return static_cast<uint32_t>(m_faceOfRank.size()); }
     uint32_t faceOfRank(uint32_t rank) const { return m_faceOfRank[rank]; }

@@ -7,6 +7,7 @@
 #include <atomic>
 #include <cmath>
 #include <limits>
+#include <thread>
 #include <utility>
 
 namespace cre {
@@ -15,6 +16,35 @@ namespace {
 constexpr uint32_t kNoIndex = LevelBvh::kNoIndex;
 
 std::atomic<uint64_t> g_nextOrderId{1};
+
+// Levels with at least this many faces are cut on several threads (at most
+// kMostThreads); every thread works on its own share, and the results are combined in
+// a fixed order, so the BVH is the same whatever the thread count.
+constexpr uint32_t kParallelFaces = 1u << 16;
+constexpr unsigned kMostThreads = 16;
+
+unsigned threadsFor(uint32_t faces) {
+    return faces < kParallelFaces ? 1u : std::clamp(std::thread::hardware_concurrency(), 1u, kMostThreads);
+}
+
+// Runs work(chunk, begin, end) for `threads` consecutive chunks of [0, count), each on
+// its own thread (inline for one).
+template <typename Work>
+void inChunks(uint32_t count, unsigned threads, const Work& work) {
+    if (threads <= 1) {
+        work(0u, 0u, count);
+        return;
+    }
+    std::vector<std::thread> workers;
+    for (unsigned t = 0; t < threads; ++t) {
+        const auto begin = static_cast<uint32_t>(uint64_t{count} * t / threads);
+        const auto end = static_cast<uint32_t>(uint64_t{count} * (t + 1) / threads);
+        workers.emplace_back([&work, t, begin, end] { work(t, begin, end); });
+    }
+    for (std::thread& worker : workers) {
+        worker.join();
+    }
+}
 
 // PBRT's gamma(3): the relative error bound of three rounded float operations. Growing
 // a slab's far distance by 2 gamma(3) makes the ray-box test conservative, so a ray
@@ -87,7 +117,8 @@ struct Nearest {
 } // namespace
 
 std::shared_ptr<LevelBvh> LevelBvh::build(std::shared_ptr<const BaseBvh> base, const Mesh& baseMesh,
-                                          const Mesh& level, std::size_t levelIndex, uint32_t maxLeafFaces) {
+                                          const Mesh& level, std::size_t levelIndex, uint32_t maxLeafFaces,
+                                          unsigned threadCount) {
     const uint32_t baseFaces = base->faceCount();
     if (baseFaces != baseMesh.faceCount()) {
         return nullptr;
@@ -126,21 +157,30 @@ std::shared_ptr<LevelBvh> LevelBvh::build(std::shared_ptr<const BaseBvh> base, c
         }
     }
 
-    // Owners: visiting base faces in rank order, the first face to use a vertex has the
-    // lowest rank among its users.
+    // Owners: the lowest rank among the base faces using each vertex (a minimum, so the
+    // threads may meet vertices in any order).
     const uint32_t vertexCount = level.vertexCount();
+    const unsigned threads = threadCount != 0 ? threadCount : threadsFor(level.faceCount());
     std::vector<uint32_t>& owner = bvh->m_vertexOwner;
     owner.assign(vertexCount, kNoIndex);
-    std::vector<uint32_t> slotStart(uint64_t{baseFaces} + 2, 0); // per rank, then the unowned
-    for (uint32_t rank = 0; rank < baseFaces; ++rank) {
-        const FaceRun run = bvh->m_runs[rank];
-        for (uint32_t f = run.first; f < run.first + run.count; ++f) {
-            for (const uint32_t v : level.faceVertices(f)) {
-                if (owner[v] == kNoIndex) {
-                    owner[v] = rank;
-                    ++slotStart[rank + 1];
+    inChunks(baseFaces, threads, [&](unsigned, uint32_t rankBegin, uint32_t rankEnd) {
+        for (uint32_t rank = rankBegin; rank < rankEnd; ++rank) {
+            const FaceRun run = bvh->m_runs[rank];
+            for (uint32_t f = run.first; f < run.first + run.count; ++f) {
+                for (const uint32_t v : level.faceVertices(f)) {
+                    std::atomic_ref<uint32_t> slot(owner[v]);
+                    uint32_t current = slot.load(std::memory_order_relaxed);
+                    while (rank < current &&
+                           !slot.compare_exchange_weak(current, rank, std::memory_order_relaxed)) {
+                    }
                 }
             }
+        }
+    });
+    std::vector<uint32_t> slotStart(uint64_t{baseFaces} + 2, 0); // per rank, then the unowned
+    for (const uint32_t rank : owner) {
+        if (rank != kNoIndex) {
+            ++slotStart[rank + 1];
         }
     }
     uint32_t owned = 0;
@@ -208,37 +248,48 @@ std::shared_ptr<LevelBvh> LevelBvh::build(std::shared_ptr<const BaseBvh> base, c
         bvh->m_nodes.push_back(node);
     }
 
-    // Leaf boxes and neighbours, from the leaves' faces.
-    std::vector<uint64_t> pairs;
-    std::vector<uint64_t> leafPairs;
-    std::vector<uint32_t> users; // the leaves one face involves: its own and its vertices' owners
-    for (uint32_t l = 0; l < bvh->m_leaves.size(); ++l) {
-        const Leaf& leaf = bvh->m_leaves[l];
-        bvh->m_nodes[leaf.node].bounds = bvh->leafBounds(level, leaf);
-        leafPairs.clear();
-        for (uint32_t rank = leaf.rankBegin; rank < leaf.rankEnd; ++rank) {
-            const FaceRun run = bvh->m_runs[rank];
-            for (uint32_t f = run.first; f < run.first + run.count; ++f) {
-                users.assign(1, l);
-                for (const uint32_t v : level.faceVertices(f)) {
-                    const uint32_t o = owner[v];
-                    const uint32_t user = o >= leaf.rankBegin && o < leaf.rankEnd ? l : bvh->m_leafOfRank[o];
-                    if (std::find(users.begin(), users.end(), user) == users.end()) {
-                        users.push_back(user);
+    // Leaf boxes and neighbours, from the leaves' faces; each thread takes a run of
+    // leaves and collects its own neighbour pairs.
+    const auto leafCount = static_cast<uint32_t>(bvh->m_leaves.size());
+    const unsigned leafThreads = std::min<unsigned>(threads, std::max(1u, leafCount));
+    std::vector<std::vector<uint64_t>> pairsOf(leafThreads);
+    inChunks(leafCount, leafThreads, [&](unsigned chunk, uint32_t leafBegin, uint32_t leafEnd) {
+        std::vector<uint64_t>& pairs = pairsOf[chunk];
+        std::vector<uint64_t> leafPairs;
+        std::vector<uint32_t> users; // the leaves one face involves: its own and its vertices' owners
+        for (uint32_t l = leafBegin; l < leafEnd; ++l) {
+            const Leaf& leaf = bvh->m_leaves[l];
+            bvh->m_nodes[leaf.node].bounds = bvh->leafBounds(level, leaf);
+            leafPairs.clear();
+            for (uint32_t rank = leaf.rankBegin; rank < leaf.rankEnd; ++rank) {
+                const FaceRun run = bvh->m_runs[rank];
+                for (uint32_t f = run.first; f < run.first + run.count; ++f) {
+                    users.assign(1, l);
+                    for (const uint32_t v : level.faceVertices(f)) {
+                        const uint32_t o = owner[v];
+                        const uint32_t user =
+                            o >= leaf.rankBegin && o < leaf.rankEnd ? l : bvh->m_leafOfRank[o];
+                        if (std::find(users.begin(), users.end(), user) == users.end()) {
+                            users.push_back(user);
+                        }
                     }
-                }
-                for (const uint32_t a : users) {
-                    for (const uint32_t b : users) {
-                        if (a != b) {
-                            leafPairs.push_back(uint64_t{a} << 32 | b);
+                    for (const uint32_t a : users) {
+                        for (const uint32_t b : users) {
+                            if (a != b) {
+                                leafPairs.push_back(uint64_t{a} << 32 | b);
+                            }
                         }
                     }
                 }
             }
+            std::sort(leafPairs.begin(), leafPairs.end());
+            leafPairs.erase(std::unique(leafPairs.begin(), leafPairs.end()), leafPairs.end());
+            pairs.insert(pairs.end(), leafPairs.begin(), leafPairs.end());
         }
-        std::sort(leafPairs.begin(), leafPairs.end());
-        leafPairs.erase(std::unique(leafPairs.begin(), leafPairs.end()), leafPairs.end());
-        pairs.insert(pairs.end(), leafPairs.begin(), leafPairs.end());
+    });
+    std::vector<uint64_t> pairs;
+    for (const std::vector<uint64_t>& chunk : pairsOf) {
+        pairs.insert(pairs.end(), chunk.begin(), chunk.end());
     }
     std::sort(pairs.begin(), pairs.end());
     pairs.erase(std::unique(pairs.begin(), pairs.end()), pairs.end());

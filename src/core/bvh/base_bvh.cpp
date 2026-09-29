@@ -5,10 +5,17 @@
 
 #include <algorithm>
 #include <span>
+#include <thread>
 #include <utility>
 
 namespace cre {
 namespace {
+
+// Below this many faces one thread orders the base; above, subtrees are ordered in
+// parallel (each works on its own range of items, so the result does not depend on
+// which thread does what).
+constexpr uint32_t kParallelFaces = 1u << 16;
+constexpr unsigned kMostThreads = 16;
 
 // A face and its centroid, sorted together so the split reads memory in order.
 struct Item {
@@ -16,24 +23,72 @@ struct Item {
     uint32_t face = 0;
 };
 
-float coordinate(Vec3 p, int axis) { return axis == 0 ? p.x : axis == 1 ? p.y : p.z; }
+using Range = std::pair<uint32_t, uint32_t>;
 
 // The axis along which the box is longest (x wins ties, then y).
 int longestAxis(const Aabb& box) {
     const Vec3 size = box.size();
     int axis = 0;
-    if (size.y > size.x) {
+    float longest = size.x;
+    if (size.y > longest) {
         axis = 1;
+        longest = size.y;
     }
-    if (size.z > coordinate(size, axis)) {
+    if (size.z > longest) {
         axis = 2;
     }
     return axis;
 }
 
+// Splits items [begin, end) at BaseBvh::splitPoint: the lower half gets the faces
+// whose centroids come first along the longest axis (ties by face index).
+void splitRange(std::vector<Item>& items, Range range) {
+    const auto [begin, end] = range;
+    Aabb box;
+    for (uint32_t i = begin; i < end; ++i) {
+        box.extend(items[i].centroid);
+    }
+    const auto first = items.begin() + begin;
+    const auto nth = items.begin() + BaseBvh::splitPoint(begin, end);
+    const auto last = items.begin() + end;
+    switch (longestAxis(box)) {
+    case 0:
+        std::nth_element(first, nth, last, [](const Item& a, const Item& b) {
+            return a.centroid.x < b.centroid.x || (a.centroid.x == b.centroid.x && a.face < b.face);
+        });
+        break;
+    case 1:
+        std::nth_element(first, nth, last, [](const Item& a, const Item& b) {
+            return a.centroid.y < b.centroid.y || (a.centroid.y == b.centroid.y && a.face < b.face);
+        });
+        break;
+    default:
+        std::nth_element(first, nth, last, [](const Item& a, const Item& b) {
+            return a.centroid.z < b.centroid.z || (a.centroid.z == b.centroid.z && a.face < b.face);
+        });
+        break;
+    }
+}
+
+// Splits `range` and then its halves, all the way down (depth-first).
+void orderSubtree(std::vector<Item>& items, Range range) {
+    std::vector<Range> pending{range};
+    while (!pending.empty()) {
+        const auto [begin, end] = pending.back();
+        pending.pop_back();
+        if (end - begin < 2) {
+            continue;
+        }
+        splitRange(items, {begin, end});
+        const uint32_t split = BaseBvh::splitPoint(begin, end);
+        pending.emplace_back(begin, split);
+        pending.emplace_back(split, end);
+    }
+}
+
 } // namespace
 
-BaseBvh::BaseBvh(const Mesh& base) {
+BaseBvh::BaseBvh(const Mesh& base, unsigned threadCount) {
     const uint32_t count = base.faceCount();
     std::vector<Item> items(count);
     for (uint32_t f = 0; f < count; ++f) {
@@ -45,31 +100,39 @@ BaseBvh::BaseBvh(const Mesh& base) {
         items[f] = {corners.empty() ? Vec3{} : sum / static_cast<float>(corners.size()), f};
     }
 
-    // Depth-first over the implicit tree; each range is split in place.
-    std::vector<std::pair<uint32_t, uint32_t>> pending;
-    if (count >= 2) {
-        pending.emplace_back(0, count);
+    unsigned threads = threadCount;
+    if (threads == 0) {
+        threads =
+            count < kParallelFaces ? 1u : std::clamp(std::thread::hardware_concurrency(), 1u, kMostThreads);
     }
-    while (!pending.empty()) {
-        const auto [begin, end] = pending.back();
-        pending.pop_back();
-        Aabb box;
-        for (uint32_t i = begin; i < end; ++i) {
-            box.extend(items[i].centroid);
+    if (threads == 1) {
+        orderSubtree(items, {0, count});
+    } else {
+        // The top of the tree level by level, until there are a few subtrees per thread;
+        // then each thread orders whole subtrees.
+        std::vector<Range> frontier{{0, count}};
+        while (!frontier.empty() && frontier.size() < 2 * threads) {
+            std::vector<Range> next;
+            for (const Range& range : frontier) {
+                if (range.second - range.first >= 2) {
+                    splitRange(items, range);
+                    const uint32_t split = splitPoint(range.first, range.second);
+                    next.emplace_back(range.first, split);
+                    next.emplace_back(split, range.second);
+                }
+            }
+            frontier.swap(next);
         }
-        const int axis = longestAxis(box);
-        const uint32_t split = splitPoint(begin, end);
-        std::nth_element(items.begin() + begin, items.begin() + split, items.begin() + end,
-                         [axis](const Item& a, const Item& b) {
-                             const float ca = coordinate(a.centroid, axis);
-                             const float cb = coordinate(b.centroid, axis);
-                             return ca < cb || (ca == cb && a.face < b.face);
-                         });
-        if (split - begin >= 2) {
-            pending.emplace_back(begin, split);
+        std::vector<std::thread> workers;
+        for (unsigned t = 0; t < threads; ++t) {
+            workers.emplace_back([&items, &frontier, t, threads] {
+                for (std::size_t i = t; i < frontier.size(); i += threads) {
+                    orderSubtree(items, frontier[i]);
+                }
+            });
         }
-        if (end - split >= 2) {
-            pending.emplace_back(split, end);
+        for (std::thread& worker : workers) {
+            worker.join();
         }
     }
 

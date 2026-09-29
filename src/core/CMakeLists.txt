@@ -61,7 +61,7 @@ add_library(cre_core STATIC
   log/log.cpp)
 
 target_include_directories(cre_core PUBLIC "${PROJECT_SOURCE_DIR}/src")
-target_link_libraries(cre_core PUBLIC spdlog::spdlog PRIVATE FastFloat::fast_float ${CRE_OPENSUBDIV_TARGET})
+target_link_libraries(cre_core PUBLIC spdlog::spdlog Threads::Threads PRIVATE FastFloat::fast_float ${CRE_OPENSUBDIV_TARGET})
 # OpenSubdiv's headers use M_PI, which MSVC's <cmath> defines only on request. Only
 # subdivision.cpp includes them, and it must see the definition before any <cmath>.
 set_source_files_properties(multires/subdivision.cpp PROPERTIES COMPILE_DEFINITIONS _USE_MATH_DEFINES)

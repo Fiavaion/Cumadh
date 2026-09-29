@@ -5,7 +5,10 @@
 #include "core/multires/partial_resmooth.h"
 #include "core/multires/subdivision.h"
 
+#include <spdlog/spdlog.h>
+
 #include <algorithm>
+#include <chrono>
 #include <utility>
 
 namespace cre {
@@ -285,12 +288,21 @@ bool MultiresMesh::prepareLevel(std::size_t index, std::string* error) {
 }
 
 void MultiresMesh::ensureBvh(std::size_t index) {
+    using Clock = std::chrono::steady_clock;
+    const auto start = Clock::now();
     if (!m_baseBvh) {
         m_baseBvh = makeBaseBvh(base());
     }
+    const auto ordered = Clock::now();
     MultiresLevel& level = m_levels[index];
     if (!level.bvh && m_baseBvh) {
         level.bvh = LevelBvh::build(m_baseBvh, base(), *level.mesh, index);
+        const auto seconds = [](Clock::duration d) { return std::chrono::duration<double>(d).count(); };
+        const double total = seconds(Clock::now() - start);
+        spdlog::log(total >= 0.25 ? spdlog::level::info : spdlog::level::debug,
+                    "BVH of level {} ({} faces): {} leaves in {:.2f} s, of which {:.2f} s ordering the base",
+                    index, level.mesh->faceCount(), level.bvh ? level.bvh->leaves().size() : 0, total,
+                    seconds(ordered - start));
     }
 }
 

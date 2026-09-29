@@ -367,6 +367,39 @@ TEST_CASE("BVH: moving a vertex refits the boxes of the neighbour leaves whose f
     checkGathers(bvh, mesh, random, 50);
 }
 
+TEST_CASE("BVH: any number of threads builds the same BVH", "[core][bvh]") {
+    // Large enough (> 65 536 faces) that the automatic count would use several threads.
+    const Mesh base = cre::makeTorus(150, 120, 1.0f, 0.35f);
+    MultiresMesh multires(base);
+    REQUIRE(multires.addLevel().status == cre::AddLevelStatus::Added);
+    const auto one = std::make_shared<const BaseBvh>(base, 1);
+    const auto many = std::make_shared<const BaseBvh>(base, 8);
+    for (uint32_t rank = 0; rank < base.faceCount(); ++rank) {
+        REQUIRE(one->faceOfRank(rank) == many->faceOfRank(rank));
+    }
+    for (const std::size_t k : {std::size_t{0}, std::size_t{1}}) {
+        INFO("level " << k);
+        const Mesh& level = multires.level(k);
+        const std::shared_ptr<LevelBvh> a = LevelBvh::build(one, base, level, k, 64, 1);
+        const std::shared_ptr<LevelBvh> b = LevelBvh::build(many, base, level, k, 64, 8);
+        REQUIRE((a && b));
+        CHECK(std::equal(a->slotVertex().begin(), a->slotVertex().end(), b->slotVertex().begin()));
+        REQUIRE(a->leaves().size() == b->leaves().size());
+        for (uint32_t l = 0; l < a->leaves().size(); ++l) {
+            CHECK(a->leaves()[l].slotBegin == b->leaves()[l].slotBegin);
+            CHECK(a->leaves()[l].rankEnd == b->leaves()[l].rankEnd);
+            const std::span<const uint32_t> na = a->neighbours(l);
+            const std::span<const uint32_t> nb = b->neighbours(l);
+            CHECK(std::equal(na.begin(), na.end(), nb.begin(), nb.end()));
+        }
+        REQUIRE(a->nodes().size() == b->nodes().size());
+        for (std::size_t n = 0; n < a->nodes().size(); ++n) {
+            CHECK(a->nodes()[n].bounds.min == b->nodes()[n].bounds.min);
+            CHECK(a->nodes()[n].bounds.max == b->nodes()[n].bounds.max);
+        }
+    }
+}
+
 TEST_CASE("BVH: the base order is a median split along the longest axis", "[core][bvh]") {
     const Mesh mesh = cre::makeTorus(24, 12, 1.0f, 0.35f);
     const BaseBvh bvh(mesh);

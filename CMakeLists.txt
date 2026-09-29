@@ -14,6 +14,7 @@ include(CreTargets)
 
 enable_testing()
 
+find_package(Threads REQUIRED) # the BVH build orders large bases on several threads
 find_package(spdlog CONFIG REQUIRED)
 find_package(Catch2 3 CONFIG REQUIRED)
 find_package(FastFloat CONFIG REQUIRED)

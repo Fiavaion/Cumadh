@@ -95,9 +95,11 @@ class LevelBvh {
     // The BVH of level `levelIndex` (0 = the base) of the multires mesh whose base is
     // `baseMesh`, ordered by `base`. Null if `level` is not that level (its face count
     // differs from what the base's corners predict) or has a face corner out of range.
+    // `threads`: 0 picks a count from the level's size and the machine (one below
+    // 65 536 faces); any count gives the same BVH.
     static std::shared_ptr<LevelBvh> build(std::shared_ptr<const BaseBvh> base, const Mesh& baseMesh,
                                            const Mesh& level, std::size_t levelIndex,
-                                           uint32_t maxLeafFaces = kDefaultLeafFaces);
+                                           uint32_t maxLeafFaces = kDefaultLeafFaces, unsigned threads = 0);
 
     uint64_t orderId() const { return m_orderId; }
     std::size_t levelIndex() const { return m_levelIndex; }
