@@ -12,6 +12,26 @@ function(cre_set_warnings target)
   endif()
 endfunction()
 
+# Deterministic floating point for the headless engines (cre_core, cre_sculpt), so
+# golden outputs (brush strokes, multires levels) are bit-identical on Windows, Linux
+# and macOS. The one freedom compilers take under their default settings is
+# contraction: fusing a * b + c into one fused multiply-add, which rounds once instead
+# of twice. clang contracts within an expression by default (-ffp-contract=on), and on
+# arm64 (Apple Silicon) every such expression has an FMA instruction to become; gcc may
+# contract even across statements (-ffp-contract=fast, its default outside strict ISO
+# modes) when the target has FMA. -ffp-contract=off forbids both. MSVC's default /fp:precise does not contract
+# since Visual Studio 2022 (contractions need /fp:contract, and x64 code without
+# /arch:AVX2 has no FMA instruction to contract into); it is stated here so /fp:fast can
+# never slip in. PUBLIC: the inline maths in core headers (core/math/vec.h) is compiled
+# in every consumer, and must round the same way there.
+function(cre_set_deterministic_fp target)
+  if(MSVC)
+    target_compile_options(${target} PUBLIC /fp:precise)
+  else()
+    target_compile_options(${target} PUBLIC -ffp-contract=off)
+  endif()
+endfunction()
+
 # Fails the configure step if `target` reaches Qt or Vulkan through its link graph.
 #
 # PRD D4 / ARCHITECTURE §1: core, io, platform and the engines must link neither Qt

@@ -3,16 +3,17 @@
 //
 // The fixture is rewritten only by `python tools/regen_golden.py stroke`, which runs the
 // hidden test "[regen-golden]" below; the resulting diff must be reviewed before it is
-// committed. The comparison allows 1e-4 per value: MSVC, gcc and clang may fuse
-// multiply-adds differently (clang on arm64 contracts by default), which moves the last
-// bits of a float but never a dab by a visible amount. The dab count must match exactly.
+// committed. The comparison is exact, bit for bit: cre_core and cre_sculpt compile
+// without floating-point contraction (cre_set_deterministic_fp in
+// cmake/CreTargets.cmake), so MSVC, gcc and clang, on x64 and arm64, round every
+// operation the same way. Float fields are compared as floats (the fixture holds their
+// shortest round-trip text), the time as a double.
 
 #include "sculpt/stroke_sampler.h"
 
 #include "core/json/json.h"
 #include "stroke_test_support.h"
 
-#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 #include <array>
@@ -29,7 +30,6 @@ using namespace cre::sculpt;
 namespace {
 
 constexpr std::string_view kFormat = "cre-golden-stroke";
-constexpr double kTolerance = 1e-4;
 constexpr std::size_t kInputFields = 6; // time, x, y, pressure, tiltX, tiltY
 constexpr std::size_t kDabFields = 10;  // x, y, radius, strength, pressure, tiltX, tiltY, dirX, dirY, time
 
@@ -119,7 +119,11 @@ TEST_CASE("Golden stroke: the recorded stroke gives the stored dab list", "[stro
         const std::array<double, kDabFields> actual = fieldsOf(dabs[i]);
         for (std::size_t f = 0; f < kDabFields; ++f) {
             INFO("dab " << i << ", field " << f);
-            CHECK(actual[f] == Catch::Approx(fixture.dabs[i][f]).margin(kTolerance));
+            if (f == kDabFields - 1) {
+                CHECK(actual[f] == fixture.dabs[i][f]); // the time, a double
+            } else {
+                CHECK(static_cast<float>(actual[f]) == static_cast<float>(fixture.dabs[i][f]));
+            }
         }
     }
 }

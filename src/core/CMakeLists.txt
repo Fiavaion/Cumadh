@@ -67,3 +67,4 @@ target_link_libraries(cre_core PUBLIC spdlog::spdlog PRIVATE FastFloat::fast_flo
 set_source_files_properties(multires/subdivision.cpp PROPERTIES COMPILE_DEFINITIONS _USE_MATH_DEFINES)
 target_compile_features(cre_core PUBLIC cxx_std_20)
 cre_set_warnings(cre_core)
+cre_set_deterministic_fp(cre_core)

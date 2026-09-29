@@ -16,3 +16,4 @@ add_library(cre_sculpt STATIC
 target_link_libraries(cre_sculpt PUBLIC cre_core)
 target_compile_features(cre_sculpt PUBLIC cxx_std_20)
 cre_set_warnings(cre_sculpt)
+cre_set_deterministic_fp(cre_sculpt)
