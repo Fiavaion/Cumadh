@@ -14,8 +14,8 @@ ImportOptionsDialog::ImportOptionsDialog(const QString& fileName, bool combine, 
     setObjectName(QStringLiteral("dialog.importOptions"));
 
     auto* explanation =
-        new QLabel(tr("%1 can contain several meshes. By default each one becomes its own object "
-                      "in the Objects panel.")
+        new QLabel(tr("%1 can contain several meshes. Each can become its own object in the Objects "
+                      "panel, or all of them can be combined into one mesh.")
                        .arg(fileName),
                    this);
     explanation->setWordWrap(true);

@@ -20,7 +20,6 @@ class ImportOptionsDialog final : public QDialog {
     ImportOptionsDialog(const QString& fileName, bool combine, QWidget* parent);
 
     bool combineObjects() const;
-    QCheckBox* combineCheckBox() const { return m_combine; }
 
   private:
     QCheckBox* m_combine = nullptr;
