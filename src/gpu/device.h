@@ -23,6 +23,13 @@
 
 namespace cre::gpu {
 
+// One piece of a partial buffer update (Device::uploadRegions).
+struct BufferWrite {
+    const Buffer* destination = nullptr;
+    VkDeviceSize offset = 0;
+    std::span<const std::byte> data;
+};
+
 struct DeviceCreateInfo {
     PFN_vkGetInstanceProcAddr getInstanceProcAddr = nullptr;
     VkInstance instance = VK_NULL_HANDLE;
@@ -75,6 +82,16 @@ class Device {
     // update only the parts of a mesh a brush touched. The data is visible to vertex
     // input and shaders of every later submission. Returns false on failure.
     bool uploadBuffer(const Buffer& destination, VkDeviceSize offset, std::span<const std::byte> data);
+
+    // Copies every write into its buffer through the staging buffer and waits: as few
+    // submissions as the staging buffer allows, each with one vkCmdCopyBuffer per run
+    // of consecutive writes to the same buffer, one region per write (ARCHITECTURE §6,
+    // partial updates of dirty BVH nodes). The writes must not overlap. Unlike
+    // uploadBuffer, the destinations may be buffers that frames still in flight read:
+    // the copies first wait for every earlier read by vertex input and shaders on the
+    // queue. False, with nothing copied, if a write does not fit its buffer; false if a
+    // submission fails.
+    bool uploadRegions(std::span<const BufferWrite> writes);
 
     // Fills a whole sampled image (tightly packed texels) and leaves it in
     // SHADER_READ_ONLY_OPTIMAL. The pixels must fit in the staging buffer.

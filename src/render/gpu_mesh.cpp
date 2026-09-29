@@ -1,5 +1,7 @@
 #include "render/gpu_mesh.h"
 
+#include "core/bvh/level_bvh.h"
+#include "core/bvh/vertex_patch.h"
 #include "core/mesh/edges.h"
 #include "core/mesh/mesh.h"
 #include "core/mesh/normals.h"
@@ -30,9 +32,25 @@ bool createAndUpload(gpu::Device& device, gpu::Buffer& buffer, VkBufferUsageFlag
     return buffer && device.uploadBuffer(buffer, 0, bytesOf(data));
 }
 
+// Uploads `values` (one per vertex) into a new vertex buffer, in `order`'s slot order
+// if given.
+bool uploadVertexStream(gpu::Device& device, gpu::Buffer& buffer, const std::vector<Vec3>& values,
+                        const LevelBvh* order) {
+    const VkBufferUsageFlags usage = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT;
+    if (order == nullptr) {
+        return createAndUpload(device, buffer, usage, values);
+    }
+    std::vector<Vec3> ordered(values.size());
+    const std::span<const uint32_t> slotVertex = order->slotVertex();
+    for (std::size_t slot = 0; slot < ordered.size(); ++slot) {
+        ordered[slot] = values[slotVertex[slot]];
+    }
+    return createAndUpload(device, buffer, usage, ordered);
+}
+
 } // namespace
 
-bool GpuMesh::upload(gpu::Device& device, const Mesh& mesh, std::string& error) {
+bool GpuMesh::upload(gpu::Device& device, const Mesh& mesh, const LevelBvh* order, std::string& error) {
     using Clock = std::chrono::steady_clock;
     const auto start = Clock::now();
 
@@ -41,24 +59,35 @@ bool GpuMesh::upload(gpu::Device& device, const Mesh& mesh, std::string& error) 
         error = "the mesh has too many triangles to display";
         return false;
     }
+    if (order != nullptr && order->vertexCount() != mesh.vertexCount()) {
+        error = "the vertex order does not belong to the mesh";
+        return false;
+    }
 
     // Each stream is computed, uploaded and freed in turn, so the CPU never holds more
     // than one of them at a time next to the mesh itself.
     bounds = boundsOf(mesh.positions);
     vertexCount = mesh.vertexCount();
-    const VkBufferUsageFlags vertexUsage = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT;
+    orderId = order != nullptr ? order->orderId() : 0;
+    const auto slot = [order](uint32_t vertex) { return order != nullptr ? order->slotOf(vertex) : vertex; };
     const VkBufferUsageFlags indexUsage = VK_BUFFER_USAGE_INDEX_BUFFER_BIT;
-    bool ok = createAndUpload(device, positions, vertexUsage, mesh.positions);
+    bool ok = uploadVertexStream(device, positions, mesh.positions, order);
     if (ok) {
-        ok = createAndUpload(device, normals, vertexUsage, computeVertexNormals(mesh));
+        ok = uploadVertexStream(device, normals, computeVertexNormals(mesh), order);
     }
     if (ok) {
-        const std::vector<uint32_t> triangleIndices = triangulateFaces(mesh);
+        std::vector<uint32_t> triangleIndices = triangulateFaces(mesh);
+        for (uint32_t& index : triangleIndices) {
+            index = slot(index);
+        }
         triangleIndexCount = static_cast<uint32_t>(triangleIndices.size());
         ok = createAndUpload(device, triangles, indexUsage, triangleIndices);
     }
     if (ok) {
-        const std::vector<Edge> edgeList = uniqueEdges(mesh);
+        std::vector<Edge> edgeList = uniqueEdges(mesh);
+        for (Edge& edge : edgeList) {
+            edge = {slot(edge.v0), slot(edge.v1)};
+        }
         edgeIndexCount = static_cast<uint32_t>(edgeList.size() * 2);
         ok = createAndUpload(device, edges, indexUsage, edgeList);
     }
@@ -75,6 +104,30 @@ bool GpuMesh::upload(gpu::Device& device, const Mesh& mesh, std::string& error) 
     spdlog::info("Uploaded mesh: {} vertices, {} triangles, {} edges, {:.1f} MiB of GPU buffers, in {:.2f} s",
                  vertexCount, triangleIndexCount / 3, edgeIndexCount / 2, megabytes, seconds);
     return true;
+}
+
+bool GpuMesh::applyPatch(gpu::Device& device, const VertexPatch& patch) {
+    if (orderId == 0 || patch.orderId != orderId) {
+        return false;
+    }
+    std::vector<gpu::BufferWrite> writes;
+    writes.reserve(patch.ranges.size() * 2);
+    // All positions, then all normals: one vkCmdCopyBuffer per buffer.
+    for (const bool normal : {false, true}) {
+        const std::vector<Vec3>& values = normal ? patch.normals : patch.positions;
+        for (const VertexPatch::Range& range : patch.ranges) {
+            if (uint64_t{range.firstSlot} + range.count > vertexCount ||
+                uint64_t{range.offset} + range.count > values.size()) {
+                return false;
+            }
+            const std::span<const Vec3> data(values.data() + range.offset, range.count);
+            writes.push_back({normal ? &normals : &positions, VkDeviceSize{range.firstSlot} * sizeof(Vec3),
+                              std::as_bytes(data)});
+        }
+    }
+    // `bounds` stays as uploaded: it only sizes the grid, which follows the model
+    // coarsely, and the next full upload (another level shown) renews it.
+    return device.uploadRegions(writes);
 }
 
 } // namespace cre::render

@@ -8,9 +8,14 @@
 //   triangles  3 x uint32 per triangle (index buffer for the surface)
 //   edges      2 x uint32 per edge     (index buffer for the wireframe overlay)
 // Indices are 32-bit, so a mesh can have up to 4 G vertices; 20 M polygons need
-// about 1 GB of GPU memory in total. The vertex buffers are TRANSFER_DST, so a later
-// milestone can re-upload just the vertex ranges a brush changed (gpu::Device::uploadBuffer
-// takes an offset) without rebuilding anything.
+// about 1 GB of GPU memory in total.
+//
+// Vertex order (ADR-009): given the level's BVH, vertices are stored in its slot order
+// (core/bvh/level_bvh.h) and the index buffers refer to slots, so each BVH leaf's
+// vertices are one contiguous range of both vertex buffers and a sculpted leaf is
+// updated with one copy region per buffer (Renderer::applyVertexPatch). `orderId`
+// records the order; patches in another order are refused. Without a BVH the mesh's own
+// vertex order is used (orderId 0) and no patch applies.
 
 #include "core/math/bounds.h"
 #include "gpu/resources.h"
@@ -20,7 +25,9 @@
 
 namespace cre {
 struct Mesh;
-}
+class LevelBvh;
+struct VertexPatch;
+} // namespace cre
 
 namespace cre::gpu {
 class Device;
@@ -36,11 +43,17 @@ struct GpuMesh {
     uint32_t vertexCount = 0;
     uint32_t triangleIndexCount = 0; // 3 per triangle
     uint32_t edgeIndexCount = 0;     // 2 per edge
+    uint64_t orderId = 0;            // LevelBvh::orderId() of the vertex order, 0 = the mesh's own
     Aabb bounds;
 
-    // Computes normals, triangles and edges from `mesh` and uploads them. Returns false
-    // with `error` set if the mesh is too large or GPU memory runs out.
-    bool upload(gpu::Device& device, const Mesh& mesh, std::string& error);
+    // Computes normals, triangles and edges from `mesh` and uploads them, in `order`'s
+    // slot order if given (it must be the BVH of `mesh`). Returns false with `error` set
+    // if the mesh is too large or GPU memory runs out.
+    bool upload(gpu::Device& device, const Mesh& mesh, const LevelBvh* order, std::string& error);
+
+    // Copies `patch` into the vertex buffers. False (nothing copied) if it is in another
+    // order than the buffers or does not fit them, or if the copy fails.
+    bool applyPatch(gpu::Device& device, const VertexPatch& patch);
 };
 
 } // namespace cre::render

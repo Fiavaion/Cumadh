@@ -10,8 +10,13 @@
 //   - setState(): the camera, display options, drawable size and visibility, copied
 //     under a lock; the latest state wins and a frame is drawn if one was asked for;
 //   - post() / call(): jobs that run on this thread between frames with the device and
-//     renderer. Mesh uploads (one buffer set per scene object) go through here; M2's partial uploads of dirty
-//     BVH nodes are meant to be posted the same way (ARCHITECTURE §3, "GpuUploader").
+//     renderer. Mesh uploads (one buffer set per scene object) go through here;
+//   - postVertexPatch(): partial updates of an object's vertex buffers (the dirty BVH
+//     leaves of a sculpted level, core/bvh/vertex_patch.h; ARCHITECTURE §3
+//     "GpuUploader"). Patches are data, copied from the mesh by its writer, so this
+//     thread never reads a mesh being sculpted. Before each frame the patches queued
+//     since the last one are merged per object (the newest data per leaf) and copied in
+//     one batch (gpu::Device::uploadRegions).
 // Results come back through Callbacks, invoked on this thread; the viewport forwards
 // them to the UI thread as queued calls. Nothing here ever waits for the UI thread, so
 // the UI thread may wait for this one (call(), stop()) without deadlock.
@@ -32,17 +37,21 @@
 
 #include <chrono>
 #include <condition_variable>
+#include <cstddef>
 #include <deque>
 #include <functional>
 #include <memory>
 #include <mutex>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 namespace cre {
 struct Mesh;
-}
+class LevelBvh;
+struct VertexPatch;
+} // namespace cre
 
 namespace cre::gpu {
 class Device;
@@ -65,6 +74,13 @@ struct FrameState {
     VkExtent2D pixelSize{};    // drawable size in physical pixels
     bool exposed = false;      // false while hidden or minimised: nothing is drawn
     std::vector<bool> visible; // per uploaded mesh (scene object); missing entries are shown
+};
+
+// A mesh to upload and the BVH whose slot order its buffers take (render::MeshSource);
+// the shared pointers keep both alive for the upload job.
+struct MeshUpload {
+    std::shared_ptr<const Mesh> mesh;
+    std::shared_ptr<const LevelBvh> order;
 };
 
 // Facts about the device, reported once it is running.
@@ -96,7 +112,7 @@ class RenderThread {
         PFN_vkGetInstanceProcAddr getInstanceProcAddr = nullptr;
         VkInstance instance = VK_NULL_HANDLE;
         VkSurfaceKHR surface = VK_NULL_HANDLE;
-        std::vector<std::shared_ptr<const Mesh>> meshes; // uploaded once the renderer is running
+        std::vector<MeshUpload> meshes; // uploaded once the renderer is running
         FrameState state;
     };
     struct Callbacks {
@@ -131,6 +147,14 @@ class RenderThread {
     // has started is waited for to the end, since it may use the caller's variables.
     bool call(const Job& job, std::chrono::milliseconds timeout = kDefaultWait);
 
+    // Queues a partial update of object `object`'s vertex buffers for the next frame
+    // (see above). A patch in another vertex order than the object's buffers (made
+    // before a level switch) is dropped. Any thread may call this.
+    void postVertexPatch(std::size_t object, std::shared_ptr<const VertexPatch> patch);
+    // Milliseconds each batch of patches took to copy, including the wait for frames in
+    // flight (benchmark), oldest first.
+    std::vector<double> takePatchUploadTimes();
+
     // Asks the thread to stop and waits up to `timeout` for it. True: it has been
     // joined, the GPU is idle and every Vulkan object the thread made, the device
     // included, is destroyed. False: it is still running (stuck in the driver); it has
@@ -161,6 +185,8 @@ class RenderThread {
     FrameResult drawFrame(const FrameState& state, bool readback);
     bool ensureSwapchain(const FrameState& state, bool& zeroSize);
     void recordReadback(VkCommandBuffer commands, VkImage image);
+    using PatchQueue = std::vector<std::pair<std::size_t, std::shared_ptr<const VertexPatch>>>;
+    void applyPatches(const PatchQueue& patches);
     void decodeReadback();
     void shutDown();
 
@@ -180,6 +206,8 @@ class RenderThread {
     bool m_exited = false;   // run() has returned from everything it does
     std::condition_variable m_exit;
     std::deque<Job> m_jobs;
+    PatchQueue m_patches; // oldest first
+    std::vector<double> m_patchUploadMs;
     FrameReadback m_readback;
     bool m_readbackReady = false;
 

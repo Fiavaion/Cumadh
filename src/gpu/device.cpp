@@ -242,6 +242,76 @@ bool Device::uploadBuffer(const Buffer& destination, VkDeviceSize offset, std::s
     return true;
 }
 
+bool Device::uploadRegions(std::span<const BufferWrite> writes) {
+    for (const BufferWrite& write : writes) {
+        if (write.destination == nullptr || !*write.destination ||
+            write.offset + write.data.size() > write.destination->size()) {
+            spdlog::error("uploadRegions: {} bytes at offset {} do not fit the destination",
+                          write.data.size(), write.offset);
+            return false;
+        }
+    }
+    struct Copy {
+        VkBuffer destination;
+        VkBufferCopy region;
+    };
+    std::vector<Copy> copies;
+    std::vector<VkBufferCopy> regions;
+    std::size_t next = 0;      // the write being copied
+    VkDeviceSize nextDone = 0; // how much of it is already in earlier batches
+    while (next < writes.size()) {
+        // Fill the staging buffer with as many writes (or pieces of one) as fit.
+        copies.clear();
+        VkDeviceSize used = 0;
+        while (next < writes.size() && used < m_staging.size()) {
+            const BufferWrite& write = writes[next];
+            const VkDeviceSize chunk =
+                std::min<VkDeviceSize>(m_staging.size() - used, write.data.size() - nextDone);
+            if (chunk > 0) {
+                std::memcpy(m_staging.mapped() + used, write.data.data() + nextDone, chunk);
+                copies.push_back({write.destination->handle(), {used, write.offset + nextDone, chunk}});
+                used += chunk;
+                nextDone += chunk;
+            }
+            if (nextDone == write.data.size()) {
+                ++next;
+                nextDone = 0;
+            }
+        }
+        if (copies.empty()) {
+            continue;
+        }
+        m_staging.flush();
+        const bool ok = submitAndWait([&](VkCommandBuffer commands) {
+            // Frames still in flight may read these buffers: the copies wait for them
+            // (a write-after-read hazard needs only the execution dependency).
+            memoryBarrier(m_vk, commands,
+                          VK_PIPELINE_STAGE_2_VERTEX_INPUT_BIT | VK_PIPELINE_STAGE_2_ALL_GRAPHICS_BIT,
+                          VK_ACCESS_2_NONE, VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
+            for (std::size_t i = 0; i < copies.size();) {
+                regions.clear();
+                std::size_t j = i;
+                for (; j < copies.size() && copies[j].destination == copies[i].destination; ++j) {
+                    regions.push_back(copies[j].region);
+                }
+                m_vk.vkCmdCopyBuffer(commands, m_staging.handle(), copies[i].destination,
+                                     static_cast<uint32_t>(regions.size()), regions.data());
+                i = j;
+            }
+            // Make the copies visible to everything that may read the buffers later.
+            memoryBarrier(m_vk, commands, VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT,
+                          VK_PIPELINE_STAGE_2_VERTEX_INPUT_BIT | VK_PIPELINE_STAGE_2_ALL_GRAPHICS_BIT,
+                          VK_ACCESS_2_VERTEX_ATTRIBUTE_READ_BIT | VK_ACCESS_2_INDEX_READ_BIT |
+                              VK_ACCESS_2_SHADER_READ_BIT);
+        });
+        if (!ok) {
+            spdlog::error("uploadRegions: the copy submission failed");
+            return false;
+        }
+    }
+    return true;
+}
+
 bool Device::uploadImage(const Image& destination, std::span<const std::byte> texels) {
     if (!destination || texels.size() > m_staging.size()) {
         spdlog::error("uploadImage: {} bytes do not fit the staging buffer", texels.size());

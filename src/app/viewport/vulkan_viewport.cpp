@@ -1,5 +1,7 @@
 #include "app/viewport/vulkan_viewport.h"
 
+#include "core/bvh/level_bvh.h"
+#include "core/bvh/vertex_patch.h"
 #include "core/mesh/mesh.h"
 #include "core/scene/navigation.h"
 #include "core/scene/scene.h"
@@ -22,13 +24,15 @@ namespace {
 
 constexpr float kDegrees = 3.14159265359f / 180.0f;
 
-// The mesh each object shows: its active level. The level meshes are shared, so a
-// render-thread job keeps the one it uploads alive even if the level is deleted.
-std::vector<std::shared_ptr<const Mesh>> meshesOf(const std::shared_ptr<Scene>& scene) {
-    std::vector<std::shared_ptr<const Mesh>> meshes;
+// The mesh each object shows, its active level, with that level's BVH (the vertex
+// order of its buffers). Both are shared, so a render-thread job keeps what it uploads
+// alive even if the level is deleted.
+std::vector<MeshUpload> meshesOf(const std::shared_ptr<Scene>& scene) {
+    std::vector<MeshUpload> meshes;
     if (scene) {
         for (const SceneObject& object : scene->objects) {
-            meshes.push_back(object.mesh.sharedLevel(object.mesh.activeLevel()));
+            const std::size_t level = object.mesh.activeLevel();
+            meshes.push_back({object.mesh.sharedLevel(level), object.mesh.sharedBvh(level)});
         }
     }
     return meshes;
@@ -228,7 +232,7 @@ QString VulkanViewport::uploadScene(const std::shared_ptr<Scene>& scene, bool& b
     bool uploaded = true;
     std::string uploadError;
     try {
-        const std::vector<std::shared_ptr<const Mesh>> shown = meshesOf(scene);
+        const std::vector<MeshUpload> shown = meshesOf(scene);
         // One job for every object: the old buffers are freed, then each object gets
         // its own. Waits for it; an exception from it is rethrown here.
         const bool answered = m_renderThread->call([&](RenderContext* context) {
@@ -236,9 +240,9 @@ QString VulkanViewport::uploadScene(const std::shared_ptr<Scene>& scene, bool& b
                 return; // no renderer: nothing to upload to
             }
             buffersFreed = true;
-            std::vector<const Mesh*> meshes;
-            for (const std::shared_ptr<const Mesh>& mesh : shown) {
-                meshes.push_back(mesh.get());
+            std::vector<render::MeshSource> meshes;
+            for (const MeshUpload& mesh : shown) {
+                meshes.push_back({mesh.mesh.get(), mesh.order.get()});
             }
             uploaded = context->renderer.setMeshes(meshes, uploadError);
         });
@@ -270,13 +274,20 @@ void VulkanViewport::showLevel(std::size_t index, std::size_t level,
     };
     auto upload = std::make_shared<Upload>();
     const std::shared_ptr<Scene> scene = m_scene;
-    std::shared_ptr<const Mesh> mesh = scene->objects[index].mesh.sharedLevel(level);
-    auto job = [index, mesh = std::move(mesh), upload](RenderContext* context) {
+    // The level's BVH is its vertex order on the GPU (LevelController prepares it on a
+    // worker; built here only if something skipped that).
+    MultiresMesh& multires = scene->objects[index].mesh;
+    if (multires.levelBvh(level) == nullptr) {
+        multires.prepareLevel(level);
+    }
+    MeshUpload shown{multires.sharedLevel(level), multires.sharedBvh(level)};
+    auto job = [index, shown = std::move(shown), upload](RenderContext* context) {
         if (context == nullptr) {
             return; // no renderer: the next one uploads the active level when it starts
         }
         try {
-            upload->ok = context->renderer.replaceMesh(index, *mesh, upload->error);
+            upload->ok =
+                context->renderer.replaceMesh(index, {shown.mesh.get(), shown.order.get()}, upload->error);
         } catch (const std::bad_alloc&) {
             upload->ok = false;
             upload->error = "there is not enough memory";
@@ -300,6 +311,30 @@ void VulkanViewport::showLevel(std::size_t index, std::size_t level,
         done(QString());
     };
     postToRenderThread(std::move(job), std::move(finished));
+}
+
+void VulkanViewport::markDirty(std::size_t object, std::size_t level, std::span<const uint32_t> leaves) {
+    if (!m_scene || object >= m_scene->objects.size() || leaves.empty()) {
+        return;
+    }
+    const MultiresMesh& mesh = m_scene->objects[object].mesh;
+    const LevelBvh* bvh = mesh.levelBvh(level);
+    if (level != mesh.activeLevel() || bvh == nullptr) {
+        return; // not shown: it is uploaded whole when it is
+    }
+    postVertexPatch(object,
+                    std::make_shared<const VertexPatch>(makeVertexPatch(mesh.level(level), *bvh, leaves)));
+}
+
+void VulkanViewport::postVertexPatch(std::size_t object, std::shared_ptr<const VertexPatch> patch) {
+    if (m_renderThread) {
+        m_renderThread->postVertexPatch(object, std::move(patch));
+    }
+    scheduleFrame();
+}
+
+std::vector<double> VulkanViewport::takePatchUploadTimes() {
+    return m_renderThread ? m_renderThread->takePatchUploadTimes() : std::vector<double>{};
 }
 
 bool VulkanViewport::finishRenderJobs() {

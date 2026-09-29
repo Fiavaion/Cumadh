@@ -83,7 +83,8 @@ uint64_t buildTransientBytes(const LevelCounts& parent) {
     }
     // Preparing the upload: normals, triangle indices and edges are made one at a
     // time, and uniqueEdges needs one index per corner of scratch next to its result.
-    const uint64_t normals = child.vertices * kPosition;
+    // Normals are computed per vertex, then copied into slot order (level_bvh.h).
+    const uint64_t normals = child.vertices * kPosition * 2;
     const uint64_t triangles = (child.corners - 2 * child.faces) * 3 * kIndex;
     const uint64_t edges = child.edges * kEdge + child.corners * kIndex;
     return std::max(build, std::max({normals, triangles, edges}));

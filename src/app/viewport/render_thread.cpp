@@ -1,5 +1,7 @@
 #include "app/viewport/render_thread.h"
 
+#include "core/bvh/level_bvh.h"
+#include "core/bvh/vertex_patch.h"
 #include "core/mesh/mesh.h"
 #include "gpu/barrier.h"
 #include "gpu/device.h"
@@ -8,6 +10,8 @@
 
 #include <spdlog/spdlog.h>
 
+#include <algorithm>
+#include <chrono>
 #include <exception>
 #include <limits>
 #include <memory>
@@ -112,6 +116,23 @@ void RenderThread::post(Job job) {
         }
     }
     runJob(job, nullptr);
+}
+
+void RenderThread::postVertexPatch(std::size_t object, std::shared_ptr<const VertexPatch> patch) {
+    {
+        const std::lock_guard lock(m_mutex);
+        if (m_finished) {
+            return; // no renderer: nothing to patch
+        }
+        m_patches.emplace_back(object, std::move(patch));
+    }
+    m_wake.notify_all();
+}
+
+std::vector<double> RenderThread::takePatchUploadTimes() {
+    std::vector<double> times;
+    call([&](RenderContext*) { times = std::exchange(m_patchUploadMs, {}); });
+    return times;
 }
 
 bool RenderThread::call(const Job& job, std::chrono::milliseconds timeout) {
@@ -227,12 +248,15 @@ void RenderThread::run() {
             return m_frameRequested && m_state.exposed && m_state.pixelSize.width > 0 &&
                    m_state.pixelSize.height > 0;
         };
-        m_wake.wait(lock, [&] { return m_stopRequested || !m_jobs.empty() || canDraw(); });
+        m_wake.wait(lock,
+                    [&] { return m_stopRequested || !m_jobs.empty() || !m_patches.empty() || canDraw(); });
         if (m_stopRequested) {
             break;
         }
         std::deque<Job> jobs;
         jobs.swap(m_jobs);
+        PatchQueue patches;
+        patches.swap(m_patches);
         const bool frame = canDraw();
         FrameState state = m_state;
         const bool readback = frame && m_readbackRequested;
@@ -242,11 +266,12 @@ void RenderThread::run() {
         }
         lock.unlock();
 
-        if (!jobs.empty()) {
+        if (!jobs.empty() || !patches.empty()) {
             RenderContext context{*m_device, *m_renderer};
             for (const Job& job : jobs) {
                 runJob(job, &context); // uploads land before the frame that shows them
             }
+            applyPatches(patches); // after the jobs: a level just uploaded refuses older patches
             if (!frame) {
                 continue;
             }
@@ -343,9 +368,9 @@ bool RenderThread::start() {
     report([&] { m_callbacks.started(started); });
 
     if (!m_setup.meshes.empty()) {
-        std::vector<const Mesh*> meshes;
-        for (const std::shared_ptr<const Mesh>& mesh : m_setup.meshes) {
-            meshes.push_back(mesh.get());
+        std::vector<render::MeshSource> meshes;
+        for (const MeshUpload& mesh : m_setup.meshes) {
+            meshes.push_back({mesh.mesh.get(), mesh.order.get()});
         }
         std::string uploadError;
         bool uploaded = false;
@@ -362,6 +387,37 @@ bool RenderThread::start() {
         m_setup.meshes.clear(); // the viewport holds its own references
     }
     return true;
+}
+
+void RenderThread::applyPatches(const PatchQueue& patches) {
+    if (patches.empty()) {
+        return;
+    }
+    const auto start = std::chrono::steady_clock::now();
+    std::vector<std::size_t> objects;
+    for (const auto& [object, patch] : patches) {
+        if (std::find(objects.begin(), objects.end(), object) == objects.end()) {
+            objects.push_back(object);
+        }
+    }
+    std::vector<const VertexPatch*> ofObject;
+    for (const std::size_t object : objects) {
+        ofObject.clear();
+        for (const auto& [target, patch] : patches) {
+            if (target == object) {
+                ofObject.push_back(patch.get());
+            }
+        }
+        const VertexPatch merged = mergeVertexPatches(ofObject);
+        if (!merged.empty() && !m_renderer->applyVertexPatch(object, merged)) {
+            spdlog::warn(
+                "A vertex update of object {} did not match its buffers (another level is shown) and "
+                "was dropped",
+                object);
+        }
+    }
+    m_patchUploadMs.push_back(
+        std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count());
 }
 
 RenderThread::FrameResult RenderThread::drawFrame(const FrameState& state, bool readback) {
@@ -590,6 +646,7 @@ void RenderThread::shutDown() {
         const std::lock_guard lock(m_mutex);
         m_finished = true;
         leftovers.swap(m_jobs);
+        m_patches.clear(); // nothing left to patch
     }
     for (const Job& job : leftovers) {
         runJob(job, nullptr);

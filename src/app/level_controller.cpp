@@ -148,6 +148,32 @@ void LevelController::runInBackground(std::function<QString()> work,
 
 void LevelController::show(std::size_t index, std::size_t level, std::function<void()> then) {
     setBusy(true);
+    const std::shared_ptr<Scene> scene = m_viewport->sharedScene();
+    if (scene->objects[index].mesh.levelBvh(level) != nullptr) {
+        upload(index, level, std::move(then));
+        return;
+    }
+    // Its BVH (the vertex order on the GPU) takes about a second per 40 M vertices:
+    // built on the worker.
+    runInBackground(
+        [scene, index, level] {
+            std::string error;
+            return scene->objects[index].mesh.prepareLevel(level, &error) ? QString()
+                                                                          : QString::fromStdString(error);
+        },
+        [this, scene, index, level, then = std::move(then)](const QString& error) {
+            if (!error.isEmpty()) {
+                fail(tr("Level %1 could not be shown: %2").arg(level).arg(error));
+            } else if (scene != m_viewport->sharedScene()) {
+                setBusy(false);
+            } else {
+                setBusy(true);
+                upload(index, level, then);
+            }
+        });
+}
+
+void LevelController::upload(std::size_t index, std::size_t level, std::function<void()> then) {
     m_viewport->showLevel(index, level, [this, then = std::move(then)](const QString& error) {
         if (!error.isEmpty()) {
             fail(error);
@@ -256,15 +282,15 @@ void LevelController::stepUp() {
         show(index, level);
         return;
     }
-    // A level below was edited: re-smooth up to this one first (ARCHITECTURE §2.2),
-    // on the worker, since it can take seconds on dense levels.
+    // A level below was edited: re-smooth up to this one first (ARCHITECTURE §2.2) and
+    // build its BVH, on the worker, since it can take seconds on dense levels.
     const std::shared_ptr<Scene> scene = m_viewport->sharedScene();
     emit message(tr("Updating level %1 of %2…").arg(level).arg(objectName(index)));
     runInBackground(
         [scene, index, level] {
             std::string error;
-            return scene->objects[index].mesh.updateThrough(level, &error) ? QString()
-                                                                           : QString::fromStdString(error);
+            return scene->objects[index].mesh.prepareLevel(level, &error) ? QString()
+                                                                          : QString::fromStdString(error);
         },
         [this, scene, index, level](const QString& error) {
             if (!error.isEmpty()) {
@@ -336,10 +362,15 @@ void LevelController::deleteLowerLevels(bool ask) {
                             .arg(objectName(index)))) {
         return;
     }
-    // The shown mesh stays the same (it becomes level 0), so nothing is uploaded.
+    // The shown mesh stays the same (it becomes level 0), but its BVH, and with it the
+    // vertex order of its GPU buffers, is rebuilt on the new base: shown again.
+    if (!m_viewport->finishRenderJobs()) {
+        return; // an upload may still read the levels: do not delete them
+    }
     mesh->deleteLowerLevels();
-    emit message(tr("%1: level %2 is now the base").arg(objectName(index)).arg(active));
-    emit levelsChanged();
+    show(index, 0, [this, index, active] {
+        emit message(tr("%1: level %2 is now the base").arg(objectName(index)).arg(active));
+    });
 }
 
 bool LevelController::editActiveLevel(const std::function<void(MultiresMesh&, std::size_t)>& edit) {

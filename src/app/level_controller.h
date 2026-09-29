@@ -13,8 +13,10 @@
 // render thread (VulkanViewport::showLevel). While either runs the controller is busy
 // and refuses further level commands (the Mesh menu's actions are disabled). Only one
 // thread writes an object's levels at a time: the worker writes only levels above the
-// shown one, which nothing else reads, and appending the new level happens back on the
-// UI thread.
+// shown one and the BVH of the level about to be shown (MultiresMesh::prepareLevel),
+// which nothing else reads, and appending the new level happens back on the UI thread.
+// The level's BVH is built before its upload because the GPU buffers take its vertex
+// order (ADR-009).
 //
 // Memory (PRD M2 "max level guard with memory estimate"): a level is added only if the
 // estimate (MultiresMesh::fitsBudget: the RAM held now, the new level and the build's
@@ -92,8 +94,10 @@ class LevelController final : public QObject {
     // Runs `work` on a worker thread; `then` gets its error (empty on success) back on
     // the UI thread. The controller is busy from here until `then` returns.
     void runInBackground(std::function<QString()> work, std::function<void(const QString& error)> then);
-    // Uploads and switches to `level` of object `index`; `then` runs after, on success.
+    // Uploads and switches to `level` of object `index` (building its BVH on the worker
+    // first if it has none); `then` runs after, on success.
     void show(std::size_t index, std::size_t level, std::function<void()> then = nullptr);
+    void upload(std::size_t index, std::size_t level, std::function<void()> then);
     MultiresMesh* targetMesh(std::size_t* index) const;
     QString objectName(std::size_t index) const;
     bool confirm(const QString& question) const;

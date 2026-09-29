@@ -28,6 +28,8 @@
 namespace cre {
 struct Camera;
 struct Mesh;
+class LevelBvh;
+struct VertexPatch;
 } // namespace cre
 
 namespace cre::gpu {
@@ -57,6 +59,13 @@ struct DisplayOptions {
 
 // The image a frame ends up in. The renderer transitions it from UNDEFINED (its old
 // contents are discarded) to `finalLayout`.
+// A mesh to display and, if it has one, its BVH, whose slot order the GPU buffers take
+// (render/gpu_mesh.h). Both must stay alive for the call that uploads them.
+struct MeshSource {
+    const Mesh* mesh = nullptr;
+    const LevelBvh* order = nullptr;
+};
+
 struct FrameTarget {
     VkImage image = VK_NULL_HANDLE;
     VkImageView view = VK_NULL_HANDLE;
@@ -83,12 +92,16 @@ class Renderer {
     // On failure nothing is displayed and `error` says why. If `stop` is given, it is
     // asked before each object; when it returns true the upload ends there, as a
     // failure ("stopped").
-    bool setMeshes(std::span<const Mesh* const> meshes, std::string& error,
+    bool setMeshes(std::span<const MeshSource> meshes, std::string& error,
                    const std::function<bool()>& stop = nullptr);
     // Replaces mesh `index` alone (an object stepping to another subdivision level).
     // The new buffers are uploaded before the old ones are freed, so on failure the
     // old mesh is still drawn; both are on the GPU for a moment.
-    bool replaceMesh(std::size_t index, const Mesh& mesh, std::string& error);
+    bool replaceMesh(std::size_t index, const MeshSource& mesh, std::string& error);
+    // Copies a partial update of mesh `index`'s vertices into its buffers, in place,
+    // while frames may still be in flight (GpuMesh::applyPatch). False, with the buffers
+    // unchanged, if there is no such mesh or the patch is in another vertex order.
+    bool applyVertexPatch(std::size_t index, const VertexPatch& patch);
     void clearMeshes();
     const std::vector<std::unique_ptr<GpuMesh>>& meshes() const { return m_meshes; }
 

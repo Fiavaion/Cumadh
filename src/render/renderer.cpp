@@ -225,18 +225,18 @@ void Renderer::releaseTargets() {
     m_extent = {};
 }
 
-bool Renderer::setMeshes(std::span<const Mesh* const> meshes, std::string& error,
+bool Renderer::setMeshes(std::span<const MeshSource> meshes, std::string& error,
                          const std::function<bool()>& stop) {
     clearMeshes(); // before uploading, so old and new never need GPU memory together
     std::vector<std::unique_ptr<GpuMesh>> uploaded;
     uploaded.reserve(meshes.size());
-    for (const Mesh* mesh : meshes) {
+    for (const MeshSource& mesh : meshes) {
         if (stop && stop()) {
             error = "stopped";
             return false; // `uploaded` frees what was done
         }
         auto gpuMesh = std::make_unique<GpuMesh>();
-        if (!gpuMesh->upload(m_device, *mesh, error)) {
+        if (!gpuMesh->upload(m_device, *mesh.mesh, mesh.order, error)) {
             return false; // `uploaded` frees what did fit
         }
         uploaded.push_back(std::move(gpuMesh));
@@ -245,18 +245,22 @@ bool Renderer::setMeshes(std::span<const Mesh* const> meshes, std::string& error
     return true;
 }
 
-bool Renderer::replaceMesh(std::size_t index, const Mesh& mesh, std::string& error) {
+bool Renderer::replaceMesh(std::size_t index, const MeshSource& mesh, std::string& error) {
     if (index >= m_meshes.size()) {
         error = "there is no such object to display";
         return false;
     }
     auto gpuMesh = std::make_unique<GpuMesh>();
-    if (!gpuMesh->upload(m_device, mesh, error)) {
+    if (!gpuMesh->upload(m_device, *mesh.mesh, mesh.order, error)) {
         return false;
     }
     m_device.waitIdle(); // frames in flight may still read the old buffers
     m_meshes[index] = std::move(gpuMesh);
     return true;
+}
+
+bool Renderer::applyVertexPatch(std::size_t index, const VertexPatch& patch) {
+    return index < m_meshes.size() && m_meshes[index]->applyPatch(m_device, patch);
 }
 
 void Renderer::clearMeshes() {

@@ -19,6 +19,11 @@
 // as a copy in FrameState. An object's levels change only through the level commands
 // (level_controller.h), which switch the active level with showLevel() once its mesh
 // is on the GPU, and write level positions only after finishRenderJobs().
+//
+// Sculpting (ADR-009) does not re-upload: the mesh's writer moves vertices through
+// MultiresMesh::setPositions, which marks the BVH leaves owning them dirty, and hands
+// the dirty leaves to markDirty(), which copies their vertices and recomputed normals
+// into a patch the render thread applies before its next frame.
 
 #include "app/viewport/render_thread.h"
 #include "core/math/bounds.h"
@@ -33,11 +38,13 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <span>
 #include <vector>
 
 namespace cre {
 struct Scene;
-}
+struct VertexPatch;
+} // namespace cre
 
 namespace cre::app {
 
@@ -81,6 +88,19 @@ class VulkanViewport final : public QWindow {
     // current (MultiresMesh::isCurrent). On failure, or if the scene was replaced
     // meanwhile, nothing changes and `done` gets the reason (user-readable).
     void showLevel(std::size_t index, std::size_t level, std::function<void(const QString& error)> done);
+    // The vertices of BVH `leaves` of object `object`'s level `level` moved (the leaves
+    // LevelBvh::takeDirtyLeaves() returns after MultiresMesh::setPositions): copies them
+    // and their neighbours' vertices, with recomputed normals, into a patch
+    // (core/bvh/vertex_patch.h) and queues it for the render thread, which applies
+    // every patch queued before the next frame in one batch, then draws it. Nothing
+    // happens if the level is not the one shown. Call it from the mesh's writer (the
+    // UI thread in this slice; the stroke worker next).
+    void markDirty(std::size_t object, std::size_t level, std::span<const uint32_t> leaves);
+    // Queues an already built patch of object `object` (markDirty's second half, for
+    // the benchmark, which times the two apart) and asks for a frame.
+    void postVertexPatch(std::size_t object, std::shared_ptr<const VertexPatch> patch);
+    // Milliseconds each batch of patches took on the render thread (RenderThread).
+    std::vector<double> takePatchUploadTimes();
     // Waits until the render thread has run every job posted so far (up to
     // RenderThread::kDefaultWait), so no upload still reads a level mesh. False if it
     // did not answer.
