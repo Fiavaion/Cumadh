@@ -97,7 +97,9 @@ std::vector<Ray> randomRays(const Mesh& mesh, std::mt19937& random, int count) {
     return rays;
 }
 
-void checkRaycasts(const LevelBvh& bvh, const Mesh& mesh, std::mt19937& random, int count) {
+// `aimed` is the share of rays that must hit (they are aimed at the mesh's box).
+void checkRaycasts(const LevelBvh& bvh, const Mesh& mesh, std::mt19937& random, int count,
+                   double aimed = 0.5) {
     int hits = 0;
     for (const Ray& ray : randomRays(mesh, random, count)) {
         const std::optional<RayHit> expected = bruteForceRaycast(mesh, ray);
@@ -112,7 +114,7 @@ void checkRaycasts(const LevelBvh& bvh, const Mesh& mesh, std::mt19937& random, 
             CHECK(actual->point == expected->point);
         }
     }
-    CHECK(hits > count / 2); // the rays were aimed at the mesh
+    CHECK(hits > static_cast<int>(count * aimed));
 }
 
 void checkGathers(const LevelBvh& bvh, const Mesh& mesh, std::mt19937& random, int count) {
@@ -321,6 +323,48 @@ TEST_CASE("BVH: after moving vertices the boxes are refit and queries stay exact
             CHECK(actual->face == expected->face);
         }
     }
+}
+
+TEST_CASE("BVH: moving a vertex refits the boxes of the neighbour leaves whose faces use it", "[core][bvh]") {
+    // Leaves of 4 faces, so the faces around a vertex fall in several leaves.
+    std::mt19937 random(5);
+    Level level = levelOf(cre::makeQuadSphere(4), 1, 4);
+    Mesh mesh = level.multires.active();
+    LevelBvh& bvh = *level.bvh;
+    // Pull every tenth vertex far out along its position: spikes whose faces reach well
+    // outside every old box, in the owner's leaf and in its neighbours'.
+    std::vector<uint32_t> moved;
+    for (uint32_t v = 0; v < mesh.vertexCount(); v += 10) {
+        mesh.positions[v] = mesh.positions[v] * 1.8f;
+        moved.push_back(v);
+    }
+    bvh.verticesMoved(mesh, moved);
+    // Rays aimed at points on the spikes' faces, a third of the way up each edge.
+    int checked = 0;
+    for (uint32_t f = 0; f < mesh.faceCount(); ++f) {
+        const std::span<const uint32_t> corners = mesh.faceVertices(f);
+        for (std::size_t i = 0; i < corners.size(); ++i) {
+            if (mesh.positions[corners[i]] == level.multires.active().positions[corners[i]]) {
+                continue; // not a spike
+            }
+            const Vec3 target =
+                (mesh.positions[corners[i]] + mesh.positions[corners[(i + 1) % corners.size()]] * 2.0f +
+                 mesh.positions[corners[(i + 2) % corners.size()]] * 2.0f) /
+                5.0f;
+            const Ray ray{target * 3.0f, cre::normalize(target * -1.0f)};
+            const std::optional<RayHit> expected = bruteForceRaycast(mesh, ray);
+            const std::optional<RayHit> actual = bvh.raycast(mesh, ray);
+            REQUIRE(actual.has_value() == expected.has_value());
+            if (expected) {
+                CHECK(actual->face == expected->face);
+                CHECK(actual->distance == expected->distance);
+            }
+            ++checked;
+        }
+    }
+    CHECK(checked > 100);
+    checkRaycasts(bvh, mesh, random, 200, 0.25); // the spikes make the box mostly empty
+    checkGathers(bvh, mesh, random, 50);
 }
 
 TEST_CASE("BVH: the base order is a median split along the longest axis", "[core][bvh]") {
