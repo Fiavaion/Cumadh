@@ -20,8 +20,12 @@
 // are lazy: they happen when a stale level is shown (setActiveLevel) or built on.
 //
 // Levels are refined one step at a time with a short-lived OpenSubdiv refiner, so
-// nothing but the arrays above is kept between operations; re-smoothing a level
-// rebuilds that refiner (seconds for tens of millions of faces, docs/STATUS.md M2).
+// nothing but the arrays above is kept between operations. Re-smoothing is local
+// (ADR-009): an edit records the base faces owning the moved vertices, and each stale
+// level recomputes only the region that edit can reach (partial_resmooth.h), bit for
+// bit what a full re-smoothing gives; a region over half the base, or with non-manifold
+// topology, rebuilds the level's refiner instead (seconds for tens of millions of
+// faces, docs/STATUS.md M2).
 //
 // Spatial index (ARCHITECTURE §2.2, ADR-009): a BVH over the base faces (base_bvh.h),
 // cut per level (level_bvh.h). The active level has one (except between
@@ -43,6 +47,7 @@
 #include "core/bvh/level_bvh.h"
 #include "core/math/ray.h"
 #include "core/math/vec.h"
+#include "core/mesh/adjacency.h"
 #include "core/mesh/mesh.h"
 #include "core/mesh/raycast.h"
 #include "core/multires/memory_estimate.h"
@@ -72,6 +77,15 @@ struct MultiresLevel {
     std::optional<uint64_t> edgeCount;
     // The level's BVH, while it is active or prepared to be (see above).
     std::shared_ptr<LevelBvh> bvh = nullptr;
+};
+
+// What updating stale levels has done since the mesh was made (for tests and the
+// benchmark): levels re-smoothed in part or in full, and the vertices the partial
+// updates recomputed.
+struct ResmoothStats {
+    uint32_t partialLevels = 0;
+    uint32_t fullLevels = 0;
+    uint64_t partialVertices = 0;
 };
 
 // A built level not yet added (buildNextLevel), or why it could not be built.
@@ -158,8 +172,9 @@ class MultiresMesh {
     bool setActiveLevel(std::size_t index, std::string* error = nullptr);
     bool stepUp(std::string* error = nullptr) { return setActiveLevel(m_active + 1, error); }
     bool stepDown() { return m_active > 0 && setActiveLevel(m_active - 1); }
-    // Re-smooths the stale levels up to `index`, lowest first. False if out of range
-    // or OpenSubdiv failed (it cannot for topology it built itself).
+    // Re-smooths the stale levels up to `index`, lowest first (in part where an edit
+    // allows, see above). False if out of range or OpenSubdiv failed (it cannot for
+    // topology it built itself).
     bool updateThrough(std::size_t index, std::string* error = nullptr);
     // updateThrough(index), then builds the level's BVH if it has none: what showing it
     // needs, done on a worker before the switch (ARCHITECTURE §7).
@@ -167,9 +182,13 @@ class MultiresMesh {
 
     // Moves vertices of level `index` (which must be current) to `positions`, one per
     // entry of `vertices`. Above the base the offsets from the smoothed positions are
-    // stored in their tangent frames. Every level above becomes stale, the active one
-    // too if it is above `index`. If the level has a BVH, the leaves owning the
-    // vertices are marked dirty and the boxes refit. False, with nothing changed, if a vertex is
+    // stored in their tangent frames, and the position kept is the one the offset gives
+    // back (smoothed + frame * offset, within an ulp or so of the one asked for), so the
+    // level's positions are always a function of its smoothed positions, frames and
+    // offsets, as re-smoothing recomputes them. Every level above becomes stale, the active one
+    // too if it is above `index`; the base faces owning the vertices are recorded so
+    // they re-smooth locally. If the level has a BVH, the leaves owning the vertices
+    // are marked dirty and the boxes refit. False, with nothing changed, if a vertex is
     // out of range, the spans differ in length or the level is stale.
     bool setPositions(std::size_t index, std::span<const uint32_t> vertices, std::span<const Vec3> positions);
 
@@ -184,16 +203,35 @@ class MultiresMesh {
     LevelBvh* levelBvh(std::size_t index) { return m_levels[index].bvh.get(); }
     std::shared_ptr<const LevelBvh> sharedBvh(std::size_t index) const { return m_levels[index].bvh; }
 
+    // Partial re-smoothing on (the default) or off, for tests and the benchmark that
+    // compare it with full re-smoothing.
+    void setPartialResmoothing(bool on) { m_partialResmoothing = on; }
+    const ResmoothStats& resmoothStats() const { return m_resmoothStats; }
+
   private:
     void rebuildLevel(std::size_t index, std::string& error);
     // Builds level `index`'s BVH if it has none (and the base can have one).
     void ensureBvh(std::size_t index);
+    // The base faces owning `vertices` of level `index`, flagged in `faces`.
+    void flagOwners(std::size_t index, std::span<const uint32_t> vertices, std::vector<uint8_t>& faces) const;
+    // Level `index`'s part of every recorded edit below it, or empty if nothing below
+    // it was edited.
+    std::vector<uint8_t> staleRegion(std::size_t index);
+    // Forgets the recorded edits once every level is current.
+    void forgetEditsIfCurrent();
 
     std::vector<MultiresLevel> m_levels; // never empty: [0] is the base
     std::size_t m_active = 0;
     std::size_t m_currentThrough = 0; // levels above this one are stale
 
-    std::shared_ptr<const BaseBvh> m_baseBvh; // null if the base's corners are out of range
+    std::shared_ptr<const BaseBvh> m_baseBvh;        // null if the base's corners are out of range
+    std::optional<CompressedRows> m_baseVertexFaces; // made on the first partial re-smoothing
+    // Per edited level: a flag per base face owning a vertex moved since the levels
+    // above it were last current (empty: none).
+    std::vector<std::vector<uint8_t>> m_edits;
+    bool m_editsUnknown = false; // the base changed under stale levels: re-smooth them in full
+    bool m_partialResmoothing = true;
+    ResmoothStats m_resmoothStats;
 };
 
 } // namespace cre

@@ -2,8 +2,10 @@
 
 #include "core/bvh/base_bvh.h"
 #include "core/mesh/edges.h"
+#include "core/multires/partial_resmooth.h"
 #include "core/multires/subdivision.h"
 
+#include <algorithm>
 #include <utility>
 
 namespace cre {
@@ -61,7 +63,10 @@ MultiresMesh::MultiresMesh(Mesh base) {
 }
 
 MultiresMesh::MultiresMesh(const MultiresMesh& other)
-    : m_active(other.m_active), m_currentThrough(other.m_currentThrough), m_baseBvh(other.m_baseBvh) {
+    : m_active(other.m_active), m_currentThrough(other.m_currentThrough), m_baseBvh(other.m_baseBvh),
+      m_baseVertexFaces(other.m_baseVertexFaces), m_edits(other.m_edits),
+      m_editsUnknown(other.m_editsUnknown), m_partialResmoothing(other.m_partialResmoothing),
+      m_resmoothStats(other.m_resmoothStats) {
     m_levels.reserve(other.m_levels.size());
     for (const MultiresLevel& level : other.m_levels) {
         m_levels.push_back(deepCopy(level));
@@ -84,11 +89,19 @@ MultiresMesh& MultiresMesh::operator=(MultiresMesh&& other) noexcept {
         m_active = other.m_active;
         m_currentThrough = other.m_currentThrough;
         m_baseBvh = std::move(other.m_baseBvh);
+        m_baseVertexFaces = std::move(other.m_baseVertexFaces);
+        m_edits = std::move(other.m_edits);
+        m_editsUnknown = other.m_editsUnknown;
+        m_partialResmoothing = other.m_partialResmoothing;
+        m_resmoothStats = other.m_resmoothStats;
         // The moved-from mesh is one empty base level, without a BVH.
         other.m_levels.assign(1, MultiresLevel{std::make_shared<Mesh>(), {}, {}, {}, std::nullopt, nullptr});
         other.m_active = 0;
         other.m_currentThrough = 0;
         other.m_baseBvh.reset();
+        other.m_baseVertexFaces.reset();
+        other.m_edits.clear();
+        other.m_editsUnknown = false;
     }
     return *this;
 }
@@ -128,6 +141,9 @@ uint64_t MultiresMesh::indexBytes() const {
     uint64_t bytes = m_baseBvh ? m_baseBvh->allocatedBytes() : 0;
     for (const MultiresLevel& level : m_levels) {
         bytes += level.bvh ? level.bvh->allocatedBytes() : 0;
+    }
+    if (m_baseVertexFaces) {
+        bytes += capacityBytes(m_baseVertexFaces->starts) + capacityBytes(m_baseVertexFaces->values);
     }
     return bytes;
 }
@@ -214,6 +230,7 @@ bool MultiresMesh::deleteHighestLevel() {
         m_active = top;
         ensureBvh(top);
     }
+    forgetEditsIfCurrent();
     return true;
 }
 
@@ -233,8 +250,12 @@ bool MultiresMesh::deleteLowerLevels() {
     m_currentThrough -= removed; // the active level was current, so this stays >= 0
     // A new base means a new BVH order (and new face runs above it), built when the
     // base is next prepared or shown: on a dense level that takes seconds, which the
-    // caller can spend on a worker (prepareLevel).
+    // caller can spend on a worker (prepareLevel). Recorded edits named the old base's
+    // faces: stale levels, if any, re-smooth in full.
     m_baseBvh.reset();
+    m_baseVertexFaces.reset();
+    m_editsUnknown = m_currentThrough < highestLevel();
+    m_edits.clear();
     for (MultiresLevel& level : m_levels) {
         level.bvh.reset();
     }
@@ -288,19 +309,69 @@ bool MultiresMesh::updateThrough(std::size_t index, std::string* error) {
         }
         ++m_currentThrough;
     }
+    forgetEditsIfCurrent();
     return true;
+}
+
+void MultiresMesh::forgetEditsIfCurrent() {
+    if (m_currentThrough == highestLevel()) {
+        m_edits.clear();
+        m_editsUnknown = false;
+    }
+}
+
+std::vector<uint8_t> MultiresMesh::staleRegion(std::size_t index) {
+    std::vector<uint8_t> region;
+    for (std::size_t edited = 0; edited < index && edited < m_edits.size(); ++edited) {
+        if (m_edits[edited].empty()) {
+            continue;
+        }
+        if (!m_baseVertexFaces) {
+            m_baseVertexFaces = baseVertexFaces(base());
+        }
+        std::vector<uint8_t> reach = m_edits[edited];
+        growRegion(base(), *m_baseVertexFaces, reach, resmoothReach(edited, index));
+        if (region.empty()) {
+            region = std::move(reach);
+        } else {
+            for (std::size_t f = 0; f < region.size(); ++f) {
+                region[f] |= reach[f];
+            }
+        }
+    }
+    return region;
 }
 
 void MultiresMesh::rebuildLevel(std::size_t index, std::string& error) {
     const Mesh& below = *m_levels[index - 1].mesh;
     MultiresLevel& level = m_levels[index];
-    if (!smoothInto(below, below.positions, level.smoothed, error)) {
-        return;
+    bool done = false;
+    if (m_partialResmoothing && !m_editsUnknown && m_baseBvh) {
+        const std::vector<uint8_t> region = staleRegion(index);
+        const auto flagged = static_cast<uint64_t>(std::count(region.begin(), region.end(), uint8_t{1}));
+        if (region.empty() || flagged == 0) {
+            done = true; // nothing below this level moved
+        } else if (2 * flagged <= region.size()) {
+            uint64_t recomputed = 0;
+            const LevelArrays arrays{*level.mesh, level.smoothed, level.frames, level.detail,
+                                     level.mesh->positions};
+            done = resmoothRegion(base(), *m_baseVertexFaces, index, below, region, arrays, &recomputed);
+            if (done) {
+                ++m_resmoothStats.partialLevels;
+                m_resmoothStats.partialVertices += recomputed;
+            }
+        }
     }
-    computeTangentFrames(*level.mesh, level.smoothed, level.frames);
-    std::vector<Vec3>& finalPositions = level.mesh->positions;
-    for (std::size_t v = 0; v < finalPositions.size(); ++v) {
-        finalPositions[v] = level.smoothed[v] + level.frames[v].toWorld(level.detail[v]);
+    if (!done) {
+        if (!smoothInto(below, below.positions, level.smoothed, error)) {
+            return;
+        }
+        computeTangentFrames(*level.mesh, level.smoothed, level.frames);
+        std::vector<Vec3>& finalPositions = level.mesh->positions;
+        for (std::size_t v = 0; v < finalPositions.size(); ++v) {
+            finalPositions[v] = level.smoothed[v] + level.frames[v].toWorld(level.detail[v]);
+        }
+        ++m_resmoothStats.fullLevels;
     }
     // Only the active level can have a BVH here (the edit was below it): refit it, and
     // everything it shows needs uploading again.
@@ -308,6 +379,41 @@ void MultiresMesh::rebuildLevel(std::size_t index, std::string& error) {
         level.bvh->refitAll(*level.mesh);
         for (uint32_t leaf = 0; leaf < level.bvh->leaves().size(); ++leaf) {
             level.bvh->markDirty(leaf);
+        }
+    }
+}
+
+void MultiresMesh::flagOwners(std::size_t index, std::span<const uint32_t> vertices,
+                              std::vector<uint8_t>& faces) const {
+    const MultiresLevel& level = m_levels[index];
+    if (level.bvh) {
+        for (const uint32_t v : vertices) {
+            const uint32_t owner = level.bvh->ownerFace(v);
+            if (owner != LevelBvh::kNoIndex) {
+                faces[owner] = 1;
+            }
+        }
+        return;
+    }
+    // No BVH (a level that is not shown): find the base faces whose descendants use a
+    // moved vertex by scanning them all.
+    const Mesh& mesh = *level.mesh;
+    std::vector<uint8_t> moved(mesh.positions.size(), 0);
+    for (const uint32_t v : vertices) {
+        moved[v] = 1;
+    }
+    const unsigned shift = index == 0 ? 0u : static_cast<unsigned>(2 * (index - 1));
+    for (uint32_t f = 0; f < base().faceCount(); ++f) {
+        const Face& face = base().faces[f];
+        const uint32_t first = index == 0 ? f : face.firstCorner << shift;
+        const uint32_t count = index == 0 ? 1 : face.cornerCount << shift;
+        for (uint32_t g = first; g < first + count && faces[f] == 0; ++g) {
+            for (const uint32_t v : mesh.faceVertices(g)) {
+                if (moved[v] != 0) {
+                    faces[f] = 1;
+                    break;
+                }
+            }
         }
     }
 }
@@ -324,12 +430,29 @@ bool MultiresMesh::setPositions(std::size_t index, std::span<const uint32_t> ver
             return false;
         }
     }
+    // Levels above re-smooth where these vertices can reach (partial_resmooth.h), or
+    // in full if the base has no BVH order to name its faces by yet.
+    if (index < highestLevel()) {
+        if (m_baseBvh) {
+            m_edits.resize(m_levels.size());
+            std::vector<uint8_t>& faces = m_edits[index];
+            faces.resize(base().faceCount(), 0);
+            flagOwners(index, vertices, faces);
+        } else {
+            m_editsUnknown = true;
+        }
+    }
     for (std::size_t i = 0; i < vertices.size(); ++i) {
         const uint32_t v = vertices[i];
-        finalPositions[v] = positions[i];
-        if (index > 0) {
-            level.detail[v] = level.frames[v].toLocal(positions[i] - level.smoothed[v]);
+        if (index == 0) {
+            finalPositions[v] = positions[i];
+            continue;
         }
+        // Above the base the stored position is what the offset rebuilds, which can
+        // differ from the one asked for in the last bit: re-smoothing recomputes it the
+        // same way, so a vertex an edit below does not reach keeps its exact bits.
+        level.detail[v] = level.frames[v].toLocal(positions[i] - level.smoothed[v]);
+        finalPositions[v] = level.smoothed[v] + level.frames[v].toWorld(level.detail[v]);
     }
     if (level.bvh) {
         level.bvh->verticesMoved(*level.mesh, vertices);

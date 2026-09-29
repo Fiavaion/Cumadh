@@ -58,6 +58,15 @@ void computeTangentFrames(const Mesh& topology, std::span<const Vec3> positions,
 // The same, returned as a new array.
 std::vector<TangentFrame> computeTangentFrames(const Mesh& topology, std::span<const Vec3> positions);
 
+// The two steps computeTangentFrames takes per vertex, for rebuilding the frames of
+// some vertices only (partial re-smoothing, core/multires/partial_resmooth.h) with the
+// same bits: start from kFrameAccumulator, add every face around the vertex in
+// ascending face order (its Newell normal and the edge from the vertex to the next
+// corner), then finish.
+inline constexpr TangentFrame kFrameAccumulator{Vec3{}, Vec3{}};
+void addFaceToFrame(TangentFrame& frame, Vec3 weightedNormal, Vec3 outgoingEdge);
+void finishFrame(TangentFrame& frame);
+
 // A unit vector perpendicular to the unit vector `normal`, built from the world axis
 // `normal` is least aligned with (ties go to X, then Y).
 Vec3 anyPerpendicular(Vec3 normal);

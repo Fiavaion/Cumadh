@@ -19,6 +19,7 @@ add_library(cre_core STATIC
   mesh/adjacency.cpp
   mesh/edges.h
   mesh/edges.cpp
+  mesh/index_map.h
   mesh/normals.h
   mesh/normals.cpp
   mesh/primitives.h
@@ -31,6 +32,8 @@ add_library(cre_core STATIC
   multires/memory_estimate.cpp
   multires/multires_mesh.h
   multires/multires_mesh.cpp
+  multires/partial_resmooth.h
+  multires/partial_resmooth.cpp
   multires/subdivision.h
   multires/subdivision.cpp
   multires/tangent_frame.h
