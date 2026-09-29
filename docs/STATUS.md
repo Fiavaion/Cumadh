@@ -4,6 +4,86 @@ Short and current. Updated 2026-09-29.
 
 ## Now
 
+**M2 (multires + sculpt engine core): in progress on branch `m2`, stacked on `m1`.**
+**Started before M1 closed (user exception, 2026-09-29):** M1's remaining items are
+hands-on hardware checks only (tablet pens, the §2 feel check, a Mac; below).
+
+### M2 slice 1: multires foundation (ADR-008, 2026-09-29)
+
+- `core/multires`: `MultiresMesh` (base + Catmull-Clark levels by OpenSubdiv Far,
+  vcpkg `opensubdiv` 3.5.0, no port features), per-level smoothed positions, tangent
+  frames and detail offsets (the implicit base layer), lazy re-smoothing of stale
+  levels, add / delete highest / delete lower / step, memory estimate and budget guard.
+  `SceneObject::mesh` is a `MultiresMesh`; drawing, framing and picking use the active
+  level.
+- App: Mesh > Add New Subdivision Level (Shift+D), Step Up/Down a Level (Page Up/Down),
+  Delete Highest Level, Delete Lower Levels (MUDBOX_PARITY §7, §8, §11), remappable.
+  Commands act on the Objects panel's current object, else the first. Levels build and
+  re-smooth on a worker thread and upload in a render-thread job; the level shows in the
+  status bar and in the Objects panel (a keyboard-readable label). Over the budget,
+  Shift+D is refused with the estimate. The budget is automatic (3/4 of RAM and of the
+  GPU's largest device-local heap) or set in preferences.ini (`multires/memoryBudgetMiB`,
+  `multires/gpuBudgetMiB`); there is no Preferences page for it yet.
+- Object names are de-duplicated as `Eye`, `Eye_02` ... `Eye_99`, `Eye_100` (user
+  decision 2026-09-29).
+
+Evidence (RTX 3080 Laptop, 32 GB, local):
+- Debug and release 166/166 ctest (144 before, plus 19 multires tests, the naming test,
+  `cre_smoke_multires` and `cre_multires_bench_small`). Each multires test was shown to
+  fail under a mutation: world-space detail, frames not recomputed, no re-smoothing,
+  step-wise propagation, EDGE_ONLY boundaries, bilinear UVs, tangent from the last face,
+  the estimate without frames, the budget without the transient peak. `cre
+  --smoke-multires` fails when the level upload is skipped.
+- Memory (`cre_multires_bench`, release, 10 000-quad torus, private bytes):
+
+  | Level | Quads | Estimate (MiB) | Process grew (MiB) | Estimate + transient | Peak grew | Build |
+  |---|---|---|---|---|---|---|
+  | 4 | 2 560 000 | 205.1 | 205.5 (+0.2 %) | 513.9 | 514.5 (+0.1 %) | 1.4 s |
+  | 5 | 10 240 000 | 820.3 | 822.0 (+0.2 %) | 2 055.7 | 2 057.4 (+0.1 %) | 7.2 s |
+  | 6 | 40 960 000 | 3 281.2 | 3 287.6 (+0.19 %) | 8 222.6 | 8 229.1 (+0.08 %) | 36.8 s |
+
+  All six levels: 4 373.9 MiB estimated, 4 382.6 used (+0.20 %). Level 6 was measured,
+  not extrapolated: the machine had about 6 GB of RAM free, so it ran with
+  `--ignore-available 1` and paged (private bytes count paged memory, so the comparison
+  holds; the build time includes paging). Re-smoothing levels 2-6 after a level-1 edit:
+  19.9 s. Quad, triangle and UV bases (1 M faces, level 1): peak within 1.3 % of the
+  estimate. The refiner's transient (about 500 bytes per vertex of the level below)
+  makes the peak while adding level 6 2.5 times the level's own size.
+- Propagation (PRD M2 criterion 5): the core test and `cre --smoke-multires` sculpt
+  ripples at level 5, bump level 2 and step back up: the level-5 offsets in their frames
+  change by 6e-8, the bump rises 0.1992 of 0.2 at level 5, nothing changes beyond its
+  reach, and the steepest change across a level-5 edge (0.513 per unit) is the bump's
+  own analytic slope (0.513). Frames (`build/smoke-multires/`, from `--smoke-output`):
+  `multires_10_level5-detail.png`, `multires_14_level2-after-edit.png` (the bump in
+  profile on the right), `multires_17_level5-after-level2-edit.png` (the bump smoothly
+  under the unchanged ripples). Inspected: the level-2 bump is there at level 5, smooth,
+  with the ripples running over it.
+- Real app, scratch profile, real keys (SendInput): Shift+D twice, Page Down, Page Up,
+  Alt+M opens the Mesh menu, Tab from the viewport reaches the Objects list and then the
+  level label (focus frame seen); both indicators read "quad_sphere: level 2 of 0–2";
+  Alt+F4 exits 0.
+- UI responsiveness: building and re-smoothing never run on the UI thread. Uploads run
+  on the render thread; while one runs the viewport draws no frames (release: 0.2 s for
+  level 5 of the quad sphere, 3.1 M triangles; a 41 M-quad level about 5 s, extrapolated
+  from the 20 M-triangle benchmark upload of 1.1 s).
+
+M2 acceptance (PRD §6):
+
+| # | Criterion | Status |
+|---|---|---|
+| 1 | Golden-image test per brush | not started (brushes slice) |
+| 2 | Brush latency ≤ 16 ms at 5 M polys | not started (stroke/BVH slices) |
+| 3 | 10 k-quad base to level 6 within 10 % of the estimate | **pass**, measured: +0.19 % retained, +0.08 % peak (above) |
+| 4 | Undo of 200 strokes bit-exact | not started (undo slice) |
+| 5 | Edit level 2, step to 5: smooth propagation, detail kept | **pass**: numeric (core test and smoke) and pictures inspected; a side-by-side with Mudbox is left to the user |
+
+Open in M2: the BVH, stroke pipeline, brushes, falloff (another agent's slice),
+symmetry, undo (level operations will need snapshots; deleting a level asks first until
+then), "Recompute subdivision" (§7), creases, a Preferences page for the level memory
+budget, levels in `.cre` (M6). CLAUDE.md names OpenSubdiv 3.6; the vcpkg baseline has
+3.5.0 (open question for the user: moving the baseline rebuilds every package, Qt
+included, LESSON-BUILD-003).
+
 **M1 (viewport, navigation, mesh display): in progress on branch `m1`.** Done: slice 1
 (render foundation: RHI, matcap renderer, camera, import by extension, `tr()` + en/ga),
 PLY/STL/FBX import, slice 3 (navigation, hotkeys, preferences) and slice 4 (tablet

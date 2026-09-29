@@ -139,7 +139,7 @@ the first commit. Rationale in PRD §Decisions D1–D3.
 | Vulkan SDK / MoltenVK | Apache-2 | GPU |
 | Vulkan-Headers (vcpkg `vulkan-headers`) | Apache-2 or MIT | GPU headers; build infrastructure (M0) |
 | Vulkan-Loader (vcpkg `vulkan-loader`) | Apache-2 | Vulkan loader; build infrastructure (M0) |
-| OpenSubdiv | Apache-2 (modified) | Multires |
+| OpenSubdiv | Apache-2 (modified: Pixar's trademark clause) | Multires (M2, ADR-008). vcpkg port `opensubdiv` 3.5.0, the version at our vcpkg baseline, with `default-features` off, so none of the port's features: no CUDA, OpenCL, OpenGL, DirectX, GLEW, GLFW, OpenMP, TBB, Ptex, examples or tutorials. Cré links only the CPU library (`osdCPU`: Far, Vtr, Sdc), in `cre_core`; static on Windows (the port allows nothing else there), shared on macOS and Linux. On macOS the port also builds its Metal backend library (`NO_METAL=OFF` in its portfile), which Cré does not link. No transitive dependencies |
 | QuadriFlow | Apache-2 | Remesh |
 | Instant Meshes | BSD-3 | Remesh (orientation fields) |
 | xatlas | MIT | UV |

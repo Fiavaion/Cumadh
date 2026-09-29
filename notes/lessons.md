@@ -150,3 +150,28 @@ retrospectively.
   by reference may only give up on a job that has not started: cancel it under a lock
   the job checks before running (`RenderThread::call`). Giving up on a running job
   returns while the job still writes to the caller's dead stack.
+- **LESSON-BUILD-010:** OpenSubdiv's headers use `M_PI`, which MSVC's `<cmath>` defines
+  only with `_USE_MATH_DEFINES`, and it must be set before the *first* `<cmath>` of the
+  file (any Cré header pulls it in): set it on the source file in CMake, not in a
+  `#define` above the OpenSubdiv includes. The vcpkg port's CMake target is
+  `OpenSubdiv::osdCPU_static` on Windows (static only) and `OpenSubdiv::osdCPU` on the
+  dynamic triplets; pick whichever exists.
+- **LESSON-API-003:** OpenSubdiv's `PrimvarRefiner` needs only `dst[i].Clear()` and
+  `dst[i].AddWithWeight(value, weight)`, where the value is `src[j]` *or another*
+  `dst[k]` (edge and vertex rules reuse face points). Small proxy structs returned by
+  value from `operator[]`, with an `AddWithWeight` overload for each, interpolate
+  straight into `std::vector<Vec3>` with no copy into OpenSubdiv's vertex types.
+- **LESSON-PERF-004:** an OpenSubdiv refiner refined one level (`fullTopologyInLastLevel`
+  off) costs about 506 bytes per vertex of the level below for quads (730 for a
+  triangle base), about 1.5 times the new level's own arrays: the peak while adding a
+  level is 2.5 times what the level keeps. Keeping refiners between operations would
+  cost more than the levels; rebuild one per re-smoothing instead (ADR-008).
+- **LESSON-TEST-010:** a refusal shown with `QMessageBox::open()` is window-modal: in a
+  smoke test the next synthetic keys go to the box, not the main window. Close the box
+  (and reactivate the window) before the next key step.
+- **LESSON-BUILD-011:** Windows PowerShell 5.1 `Set-Content -Encoding utf8` writes a
+  UTF-8 byte-order mark. Edit sources with the Edit tool or Python, not PowerShell.
+- **LESSON-TEST-011:** Windows private bytes (commit charge) count memory whether it is
+  resident or paged out, so a memory-estimate check can run past free RAM (paging makes
+  it slower, not wrong): level 6 of a 10 k-quad base (8 GB peak) was measured on a
+  machine with 6 GB free.
