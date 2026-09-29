@@ -13,7 +13,8 @@ std::optional<ProcessMemory> processMemory() {
         KERN_SUCCESS) {
         return std::nullopt;
     }
-    return ProcessMemory{info.phys_footprint, info.ledger_phys_footprint_peak};
+    // The peak is a signed ledger value; it is never negative.
+    return ProcessMemory{info.phys_footprint, static_cast<uint64_t>(info.ledger_phys_footprint_peak)};
 }
 
 std::optional<SystemMemory> systemMemory() {
