@@ -1,6 +1,10 @@
 # cre_core: maths, mesh, multires, scene, input, settings files, logging. Must never
 # link Qt or Vulkan (PRD D4).
 add_library(cre_core STATIC
+  bvh/base_bvh.h
+  bvh/base_bvh.cpp
+  bvh/level_bvh.h
+  bvh/level_bvh.cpp
   math/vec.h
   math/mat4.h
   math/bounds.h

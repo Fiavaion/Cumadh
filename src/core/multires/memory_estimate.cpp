@@ -60,6 +60,15 @@ uint64_t levelGpuBytes(const LevelCounts& counts) {
     return counts.vertices * 2 * kPosition + triangles * 3 * kIndex + counts.edges * kEdge;
 }
 
+uint64_t levelBvhBytes(const LevelCounts& counts) {
+    // Per vertex: its owner rank, its slot and the slot's vertex. Per leaf (at most
+    // about two per LevelBvh::kDefaultLeafFaces faces): two nodes, the leaf, its
+    // neighbour list and flag, a few hundred bytes, folded into half a byte per face.
+    // The per-base-face arrays are added by MultiresMesh::estimateNextLevel, which knows
+    // the base; multires_mesh_test.cpp checks the sum against the real BVH.
+    return counts.vertices * 3 * kIndex + counts.faces / 2;
+}
+
 uint64_t buildTransientBytes(const LevelCounts& parent) {
     const LevelCounts child = refinedCounts(parent);
     // The refiner, and the face sizes it is described with.
@@ -82,7 +91,8 @@ uint64_t buildTransientBytes(const LevelCounts& parent) {
 
 MemoryEstimate estimateNextLevel(const LevelCounts& top) {
     const LevelCounts next = refinedCounts(top);
-    return MemoryEstimate{levelCpuBytes(next, false), levelGpuBytes(next), buildTransientBytes(top)};
+    return MemoryEstimate{levelCpuBytes(next, false), levelBvhBytes(next), levelGpuBytes(next),
+                          buildTransientBytes(top)};
 }
 
 } // namespace cre

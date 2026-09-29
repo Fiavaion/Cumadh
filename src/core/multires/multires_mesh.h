@@ -23,15 +23,28 @@
 // nothing but the arrays above is kept between operations; re-smoothing a level
 // rebuilds that refiner (seconds for tens of millions of faces, docs/STATUS.md M2).
 //
+// Spatial index (ARCHITECTURE §2.2, ADR-009): a BVH over the base faces (base_bvh.h),
+// cut per level (level_bvh.h). The active level has one (except between
+// deleteLowerLevels and the next prepareLevel or setActiveLevel, which build it for the
+// new base); it serves picking and brush queries (raycast, gather) and numbers the
+// vertices for the GPU (slots). Other levels get one when they are shown
+// (setActiveLevel) or prepared for showing (prepareLevel); showing a level frees the
+// others'.
+//
 // Threads: a MultiresMesh has one writer at a time (ARCHITECTURE §7). buildNextLevel()
-// is const and may run on a worker while other threads only read. Level meshes are
-// held by shared_ptr so a render-thread upload job can keep the mesh it reads alive
-// even if the level is deleted meanwhile; they must not be written while it reads.
+// is const and may run on a worker while other threads only read; so may
+// prepareLevel() for a level that is not active, since nothing else reads it. Level
+// meshes and BVHs are held by shared_ptr so a render-thread upload job can keep what it
+// reads alive even if the level is deleted meanwhile; they must not be written while it
+// reads.
 //
 // Copying copies every level (a copy never shares a mesh with the original).
 
+#include "core/bvh/level_bvh.h"
+#include "core/math/ray.h"
 #include "core/math/vec.h"
 #include "core/mesh/mesh.h"
+#include "core/mesh/raycast.h"
 #include "core/multires/memory_estimate.h"
 #include "core/multires/tangent_frame.h"
 
@@ -45,6 +58,8 @@
 
 namespace cre {
 
+class BaseBvh;
+
 struct MultiresLevel {
     std::shared_ptr<Mesh> mesh; // topology, UVs, and the final positions
     // One per vertex above the base; empty at level 0.
@@ -55,6 +70,8 @@ struct MultiresLevel {
     // its first level is built (counting 20 M faces takes most of a second, and most
     // imports are never subdivided); counts() counts them when asked.
     std::optional<uint64_t> edgeCount;
+    // The level's BVH, while it is active or prepared to be (see above).
+    std::shared_ptr<LevelBvh> bvh = nullptr;
 };
 
 // A built level not yet added (buildNextLevel), or why it could not be built.
@@ -103,12 +120,17 @@ class MultiresMesh {
     // them (uniqueEdges), each time, until a level has been built on it.
     LevelCounts counts(std::size_t index) const;
 
-    // What adding one more level on top would cost (memory_estimate.h).
-    MemoryEstimate estimateNextLevel() const { return cre::estimateNextLevel(counts(highestLevel())); }
+    // What adding one more level on top would cost (memory_estimate.h), its BVH's
+    // per-base-face arrays included.
+    MemoryEstimate estimateNextLevel() const;
     // Bytes of RAM every level's arrays hold now (vector capacities, not sizes).
     uint64_t allocatedBytes() const;
+    // Bytes of RAM the spatial index holds now: the base BVH, the level BVHs and the
+    // base adjacency partial re-smoothing uses.
+    uint64_t indexBytes() const;
     // Whether a level may be added under `budget`: the RAM held now plus the new
-    // level's and the build's transient RAM, and the new level's GPU memory.
+    // level's (with its BVH) and the build's transient RAM, and the new level's GPU
+    // memory.
     bool fitsBudget(const MemoryBudget& budget, MemoryEstimate* estimate = nullptr) const;
 
     // Adds a level on top (MUDBOX_PARITY §7 Shift+D) and makes it active, after
@@ -125,31 +147,53 @@ class MultiresMesh {
     // active, the level below becomes active.
     bool deleteHighestLevel();
     // Deletes every level below the active one, which becomes the base (level 0) with
-    // its final positions. The levels above keep their detail. False on the base.
+    // its final positions. The levels above keep their detail. False on the base. The
+    // new base's BVH is left to prepareLevel(0) or setActiveLevel(0) (seconds on a dense
+    // level, so a caller can build it on a worker).
     bool deleteLowerLevels();
 
     // Makes `index` active (MUDBOX_PARITY §8 Page Up/Down), updating stale levels up to
-    // it first. False if out of range or an update failed (see updateThrough).
+    // it first and building its BVH if it has none; every other level's BVH is freed.
+    // False if out of range or an update failed (see updateThrough).
     bool setActiveLevel(std::size_t index, std::string* error = nullptr);
     bool stepUp(std::string* error = nullptr) { return setActiveLevel(m_active + 1, error); }
     bool stepDown() { return m_active > 0 && setActiveLevel(m_active - 1); }
     // Re-smooths the stale levels up to `index`, lowest first. False if out of range
     // or OpenSubdiv failed (it cannot for topology it built itself).
     bool updateThrough(std::size_t index, std::string* error = nullptr);
+    // updateThrough(index), then builds the level's BVH if it has none: what showing it
+    // needs, done on a worker before the switch (ARCHITECTURE §7).
+    bool prepareLevel(std::size_t index, std::string* error = nullptr);
 
     // Moves vertices of level `index` (which must be current) to `positions`, one per
     // entry of `vertices`. Above the base the offsets from the smoothed positions are
     // stored in their tangent frames. Every level above becomes stale, the active one
-    // too if it is above `index`. False, with nothing changed, if a vertex is out of
-    // range, the spans differ in length or the level is stale.
+    // too if it is above `index`. If the level has a BVH, the leaves owning the
+    // vertices are marked dirty and the boxes refit. False, with nothing changed, if a vertex is
+    // out of range, the spans differ in length or the level is stale.
     bool setPositions(std::size_t index, std::span<const uint32_t> vertices, std::span<const Vec3> positions);
+
+    // ---- Spatial queries and the BVH ----
+    // The nearest hit of `ray` on the active level (null without a BVH, e.g. a mesh
+    // whose faces refer to vertices it does not have).
+    std::optional<RayHit> raycast(const Ray& ray) const;
+    // Appends the active level's vertices within `radius` of `centre` (LevelBvh::gather).
+    void gather(Vec3 centre, float radius, std::vector<GatherHit>& hits) const;
+    // Level `index`'s BVH, or null if it has none now.
+    const LevelBvh* levelBvh(std::size_t index) const { return m_levels[index].bvh.get(); }
+    LevelBvh* levelBvh(std::size_t index) { return m_levels[index].bvh.get(); }
+    std::shared_ptr<const LevelBvh> sharedBvh(std::size_t index) const { return m_levels[index].bvh; }
 
   private:
     void rebuildLevel(std::size_t index, std::string& error);
+    // Builds level `index`'s BVH if it has none (and the base can have one).
+    void ensureBvh(std::size_t index);
 
     std::vector<MultiresLevel> m_levels; // never empty: [0] is the base
     std::size_t m_active = 0;
     std::size_t m_currentThrough = 0; // levels above this one are stale
+
+    std::shared_ptr<const BaseBvh> m_baseBvh; // null if the base's corners are out of range
 };
 
 } // namespace cre

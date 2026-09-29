@@ -1,0 +1,478 @@
+#include "core/bvh/level_bvh.h"
+
+#include "core/bvh/base_bvh.h"
+#include "core/mesh/mesh.h"
+
+#include <algorithm>
+#include <atomic>
+#include <cmath>
+#include <limits>
+#include <utility>
+
+namespace cre {
+namespace {
+
+constexpr uint32_t kNoIndex = LevelBvh::kNoIndex;
+
+std::atomic<uint64_t> g_nextOrderId{1};
+
+// PBRT's gamma(3): the relative error bound of three rounded float operations. Growing
+// a slab's far distance by 2 gamma(3) makes the ray-box test conservative, so a ray
+// that touches a triangle on a box face is never lost to rounding (Pharr, Jakob,
+// Humphreys, "Physically Based Rendering", 3rd ed., §3.9.2).
+constexpr float kMachineEpsilon = std::numeric_limits<float>::epsilon() * 0.5f;
+constexpr float kGamma3 = 3.0f * kMachineEpsilon / (1.0f - 3.0f * kMachineEpsilon);
+constexpr float kFarGrowth = 1.0f + 2.0f * kGamma3;
+// Boxes entered this little beyond the best hit are still searched, so an equally near
+// hit on a lower face (a ray through a shared edge) is not skipped by rounding.
+constexpr float kTieSlack = 1.0f + 1e-6f;
+
+float axisOf(Vec3 p, int axis) { return axis == 0 ? p.x : axis == 1 ? p.y : p.z; }
+
+// Where the ray enters `box` (clamped to 0), if it does before `limit`.
+bool enterBox(const Aabb& box, const Ray& ray, Vec3 inverse, float limit, float& enter) {
+    float tNear = 0.0f;
+    float tFar = limit;
+    for (int axis = 0; axis < 3; ++axis) {
+        const float origin = axisOf(ray.origin, axis);
+        const float lo = axisOf(box.min, axis);
+        const float hi = axisOf(box.max, axis);
+        if (axisOf(ray.direction, axis) == 0.0f) {
+            if (origin < lo || origin > hi) {
+                return false;
+            }
+            continue;
+        }
+        const float inv = axisOf(inverse, axis);
+        float t0 = (lo - origin) * inv;
+        float t1 = (hi - origin) * inv;
+        if (t0 > t1) {
+            std::swap(t0, t1);
+        }
+        t1 *= kFarGrowth;
+        tNear = std::max(tNear, t0);
+        tFar = std::min(tFar, t1);
+        if (tNear > tFar) {
+            return false;
+        }
+    }
+    enter = tNear;
+    return true;
+}
+
+// Squared distance from `p` to the box (0 inside), summed in the same order as dot(),
+// so it never exceeds the squared distance to a point inside the box.
+float squaredDistance(const Aabb& box, Vec3 p) {
+    const auto gap = [](float lo, float hi, float x) { return x < lo ? lo - x : x > hi ? x - hi : 0.0f; };
+    const float dx = gap(box.min.x, box.max.x, p.x);
+    const float dy = gap(box.min.y, box.max.y, p.y);
+    const float dz = gap(box.min.z, box.max.z, p.z);
+    return dx * dx + dy * dy + dz * dz;
+}
+
+// The best hit so far, with the tie-break of LevelBvh::raycast.
+struct Nearest {
+    float distance = std::numeric_limits<float>::infinity();
+    uint32_t face = kNoIndex;
+    uint32_t fan = 0; // which fan triangle of the face
+    float u = 0.0f;
+    float v = 0.0f;
+    std::array<uint32_t, 3> triangle{};
+
+    bool beats(float t, uint32_t f, uint32_t i) const {
+        return t < distance || (t == distance && (f < face || (f == face && i < fan)));
+    }
+};
+
+} // namespace
+
+std::shared_ptr<LevelBvh> LevelBvh::build(std::shared_ptr<const BaseBvh> base, const Mesh& baseMesh,
+                                          const Mesh& level, std::size_t levelIndex, uint32_t maxLeafFaces) {
+    const uint32_t baseFaces = base->faceCount();
+    if (baseFaces != baseMesh.faceCount()) {
+        return nullptr;
+    }
+    std::shared_ptr<LevelBvh> bvh(new LevelBvh());
+    bvh->m_base = base;
+    bvh->m_levelIndex = levelIndex;
+    bvh->m_orderId = g_nextOrderId.fetch_add(1);
+
+    // Each base face's faces at this level (the header's formula), checked against the
+    // level's own face count.
+    const unsigned shift = levelIndex == 0 ? 0u : static_cast<unsigned>(2 * (levelIndex - 1));
+    bvh->m_runs.resize(baseFaces);
+    uint64_t total = 0;
+    for (uint32_t rank = 0; rank < baseFaces; ++rank) {
+        const Face& face = baseMesh.faces[base->faceOfRank(rank)];
+        const uint64_t first = levelIndex == 0 ? base->faceOfRank(rank) : uint64_t{face.firstCorner} << shift;
+        const uint64_t count = levelIndex == 0 ? 1 : uint64_t{face.cornerCount} << shift;
+        if (first + count > level.faceCount()) {
+            return nullptr;
+        }
+        bvh->m_runs[rank] = {static_cast<uint32_t>(first), static_cast<uint32_t>(count)};
+        total += count;
+    }
+    if (total != level.faceCount()) {
+        return nullptr;
+    }
+    for (const Face& face : level.faces) {
+        if (uint64_t{face.firstCorner} + face.cornerCount > level.corners.size()) {
+            return nullptr;
+        }
+    }
+    for (const uint32_t vertex : level.corners) {
+        if (vertex >= level.vertexCount()) {
+            return nullptr;
+        }
+    }
+
+    // Owners: visiting base faces in rank order, the first face to use a vertex has the
+    // lowest rank among its users.
+    const uint32_t vertexCount = level.vertexCount();
+    std::vector<uint32_t>& owner = bvh->m_vertexOwner;
+    owner.assign(vertexCount, kNoIndex);
+    std::vector<uint32_t> slotStart(uint64_t{baseFaces} + 2, 0); // per rank, then the unowned
+    for (uint32_t rank = 0; rank < baseFaces; ++rank) {
+        const FaceRun run = bvh->m_runs[rank];
+        for (uint32_t f = run.first; f < run.first + run.count; ++f) {
+            for (const uint32_t v : level.faceVertices(f)) {
+                if (owner[v] == kNoIndex) {
+                    owner[v] = rank;
+                    ++slotStart[rank + 1];
+                }
+            }
+        }
+    }
+    uint32_t owned = 0;
+    for (uint32_t rank = 0; rank < baseFaces; ++rank) {
+        owned += slotStart[rank + 1];
+        slotStart[rank + 1] = owned;
+    }
+    bvh->m_ownedSlots = owned;
+    slotStart[baseFaces + 1] = vertexCount;
+
+    // Slots: a counting sort by owner rank, stable in vertex index.
+    bvh->m_slotVertex.resize(vertexCount);
+    bvh->m_vertexSlot.resize(vertexCount);
+    {
+        std::vector<uint32_t> next(slotStart.begin(), slotStart.begin() + baseFaces + 1);
+        next[baseFaces] = owned; // unowned vertices go last
+        for (uint32_t v = 0; v < vertexCount; ++v) {
+            const uint32_t slot = next[owner[v] == kNoIndex ? baseFaces : owner[v]]++;
+            bvh->m_slotVertex[slot] = v;
+            bvh->m_vertexSlot[v] = slot;
+        }
+    }
+
+    // The cut: depth-first down the base tree until a node is small enough.
+    std::vector<uint64_t> facesBefore(uint64_t{baseFaces} + 1, 0); // per rank, prefix sums
+    for (uint32_t rank = 0; rank < baseFaces; ++rank) {
+        facesBefore[rank + 1] = facesBefore[rank] + bvh->m_runs[rank].count;
+    }
+    struct Pending {
+        uint32_t begin;
+        uint32_t end;
+        uint32_t parent;
+        bool isRight;
+    };
+    std::vector<Pending> pending;
+    if (baseFaces > 0) {
+        pending.push_back({0, baseFaces, kNoIndex, false});
+    }
+    bvh->m_leafOfRank.assign(baseFaces, kNoIndex);
+    while (!pending.empty()) {
+        const Pending item = pending.back();
+        pending.pop_back();
+        const auto index = static_cast<uint32_t>(bvh->m_nodes.size());
+        Node node;
+        node.rankBegin = item.begin;
+        node.rankEnd = item.end;
+        node.parent = item.parent;
+        if (item.isRight) {
+            bvh->m_nodes[item.parent].right = index;
+        }
+        const bool isLeaf =
+            item.end - item.begin == 1 || facesBefore[item.end] - facesBefore[item.begin] <= maxLeafFaces;
+        if (isLeaf) {
+            node.leaf = static_cast<uint32_t>(bvh->m_leaves.size());
+            bvh->m_leaves.push_back(
+                {index, item.begin, item.end, slotStart[item.begin], slotStart[item.end]});
+            for (uint32_t rank = item.begin; rank < item.end; ++rank) {
+                bvh->m_leafOfRank[rank] = node.leaf;
+            }
+        } else {
+            const uint32_t split = BaseBvh::splitPoint(item.begin, item.end);
+            pending.push_back({split, item.end, index, true});    // visited second
+            pending.push_back({item.begin, split, index, false}); // visited next: index + 1
+        }
+        bvh->m_nodes.push_back(node);
+    }
+
+    // Leaf boxes and neighbours, from the leaves' faces.
+    std::vector<uint64_t> pairs;
+    std::vector<uint64_t> leafPairs;
+    std::vector<uint32_t> users; // the leaves one face involves: its own and its vertices' owners
+    for (uint32_t l = 0; l < bvh->m_leaves.size(); ++l) {
+        const Leaf& leaf = bvh->m_leaves[l];
+        bvh->m_nodes[leaf.node].bounds = bvh->leafBounds(level, leaf);
+        leafPairs.clear();
+        for (uint32_t rank = leaf.rankBegin; rank < leaf.rankEnd; ++rank) {
+            const FaceRun run = bvh->m_runs[rank];
+            for (uint32_t f = run.first; f < run.first + run.count; ++f) {
+                users.assign(1, l);
+                for (const uint32_t v : level.faceVertices(f)) {
+                    const uint32_t o = owner[v];
+                    const uint32_t user = o >= leaf.rankBegin && o < leaf.rankEnd ? l : bvh->m_leafOfRank[o];
+                    if (std::find(users.begin(), users.end(), user) == users.end()) {
+                        users.push_back(user);
+                    }
+                }
+                for (const uint32_t a : users) {
+                    for (const uint32_t b : users) {
+                        if (a != b) {
+                            leafPairs.push_back(uint64_t{a} << 32 | b);
+                        }
+                    }
+                }
+            }
+        }
+        std::sort(leafPairs.begin(), leafPairs.end());
+        leafPairs.erase(std::unique(leafPairs.begin(), leafPairs.end()), leafPairs.end());
+        pairs.insert(pairs.end(), leafPairs.begin(), leafPairs.end());
+    }
+    std::sort(pairs.begin(), pairs.end());
+    pairs.erase(std::unique(pairs.begin(), pairs.end()), pairs.end());
+    bvh->m_neighbourStarts.assign(bvh->m_leaves.size() + 1, 0);
+    bvh->m_neighbours.resize(pairs.size());
+    for (std::size_t i = 0; i < pairs.size(); ++i) {
+        ++bvh->m_neighbourStarts[(pairs[i] >> 32) + 1];
+        bvh->m_neighbours[i] = static_cast<uint32_t>(pairs[i] & 0xffffffffu);
+    }
+    for (std::size_t l = 0; l < bvh->m_leaves.size(); ++l) {
+        bvh->m_neighbourStarts[l + 1] += bvh->m_neighbourStarts[l];
+    }
+
+    // Inner boxes: children come after their parent, so go backwards.
+    for (std::size_t i = bvh->m_nodes.size(); i-- > 0;) {
+        Node& node = bvh->m_nodes[i];
+        if (node.leaf == kNoIndex) {
+            node.bounds = bvh->m_nodes[i + 1].bounds;
+            const Aabb& right = bvh->m_nodes[node.right].bounds;
+            node.bounds.extend(right.min);
+            node.bounds.extend(right.max);
+        }
+    }
+    bvh->m_dirty.assign(bvh->m_leaves.size(), 0);
+    return bvh;
+}
+
+uint32_t LevelBvh::ownerFace(uint32_t vertex) const {
+    const uint32_t rank = m_vertexOwner[vertex];
+    return rank == kNoIndex ? kNoIndex : m_base->faceOfRank(rank);
+}
+
+uint32_t LevelBvh::leafOfVertex(uint32_t vertex) const {
+    const uint32_t rank = m_vertexOwner[vertex];
+    return rank == kNoIndex ? kNoIndex : m_leafOfRank[rank];
+}
+
+uint32_t LevelBvh::baseFaceOfRank(uint32_t rank) const { return m_base->faceOfRank(rank); }
+
+std::span<const uint32_t> LevelBvh::neighbours(uint32_t leaf) const {
+    return {m_neighbours.data() + m_neighbourStarts[leaf], m_neighbours.data() + m_neighbourStarts[leaf + 1]};
+}
+
+Aabb LevelBvh::leafBounds(const Mesh& level, const Leaf& leaf) const {
+    Aabb box;
+    for (uint32_t rank = leaf.rankBegin; rank < leaf.rankEnd; ++rank) {
+        const FaceRun run = m_runs[rank];
+        for (uint32_t f = run.first; f < run.first + run.count; ++f) {
+            for (const uint32_t v : level.faceVertices(f)) {
+                box.extend(level.positions[v]);
+            }
+        }
+    }
+    return box;
+}
+
+std::optional<RayHit> LevelBvh::raycast(const Mesh& level, const Ray& ray) const {
+    if (m_nodes.empty()) {
+        return std::nullopt;
+    }
+    const Vec3 inverse{ray.direction.x != 0.0f ? 1.0f / ray.direction.x : 0.0f,
+                       ray.direction.y != 0.0f ? 1.0f / ray.direction.y : 0.0f,
+                       ray.direction.z != 0.0f ? 1.0f / ray.direction.z : 0.0f};
+    Nearest best;
+    const auto limit = [&best] { return best.distance * kTieSlack; };
+
+    struct Visit {
+        uint32_t node;
+        float enter;
+    };
+    std::vector<Visit> stack;
+    float enter = 0.0f;
+    if (enterBox(m_nodes[0].bounds, ray, inverse, limit(), enter)) {
+        stack.push_back({0, enter});
+    }
+    while (!stack.empty()) {
+        const Visit visit = stack.back();
+        stack.pop_back();
+        if (visit.enter > limit()) {
+            continue;
+        }
+        const Node& node = m_nodes[visit.node];
+        if (node.leaf != kNoIndex) {
+            for (uint32_t rank = node.rankBegin; rank < node.rankEnd; ++rank) {
+                const FaceRun run = m_runs[rank];
+                for (uint32_t f = run.first; f < run.first + run.count; ++f) {
+                    const std::span<const uint32_t> v = level.faceVertices(f);
+                    for (uint32_t i = 1; i + 1 < v.size(); ++i) { // fan from corner 0
+                        const TriangleHit hit = intersectTriangle(
+                            ray, level.positions[v[0]], level.positions[v[i]], level.positions[v[i + 1]]);
+                        if (hit.distance > 0.0f && best.beats(hit.distance, f, i)) {
+                            best = {hit.distance, f, i, hit.u, hit.v, {v[0], v[i], v[i + 1]}};
+                        }
+                    }
+                }
+            }
+            continue;
+        }
+        // Children: the nearer is searched first (pushed last).
+        const uint32_t children[2] = {visit.node + 1, node.right};
+        float enters[2] = {0.0f, 0.0f};
+        bool hits[2];
+        for (int c = 0; c < 2; ++c) {
+            hits[c] = enterBox(m_nodes[children[c]].bounds, ray, inverse, limit(), enters[c]);
+        }
+        const int first = hits[0] && hits[1] && enters[1] < enters[0] ? 1 : 0;
+        for (const int c : {1 - first, first}) {
+            if (hits[c]) {
+                stack.push_back({children[c], enters[c]});
+            }
+        }
+    }
+    if (best.face == kNoIndex) {
+        return std::nullopt;
+    }
+    RayHit hit;
+    hit.distance = best.distance;
+    hit.point = ray.origin + ray.direction * best.distance;
+    hit.face = best.face;
+    hit.triangle = best.triangle;
+    hit.barycentric = {1.0f - best.u - best.v, best.u, best.v};
+    return hit;
+}
+
+void LevelBvh::gather(const Mesh& level, Vec3 centre, float radius, std::vector<GatherHit>& hits) const {
+    if (m_nodes.empty() || !(radius >= 0.0f)) {
+        return;
+    }
+    const float squaredRadius = radius * radius;
+    std::vector<uint32_t> stack{0};
+    while (!stack.empty()) {
+        const uint32_t index = stack.back();
+        stack.pop_back();
+        const Node& node = m_nodes[index];
+        if (squaredDistance(node.bounds, centre) > squaredRadius) {
+            continue;
+        }
+        if (node.leaf == kNoIndex) {
+            stack.push_back(node.right);
+            stack.push_back(index + 1); // the first child is searched first
+            continue;
+        }
+        const Leaf& leaf = m_leaves[node.leaf];
+        for (uint32_t slot = leaf.slotBegin; slot < leaf.slotEnd; ++slot) {
+            const uint32_t v = m_slotVertex[slot];
+            const Vec3 d = level.positions[v] - centre;
+            const float squared = dot(d, d);
+            if (squared <= squaredRadius) {
+                hits.push_back({v, std::sqrt(squared)});
+            }
+        }
+    }
+}
+
+std::vector<uint32_t> LevelBvh::leavesOwning(std::span<const uint32_t> vertices) const {
+    std::vector<uint32_t> leaves;
+    for (const uint32_t v : vertices) {
+        const uint32_t leaf = leafOfVertex(v);
+        if (leaf != kNoIndex) {
+            leaves.push_back(leaf);
+        }
+    }
+    std::sort(leaves.begin(), leaves.end());
+    leaves.erase(std::unique(leaves.begin(), leaves.end()), leaves.end());
+    return leaves;
+}
+
+void LevelBvh::verticesMoved(const Mesh& level, std::span<const uint32_t> vertices) {
+    const std::vector<uint32_t> owners = leavesOwning(vertices);
+    std::vector<uint32_t> refit = owners;
+    for (const uint32_t leaf : owners) {
+        markDirty(leaf);
+        const std::span<const uint32_t> around = neighbours(leaf);
+        refit.insert(refit.end(), around.begin(), around.end());
+    }
+    std::sort(refit.begin(), refit.end());
+    refit.erase(std::unique(refit.begin(), refit.end()), refit.end());
+    refitLeaves(level, refit);
+}
+
+void LevelBvh::markDirty(uint32_t leaf) { m_dirty[leaf] = 1; }
+
+std::vector<uint32_t> LevelBvh::takeDirtyLeaves() {
+    std::vector<uint32_t> dirty;
+    for (uint32_t leaf = 0; leaf < m_dirty.size(); ++leaf) {
+        if (m_dirty[leaf] != 0) {
+            dirty.push_back(leaf);
+            m_dirty[leaf] = 0;
+        }
+    }
+    return dirty;
+}
+
+void LevelBvh::refitAncestors(uint32_t node) {
+    for (uint32_t parent = m_nodes[node].parent; parent != kNoIndex; parent = m_nodes[parent].parent) {
+        Node& inner = m_nodes[parent];
+        inner.bounds = m_nodes[parent + 1].bounds;
+        const Aabb& right = m_nodes[inner.right].bounds;
+        inner.bounds.extend(right.min);
+        inner.bounds.extend(right.max);
+    }
+}
+
+void LevelBvh::refitLeaves(const Mesh& level, std::span<const uint32_t> leaves) {
+    for (const uint32_t leaf : leaves) {
+        m_nodes[m_leaves[leaf].node].bounds = leafBounds(level, m_leaves[leaf]);
+    }
+    for (const uint32_t leaf : leaves) {
+        refitAncestors(m_leaves[leaf].node);
+    }
+}
+
+void LevelBvh::refitAll(const Mesh& level) {
+    for (const Leaf& leaf : m_leaves) {
+        m_nodes[leaf.node].bounds = leafBounds(level, leaf);
+    }
+    for (std::size_t i = m_nodes.size(); i-- > 0;) {
+        Node& node = m_nodes[i];
+        if (node.leaf == kNoIndex) {
+            node.bounds = m_nodes[i + 1].bounds;
+            const Aabb& right = m_nodes[node.right].bounds;
+            node.bounds.extend(right.min);
+            node.bounds.extend(right.max);
+        }
+    }
+}
+
+uint64_t LevelBvh::allocatedBytes() const {
+    const auto bytes = [](const auto& values) {
+        return static_cast<uint64_t>(values.capacity()) * sizeof(values[0]);
+    };
+    return bytes(m_runs) + bytes(m_vertexOwner) + bytes(m_vertexSlot) + bytes(m_slotVertex) + bytes(m_nodes) +
+           bytes(m_leaves) + bytes(m_leafOfRank) + bytes(m_neighbourStarts) + bytes(m_neighbours) +
+           bytes(m_dirty);
+}
+
+} // namespace cre

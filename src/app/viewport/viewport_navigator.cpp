@@ -3,6 +3,7 @@
 #include "app/viewport/vulkan_viewport.h"
 #include "core/mesh/mesh.h"
 #include "core/mesh/raycast.h"
+#include "core/multires/multires_mesh.h"
 #include "core/scene/navigation.h"
 #include "core/scene/scene.h"
 
@@ -114,7 +115,7 @@ bool ViewportNavigator::pivotAt(QPointF pixel) {
         if (!object.visible) {
             continue;
         }
-        const std::optional<RayHit> objectHit = raycast(object.mesh.active(), ray);
+        const std::optional<RayHit> objectHit = object.mesh.raycast(ray); // the active level's BVH
         if (objectHit && (!hit || objectHit->distance < hit->distance)) {
             hit = objectHit;
         }

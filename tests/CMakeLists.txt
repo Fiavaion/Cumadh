@@ -2,6 +2,8 @@
 # It links only headless targets; the configure step (cre_assert_no_qt_or_vulkan) and
 # the import check below prove it (ARCHITECTURE §1).
 add_executable(cre_headless
+  core/bvh/bvh_test_meshes.h
+  core/bvh/level_bvh_test.cpp
   core/math/stats_test.cpp
   core/math/vec_test.cpp
   core/mesh/adjacency_test.cpp
@@ -12,7 +14,6 @@ add_executable(cre_headless
   core/input/navigation_scheme_test.cpp
   core/input/pointer_input_test.cpp
   core/json/json_test.cpp
-  core/mesh/raycast_test.cpp
   core/multires/multires_mesh_test.cpp
   core/multires/subdivision_test.cpp
   core/multires/tangent_frame_test.cpp

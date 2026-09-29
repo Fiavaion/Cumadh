@@ -324,6 +324,14 @@ TEST_CASE("Multires: the memory estimate matches what a level allocates", "[core
             const uint64_t added = mesh.allocatedBytes() - before;
             // PRD M2 allows 10 %; the arrays are sized exactly, so it is exact here.
             CHECK(added == estimate.cpuBytes);
+            // The new level's BVH (the shown level's only): per-vertex arrays exactly,
+            // per-leaf ones estimated.
+            const uint64_t bvh = mesh.levelBvh(mesh.activeLevel())->allocatedBytes();
+            CHECK(bvh >= estimate.bvhBytes * 9 / 10);
+            CHECK(bvh <= estimate.bvhBytes * 11 / 10);
+            for (std::size_t other = 0; other < mesh.activeLevel(); ++other) {
+                CHECK(mesh.levelBvh(other) == nullptr);
+            }
             // GPU: what render::GpuMesh::upload allocates for this level.
             const Mesh& level = mesh.active();
             const uint64_t gpu = level.positions.size() * 2 * sizeof(Vec3) + cre::triangleCount(level) * 12 +
@@ -337,7 +345,8 @@ TEST_CASE("Multires: the memory estimate matches what a level allocates", "[core
 TEST_CASE("Multires: a level over the memory budget is refused with its estimate", "[core][multires]") {
     MultiresMesh mesh(cre::makeQuadSphere(4));
     const cre::MemoryEstimate next = mesh.estimateNextLevel();
-    const uint64_t peak = mesh.allocatedBytes() + next.cpuBytes + next.transientBytes;
+    const uint64_t peak =
+        mesh.allocatedBytes() + mesh.indexBytes() + next.cpuBytes + next.bvhBytes + next.transientBytes;
 
     const cre::AddLevelResult overRam = mesh.addLevel(cre::MemoryBudget{peak - 1, 0});
     CHECK(overRam.status == AddLevelStatus::OverBudget);
