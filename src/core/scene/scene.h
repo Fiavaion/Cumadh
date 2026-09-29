@@ -9,8 +9,11 @@
 
 #include "core/mesh/mesh.h"
 
+#include <cstddef>
 #include <string>
 #include <string_view>
+#include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace cre {
@@ -25,22 +28,40 @@ struct Scene {
     std::vector<SceneObject> objects;
 };
 
-// `base` if no object in `objects` has that name, otherwise the first free of
-// "base_2", "base_3", ... An empty `base` counts as "mesh".
-std::string uniqueObjectName(const std::vector<SceneObject>& objects, std::string_view base);
+// Hands out object names that are unique among the names it has handed out: `base` if
+// it is free, otherwise the first free of "base_2", "base_3", ... An empty `base` counts
+// as "mesh". So "Body" three times gives Body, Body_2, Body_3, and a later "Body_2"
+// gives "Body_2_2".
+//
+// Each call costs O(1) on average however many objects share a base: the taken names are
+// a hash set, and each base remembers the suffix to try next (names are never given
+// back, so every suffix below it stays taken).
+class NameAllocator {
+  public:
+    std::string allocate(std::string_view base);
+
+  private:
+    std::unordered_set<std::string> m_taken;
+    std::unordered_map<std::string, std::size_t> m_nextSuffix; // per base, from 2
+};
+
+// Whether a mesh with these counts can be indexed with 32-bit indices, and if not, which
+// count is too large (the vertex count is reported when both are).
+enum class IndexFit { Fits, TooManyVertices, TooManyCorners };
+IndexFit indexFit(std::size_t vertices, std::size_t corners);
 
 // Appends `source`'s vertices and faces to `target`, renumbering its indices. UVs stay
 // per corner: if either mesh has UVs the result has one for every corner, and the
 // corners of a mesh without UVs get (0, 0). `target.adjacency` is not updated.
-// Returns false and leaves `target` unchanged if the result would have 2^32 or more
-// vertices or corners (indices are 32-bit).
-bool appendMesh(Mesh& target, const Mesh& source);
+// Returns why and leaves `target` unchanged if the result would have 2^32 or more
+// vertices or corners (indices are 32-bit, see indexFit).
+IndexFit appendMesh(Mesh& target, const Mesh& source);
 
 // Replaces the objects of `scene` with one visible object called `name` whose mesh is
 // all of theirs appended in order (appendMesh). Each source mesh is freed once it is
-// appended, so the peak memory is about the scene plus the largest object. Returns
-// false and leaves `scene` unchanged if the result would be too large for 32-bit
-// indices. A scene with no objects is left empty.
-bool combineObjects(Scene& scene, std::string name);
+// appended, so the peak memory is about the scene plus the largest object. Returns why
+// and leaves `scene` unchanged if the result would be too large for 32-bit indices. A
+// scene with no objects is left empty.
+IndexFit combineObjects(Scene& scene, std::string name);
 
 } // namespace cre

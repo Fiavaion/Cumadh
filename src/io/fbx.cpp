@@ -96,6 +96,7 @@ SceneReadResult readFbx(std::string_view data) {
     // Depth first from the root, so objects come in outliner order (ufbx's own node
     // list is sorted by depth instead).
     std::vector<SceneObject>& objects = result.scene.objects;
+    NameAllocator names;
     std::vector<const ufbx_node*> pending{scene->root_node};
     while (!pending.empty()) {
         const ufbx_node* node = pending.back();
@@ -115,7 +116,7 @@ SceneReadResult readFbx(std::string_view data) {
         if (object.mesh.faces.empty()) {
             continue; // points or lines only
         }
-        object.name = uniqueObjectName(objects, baseName(*node, *node->mesh));
+        object.name = names.allocate(baseName(*node, *node->mesh));
         objects.push_back(std::move(object));
     }
     if (objects.empty()) {

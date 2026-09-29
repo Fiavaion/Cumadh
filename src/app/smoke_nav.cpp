@@ -436,8 +436,9 @@ void NavigationSmokeTest::buildObjectSteps() {
                            m_objectRadius = box.size().x * 0.5f;
                            const Vec3 offset{box.size().x * 2.5f, 0.0f, 0.0f};
                            auto scene = std::make_shared<Scene>();
-                           scene->objects.push_back(SceneObject{"sphere", sphere.mesh, true});
-                           SceneObject copy{uniqueObjectName(scene->objects, "sphere"), sphere.mesh, true};
+                           NameAllocator names;
+                           scene->objects.push_back(SceneObject{names.allocate("sphere"), sphere.mesh, true});
+                           SceneObject copy{names.allocate("sphere"), sphere.mesh, true};
                            for (Vec3& p : copy.mesh.positions) {
                                p = p + offset;
                            }

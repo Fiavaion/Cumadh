@@ -5,6 +5,11 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <chrono>
+#include <cstdint>
+#include <limits>
+#include <string>
+#include <unordered_set>
 #include <vector>
 
 using cre::Mesh;
@@ -35,21 +40,55 @@ Mesh quad(float x) {
 } // namespace
 
 TEST_CASE("Scene: unique object names", "[core][scene]") {
-    std::vector<SceneObject> objects;
-    CHECK(cre::uniqueObjectName(objects, "Body") == "Body");
-    objects.push_back({"Body", {}, true});
-    CHECK(cre::uniqueObjectName(objects, "Body") == "Body_2");
-    objects.push_back({"Body_2", {}, true});
-    CHECK(cre::uniqueObjectName(objects, "Body") == "Body_3");
+    cre::NameAllocator names;
+    CHECK(names.allocate("Body") == "Body");
+    CHECK(names.allocate("Body") == "Body_2");
+    CHECK(names.allocate("Body") == "Body_3");
     // A name that already looks suffixed is only suffixed again if it is taken.
-    CHECK(cre::uniqueObjectName(objects, "Body_2") == "Body_2_2");
-    CHECK(cre::uniqueObjectName(objects, "Head") == "Head");
-    CHECK(cre::uniqueObjectName(objects, "") == "mesh");
+    CHECK(names.allocate("Body_2") == "Body_2_2");
+    CHECK(names.allocate("Body_5") == "Body_5");
+    CHECK(names.allocate("Body") == "Body_4");
+    CHECK(names.allocate("Body") == "Body_6"); // Body_5 was taken by name
+    CHECK(names.allocate("Head") == "Head");
+    CHECK(names.allocate("") == "mesh");
+    CHECK(names.allocate("") == "mesh_2");
+    CHECK(names.allocate("mesh") == "mesh_3");
+}
+
+// 4 000 nodes with one name took 66 s when every call scanned the objects for every
+// suffix (O(n^3)); the bound is generous for a debug build on a slow CI runner.
+TEST_CASE("Scene: 10 000 objects with one name are named quickly and uniquely", "[core][scene]") {
+    constexpr int kCount = 10'000;
+    const auto start = std::chrono::steady_clock::now();
+    cre::NameAllocator names;
+    std::vector<std::string> given;
+    given.reserve(kCount);
+    for (int i = 0; i < kCount; ++i) {
+        given.push_back(names.allocate("Body"));
+    }
+    const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+    CHECK(seconds < 2.0);
+    CHECK(given[0] == "Body");
+    for (int i = 1; i < kCount; ++i) {
+        REQUIRE(given[static_cast<std::size_t>(i)] == "Body_" + std::to_string(i + 1));
+    }
+    CHECK(std::unordered_set<std::string>(given.begin(), given.end()).size() == kCount);
+}
+
+// The 32-bit index guard behind appendMesh and combineObjects. A mesh big enough to
+// reach it would need 48 GiB of positions, so the check is tested on its own.
+TEST_CASE("Scene: indexFit names the count that does not fit 32-bit indices", "[core][scene]") {
+    constexpr std::size_t kMax = std::numeric_limits<uint32_t>::max();
+    CHECK(cre::indexFit(0, 0) == cre::IndexFit::Fits);
+    CHECK(cre::indexFit(kMax, kMax) == cre::IndexFit::Fits);
+    CHECK(cre::indexFit(kMax + 1, 3) == cre::IndexFit::TooManyVertices);
+    CHECK(cre::indexFit(3, kMax + 1) == cre::IndexFit::TooManyCorners);
+    CHECK(cre::indexFit(kMax + 1, kMax + 1) == cre::IndexFit::TooManyVertices);
 }
 
 TEST_CASE("Scene: appendMesh renumbers vertices and corners", "[core][scene]") {
     Mesh target = quad(0);
-    REQUIRE(cre::appendMesh(target, triangle(5, false)));
+    REQUIRE(cre::appendMesh(target, triangle(5, false)) == cre::IndexFit::Fits);
     CHECK(target.vertexCount() == 7);
     REQUIRE(target.faceCount() == 2);
     CHECK(target.faces[1] == cre::Face{4, 3});
@@ -62,7 +101,7 @@ TEST_CASE("Scene: appendMesh renumbers vertices and corners", "[core][scene]") {
 TEST_CASE("Scene: appendMesh keeps per-corner UVs, padding meshes without them", "[core][scene]") {
     SECTION("UVs arrive after corners without them") {
         Mesh target = quad(0);
-        REQUIRE(cre::appendMesh(target, triangle(5, true)));
+        REQUIRE(cre::appendMesh(target, triangle(5, true)) == cre::IndexFit::Fits);
         REQUIRE(target.uvs.size() == target.corners.size());
         CHECK(target.uvs[0] == Vec2{0, 0});
         CHECK(target.uvs[3] == Vec2{0, 0});
@@ -71,7 +110,7 @@ TEST_CASE("Scene: appendMesh keeps per-corner UVs, padding meshes without them",
     }
     SECTION("a mesh without UVs after one with them") {
         Mesh target = triangle(0, true);
-        REQUIRE(cre::appendMesh(target, quad(5)));
+        REQUIRE(cre::appendMesh(target, quad(5)) == cre::IndexFit::Fits);
         REQUIRE(target.uvs.size() == target.corners.size());
         CHECK(target.uvs[2] == Vec2{0.5f, 0.6f});
         CHECK(target.uvs[3] == Vec2{0, 0});
@@ -85,7 +124,7 @@ TEST_CASE("Scene: combineObjects merges every object into one, in order", "[core
     scene.objects.push_back({"Tri", triangle(5, true), false}); // hidden objects are merged too
     scene.objects.push_back({"Tri_2", triangle(9, false), true});
 
-    REQUIRE(cre::combineObjects(scene, "model"));
+    REQUIRE(cre::combineObjects(scene, "model") == cre::IndexFit::Fits);
     REQUIRE(scene.objects.size() == 1);
     const SceneObject& combined = scene.objects[0];
     CHECK(combined.name == "model");
@@ -102,12 +141,12 @@ TEST_CASE("Scene: combineObjects merges every object into one, in order", "[core
 
 TEST_CASE("Scene: combineObjects on one object or none", "[core][scene]") {
     Scene empty;
-    CHECK(cre::combineObjects(empty, "model"));
+    CHECK(cre::combineObjects(empty, "model") == cre::IndexFit::Fits);
     CHECK(empty.objects.empty());
 
     Scene single;
     single.objects.push_back({"Quad", quad(0), true});
-    REQUIRE(cre::combineObjects(single, "model"));
+    REQUIRE(cre::combineObjects(single, "model") == cre::IndexFit::Fits);
     REQUIRE(single.objects.size() == 1);
     CHECK(single.objects[0].name == "model");
     CHECK(single.objects[0].mesh.vertexCount() == 4);

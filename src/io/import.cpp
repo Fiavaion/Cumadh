@@ -80,10 +80,17 @@ SceneReadResult importScene(const std::filesystem::path& path, const ImportOptio
     // is a failed import, not a crash.
     try {
         SceneReadResult result = format->read(path);
-        if (result.ok() && options.combineObjects && result.scene.objects.size() > 1 &&
-            !combineObjects(result.scene, objectNameForFile(path))) {
+        if (!result.ok() || !options.combineObjects || result.scene.objects.size() < 2) {
+            return result;
+        }
+        switch (combineObjects(result.scene, objectNameForFile(path))) {
+        case IndexFit::Fits: return result;
+        case IndexFit::TooManyVertices:
             return failure("the objects in " + detail::displayPath(path) +
                            " together have too many vertices to combine into one mesh (2^32 or more)");
+        case IndexFit::TooManyCorners:
+            return failure("the objects in " + detail::displayPath(path) +
+                           " together have too many face corners to combine into one mesh (2^32 or more)");
         }
         return result;
     } catch (const std::bad_alloc&) {

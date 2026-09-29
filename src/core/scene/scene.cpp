@@ -10,38 +10,35 @@ namespace {
 
 constexpr std::size_t kMaxIndexed = std::numeric_limits<uint32_t>::max();
 
-bool fitsIn32Bits(std::size_t vertices, std::size_t corners) {
-    return vertices <= kMaxIndexed && corners <= kMaxIndexed;
-}
-
-bool nameTaken(const std::vector<SceneObject>& objects, const std::string& name) {
-    for (const SceneObject& object : objects) {
-        if (object.name == name) {
-            return true;
-        }
-    }
-    return false;
-}
-
 } // namespace
 
-std::string uniqueObjectName(const std::vector<SceneObject>& objects, std::string_view base) {
-    const std::string stem = base.empty() ? std::string("mesh") : std::string(base);
-    if (!nameTaken(objects, stem)) {
+std::string NameAllocator::allocate(std::string_view base) {
+    std::string stem = base.empty() ? std::string("mesh") : std::string(base);
+    if (m_taken.insert(stem).second) {
         return stem;
     }
-    for (std::size_t suffix = 2;; ++suffix) {
-        std::string candidate = stem + "_" + std::to_string(suffix);
-        if (!nameTaken(objects, candidate)) {
+    std::size_t& next = m_nextSuffix.try_emplace(stem, 2).first->second;
+    for (;; ++next) {
+        std::string candidate = stem + "_" + std::to_string(next);
+        if (m_taken.insert(candidate).second) {
+            ++next;
             return candidate;
         }
     }
 }
 
-bool appendMesh(Mesh& target, const Mesh& source) {
-    if (!fitsIn32Bits(target.positions.size() + source.positions.size(),
-                      target.corners.size() + source.corners.size())) {
-        return false;
+IndexFit indexFit(std::size_t vertices, std::size_t corners) {
+    if (vertices > kMaxIndexed) {
+        return IndexFit::TooManyVertices;
+    }
+    return corners > kMaxIndexed ? IndexFit::TooManyCorners : IndexFit::Fits;
+}
+
+IndexFit appendMesh(Mesh& target, const Mesh& source) {
+    if (const IndexFit fit = indexFit(target.positions.size() + source.positions.size(),
+                                      target.corners.size() + source.corners.size());
+        fit != IndexFit::Fits) {
+        return fit;
     }
     const auto vertexBase = static_cast<uint32_t>(target.positions.size());
     const auto cornerBase = static_cast<uint32_t>(target.corners.size());
@@ -64,12 +61,12 @@ bool appendMesh(Mesh& target, const Mesh& source) {
             target.uvs.insert(target.uvs.end(), source.uvs.begin(), source.uvs.end());
         }
     }
-    return true;
+    return IndexFit::Fits;
 }
 
-bool combineObjects(Scene& scene, std::string name) {
+IndexFit combineObjects(Scene& scene, std::string name) {
     if (scene.objects.empty()) {
-        return true;
+        return IndexFit::Fits;
     }
     std::size_t vertices = 0;
     std::size_t faces = 0;
@@ -81,8 +78,8 @@ bool combineObjects(Scene& scene, std::string name) {
         corners += object.mesh.corners.size();
         anyUvs = anyUvs || !object.mesh.uvs.empty();
     }
-    if (!fitsIn32Bits(vertices, corners)) {
-        return false;
+    if (const IndexFit fit = indexFit(vertices, corners); fit != IndexFit::Fits) {
+        return fit;
     }
 
     // Reserve everything first: if memory runs out, it runs out here, with the scene
@@ -100,7 +97,7 @@ bool combineObjects(Scene& scene, std::string name) {
     }
     scene.objects.clear();
     scene.objects.push_back(std::move(combined));
-    return true;
+    return IndexFit::Fits;
 }
 
 } // namespace cre
