@@ -145,6 +145,10 @@ class MultiresMesh {
     bool setPositions(std::size_t index, std::span<const uint32_t> vertices, std::span<const Vec3> positions);
 
   private:
+    // Undo (core/undo/multires_access.h) restores stored offsets, levels and staleness
+    // exactly, which the editing API above cannot: it re-derives offsets from positions.
+    friend class MultiresUndoAccess;
+
     void rebuildLevel(std::size_t index, std::string& error);
 
     std::vector<MultiresLevel> m_levels; // never empty: [0] is the base

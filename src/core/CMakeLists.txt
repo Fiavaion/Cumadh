@@ -1,4 +1,4 @@
-# cre_core: maths, mesh, multires, scene, input, settings files, logging. Must never
+# cre_core: maths, mesh, multires, undo, scene, input, settings files, logging. Must never
 # link Qt or Vulkan (PRD D4).
 add_library(cre_core STATIC
   math/vec.h
@@ -29,6 +29,15 @@ add_library(cre_core STATIC
   multires/subdivision.cpp
   multires/tangent_frame.h
   multires/tangent_frame.cpp
+  undo/command.h
+  undo/level_commands.h
+  undo/level_commands.cpp
+  undo/multires_access.h
+  undo/multires_access.cpp
+  undo/stroke_delta.h
+  undo/stroke_delta.cpp
+  undo/undo_stack.h
+  undo/undo_stack.cpp
   scene/camera.h
   scene/camera.cpp
   scene/camera_bookmarks.h
