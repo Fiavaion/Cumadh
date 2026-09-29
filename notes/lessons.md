@@ -175,3 +175,34 @@ retrospectively.
   resident or paged out, so a memory-estimate check can run past free RAM (paging makes
   it slower, not wrong): level 6 of a 10 k-quad base (8 GB peak) was measured on a
   machine with 6 GB free.
+- **LESSON-TEST-012:** a Catch2 `SECTION` inside a loop is entered once per run of the
+  test case, in the first iteration only; the other iterations skip it silently (a
+  partial-vs-full re-smoothing test ran its edits on one mesh of four). Loop over
+  scenarios with a `switch`, or use `DYNAMIC_SECTION` with a name per iteration.
+- **LESSON-BUILD-012:** Python on Windows writes `\r\n` in text mode, and a script saved
+  by PowerShell carries `\r\n` into every string it inserts. Open files with
+  `newline=''` (read and write) when editing sources from Python, and check with
+  `open(f, 'rb').read().count(b'\r')` before committing (git only warns).
+- **LESSON-BUG-005:** a full re-smoothing rewrites every final position as `smoothed +
+  frame * detail`, which differs by an ulp from a position stored as given, so a local
+  re-smoothing that leaves untouched vertices alone was "wrong" everywhere outside its
+  region. Store the position the offset rebuilds (`MultiresMesh::setPositions`) and both
+  agree bit for bit.
+- **LESSON-API-004:** OpenSubdiv's arithmetic can be replicated bit for bit: a refiner
+  built from a level's own faces re-derives boundary sharpness and corners (one face, two
+  edges) each time; `PrimvarRefiner` adds face weights, then edge weights, then the
+  vertex weight, with edge faces in face order and vertex faces and edges
+  counter-clockwise from the lowest face (or the face whose boundary edge leaves the
+  vertex); a quad's child *j* holds its edge child at corner *j* + 1 (other n-gons at 1).
+  The sources are in `D:\vcpkg\buildtrees\opensubdiv\src` (vtr/level.cpp,
+  vtr/quadRefinement.cpp, far/primvarRefiner.h, sdc/catmarkScheme.h).
+- **LESSON-TEST-013:** the mutation script restores a source file with `git checkout`
+  but leaves the mutant's executable in place; a test run straight after it tests the
+  mutant (a correct test looked broken). Rebuild, deleting the executable, before
+  trusting any run after a mutation session.
+- **LESSON-PERF-005:** ordering a 10 M-face base for its BVH took 3.7 s with
+  `std::nth_element` and an axis-switching comparator; one comparator per axis and
+  subtrees on 16 threads (each on its own range of items, so the result is the same)
+  took it to 0.9 s. A per-vertex minimum (owner rank) parallelises with a
+  compare-exchange loop on `std::atomic_ref`, and stays deterministic because a minimum
+  does not depend on order.

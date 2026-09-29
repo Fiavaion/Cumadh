@@ -55,9 +55,11 @@ struct SculptLayer {
 Rebuild rule: editing level *n* invalidates `smoothed` for levels > *n*; `final` is
 recomputed lazily per BVH node. Layer offsets at higher levels are *not* touched, which
 is what makes detail survive lower-level edits. As built (ADR-008): `final` is the level
-mesh's positions, the implicit base layer's offsets are `detail`, staleness is tracked
-per level until the BVH slice adds per-node flags, and `SceneObject::mesh` is a
-`MultiresMesh` (`core/multires/multires_mesh.h`).
+mesh's positions, the implicit base layer's offsets are `detail`, and `SceneObject::mesh`
+is a `MultiresMesh` (`core/multires/multires_mesh.h`). As built (ADR-009): `bvh` is the
+base faces' BVH cut for the level (`core/bvh/level_bvh.h`), kept for the shown level
+only; `dirty` is a flag per BVH leaf (for the GPU) and, per edited level, a flag per
+base face (for re-smoothing, which recomputes only the region an edit can reach).
 
 ### 2.3 `Freeze` (mask)
 Per-level `std::vector<float>` in [0,1]; brushes multiply weight by `1 − freeze`.
@@ -116,6 +118,10 @@ Presets: Mudbox defaults (see `MUDBOX_PARITY.md` §4). The curve editor widget i
 - **RHI (`gpu/`):** Vulkan 1.3, dynamic rendering, timeline semaphores, one graphics
   queue + one transfer queue. Buffers: per-BVH-node vertex ranges so partial
   `vkCmdCopyBuffer` updates touch only dirty nodes. Descriptor indexing for materials.
+  As built (ADR-009): vertex buffers in BVH slot order, a leaf one range of each;
+  patches of dirty leaves batched per frame on the render thread through
+  `gpu::Device::uploadRegions`, on the graphics queue (no transfer queue yet: a dab's
+  patch is a few hundred kilobytes).
 - **Renderer (`render/`):** passes: opaque (matcap | PBR), wireframe overlay, freeze
   overlay, stencil overlay (screen-space quad), grid, gizmos, id-buffer for picking.
   SSAO optional pass.
@@ -160,6 +166,7 @@ Readers must accept older schema versions (PRD D11).
 | ADR-006 | 2026-09-28 | Viewport renders on its own thread (plain `QWindow`, own device and swapchain); supersedes ADR-005's use of `QVulkanWindow` |
 | ADR-007 | 2026-09-28 | Import yields a `Scene` of named objects, one GPU buffer set and draw per object; FBX separate by default, combining is an option |
 | ADR-008 | 2026-09-29 | Multires levels refined one step at a time by OpenSubdiv Far; per-level detail stored as offsets in an edge-anchored tangent frame of the smoothed position; memory estimate from element counts guards adding levels |
+| ADR-009 | 2026-09-30 | One BVH over base faces (implicit median split), cut per level; level vertices keep OpenSubdiv's numbering and reach the GPU in "slot" order (by owning base face), so a BVH leaf is one buffer range; dirty leaves are patched per frame; stale levels re-smooth only where an edit reaches, bit-identical to a full re-smooth |
 
 Add a row and a short section below it whenever a binding decision changes.
 
@@ -364,3 +371,85 @@ layer, bake and export depends on.
 - **Not yet:** per-BVH-node rebuilds and partial uploads (the BVH slice), creases,
   "Recompute subdivision" (MUDBOX_PARITY §7), undo snapshots of level operations (the
   undo slice; deleting a level asks first until then), levels in `.cre` (M6).
+
+### ADR-009: a BVH over base faces, slot order on the GPU, local re-smoothing
+
+**Status: accepted and implemented (2026-09-30, M2 slice 3).** PRD M2 needs a brush to
+edit a few thousand vertices of a 5-40 M-face level within 16 ms (PRD §5): a spatial
+index for picking and gathering (§3), and updates that touch only the changed parts of
+the CPU levels and of the GPU buffers (§2.2, §6). How the index is laid out and how
+level vertices map to GPU memory is hard to reverse: the buffer layout, the patch
+format, the dirty flags and the render thread's upload path all depend on it.
+
+- **Hierarchy** (`core/bvh/base_bvh.h`). One tree over the *base* faces, built once per
+  base by recursive median split: each range of faces splits into two equal halves along
+  the longest axis of its centroids' box, ties broken by face index, so the order is the
+  same on every platform, standard library and thread count (large bases order their
+  subtrees on up to 16 threads). The tree is implicit (every split is the middle of its
+  range); only the permutation, each face's *rank*, is stored (8 bytes per base face).
+  Sculpting refits boxes; it never reorders.
+- **Per-level cut** (`core/bvh/level_bvh.h`). OpenSubdiv numbers the children of a face
+  consecutively, so the level-*k* faces descended from base face *f* are the run
+  `[4^(k-1) f.firstCorner, 4^(k-1) (f.firstCorner + f.cornerCount))`. A node is a leaf of
+  level *k* once its faces there number at most 1024, or it is one base face: large
+  groups of base faces per leaf near the base, one base face per leaf on dense levels
+  (4096 faces at level 6 of a quad base). Faces are never copied or reordered.
+- **Vertices, owners and slots.** Level vertices keep OpenSubdiv's numbering (vertex
+  children, then face children, then edge children), which the stored detail, the local
+  re-smoothing stencils and the base mesh's own order (what import and export see) all
+  rely on. Each vertex is *owned* by the lowest-ranked base face whose faces use it, so a
+  vertex on a shared base edge or at a base vertex, on the border between leaves,
+  belongs to exactly one leaf. *Slots* sort vertices by owner rank, then index: every
+  node owns one contiguous slot range. The GPU buffers hold vertices in slot order and
+  the index buffers refer to slots (`render/gpu_mesh.h`), so a leaf is one range of each
+  vertex buffer. Cost: three indices per vertex of the shown level (owner, slot, slot's
+  vertex: 12 bytes against the level's own 84), in the memory estimate; the other levels
+  free theirs.
+- **Neighbours.** Leaves are neighbours when a face of one uses a vertex the other owns,
+  or one face uses vertices both own. So a moved vertex changes the boxes of its leaf's
+  neighbours (refit) and the normals of the vertices they own, whose faces lie in the
+  neighbours' neighbours.
+- **Dirty flags and patches.** `MultiresMesh::setPositions` marks the leaves owning the
+  moved vertices dirty and refits boxes. The writer turns the dirty leaves into a
+  `VertexPatch` (`core/bvh/vertex_patch.h`): positions and normals of those leaves and
+  their neighbours, normals summed in face order exactly as a full upload computes them.
+  Patches are data, so the render thread never reads a mesh being sculpted (ADR-006):
+  `VulkanViewport::markDirty` queues one, and before each frame the render thread merges
+  the queued patches per object (newest data per leaf) and copies them in one batch
+  (`gpu::Device::uploadRegions`: one `vkCmdCopyBuffer` per buffer, one region per leaf,
+  after an execution barrier on earlier vertex reads, since frames in flight still use
+  the buffers). A buffer set records the order (`LevelBvh::orderId`) it was uploaded in
+  and refuses patches in another (one made before a level switch).
+- **Local re-smoothing** (`core/multires/partial_resmooth.h`). An edit of level *e*
+  records the base faces owning the moved vertices. What it can change at level *k*:
+  Catmull-Clark support (one ring of level-(*j*-1) faces per step) and the frames (one
+  ring of level-*j* faces). A coarse face ring is two fine ones, so the reach is
+  t_j = 2 (t_(j-1) + 1) + 1 level-*j* face rings from t_e = 0, and crossing a base face
+  takes 2^k level-*k* rings: the change stays within ceil(t_k / 2^k) rings of base faces
+  around the edited ones, at most 3 from the base and 2 from level 1 up. Inside that
+  region the smoothed positions are recomputed by stencils that replicate OpenSubdiv's
+  `PrimvarRefiner` weight for weight and in its order (face points; edge points with the
+  edge's faces in face order; vertex points with faces and edges counter-clockwise from
+  the lowest face, or from the face after the boundary; face weights, edge weights, then
+  the vertex weight), and then frames and final positions. A partial update is therefore
+  bit-identical to a full one. For that to hold outside the region too, `setPositions`
+  stores the position the offset rebuilds (`smoothed + frame * detail`, within an ulp of
+  the one asked for), which is what a full re-smooth writes. Regions over half the base,
+  and regions with a non-manifold edge or vertex or a face repeating a vertex, re-smooth
+  in full.
+- **Threads.** Building a level's BVH takes about a second per 40 M vertices, so the
+  level controller builds it on its worker (`MultiresMesh::prepareLevel`) before the
+  upload, as it already re-smoothed there. Import builds the base's BVH with the scene,
+  on the UI thread (TD-001).
+- **Measured** (release, RTX 3080 Laptop, 32 GB; `docs/STATUS.md`): a dab of 2 % of the
+  bounding box's diagonal on a 5 M-face level, CPU edit plus upload, p50 5.6 ms and p95
+  6.1-8.3 ms (budget 16 ms); on a 40 M-face level p95 27 ms, where the normals of whole
+  4096-face leaves dominate (TD-006). Re-smoothing levels 2-6 after a level-1 edit takes
+  0.044 s instead of 17.9 s.
+- **Rejected.** Renumbering each level's vertices into leaf order: it breaks the child
+  numbering that stored detail and the stencils rely on, and would need a stored map per
+  level anyway. OpenSubdiv stencil tables for the partial path: about 60 bytes per vertex
+  to keep, or a refiner per update, which is where the time went. A SAH split: it speeds
+  up tracing, which is not the bottleneck; the median split is simple and deterministic.
+  Leaves smaller than a base face: they need ownership below the base face; deferred
+  (TD-006).

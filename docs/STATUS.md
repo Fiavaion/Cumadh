@@ -1,12 +1,76 @@
 # STATUS.md: Cré
 
-Short and current. Updated 2026-09-29.
+Short and current. Updated 2026-09-30.
 
 ## Now
 
 **M2 (multires + sculpt engine core): in progress on branch `m2`, stacked on `m1`.**
 **Started before M1 closed (user exception, 2026-09-29):** M1's remaining items are
 hands-on hardware checks only (tablet pens, the §2 feel check, a Mac; below).
+
+### M2 slice 3: BVH, dirty leaves, partial GPU updates, local re-smoothing (ADR-009, 2026-09-30)
+
+- `core/bvh`: a BVH over the base faces (implicit median split, deterministic, built on
+  up to 16 threads for large bases), cut per level (leaves of at most 1024 faces, or one
+  base face); raycast (nearest hit, barycentrics) and gather (vertices in a sphere);
+  vertex ownership and slot order (a leaf is one contiguous range); dirty flags and
+  neighbours per leaf; vertex patches (dirty leaves and neighbours, normals recomputed
+  as a full upload does). Tumble-on-object picks through it; the linear-scan raycast is
+  gone. The shown level keeps a BVH (12 bytes per vertex, in the memory estimate).
+- Local re-smoothing: an edit records the base faces owning the moved vertices; stale
+  levels recompute only within `resmoothReach` rings (at most 3 base-face rings from the
+  base, 2 from level 1 up) with stencils that replicate OpenSubdiv's, bit for bit. Over
+  half the base, or non-manifold, falls back to the full refiner.
+- GPU: levels upload in slot order; `VulkanViewport::markDirty(object, level, leaves)`
+  queues a patch that the render thread merges per frame and copies with
+  `gpu::Device::uploadRegions` (one `vkCmdCopyBuffer` per buffer, a region per leaf).
+  The level controller builds a level's BVH on its worker before uploading it.
+- Floating point: `cre_core` and `cre_sculpt` compile with `-ffp-contract=off` (gcc,
+  clang) and `/fp:precise` (MSVC; the release libraries disassemble to no FMA). The
+  golden stroke's float fields now match exactly on all three CI platforms; the time (a
+  double through `std::hypot`) differs by 1-2 ulp on macOS and Linux, so it keeps a
+  4-ulp tolerance.
+
+Evidence (RTX 3080 Laptop, 32 GB, local, release unless stated):
+- Debug and release 201/201 ctest (187 before: 3 linear-raycast tests replaced by 15
+  BVH, patch and re-smoothing test cases, `cre_smoke_dirty_upload`, `cre_bench_dab_small`).
+  `cre --smoke-dirty-upload`: a dab patched in and the whole level uploaded again give
+  identical frames (no pixel differs, shaded and with the wireframe) that differ
+  from the frame before by 2.2 % and 1.9 %; the patch covered 17.7 % of level 3. It also
+  passes on CI Linux (lavapipe).
+- Mutations, each killed by a test (executables deleted before each build,
+  LESSON-BUILD-009): re-smoothing one ring short, edge faces out of order, vertex walk
+  from the wrong face, frames not rewritten, edits not recorded; BVH split along one
+  axis, a rank dropped from the tree, no tie-break, refit without neighbours (needed a
+  new small-leaf test: the first refit test's two big leaves never shared a vertex);
+  patches without neighbours; patches never applied, positions not in slot order (both
+  fail the GPU smoke).
+- Dab latency (`cre --bench-dab`, torus, dab radius 2 % of the diagonal, 200 dabs, one
+  per frame; the work runs on the UI thread where the stroke worker will run it):
+
+  | Level (faces) | Moved / patched vertices (p50) | Raycast | Gather | Displace | Apply | Normals | Upload | CPU edit + upload | GPU frame |
+  |---|---|---|---|---|---|---|---|---|---|
+  | 5 (5.0 M), run 1 | 3 635 / 26 399 | 0.10 / 0.23 | 0.11 / 0.15 | 0.04 / 0.06 | 0.85 / 1.04 | 1.91 / 2.48 | 2.77 / 4.31 | **5.67 / 6.15** (max 16.6) | 2.0 / 2.9 |
+  | 5 (5.0 M), run 2 | 3 635 / 26 399 | 0.09 / 0.31 | 0.10 / 0.16 | 0.04 / 0.06 | 0.82 / 1.09 | 1.98 / 2.70 | 2.60 / 4.53 | **5.65 / 8.31** (max 18.2) | 2.0 / 7.1 |
+  | 6 (40.1 M) | 29 000 / 138 880 | 0.37 / 0.81 | 0.62 / 1.02 | 0.20 / 0.31 | 4.37 / 5.67 | 10.6 / 14.5 | 4.72 / 9.72 | **20.4 / 26.8** (max 31.2) | 14.8 / 15.4 |
+
+  Milliseconds, p50 / p95. PRD §5 (16 ms at 5 M): **met**, p95 6.1-8.3 ms; the rare
+  maxima are uploads that waited for frames in flight. At 40 M the p95 is over 16 ms:
+  the dab moves 8 times as many vertices, and patches and normals work on whole
+  4096-face leaves, five times the moved set (TD-006). The upload includes the wait for
+  frames still reading the buffers.
+- Re-smoothing after a level-1 edit (`cre_multires_bench`, 10 000-quad torus): levels
+  2-5 in 0.015 s instead of 3.71 s (34 332 vertices recomputed); levels 2-6 in 0.044 s
+  instead of 17.9 s (137 373 of 41 M). Results bit-identical (tests).
+- Memory (`cre_multires_bench --levels 6 --ignore-available 1`, 8.6 GB free): each level
+  grew by 94.6-97.7 % of its estimate (arrays plus BVH; the previous level's BVH is
+  freed as the new one is built), all six levels by 99.8 %. The build's peak came in at
+  72.5 % of estimate plus transient at every level in this run, where slice 1 measured
+  100.1 %; not investigated, and the guard errs on the safe side (open question).
+- Cost at import: a generated 20 M-triangle torus loads in 1.6 s instead of 0.33 s (the
+  base BVH: 1.4 s for 10 M faces on 16 threads, 4.9 s on one) and uploads in 1.64 s
+  instead of 1.11 s (reordering into slots); it renders at the same rate (273 fps off
+  screen). Level 6's BVH builds in 0.65 s.
 
 ### M2 slice 1: multires foundation (ADR-008, 2026-09-29)
 
@@ -72,12 +136,13 @@ M2 acceptance (PRD §6):
 | # | Criterion | Status |
 |---|---|---|
 | 1 | Golden-image test per brush | not started (brushes slice) |
-| 2 | Brush latency ≤ 16 ms at 5 M polys | not started (stroke/BVH slices) |
-| 3 | 10 k-quad base to level 6 within 10 % of the estimate | **pass**, measured: +0.19 % retained, +0.08 % peak (above) |
+| 2 | Brush latency ≤ 16 ms at 5 M polys | **pass locally** (slice 3): a dab's CPU edit plus upload p95 6.1-8.3 ms at 5 M faces (`cre --bench-dab`). "CI-reported on Windows" is not possible yet: the Windows runners have no GPU (the bench's label is `gpu;bench`). The stroke worker (next slice) must keep it |
+| 3 | 10 k-quad base to level 6 within 10 % of the estimate | **pass**, measured: +0.19 % retained, +0.08 % peak (slice 1); with BVHs (slice 3) −3.4 % retained at level 6, −0.2 % all levels, peak −27.5 % |
 | 4 | Undo of 200 strokes bit-exact | not started (undo slice) |
 | 5 | Edit level 2, step to 5: smooth propagation, detail kept | **pass**: numeric (core test and smoke) and pictures inspected; a side-by-side with Mudbox is left to the user |
 
-Open in M2: the BVH, stroke pipeline, brushes, falloff (another agent's slice),
+Open in M2: the stroke pipeline (worker thread; it calls `setPositions`,
+`takeDirtyLeaves` and `markDirty`), brushes, falloff (another agent's slice),
 symmetry, undo (level operations will need snapshots; deleting a level asks first until
 then), "Recompute subdivision" (§7), creases, a Preferences page for the level memory
 budget, levels in `.cre` (M6). CLAUDE.md names OpenSubdiv 3.6; the vcpkg baseline has
