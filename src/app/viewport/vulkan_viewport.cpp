@@ -22,12 +22,13 @@ namespace {
 
 constexpr float kDegrees = 3.14159265359f / 180.0f;
 
-// One pointer per object's mesh, each sharing ownership of the whole scene.
+// The mesh each object shows: its active level. The level meshes are shared, so a
+// render-thread job keeps the one it uploads alive even if the level is deleted.
 std::vector<std::shared_ptr<const Mesh>> meshesOf(const std::shared_ptr<Scene>& scene) {
     std::vector<std::shared_ptr<const Mesh>> meshes;
     if (scene) {
         for (const SceneObject& object : scene->objects) {
-            meshes.emplace_back(scene, &object.mesh); // aliasing constructor
+            meshes.push_back(object.mesh.sharedLevel(object.mesh.activeLevel()));
         }
     }
     return meshes;
@@ -270,7 +271,7 @@ Aabb VulkanViewport::visibleBounds() const {
     if (m_scene) {
         for (const SceneObject& object : m_scene->objects) {
             if (object.visible) {
-                for (const Vec3& p : object.mesh.positions) {
+                for (const Vec3& p : object.mesh.active().positions) {
                     bounds.extend(p);
                 }
             }

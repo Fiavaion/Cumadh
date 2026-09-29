@@ -5,6 +5,7 @@
 #include "core/math/vec.h"
 
 #include <cstdint>
+#include <span>
 #include <vector>
 
 namespace cre {
@@ -21,8 +22,12 @@ struct Mesh;
 //
 // Vertices used by no face, or only by zero-area faces, get the zero vector.
 std::vector<Vec3> computeVertexNormals(const Mesh& mesh);
+// The same for `mesh`'s faces placed at `positions` (one per vertex of `mesh`) instead of
+// at mesh.positions: a subdivision level's smoothed surface shares its topology.
+std::vector<Vec3> computeVertexNormals(const Mesh& mesh, std::span<const Vec3> positions);
 
 // The Newell normal of a polygon: perpendicular to it, length = 2 * area.
 Vec3 polygonNormalTimesTwoArea(const Mesh& mesh, uint32_t face);
+Vec3 polygonNormalTimesTwoArea(const Mesh& mesh, std::span<const Vec3> positions, uint32_t face);
 
 } // namespace cre

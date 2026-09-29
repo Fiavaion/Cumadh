@@ -424,51 +424,51 @@ void NavigationSmokeTest::buildObjectSteps() {
     };
 
     // Two objects: both drawn, and A frames both.
-    m_steps.push_back({QStringLiteral("two-objects"),
-                       [this] {
-                           VulkanViewport* viewport = m_window->viewport();
-                           render::DisplayOptions bare;
-                           bare.grid = false;
-                           bare.groundPlane = false;
-                           viewport->setDisplayOptions(bare);
-                           const SceneObject& sphere = viewport->scene()->objects.front();
-                           const Aabb box = boundsOf(sphere.mesh.positions);
-                           m_objectRadius = box.size().x * 0.5f;
-                           const Vec3 offset{box.size().x * 2.5f, 0.0f, 0.0f};
-                           auto scene = std::make_shared<Scene>();
-                           NameAllocator names;
-                           scene->objects.push_back(SceneObject{names.allocate("sphere"), sphere.mesh, true});
-                           SceneObject copy{names.allocate("sphere"), sphere.mesh, true};
-                           for (Vec3& p : copy.mesh.positions) {
-                               p = p + offset;
-                           }
-                           scene->objects.push_back(std::move(copy));
-                           m_objectCentres[0] = box.center();
-                           m_objectCentres[1] = box.center() + offset;
-                           QString error;
-                           if (!viewport->setScene(std::move(scene), &error)) {
-                               m_log << error;
-                           }
-                           key(Qt::Key_A, Qt::NoModifier);
-                       },
-                       [this, framedOn](const Camera&, const Camera& after) {
-                           const QListWidget* list = m_window->objectsDock()->list();
-                           if (list->count() != 2 || list->item(1)->text() != QStringLiteral("sphere_02") ||
-                               list->item(1)->checkState() != Qt::Checked) {
-                               return QStringLiteral(
-                                   "the Objects panel does not list both objects as visible");
-                           }
-                           return framedOn(after, (m_objectCentres[0] + m_objectCentres[1]) * 0.5f);
-                       },
-                       Picture::Changes,
-                       [this, meshAt](const ReadbackImage& image) {
-                           for (const Vec3& centre : m_objectCentres) {
-                               if (!meshAt(image, imagePixel(image, centre))) {
-                                   return QStringLiteral("an object is not drawn at %1").arg(vec(centre));
-                               }
-                           }
-                           return QString();
-                       }});
+    m_steps.push_back(
+        {QStringLiteral("two-objects"),
+         [this] {
+             VulkanViewport* viewport = m_window->viewport();
+             render::DisplayOptions bare;
+             bare.grid = false;
+             bare.groundPlane = false;
+             viewport->setDisplayOptions(bare);
+             const SceneObject& sphere = viewport->scene()->objects.front();
+             const Aabb box = boundsOf(sphere.mesh.active().positions);
+             m_objectRadius = box.size().x * 0.5f;
+             const Vec3 offset{box.size().x * 2.5f, 0.0f, 0.0f};
+             auto scene = std::make_shared<Scene>();
+             NameAllocator names;
+             scene->objects.push_back(SceneObject{names.allocate("sphere"), sphere.mesh, true});
+             Mesh copy = sphere.mesh.active();
+             for (Vec3& p : copy.positions) {
+                 p = p + offset;
+             }
+             scene->objects.push_back(SceneObject{names.allocate("sphere"), std::move(copy), true});
+             m_objectCentres[0] = box.center();
+             m_objectCentres[1] = box.center() + offset;
+             QString error;
+             if (!viewport->setScene(std::move(scene), &error)) {
+                 m_log << error;
+             }
+             key(Qt::Key_A, Qt::NoModifier);
+         },
+         [this, framedOn](const Camera&, const Camera& after) {
+             const QListWidget* list = m_window->objectsDock()->list();
+             if (list->count() != 2 || list->item(1)->text() != QStringLiteral("sphere_02") ||
+                 list->item(1)->checkState() != Qt::Checked) {
+                 return QStringLiteral("the Objects panel does not list both objects as visible");
+             }
+             return framedOn(after, (m_objectCentres[0] + m_objectCentres[1]) * 0.5f);
+         },
+         Picture::Changes,
+         [this, meshAt](const ReadbackImage& image) {
+             for (const Vec3& centre : m_objectCentres) {
+                 if (!meshAt(image, imagePixel(image, centre))) {
+                     return QStringLiteral("an object is not drawn at %1").arg(vec(centre));
+                 }
+             }
+             return QString();
+         }});
     // Tumble on object picks whichever visible object is under the cursor.
     m_steps.push_back(
         {QStringLiteral("pivot-on-second-object"),

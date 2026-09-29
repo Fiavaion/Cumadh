@@ -16,9 +16,9 @@ jobs:
   build-test:
     name: ${{ matrix.preset }}
     runs-on: ${{ matrix.os }}
-    # Windows/Linux: vcpkg builds catch2, spdlog/fmt, fast-float, vulkan-headers, VMA and
-    # shaderc (glslang, SPIRV-Tools; the build-time GLSL compiler), up to about half an
-    # hour cold, minutes once cached. macOS: vcpkg also builds Qt (qtbase + the qttools
+    # Windows/Linux: vcpkg builds catch2, spdlog/fmt, fast-float, OpenSubdiv (CPU only, no
+    # port features), vulkan-headers, VMA and shaderc (glslang, SPIRV-Tools; the
+    # build-time GLSL compiler), up to about half an hour cold, minutes once cached. macOS: vcpkg also builds Qt (qtbase + the qttools
     # Linguist tools), hours cold, minutes once cached.
     timeout-minutes: ${{ matrix.timeout }}
     strategy:

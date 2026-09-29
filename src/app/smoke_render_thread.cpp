@@ -41,11 +41,11 @@ std::shared_ptr<Scene> makeScene(int count, uint32_t segments) {
     const Mesh torus = makeTorus(segments, segments / 2, 1.0f, 0.35f);
     NameAllocator names;
     for (int i = 0; i < count; ++i) {
-        SceneObject object{names.allocate("torus"), torus, true};
-        for (Vec3& p : object.mesh.positions) {
+        Mesh copy = torus;
+        for (Vec3& p : copy.positions) {
             p = p + Vec3{3.0f * static_cast<float>(i), 0.0f, 0.0f};
         }
-        scene->objects.push_back(std::move(object));
+        scene->objects.push_back(SceneObject{names.allocate("torus"), std::move(copy), true});
     }
     return scene;
 }
@@ -162,11 +162,11 @@ void RenderThreadSmokeTest::checkStorms() {
 void RenderThreadSmokeTest::checkFailedUpload() {
     VulkanViewport* viewport = m_window->viewport();
     auto scene = makeScene(2, 16);
-    SceneObject broken{"broken", Mesh{}, true};
     // A face of 2^31 corners: more triangles than 32-bit indices can draw, so the upload
     // refuses it before reading any corner.
-    broken.mesh.faces.push_back(Face{0, 0x8000'0000u});
-    scene->objects.push_back(std::move(broken));
+    Mesh broken;
+    broken.faces.push_back(Face{0, 0x8000'0000u});
+    scene->objects.push_back(SceneObject{"broken", std::move(broken), true});
     int changes = 0;
     const QMetaObject::Connection counter =
         connect(viewport, &VulkanViewport::sceneChanged, this, [&changes] { ++changes; });

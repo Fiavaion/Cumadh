@@ -79,10 +79,11 @@ IndexFit combineObjects(Scene& scene, std::string name) {
     std::size_t corners = 0;
     bool anyUvs = false;
     for (const SceneObject& object : scene.objects) {
-        vertices += object.mesh.positions.size();
-        faces += object.mesh.faces.size();
-        corners += object.mesh.corners.size();
-        anyUvs = anyUvs || !object.mesh.uvs.empty();
+        const Mesh& base = object.mesh.base();
+        vertices += base.positions.size();
+        faces += base.faces.size();
+        corners += base.corners.size();
+        anyUvs = anyUvs || !base.uvs.empty();
     }
     if (const IndexFit fit = indexFit(vertices, corners); fit != IndexFit::Fits) {
         return fit;
@@ -90,19 +91,19 @@ IndexFit combineObjects(Scene& scene, std::string name) {
 
     // Reserve everything first: if memory runs out, it runs out here, with the scene
     // still whole. The appends below then never reallocate.
-    SceneObject combined{std::move(name), Mesh{}, true};
-    combined.mesh.positions.reserve(vertices);
-    combined.mesh.faces.reserve(faces);
-    combined.mesh.corners.reserve(corners);
+    Mesh combined;
+    combined.positions.reserve(vertices);
+    combined.faces.reserve(faces);
+    combined.corners.reserve(corners);
     if (anyUvs) {
-        combined.mesh.uvs.reserve(corners);
+        combined.uvs.reserve(corners);
     }
     for (SceneObject& object : scene.objects) {
-        appendMesh(combined.mesh, object.mesh); // cannot fail: the totals fit
-        object.mesh = Mesh{};
+        appendMesh(combined, object.mesh.base()); // cannot fail: the totals fit
+        object.mesh = MultiresMesh{};
     }
     scene.objects.clear();
-    scene.objects.push_back(std::move(combined));
+    scene.objects.push_back(SceneObject{std::move(name), std::move(combined), true});
     return IndexFit::Fits;
 }
 

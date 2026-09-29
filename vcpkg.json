@@ -9,6 +9,10 @@
     "catch2",
     "fast-float",
     {
+      "name": "opensubdiv",
+      "default-features": false
+    },
+    {
       "name": "shaderc",
       "host": true
     },

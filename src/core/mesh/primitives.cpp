@@ -1,7 +1,9 @@
 #include "core/mesh/primitives.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <unordered_map>
 
 namespace cre {
 namespace {
@@ -64,6 +66,48 @@ TorusSegments torusSegmentsFor(uint64_t triangles) {
 Mesh makeBenchmarkTorus(uint64_t triangles) {
     const TorusSegments segments = torusSegmentsFor(triangles);
     return makeTorus(segments.ring, segments.tube, 1.0f, kBenchmarkTubeRatio);
+}
+
+Mesh makeQuadSphere(uint32_t n) {
+    n = std::max(n, 1u);
+    Mesh mesh;
+    // Integer lattice points on the cube's surface, (0..n)^3, each made a vertex once.
+    std::unordered_map<uint64_t, uint32_t> indexOf;
+    const auto vertex = [&](std::array<uint32_t, 3> p) {
+        const uint64_t key = (uint64_t{p[0]} * (n + 1) + p[1]) * (n + 1) + p[2];
+        const auto [it, inserted] = indexOf.try_emplace(key, mesh.vertexCount());
+        if (inserted) {
+            const Vec3 onCube{2.0f * float(p[0]) / float(n) - 1.0f, 2.0f * float(p[1]) / float(n) - 1.0f,
+                              2.0f * float(p[2]) / float(n) - 1.0f};
+            mesh.positions.push_back(normalize(onCube));
+        }
+        return it->second;
+    };
+    // Each side: the fixed axis and its value, then in-plane axes (u, v) ordered so that
+    // u x v points outwards, which winds the (u, v) quads counter-clockwise outside.
+    struct Side {
+        int axis;
+        uint32_t value;
+        int u;
+        int v;
+    };
+    const Side sides[] = {{0, n, 1, 2}, {0, 0, 2, 1}, {1, n, 2, 0}, {1, 0, 0, 2}, {2, n, 0, 1}, {2, 0, 1, 0}};
+    for (const Side& side : sides) {
+        const auto lattice = [&side](uint32_t u, uint32_t v) {
+            std::array<uint32_t, 3> p{};
+            p[static_cast<std::size_t>(side.axis)] = side.value;
+            p[static_cast<std::size_t>(side.u)] = u;
+            p[static_cast<std::size_t>(side.v)] = v;
+            return p;
+        };
+        for (uint32_t v = 0; v < n; ++v) {
+            for (uint32_t u = 0; u < n; ++u) {
+                mesh.addFace({vertex(lattice(u, v)), vertex(lattice(u + 1, v)), vertex(lattice(u + 1, v + 1)),
+                              vertex(lattice(u, v + 1))});
+            }
+        }
+    }
+    return mesh;
 }
 
 } // namespace cre

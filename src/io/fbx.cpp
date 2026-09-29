@@ -107,17 +107,16 @@ SceneReadResult readFbx(std::string_view data) {
         if (node->mesh == nullptr) {
             continue;
         }
-        SceneObject object;
-        if (std::string message = meshOfInstance(*node, *node->mesh, object.mesh); !message.empty()) {
+        Mesh mesh;
+        if (std::string message = meshOfInstance(*node, *node->mesh, mesh); !message.empty()) {
             result.error = std::move(message);
             objects.clear();
             return result;
         }
-        if (object.mesh.faces.empty()) {
+        if (mesh.faces.empty()) {
             continue; // points or lines only
         }
-        object.name = names.allocate(baseName(*node, *node->mesh));
-        objects.push_back(std::move(object));
+        objects.push_back(SceneObject{names.allocate(baseName(*node, *node->mesh)), std::move(mesh), true});
     }
     if (objects.empty()) {
         result.error = "the FBX file contains no polygon meshes";

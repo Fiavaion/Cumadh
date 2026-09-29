@@ -13,6 +13,9 @@ add_executable(cre_headless
   core/input/pointer_input_test.cpp
   core/json/json_test.cpp
   core/mesh/raycast_test.cpp
+  core/multires/multires_mesh_test.cpp
+  core/multires/subdivision_test.cpp
+  core/multires/tangent_frame_test.cpp
   core/scene/camera_test.cpp
   core/scene/navigation_test.cpp
   core/scene/scene_test.cpp

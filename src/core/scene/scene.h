@@ -3,11 +3,12 @@
 // The scene's objects (ARCHITECTURE §2.4; MUDBOX_PARITY §11 "Object List: multiple
 // meshes, visibility").
 //
-// M1 keeps only what import and the viewport need: each object is a name, a mesh and a
-// visibility flag. Multires levels, materials, paint layers, lock and groups arrive with
-// the milestones that need them.
+// Each object is a name, a mesh with its subdivision levels (MultiresMesh, M2) and a
+// visibility flag. What is drawn, framed and picked is the active level. Materials,
+// paint layers, lock and groups arrive with the milestones that need them.
 
 #include "core/mesh/mesh.h"
+#include "core/multires/multires_mesh.h"
 
 #include <cstddef>
 #include <string>
@@ -19,8 +20,8 @@
 namespace cre {
 
 struct SceneObject {
-    std::string name; // UTF-8, unique within its scene
-    Mesh mesh;
+    std::string name;  // UTF-8, unique within its scene
+    MultiresMesh mesh; // built from a plain Mesh as its base level
     bool visible = true;
 };
 
@@ -59,7 +60,8 @@ IndexFit indexFit(std::size_t vertices, std::size_t corners);
 IndexFit appendMesh(Mesh& target, const Mesh& source);
 
 // Replaces the objects of `scene` with one visible object called `name` whose mesh is
-// all of theirs appended in order (appendMesh). Each source mesh is freed once it is
+// all of their base meshes appended in order (appendMesh); subdivision levels are
+// dropped (import combines objects before any exist). Each source mesh is freed once it is
 // appended, so the peak memory is about the scene plus the largest object. Returns why
 // and leaves `scene` unchanged if the result would be too large for 32-bit indices. A
 // scene with no objects is left empty.

@@ -372,8 +372,8 @@ bool MainWindow::importMeshFile(const QString& path, QString* error) {
         uint64_t triangles = 0;
         uint64_t vertices = 0;
         for (const SceneObject& object : scene->objects) {
-            triangles += triangleCount(object.mesh);
-            vertices += object.mesh.vertexCount();
+            triangles += triangleCount(object.mesh.active());
+            vertices += object.mesh.active().vertexCount();
         }
         ok = m_viewport->setScene(std::move(scene), &message); // reports running out of memory
         const double totalSeconds = static_cast<double>(timer.elapsed()) / 1000.0;

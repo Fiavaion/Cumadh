@@ -46,8 +46,8 @@ void checkTriangleImports(std::string_view extension, std::string_view contents)
                               ? std::string("T")
                               : cre::io::objectNameForFile(file.path())));
     CHECK(object.visible);
-    CHECK(object.mesh.vertexCount() == 3);
-    CHECK(object.mesh.faceCount() == 1);
+    CHECK(object.mesh.base().vertexCount() == 3);
+    CHECK(object.mesh.base().faceCount() == 1);
 
     // Combining a single object changes nothing.
     cre::io::ImportOptions combine;
@@ -56,7 +56,7 @@ void checkTriangleImports(std::string_view extension, std::string_view contents)
     REQUIRE(combined.ok());
     REQUIRE(combined.scene.objects.size() == 1);
     CHECK(combined.scene.objects[0].name == object.name);
-    CHECK(combined.scene.objects[0].mesh.vertexCount() == 3);
+    CHECK(combined.scene.objects[0].mesh.base().vertexCount() == 3);
 }
 
 } // namespace

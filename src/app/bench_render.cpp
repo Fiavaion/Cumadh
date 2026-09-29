@@ -243,9 +243,9 @@ void RenderBenchmark::report(const OffscreenRun& run, const std::vector<double>&
     uint64_t faces = 0;
     uint64_t triangles = 0;
     for (const SceneObject& object : m_window->viewport()->scene()->objects) {
-        vertices += object.mesh.vertexCount();
-        faces += object.mesh.faceCount();
-        triangles += triangleCount(object.mesh);
+        vertices += object.mesh.active().vertexCount();
+        faces += object.mesh.active().faceCount();
+        triangles += triangleCount(object.mesh.active());
     }
     const render::OffscreenTimes& offscreen = run.times;
     const double onScreenFps = fpsOf(m_presentIntervalsMs);

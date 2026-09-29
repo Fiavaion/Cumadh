@@ -114,7 +114,7 @@ bool ViewportNavigator::pivotAt(QPointF pixel) {
         if (!object.visible) {
             continue;
         }
-        const std::optional<RayHit> objectHit = raycast(object.mesh, ray);
+        const std::optional<RayHit> objectHit = raycast(object.mesh.active(), ray);
         if (objectHit && (!hit || objectHit->distance < hit->distance)) {
             hit = objectHit;
         }

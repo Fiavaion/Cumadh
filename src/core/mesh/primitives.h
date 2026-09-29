@@ -26,4 +26,10 @@ TorusSegments torusSegmentsFor(uint64_t triangles);
 // makeTorus(torusSegmentsFor(triangles), ring radius 1, tube radius 1/3).
 Mesh makeBenchmarkTorus(uint64_t triangles);
 
+// A cube whose six sides are each split into n x n quads, pushed out onto the unit
+// sphere: 6 n^2 quads, 6 n^2 + 2 vertices, no poles and even density (a good sculpting
+// base; tools/gen_test_meshes.py writes the same mesh as OBJ). n is at least 1; n = 1
+// is a cube with its corners on the sphere. Faces wind counter-clockwise from outside.
+Mesh makeQuadSphere(uint32_t n);
+
 } // namespace cre

@@ -139,23 +139,23 @@ void checkSeparateObjects(const cre::io::SceneReadResult& result) {
     CHECK(objects[2].name == "Mirror");
     for (const cre::SceneObject& object : objects) {
         CHECK(object.visible);
-        CHECK(object.mesh.faceCount() == 1);
+        CHECK(object.mesh.base().faceCount() == 1);
     }
 
-    const Mesh& quad = objects[0].mesh;
+    const Mesh& quad = objects[0].mesh.base();
     CHECK(quad.vertexCount() == 4);
     CHECK(facePositions(quad, 0) == std::vector<Vec3>{{10, 0, 0}, {11, 0, 0}, {11, 1, 0}, {10, 1, 0}});
     REQUIRE(quad.uvs.size() == 4);
     CHECK(quad.uvs[2] == Vec2{1, 1});
 
     // Child is under Quad, so the parent's translation applies too. It has no UVs.
-    const Mesh& child = objects[1].mesh;
+    const Mesh& child = objects[1].mesh.base();
     CHECK(child.vertexCount() == 3);
     CHECK(facePositions(child, 0) == std::vector<Vec3>{{10, 0, 0}, {12, 0, 0}, {10, 2, 0}});
     CHECK(child.uvs.empty());
 
     // The same geometry instanced again, mirrored: winding reversed to keep facing out.
-    const Mesh& mirror = objects[2].mesh;
+    const Mesh& mirror = objects[2].mesh.base();
     CHECK(mirror.vertexCount() == 3);
     CHECK(facePositions(mirror, 0) == std::vector<Vec3>{{0, 1, 0}, {-1, 0, 0}, {0, 0, 0}});
 }
@@ -165,7 +165,7 @@ void checkCombined(const cre::io::SceneReadResult& result, const std::string& na
     REQUIRE(result.ok());
     REQUIRE(result.scene.objects.size() == 1);
     CHECK(result.scene.objects[0].name == name);
-    const Mesh& mesh = result.scene.objects[0].mesh;
+    const Mesh& mesh = result.scene.objects[0].mesh.base();
     CHECK(mesh.vertexCount() == 10); // 4 + 3 + 3: each instance gets its own vertices
     REQUIRE(mesh.faceCount() == 3);
 

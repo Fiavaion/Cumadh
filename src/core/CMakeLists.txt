@@ -1,5 +1,5 @@
-# cre_core: maths, mesh, scene, input, settings files, logging. Must never link Qt or
-# Vulkan (PRD D4).
+# cre_core: maths, mesh, multires, scene, input, settings files, logging. Must never
+# link Qt or Vulkan (PRD D4).
 add_library(cre_core STATIC
   math/vec.h
   math/mat4.h
@@ -21,6 +21,14 @@ add_library(cre_core STATIC
   mesh/raycast.cpp
   mesh/triangulate.h
   mesh/triangulate.cpp
+  multires/memory_estimate.h
+  multires/memory_estimate.cpp
+  multires/multires_mesh.h
+  multires/multires_mesh.cpp
+  multires/subdivision.h
+  multires/subdivision.cpp
+  multires/tangent_frame.h
+  multires/tangent_frame.cpp
   scene/camera.h
   scene/camera.cpp
   scene/camera_bookmarks.h
@@ -44,6 +52,9 @@ add_library(cre_core STATIC
   log/log.cpp)
 
 target_include_directories(cre_core PUBLIC "${PROJECT_SOURCE_DIR}/src")
-target_link_libraries(cre_core PUBLIC spdlog::spdlog PRIVATE FastFloat::fast_float)
+target_link_libraries(cre_core PUBLIC spdlog::spdlog PRIVATE FastFloat::fast_float ${CRE_OPENSUBDIV_TARGET})
+# OpenSubdiv's headers use M_PI, which MSVC's <cmath> defines only on request. Only
+# subdivision.cpp includes them, and it must see the definition before any <cmath>.
+set_source_files_properties(multires/subdivision.cpp PROPERTIES COMPILE_DEFINITIONS _USE_MATH_DEFINES)
 target_compile_features(cre_core PUBLIC cxx_std_20)
 cre_set_warnings(cre_core)

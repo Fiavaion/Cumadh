@@ -146,14 +146,14 @@ TEST_CASE("Scene: combineObjects merges every object into one, in order", "[core
     const SceneObject& combined = scene.objects[0];
     CHECK(combined.name == "model");
     CHECK(combined.visible);
-    CHECK(combined.mesh.vertexCount() == 4 + 3 + 3);
-    CHECK(combined.mesh.faceCount() == 3);
-    CHECK(combined.mesh.corners.size() == 4 + 3 + 3);
-    REQUIRE(combined.mesh.uvs.size() == combined.mesh.corners.size());
-    CHECK(combined.mesh.uvs[4] == Vec2{0.1f, 0.2f});
-    CHECK(combined.mesh.uvs[9] == Vec2{0, 0});
-    const auto last = combined.mesh.faceVertices(2);
-    CHECK(combined.mesh.positions[last[0]] == Vec3{9, 0, 0});
+    CHECK(combined.mesh.base().vertexCount() == 4 + 3 + 3);
+    CHECK(combined.mesh.base().faceCount() == 3);
+    CHECK(combined.mesh.base().corners.size() == 4 + 3 + 3);
+    REQUIRE(combined.mesh.base().uvs.size() == combined.mesh.base().corners.size());
+    CHECK(combined.mesh.base().uvs[4] == Vec2{0.1f, 0.2f});
+    CHECK(combined.mesh.base().uvs[9] == Vec2{0, 0});
+    const auto last = combined.mesh.base().faceVertices(2);
+    CHECK(combined.mesh.base().positions[last[0]] == Vec3{9, 0, 0});
 }
 
 TEST_CASE("Scene: combineObjects on one object or none", "[core][scene]") {
@@ -166,5 +166,5 @@ TEST_CASE("Scene: combineObjects on one object or none", "[core][scene]") {
     REQUIRE(cre::combineObjects(single, "model") == cre::IndexFit::Fits);
     REQUIRE(single.objects.size() == 1);
     CHECK(single.objects[0].name == "model");
-    CHECK(single.objects[0].mesh.vertexCount() == 4);
+    CHECK(single.objects[0].mesh.base().vertexCount() == 4);
 }

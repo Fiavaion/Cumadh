@@ -17,6 +17,15 @@ enable_testing()
 find_package(spdlog CONFIG REQUIRED)
 find_package(Catch2 3 CONFIG REQUIRED)
 find_package(FastFloat CONFIG REQUIRED)
+# OpenSubdiv (PRD D6), CPU only: vcpkg port without features, so no GPU backends, OpenMP
+# or TBB. Its package names the library osdCPU_static on static triplets (Windows) and
+# osdCPU on dynamic ones (macOS, Linux).
+find_package(OpenSubdiv CONFIG REQUIRED)
+if(TARGET OpenSubdiv::osdCPU_static)
+  set(CRE_OPENSUBDIV_TARGET OpenSubdiv::osdCPU_static)
+else()
+  set(CRE_OPENSUBDIV_TARGET OpenSubdiv::osdCPU)
+endif()
 # Vulkan headers always come from vcpkg, whether Qt is built by vcpkg (local default,
 # manifest feature "qt") or is a prebuilt official Qt found via CMAKE_PREFIX_PATH (CI).
 find_package(VulkanHeaders CONFIG REQUIRED)
