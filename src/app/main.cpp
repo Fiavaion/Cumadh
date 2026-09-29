@@ -1,9 +1,11 @@
 // Cré application entry point.
 
+#include "app/bench_dab.h"
 #include "app/bench_render.h"
 #include "app/main_window.h"
 #include "app/preferences/app_preferences.h"
 #include "app/qt_paths.h"
+#include "app/smoke_dirty_upload.h"
 #include "app/smoke_multires.h"
 #include "app/smoke_nav.h"
 #include "app/smoke_render_thread.h"
@@ -120,6 +122,13 @@ int main(int argc, char* argv[]) {
                                 "Page Down, edit a lower level and check the edit reaches the higher ones "
                                 "with their detail kept, then exit. Exit code 0 means pass."),
         QStringLiteral("mesh"));
+    const QCommandLineOption smokeDirtyUploadOption(
+        QStringLiteral("smoke-dirty-upload"),
+        QApplication::translate("main",
+                                "Import <mesh>, subdivide it to level 3, sculpt dabs updated on the GPU "
+                                "in part, and check each frame equals a full upload of the level, then "
+                                "exit. Exit code 0 means pass."),
+        QStringLiteral("mesh"));
     const QCommandLineOption smokeOutputOption(
         QStringLiteral("smoke-output"),
         QApplication::translate(
@@ -153,6 +162,17 @@ int main(int argc, char* argv[]) {
         QApplication::translate("main",
                                 "With --bench-render: generate a torus of about <triangles> triangles."),
         QStringLiteral("triangles"));
+    const QCommandLineOption benchDabOption(
+        QStringLiteral("bench-dab"),
+        QApplication::translate("main",
+                                "Brush latency benchmark: generate a torus, subdivide it until the shown "
+                                "level has at least <faces> faces, time dabs (gather, displace, normals, "
+                                "partial upload, frame), print JSON, then exit."),
+        QStringLiteral("faces"));
+    const QCommandLineOption benchDabsOption(
+        QStringLiteral("bench-dabs"),
+        QApplication::translate("main", "With --bench-dab: dabs to measure (default 200)."),
+        QStringLiteral("n"), QStringLiteral("200"));
     const QCommandLineOption benchFramesOption(
         QStringLiteral("bench-frames"),
         QApplication::translate("main", "With --bench-render: frames to measure per phase (default 300)."),
@@ -163,10 +183,13 @@ int main(int argc, char* argv[]) {
     parser.addOption(smokeMultiresOption);
     parser.addOption(smokeTabletOption);
     parser.addOption(smokeRenderThreadOption);
+    parser.addOption(smokeDirtyUploadOption);
     parser.addOption(smokeOutputOption);
     parser.addOption(benchOption);
     parser.addOption(benchGenerateOption);
     parser.addOption(benchFramesOption);
+    parser.addOption(benchDabOption);
+    parser.addOption(benchDabsOption);
     parser.addOption(languageOption);
     parser.process(app);
     const bool smokeClear = parser.isSet(smokeOption);
@@ -175,9 +198,11 @@ int main(int argc, char* argv[]) {
     const bool smokeMultires = parser.isSet(smokeMultiresOption);
     const bool smokeTablet = parser.isSet(smokeTabletOption);
     const bool smokeRenderThread = parser.isSet(smokeRenderThreadOption);
+    const bool smokeDirtyUpload = parser.isSet(smokeDirtyUploadOption);
     const bool bench = parser.isSet(benchOption);
-    const bool smoke =
-        smokeClear || smokeRender || smokeNav || smokeMultires || smokeTablet || smokeRenderThread || bench;
+    const bool benchDab = parser.isSet(benchDabOption);
+    const bool smoke = smokeClear || smokeRender || smokeNav || smokeMultires || smokeTablet ||
+                       smokeRenderThread || smokeDirtyUpload || bench || benchDab;
 
     cre::app::BenchOptions benchOptions;
     if (bench) {
@@ -193,6 +218,18 @@ int main(int argc, char* argv[]) {
             std::fputs("cre --bench-render: give either a mesh file or --bench-generate <triangles>, and "
                        "--bench-frames >= 1\n",
                        stderr);
+            return 2;
+        }
+    }
+
+    cre::app::DabBenchOptions dabOptions;
+    if (benchDab) {
+        bool facesOk = true;
+        bool dabsOk = true;
+        dabOptions.minimumFaces = parser.value(benchDabOption).toULongLong(&facesOk);
+        dabOptions.dabs = parser.value(benchDabsOption).toInt(&dabsOk);
+        if (!facesOk || !dabsOk || dabOptions.minimumFaces == 0 || dabOptions.dabs < 1) {
+            std::fputs("cre --bench-dab: give the level's face count (> 0) and --bench-dabs >= 1\n", stderr);
             return 2;
         }
     }
@@ -234,11 +271,12 @@ int main(int argc, char* argv[]) {
     window.setTabletApiInUse(cre::platform::activeTabletApi());
     window.show();
 
-    const QString meshPath = smokeRender     ? parser.value(smokeRenderOption)
-                             : smokeNav      ? parser.value(smokeNavOption)
-                             : smokeMultires ? parser.value(smokeMultiresOption)
-                             : bench         ? QString() // the benchmark loads it itself, timed
-                                             : parser.positionalArguments().value(0);
+    const QString meshPath = smokeRender         ? parser.value(smokeRenderOption)
+                             : smokeNav          ? parser.value(smokeNavOption)
+                             : smokeMultires     ? parser.value(smokeMultiresOption)
+                             : smokeDirtyUpload  ? parser.value(smokeDirtyUploadOption)
+                             : bench || benchDab ? QString() // the benchmarks make their own, timed
+                                                 : parser.positionalArguments().value(0);
     if (!meshPath.isEmpty()) {
         QString error;
         if (!window.importMeshFile(meshPath, &error)) {
@@ -257,7 +295,15 @@ int main(int argc, char* argv[]) {
     std::unique_ptr<cre::app::TabletSmokeTest> tabletTest;
     std::unique_ptr<cre::app::RenderThreadSmokeTest> renderThreadTest;
     std::unique_ptr<cre::app::RenderBenchmark> benchmark;
-    if (bench) {
+    std::unique_ptr<cre::app::DirtyUploadSmokeTest> dirtyUploadTest;
+    std::unique_ptr<cre::app::DabBenchmark> dabBenchmark;
+    if (benchDab) {
+        dabBenchmark = std::make_unique<cre::app::DabBenchmark>(&window, dabOptions);
+        dabBenchmark->start();
+    } else if (smokeDirtyUpload) {
+        dirtyUploadTest = std::make_unique<cre::app::DirtyUploadSmokeTest>(&window);
+        dirtyUploadTest->start();
+    } else if (bench) {
         benchmark = std::make_unique<cre::app::RenderBenchmark>(&window, benchOptions);
         benchmark->start();
     } else if (smokeRenderThread) {

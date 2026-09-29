@@ -21,6 +21,13 @@ set_tests_properties(cre_smoke_nav PROPERTIES LABELS gpu TIMEOUT 180)
 add_test(NAME cre_smoke_multires COMMAND cre --smoke-multires "${PROJECT_SOURCE_DIR}/tests/data/quad_sphere.obj")
 set_tests_properties(cre_smoke_multires PROPERTIES LABELS gpu TIMEOUT 300)
 
+# Partial GPU updates (PRD M2 "partial GPU buffer updates", ADR-009): dabs found with the
+# BVH, patched into the vertex buffers, and each frame compared pixel for pixel with a
+# full upload of the level. Fails on any validation error.
+add_test(NAME cre_smoke_dirty_upload
+  COMMAND cre --smoke-dirty-upload "${PROJECT_SOURCE_DIR}/tests/data/quad_sphere.obj")
+set_tests_properties(cre_smoke_dirty_upload PROPERTIES LABELS gpu TIMEOUT 300)
+
 # Tablet input (PRD M1): synthetic pen, eraser and mouse events through Qt's platform
 # input entry point; checks the recorded samples and the Tablet Diagnostics panel.
 add_test(NAME cre_smoke_tablet COMMAND cre --smoke-tablet)
@@ -39,6 +46,12 @@ set_tests_properties(cre_smoke_render_thread PROPERTIES LABELS gpu TIMEOUT 300)
 add_test(NAME cre_bench_render_small
   COMMAND cre --bench-render --bench-generate 200000 --bench-frames 30)
 set_tests_properties(cre_bench_render_small PROPERTIES LABELS "gpu;bench" TIMEOUT 300)
+
+# Brush latency benchmark (PRD M2 "brush latency <= 16 ms at 5 M polys") at a small size:
+# checks that it runs end to end and prints its report. The 5 M and 41 M measurements
+# are run by hand in a release build (docs/STATUS.md). Label `bench`: not run in CI.
+add_test(NAME cre_bench_dab_small COMMAND cre --bench-dab 20000 --bench-dabs 20)
+set_tests_properties(cre_bench_dab_small PROPERTIES LABELS "gpu;bench" TIMEOUT 300)
 
 # Control for cre_headless_imports_no_qt_or_vulkan: the same check run on the Qt app
 # must fail with the Qt-import message (not merely fail), which shows the check can
