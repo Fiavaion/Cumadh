@@ -275,7 +275,8 @@ one `Mesh` and FBX merged all its mesh nodes into it.
   which is why this is recorded here.
 - Import: `io::importScene(path, ImportOptions)` returns a `SceneReadResult`. FBX gives
   one object per mesh node in depth-first hierarchy order, named after the node and made
-  unique with `_2`, `_3` (`NameAllocator`: a hash set of taken names and the next suffix
+  unique with `_02`, `_03` … `_99`, `_100` (two-digit zero-padded below 100, user decision
+  2026-09-29; `NameAllocator`: a hash set of taken names and the next suffix
   per base, O(1) per name however many nodes share one; 10 000 in about 0.2 s in debug,
   where scanning the objects per suffix took 66 s for 4 000); OBJ, PLY and STL give one
   object named after the file (OBJ `o`/`g` groups are not split).

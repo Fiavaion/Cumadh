@@ -3,7 +3,7 @@
 // FBX reading through ufbx (MUDBOX_PARITY §12: import FBX). Binary and ASCII FBX.
 //
 // Every node that carries a mesh becomes one scene object (MUDBOX_PARITY §11, several
-// meshes in the Object List), named after the node and made unique ("Body", "Body_2"),
+// meshes in the Object List), named after the node and made unique ("Body", "Body_02"),
 // in hierarchy order (depth first: a node, then its children in file order, as an
 // outliner lists them). Instanced meshes appear once per node that uses them. The
 // node's full geometry-to-world transform is baked into the positions, and nodes whose

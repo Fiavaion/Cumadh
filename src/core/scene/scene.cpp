@@ -10,6 +10,12 @@ namespace {
 
 constexpr std::size_t kMaxIndexed = std::numeric_limits<uint32_t>::max();
 
+// "_02" .. "_99", then "_100", "_101", ... (user decision 2026-09-29).
+std::string suffix(std::size_t n) {
+    std::string digits = std::to_string(n);
+    return n < 10 ? "_0" + digits : "_" + digits;
+}
+
 } // namespace
 
 std::string NameAllocator::allocate(std::string_view base) {
@@ -19,7 +25,7 @@ std::string NameAllocator::allocate(std::string_view base) {
     }
     std::size_t& next = m_nextSuffix.try_emplace(stem, 2).first->second;
     for (;; ++next) {
-        std::string candidate = stem + "_" + std::to_string(next);
+        std::string candidate = stem + suffix(next);
         if (m_taken.insert(candidate).second) {
             ++next;
             return candidate;

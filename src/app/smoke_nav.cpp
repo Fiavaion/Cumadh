@@ -453,7 +453,7 @@ void NavigationSmokeTest::buildObjectSteps() {
                        },
                        [this, framedOn](const Camera&, const Camera& after) {
                            const QListWidget* list = m_window->objectsDock()->list();
-                           if (list->count() != 2 || list->item(1)->text() != QStringLiteral("sphere_2") ||
+                           if (list->count() != 2 || list->item(1)->text() != QStringLiteral("sphere_02") ||
                                list->item(1)->checkState() != Qt::Checked) {
                                return QStringLiteral(
                                    "the Objects panel does not list both objects as visible");

@@ -8,7 +8,7 @@ The scene (Y-up) is a snowman whose nodes exercise what the importer must handle
       Head      quad sphere, child of Body: scaled 0.6, 1.5 above it (so at y = 2.5)
         Eye     a small sphere geometry, child of Head
         Eye     the same geometry again (an instance), mirrored by scale (-1, 1, 1):
-                same name, so it imports as "Eye_2"
+                same name, so it imports as "Eye_02"
     Brim        torus, flattened, around the Head
 Cré imports it as five objects (Body, Head, Eye, Eye_2, Brim), or as one when
 File > Import > "Combine into one mesh" is checked.

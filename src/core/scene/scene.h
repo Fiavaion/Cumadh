@@ -29,9 +29,10 @@ struct Scene {
 };
 
 // Hands out object names that are unique among the names it has handed out: `base` if
-// it is free, otherwise the first free of "base_2", "base_3", ... An empty `base` counts
-// as "mesh". So "Body" three times gives Body, Body_2, Body_3, and a later "Body_2"
-// gives "Body_2_2".
+// it is free, otherwise the first free of "base_02", "base_03", ... "base_99", "base_100",
+// ... (suffixes below 100 are zero-padded to two digits; user decision 2026-09-29). An
+// empty `base` counts as "mesh". So "Body" three times gives Body, Body_02, Body_03, and
+// a later "Body_02" gives "Body_02_02".
 //
 // Each call costs O(1) on average however many objects share a base: the taken names are
 // a hash set, and each base remembers the suffix to try next (names are never given

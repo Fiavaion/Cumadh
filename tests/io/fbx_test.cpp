@@ -211,7 +211,7 @@ TEST_CASE("FBX: nodes with the same name get unique object names", "[io][fbx]") 
     REQUIRE(result.scene.objects.size() == 3);
     CHECK(result.scene.objects[0].name == "Quad");
     CHECK(result.scene.objects[1].name == "Child");
-    CHECK(result.scene.objects[2].name == "Quad_2");
+    CHECK(result.scene.objects[2].name == "Quad_02");
 }
 
 TEST_CASE("FBX: unreadable data and scenes without meshes are errors", "[io][fbx]") {

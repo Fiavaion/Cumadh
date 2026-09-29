@@ -49,3 +49,14 @@ Bootstrap interview record, 2026-09-27. Read once; do not re-derive by re-interv
   Preferences refuses to save conflicting shortcuts; Qt6::GuiPrivate for the Wintab switch
   and pen-event injection is accepted.
 - CI workflow edits made during M1 (bench exclusion, timeouts): approved ("change it").
+
+## Decisions made on 2026-09-29
+
+- Object names made unique with zero-padded two-digit suffixes: `Eye`, `Eye_02`,
+  `Eye_03` … `Eye_99`, then `Eye_100` (`NameAllocator`, ADR-007).
+- FBX import shows the Import Options dialog on every import (as built).
+- OBJ imports as one mesh; `o`/`g` groups are not split (as built).
+- FBX units stay as the file has them (no conversion; closes the open question from
+  2026-09-28, MUDBOX_PARITY §12).
+- Start M2 while M1's remaining items are hands-on hardware checks only (recorded in
+  `docs/STATUS.md`); OpenSubdiv added via vcpkg for multires.

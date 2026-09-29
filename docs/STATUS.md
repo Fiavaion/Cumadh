@@ -35,7 +35,7 @@ one manual `cre --smoke` on a real Mac. Everything else in M0 passes (below).
 User decision: FBX imports as separate objects by default, with an option to combine.
 `io::importScene` returns a `Scene` of named objects (`core/scene/scene.h`); FBX gives
 one per mesh node (hierarchy order, node transforms baked, mirrored winding flipped,
-instances once per node, names made unique as `Eye`, `Eye_2`); OBJ/PLY/STL give one
+instances once per node, names made unique as `Eye`, `Eye_02` … `Eye_99`, `Eye_100`, user decision 2026-09-29); OBJ/PLY/STL give one
 object named after the file (OBJ groups not split). File > Import shows an Import
 Options dialog for FBX with "Combine into one mesh" (remembered in `preferences.ini`,
 `import/combineObjects`), keeping the native file dialog. New Objects panel (View >
@@ -261,9 +261,9 @@ at least 30.
 - Import on the UI thread, no crash-handler test, untranslated core error strings, far
   clip reachable by zooming out: `TECHNICAL_DEBT.md` TD-001, TD-003..005 (TD-002, the
   render thread, is resolved).
-- Multi-object import: FBX units are still left as the file has them (profile
-  decision pending, MUDBOX_PARITY §12); the Irish strings for the Objects panel and
-  Import Options are untranslated like the rest.
+- Multi-object import: the Irish strings for the Objects panel and Import Options are
+  untranslated like the rest. (FBX units as the file has them: user decision
+  2026-09-29, `notes/claude-project-profile.md`.)
 - Render thread: a surface or device loss stops the viewport with a message (no
   automatic restart); closing during a long upload of one large object waits for that
   object (LESSON-PERF-003, TD-001); MoltenVK / Wayland present blocking unverified

@@ -42,17 +42,33 @@ Mesh quad(float x) {
 TEST_CASE("Scene: unique object names", "[core][scene]") {
     cre::NameAllocator names;
     CHECK(names.allocate("Body") == "Body");
-    CHECK(names.allocate("Body") == "Body_2");
-    CHECK(names.allocate("Body") == "Body_3");
+    CHECK(names.allocate("Body") == "Body_02");
+    CHECK(names.allocate("Body") == "Body_03");
     // A name that already looks suffixed is only suffixed again if it is taken.
-    CHECK(names.allocate("Body_2") == "Body_2_2");
-    CHECK(names.allocate("Body_5") == "Body_5");
-    CHECK(names.allocate("Body") == "Body_4");
-    CHECK(names.allocate("Body") == "Body_6"); // Body_5 was taken by name
+    CHECK(names.allocate("Body_02") == "Body_02_02");
+    CHECK(names.allocate("Body_05") == "Body_05");
+    CHECK(names.allocate("Body") == "Body_04");
+    CHECK(names.allocate("Body") == "Body_06"); // Body_05 was taken by name
     CHECK(names.allocate("Head") == "Head");
     CHECK(names.allocate("") == "mesh");
-    CHECK(names.allocate("") == "mesh_2");
-    CHECK(names.allocate("mesh") == "mesh_3");
+    CHECK(names.allocate("") == "mesh_02");
+    CHECK(names.allocate("mesh") == "mesh_03");
+}
+
+// User decision 2026-09-29: two-digit zero-padded suffixes up to 99, then plain numbers.
+TEST_CASE("Scene: name suffixes are two digits up to 99, then grow", "[core][scene]") {
+    cre::NameAllocator names;
+    std::vector<std::string> given;
+    for (int i = 0; i < 101; ++i) {
+        given.push_back(names.allocate("Eye"));
+    }
+    CHECK(given[0] == "Eye");
+    CHECK(given[1] == "Eye_02");
+    CHECK(given[8] == "Eye_09");
+    CHECK(given[9] == "Eye_10");
+    CHECK(given[98] == "Eye_99");
+    CHECK(given[99] == "Eye_100");
+    CHECK(given[100] == "Eye_101");
 }
 
 // 4 000 nodes with one name took 66 s when every call scanned the objects for every
@@ -70,7 +86,8 @@ TEST_CASE("Scene: 10 000 objects with one name are named quickly and uniquely", 
     CHECK(seconds < 2.0);
     CHECK(given[0] == "Body");
     for (int i = 1; i < kCount; ++i) {
-        REQUIRE(given[static_cast<std::size_t>(i)] == "Body_" + std::to_string(i + 1));
+        const std::string number = std::to_string(i + 1);
+        REQUIRE(given[static_cast<std::size_t>(i)] == (i + 1 < 10 ? "Body_0" : "Body_") + number);
     }
     CHECK(std::unordered_set<std::string>(given.begin(), given.end()).size() == kCount);
 }
