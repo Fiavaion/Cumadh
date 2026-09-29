@@ -225,6 +225,43 @@ render thread never waits for the UI thread, so the UI thread may wait for it (u
 results, shutdown) without deadlock; this is the same arrangement as Qt Quick's threaded
 render loop. Present mode stays FIFO, and present paces the frames.
 
+Review fixes (2026-09-29):
+- **Bounded waits.** The UI thread never waits for the render thread for more than
+  `RenderThread::kDefaultWait` (10 s) unless the thread is making progress. `call()`
+  gives up on a job that has not *started* by then: the job is cancelled (it will never
+  run) and the caller gets `false`, which `setScene` reports as "the 3D viewport is not
+  responding" while keeping the previous scene (its buffers were never touched). A job
+  that has started is waited for to the end, because it may refer to the caller's
+  variables. `stop()` gives the thread 10 s to finish; if it does not, it is stuck in the
+  driver (a fence wait or a present that never returns). *Fail safe* then means: log
+  the error, detach the thread, disarm its callbacks (so it can never call into a
+  deleted viewport), leak the `RenderThread` object and with it the device, and mark the
+  viewport failed so no second thread starts on that window. The alternatives are
+  worse: joining hangs the UI forever (the reported bug), and destroying the device or
+  the object under a running thread is undefined behaviour that would crash in the
+  driver. The leak costs one device's memory until the process exits, which at
+  shutdown is immediate; Qt then destroys the surface and instance under the stuck
+  thread, which is invalid usage but only on a device that has already stopped
+  answering.
+- **Stale reports.** Each thread's `started` / `framePresented` / `failed` reports
+  carry the generation the viewport gave it; the viewport bumps the generation when it
+  starts or stops a thread and drops reports from an older one (a `started` queued just
+  before a join used to mark a stopped viewport as running).
+- **Fresh state.** After running jobs, the thread re-reads the frame state before
+  drawing, so a frame never pairs a new scene's meshes with the old camera or
+  visibility.
+- **Stopping during start-up uploads.** `Renderer::setMeshes` asks a stop check before
+  each object, so closing the window lands between objects. A single large object
+  still uploads to the end; splitting one object's upload is M2 work (TD-001).
+- **Transactional scenes.** `VulkanViewport::setScene` uploads first and only then
+  makes the scene current, so the Objects panel, framing and picking never act on a
+  scene that is not drawn.
+- **Unverified platforms.** Present blocking has only been observed on Windows (NVIDIA,
+  FIFO). Whether MoltenVK on macOS or a Wayland compositor can block `vkQueuePresentKHR`
+  or `vkAcquireNextImageKHR` for an occluded window (the case the bounded waits guard
+  against) is unverified; the hands-on Mac check in `docs/STATUS.md` covers macOS.
+  All of it is exercised by `cre --smoke-render-thread`.
+
 ### ADR-007: import yields a scene of objects
 
 **Status: accepted and implemented (2026-09-28, user decision: FBX imports as separate
@@ -238,15 +275,19 @@ one `Mesh` and FBX merged all its mesh nodes into it.
   which is why this is recorded here.
 - Import: `io::importScene(path, ImportOptions)` returns a `SceneReadResult`. FBX gives
   one object per mesh node in depth-first hierarchy order, named after the node and made
-  unique with `_2`, `_3` (`uniqueObjectName`); OBJ, PLY and STL give one object named
-  after the file (OBJ `o`/`g` groups are not split). `ImportOptions::combineObjects`
-  merges them with `cre::combineObjects` (per-corner UVs kept, zero-padded).
+  unique with `_2`, `_3` (`NameAllocator`: a hash set of taken names and the next suffix
+  per base, O(1) per name however many nodes share one; 10 000 in about 0.2 s in debug,
+  where scanning the objects per suffix took 66 s for 4 000); OBJ, PLY and STL give one
+  object named after the file (OBJ `o`/`g` groups are not split).
+  `ImportOptions::combineObjects` merges them with `cre::combineObjects` (per-corner UVs
+  kept, zero-padded), which refuses a result past 32-bit indices and says whether the
+  vertex or the corner count is too large (`indexFit`).
 - Rendering: `Renderer::setMeshes` uploads one `GpuMesh` per object in a single
   render-thread job (old buffers freed first); `record` binds the pipeline once and
   issues one indexed draw per visible object. Visibility travels to the render thread as
   a copy in `FrameState`. The render thread reads meshes through aliasing `shared_ptr`s
   into the scene, so a shown scene's object list never changes; a new import replaces
-  the whole scene.
+  the whole scene, and only once all of it is on the GPU (ADR-006 review fixes).
 - Consequence: framing, picking and the benchmark iterate objects; a scene of hundreds
   of objects (a 743-object Kitbash FBX) costs one draw call each, which was measured at
   710 fps off screen. Instancing and batching are left until a scene needs them.

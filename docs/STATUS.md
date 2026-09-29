@@ -1,6 +1,6 @@
 # STATUS.md: Cré
 
-Short and current. Updated 2026-09-28.
+Short and current. Updated 2026-09-29.
 
 ## Now
 
@@ -53,6 +53,38 @@ and combined, Head hidden from the panel, the combine choice offered again check
 743-object Kitbash3D FBX: 710 fps off screen. 20 M bench: 278.7 fps off screen, 163.1
 on screen (1503x1119).
 
+## Review fixes: render thread and multi-object import (2026-09-29)
+
+The independent review of 7f9141e..7d26d52 found three blockers; all fixed, each with a
+check shown to fail without its fix:
+- **Focus on item views.** Windows 11 draws no focus frame on list/table items (Tab into
+  the Objects panel changed 0 pixels). `ItemDelegate` (`app/item_delegate.h`) draws a
+  2 px black-or-white frame on the Objects list, Camera bookmarks and hotkey table;
+  `cre --smoke-nav` checks every Tab-reachable item view: Objects 2430 px changed at
+  5.67:1, bookmarks 2322, hotkeys 3930 (without the frame: 0, fails). Real app, scratch
+  profile, real Tab key: frame seen on Objects and Bookmarks.
+- **Object naming O(1).** `NameAllocator` replaces `uniqueObjectName` (4 000 same-named
+  FBX nodes took 66 s): 10 000 in about 0.2 s debug, test bound 2 s.
+- **Dead code** removed: `VulkanViewport::runOnRenderThread`,
+  `ImportOptionsDialog::combineCheckBox`.
+
+Follow-ups, all done: transactional `setScene`, fresh frame state after jobs, stale
+render-thread reports dropped, bounded waits (10 s; a stuck thread is detached and
+leaked, ADR-006), a stop check between objects in start-up uploads, luminance-based
+selection fill, a separate "too many face corners" combine error, an `indexFit` test,
+neutral Import Options text. New ctest `cre_smoke_render_thread` (gpu): 12-object
+upload stopped after 423 ms of 6.1 s (5 s without the fix). The review's stress harness,
+run against this code: PASS, 0 check failures, 0 validation errors (single 3 M-triangle
+object: closing joined after 139 ms here because the stop landed before the upload;
+mid-object it still takes the object's full upload, TD-001). Debug and release 144/144
+ctest.
+
+**Hands-on Mac check (user):** on a real Mac (`macos-clang-debug`), run `cre
+--smoke-render-thread` and `cre tests/data/quad_sphere.obj`; minimise the window, cover
+it with another window for a minute, restore it, then close it. Cré must keep drawing
+after restore and quit within a few seconds with no "did not stop within" error in the
+log. Whether MoltenVK blocks present for an occluded window is unverified (ADR-006).
+
 ## Render thread (ADR-006, 2026-09-28)
 
 The viewport renders on its own thread (TD-002 resolved): `VulkanViewport` is a plain
@@ -89,7 +121,7 @@ costed in `TECHNICAL_DEBT.md` (TD-001..005).
 
 Hotkey table selection (user decision 2026-09-28: strengthen it). Windows 11 drew
 `#f5f5f5` on `#ffffff` (1.09:1, the same as hover) and `#393939` on `#2d2d2d` in dark
-(1.19:1). `SelectionDelegate` now fills selected rows with the palette Highlight
+(1.19:1). `SelectionDelegate` (now `ItemDelegate`) fills selected rows with the palette Highlight
 (lightness-adjusted to reach 3:1 against Base if an accent is too faint) and black or
 white text. Measured by `cre --smoke-nav` in both schemes, which now fails below a 3:1
 fill or 4.5:1 text: light `#0067c0` on `#ffffff` 5.67:1, white text 5.67:1; dark
@@ -233,5 +265,7 @@ at least 30.
   decision pending, MUDBOX_PARITY §12); the Irish strings for the Objects panel and
   Import Options are untranslated like the rest.
 - Render thread: a surface or device loss stops the viewport with a message (no
-  automatic restart); closing during a long upload waits for it (LESSON-PERF-003).
+  automatic restart); closing during a long upload of one large object waits for that
+  object (LESSON-PERF-003, TD-001); MoltenVK / Wayland present blocking unverified
+  (hands-on Mac check above).
 - Windows log path uses the narrow code page (non-Latin profiles log to stderr only).

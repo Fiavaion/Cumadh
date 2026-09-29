@@ -136,3 +136,17 @@ retrospectively.
   initialisers that omit a trailing aggregate member without a default member
   initializer; MSVC `/W4` does not. Give new members of brace-initialised structs a
   default (`std::function<...> f = nullptr;`).
+- **LESSON-BUILD-009:** MSVC's incremental link can keep the old code of a function
+  from a rebuilt static library: `cre_core.lib` held a mutated `NameAllocator` but the
+  relinked `cre_headless.exe` did not, so a mutation run "passed". Before a mutation
+  run delete the target's `.ilk` (or the exe), and grep the binary for a marker string
+  to prove the mutant is in it.
+- **LESSON-UI-007:** Qt's Windows 11 style draws no focus frame on the current item of
+  a focused list or table (Tab into the Objects panel changed 0 pixels), and fills a
+  checked item check box with the accent colour, the same as a strong selection fill.
+  Every item view gets `ItemDelegate` (`app/item_delegate.h`), and `cre --smoke-nav`
+  checks each one on screen.
+- **LESSON-ARCH-002:** a bounded wait for a job that captures the caller's variables
+  by reference may only give up on a job that has not started: cancel it under a lock
+  the job checks before running (`RenderThread::call`). Giving up on a running job
+  returns while the job still writes to the caller's dead stack.
