@@ -1,0 +1,58 @@
+#pragma once
+
+// A partial update of a level's GPU vertex buffers: the positions and normals of the
+// leaves whose vertices changed, in slot order (ARCHITECTURE §3 "GpuUploader", §6
+// "per-BVH-node vertex ranges"; level_bvh.h; ADR-009).
+//
+// The writer of the mesh (the stroke worker, M2's next slice) builds a patch right
+// after an edit, from the mesh it owns; the render thread only copies the patch into
+// the buffers (render::Renderer::applyVertexPatch). The render thread therefore never
+// reads a mesh that is being written (ADR-006).
+//
+// A moved vertex changes its own position and the normals of every vertex that shares
+// a face with it. Those vertices are owned by the moved vertex's leaf or a neighbour
+// (level_bvh.h), so a patch carries whole leaves: the ones that own moved vertices and
+// their neighbours. Normals are recomputed exactly as computeVertexNormals computes
+// them (the Newell normals of the faces around the vertex, summed in ascending face
+// order, then normalised), so a patched buffer holds the same bits as a full upload.
+// The faces needed for that are those of the neighbours' neighbours.
+
+#include "core/math/vec.h"
+
+#include <cstdint>
+#include <span>
+#include <vector>
+
+namespace cre {
+
+struct Mesh;
+class LevelBvh;
+
+struct VertexPatch {
+    // A leaf's slots [firstSlot, firstSlot + count), whose data starts at `offset` in
+    // positions and normals.
+    struct Range {
+        uint32_t leaf = 0;
+        uint32_t firstSlot = 0;
+        uint32_t count = 0;
+        uint32_t offset = 0;
+    };
+
+    uint64_t orderId = 0;      // LevelBvh::orderId() of the numbering the slots are in
+    std::vector<Range> ranges; // ascending leaf (and slot)
+    std::vector<Vec3> positions;
+    std::vector<Vec3> normals;
+
+    bool empty() const { return ranges.empty(); }
+};
+
+// The patch after the vertices owned by `movedLeaves` changed in `level` (which `bvh`
+// was built for, with its boxes refit): those leaves and their neighbours.
+VertexPatch makeVertexPatch(const Mesh& level, const LevelBvh& bvh, std::span<const uint32_t> movedLeaves);
+
+// One patch equivalent to applying `patches` in order (oldest first): every leaf any of
+// them carries, with its data from the newest one that carries it. Patches in another
+// order than the newest one's are skipped: their slots mean different vertices.
+VertexPatch mergeVertexPatches(std::span<const VertexPatch* const> patches);
+
+} // namespace cre

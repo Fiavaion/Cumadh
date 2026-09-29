@@ -5,6 +5,8 @@ add_library(cre_core STATIC
   bvh/base_bvh.cpp
   bvh/level_bvh.h
   bvh/level_bvh.cpp
+  bvh/vertex_patch.h
+  bvh/vertex_patch.cpp
   math/vec.h
   math/mat4.h
   math/bounds.h

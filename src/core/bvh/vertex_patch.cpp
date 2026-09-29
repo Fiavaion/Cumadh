@@ -1,0 +1,128 @@
+#include "core/bvh/vertex_patch.h"
+
+#include "core/bvh/level_bvh.h"
+#include "core/mesh/mesh.h"
+#include "core/mesh/normals.h"
+
+#include <algorithm>
+
+namespace cre {
+namespace {
+
+constexpr uint32_t kNoIndex = LevelBvh::kNoIndex;
+
+// `leaves` and all their neighbours, each once, ascending.
+std::vector<uint32_t> withNeighbours(const LevelBvh& bvh, std::span<const uint32_t> leaves) {
+    std::vector<uint32_t> result(leaves.begin(), leaves.end());
+    for (const uint32_t leaf : leaves) {
+        const std::span<const uint32_t> around = bvh.neighbours(leaf);
+        result.insert(result.end(), around.begin(), around.end());
+    }
+    std::sort(result.begin(), result.end());
+    result.erase(std::unique(result.begin(), result.end()), result.end());
+    return result;
+}
+
+} // namespace
+
+VertexPatch makeVertexPatch(const Mesh& level, const LevelBvh& bvh, std::span<const uint32_t> movedLeaves) {
+    VertexPatch patch;
+    patch.orderId = bvh.orderId();
+    const std::vector<uint32_t> carried = withNeighbours(bvh, movedLeaves);
+    const std::vector<uint32_t> faceLeaves = withNeighbours(bvh, carried);
+
+    // Where each carried leaf's data goes.
+    std::vector<uint32_t> offsetOfLeaf(bvh.leaves().size(), kNoIndex);
+    uint32_t total = 0;
+    for (const uint32_t leaf : carried) {
+        const LevelBvh::Leaf& info = bvh.leaves()[leaf];
+        const uint32_t count = info.slotEnd - info.slotBegin;
+        patch.ranges.push_back({leaf, info.slotBegin, count, total});
+        offsetOfLeaf[leaf] = total;
+        total += count;
+    }
+    patch.positions.resize(total);
+    patch.normals.assign(total, Vec3{});
+    const std::span<const uint32_t> slotVertex = bvh.slotVertex();
+    for (const VertexPatch::Range& range : patch.ranges) {
+        for (uint32_t i = 0; i < range.count; ++i) {
+            patch.positions[range.offset + i] = level.positions[slotVertex[range.firstSlot + i]];
+        }
+    }
+
+    // Normals: the faces of the carried leaves' neighbourhood, in ascending face order.
+    std::vector<FaceRun> runs;
+    for (const uint32_t leaf : faceLeaves) {
+        const LevelBvh::Leaf& info = bvh.leaves()[leaf];
+        for (uint32_t rank = info.rankBegin; rank < info.rankEnd; ++rank) {
+            runs.push_back(bvh.faceRun(rank));
+        }
+    }
+    std::sort(runs.begin(), runs.end(), [](const FaceRun& a, const FaceRun& b) { return a.first < b.first; });
+    std::vector<uint32_t> targets; // per corner of the current face: where its normal goes
+    for (const FaceRun& run : runs) {
+        for (uint32_t f = run.first; f < run.first + run.count; ++f) {
+            const std::span<const uint32_t> corners = level.faceVertices(f);
+            targets.clear();
+            for (const uint32_t v : corners) {
+                const uint32_t leaf = bvh.leafOfVertex(v);
+                if (leaf != kNoIndex && offsetOfLeaf[leaf] != kNoIndex) {
+                    targets.push_back(offsetOfLeaf[leaf] + (bvh.slotOf(v) - bvh.leaves()[leaf].slotBegin));
+                }
+            }
+            if (targets.empty()) {
+                continue;
+            }
+            const Vec3 weighted = polygonNormalTimesTwoArea(level, f);
+            for (const uint32_t target : targets) {
+                patch.normals[target] += weighted;
+            }
+        }
+    }
+    for (Vec3& n : patch.normals) {
+        n = normalize(n);
+    }
+    return patch;
+}
+
+VertexPatch mergeVertexPatches(std::span<const VertexPatch* const> patches) {
+    VertexPatch merged;
+    if (patches.empty()) {
+        return merged;
+    }
+    merged.orderId = patches.back()->orderId;
+    // Newest first: the first patch to carry a leaf wins.
+    struct Source {
+        const VertexPatch* patch;
+        const VertexPatch::Range* range;
+    };
+    std::vector<Source> sources;
+    for (std::size_t p = patches.size(); p-- > 0;) {
+        if (patches[p]->orderId != merged.orderId) {
+            continue;
+        }
+        for (const VertexPatch::Range& range : patches[p]->ranges) {
+            sources.push_back({patches[p], &range});
+        }
+    }
+    std::stable_sort(sources.begin(), sources.end(),
+                     [](const Source& a, const Source& b) { return a.range->leaf < b.range->leaf; });
+    sources.erase(
+        std::unique(sources.begin(), sources.end(),
+                    [](const Source& a, const Source& b) { return a.range->leaf == b.range->leaf; }),
+        sources.end());
+    for (const Source& source : sources) {
+        const VertexPatch::Range& range = *source.range;
+        merged.ranges.push_back(
+            {range.leaf, range.firstSlot, range.count, static_cast<uint32_t>(merged.positions.size())});
+        const auto from = static_cast<std::ptrdiff_t>(range.offset);
+        const auto to = from + static_cast<std::ptrdiff_t>(range.count);
+        merged.positions.insert(merged.positions.end(), source.patch->positions.begin() + from,
+                                source.patch->positions.begin() + to);
+        merged.normals.insert(merged.normals.end(), source.patch->normals.begin() + from,
+                              source.patch->normals.begin() + to);
+    }
+    return merged;
+}
+
+} // namespace cre
