@@ -134,10 +134,13 @@ TEST_CASE("Falloff curve: passes through its points; ends and out-of-range x cla
     // evenly spaced points on a line stay on it (Catmull-Rom reproduces linear data).
     const FalloffCurve two = curveOf({{0.0f, 0.2f}, {1.0f, 0.8f}});
     const FalloffCurve three = curveOf({{0.0f, 0.0f}, {0.5f, 0.5f}, {1.0f, 1.0f}});
+    // Slopes use the real x spacing, so unevenly spaced points on a line stay on it too.
+    const FalloffCurve uneven = curveOf({{0.0f, 0.0f}, {0.2f, 0.2f}, {0.9f, 0.9f}, {1.0f, 1.0f}});
     for (int i = 0; i <= 100; ++i) {
         const float x = static_cast<float>(i) / 100.0f;
         CHECK(two.evaluate(x) == Catch::Approx(0.2f + 0.6f * x).margin(1e-6));
         CHECK(three.evaluate(x) == Catch::Approx(x).margin(1e-6));
+        CHECK(uneven.evaluate(x) == Catch::Approx(x).margin(1e-6));
     }
 }
 
