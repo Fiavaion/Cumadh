@@ -82,6 +82,7 @@ TEST_CASE("Subdivision: Catmull-Clark counts on a cube and a quad sphere", "[cor
             const cre::LevelCounts predicted = cre::refinedCounts(countsOf(level));
             const cre::SubdivisionResult result = cre::subdivide(level, level.positions);
             REQUIRE(result.ok());
+            CHECK(result.coarseEdges == cre::uniqueEdges(level).size());
             level = result.mesh;
             const uint64_t faces = 6ull * n * n * (1ull << (2 * k));
             CHECK(level.faces.size() == faces);

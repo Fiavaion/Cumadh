@@ -24,9 +24,6 @@ uint64_t meshBytes(const Mesh& mesh) {
 
 MultiresLevel baseLevel(Mesh mesh) {
     MultiresLevel level;
-    // A malformed mesh cannot be subdivided anyway (subdivide() refuses it); counting
-    // its edges would read out of range.
-    level.edgeCount = cornersInRange(mesh) ? uniqueEdges(mesh).size() : 0;
     level.mesh = std::make_shared<Mesh>(std::move(mesh));
     return level;
 }
@@ -69,7 +66,7 @@ MultiresMesh& MultiresMesh::operator=(const MultiresMesh& other) {
 MultiresMesh::MultiresMesh(MultiresMesh&& other) noexcept
     : m_levels(std::move(other.m_levels)), m_active(other.m_active),
       m_currentThrough(other.m_currentThrough) {
-    other.m_levels.assign(1, MultiresLevel{std::make_shared<Mesh>(), {}, {}, {}, 0});
+    other.m_levels.assign(1, MultiresLevel{std::make_shared<Mesh>(), {}, {}, {}, std::nullopt});
     other.m_active = 0;
     other.m_currentThrough = 0;
 }
@@ -79,7 +76,7 @@ MultiresMesh& MultiresMesh::operator=(MultiresMesh&& other) noexcept {
         m_levels = std::move(other.m_levels);
         m_active = other.m_active;
         m_currentThrough = other.m_currentThrough;
-        other.m_levels.assign(1, MultiresLevel{std::make_shared<Mesh>(), {}, {}, {}, 0});
+        other.m_levels.assign(1, MultiresLevel{std::make_shared<Mesh>(), {}, {}, {}, std::nullopt});
         other.m_active = 0;
         other.m_currentThrough = 0;
     }
@@ -91,7 +88,13 @@ MultiresMesh::~MultiresMesh() = default;
 LevelCounts MultiresMesh::counts(std::size_t index) const {
     const MultiresLevel& level = m_levels[index];
     const Mesh& mesh = *level.mesh;
-    return LevelCounts{mesh.positions.size(), level.edgeCount, mesh.faces.size(), mesh.corners.size(),
+    uint64_t edges = 0;
+    if (level.edgeCount) {
+        edges = *level.edgeCount;
+    } else if (cornersInRange(mesh)) { // a malformed mesh cannot be subdivided anyway
+        edges = uniqueEdges(mesh).size();
+    }
+    return LevelCounts{mesh.positions.size(), edges, mesh.faces.size(), mesh.corners.size(),
                        !mesh.uvs.empty()};
 }
 
@@ -151,7 +154,8 @@ LevelBuild MultiresMesh::buildNextLevel() const {
 
     // A new level has no detail yet: its final positions are the smoothed ones.
     MultiresLevel level;
-    level.edgeCount = 2 * parent.edgeCount + parent.mesh->corners.size();
+    // Catmull-Clark: every edge splits in two and every face corner adds one.
+    level.edgeCount = 2 * refined.coarseEdges + parent.mesh->corners.size();
     level.mesh = std::make_shared<Mesh>(std::move(refined.mesh));
     const std::vector<Vec3>& positions = level.mesh->positions;
     level.smoothed = positions;
@@ -162,7 +166,14 @@ LevelBuild MultiresMesh::buildNextLevel() const {
     return build;
 }
 
-void MultiresMesh::commitLevel(MultiresLevel level) { m_levels.push_back(std::move(level)); }
+void MultiresMesh::commitLevel(MultiresLevel level) {
+    // The level below's edges follow from the new level's: E' = 2E + C.
+    MultiresLevel& below = m_levels.back();
+    if (!below.edgeCount && level.edgeCount) {
+        below.edgeCount = (*level.edgeCount - below.mesh->corners.size()) / 2;
+    }
+    m_levels.push_back(std::move(level));
+}
 
 bool MultiresMesh::deleteHighestLevel() {
     if (m_levels.size() <= 1) {

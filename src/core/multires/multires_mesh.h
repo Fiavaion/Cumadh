@@ -51,7 +51,10 @@ struct MultiresLevel {
     std::vector<Vec3> smoothed;
     std::vector<TangentFrame> frames;
     std::vector<Vec3> detail;
-    uint64_t edgeCount = 0; // unique edges, for estimating the level above
+    // Unique edges, for estimating the level above. Unknown for an imported base until
+    // its first level is built (counting 20 M faces takes most of a second, and most
+    // imports are never subdivided); counts() counts them when asked.
+    std::optional<uint64_t> edgeCount;
 };
 
 // A built level not yet added (buildNextLevel), or why it could not be built.
@@ -73,8 +76,7 @@ class MultiresMesh {
     // One empty base level.
     MultiresMesh();
     // A mesh without levels is a multires mesh with only its base, so readers and
-    // tests can go on building scene objects from plain meshes. Counts its edges once
-    // (for memory estimates), unless its faces refer to corners it does not have.
+    // tests can go on building scene objects from plain meshes.
     MultiresMesh(Mesh base);
 
     MultiresMesh(const MultiresMesh& other);
@@ -97,6 +99,8 @@ class MultiresMesh {
     // False while the level waits to be re-smoothed after an edit below it.
     bool isCurrent(std::size_t index) const { return index <= m_currentThrough; }
 
+    // The level's element counts. For a base whose edges are not known yet this counts
+    // them (uniqueEdges), each time, until a level has been built on it.
     LevelCounts counts(std::size_t index) const;
 
     // What adding one more level on top would cost (memory_estimate.h).

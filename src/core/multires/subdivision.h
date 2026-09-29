@@ -25,14 +25,16 @@
 #include "core/math/vec.h"
 #include "core/mesh/mesh.h"
 
+#include <cstdint>
 #include <span>
 #include <string>
 
 namespace cre {
 
 struct SubdivisionResult {
-    Mesh mesh;         // the new level: topology, smoothed positions, UVs if the input had them
-    std::string error; // empty on success
+    Mesh mesh;                // the new level: topology, smoothed positions, UVs if the input had them
+    uint64_t coarseEdges = 0; // the unique edges of the input, as OpenSubdiv counted them
+    std::string error;        // empty on success
 
     bool ok() const { return error.empty(); }
 };

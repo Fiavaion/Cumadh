@@ -195,6 +195,7 @@ SubdivisionResult subdivide(const Mesh& coarse, std::span<const Vec3> positions)
         return result;
     }
 
+    result.coarseEdges = static_cast<uint64_t>(refiner->GetLevel(0).GetNumEdges());
     // Topology of the new level: every face is a quad.
     const Far::TopologyLevel& fine = refiner->GetLevel(1);
     Mesh& mesh = result.mesh;

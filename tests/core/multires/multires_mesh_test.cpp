@@ -89,7 +89,11 @@ TEST_CASE("Multires: adding levels follows Catmull-Clark counts", "[core][multir
     for (const uint32_t n : {1u, 4u}) { // a cube, and a 96-quad sphere
         MultiresMesh mesh(cre::makeQuadSphere(n));
         CHECK(mesh.levelCount() == 1);
+        // An imported base's edges are counted only when asked (not on import).
+        CHECK_FALSE(mesh.levelData(0).edgeCount.has_value());
+        CHECK(mesh.counts(0).edges == cre::uniqueEdges(mesh.base()).size());
         addLevels(mesh, 3);
+        CHECK(mesh.levelData(0).edgeCount.has_value()); // learnt from the first build
         CHECK(mesh.levelCount() == 4);
         CHECK(mesh.activeLevel() == 3);
         for (std::size_t k = 0; k <= 3; ++k) {
