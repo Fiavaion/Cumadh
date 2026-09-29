@@ -218,7 +218,7 @@ void MultiresSmokeTest::buildSteps() {
 
     // PRD M2 propagation. Detail at level 5 first: ripples along the normals.
     m_steps.push_back({QStringLiteral("sculpt-level-5"),
-                       [this, levels] {
+                       [levels] {
                            levels->editActiveLevel([](MultiresMesh& mesh, std::size_t level) {
                                const Mesh& shown = mesh.level(level);
                                const std::vector<TangentFrame>& frames = mesh.levelData(level).frames;
