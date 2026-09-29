@@ -1,0 +1,164 @@
+// Golden data for the stroke sampler (PRD §7): a fixed recorded pen stroke and the
+// exact dab list it gives, in tests/golden/stroke_sampler.json.
+//
+// The fixture is rewritten only by `python tools/regen_golden.py stroke`, which runs the
+// hidden test "[regen-golden]" below; the resulting diff must be reviewed before it is
+// committed. The comparison allows 1e-4 per value: MSVC, gcc and clang may fuse
+// multiply-adds differently (clang on arm64 contracts by default), which moves the last
+// bits of a float but never a dab by a visible amount. The dab count must match exactly.
+
+#include "sculpt/stroke_sampler.h"
+
+#include "core/json/json.h"
+#include "stroke_test_support.h"
+
+#include <catch2/catch_approx.hpp>
+#include <catch2/catch_test_macros.hpp>
+
+#include <array>
+#include <charconv>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <string>
+#include <vector>
+
+using namespace cre;
+using namespace cre::sculpt;
+
+namespace {
+
+constexpr std::string_view kFormat = "cre-golden-stroke";
+constexpr double kTolerance = 1e-4;
+constexpr std::size_t kInputFields = 6; // time, x, y, pressure, tiltX, tiltY
+constexpr std::size_t kDabFields = 10;  // x, y, radius, strength, pressure, tiltX, tiltY, dirX, dirY, time
+
+std::filesystem::path fixturePath() { return std::filesystem::path(CRE_GOLDEN_DIR) / "stroke_sampler.json"; }
+
+struct Fixture {
+    BrushPreset preset;
+    std::vector<input::PointerSample> input;
+    std::vector<std::array<double, kDabFields>> dabs;
+};
+
+Fixture loadFixture() {
+    std::string text;
+    std::string error;
+    REQUIRE(json::readSettingsFile(fixturePath(), text, error));
+    const std::optional<json::Value> document = json::parse(text, error);
+    INFO(error);
+    REQUIRE(document);
+    const json::Value* format = document->find("format");
+    REQUIRE((format != nullptr && format->isString() && format->asString() == kFormat));
+
+    Fixture fixture;
+    const json::Value* preset = document->find("preset");
+    REQUIRE(preset != nullptr);
+    const std::optional<BrushPreset> parsed = brushPresetFromJson(*preset, error);
+    INFO(error);
+    REQUIRE(parsed);
+    fixture.preset = *parsed;
+
+    const json::Value* input = document->find("input");
+    REQUIRE((input != nullptr && input->isArray()));
+    for (const json::Value& row : input->asArray()) {
+        REQUIRE((row.isArray() && row.asArray().size() == kInputFields));
+        const json::Array& v = row.asArray();
+        fixture.input.push_back(
+            test::penSample(v[0].asNumber(), static_cast<float>(v[1].asNumber()),
+                            static_cast<float>(v[2].asNumber()), static_cast<float>(v[3].asNumber()),
+                            static_cast<float>(v[4].asNumber()), static_cast<float>(v[5].asNumber())));
+    }
+
+    const json::Value* dabs = document->find("dabs");
+    REQUIRE((dabs != nullptr && dabs->isArray()));
+    for (const json::Value& row : dabs->asArray()) {
+        REQUIRE((row.isArray() && row.asArray().size() == kDabFields));
+        std::array<double, kDabFields> values{};
+        for (std::size_t i = 0; i < kDabFields; ++i) {
+            values[i] = row.asArray()[i].asNumber();
+        }
+        fixture.dabs.push_back(values);
+    }
+    return fixture;
+}
+
+std::array<double, kDabFields> fieldsOf(const Dab& dab) {
+    return {dab.position.x, dab.position.y, dab.radius,      dab.strength,    dab.pressure,
+            dab.tiltX,      dab.tiltY,      dab.direction.x, dab.direction.y, dab.timeSeconds};
+}
+
+// Shortest round-trip text: float fields as floats, the time as a double.
+std::string numberText(double value, bool isFloat) {
+    char buffer[32];
+    const std::to_chars_result result =
+        isFloat ? std::to_chars(buffer, buffer + sizeof buffer, static_cast<float>(value))
+                : std::to_chars(buffer, buffer + sizeof buffer, value);
+    return std::string(buffer, result.ptr);
+}
+
+// One compact row per line keeps the fixture small and its diffs readable.
+template <std::size_t N>
+std::string row(const std::array<double, N>& values, std::size_t doubleField) {
+    std::string text = "[";
+    for (std::size_t i = 0; i < N; ++i) {
+        text += (i > 0 ? ", " : "") + numberText(values[i], i != doubleField);
+    }
+    return text + "]";
+}
+
+} // namespace
+
+TEST_CASE("Golden stroke: the recorded stroke gives the stored dab list", "[stroke][golden]") {
+    const Fixture fixture = loadFixture();
+    REQUIRE(fixture.input.size() > 50);
+    const std::vector<Dab> dabs = sampleStroke(fixture.input, fixture.preset);
+
+    REQUIRE(dabs.size() == fixture.dabs.size());
+    for (std::size_t i = 0; i < dabs.size(); ++i) {
+        const std::array<double, kDabFields> actual = fieldsOf(dabs[i]);
+        for (std::size_t f = 0; f < kDabFields; ++f) {
+            INFO("dab " << i << ", field " << f);
+            CHECK(actual[f] == Catch::Approx(fixture.dabs[i][f]).margin(kTolerance));
+        }
+    }
+}
+
+// Hidden ("[.]"): runs only when named, by tools/regen_golden.py.
+TEST_CASE("Regenerate the golden stroke fixture", "[.][regen-golden]") {
+    const Fixture fixture = loadFixture();
+    const std::vector<Dab> dabs = sampleStroke(fixture.input, fixture.preset);
+
+    std::string preset = json::write(toJson(fixture.preset));
+    preset.pop_back(); // the writer's final newline
+    std::string indented;
+    for (const char c : preset) {
+        indented += c;
+        if (c == '\n') {
+            indented += "  ";
+        }
+    }
+
+    std::string text = "{\n  \"format\": \"" + std::string(kFormat) + "\",\n  \"version\": 1,\n";
+    text += "  \"note\": \"Regenerated only by tools/regen_golden.py stroke; review the diff before "
+            "committing.\",\n";
+    text += "  \"preset\": " + indented + ",\n";
+    text += "  \"input\": [\n";
+    for (std::size_t i = 0; i < fixture.input.size(); ++i) {
+        const input::PointerSample& s = fixture.input[i];
+        const std::array<double, kInputFields> values = {s.timeSeconds, s.position.x, s.position.y,
+                                                         s.pressure,    s.tiltX,      s.tiltY};
+        text += "    " + row(values, 0) + (i + 1 < fixture.input.size() ? ",\n" : "\n");
+    }
+    text += "  ],\n  \"dabs\": [\n";
+    for (std::size_t i = 0; i < dabs.size(); ++i) {
+        text += "    " + row(fieldsOf(dabs[i]), kDabFields - 1) + (i + 1 < dabs.size() ? ",\n" : "\n");
+    }
+    text += "  ]\n}\n";
+
+    std::ofstream file(fixturePath(), std::ios::binary | std::ios::trunc);
+    REQUIRE(file);
+    file << text;
+    REQUIRE(file.good());
+    std::cout << "wrote " << dabs.size() << " dabs to " << fixturePath().string() << '\n';
+}

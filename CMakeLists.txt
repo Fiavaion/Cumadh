@@ -37,6 +37,6 @@ add_subdirectory(src)
 add_subdirectory(tests)
 
 # PRD D4: everything below the UI layer must stay Qt- and Vulkan-free.
-foreach(headless_target IN ITEMS cre_core cre_io cre_platform cre_headless)
+foreach(headless_target IN ITEMS cre_core cre_sculpt cre_io cre_platform cre_headless)
   cre_assert_no_qt_or_vulkan(${headless_target})
 endforeach()
