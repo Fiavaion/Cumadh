@@ -24,10 +24,17 @@ add_executable(cre_headless
   io/obj_test.cpp
   io/ply_test.cpp
   io/stl_test.cpp
-  io/temp_file.h)
+  io/temp_file.h
+  sculpt/brush_preset_test.cpp
+  sculpt/falloff_curve_test.cpp
+  sculpt/stroke_golden_test.cpp
+  sculpt/stroke_sampler_test.cpp
+  sculpt/stroke_test_support.h)
 
 target_include_directories(cre_headless PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}") # test_printers.h
-target_link_libraries(cre_headless PRIVATE cre_core cre_io Catch2::Catch2WithMain)
+target_link_libraries(cre_headless PRIVATE cre_core cre_sculpt cre_io Catch2::Catch2WithMain)
+# The golden fixtures (PRD §7), read by the tests and rewritten only by tools/regen_golden.py.
+target_compile_definitions(cre_headless PRIVATE CRE_GOLDEN_DIR="${PROJECT_SOURCE_DIR}/tests/golden")
 cre_set_warnings(cre_headless)
 
 include(Catch)
