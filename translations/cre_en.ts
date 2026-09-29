@@ -226,7 +226,7 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>%1 can contain several meshes. By default each one becomes its own object in the Objects panel.</source>
+        <source>%1 can contain several meshes. Each can become its own object in the Objects panel, or all of them can be combined into one mesh.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -462,10 +462,6 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
     <message>
         <source>Could not import %1: %2</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Not enough memory to display %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -882,6 +878,14 @@ Press Esc to cancel.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>The mesh could not be displayed: the 3D viewport is not responding.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>There is not enough memory to display the mesh.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>The mesh could not be displayed: %1</source>
         <translation type="unfinished"></translation>
     </message>
@@ -918,6 +922,10 @@ Press Esc to cancel.</source>
     </message>
     <message>
         <source>Send synthetic pen, eraser and mouse input to the viewport, check that it is recorded and shown in Tablet Diagnostics as sent, then exit. Exit code 0 means pass.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stress the viewport&apos;s render thread (new scenes, resizes, failed uploads, stopping and restarting it, bounded waits) and check it keeps its promises, then exit. Exit code 0 means pass.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

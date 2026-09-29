@@ -5,6 +5,7 @@
 #include "app/preferences/app_preferences.h"
 #include "app/qt_paths.h"
 #include "app/smoke_nav.h"
+#include "app/smoke_render_thread.h"
 #include "app/smoke_tablet.h"
 #include "app/smoke_test.h"
 #include "app/viewport/vulkan_viewport.h"
@@ -128,6 +129,12 @@ int main(int argc, char* argv[]) {
                                 "Send synthetic pen, eraser and mouse input to the viewport, check that it "
                                 "is recorded and shown in Tablet Diagnostics as sent, then exit. Exit code 0 "
                                 "means pass."));
+    const QCommandLineOption smokeRenderThreadOption(
+        QStringLiteral("smoke-render-thread"),
+        QApplication::translate("main",
+                                "Stress the viewport's render thread (new scenes, resizes, failed uploads, "
+                                "stopping and restarting it, bounded waits) and check it keeps its promises, "
+                                "then exit. Exit code 0 means pass."));
     const QCommandLineOption benchOption(
         QStringLiteral("bench-render"),
         QApplication::translate("main",
@@ -146,6 +153,7 @@ int main(int argc, char* argv[]) {
     parser.addOption(smokeRenderOption);
     parser.addOption(smokeNavOption);
     parser.addOption(smokeTabletOption);
+    parser.addOption(smokeRenderThreadOption);
     parser.addOption(smokeOutputOption);
     parser.addOption(benchOption);
     parser.addOption(benchGenerateOption);
@@ -156,8 +164,9 @@ int main(int argc, char* argv[]) {
     const bool smokeRender = parser.isSet(smokeRenderOption);
     const bool smokeNav = parser.isSet(smokeNavOption);
     const bool smokeTablet = parser.isSet(smokeTabletOption);
+    const bool smokeRenderThread = parser.isSet(smokeRenderThreadOption);
     const bool bench = parser.isSet(benchOption);
-    const bool smoke = smokeClear || smokeRender || smokeNav || smokeTablet || bench;
+    const bool smoke = smokeClear || smokeRender || smokeNav || smokeTablet || smokeRenderThread || bench;
 
     cre::app::BenchOptions benchOptions;
     if (bench) {
@@ -233,10 +242,14 @@ int main(int argc, char* argv[]) {
     std::unique_ptr<cre::app::SmokeTest> smokeTest;
     std::unique_ptr<cre::app::NavigationSmokeTest> navigationTest;
     std::unique_ptr<cre::app::TabletSmokeTest> tabletTest;
+    std::unique_ptr<cre::app::RenderThreadSmokeTest> renderThreadTest;
     std::unique_ptr<cre::app::RenderBenchmark> benchmark;
     if (bench) {
         benchmark = std::make_unique<cre::app::RenderBenchmark>(&window, benchOptions);
         benchmark->start();
+    } else if (smokeRenderThread) {
+        renderThreadTest = std::make_unique<cre::app::RenderThreadSmokeTest>(&window);
+        renderThreadTest->start();
     } else if (smokeTablet) {
         tabletTest = std::make_unique<cre::app::TabletSmokeTest>(&window, parser.value(smokeOutputOption));
         tabletTest->start();

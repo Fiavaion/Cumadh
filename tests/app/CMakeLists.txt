@@ -20,6 +20,12 @@ set_tests_properties(cre_smoke_nav PROPERTIES LABELS gpu TIMEOUT 180)
 add_test(NAME cre_smoke_tablet COMMAND cre --smoke-tablet)
 set_tests_properties(cre_smoke_tablet PROPERTIES LABELS gpu TIMEOUT 120)
 
+# Render thread (ADR-006): re-import/resize/minimise storms, a failed upload, a stale
+# status report from a stopped thread, closing during a many-object upload, and the
+# bounded waits of RenderThread::call()/stop(). Fails on any validation error.
+add_test(NAME cre_smoke_render_thread COMMAND cre --smoke-render-thread)
+set_tests_properties(cre_smoke_render_thread PROPERTIES LABELS gpu TIMEOUT 300)
+
 # Viewport benchmark (PRD §7) at a small size: checks that it runs end to end and prints
 # its report (it exits 0 only after that). The 20 M-triangle measurement is run by hand
 # in a release build (docs/STATUS.md). Label `bench`: excluded from CI, whose runners

@@ -34,6 +34,8 @@ add_executable(cre
   pressure_graph.cpp
   qt_paths.h
   smoke_nav.h
+  smoke_render_thread.h
+  smoke_render_thread.cpp
   smoke_nav.cpp
   smoke_tablet.h
   smoke_tablet.cpp

@@ -37,6 +37,7 @@ enum class SmokeResult : int {
     ValidationErrors = 6,    // the Vulkan validation layer reported errors
     ImportFailed = 7,        // --smoke-render: the mesh file could not be read or uploaded
     WrongInput = 8,          // --smoke-tablet: recorded input differs from what was sent
+    BrokenPromise = 9,       // --smoke-render-thread: the viewport broke one of its promises
 };
 
 enum class SmokeMode { Clear, Render };
