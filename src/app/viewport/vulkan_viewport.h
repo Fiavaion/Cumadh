@@ -27,7 +27,7 @@
 // to patchSink() from its own thread; the UI thread uses markDirty().
 //
 // The mesh lock (ARCHITECTURE §7, ADR-011): while a stroke or an undo runs on another
-// thread, that thread is the shown meshes' writer and holds meshLock() while it writes.
+// thread, that thread is the shown meshes' writer and holds the mesh lock while it writes.
 // UI-thread code that reads positions or BVHs of shown levels in the meantime (picking
 // the tumble pivot, framing) takes the lock first, with a short timeout, and skips its
 // work if it cannot get it; a starting render thread takes it while it uploads the
@@ -132,10 +132,9 @@ class VulkanViewport final : public QWindow {
     // Milliseconds from pen sample to patch handed to the render thread (RenderThread).
     std::vector<double> takePatchComputeTimes();
 
-    // Held by a thread other than the UI thread while it writes shown meshes (see
-    // above). The UI thread locks it with tryLockMeshes() before reading them.
-    std::timed_mutex& meshLock() const { return *m_meshLock; }
-    // The same lock, for a worker, which keeps it alive while it holds it.
+    // The mesh lock (see above), held by a thread other than the UI thread while it
+    // writes shown meshes; shared, so a worker keeps it alive while it holds it. The UI
+    // thread locks it with tryLockMeshes() before reading them.
     std::shared_ptr<std::timed_mutex> sharedMeshLock() const { return m_meshLock; }
     std::unique_lock<std::timed_mutex> tryLockMeshes() const;
     // Waits until the render thread has run every job posted so far (up to
