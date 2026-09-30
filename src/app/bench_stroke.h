@@ -5,23 +5,26 @@
 // ARCHITECTURE §3), measured from pen sample to uploaded patch.
 //
 // It generates a quad torus subdivided until the shown level has at least <faces>
-// faces (as --bench-dab does), looks down on it at an angle, and draws <n> Sculpt strokes
+// faces, looks down on it at an angle, and draws <n> Sculpt strokes
 // along the ring with synthetic mouse input delivered to the viewport through Qt's own
 // input path (qt_handleMouseEvent) at kSampleRateHz, the rate of a common pen. The real
 // pipeline then runs: PointerInputRecorder -> StrokeController -> StrokeWorker (dabs:
 // ray cast, gather, falloff, Sculpt, undo record, setPositions, patch of the dirty
 // leaves) -> render thread (patch upload). The brush radius is 2 % of the bounding
-// box's diagonal, as in --bench-dab.
+// box's diagonal.
 //
 // Latency, per patch batch: from the time the UI thread received the earliest pen
 // sample behind it to the submission of the frame that copies it to the GPU and shows
 // it (RenderThread::takePatchLatencies). The render thread presents FIFO, so this
 // includes waiting for the display: the window is put on the screen with the highest
 // refresh rate, which the report names. Reported beside it: sample to patch handed to
-// the render thread (the stroke worker's part, the measure --bench-dab's "CPU edit"
-// approximates) and the time patches waited on the render thread. Prints one JSON document (p50, p95, max)
-// and exits 0, or non-zero with a message. Every stroke lands on the undo stack; the benchmark then undoes
-// them all and checks the level's positions are back bit for bit.
+// the render thread (the stroke worker's part), the time patches waited on the render
+// thread, the worker's time per batch applying dabs and building patches (normals),
+// and the mean cost per editing dab of each phase: find (ray cast, gather, falloff,
+// region scan), brush (the operator) and write (undo record, setPositions). Prints one
+// JSON document (p50, p95, max) and exits 0, or non-zero with a message. Every stroke
+// lands on the undo stack; the benchmark then undoes them all and checks the level's
+// positions are back bit for bit.
 
 #include "core/math/vec.h"
 

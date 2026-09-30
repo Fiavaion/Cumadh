@@ -24,6 +24,7 @@
 #include <QAction>
 #include <QActionGroup>
 #include <QApplication>
+#include <QCloseEvent>
 #include <QElapsedTimer>
 #include <QFileDialog>
 #include <QFileInfo>
@@ -114,6 +115,31 @@ MainWindow::MainWindow(QVulkanInstance* vulkan)
     applyNavigationPreferences(loadNavigationPreferences());
 }
 
+MainWindow::~MainWindow() { stopBackgroundWork(); }
+
+void MainWindow::closeEvent(QCloseEvent* event) {
+    stopBackgroundWork(); // closing during a long level build waits for it
+    QMainWindow::closeEvent(event);
+}
+
+void MainWindow::stopBackgroundWork() {
+    // Strokes first: their undo records go to the level controller's history.
+    m_strokes->shutDown();
+    m_levels->shutDown();
+}
+
+QString MainWindow::sceneChangeRefused() const {
+    if (m_levels->busy()) {
+        return tr("Cré is still working on the last command (a subdivision level, undo or redo).");
+    }
+    if (m_strokes->strokeInProgress()) {
+        return tr("A stroke is still being applied.");
+    }
+    return {};
+}
+
+void MainWindow::updateSceneActions() { m_importAction->setEnabled(sceneChangeRefused().isEmpty()); }
+
 bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
     // The viewport is a native child window, so Qt's Tab focus chain stops at it:
     // without this, keyboard users could not Tab from the viewport to the panels
@@ -161,10 +187,13 @@ void MainWindow::createMenus() {
     // Default shortcuts are Qt portable text and are not translated: they are the
     // hotkey system's defaults (MUDBOX_PARITY §8), remapped in Preferences.
     QMenu* fileMenu = menuBar()->addMenu(tr("&File"));
-    QAction* importAction =
-        addCommand(fileMenu, QStringLiteral("file.import"), tr("&Import…"), QStringLiteral("Ctrl+I"),
-                   tr("Open a mesh file and show it in the viewport"));
-    connect(importAction, &QAction::triggered, this, &MainWindow::importMeshWithDialog);
+    m_importAction = addCommand(fileMenu, QStringLiteral("file.import"), tr("&Import…"),
+                                QStringLiteral("Ctrl+I"), tr("Open a mesh file and show it in the viewport"));
+    connect(m_importAction, &QAction::triggered, this, &MainWindow::importMeshWithDialog);
+    // A new scene waits for the jobs that write the current one (sceneChangeRefused).
+    connect(m_levels, &LevelController::busyChanged, this, &MainWindow::updateSceneActions);
+    connect(m_strokes, &StrokeController::strokeStateChanged, this, &MainWindow::updateSceneActions);
+    updateSceneActions();
     fileMenu->addSeparator();
     QAction* quitAction =
         addCommand(fileMenu, QStringLiteral("file.quit"), tr("&Quit"),
@@ -546,6 +575,16 @@ void MainWindow::importMeshWithDialog() {
 
 bool MainWindow::importMeshFile(const QString& path, QString* error) {
     const QString fileName = QFileInfo(path).fileName();
+    if (const QString busy = sceneChangeRefused(); !busy.isEmpty()) {
+        //: %1 file name, %2 why (a sentence)
+        const QString message =
+            tr("%1 was not imported: %2 Import it again when that has finished.").arg(fileName, busy);
+        statusBar()->showMessage(message, 10'000);
+        if (error != nullptr) {
+            *error = message;
+        }
+        return false;
+    }
     statusBar()->showMessage(tr("Importing %1…").arg(fileName));
     QApplication::setOverrideCursor(Qt::WaitCursor);
     QElapsedTimer timer;

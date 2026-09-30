@@ -4,8 +4,6 @@
 # there, so nothing links the loader. The viewport renders on its own thread (ADR-006).
 add_executable(cre
   main.cpp
-  bench_dab.h
-  bench_dab.cpp
   bench_render.h
   bench_render.cpp
   bench_stroke.h
@@ -54,6 +52,8 @@ add_executable(cre
   smoke_multires.h
   smoke_multires.cpp
   smoke_nav.h
+  smoke_concurrency.h
+  smoke_concurrency.cpp
   smoke_render_thread.h
   smoke_render_thread.cpp
   smoke_nav.cpp

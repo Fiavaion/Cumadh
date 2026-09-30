@@ -41,6 +41,20 @@ set_tests_properties(cre_golden_brushes PROPERTIES LABELS gpu TIMEOUT 600)
 add_test(NAME cre_smoke_tablet COMMAND cre --smoke-tablet)
 set_tests_properties(cre_smoke_tablet PROPERTIES LABELS gpu TIMEOUT 120)
 
+# The one-writer rule and the threads' shutdown order (ADR-011; M2 review B1, B2, F1,
+# F12): a stroke or an undo held back behind the mesh lock refuses undo, level commands
+# and Import; a restarted render thread waits for the lock; quitting right after a
+# release while the worker is behind exits cleanly and in bounded time, five times over.
+add_test(NAME cre_smoke_concurrency
+  COMMAND cre --smoke-concurrency "${PROJECT_SOURCE_DIR}/tests/data/quad_sphere.obj")
+set_tests_properties(cre_smoke_concurrency PROPERTIES LABELS gpu TIMEOUT 300)
+# (Five separate runs: a GUI started from `cmake -P` is hidden on Windows, so a loop
+# script cannot run it. TIMEOUT bounds each exit.)
+foreach(run RANGE 1 5)
+  add_test(NAME cre_smoke_quit_mid_stroke_${run} COMMAND cre --smoke-quit-mid-stroke)
+  set_tests_properties(cre_smoke_quit_mid_stroke_${run} PROPERTIES LABELS gpu TIMEOUT 60)
+endforeach()
+
 # Render thread (ADR-006): re-import/resize/minimise storms, a failed upload, a stale
 # status report from a stopped thread, closing during a many-object upload, and the
 # bounded waits of RenderThread::call()/stop(). Fails on any validation error.
@@ -55,15 +69,10 @@ add_test(NAME cre_bench_render_small
   COMMAND cre --bench-render --bench-generate 200000 --bench-frames 30)
 set_tests_properties(cre_bench_render_small PROPERTIES LABELS "gpu;bench" TIMEOUT 300)
 
-# Brush latency benchmark (PRD M2 "brush latency <= 16 ms at 5 M polys") at a small size:
-# checks that it runs end to end and prints its report. The 5 M and 41 M measurements
-# are run by hand in a release build (docs/STATUS.md). Label `bench`: not run in CI.
-add_test(NAME cre_bench_dab_small COMMAND cre --bench-dab 20000 --bench-dabs 20)
-set_tests_properties(cre_bench_dab_small PROPERTIES LABELS "gpu;bench" TIMEOUT 300)
-
-# The same budget through the whole stroke pipeline (pen sample to uploaded patch, the
-# stroke worker in between), at a small size; it also undoes every stroke and checks
-# the level comes back bit for bit. 5 M is run by hand in release (docs/STATUS.md).
+# Brush latency benchmark (PRD M2 "brush latency <= 16 ms at 5 M polys") through the whole
+# stroke pipeline (pen sample to uploaded patch, the stroke worker in between), at a
+# small size; it also undoes every stroke and checks the level comes back bit for bit.
+# 5 M is run by hand in release (docs/STATUS.md). Label `bench`: not run in CI.
 add_test(NAME cre_bench_stroke_small COMMAND cre --bench-stroke 20000 --bench-strokes 4)
 set_tests_properties(cre_bench_stroke_small PROPERTIES LABELS "gpu;bench" TIMEOUT 300)
 

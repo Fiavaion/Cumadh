@@ -9,6 +9,7 @@
 #include "core/scene/scene.h"
 #include "core/undo/level_commands.h"
 #include "core/undo/stroke_delta.h"
+#include "core/undo/undo_stack.h"
 #include "platform/process_memory.h"
 #include "sculpt/stroke_fixture.h"
 
@@ -74,17 +75,26 @@ QString commandText(const Command& command) {
 
 LevelController::LevelController(VulkanViewport* viewport, ObjectsDock* objects, QWidget* dialogParent)
     : QObject(dialogParent), m_viewport(viewport), m_objects(objects), m_dialogParent(dialogParent) {
+    // The Edit menu follows the history (its listener hears every change).
+    m_history.setListener([this](UndoEvent, const Command*) { emit historyChanged(); });
+    // ADR-010: the history's cap is a share of the RAM the platform layer reports.
+    if (const std::optional<platform::SystemMemory> system = platform::systemMemory()) {
+        m_history.setByteBudget(undoBudgetForRam(system->totalBytes, kHistoryShareOfRam));
+    }
     // Commands point into the meshes of the scene they were recorded on.
     connect(m_viewport, &VulkanViewport::sceneChanged, this, [this] {
-        m_history.clear();
-        emit historyChanged();
+        if (!m_history.clear()) {
+            m_clearWhenIdle = true; // a command is lent to the worker: cleared when it is back
+        }
     });
 }
 
-LevelController::~LevelController() {
+LevelController::~LevelController() { shutDown(); }
+
+void LevelController::shutDown() {
+    m_shutDown = true;
     if (m_worker != nullptr) {
         m_worker->wait(); // it holds the scene and writes into it; let it finish
-        delete m_worker;
     }
 }
 
@@ -153,6 +163,9 @@ void LevelController::setBusy(bool busy) {
 }
 
 bool LevelController::refuseWhileBusy() {
+    if (m_shutDown) {
+        return true; // the window is closing
+    }
     if (m_busy) {
         emit message(tr("Cré is still working on the last command; try again when it has finished."));
         return true;
@@ -181,7 +194,7 @@ void LevelController::runInBackground(std::function<QString()> work,
                                       std::function<void(const QString&)> then) {
     setBusy(true);
     auto error = std::make_shared<QString>();
-    m_worker = QThread::create([work = std::move(work), error] {
+    QThread* worker = QThread::create([work = std::move(work), error] {
         try {
             *error = work();
         } catch (const std::bad_alloc&) {
@@ -190,12 +203,16 @@ void LevelController::runInBackground(std::function<QString()> work,
             *error = QString::fromUtf8(e.what());
         }
     });
-    connect(m_worker, &QThread::finished, this, [this, error, then = std::move(then)] {
-        m_worker->deleteLater();
+    worker->setParent(this); // deleted with the controller if shutDown() waited for it
+    m_worker = worker;
+    connect(worker, &QThread::finished, this, [this, worker, error, then = std::move(then)] {
+        worker->deleteLater();
         m_worker = nullptr;
-        then(*error);
+        if (!m_shutDown) {
+            then(*error);
+        }
     });
-    m_worker->start();
+    worker->start();
 }
 
 void LevelController::show(std::size_t index, std::size_t level, std::function<void()> then) {
@@ -247,20 +264,24 @@ void LevelController::addLevel() {
         return;
     }
     // MUDBOX_PARITY §7 "memory warning above estimate": refuse before building anything.
+    // The history's memory counts too: after Delete Highest Level it holds that level.
     const std::size_t newLevel = mesh->levelCount();
     const MemoryBudget limit = budget();
     MemoryEstimate estimate;
-    if (!mesh->fitsBudget(limit, &estimate)) {
+    const uint64_t historyBytes = m_history.totalBytes();
+    if (!mesh->fitsBudget(limit, &estimate, historyBytes)) {
+        //: %5 memory the levels hold, %6 memory the undo history holds
         const QString text =
             tr("Level %1 of %2 was not added. It would need about %3 of memory (%4 at the peak while it "
-               "is built, on top of the %5 the levels hold now) and %6 of GPU memory; the budget is %7 "
-               "of memory and %8 of GPU memory. The budget can be changed in preferences.ini "
-               "(multires/memoryBudgetMiB, multires/gpuBudgetMiB).")
+               "is built, on top of the %5 the levels hold now and the %6 the undo history holds) and %7 "
+               "of GPU memory; the budget is %8 of memory and %9 of GPU memory. The budget can be "
+               "changed in preferences.ini (multires/memoryBudgetMiB, multires/gpuBudgetMiB).")
                 .arg(newLevel)
                 .arg(objectName(index))
                 .arg(bytesText(estimate.cpuBytes))
                 .arg(bytesText(estimate.cpuBytes + estimate.transientBytes))
                 .arg(bytesText(mesh->allocatedBytes()))
+                .arg(bytesText(historyBytes))
                 .arg(bytesText(estimate.gpuBytes))
                 .arg(limit.cpuBytes == 0 ? tr("unlimited") : bytesText(limit.cpuBytes))
                 .arg(limit.gpuBytes == 0 ? tr("unlimited") : bytesText(limit.gpuBytes));
@@ -312,7 +333,6 @@ void LevelController::addLevel() {
                 return;
             }
             built->reset();
-            emit historyChanged();
             show(index, newLevel, [this, scene, index, newLevel, timer] {
                 const uint32_t faces = scene->objects[index].mesh.active().faceCount();
                 const QString text =
@@ -393,7 +413,6 @@ void LevelController::deleteHighestLevel() {
             emit message(tr("%1: deleted level %2").arg(objectName(index)).arg(highest));
         }
         emit levelsChanged();
-        emit historyChanged();
     };
     if (mesh->activeLevel() == highest) {
         show(index, highest - 1, remove); // show the level below first
@@ -421,7 +440,6 @@ void LevelController::deleteLowerLevels() {
     if (!m_history.execute(std::make_unique<DeleteLowerLevelsCommand>(*mesh))) {
         return;
     }
-    emit historyChanged();
     show(index, 0, [this, index, active] {
         emit message(tr("%1: level %2 is now the base").arg(objectName(index)).arg(active));
     });
@@ -430,8 +448,10 @@ void LevelController::deleteLowerLevels() {
 // ---- History ----------------------------------------------------------------------
 
 void LevelController::recordStroke(std::unique_ptr<Command> stroke) {
-    m_history.push(std::move(stroke));
-    emit historyChanged();
+    // Strokes are refused while a command is lent (busy), so the stack takes it.
+    if (!m_history.push(std::move(stroke))) {
+        spdlog::error("A stroke finished while the history was busy; it cannot be undone");
+    }
 }
 
 bool LevelController::canUndo() const {
@@ -467,24 +487,36 @@ void LevelController::stepHistory(bool back) {
     if (!m_viewport->finishRenderJobs()) {
         return; // an upload may still read a level the command changes
     }
-    const std::size_t entry = back ? m_history.index() - 1 : m_history.index();
-    const QString text = commandText(m_history.command(entry));
     auto before = std::make_shared<std::vector<Shown>>();
     for (const SceneObject& object : scene->objects) {
         before->push_back(shownOf(object.mesh));
     }
+    // The stack lends the command; the worker runs that command alone and never touches
+    // the stack, which refuses every change until finishStep() (undo_stack.h "Threads").
+    Command* command = back ? m_history.beginUndo() : m_history.beginRedo();
+    const QString text = commandText(*command);
     auto changes = std::make_shared<std::vector<MeshChange>>();
-    std::timed_mutex* meshLock = &m_viewport->meshLock();
+    auto applied = std::make_shared<bool>(false);
+    // Shared, not borrowed: the job keeps the scene the command points into and the
+    // lock alive whatever is destroyed meanwhile.
     runInBackground(
-        [this, back, entry, changes, meshLock] {
-            const std::lock_guard lock(*meshLock);
-            if (!(back ? m_history.undo() : m_history.redo())) {
+        [command, back, changes, applied, scene, lock = m_viewport->sharedMeshLock()] {
+            const std::lock_guard guard(*lock);
+            if (back) {
+                command->undo();
+            } else if (!command->redo()) {
                 return tr("The history could not be changed.");
             }
-            m_history.command(entry).collectChanges(*changes);
+            *applied = true;
+            command->collectChanges(*changes);
             return QString();
         },
-        [this, scene, before, changes, back, text](const QString& error) {
+        [this, scene, before, changes, applied, back, text](const QString& error) {
+            m_history.finishStep(*applied);
+            if (m_clearWhenIdle) {
+                m_clearWhenIdle = false;
+                m_history.clear();
+            }
             if (!error.isEmpty()) {
                 fail(error);
                 return;
@@ -528,7 +560,6 @@ void LevelController::stepHistory(bool back) {
                 setBusy(false);
                 emit message(done);
                 emit levelsChanged();
-                emit historyChanged();
                 return;
             }
             // A command changes one object's levels; upload each changed one in turn.

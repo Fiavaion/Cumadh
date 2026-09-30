@@ -6,6 +6,7 @@
 #include "sculpt/symmetric_dabs.h"
 
 #include <bit>
+#include <chrono>
 #include <cmath>
 #include <optional>
 #include <utility>
@@ -16,6 +17,10 @@ namespace {
 // ARCHITECTURE §2.3: brushes multiply their weight by (1 - freeze). Freeze is M3's
 // paintable mask; until it exists nothing is frozen.
 constexpr float kFreeze = 0.0f;
+
+using Clock = std::chrono::steady_clock;
+
+double milliseconds(Clock::duration d) { return std::chrono::duration<double, std::milli>(d).count(); }
 
 } // namespace
 
@@ -144,6 +149,7 @@ void StrokeEngine::applyDab(const Dab& dab) {
         }
         return;
     }
+    const auto started = Clock::now();
     const Ray ray = rayThroughPixel(m_camera, dab.position, m_viewport);
     WorldDab world;
     world.strength = dab.strength;
@@ -205,6 +211,7 @@ void StrokeEngine::applyDab(const Dab& dab) {
         const Vec3 travel = m_camera.right() * dab.direction.x - m_camera.up() * dab.direction.y;
         world.strokeDirection = normalize(travel - world.averageNormal * dot(travel, world.averageNormal));
     }
+    const auto found = Clock::now();
     m_positions.resize(m_vertices.size());
     const BrushInput input{level,
                            m_vertices,
@@ -214,11 +221,15 @@ void StrokeEngine::applyDab(const Dab& dab) {
                            world,
                            m_region.vertexNormal()};
     m_op->apply(input, m_positions);
+    const auto brushed = Clock::now();
 
     m_recorder.recordBefore(m_vertices);
     if (m_mesh.setPositions(m_level, m_vertices, m_positions)) {
         ++m_stats.hits;
         m_stats.verticesMoved += m_vertices.size();
+        m_stats.findMs += milliseconds(found - started);
+        m_stats.brushMs += milliseconds(brushed - found);
+        m_stats.writeMs += milliseconds(Clock::now() - brushed);
     }
 }
 

@@ -146,7 +146,8 @@ void StrokeBenchmark::onFramePresented() {
 }
 
 void StrokeBenchmark::load() {
-    // The same level and torus as --bench-dab (bench_dab.cpp).
+    // A base of up to about 10 000 quads: 5 M faces is level 5 of a 70 x 70 torus, 40 M
+    // is level 6 of a 99 x 99 one.
     int level = 1;
     while (kLargestBase << (2 * level) < m_options.minimumFaces) {
         ++level;
@@ -278,6 +279,8 @@ void StrokeBenchmark::report() {
         positions.size() == m_startPositions.size() &&
         std::memcmp(positions.data(), m_startPositions.data(), positions.size() * sizeof(Vec3)) == 0;
     const Summary latency = summarize(m_latencies);
+    const StrokeController::Totals& totals = m_window->strokes()->totals();
+    const double hits = std::max<double>(1.0, static_cast<double>(totals.hits));
     const json::Value result = json::Object{
         {"benchmark", "cre --bench-stroke"},
         {"version", CRE_VERSION},
@@ -300,7 +303,12 @@ void StrokeBenchmark::report() {
               rounded(m_window->strokes()->totals().patchMs /
                       std::max<double>(1.0, double(m_window->strokes()->totals().batches)))},
              {"dabMsPerDab", rounded(m_window->strokes()->totals().dabMs /
-                                     std::max<double>(1.0, double(m_window->strokes()->totals().dabs)))}}},
+                                     std::max<double>(1.0, double(m_window->strokes()->totals().dabs)))},
+             // Per phase of an edit (folded in from the retired --bench-dab; StrokeStats).
+             {"msPerEditingDab", json::Object{{"dabs", static_cast<double>(totals.hits)},
+                                              {"find", rounded(totals.findMs / hits, 4)},
+                                              {"brush", rounded(totals.brushMs / hits, 4)},
+                                              {"write", rounded(totals.writeMs / hits, 4)}}}}},
         {"displayRefreshHz", rounded(m_refreshHz, 1)},
         {"viewportPixels", json::Array{static_cast<double>(m_window->viewport()->width()),
                                        static_cast<double>(m_window->viewport()->height())}},

@@ -116,6 +116,9 @@ class RenderThread {
         VkInstance instance = VK_NULL_HANDLE;
         VkSurfaceKHR surface = VK_NULL_HANDLE;
         std::vector<MeshUpload> meshes; // uploaded once the renderer is running
+        // Held while `meshes` are read: another thread may be writing them (the mesh
+        // lock, ADR-011). May be null.
+        std::shared_ptr<std::timed_mutex> meshLock;
         FrameState state;
     };
     struct Callbacks {

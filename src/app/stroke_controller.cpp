@@ -93,9 +93,22 @@ StrokeController::StrokeController(VulkanViewport* viewport, ViewportNavigator* 
 }
 
 StrokeController::~StrokeController() {
-    endStroke();
-    m_worker->waitUntilIdle();
-    m_worker.reset();
+    // The level controller may be gone already: queued records are dropped, not
+    // delivered (MainWindow calls shutDown() first, which records them).
+    joinWorker();
+}
+
+void StrokeController::shutDown() {
+    joinWorker();
+    QCoreApplication::sendPostedEvents(this); // the queued "finished" calls: their undo records
+}
+
+void StrokeController::joinWorker() {
+    if (m_worker) {
+        endStroke();
+        m_worker->waitUntilIdle();
+        m_worker.reset(); // joined
+    }
 }
 
 void StrokeController::setBrush(sculpt::BrushKind brush) {
@@ -161,7 +174,9 @@ void StrokeController::armStrengthAdjust() {
 }
 
 void StrokeController::waitForStrokes() {
-    m_worker->waitUntilIdle();
+    if (m_worker) {
+        m_worker->waitUntilIdle();
+    }
     QCoreApplication::sendPostedEvents(this); // the queued "finished" calls
 }
 
@@ -330,7 +345,7 @@ std::optional<std::size_t> StrokeController::objectUnder(QPointF pixel) const {
 
 void StrokeController::beginStroke(const input::PointerSample& sample, Qt::KeyboardModifiers modifiers) {
     const std::shared_ptr<Scene> scene = m_viewport->sharedScene();
-    if (!scene || scene->objects.empty()) {
+    if (!scene || scene->objects.empty() || !m_worker) {
         return;
     }
     if (m_levels->busy()) {
@@ -358,8 +373,10 @@ void StrokeController::beginStroke(const input::PointerSample& sample, Qt::Keybo
         settings.symmetry = m_symmetry->strokeSymmetry(*object, scene->objects[*object].mesh); // §3 Mirror
     }
     m_strokeBrush = settings.brush;
-    m_worker->beginStroke(scene->objects[*object].mesh, *object, settings, m_viewport->camera(),
-                          &m_viewport->meshLock());
+    // The worker shares ownership of the scene (through the mesh) and of the lock
+    // (ADR-011), so neither can be freed under it.
+    m_worker->beginStroke(m_viewport->sharedMesh(*object), *object, settings, m_viewport->camera(),
+                          m_viewport->sharedMeshLock());
     m_pressed = true;
     ++m_inFlight;
     enqueue(sample);
@@ -367,13 +384,16 @@ void StrokeController::beginStroke(const input::PointerSample& sample, Qt::Keybo
 }
 
 void StrokeController::enqueue(const input::PointerSample& sample) {
+    if (!m_worker) {
+        return;
+    }
     const QSize size = m_viewport->size();
     m_worker->addSample(
         sculpt::StrokeSample{sample, Vec2{float(size.width()), float(size.height())}, sculpt::steadyNowNs()});
 }
 
 void StrokeController::endStroke() {
-    if (!m_pressed) {
+    if (!m_pressed || !m_worker) {
         return;
     }
     m_pressed = false;
@@ -385,8 +405,12 @@ void StrokeController::onStrokeFinished(sculpt::StrokeOutcome& outcome) {
     ++m_totals.strokes;
     m_totals.batches += outcome.batches;
     m_totals.dabs += outcome.stats.dabs;
+    m_totals.hits += outcome.stats.hits;
     m_totals.dabMs += outcome.dabMs;
     m_totals.patchMs += outcome.patchMs;
+    m_totals.findMs += outcome.stats.findMs;
+    m_totals.brushMs += outcome.stats.brushMs;
+    m_totals.writeMs += outcome.stats.writeMs;
     if (!outcome.started) {
         emit message(tr("The stroke was not applied: the level is not ready yet."));
     }
@@ -394,7 +418,10 @@ void StrokeController::onStrokeFinished(sculpt::StrokeOutcome& outcome) {
         emit message(tr("The stroke was not mirrored: this object has no topological mirror that fits it. "
                         "Use Find Centre Edge or Pick Centre Edge."));
     }
-    if (outcome.delta) {
+    // The scene cannot be replaced while a stroke is in progress (MainWindow::
+    // sceneChangeRefused), but a record must never reach the history of another scene:
+    // its delta points into the mesh it edited.
+    if (outcome.delta && outcome.mesh == m_viewport->sharedMesh(outcome.object)) {
         m_levels->recordStroke(std::move(outcome.delta));
     }
     emit strokeStateChanged();

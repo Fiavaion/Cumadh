@@ -70,6 +70,14 @@ struct StrokeStats {
     // Symmetry was asked for but cannot mirror on this mesh (e.g. no topological map for
     // its base): the stroke ran without it. Empty otherwise.
     std::string symmetryProblem;
+    // Milliseconds per phase, summed over the unmirrored dabs that edited the mesh (the
+    // benchmark's per-phase cost; a mirrored dab is timed only whole, by the worker):
+    // find = ray cast, gather, falloff and the region scan; brush = the brush's
+    // operator; write = the undo record and setPositions (offsets, re-smoothing record,
+    // dirty leaves and box refits).
+    double findMs = 0.0;
+    double brushMs = 0.0;
+    double writeMs = 0.0;
 };
 
 // The world units one screen pixel spans at `point`'s depth: the conversion of a

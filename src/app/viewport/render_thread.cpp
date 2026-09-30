@@ -398,6 +398,17 @@ bool RenderThread::start() {
     report([&] { m_callbacks.started(started); });
 
     if (!m_setup.meshes.empty()) {
+        // A stroke or an undo that runs while the thread (re)starts writes these meshes:
+        // wait for it (ADR-011), but not past a stop request.
+        std::unique_lock<std::timed_mutex> meshLock;
+        if (m_setup.meshLock) {
+            meshLock = std::unique_lock<std::timed_mutex>(*m_setup.meshLock, std::defer_lock);
+            while (!meshLock.try_lock_for(std::chrono::milliseconds(50))) {
+                if (stopRequested()) {
+                    return true;
+                }
+            }
+        }
         std::vector<render::MeshSource> meshes;
         for (const MeshUpload& mesh : m_setup.meshes) {
             meshes.push_back({mesh.mesh.get(), mesh.order.get()});

@@ -139,6 +139,7 @@ void VulkanViewport::startRendering() {
     setup.instance = instance->vkInstance();
     setup.surface = surface;
     setup.meshes = meshesOf(m_scene);
+    setup.meshLock = m_meshLock; // a stroke or an undo may be writing them (ADR-011)
     setup.state = frameState();
 
     // The callbacks run on the render thread: forward each to the UI thread. The
@@ -387,11 +388,18 @@ VulkanViewport::PatchSink VulkanViewport::patchSink() const {
     };
 }
 
+std::shared_ptr<MultiresMesh> VulkanViewport::sharedMesh(std::size_t index) const {
+    if (!m_scene || index >= m_scene->objects.size()) {
+        return nullptr;
+    }
+    return std::shared_ptr<MultiresMesh>(m_scene, &m_scene->objects[index].mesh);
+}
+
 std::unique_lock<std::timed_mutex> VulkanViewport::tryLockMeshes() const {
     // Long enough for a stroke worker's batch or a small undo, short enough that the
     // UI does not stall behind a long one.
     constexpr std::chrono::milliseconds kWait{100};
-    std::unique_lock<std::timed_mutex> lock(m_meshes->lock, std::defer_lock);
+    std::unique_lock<std::timed_mutex> lock(*m_meshLock, std::defer_lock);
     if (!lock.try_lock_for(kWait)) {
         spdlog::debug("The meshes are being written; the UI skipped reading them");
     }

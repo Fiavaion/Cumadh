@@ -8,15 +8,21 @@
 // first object if the panel has no current row. Cré has no object selection yet; when
 // M3 brings it, the selected object replaces the panel's current row.
 //
-// History (ARCHITECTURE §2.5, ADR-010). The controller owns the UndoStack. Adding and
-// deleting levels are commands on it (core/undo/level_commands.h), and so is every
-// stroke (the stroke controller hands each finished stroke's delta to recordStroke()).
-// Stepping between levels is not. Undo and redo run on the worker thread like any
-// other mesh job (a command may re-smooth levels or build a BVH, seconds on dense
-// levels), holding the viewport's mesh lock; afterwards the shown levels they changed
-// are updated on the GPU: patched leaf by leaf when only vertices of the shown level
-// moved, uploaded whole when the shown level or the levels themselves changed. A new
-// scene clears the history (its commands point into the old scene's meshes).
+// History (ARCHITECTURE §2.5, ADR-010). The controller owns the UndoStack and is the
+// only code that calls it, on the UI thread. Adding and deleting levels are commands on
+// it (core/undo/level_commands.h), and so is every stroke (the stroke controller hands
+// each finished stroke's delta to recordStroke()). Stepping between levels is not. Undo
+// and redo run on the worker thread like any other mesh job (a command may re-smooth
+// levels or build a BVH, seconds on dense levels): the stack lends the command
+// (UndoStack::beginUndo), the worker runs that command alone, holding the viewport's
+// mesh lock, and back on the UI thread the stack settles it (finishStep); while it is
+// lent the stack refuses every change, clearing included. Afterwards the shown levels
+// the command changed are updated on the GPU: patched leaf by leaf when only vertices
+// of the shown level moved, uploaded whole when the shown level or the levels
+// themselves changed. A new scene clears the history (its commands point into the old
+// scene's meshes); the main window refuses a new scene while a job runs, and a history
+// that cannot be cleared then is cleared when the job ends. Every change of the
+// history is announced by historyChanged() (the stack's listener).
 //
 // Threads (ARCHITECTURE §7, ADR-006, ADR-011): building a level, re-smoothing, undo and
 // redo run on a worker thread, so the window stays responsive; uploading a level runs on
@@ -30,12 +36,14 @@
 // take its vertex order (ADR-009).
 //
 // Memory (PRD M2 "max level guard with memory estimate"): a level is added only if the
-// estimate (MultiresMesh::fitsBudget: the RAM held now, the new level and the build's
+// estimate (MultiresMesh::fitsBudget: the RAM held now, by the levels and by the undo
+// history, which may hold a deleted level of gigabytes; the new level and the build's
 // transient peak; the new level's GPU buffers) fits the budget. The budget is
 // automatic, three quarters of physical RAM and of the GPU's largest device-local
 // heap, unless preferences.ini sets multires/memoryBudgetMiB or multires/gpuBudgetMiB.
-// A refusal says what the level would need. The history's own budget is the undo
-// stack's default (1 GiB, UndoStack::kDefaultByteBudget).
+// A refusal says what the level would need and what the history holds. The history's
+// own cap is an eighth of physical RAM (undoBudgetForRam, kHistoryShareOfRam; ADR-010),
+// or the undo stack's default of 1 GiB where the platform cannot tell.
 
 #include "core/math/vec.h"
 #include "core/multires/memory_estimate.h"
@@ -69,10 +77,17 @@ class LevelController final : public QObject {
     Q_OBJECT
 
   public:
+    // The history's share of physical RAM (ADR-010).
+    static constexpr double kHistoryShareOfRam = 0.125;
+
     LevelController(VulkanViewport* viewport, ObjectsDock* objects, QWidget* dialogParent);
-    // Waits for a job that is still running (closing the window during a long build
-    // waits for it: OpenSubdiv cannot be interrupted).
+    // shutDown().
     ~LevelController() override;
+
+    // Waits for a job that is still running (closing the window during a long build
+    // waits for it: OpenSubdiv cannot be interrupted) and refuses every command from
+    // then on. The main window calls it before its children are destroyed. Idempotent.
+    void shutDown();
 
     // The object the commands act on (see above), if the scene has any.
     std::optional<std::size_t> targetObject() const;
@@ -156,6 +171,8 @@ class LevelController final : public QObject {
     QWidget* m_dialogParent;
     QThread* m_worker = nullptr;
     bool m_busy = false;
+    bool m_shutDown = false;
+    bool m_clearWhenIdle = false; // a new scene arrived while a command was lent
     std::function<bool()> m_strokeBusy;
     std::optional<MemoryBudget> m_budgetOverride;
     UndoStack m_history;

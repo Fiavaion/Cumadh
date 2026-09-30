@@ -30,7 +30,10 @@
 // thread, that thread is the shown meshes' writer and holds meshLock() while it writes.
 // UI-thread code that reads positions or BVHs of shown levels in the meantime (picking
 // the tumble pivot, framing) takes the lock first, with a short timeout, and skips its
-// work if it cannot get it.
+// work if it cannot get it; a starting render thread takes it while it uploads the
+// meshes. Workers share ownership of the lock (sharedMeshLock()) and of the scene
+// (sharedScene(), or an aliasing pointer to one object's mesh, sharedMesh()), so
+// neither can be freed under them whatever is destroyed first.
 
 #include "app/viewport/render_thread.h"
 #include "core/math/bounds.h"
@@ -52,6 +55,7 @@
 #include <vector>
 
 namespace cre {
+class MultiresMesh;
 struct Scene;
 struct VertexPatch;
 } // namespace cre
@@ -88,8 +92,12 @@ class VulkanViewport final : public QWindow {
     // The scene shown, or null. Change visibility through setObjectVisible() only.
     const Scene* scene() const { return m_scene.get(); }
     // The same, for the level commands (level_controller.h), the only code that
-    // changes an object's levels (see the rules above).
+    // changes an object's levels (see the rules above), and for workers that must keep
+    // it alive.
     std::shared_ptr<Scene> sharedScene() const { return m_scene; }
+    // Object `index`'s mesh, sharing ownership of the whole scene (for the stroke
+    // worker); null if there is no such object.
+    std::shared_ptr<MultiresMesh> sharedMesh(std::size_t index) const;
 
     // Shows subdivision level `level` of object `index` (MUDBOX_PARITY §7, §8 Page
     // Up/Down): uploads that level's mesh on the render thread without waiting, then,
@@ -126,7 +134,9 @@ class VulkanViewport final : public QWindow {
 
     // Held by a thread other than the UI thread while it writes shown meshes (see
     // above). The UI thread locks it with tryLockMeshes() before reading them.
-    std::timed_mutex& meshLock() const { return m_meshes->lock; }
+    std::timed_mutex& meshLock() const { return *m_meshLock; }
+    // The same lock, for a worker, which keeps it alive while it holds it.
+    std::shared_ptr<std::timed_mutex> sharedMeshLock() const { return m_meshLock; }
     std::unique_lock<std::timed_mutex> tryLockMeshes() const;
     // Waits until the render thread has run every job posted so far (up to
     // RenderThread::kDefaultWait), so no upload still reads a level mesh. False if it
@@ -166,7 +176,6 @@ class VulkanViewport final : public QWindow {
     // the next frames until hideBrushCursor().
     void showBrushCursor(QPointF centre, float radius);
     void hideBrushCursor();
-    bool brushCursorShown() const { return m_cursorShown; }
 
     int framesPresented() const { return m_framesPresented; }
 
@@ -230,10 +239,7 @@ class VulkanViewport final : public QWindow {
         RenderThread* thread = nullptr;
     };
     std::shared_ptr<PatchGate> m_patchGate = std::make_shared<PatchGate>();
-    struct MeshLock {
-        std::timed_mutex lock;
-    };
-    std::unique_ptr<MeshLock> m_meshes = std::make_unique<MeshLock>();
+    std::shared_ptr<std::timed_mutex> m_meshLock = std::make_shared<std::timed_mutex>();
     // Changes whenever a render thread starts or stops. Status messages carry the value
     // their thread started with, and those from an earlier thread are dropped: a
     // "started" queued just before a join must not mark the viewport as running.

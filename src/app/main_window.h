@@ -35,11 +35,21 @@ class VulkanViewport;
 // Every command is a QAction with a stable object name (e.g. "view.wireframe")
 // registered with the hotkey system (hotkeys.h), which owns its shortcut, so every
 // hotkey is remappable in Preferences.
+//
+// Background work and shutdown (ARCHITECTURE §7, ADR-011): the stroke worker and the
+// level controller's jobs write the scene the viewport shows. Closing the window, and
+// destroying it, first ends and joins them (stopBackgroundWork), so no worker outlives
+// the objects it reports to, whatever order Qt destroys the children in. A new scene
+// (Import; New and Open later) is refused while a stroke, a level command, an undo or a
+// redo is in flight: it would clear the history that job is using. The Import command
+// is disabled meanwhile, as the level commands are.
 class MainWindow final : public QMainWindow {
     Q_OBJECT
 
   public:
     explicit MainWindow(QVulkanInstance* vulkan);
+    // stopBackgroundWork(), before any child is destroyed.
+    ~MainWindow() override;
 
     VulkanViewport* viewport() const { return m_viewport; }
     ViewportNavigator* navigator() const { return m_navigator; }
@@ -63,11 +73,20 @@ class MainWindow final : public QMainWindow {
     // Reads a mesh file (format chosen by extension, io/import.h) and shows its objects
     // in place of the current scene, combined into one mesh if the saved import option
     // says so (File > Import asks and saves it). Returns false and sets `error`
-    // (user-readable) on failure.
+    // (user-readable) on failure, or if a job is in flight (sceneChangeRefused).
     bool importMeshFile(const QString& path, QString* error);
+
+    // Why the scene may not be replaced now (a stroke, level command, undo or redo is in
+    // flight), or an empty string if it may.
+    QString sceneChangeRefused() const;
+
+    // Ends a stroke in progress and waits for the stroke worker and any level job to
+    // finish (recording their undo entries); nothing starts afterwards. Idempotent.
+    void stopBackgroundWork();
 
   protected:
     bool eventFilter(QObject* watched, QEvent* event) override;
+    void closeEvent(QCloseEvent* event) override;
 
   private:
     void focusNextWidgetFromViewport(bool backward);
@@ -75,6 +94,7 @@ class MainWindow final : public QMainWindow {
     void createMeshMenu();
     void createSculptMenu();
     void updateHistoryActions();
+    void updateSceneActions();
     void createViewMenu();
     void updateLevelIndicator();
     void createCameraMenus(QMenu* viewMenu);
@@ -99,6 +119,7 @@ class MainWindow final : public QMainWindow {
     SymmetryController* m_symmetry = nullptr;
     BrushDock* m_brushDock = nullptr;
     FalloffDock* m_falloffDock = nullptr;
+    QAction* m_importAction = nullptr;
     QAction* m_undoAction = nullptr;
     QAction* m_redoAction = nullptr;
     QAction* m_redoAlternativeAction = nullptr;

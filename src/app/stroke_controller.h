@@ -21,8 +21,12 @@
 // queued call and goes on the history (LevelController::recordStroke).
 //
 // One writer per mesh (ARCHITECTURE §7): no stroke starts while a level command, undo or
-// redo is busy, and those are refused while a stroke is in progress (LevelController::
-// setStrokeBusy). Strokes queue behind each other on the worker.
+// redo is busy, and those (and Import) are refused while a stroke is in progress
+// (LevelController::setStrokeBusy, MainWindow::sceneChangeRefused). Strokes queue behind
+// each other on the worker, which shares ownership of the scene and the mesh lock
+// (ADR-011). A finished stroke's undo record is kept only if its mesh is still shown.
+// shutDown() ends and joins the worker; the main window calls it before its children
+// are destroyed.
 //
 // Brush settings: the current brush (one of the 17 of MUDBOX_PARITY §3) and each brush's Size (a
 // screen radius in pixels, §3) and Strength (0-100), from its §3 defaults. §8 adjusts
@@ -65,8 +69,14 @@ class StrokeController final : public QObject {
   public:
     StrokeController(VulkanViewport* viewport, ViewportNavigator* navigator, PointerInputRecorder* input,
                      LevelController* levels, QObject* parent);
-    // Ends a stroke in progress and waits for the worker to finish it.
+    // Ends a stroke in progress and joins the worker; undo records still queued for
+    // this object are dropped.
     ~StrokeController() override;
+
+    // Ends a stroke in progress, waits for the worker to finish every queued stroke,
+    // records their undo entries and joins the worker thread. Strokes are refused from
+    // then on. Idempotent.
+    void shutDown();
 
     // The Mirror settings each stroke takes (symmetry_controller.h); may stay null.
     void setSymmetry(SymmetryController* symmetry) { m_symmetry = symmetry; }
@@ -98,8 +108,13 @@ class StrokeController final : public QObject {
         uint64_t strokes = 0;
         uint64_t batches = 0;
         uint64_t dabs = 0;
+        uint64_t hits = 0; // dabs that edited the mesh
         double dabMs = 0.0;
         double patchMs = 0.0;
+        // Per phase of the dabs that edited the mesh (sculpt::StrokeStats).
+        double findMs = 0.0;
+        double brushMs = 0.0;
+        double writeMs = 0.0;
     };
     const Totals& totals() const { return m_totals; }
 
@@ -124,6 +139,7 @@ class StrokeController final : public QObject {
     void beginStroke(const input::PointerSample& sample, Qt::KeyboardModifiers modifiers);
     void enqueue(const input::PointerSample& sample);
     void endStroke();
+    void joinWorker();
     void onStrokeFinished(sculpt::StrokeOutcome& outcome);
     std::optional<std::size_t> objectUnder(QPointF pixel) const;
     void adjustTo(float x);

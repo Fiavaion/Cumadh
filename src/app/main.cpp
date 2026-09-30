@@ -1,12 +1,12 @@
 // Cré application entry point.
 
-#include "app/bench_dab.h"
 #include "app/bench_render.h"
 #include "app/bench_stroke.h"
 #include "app/golden_brushes.h"
 #include "app/main_window.h"
 #include "app/preferences/app_preferences.h"
 #include "app/qt_paths.h"
+#include "app/smoke_concurrency.h"
 #include "app/smoke_dirty_upload.h"
 #include "app/smoke_multires.h"
 #include "app/smoke_nav.h"
@@ -164,17 +164,19 @@ int main(int argc, char* argv[]) {
         QApplication::translate("main",
                                 "With --bench-render: generate a torus of about <triangles> triangles."),
         QStringLiteral("triangles"));
-    const QCommandLineOption benchDabOption(
-        QStringLiteral("bench-dab"),
+    const QCommandLineOption smokeConcurrencyOption(
+        QStringLiteral("smoke-concurrency"),
         QApplication::translate("main",
-                                "Brush latency benchmark: generate a torus, subdivide it until the shown "
-                                "level has at least <faces> faces, time dabs (gather, displace, normals, "
-                                "partial upload, frame), print JSON, then exit."),
-        QStringLiteral("faces"));
-    const QCommandLineOption benchDabsOption(
-        QStringLiteral("bench-dabs"),
-        QApplication::translate("main", "With --bench-dab: dabs to measure (default 200)."),
-        QStringLiteral("n"), QStringLiteral("200"));
+                                "Hold strokes and undo back behind the mesh lock and check that undo, "
+                                "level commands and Import of <mesh> are refused meanwhile, then exit. "
+                                "Exit code 0 means pass."),
+        QStringLiteral("mesh"));
+    const QCommandLineOption smokeQuitMidStrokeOption(
+        QStringLiteral("smoke-quit-mid-stroke"),
+        QApplication::translate("main",
+                                "End the event loop right after a stroke while its worker is still busy "
+                                "and check that it is finished before the scene goes. Exit code 0 means "
+                                "pass."));
     const QCommandLineOption benchStrokeOption(
         QStringLiteral("bench-stroke"),
         QApplication::translate("main",
@@ -217,8 +219,8 @@ int main(int argc, char* argv[]) {
     parser.addOption(benchOption);
     parser.addOption(benchGenerateOption);
     parser.addOption(benchFramesOption);
-    parser.addOption(benchDabOption);
-    parser.addOption(benchDabsOption);
+    parser.addOption(smokeConcurrencyOption);
+    parser.addOption(smokeQuitMidStrokeOption);
     parser.addOption(benchStrokeOption);
     parser.addOption(benchStrokesOption);
     parser.addOption(goldenBrushesOption);
@@ -233,13 +235,14 @@ int main(int argc, char* argv[]) {
     const bool smokeTablet = parser.isSet(smokeTabletOption);
     const bool smokeRenderThread = parser.isSet(smokeRenderThreadOption);
     const bool smokeDirtyUpload = parser.isSet(smokeDirtyUploadOption);
+    const bool smokeConcurrency = parser.isSet(smokeConcurrencyOption);
+    const bool smokeQuitMidStroke = parser.isSet(smokeQuitMidStrokeOption);
     const bool bench = parser.isSet(benchOption);
-    const bool benchDab = parser.isSet(benchDabOption);
     const bool benchStroke = parser.isSet(benchStrokeOption);
     const bool goldenBrushes = parser.isSet(goldenBrushesOption);
     const bool smoke = smokeClear || smokeRender || smokeNav || smokeMultires || smokeTablet ||
-                       smokeRenderThread || smokeDirtyUpload || bench || benchDab || benchStroke ||
-                       goldenBrushes;
+                       smokeRenderThread || smokeDirtyUpload || smokeConcurrency || smokeQuitMidStroke ||
+                       bench || benchStroke || goldenBrushes;
 
     cre::app::BenchOptions benchOptions;
     if (bench) {
@@ -255,18 +258,6 @@ int main(int argc, char* argv[]) {
             std::fputs("cre --bench-render: give either a mesh file or --bench-generate <triangles>, and "
                        "--bench-frames >= 1\n",
                        stderr);
-            return 2;
-        }
-    }
-
-    cre::app::DabBenchOptions dabOptions;
-    if (benchDab) {
-        bool facesOk = true;
-        bool dabsOk = true;
-        dabOptions.minimumFaces = parser.value(benchDabOption).toULongLong(&facesOk);
-        dabOptions.dabs = parser.value(benchDabsOption).toInt(&dabsOk);
-        if (!facesOk || !dabsOk || dabOptions.minimumFaces == 0 || dabOptions.dabs < 1) {
-            std::fputs("cre --bench-dab: give the level's face count (> 0) and --bench-dabs >= 1\n", stderr);
             return 2;
         }
     }
@@ -329,8 +320,8 @@ int main(int argc, char* argv[]) {
                              : smokeNav         ? parser.value(smokeNavOption)
                              : smokeMultires    ? parser.value(smokeMultiresOption)
                              : smokeDirtyUpload ? parser.value(smokeDirtyUploadOption)
-                             : bench || benchDab || benchStroke || goldenBrushes
-                                 ? QString() // the benchmarks and golden tests make their own
+                             : bench || benchStroke || goldenBrushes || smokeConcurrency || smokeQuitMidStroke
+                                 ? QString() // the benchmarks and these tests make their own
                                  : parser.positionalArguments().value(0);
     if (!meshPath.isEmpty()) {
         QString error;
@@ -351,7 +342,7 @@ int main(int argc, char* argv[]) {
     std::unique_ptr<cre::app::RenderThreadSmokeTest> renderThreadTest;
     std::unique_ptr<cre::app::RenderBenchmark> benchmark;
     std::unique_ptr<cre::app::DirtyUploadSmokeTest> dirtyUploadTest;
-    std::unique_ptr<cre::app::DabBenchmark> dabBenchmark;
+    std::unique_ptr<cre::app::ConcurrencySmokeTest> concurrencyTest;
     std::unique_ptr<cre::app::StrokeBenchmark> strokeBenchmark;
     std::unique_ptr<cre::app::GoldenBrushTest> goldenTest;
     if (goldenBrushes) {
@@ -362,9 +353,12 @@ int main(int argc, char* argv[]) {
     } else if (benchStroke) {
         strokeBenchmark = std::make_unique<cre::app::StrokeBenchmark>(&window, strokeOptions);
         strokeBenchmark->start();
-    } else if (benchDab) {
-        dabBenchmark = std::make_unique<cre::app::DabBenchmark>(&window, dabOptions);
-        dabBenchmark->start();
+    } else if (smokeConcurrency || smokeQuitMidStroke) {
+        using Mode = cre::app::ConcurrencySmokeTest::Mode;
+        concurrencyTest = std::make_unique<cre::app::ConcurrencySmokeTest>(
+            &window, smokeConcurrency ? Mode::Concurrency : Mode::QuitMidStroke,
+            parser.value(smokeConcurrencyOption));
+        concurrencyTest->start();
     } else if (smokeDirtyUpload) {
         dirtyUploadTest = std::make_unique<cre::app::DirtyUploadSmokeTest>(&window);
         dirtyUploadTest->start();
@@ -392,6 +386,10 @@ int main(int argc, char* argv[]) {
     }
 
     const int exitCode = QApplication::exec();
+    // The event loop may end without the window closing (a smoke test, the session
+    // ending): join the stroke worker and level jobs now, while the log still runs and
+    // before anything is destroyed (MainWindow::stopBackgroundWork).
+    window.stopBackgroundWork();
     spdlog::info("Cré exiting with code {}", exitCode);
     cre::logging::flush();
     return exitCode;
