@@ -179,11 +179,14 @@ a topology job runs.
 
 As built (ADR-011): the job pool is `LevelController`'s worker thread (level builds,
 re-smoothing, undo and redo, one job at a time); the StrokeWorker is one thread for the
-app. While a stroke is in flight every level command, undo and redo is refused; while
-a job runs no stroke starts. The mesh lock is `VulkanViewport::meshLock()`: the stroke
-worker holds it per batch, undo and redo for their whole job, and UI-thread readers of
-shown meshes (pivot pick, framing, the object under a new stroke) try it for 100 ms and
-skip their work if they cannot get it.
+app. While a stroke is in flight every level command, undo, redo and Import is refused;
+while a job runs no stroke starts and Import is refused (a new scene clears the history
+the job may be using). The mesh lock is `VulkanViewport::sharedMeshLock()`: the stroke
+worker holds it per batch, undo and redo for their whole job, a starting render thread
+while it uploads the shown meshes, and UI-thread readers of shown meshes (pivot pick,
+framing, the object under a new stroke) try it for 100 ms and skip their work if they
+cannot get it. Workers share ownership of the scene and the lock, and the main window
+joins them before its children are destroyed (ADR-011 "Lifetime").
 
 ## 8. Project format (`.cre`)
 
@@ -212,7 +215,7 @@ Readers must accept older schema versions (PRD D11).
 | ADR-008 | 2026-09-29 | Multires levels refined one step at a time by OpenSubdiv Far; per-level detail stored as offsets in an edge-anchored tangent frame of the smoothed position; memory estimate from element counts guards adding levels |
 | ADR-009 | 2026-09-30 | One BVH over base faces (implicit median split), cut per level; level vertices keep OpenSubdiv's numbering and reach the GPU in "slot" order (by owning base face), so a BVH leaf is one buffer range; dirty leaves are patched per frame; stale levels re-smooth only where an edit reaches, bit-identical to a full re-smooth |
 | ADR-010 | 2026-09-30 | Undo stores stroke deltas as the touched vertices' offsets (finals only on the base) with finals kept derived from offsets; level operations keep what they remove; stepping levels is not undoable; memory cap merges or drops the oldest entries |
-| ADR-011 | 2026-09-30 | Strokes run on one Qt-free StrokeWorker thread fed by a queue the UI thread fills; one patch per drained batch goes straight to the render thread; the worker is the meshes' only writer from press until its undo record is back on the UI thread, and a mesh lock guards UI reads meanwhile; undo and redo run as worker jobs |
+| ADR-011 | 2026-09-30 | Strokes run on one Qt-free StrokeWorker thread fed by a queue the UI thread fills; one patch per drained batch goes straight to the render thread; the worker is the meshes' only writer from press until its undo record is back on the UI thread, and a mesh lock guards UI reads meanwhile; undo and redo run as worker jobs on a command the history lends them; workers share ownership of the scene and the lock, and the window joins them before its children die (review fixes 2026-09-30) |
 | ADR-012 | 2026-09-30 | Symmetry: world/local mirrors duplicate the dab across a plane, tangent duplicates it through the surface, topological duplicates its vertex set through a mirror map built from topology alone (flood from a centre-line edge, propagated to levels through the Catmull-Clark child layout); straddling vertices move by the nearer copy (the mean on the mirror); both sides are one write and one undo entry |
 
 Add a row and a short section below it whenever a binding decision changes.
@@ -551,8 +554,13 @@ of 200 strokes restores mesh bit-exactly" with a level-aware, memory-capped hist
   its level; a level operation the level active before it (undo) or after it (redo).
 - **Memory cap.** `UndoStack` counts every recorded command's `byteSize()` (the object
   plus its vector capacities; undone commands included, as they may hold a level).
-  Default 1 GiB; `undoBudgetForRam` gives a fraction of RAM that the platform layer
-  reports. After each record, and when the budget is lowered, the oldest applied history
+  The app sets the cap to an eighth of the RAM the platform layer reports
+  (`undoBudgetForRam`, `LevelController::kHistoryShareOfRam`); the stack's default of
+  1 GiB is left only where the platform cannot tell. What the history holds also counts
+  against the budget for a new level (`MultiresMesh::fitsBudget`'s `heldElsewhere`):
+  after Delete Highest Level at level 6 the history holds 3.2 GB, which the old guard
+  ignored. Chosen over trimming the history or offering to drop it first: the refusal
+  says what the history holds, and the user's undo steps are not taken away unasked. After each record, and when the budget is lowered, the oldest applied history
   shrinks until it fits or one entry is left: the two oldest entries merge if they are
   strokes on the same mesh and level whose merge is no larger than the newer one (that
   frees at least what dropping the oldest would, and keeps the oldest state reachable);
@@ -565,6 +573,18 @@ of 200 strokes restores mesh bit-exactly" with a level-aware, memory-capped hist
   position instead of the canonical final, not marking
   levels above an undone stroke stale, not restoring the base's offsets after deleting
   lower levels; the stack's tests fail under wrong accounting and merge or drop policy.
+- **Threads: the stack is lent, never shared** (review fix B2, 2026-09-30). One thread,
+  the UI thread, owns the `UndoStack` and is its only caller. An undo or redo that runs
+  on the level worker borrows its command: `beginUndo()` / `beginRedo()` return it and
+  mark the stack lent; the worker runs that command's `undo()` or `redo()` and
+  `collectChanges()` and nothing else; back on the UI thread `finishStep()` moves the
+  index and remeasures. While lent, `push`, `execute`, `undo`, `redo`, a second begin,
+  `clear` and `setByteBudget` return false and change nothing. Before, the worker called
+  `m_history.undo()` while the UI thread could `clear()` the same stack on Import (the
+  review reproduced it). The main window also refuses Import while a job runs; if a
+  scene change ever came while a command was lent, the history is cleared when the
+  command is settled. Grouping (`CommandGroup`) was never used and was removed: a
+  symmetric stroke is one delta (ADR-012). The Edit menu follows the stack's listener.
 - **Not yet:** sculpt layers (M3) will need a delta per layer. Deltas hold vertex ids,
   not BVH node ids: the leaves follow from the vertices (`LevelBvh::leavesOwning`), and
   a level's BVH, unlike its vertex numbering, changes with the base.
@@ -609,6 +629,25 @@ paint (M4) will run inside it.
   pivot pick, framing, the object under a new stroke): it takes the lock
   (`std::timed_mutex`) with a 100 ms timeout and skips the read if it cannot get it.
   The worker holds it per batch, milliseconds at 5 M faces.
+- **Lifetime** (review fix B1, 2026-09-30). The worker held a raw `MultiresMesh*` and
+  `std::timed_mutex*`, and the undo job a raw lock pointer, while the viewport owned
+  both; Qt destroys a window's children in creation order, the viewport first, so
+  quitting right after a stroke freed them under a worker that was still behind (the
+  review reproduced it). Now: `StrokeWorker::beginStroke` takes a `shared_ptr` to the
+  mesh (aliasing the scene, `VulkanViewport::sharedMesh`) and to the lock
+  (`sharedMeshLock`), keeps them until the stroke is handed over, and the outcome keeps
+  the mesh its delta points into; the undo job holds the scene and the lock the same
+  way. And the order no longer depends on Qt: `MainWindow::stopBackgroundWork` (close,
+  destructor, and `main()` after the event loop, before the log is flushed) ends a
+  stroke, waits for the worker, records the queued undo entries, joins it, and waits
+  for any level job; commands are refused from then on. A finished stroke's record is
+  kept only if its mesh is still the one shown. Rejected: joining in the controllers'
+  destructors alone (their order is Qt's); a scene-owning object handed around by raw
+  pointer (the same bug one level up).
+- **Render thread restarts** (review fix F12, 2026-09-30). A render thread that starts
+  while a stroke or an undo writes the meshes (the window re-exposed, a surface lost)
+  uploads them under the mesh lock (`RenderThread::Setup::meshLock`), waiting for the
+  writer but not past a stop request; before, it read them unlocked.
 - **What the worker sees.** The camera is copied at the press (Alt ends a stroke,
   MUDBOX_PARITY §2, so the view cannot change inside one); each sample carries the
   viewport size it was recorded at. Modifiers are read at the press: Ctrl inverts,
@@ -625,6 +664,16 @@ paint (M4) will run inside it.
   panel; docs/STATUS.md M2 slice 5, `cre --bench-stroke`): pen sample to patch p95
   8.4-8.7 ms; to the submission of the frame showing it p95 15.3-16.8 ms; on a 60 Hz
   display the second is bounded by FIFO presentation (p95 34 ms).
+- **Tested** (review fixes): `tests/sculpt/stroke_worker_test.cpp` (the worker writes
+  only under the lock; keeps the mesh and lock alive after the owner drops them; a
+  stroke is in progress until its callback returns), `tests/core/undo/
+  undo_stack_test.cpp` (a lent stack refuses every change), `cre --smoke-concurrency`
+  (a stroke, then an undo, held back behind the lock: undo, level commands, strokes and
+  Import refused, the undo still bit-exact; a restarted render thread draws nothing
+  until the lock is free) and `cre --smoke-quit-mid-stroke`, five runs (the event loop
+  ends right after a release with the worker behind; no stroke may be in flight when
+  the viewport goes). Each fails on a mutant restoring the old behaviour
+  (docs/STATUS.md).
 
 ### ADR-012: sculpt symmetry, and the topological mirror
 
@@ -700,4 +749,10 @@ symmetry (M5) will reuse, so the choices are recorded here.
   detection fails with a reason on a lopsided sphere; every brush with World X leaves
   the sphere mirrored within 1e-5; the X stroke within 1e-6; a centre-line dab equals
   the unmirrored one; one undo entry restores bit for bit; the golden
-  `brush_sculpt_mirror_x.json`. Each was shown to fail on a mutant.
+  `brush_sculpt_mirror_x.json`. Each was shown to fail on a mutant. Review fixes: the
+  straddle test now reaches vertices from both copies off the plane (level 3, a dab
+  2 px from it, checked first), so "the primary always wins" fails it; Grab and Smear
+  are tested under Topological on the posed head (partners move as far) and under
+  Tangent, so a displacement measured from live instead of latched positions fails.
+  `LevelMirrors` keeps the base map apart from the levels it derives, so the panel may
+  read it while the worker extends the levels.

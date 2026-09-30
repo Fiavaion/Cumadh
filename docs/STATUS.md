@@ -1,12 +1,74 @@
 # STATUS.md: Cré
 
-Short and current. Updated 2026-09-30 (M2 slice 6).
+Short and current. Updated 2026-09-30 (M2 review fixes).
 
 ## Now
 
 **M2 (multires + sculpt engine core): in progress on branch `m2`, stacked on `m1`.**
 **Started before M1 closed (user exception, 2026-09-29):** M1's remaining items are
 hands-on hardware checks only (tablet pens, the §2 feel check, a Mac; below).
+
+### M2 review fixes (2026-09-30)
+
+The independent M2 review found M2 not mergeable: two reproduced memory-safety bugs in
+the thread ownership ADR-011 promised. Both are fixed, with every follow-up. Each test
+below failed (or the process crashed) on a mutant restoring the old behaviour, built
+after deleting the executables and every `.ilk` (LESSON-BUILD-009); the rig and its
+results are in the session scratchpad (`fix/mutate.py`, `fix/mutants.json`).
+
+| Item | Fix | Test (fails on the mutant) |
+|---|---|---|
+| B1 quit during or just after a stroke (use-after-free or hang) | workers share ownership of the scene (aliasing `shared_ptr`) and the mesh lock; the undo job too; `MainWindow::stopBackgroundWork` (close, destructor, `main()` after `exec()`) ends, waits for and joins the stroke worker and level job before any child dies (ADR-011 "Lifetime") | `cre_smoke_quit_mid_stroke_1`..`_5` (the event loop ends right after a release, the worker held behind the lock; no stroke may be in flight when the viewport goes; each run exits 0 in about 2 s, timeout 60 s) - mutant "window does not stop the workers": FAIL "a stroke was still in flight when the viewport was destroyed"; `The worker keeps the mesh and its lock alive while it uses them` - mutant "non-owning mesh pointer" |
+| B2 Import during undo/redo or a level job | Import refused with a status message and disabled while a stroke, level command, undo or redo is in flight (`sceneChangeRefused`); undo/redo lend their command (`UndoStack::beginUndo`/`finishStep`), and a lent stack refuses every change, clear included (ADR-010 "Threads") | `cre_smoke_concurrency` (undo held behind the lock, then Import: refused, history intact, undo bit-exact, Import works once idle) - mutant "no busy check"; `A lent command blocks every change of the stack until it is settled` - mutant "clear while lent" |
+| F1 one-writer tests | new headless and app tests | `The worker writes the mesh only while it holds the mesh lock` - mutant "never takes the lock" (survived the review); `A stroke is in progress until its finished callback has returned` - mutant "counter dropped before the callback" (survived the review); `cre_smoke_concurrency` part 1 (undo, Add Level, Import during a held stroke) - mutant "level commands ignore a stroke" |
+| F2 straddle "nearer copy wins" | test on level 3 with a stroke 2 px from the plane, checking first that vertices on the far side are reached | `Where both copies reach a vertex off the plane, the nearer copy moves it` - mutant "always the primary" (survived the review) |
+| F3 Grab/Smear under Topological and Tangent | tests | `Grab and Smear with Topological symmetry pull a posed head's partners as far` - mutant "live instead of latched positions" (survived the review); `... with Tangent symmetry leave the sphere mirrored` |
+| F4 Alt mnemonics into scrolling panels | `keepFocusInView` on the Sculpt Tools and Falloff scroll areas scrolls the whole focused control into view (ensureWidgetVisible showed only a spin box's caret, LESSON-UI-010) | `cre --smoke-nav` UI checks: every labelled panel control reached by its Alt mnemonic from the panel's far end, in view and under no other dock; 6 of 6 needed a scroll |
+| F5 memory guard and the history | the history's bytes count against the new-level budget (`fitsBudget(..., heldElsewhere)`); the refusal says what the history holds; chosen over trimming or offering to drop history (ADR-010) | `The memory guard counts the level a deleted level's history entry holds` - mutant "ignores the history"; `cre --smoke-multires` step `budget-counts-history` |
+| F6 curve editor announcements | QAccessibleValueInterface (the selected point) and QAccessibleValueChangeEvent on every edit and selection; the description stays | `cre --smoke-nav` curve editor check: an arrow key raises ValueChanged and DescriptionChanged for the editor; the value is the selected point |
+| F7 Preset follows the curve | the matching preset, or Custom | curve editor check: Custom after an edit, the preset's own index after setting it |
+| F8 dead code | removed `pickArmed`, `choiceBox`, `statusLabel`, `brushCursorShown`, `isDirty`, `leafOfRank`, `baseFaceCount`, `facesScanned`, `CommandGroup`/`beginGroup`/`endGroup`, `VulkanViewport::meshLock()`; `undoBudgetForRam` now sets the history's cap (an eighth of RAM); `setListener` drives the Edit menu | build |
+| F9 bench_dab | retired; its per-phase cost (find, brush, write per editing dab) is in `--bench-stroke`'s `worker.msPerEditingDab`; `--smoke-dirty-upload` records its dab on the history; stale comments fixed | `cre_bench_stroke_small`, `cre_smoke_dirty_upload` |
+| F10 steady stroke, smoothing, spacing UI | Sculpt Tools: Dab spacing (% of radius), Steady stroke + String length, Stroke smoothing, per brush, `tr()`, .ts refreshed | `cre --smoke-nav` UI checks: controls are Tab stops, set the brush, follow the brush |
+| F11 docs | this section, the symmetry section and the M2 table below; TD-006 re-owned to M3 | - |
+| F12 plausible races | `LevelMirrors` keeps the base map apart (read by the panel while the worker extends levels); a starting render thread uploads under the mesh lock | `The topological mirror propagates to subdivision level 2` (addresses stable) - mutant "levels in a vector"; `cre_smoke_concurrency` part 3 (no frame while the lock is held) - mutant "no lock at start-up" |
+
+Evidence (RTX 3080 Laptop, local, 2026-09-30):
+- Windows debug and release, MSVC warnings as errors: **291/291 ctest** each (281 before:
+  +8 headless test cases, -3 removed with the unused group API, +6 smoke entries
+  (concurrency, quit x5), -1 `cre_bench_dab_small`).
+- Linux (Docker volume `cre-m2review-cache`, ubuntu 24.04, gcc 13.3, `-Werror`, xvfb +
+  lavapipe, Qt 6.11.2 via aqt): **288/288 ctest -LE bench** (one test case skipped by
+  design: the C-locale JSON case), including the concurrency and five quit smokes.
+- Mutants (12, each built after deleting the executable and every `.ilk`): all killed,
+  the review's four survivors included (never taking the lock, finishing before the
+  callback, always-primary straddle, live instead of latched positions).
+- clang-format clean; every source file under 800 lines; `cre_core` / `cre_sculpt` stay
+  Qt- and Vulkan-free (`cre_headless_imports_no_qt_or_vulkan`).
+- Real app (release, fresh scratch profile per run, real input, no other `cre.exe`):
+  quad_sphere.obj, Shift+D to level 4 (393 k faces), a drag across the viewport and
+  Alt+F4 at once, five times: exit 0 each, 268-312 ms after Alt+F4. Alt+Y, Alt+Z, Alt+G,
+  Alt+Y at the default window size: the focused Mirror list, Size and Strength sliders
+  are on screen (UI Automation `IsOffscreen` false; the Mirror list scrolled into view
+  with its focus frame, screenshot in the scratchpad `fix/realapp/`).
+- CI: not run (GitHub billing, LESSON-TEST-016); the Linux run above stands in for it.
+
+### Symmetry (ADR-012, M2)
+
+- World X/Y/Z, Local X/Y/Z (the object's base-bounds centre), Tangent and Topological
+  (MUDBOX_PARITY §3 Mirror, §8 X/Y/Z toggles), in the Sculpt menu's Mirror Mode submenu
+  and the Sculpt Tools panel, with Find / Pick Centre Edge and a status line.
+- Tests: `tests/core/mesh/topological_mirror_test.cpp` (a procedural head proxy,
+  mirrored in X only, shuffled numbering, an off-centre UV seam and a one-sided UV
+  island, and a posed variant: every vertex paired from a picked and from an
+  auto-detected edge; propagation to level 2; a lopsided mesh fails with a reason),
+  `tests/sculpt/symmetry_test.cpp` (every brush under World X mirrored within 1e-5; the
+  straddle rule off and on the plane; Local; Topological and Tangent on the sphere;
+  Topological on the posed head; Grab and Smear under Topological and Tangent; one undo
+  entry for both sides), `symmetry_golden_test.cpp` (`brush_sculpt_mirror_x.json`).
+- PRD M2 should, "Topological symmetry works on a mirrored-but-asymmetric-UV head
+  mesh": **passes on a generated head proxy; no real head mesh tested** (user: try a
+  real scan or a sculpted head).
 
 ### M2 slice 6: the other 14 brushes, the falloff curve editor, the brush cursor (2026-09-30)
 
@@ -305,14 +367,15 @@ M2 acceptance (PRD §6):
 | # | Criterion | Status |
 |---|---|---|
 | 1 | Golden-image test per brush | **pass locally for all 17** (slices 5 and 6): positions per vertex (cre_headless, tolerance 1e-5) and rendered images (`cre_golden_brushes`, gpu). The image half is loose (see slice 6 mutations); CI has not run slice 6 (billing) |
-| 2 | Brush latency ≤ 16 ms at 5 M polys | **pass locally for the stroke worker**, borderline end to end (slice 5, `cre --bench-stroke`): pen sample to patch p95 8.4-8.7 ms; to the frame's submission p95 15.3-16.8 ms at 165 Hz, display-bound at 60 Hz (p95 34 ms). "CI-reported on Windows" is not possible yet: the Windows runners have no GPU |
+| 2 | Brush latency ≤ 16 ms at 5 M polys | **borderline end to end, pending the user's reading of PRD §5**: the stroke worker's part passes (pen sample to patch p95 6-7 ms in the review's run, 8.4-8.7 ms in slice 5); pen sample to the submission of the frame that shows it p95 15.7-16.5 ms at 165 Hz, display-bound at 60 Hz (p95 34 ms). Whether the 16 ms includes waiting for the display is the user's call. "CI-reported on Windows" is not possible yet: the Windows runners have no GPU |
 | 3 | 10 k-quad base to level 6 within 10 % of the estimate | **pass**, measured: +0.19 % retained, +0.08 % peak (slice 1); with BVHs (slice 3) −3.4 % retained at level 6, −0.2 % all levels, peak −27.5 % |
 | 4 | Undo of 200 strokes bit-exact | **pass**: 200 random strokes through the stroke worker, undone and redone, bit-exact on every level (headless); 20 strokes at 5 M faces in the real app, bit-exact (`--bench-stroke`) |
 | 5 | Edit level 2, step to 5: smooth propagation, detail kept | **pass**: numeric (core test and smoke) and pictures inspected; a side-by-side with Mudbox is left to the user |
+| should | Topological symmetry on a mirrored-but-asymmetric-UV head mesh | **passes on a generated head proxy; no real head mesh tested** (symmetry section above) |
+| deliverables | Symmetry X/Y/Z world, local, tangent, topological; steady stroke, spacing, smoothing | **in**: symmetry (ADR-012); steady stroke, spacing and smoothing in the sampler (slice 5) and, since the review fixes, in the Sculpt Tools panel |
 
-Open in M2: symmetry (in progress on its own branch), steady stroke and smoothing UI
-(the sampler has them), "Recompute subdivision" (§7), creases, a Preferences page for
-the level memory budget, levels in `.cre` (M6). Open questions (user): every brush
+Open in M2: "Recompute subdivision" (§7), creases, a Preferences page for the level
+memory budget, levels in `.cre` (M6). Open questions (user): every brush
 default but Sculpt's, and the Smooth gain, were chosen without Mudbox numbers (§3 gives
 none; slice 6 table); whether the image goldens should be tightened to catch brush
 shape changes (they need cross-GPU data first); whether PRD §5's 16 ms includes waiting

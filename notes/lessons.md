@@ -250,3 +250,26 @@ retrospectively.
   trust a frame taken while another app of the project is open. The saved dock layout
   of a reused scratch profile also moves the panels: start each session from a fresh
   profile.
+- **LESSON-ARCH-004:** a worker thread must own (share) what it uses, not borrow it from
+  a sibling object: Qt deletes a widget's children in creation order, so the viewport
+  (the scene's and the mesh lock's owner, created first) died before the controllers
+  whose destructors joined the workers, and quitting right after a stroke freed both
+  under a worker still behind (M2 review B1). Share ownership (`shared_ptr`, aliasing
+  into the scene) and also join workers explicitly in the owner's close/destructor and
+  after `exec()` returns; never rely on destruction order.
+- **LESSON-ARCH-005:** "the UI thread dispatches undo" is not a protocol while the worker
+  calls the stack itself: the UI thread cleared the same `UndoStack` on Import during an
+  undo job (M2 review B2). Lend the one command to the worker and make the stack refuse
+  every change until the owner settles it; refuse scene changes while a job runs.
+- **LESSON-TEST-018:** a GUI started by `cmake -P` `execute_process` on Windows starts
+  hidden (the child gets SW_HIDE), so the window is never exposed and a smoke test sees
+  no frames. Repeat a GUI test as several ctest entries instead of a CMake loop script.
+- **LESSON-UI-010:** `QScrollArea::ensureWidgetVisible` scrolls to the widget's
+  input-method cursor rectangle when it has one, so a focused spin box is shown only as
+  far as its caret. To keep a whole focused control in view, `ensureVisible` its centre
+  with half its size as margins (`app/scroll_focus.h`).
+- **LESSON-TEST-019:** a deterministic stand-in for "the worker is behind" is a helper
+  thread that holds the mesh lock (`MeshLockHolder`, `app/smoke_concurrency.cpp`): the
+  worker blocks at a known point, and the lock must be unlocked by the thread that took
+  it (`std::timed_mutex`), so the helper releases it on request or on a timeout even
+  while the UI thread is blocked joining the worker.
