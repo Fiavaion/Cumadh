@@ -55,8 +55,6 @@ class DabRegion {
     std::span<const Vec3> neighbourMean() const { return m_mean; }
     // Parallel to the scanned vertices; empty unless `withVertexNormals`.
     std::span<const Vec3> vertexNormal() const { return m_vertexNormal; }
-    // Faces the last scan read (for the benchmark).
-    uint64_t facesScanned() const { return m_facesScanned; }
 
   private:
     // The index in the scanned span of dab vertex v (v must be in the dab).
@@ -72,7 +70,6 @@ class DabRegion {
     std::vector<Vec3> m_vertexNormal;
     Vec3 m_normal;
     Vec3 m_position;
-    uint64_t m_facesScanned = 0;
 };
 
 } // namespace cre::sculpt

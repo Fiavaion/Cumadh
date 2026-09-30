@@ -65,7 +65,6 @@ class SymmetryController final : public QObject {
     bool findCentreEdge();
     // "Pick Centre Edge": the next click in the viewport picks the edge (Esc cancels).
     void armPick();
-    bool pickArmed() const { return m_pickArmed; }
     // The click: seeds the mirror with the base edge nearest the surface point under
     // `pixel`. Consumes the click (true) while armed.
     bool pickAt(QPointF pixel);

@@ -118,10 +118,8 @@ class LevelBvh {
     const std::vector<Node>& nodes() const { return m_nodes; }
     const std::vector<Leaf>& leaves() const { return m_leaves; }
     std::span<const uint32_t> neighbours(uint32_t leaf) const;
-    uint32_t baseFaceCount() const { return static_cast<uint32_t>(m_runs.size()); }
     FaceRun faceRun(uint32_t rank) const { return m_runs[rank]; }
     uint32_t baseFaceOfRank(uint32_t rank) const;
-    uint32_t leafOfRank(uint32_t rank) const { return m_leafOfRank[rank]; }
 
     // ---- Queries on `level`, the mesh this was built for ----
     // The nearest hit in front of the ray origin (both sides of every face count). Ties
@@ -140,7 +138,6 @@ class LevelBvh {
     // and their ancestors.
     void verticesMoved(const Mesh& level, std::span<const uint32_t> vertices);
     void markDirty(uint32_t leaf);
-    bool isDirty(uint32_t leaf) const { return m_dirty[leaf] != 0; }
     // The dirty leaves, ascending, and clears their flags (the GPU upload takes them).
     std::vector<uint32_t> takeDirtyLeaves();
     // Recomputes the boxes of `leaves` from `level` and then of their ancestors.

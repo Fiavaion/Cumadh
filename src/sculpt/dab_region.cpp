@@ -18,7 +18,6 @@ void DabRegion::scan(const Mesh& level, const LevelBvh& bvh, std::span<const uin
                      bool withNeighbours, bool withVertexNormals) {
     m_normal = Vec3{};
     m_position = Vec3{};
-    m_facesScanned = 0;
     m_mean.clear();
     m_vertexNormal.clear();
     const std::size_t words = (level.positions.size() + 63) / 64;
@@ -72,7 +71,6 @@ void DabRegion::scan(const Mesh& level, const LevelBvh& bvh, std::span<const uin
             const FaceRun run = bvh.faceRun(rank);
             for (uint32_t face = run.first; face < run.first + run.count; ++face) {
                 const std::span<const uint32_t> corners = level.faceVertices(face);
-                ++m_facesScanned;
                 bool touches = false;
                 for (const uint32_t v : corners) {
                     touches = touches || inDab(v);

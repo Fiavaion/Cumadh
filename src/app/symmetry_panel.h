@@ -29,9 +29,6 @@ class SymmetryPanel final : public QWidget {
     // Adds the Mirror submenu to `sculptMenu` and builds the panel.
     SymmetryPanel(SymmetryController* symmetry, QMenu* sculptMenu, HotkeyManager* hotkeys, QWidget* parent);
 
-    QComboBox* choiceBox() const { return m_choice; }
-    QLabel* statusLabel() const { return m_status; }
-
   private:
     void sync();
 
