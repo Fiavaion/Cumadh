@@ -34,6 +34,7 @@ add_executable(cre_headless
   io/stl_test.cpp
   io/temp_file.h
   sculpt/brush_golden_test.cpp
+  sculpt/brush_ops_test.cpp
   sculpt/brush_preset_test.cpp
   sculpt/falloff_curve_test.cpp
   sculpt/sculpt_test_support.h

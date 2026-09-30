@@ -160,7 +160,7 @@ TEST_CASE("200 random strokes through the worker undo and redo bit-exactly", "[s
         ++brushes[static_cast<std::size_t>(kind)];
     }
     for (const int count : brushes) {
-        CHECK(count > 40); // every brush is exercised
+        CHECK(count > 3); // every brush is exercised (200 strokes over 17 brushes: about 12 each)
     }
     const MultiresMesh end = mesh;
 

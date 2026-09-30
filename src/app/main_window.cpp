@@ -202,17 +202,34 @@ void MainWindow::updateHistoryActions() {
 }
 
 void MainWindow::createSculptMenu() {
-    // MUDBOX_PARITY §3 brushes (Sculpt, Smooth, Grab so far) and §8 B / M brush
-    // adjustments. The brush commands have no default keys (Mudbox has none); they are
-    // in the hotkey table to be bound.
+    // MUDBOX_PARITY §3 brushes, in §3's order, and §8 B / M brush adjustments. The brush
+    // commands have no default keys (§8 lists none, Mudbox has none); they are in the
+    // hotkey table to be bound. Mnemonics are unique within the menu.
     QMenu* sculptMenu = menuBar()->addMenu(tr("S&culpt"));
     auto* brushes = new QActionGroup(this);
     std::array<QAction*, sculpt::kBrushKindCount> brushActions{};
-    const QString menuText[sculpt::kBrushKindCount] = {tr("&Sculpt"), tr("S&mooth"), tr("&Grab")};
+    const QString menuText[sculpt::kBrushKindCount] = {
+        tr("&Sculpt"), tr("S&mooth"), tr("&Grab"),    tr("&Pinch"),   tr("&Flatten"), tr("F&oamy"),
+        tr("Spra&y"),  tr("&Repeat"), tr("&Imprint"), tr("&Wax"),     tr("S&crape"),  tr("Fi&ll"),
+        tr("&Knife"),  tr("Sm&ear"),  tr("&Bulge"),   tr("&Amplify"), tr("Co&ntrast")};
     const QString tips[sculpt::kBrushKindCount] = {
         tr("Raise the surface along its normal; hold Ctrl to dig in"),
         tr("Relax the surface toward its neighbours (also Shift with any brush)"),
-        tr("Grab the surface under the cursor and move it with the cursor")};
+        tr("Grab the surface under the cursor and move it with the cursor"),
+        tr("Pull the surface toward the stroke's centre line; hold Ctrl to push it away"),
+        tr("Flatten the surface onto the plane under the stroke's start; hold Ctrl to push away from it"),
+        tr("Build up soft, rounded volume along the surface normals; hold Ctrl to deflate"),
+        tr("Scatter small dabs at random within the brush; hold Ctrl to dig in"),
+        tr("Press the brush's impression again and again along the stroke; hold Ctrl to press in"),
+        tr("Press one impression where you click; hold Ctrl to press in"),
+        tr("Build up clay-like layers that level off softly; hold Ctrl to carve"),
+        tr("Scrape high points down to the surface under the brush; hold Ctrl to fill"),
+        tr("Fill low points up to the surface under the brush; hold Ctrl to scrape"),
+        tr("Cut a sharp crease along the stroke; hold Ctrl to raise a sharp ridge"),
+        tr("Grab the surface under the cursor and slide it along itself"),
+        tr("Inflate the surface along each point's normal; hold Ctrl to deflate"),
+        tr("Exaggerate fine detail; hold Ctrl to soften it"),
+        tr("Push high areas higher and low areas lower; hold Ctrl to even them out")};
     for (std::size_t k = 0; k < sculpt::kBrushKindCount; ++k) {
         const auto kind = static_cast<sculpt::BrushKind>(k);
         QAction* action =

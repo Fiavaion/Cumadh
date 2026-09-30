@@ -4,6 +4,7 @@
 #include "core/multires/multires_mesh.h"
 #include "core/scene/navigation.h"
 
+#include <bit>
 #include <cmath>
 #include <optional>
 #include <utility>
@@ -60,9 +61,44 @@ std::unique_ptr<StrokeDelta> StrokeEngine::finish(std::string label) {
 
 void StrokeEngine::applyDabs() {
     for (const Dab& dab : m_dabs) {
-        applyDab(dab);
+        if (m_op->scatterCount() > 0) {
+            scatter(dab);
+        } else {
+            applyDab(dab);
+        }
     }
     m_dabs.clear();
+}
+
+float StrokeEngine::nextRandom() {
+    // splitmix64: the same sequence on every platform (std:: distributions are not).
+    uint64_t z = (m_random += 0x9e3779b97f4a7c15ull);
+    z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9ull;
+    z = (z ^ (z >> 27)) * 0x94d049bb133111ebull;
+    z ^= z >> 31;
+    return static_cast<float>(z >> 40) * (1.0f / 16777216.0f); // 24 bits: exact in a float
+}
+
+void StrokeEngine::scatter(const Dab& dab) {
+    if (!m_seeded) {
+        // Seeded by where and when the stroke starts: a repeated stroke sprays the same.
+        m_random = (uint64_t{std::bit_cast<uint32_t>(dab.position.x)} << 32) ^
+                   std::bit_cast<uint32_t>(dab.position.y) ^ std::bit_cast<uint64_t>(dab.timeSeconds);
+        m_seeded = true;
+    }
+    for (int i = 0; i < m_op->scatterCount(); ++i) {
+        // A uniform point of the unit disc by rejection (no trigonometry, so no
+        // platform-dependent rounding).
+        Vec2 offset;
+        do {
+            offset = Vec2{nextRandom() * 2.0f - 1.0f, nextRandom() * 2.0f - 1.0f};
+        } while (dot(offset, offset) > 1.0f);
+        Dab spray = dab;
+        spray.position = dab.position + offset * dab.radius;
+        spray.radius = dab.radius * (0.25f + 0.25f * nextRandom());
+        spray.strength = dab.strength * (0.5f + 0.5f * nextRandom());
+        applyDab(spray);
+    }
 }
 
 void StrokeEngine::latch(Vec3 hit, float radius, float strength) {
@@ -79,10 +115,15 @@ void StrokeEngine::latch(Vec3 hit, float radius, float strength) {
     }
     m_anchor = hit;
     m_latched = true;
+    m_region.scan(level, *m_mesh.levelBvh(m_level), m_vertices, false);
+    m_latchedNormal = m_region.averageNormal();
 }
 
 void StrokeEngine::applyDab(const Dab& dab) {
     ++m_stats.dabs;
+    if (m_op->pressesOnce() && m_stats.hits > 0) {
+        return; // Imprint: the stroke has pressed its one dab
+    }
     const Ray ray = rayThroughPixel(m_camera, dab.position, m_viewport);
     WorldDab world;
     world.strength = dab.strength;
@@ -97,6 +138,7 @@ void StrokeEngine::applyDab(const Dab& dab) {
         }
         const float t = dot(m_anchor - ray.origin, world.viewDirection) / along;
         world.centre = m_anchor;
+        world.averageNormal = m_latchedNormal;
         world.grabOffset = ray.origin + ray.direction * t - m_anchor;
     } else {
         const std::optional<RayHit> hit = m_mesh.raycast(ray);
@@ -128,11 +170,29 @@ void StrokeEngine::applyDab(const Dab& dab) {
 
     const Mesh& level = m_mesh.level(m_level);
     if (!m_op->latchesVertices()) {
-        m_region.scan(level, *m_mesh.levelBvh(m_level), m_vertices, m_op->needsNeighbours());
+        m_region.scan(level, *m_mesh.levelBvh(m_level), m_vertices, m_op->needsNeighbours(),
+                      m_op->needsVertexNormals());
         world.averageNormal = m_region.averageNormal();
+        world.averagePosition = m_region.averagePosition();
+        if (!m_planeLocked) {
+            m_lockedOrigin = world.averagePosition;
+            m_lockedNormal = world.averageNormal;
+            m_planeLocked = m_op->locksPlane();
+        }
+        world.planeOrigin = m_op->locksPlane() ? m_lockedOrigin : world.averagePosition;
+        world.planeNormal = m_op->locksPlane() ? m_lockedNormal : world.averageNormal;
+        // The screen direction (y down) in world units, in the plane of the dab.
+        const Vec3 travel = m_camera.right() * dab.direction.x - m_camera.up() * dab.direction.y;
+        world.strokeDirection = normalize(travel - world.averageNormal * dot(travel, world.averageNormal));
     }
     m_positions.resize(m_vertices.size());
-    const BrushInput input{level, m_vertices, m_weights, m_latchedPositions, m_region.neighbourMean(), world};
+    const BrushInput input{level,
+                           m_vertices,
+                           m_weights,
+                           m_latchedPositions,
+                           m_region.neighbourMean(),
+                           world,
+                           m_region.vertexNormal()};
     m_op->apply(input, m_positions);
 
     m_recorder.recordBefore(m_vertices);

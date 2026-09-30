@@ -17,8 +17,12 @@
 //             offsets, records the edit for re-smoothing, marks the BVH leaves dirty and
 //             refits their boxes
 //
-// Latching brushes (Grab) gather once, at the first dab that hits, and move that set
-// for the rest of the stroke. The engine never reads or clears the dirty flags: its
+// Latching brushes (Grab, Smear) gather once, at the first dab that hits, and move that
+// set for the rest of the stroke. A brush that locksPlane() (Flatten) keeps the first
+// hit's plane; one that pressesOnce() (Imprint) applies only the first dab that hits.
+// Spray replaces each dab by scatterCount() smaller dabs at random places within it
+// (scatter(), below), from a generator seeded by the stroke's first dab, so the same
+// stroke sprays the same dabs. The engine never reads or clears the dirty flags: its
 // owner turns them into GPU patches between batches of samples (stroke_worker.h).
 //
 // Deterministic: the same mesh, camera, settings and samples give the same bits (the
@@ -86,6 +90,12 @@ class StrokeEngine {
   private:
     void applyDabs();
     void applyDab(const Dab& dab);
+    // Spray: applies scatterCount() dabs scattered within `dab` (MUDBOX_PARITY §3
+    // "Spray: Randomised dabs within radius"): each at a uniformly random point of the
+    // dab's disc, with radius 0.25-0.5 and strength 0.5-1 times the dab's.
+    void scatter(const Dab& dab);
+    // The next number of the stroke's generator, uniform in [0, 1).
+    float nextRandom();
     // Latching brushes: gathers and weighs the latched set at `hit`.
     void latch(Vec3 hit, float radius, float strength);
 
@@ -109,10 +119,20 @@ class StrokeEngine {
     std::vector<float> m_weights;
     std::vector<Vec3> m_positions;
 
-    // Latching brushes: the set taken at the first hit.
+    // Latching brushes: the set taken at the first hit, and its average normal.
     bool m_latched = false;
     Vec3 m_anchor;
+    Vec3 m_latchedNormal;
     std::vector<Vec3> m_latchedPositions;
+
+    // Brushes that locksPlane(): the first hit's plane.
+    bool m_planeLocked = false;
+    Vec3 m_lockedOrigin;
+    Vec3 m_lockedNormal;
+
+    // Spray's generator (splitmix64), seeded at the stroke's first dab.
+    bool m_seeded = false;
+    uint64_t m_random = 0;
 };
 
 } // namespace cre::sculpt

@@ -15,10 +15,12 @@ uint32_t DabRegion::indexOf(uint32_t v) const {
 }
 
 void DabRegion::scan(const Mesh& level, const LevelBvh& bvh, std::span<const uint32_t> vertices,
-                     bool withNeighbours) {
+                     bool withNeighbours, bool withVertexNormals) {
     m_normal = Vec3{};
+    m_position = Vec3{};
     m_facesScanned = 0;
     m_mean.clear();
+    m_vertexNormal.clear();
     const std::size_t words = (level.positions.size() + 63) / 64;
     if (m_inDab.size() != words) {
         m_inDab.assign(words, 0);
@@ -56,9 +58,14 @@ void DabRegion::scan(const Mesh& level, const LevelBvh& bvh, std::span<const uin
         m_sum.assign(vertices.size(), Vec3{});
         m_count.assign(vertices.size(), 0);
     }
+    if (withVertexNormals) {
+        m_vertexNormal.assign(vertices.size(), Vec3{});
+    }
 
     const auto inDab = [this](uint32_t v) { return (m_inDab[v / 64] >> (v % 64) & 1u) != 0; };
     Vec3 normal;
+    Vec3 weightedCentroids; // sum of centroid x twice the area
+    float twiceArea = 0.0f;
     for (const uint32_t leaf : m_leaves) {
         const LevelBvh::Leaf& range = bvh.leaves()[leaf];
         for (uint32_t rank = range.rankBegin; rank < range.rankEnd; ++rank) {
@@ -73,7 +80,22 @@ void DabRegion::scan(const Mesh& level, const LevelBvh& bvh, std::span<const uin
                 if (!touches) {
                     continue;
                 }
-                normal += polygonNormalTimesTwoArea(level, face);
+                const Vec3 faceNormal = polygonNormalTimesTwoArea(level, face);
+                normal += faceNormal;
+                const float faceArea = length(faceNormal);
+                Vec3 centroid;
+                for (const uint32_t v : corners) {
+                    centroid += level.positions[v];
+                }
+                weightedCentroids += centroid * (faceArea / static_cast<float>(corners.size()));
+                twiceArea += faceArea;
+                if (withVertexNormals) {
+                    for (const uint32_t v : corners) {
+                        if (inDab(v)) {
+                            m_vertexNormal[indexOf(v)] += faceNormal;
+                        }
+                    }
+                }
                 if (!withNeighbours) {
                     continue;
                 }
@@ -99,6 +121,17 @@ void DabRegion::scan(const Mesh& level, const LevelBvh& bvh, std::span<const uin
         }
     }
     m_normal = normalize(normal);
+    if (twiceArea > 0.0f) {
+        m_position = weightedCentroids / twiceArea;
+    } else if (!vertices.empty()) {
+        for (const uint32_t v : vertices) {
+            m_position += level.positions[v];
+        }
+        m_position = m_position / static_cast<float>(vertices.size());
+    }
+    for (Vec3& n : m_vertexNormal) {
+        n = normalize(n);
+    }
 
     if (withNeighbours) {
         m_mean.resize(vertices.size());

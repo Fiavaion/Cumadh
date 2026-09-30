@@ -15,7 +15,7 @@ Targets:
           the recorded pen stroke and brush preset stored in the same file. The input
           and preset are kept; only "dabs" is recomputed. Runs the hidden Catch2 test
           "[regen-golden]" in cre_headless, so build it first.
-  brushes tests/golden/brush_<id>.json: per brush (Sculpt, Smooth, Grab), a recorded
+  brushes tests/golden/brush_<id>.json: per brush (the 17 of PRD M2), a recorded
           stroke on the level-3 quad sphere and the positions it leaves (PRD M2 golden
           brush tests). Inputs are kept (a missing file starts from the defaults in
           tests/sculpt/brush_golden_test.cpp); only "moved" is recomputed. Runs the

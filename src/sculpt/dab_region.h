@@ -2,7 +2,9 @@
 
 // The faces around a dab's vertices (ARCHITECTURE §3 stroke pipeline, between `gather`
 // and `op->apply`): the dab's average normal (MUDBOX_PARITY §3 "Direction ... Average
-// Normal") and, for Smooth, the mean of each vertex's edge neighbours.
+// Normal"), the area-weighted average position (the plane brushes' plane point), and,
+// on request, the mean of each vertex's edge neighbours (Smooth, Amplify, Foamy) and
+// each vertex's normal (Bulge, Foamy).
 //
 // Subdivision levels keep no adjacency (a 40 M-face level's would cost more than the
 // level), so both come from a local scan. Every face that uses a vertex of BVH leaf L
@@ -14,6 +16,10 @@
 //
 //   average normal   the sum of the Newell normals (normal x twice the area) of every
 //                    face using a dab vertex, normalised; zero if they have no area
+//   average position the mean of those faces' centroids (corner means) weighted by
+//                    their areas; the mean of the dab vertices if they have no area
+//   vertex normal    per dab vertex, the sum of the Newell normals of the faces using
+//                    it, normalised (zero if they have no area)
 //   neighbour mean   per dab vertex, the mean of the far ends of the face edges at it,
 //                    each edge once per face that has it (an edge between two faces
 //                    counts twice, a border edge once); a vertex on no edge keeps its
@@ -39,12 +45,16 @@ class DabRegion {
   public:
     // Scans the faces around `vertices` (distinct vertices of `level`, which `bvh` was
     // built for). `withNeighbours`: also compute neighbourMean().
-    void scan(const Mesh& level, const LevelBvh& bvh, std::span<const uint32_t> vertices,
-              bool withNeighbours);
+    // `withVertexNormals`: also compute vertexNormal().
+    void scan(const Mesh& level, const LevelBvh& bvh, std::span<const uint32_t> vertices, bool withNeighbours,
+              bool withVertexNormals = false);
 
     Vec3 averageNormal() const { return m_normal; }
+    Vec3 averagePosition() const { return m_position; }
     // Parallel to the scanned vertices; empty unless `withNeighbours`.
     std::span<const Vec3> neighbourMean() const { return m_mean; }
+    // Parallel to the scanned vertices; empty unless `withVertexNormals`.
+    std::span<const Vec3> vertexNormal() const { return m_vertexNormal; }
     // Faces the last scan read (for the benchmark).
     uint64_t facesScanned() const { return m_facesScanned; }
 
@@ -59,7 +69,9 @@ class DabRegion {
     std::vector<Vec3> m_sum;
     std::vector<uint32_t> m_count;
     std::vector<Vec3> m_mean;
+    std::vector<Vec3> m_vertexNormal;
     Vec3 m_normal;
+    Vec3 m_position;
     uint64_t m_facesScanned = 0;
 };
 

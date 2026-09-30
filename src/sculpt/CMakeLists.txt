@@ -15,12 +15,40 @@ add_library(cre_sculpt STATIC
   json_number.cpp
   ops/brush_op.h
   ops/brush_op.cpp
+  ops/amplify_op.h
+  ops/amplify_op.cpp
+  ops/bulge_op.h
+  ops/bulge_op.cpp
+  ops/contrast_op.h
+  ops/contrast_op.cpp
+  ops/fill_op.h
+  ops/fill_op.cpp
+  ops/flatten_op.h
+  ops/flatten_op.cpp
+  ops/foamy_op.h
+  ops/foamy_op.cpp
   ops/grab_op.h
   ops/grab_op.cpp
+  ops/imprint_op.h
+  ops/imprint_op.cpp
+  ops/knife_op.h
+  ops/knife_op.cpp
+  ops/pinch_op.h
+  ops/pinch_op.cpp
+  ops/repeat_op.h
+  ops/repeat_op.cpp
+  ops/scrape_op.h
+  ops/scrape_op.cpp
   ops/sculpt_op.h
   ops/sculpt_op.cpp
+  ops/smear_op.h
+  ops/smear_op.cpp
   ops/smooth_op.h
   ops/smooth_op.cpp
+  ops/spray_op.h
+  ops/spray_op.cpp
+  ops/wax_op.h
+  ops/wax_op.cpp
   stroke_engine.h
   stroke_engine.cpp
   stroke_fixture.h

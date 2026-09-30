@@ -28,10 +28,29 @@ struct Mesh;
 
 namespace cre::sculpt {
 
-enum class BrushKind : uint8_t { Sculpt, Smooth, Grab };
-inline constexpr std::size_t kBrushKindCount = 3;
+// The PRD M2 brushes, in the order of MUDBOX_PARITY §3's table (the brush picker's).
+enum class BrushKind : uint8_t {
+    Sculpt,
+    Smooth,
+    Grab,
+    Pinch,
+    Flatten,
+    Foamy,
+    Spray,
+    Repeat,
+    Imprint,
+    Wax,
+    Scrape,
+    Fill,
+    Knife,
+    Smear,
+    Bulge,
+    Amplify,
+    Contrast
+};
+inline constexpr std::size_t kBrushKindCount = 17;
 
-// Stable id for files and hotkey names ("sculpt", "smooth", "grab").
+// Stable id for files and hotkey names ("sculpt", "smooth", "grab", ...).
 std::string_view brushId(BrushKind kind);
 // The brush's §3 default parameters (Size, Strength, falloff, spacing).
 BrushPreset defaultBrushPreset(BrushKind kind);
@@ -46,8 +65,20 @@ struct WorldDab {
     // The area-weighted normal of the faces under the dab, unit (zero if they have no
     // area): §3 "Direction ... Average Normal".
     Vec3 averageNormal;
-    // Latching brushes (Grab): how far the cursor has moved, in world units in the view
-    // plane through the point the stroke latched on.
+    // The area-weighted mean position of the faces under the dab (dab_region.h).
+    Vec3 averagePosition;
+    // Plane brushes (Flatten, Scrape, Fill, Wax, Contrast): the plane through
+    // planeOrigin with unit normal planeNormal. The dab's average position and normal,
+    // or the first dab's for a brush that locksPlane().
+    Vec3 planeOrigin;
+    Vec3 planeNormal;
+    // The stroke's direction of travel at the dab, in world units: the screen direction
+    // (Dab::direction) mapped through the camera's right and up axes and projected onto
+    // the plane of averageNormal, unit; zero for a dab that did not move (a click).
+    Vec3 strokeDirection;
+    // Latching brushes (Grab, Smear): how far the cursor has moved, in world units in
+    // the view plane through the point the stroke latched on. For them averageNormal is
+    // that of the latched vertices, taken at the latch.
     Vec3 grabOffset;
 };
 
@@ -59,6 +90,7 @@ struct BrushInput {
     std::span<const Vec3> latched;       // latching brushes: positions at stroke start
     std::span<const Vec3> neighbourMean; // needsNeighbours(): mean of each vertex's edge neighbours
     const WorldDab& dab;
+    std::span<const Vec3> vertexNormal = {}; // needsVertexNormals(): each vertex's normal, unit
 };
 
 class BrushOp {
@@ -71,6 +103,17 @@ class BrushOp {
     virtual bool latchesVertices() const { return false; }
     // True if apply() needs BrushInput::neighbourMean.
     virtual bool needsNeighbours() const { return false; }
+    // True if apply() needs BrushInput::vertexNormal.
+    virtual bool needsVertexNormals() const { return false; }
+    // True if the plane of the stroke's first dab that hits is kept for the whole stroke
+    // (Flatten, §3 "Plane locked at start"); false: every dab uses its own.
+    virtual bool locksPlane() const { return false; }
+    // True for a brush that presses once per stroke (Imprint): only the first dab that
+    // hits the surface is applied.
+    virtual bool pressesOnce() const { return false; }
+    // Spray: each dab of the stroke is replaced by this many smaller dabs at random
+    // places within its radius (StrokeEngine, seeded per stroke); 0 for other brushes.
+    virtual int scatterCount() const { return 0; }
 
     // Writes the new position of every input vertex to `positions` (same length).
     virtual void apply(const BrushInput& input, std::span<Vec3> positions) const = 0;

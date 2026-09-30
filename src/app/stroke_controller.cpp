@@ -52,6 +52,20 @@ QString brushName(sculpt::BrushKind brush) {
     case sculpt::BrushKind::Sculpt: return StrokeController::tr("Sculpt");
     case sculpt::BrushKind::Smooth: return StrokeController::tr("Smooth");
     case sculpt::BrushKind::Grab: return StrokeController::tr("Grab");
+    case sculpt::BrushKind::Pinch: return StrokeController::tr("Pinch");
+    case sculpt::BrushKind::Flatten: return StrokeController::tr("Flatten");
+    case sculpt::BrushKind::Foamy: return StrokeController::tr("Foamy");
+    case sculpt::BrushKind::Spray: return StrokeController::tr("Spray");
+    case sculpt::BrushKind::Repeat: return StrokeController::tr("Repeat");
+    case sculpt::BrushKind::Imprint: return StrokeController::tr("Imprint");
+    case sculpt::BrushKind::Wax: return StrokeController::tr("Wax");
+    case sculpt::BrushKind::Scrape: return StrokeController::tr("Scrape");
+    case sculpt::BrushKind::Fill: return StrokeController::tr("Fill");
+    case sculpt::BrushKind::Knife: return StrokeController::tr("Knife");
+    case sculpt::BrushKind::Smear: return StrokeController::tr("Smear");
+    case sculpt::BrushKind::Bulge: return StrokeController::tr("Bulge");
+    case sculpt::BrushKind::Amplify: return StrokeController::tr("Amplify");
+    case sculpt::BrushKind::Contrast: return StrokeController::tr("Contrast");
     }
     return {};
 }

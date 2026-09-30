@@ -61,16 +61,44 @@ StrokeFixture defaultFixture(BrushKind kind) {
     fixture.viewport = kViewport;
     fixture.settings.brush = kind;
     fixture.settings.preset = defaultBrushPreset(kind);
+    const std::vector<input::PointerSample> ridgeStroke =
+        curvedStroke(Vec2{330.0f, 250.0f}, Vec2{420.0f, 210.0f}, Vec2{480.0f, 340.0f}, 60);
     switch (kind) {
+    case BrushKind::Fill:
+        // Fill raises what lies below the dab's plane: fill the Knife's groove, along it.
+        fixture.after = "brush_knife.json";
+        fixture.samples = ridgeStroke;
+        break;
     case BrushKind::Smooth:
-        fixture.after = "brush_sculpt.json"; // smooth the Sculpt ridge, along it
-        [[fallthrough]];
+    case BrushKind::Pinch:
+    case BrushKind::Flatten:
+    case BrushKind::Scrape:
+    case BrushKind::Amplify:
+    case BrushKind::Contrast:
+        // Brushes that reshape relief work on the Sculpt ridge, along it.
+        fixture.after = "brush_sculpt.json";
+        fixture.samples = ridgeStroke;
+        break;
     case BrushKind::Sculpt:
-        fixture.samples = curvedStroke(Vec2{330.0f, 250.0f}, Vec2{420.0f, 210.0f}, Vec2{480.0f, 340.0f}, 60);
+    case BrushKind::Foamy:
+    case BrushKind::Spray:
+    case BrushKind::Repeat:
+    case BrushKind::Wax:
+    case BrushKind::Knife:
+    case BrushKind::Bulge: fixture.samples = ridgeStroke; break;
+    case BrushKind::Imprint: // one click at the middle of the sphere's face
+        fixture.samples.push_back(penAt(0.0, Vec2{400.0f, 300.0f}, 1.0f));
         break;
     case BrushKind::Grab:
         for (int i = 0; i <= 40; ++i) { // press inside the right silhouette, pull it outward
             fixture.samples.push_back(penAt(0.005 * i, Vec2{612.0f + 1.75f * i, 300.0f - 0.5f * i}, 1.0f));
+        }
+        break;
+    case BrushKind::Smear:
+        // Smear the Sculpt ridge sideways: press on its middle and drag across it.
+        fixture.after = "brush_sculpt.json";
+        for (int i = 0; i <= 40; ++i) {
+            fixture.samples.push_back(penAt(0.005 * i, Vec2{412.0f + 0.5f * i, 252.0f - 0.85f * i}, 1.0f));
         }
         break;
     }

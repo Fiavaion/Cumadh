@@ -5,6 +5,7 @@
 
 #include <QAction>
 #include <QFormLayout>
+#include <QGridLayout>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QSignalBlocker>
@@ -20,6 +21,8 @@ namespace {
 
 // Size slider range in screen pixels (the spin box takes up to BrushPreset::kMaxSize).
 constexpr int kSliderMaxSize = 500;
+// The brush buttons' grid: 17 brushes in rows of this many.
+constexpr std::size_t kButtonColumns = 4;
 
 } // namespace
 
@@ -29,16 +32,19 @@ BrushDock::BrushDock(StrokeController* strokes,
     setObjectName(QStringLiteral("dock.sculptTools"));
     auto* contents = new QWidget(this);
 
-    auto* buttons = new QHBoxLayout;
-    for (QAction* action : brushActions) {
+    // The brushes in §3's order, row by row (Tab follows the same order).
+    auto* buttons = new QGridLayout;
+    for (std::size_t k = 0; k < brushActions.size(); ++k) {
+        QAction* action = brushActions[k];
         auto* button = new QToolButton(contents);
         button->setDefaultAction(action);
         button->setToolButtonStyle(Qt::ToolButtonTextOnly);
+        button->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
         button->setFocusPolicy(Qt::StrongFocus); // a Tab stop, pressed with Space
         button->setAccessibleName(action->text().remove(QLatin1Char('&')));
-        buttons->addWidget(button);
+        buttons->addWidget(button, static_cast<int>(k / kButtonColumns),
+                           static_cast<int>(k % kButtonColumns));
     }
-    buttons->addStretch();
 
     m_sizeSlider = new QSlider(Qt::Horizontal, contents);
     m_sizeSlider->setRange(1, kSliderMaxSize);

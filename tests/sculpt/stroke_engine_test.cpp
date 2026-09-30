@@ -75,7 +75,12 @@ TEST_CASE("Each brush has its MUDBOX_PARITY section 3 defaults and an operator o
     CHECK(makeBrushOp(BrushKind::Grab)->latchesVertices());
     CHECK_FALSE(makeBrushOp(BrushKind::Sculpt)->latchesVertices());
     CHECK(makeBrushOp(BrushKind::Smooth)->needsNeighbours());
-    CHECK_FALSE(brushKindFromId("pinch").has_value());
+    CHECK(makeBrushOp(BrushKind::Smear)->latchesVertices());
+    CHECK(makeBrushOp(BrushKind::Flatten)->locksPlane());
+    CHECK(makeBrushOp(BrushKind::Imprint)->pressesOnce());
+    CHECK(makeBrushOp(BrushKind::Spray)->scatterCount() > 0);
+    CHECK(makeBrushOp(BrushKind::Bulge)->needsVertexNormals());
+    CHECK_FALSE(brushKindFromId("freeze").has_value()); // M3
 }
 
 TEST_CASE("A brush's screen radius becomes world units at the hit's depth", "[sculpt][stroke]") {
@@ -234,6 +239,11 @@ TEST_CASE("Strokes are deterministic and undo restores the level bit-exactly", "
         const auto kind = static_cast<BrushKind>(k);
         INFO(brushId(kind));
         MultiresMesh a = goldenSphere(2);
+        if (kind == BrushKind::Fill) {
+            // Fill only raises what lies below the dab's plane, and on a convex sphere
+            // nothing does: dig a groove for it first.
+            REQUIRE(stroke(a, settingsFor(BrushKind::Sculpt, true), shortStroke()) != nullptr);
+        }
         MultiresMesh b = a;
         const std::vector<Vec3> before = a.active().positions;
         std::unique_ptr<StrokeDelta> delta = stroke(a, settingsFor(kind), shortStroke());
