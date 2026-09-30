@@ -188,6 +188,33 @@ TEST_CASE("A dab straddling the plane moves each vertex by one copy", "[sculpt][
     CHECK(largestMove(before, mirrored.active().positions) <= alone * 1.05f);
 }
 
+TEST_CASE("Where both copies reach a vertex off the plane, the nearer copy moves it", "[sculpt][symmetry]") {
+    // The straddle rule (symmetry.h), on a dense level with a stroke 2 px from the
+    // centre column, so both copies reach vertices off the plane on either side (checked
+    // first: without that the rule is never exercised, as the M2 review found). The
+    // nearer copy's move keeps the result mirrored. Mutant: the primary copy always wins
+    // off the plane; a vertex on the far side then takes the primary's (weaker) move
+    // and the halves no longer mirror.
+    MultiresMesh plain = goldenSphere(3);
+    MultiresMesh mirrored = plain;
+    const std::vector<Vec3> before = plain.active().positions;
+    const std::vector<uint32_t> pair = cre::test::geometricMirror(before, 0, 1e-4f);
+    REQUIRE(asymmetry(before, pair) <= 1e-6f);
+    const auto samples = curvedStroke(Vec2{402.0f, 220.0f}, Vec2{402.0f, 300.0f}, Vec2{402.0f, 380.0f}, 30);
+    runStroke(plain, settingsFor(BrushKind::Sculpt), frontCamera(), samples);
+    std::size_t reachedAcross = 0; // vertices on the far side the primary copy alone moves
+    for (std::size_t v = 0; v < before.size(); ++v) {
+        if (before[v].x < -1e-4f && plain.active().positions[v] != before[v]) {
+            ++reachedAcross;
+        }
+    }
+    REQUIRE(reachedAcross > 10);
+
+    runStroke(mirrored, settingsFor(BrushKind::Sculpt, SymmetryMode::World), frontCamera(), samples);
+    CHECK(asymmetry(mirrored.active().positions, pair) <= 1e-6f);
+    CHECK(largestMove(before, mirrored.active().positions) > 1e-3f);
+}
+
 TEST_CASE("Grab latches both sides and pulls them mirrored", "[sculpt][symmetry][grab]") {
     MultiresMesh mesh = goldenSphere(2);
     const std::vector<Vec3> before = mesh.active().positions;
@@ -415,4 +442,88 @@ TEST_CASE("Flatten with symmetry locks a mirrored plane for the mirror copy", "[
     // Flatten locks the first dab's plane for the stroke (locksPlane); each copy locks
     // its own, so the -X side flattens onto the mirror of the +X side's plane.
     checkCopyActsAlone(BrushKind::Flatten, offCentreStroke());
+}
+
+namespace {
+
+// A Grab or Smear stroke on the posed head proxy (mirrored in topology only) with
+// Topological symmetry: the largest difference between how far a moved vertex and its
+// partner moved; `moved` counts the moved vertices.
+float partnerMismatch(BrushKind kind, std::size_t* moved) {
+    const cre::test::HeadProxy head = cre::test::makeHeadProxy(10, true);
+    MultiresMesh mesh(head.mesh);
+    REQUIRE(mesh.addLevel().status == AddLevelStatus::Added);
+    REQUIRE(mesh.addLevel().status == AddLevelStatus::Added);
+    const MirrorResult base = buildTopologicalMirror(head.mesh, head.centreEdge.v0, head.centreEdge.v1);
+    REQUIRE(base.ok());
+    auto topology = std::make_shared<LevelMirrors>(mesh.base(), base.map);
+    const MirrorMap* level2 = topology->forLevel(mesh, 2);
+    REQUIRE(level2 != nullptr);
+    const std::vector<uint32_t> partner = level2->vertex;
+
+    const std::vector<Vec3> before = mesh.active().positions;
+    StrokeSettings settings = settingsFor(kind, SymmetryMode::Topological);
+    settings.symmetry.topology = topology;
+    StrokeStats stats;
+    runStroke(mesh, settings, sphereCamera(), offCentreStroke(), &stats);
+    CHECK(stats.mirroredDabs > 1); // later dabs too, where live and latched positions differ
+    const std::vector<Vec3>& after = mesh.active().positions;
+    float worst = 0.0f;
+    *moved = 0;
+    for (std::size_t v = 0; v < before.size(); ++v) {
+        const float d = length(after[v] - before[v]);
+        if (d == 0.0f) {
+            continue;
+        }
+        ++*moved;
+        const uint32_t w = partner[v];
+        REQUIRE(w != MirrorMap::kNone);
+        if (w != v) {
+            worst = std::fmax(worst, std::fabs(d - length(after[w] - before[w])));
+        }
+    }
+    return worst;
+}
+
+} // namespace
+
+TEST_CASE("Grab and Smear with Topological symmetry pull a posed head's partners as far",
+          "[sculpt][symmetry][mirror][grab]") {
+    // Latching brushes carry the displacement from the latched positions
+    // (SymmetricDabs::mirrorVertexSet). Mutant: measuring it from the live positions;
+    // after the first dab each partner then moves by the last dab's increment only.
+    for (const BrushKind kind : {BrushKind::Grab, BrushKind::Smear}) {
+        DYNAMIC_SECTION("brush " << brushId(kind)) {
+            std::size_t moved = 0;
+            const float worst = partnerMismatch(kind, &moved);
+            CHECK(moved > 20);
+            CHECK(worst <= 1e-5f);
+        }
+    }
+}
+
+TEST_CASE("Grab and Smear with Tangent symmetry leave the sphere mirrored", "[sculpt][symmetry][grab]") {
+    // Tangent symmetry carries the dab through the surface; latching brushes latch each
+    // copy's set and pull the mirror copy by the frame-carried pull.
+    const MultiresMesh sphere = goldenSphere(2);
+    const std::vector<Vec3> before = sphere.active().positions;
+    const std::vector<uint32_t> pair = cre::test::geometricMirror(before, 0, 1e-4f);
+    const std::shared_ptr<LevelMirrors> topology = topologyOf(sphere);
+    for (const BrushKind kind : {BrushKind::Grab, BrushKind::Smear}) {
+        DYNAMIC_SECTION("brush " << brushId(kind)) {
+            MultiresMesh mesh = sphere;
+            StrokeSettings settings = settingsFor(kind, SymmetryMode::Tangent);
+            settings.symmetry.topology = topology;
+            StrokeStats stats;
+            runStroke(mesh, settings, sphereCamera(), offCentreStroke(), &stats);
+            CHECK(stats.symmetryProblem.empty());
+            CHECK(stats.mirroredDabs > 1);
+            const std::vector<Vec3>& after = mesh.active().positions;
+            const auto [plus, minus] = movedPerSide(before, after);
+            CHECK(plus > 20);
+            CHECK(minus == plus);
+            CHECK(largestMove(before, after) > 1e-2f);
+            CHECK(asymmetry(after, pair) <= 1e-4f);
+        }
+    }
 }
