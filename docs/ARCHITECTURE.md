@@ -123,14 +123,24 @@ spec section it implements. Parameters are a `BrushPreset` (JSON-serialisable).
 As built (`sculpt/ops/brush_op.h`): `apply(const BrushInput&, span<Vec3> positions)`
 computes new positions and never writes the level; the stroke engine records them for
 undo and writes them through `MultiresMesh::setPositions`, the one write path that
-keeps offsets, dirty leaves and re-smoothing right. Sculpt, Smooth and Grab exist
-(M2 slice 5); `defaultBrushPreset` gives each its §3 defaults.
+keeps offsets, dirty leaves and re-smoothing right. All 17 PRD M2 brushes exist (Sculpt,
+Smooth, Grab in slice 5, the other 14 in slice 6); `defaultBrushPreset` gives each its
+§3 defaults. Traits instead of `begin`/`end`: `latchesVertices` (Grab, Smear),
+`needsNeighbours`, `needsVertexNormals`, `locksPlane` (Flatten keeps the first dab's
+plane), `pressesOnce` (Imprint) and `scatterCount` (Spray: the engine splits each dab
+into smaller ones from a splitmix64 generator seeded by the stroke's first dab). Each
+dab also carries its area-weighted average position, its plane and the stroke's
+direction in world space (`WorldDab`).
 
 ## 5. Falloff curves
 
 `FalloffCurve { std::array<vec2, 8> pts; uint8_t n; }` → Catmull-Rom → `LUT256`.
 Presets: Mudbox defaults (see `MUDBOX_PARITY.md` §4). The curve editor widget in
-`app/` edits the same struct used by sculpt and paint.
+`app/` edits the same struct used by sculpt and paint. As built (M2 slice 6):
+`app/curve_editor.h` (`CurveEditor`, keyboard-operable, a QAccessible Chart with a
+summary) in the Falloff panel (`app/falloff_dock.h`), which edits the current brush's
+falloff and its Strength / Size on Pressure curves (the same type) through the
+`StrokeController`; curves are kept per brush for the session.
 
 ## 6. Rendering
 
@@ -145,7 +155,9 @@ Presets: Mudbox defaults (see `MUDBOX_PARITY.md` §4). The curve editor widget i
   patch is a few hundred kilobytes).
 - **Renderer (`render/`):** passes: opaque (matcap | PBR), wireframe overlay, freeze
   overlay, stencil overlay (screen-space quad), grid, gizmos, id-buffer for picking.
-  SSAO optional pass.
+  SSAO optional pass. As built: matcap, wireframe, grid, and the brush cursor ring
+  (`render::BrushCursor`, screen space, no depth test; the UI thread places it through
+  `VulkanViewport::showBrushCursor` and it travels in the `FrameState`).
 - **Shaders:** GLSL → SPIR-V at build via `glslc`; hot-reload in debug builds.
 - **macOS:** MoltenVK; restrict to features in Vulkan 1.3 core + `VK_KHR_dynamic_rendering`,
   `VK_KHR_timeline_semaphore`, `VK_EXT_descriptor_indexing`. CI validates.

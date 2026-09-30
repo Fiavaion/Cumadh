@@ -229,3 +229,24 @@ retrospectively.
 - **LESSON-BUILD-013:** `Set-Content -Encoding ascii` (PowerShell 5.1) turns every
   non-ASCII character into `?` (a `§` in a comment); like LESSON-BUILD-011, edit sources
   with the Edit tool or Python.
+- **LESSON-TEST-015:** a golden that shows a brush acting on relief must start from
+  relief the brush acts on. Fill raises only what lies below the dab's area-weighted
+  plane, and on a convex sphere (or along a ridge's crest) nothing does, because the
+  plane includes the ring of faces around the dab: its first golden moved 186 vertices
+  and changed 0 pixels. It now fills the Knife groove, which needed the image harness
+  to show fixtures after their baseline, not in enum order.
+- **LESSON-UI-009:** a dock's minimum height adds to the main window's: 17 brush buttons
+  held the window taller than `cre --golden-brushes`' 800x600 viewport (it got
+  800x638 and failed "narrower than 4:3"). A harness that needs an exact viewport size
+  hides the docks first and activates the layout before resizing.
+- **LESSON-TEST-016:** GitHub Actions jobs refused for billing (a failed payment or the
+  spending limit) show as failed in 3-6 s with no log; `gh run view --log-failed` says
+  "log not found" and only `gh run view <id>` prints the annotation giving the reason.
+- **LESSON-TEST-017:** two agents driving real apps with SendInput on one desktop share
+  the mouse, keyboard and foreground window: one agent's Shift+D, clicks and drags
+  landed in the other's window (levels added, a stroke dragged across the sphere, the
+  window closed by the other's Alt+F4). Before a SendInput session check that no other
+  `cre.exe` runs (`tasklist`), address the window by the process you started, and never
+  trust a frame taken while another app of the project is open. The saved dock layout
+  of a reused scratch profile also moves the panels: start each session from a fresh
+  profile.

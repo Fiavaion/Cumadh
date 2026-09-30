@@ -1,12 +1,95 @@
 # STATUS.md: Cré
 
-Short and current. Updated 2026-09-30 (M2 slice 5).
+Short and current. Updated 2026-09-30 (M2 slice 6).
 
 ## Now
 
 **M2 (multires + sculpt engine core): in progress on branch `m2`, stacked on `m1`.**
 **Started before M1 closed (user exception, 2026-09-29):** M1's remaining items are
 hands-on hardware checks only (tablet pens, the §2 feel check, a Mac; below).
+
+### M2 slice 6: the other 14 brushes, the falloff curve editor, the brush cursor (2026-09-30)
+
+- **Brushes** (`sculpt/ops/`, one file each, MUDBOX_PARITY §3): all 17 of PRD M2, in
+  §3's order in the Sculpt menu and the Sculpt Tools panel (a 4-column grid). Engine
+  hooks (additive): the dab's area-weighted average position and plane, per-vertex
+  normals on request, the stroke direction in world space; a brush can lock the first
+  dab's plane (Flatten), press once (Imprint) or scatter each dab into 3 smaller ones
+  from a per-stroke splitmix64 seed (Spray); latching brushes get the latched set's
+  normal (Smear). Ctrl inverts every brush but Grab and Smear; Shift smooths with any.
+
+  | Brush | Behaviour (Cré's reading of §3) | Defaults (Size, Strength; other) |
+  |---|---|---|
+  | Pinch | toward the stroke's centre line in the dab's plane, min(1, 0.5 w) per dab | 15, 25 |
+  | Flatten | toward the first dab's plane (locked), both sides, min(1, w) | 15, 25 |
+  | Foamy | along each vertex normal at 0.1 r w, relaxed toward the neighbours by min(1, 0.25 w) | 15, 25; soft falloff |
+  | Spray | 3 dabs per dab at random in its disc (radius 0.25-0.5, strength 0.5-1), each 0.6 r w along the average normal | 30, 25; spacing 0.5 |
+  | Repeat | separate impressions of the falloff, 0.3 r w, two radii apart | 15, 25; spacing 2 |
+  | Imprint | one impression per stroke, 0.5 r w | 40, 25 |
+  | Wax | rises toward a cap 0.1 r above the dab's plane at 0.1 r w, slowing to 0 at the cap | 15, 25 |
+  | Scrape | points above the dab's plane move down to it, min(1, w) | 15, 25 |
+  | Fill | points below the dab's plane move up to it, min(1, w) | 15, 25 |
+  | Knife | sinks 0.4 r w and closes in on the centre line by min(1, 0.5 w) | 8, 25; sharp falloff |
+  | Smear | latches; slides the latched set by the cursor offset less its normal part | 30, 100 |
+  | Bulge | along each vertex normal at 0.1 r w | 15, 25 |
+  | Amplify | away from the neighbours' mean by w (the umbrella detail) | 15, 25 |
+  | Contrast | heights from the dab's plane scaled by 1 + 0.5 w | 15, 25 |
+
+  §3 gives numbers for Sculpt only: every default above is to be compared with
+  Mudbox 2025 (open question). Out of scope (need M3 or later): stamps (Use Stamp,
+  Randomize, Imprint's drag-to-size, Repeat's and Spray's alphas), stencils, freeze,
+  Direction (Normal/Screen/X/Y/Z), Build Up, Remember Size, Flatten's per-dab option,
+  Grab along normal, Ctrl+Shift.
+- **Golden tests**: `tests/golden/brush_<id>.json` and `.png` for the 14; relief brushes
+  run on the Sculpt ridge (`"after"`), Fill fills the Knife groove (LESSON-TEST-015),
+  Smear drags across the ridge, Imprint is one click. `cre --golden-brushes` shows each
+  fixture after its baseline and hides the panels first (LESSON-UI-009). References
+  looked at: Pinch sharpens the ridge; Flatten raises a planar shelf along it; Foamy a
+  soft rounded ridge; Spray a scatter of bumps; Repeat a row of beads; Imprint one round
+  bump; Wax a ridge with a level top; Scrape shaves the ridge; Knife a thin crease;
+  Fill half fills it; Smear kinks the ridge sideways; Bulge a ridge; Amplify and
+  Contrast a sharper ridge. Sculpt, Smooth and Grab unchanged bit for bit.
+- **Falloff curve editor** (`app/curve_editor.h`, ARCHITECTURE §5, §4): up to 8
+  points, drag, add on click, right-click or Delete, a footprint disc. Keyboard: Tab /
+  Shift+Tab walk the points and leave past either end, Home / End, arrows nudge 0.01
+  (Shift 0.1), Insert or + adds, Delete / Backspace / - removes; focus frame, selected
+  point as a larger ring and its values as text; a QAccessible Chart whose description
+  is the summary. The **Falloff panel** (`app/falloff_dock.h`, View > Falloff Panel)
+  edits the current brush's falloff or its Strength / Size on Pressure curve, with the
+  12 presets, Reset and the two pressure toggles; curves live per brush for the
+  session (saving is M3). Sculpt Tools and Falloff scroll, so they do not hold the
+  window taller.
+- **Brush cursor** (`render::BrushCursor`): a light-on-dark screen-space ring of the
+  brush Size, drawn by the render thread; follows mouse hover and pen samples; hidden
+  with Alt, during navigation drags and outside the viewport. §3 / §4 describe no inner
+  ring, so there is none.
+- **TD-007 resolved**: the multires smoke's scripted edits go through a
+  `StrokeRecorder` onto the history. The Edit menu names every brush's stroke.
+
+Evidence (RTX 3080 Laptop, local):
+- Debug and release 261/261 ctest (253 before; +8 operator and engine-hook test cases),
+  MSVC warnings as errors; gcc 15 `-Wshadow -Werror` syntax check of every changed
+  file; clang-format; every file under 800 lines; `cre_core` / `cre_sculpt` untouched
+  by Qt or Vulkan.
+- Mutations (executables deleted before each build): of 16 brush mutants, 15 are killed
+  by the position golden; the 16th (Imprint applying every dab) survives it, because
+  its fixture is one click, and is killed by the Imprint operator test. The image half (`cre
+  --golden-brushes`) killed none of the 5 mutants tried with it (Pinch pushing, Flatten
+  per dab, Spray scattering 2, Imprint every dab, Fill at half gain): its tolerance
+  (mean ≤ 2 levels, ≤ 1 % of pixels over 24) is far above what a changed brush shape
+  does to a stroke covering 0.3 % of the 200x150 image (the Pinch mutant: mean 0.081,
+  no pixel over 24). It guards the rendering; the positions guard the brushes (open
+  question).
+- Real app (release, scratch profile, SendInput; frames in the scratchpad
+  `brushes2/shots/`): quad_sphere.obj, Shift+D x3, one stroke with each of the 17
+  brushes chosen through Sculpt menu mnemonics (`t01`-`t18`), Ctrl+Sculpt then Fill,
+  Shift over a ridge (smoothed), the ring following hover at each brush's Size; curve
+  editor by keyboard only from the viewport (`k01`-`k05`: 31 Tabs to the editor, point
+  3 raised with Shift+Up, moved with Right, Insert added point 4, Delete, End, Tab out
+  to Preset, Down x4 chose Sharp, Shift+Tab back onto the last point); a Sharp-falloff
+  stroke, Ctrl+Z ("Undid Sculpt Stroke"), Ctrl+Y, Alt+F4.
+- CI: not run. GitHub refused to start the jobs (account billing / spending limit,
+  LESSON-TEST-016); rerun when that is fixed.
 
 ### M2 slice 5: sculpting end to end: stroke worker, first brushes, undo (ADR-010, ADR-011, 2026-09-30)
 
@@ -221,17 +304,18 @@ M2 acceptance (PRD §6):
 
 | # | Criterion | Status |
 |---|---|---|
-| 1 | Golden-image test per brush | **pass for the three brushes so far** (Sculpt, Smooth, Grab; slice 5): positions per vertex (cre_headless) and rendered images (`cre_golden_brushes`, gpu). The other 14 brushes need theirs |
+| 1 | Golden-image test per brush | **pass locally for all 17** (slices 5 and 6): positions per vertex (cre_headless, tolerance 1e-5) and rendered images (`cre_golden_brushes`, gpu). The image half is loose (see slice 6 mutations); CI has not run slice 6 (billing) |
 | 2 | Brush latency ≤ 16 ms at 5 M polys | **pass locally for the stroke worker**, borderline end to end (slice 5, `cre --bench-stroke`): pen sample to patch p95 8.4-8.7 ms; to the frame's submission p95 15.3-16.8 ms at 165 Hz, display-bound at 60 Hz (p95 34 ms). "CI-reported on Windows" is not possible yet: the Windows runners have no GPU |
 | 3 | 10 k-quad base to level 6 within 10 % of the estimate | **pass**, measured: +0.19 % retained, +0.08 % peak (slice 1); with BVHs (slice 3) −3.4 % retained at level 6, −0.2 % all levels, peak −27.5 % |
 | 4 | Undo of 200 strokes bit-exact | **pass**: 200 random strokes through the stroke worker, undone and redone, bit-exact on every level (headless); 20 strokes at 5 M faces in the real app, bit-exact (`--bench-stroke`) |
 | 5 | Edit level 2, step to 5: smooth propagation, detail kept | **pass**: numeric (core test and smoke) and pictures inspected; a side-by-side with Mudbox is left to the user |
 
-Open in M2: the other 14 brushes, the falloff curve editor, symmetry, steady stroke
-and smoothing UI (the sampler has them), a brush cursor ring in the viewport,
-"Recompute subdivision" (§7), creases, a Preferences page for the level memory budget,
-levels in `.cre` (M6). Open questions (user): the Smooth gain and Grab defaults were
-chosen without Mudbox numbers (§3 gives none); whether PRD §5's 16 ms includes waiting
+Open in M2: symmetry (in progress on its own branch), steady stroke and smoothing UI
+(the sampler has them), "Recompute subdivision" (§7), creases, a Preferences page for
+the level memory budget, levels in `.cre` (M6). Open questions (user): every brush
+default but Sculpt's, and the Smooth gain, were chosen without Mudbox numbers (§3 gives
+none; slice 6 table); whether the image goldens should be tightened to catch brush
+shape changes (they need cross-GPU data first); whether PRD §5's 16 ms includes waiting
 for the display (see slice 5). CLAUDE.md names OpenSubdiv 3.6; the vcpkg baseline has
 3.5.0 (open question for the user: moving the baseline rebuilds every package, Qt
 included, LESSON-BUILD-003).
