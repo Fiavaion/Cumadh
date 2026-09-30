@@ -38,15 +38,16 @@ void StrokeWorker::push(Item item) {
     m_wake.notify_all();
 }
 
-void StrokeWorker::beginStroke(MultiresMesh& mesh, std::size_t object, const StrokeSettings& settings,
-                               const Camera& camera, std::timed_mutex* meshLock) {
+void StrokeWorker::beginStroke(std::shared_ptr<MultiresMesh> mesh, std::size_t object,
+                               const StrokeSettings& settings, const Camera& camera,
+                               std::shared_ptr<std::timed_mutex> meshLock) {
     Item item;
     item.kind = Item::Kind::Begin;
-    item.mesh = &mesh;
+    item.mesh = std::move(mesh);
     item.object = object;
     item.settings = settings;
     item.camera = camera;
-    item.meshLock = meshLock;
+    item.meshLock = std::move(meshLock);
     push(std::move(item));
 }
 
@@ -112,9 +113,9 @@ void StrokeWorker::process(std::deque<Item>& batch) {
     for (Item& item : batch) {
         switch (item.kind) {
         case Item::Kind::Begin:
-            m_mesh = item.mesh;
+            m_mesh = std::move(item.mesh);
             m_object = item.object;
-            m_meshLock = item.meshLock;
+            m_meshLock = std::move(item.meshLock);
             lockMesh();
             m_engine = std::make_unique<StrokeEngine>(*m_mesh, item.settings, item.camera);
             m_started = m_engine->begin();
@@ -135,7 +136,6 @@ void StrokeWorker::process(std::deque<Item>& batch) {
             lockMesh();
             StrokeOutcome outcome;
             outcome.object = m_object;
-            outcome.mesh = m_mesh;
             outcome.started = m_started;
             outcome.delta = m_engine->finish(std::move(item.label));
             outcome.stats = m_engine->stats();
@@ -153,6 +153,8 @@ void StrokeWorker::process(std::deque<Item>& batch) {
             if (meshLock.owns_lock()) {
                 meshLock.unlock();
             }
+            outcome.mesh = std::move(m_mesh); // the delta points into it
+            m_meshLock.reset();
             if (m_finished) {
                 m_finished(outcome);
             }

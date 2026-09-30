@@ -1,7 +1,10 @@
-// The StrokeWorker thread (sculpt/stroke_worker.h; ARCHITECTURE §3, §7): it gives the
-// same edits as the engine run directly, hands every dirtied leaf to the patch sink, and
-// its strokes undo bit-exactly (PRD M2 "Undo of 200 strokes restores mesh bit-exactly",
-// here end to end through the worker, with random brushes on random levels).
+// The StrokeWorker thread (sculpt/stroke_worker.h; ARCHITECTURE §3, §7; ADR-011): it
+// gives the same edits as the engine run directly, hands every dirtied leaf to the patch
+// sink, writes only under the mesh lock, keeps the mesh and the lock alive for as long
+// as it uses them, reports a stroke as in progress until its finished callback has
+// returned, and its strokes undo bit-exactly (PRD M2 "Undo of 200 strokes restores mesh
+// bit-exactly", here end to end through the worker, with random brushes on random
+// levels).
 
 #include "sculpt/stroke_worker.h"
 
@@ -13,11 +16,14 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
+#include <atomic>
+#include <chrono>
 #include <cstring>
 #include <memory>
 #include <mutex>
 #include <random>
 #include <set>
+#include <thread>
 #include <vector>
 
 using namespace cre;
@@ -34,9 +40,10 @@ StrokeSettings settingsFor(BrushKind kind) {
 }
 
 // Feeds a stroke to the worker as the UI thread does, one sample at a time.
-void feed(StrokeWorker& worker, MultiresMesh& mesh, const StrokeSettings& settings,
-          const std::vector<input::PointerSample>& samples, std::timed_mutex* lock = nullptr) {
-    worker.beginStroke(mesh, 0, settings, sphereCamera(), lock);
+void feed(StrokeWorker& worker, std::shared_ptr<MultiresMesh> mesh, const StrokeSettings& settings,
+          const std::vector<input::PointerSample>& samples,
+          std::shared_ptr<std::timed_mutex> lock = nullptr) {
+    worker.beginStroke(std::move(mesh), 0, settings, sphereCamera(), std::move(lock));
     for (const input::PointerSample& sample : samples) {
         worker.addSample(StrokeSample{sample, kViewport, steadyNowNs()});
     }
@@ -48,7 +55,7 @@ void feed(StrokeWorker& worker, MultiresMesh& mesh, const StrokeSettings& settin
 TEST_CASE("The worker edits the mesh exactly as the engine does and patches every dirty leaf",
           "[sculpt][worker]") {
     MultiresMesh direct = goldenSphere(2);
-    MultiresMesh viaWorker = direct;
+    auto viaWorker = std::make_shared<MultiresMesh>(direct);
     const auto samples = curvedStroke(Vec2{360.0f, 280.0f}, Vec2{400.0f, 250.0f}, Vec2{440.0f, 300.0f}, 40);
 
     StrokeEngine engine(direct, settingsFor(BrushKind::Sculpt), sphereCamera());
@@ -65,7 +72,7 @@ TEST_CASE("The worker edits the mesh exactly as the engine does and patches ever
     int patches = 0;
     uint64_t earliestSource = 0;
     StrokeOutcome result;
-    std::timed_mutex meshLock;
+    auto meshLock = std::make_shared<std::timed_mutex>();
     {
         StrokeWorker worker(
             [&](std::size_t object, std::shared_ptr<const VertexPatch> patch, uint64_t sourceNs) {
@@ -79,14 +86,15 @@ TEST_CASE("The worker edits the mesh exactly as the engine does and patches ever
                 }
             },
             [&](StrokeOutcome& outcome) { result = std::move(outcome); });
-        feed(worker, viaWorker, settingsFor(BrushKind::Sculpt), samples, &meshLock);
+        feed(worker, viaWorker, settingsFor(BrushKind::Sculpt), samples, meshLock);
         worker.waitUntilIdle();
         CHECK_FALSE(worker.strokeInProgress());
     }
     REQUIRE(result.delta != nullptr);
     CHECK(result.started);
     CHECK(result.stats.hits > 0);
-    CHECK(undo_test::sameBits(viaWorker.active().positions, direct.active().positions));
+    CHECK(result.mesh == viaWorker); // the outcome names the mesh its delta points into
+    CHECK(undo_test::sameBits(viaWorker->active().positions, direct.active().positions));
     CHECK(std::equal(result.delta->vertices().begin(), result.delta->vertices().end(),
                      expected->vertices().begin(), expected->vertices().end()));
     CHECK(patches >= 1);
@@ -94,13 +102,13 @@ TEST_CASE("The worker edits the mesh exactly as the engine does and patches ever
         INFO("leaf " << leaf);
         CHECK(patchedLeaves.count(leaf) == 1); // a patch also carries the neighbours
     }
-    CHECK(viaWorker.levelBvh(2)->takeDirtyLeaves().empty()); // the worker took them all
-    CHECK(meshLock.try_lock());                              // released after the stroke
-    meshLock.unlock();
+    CHECK(viaWorker->levelBvh(2)->takeDirtyLeaves().empty()); // the worker took them all
+    CHECK(meshLock->try_lock());                              // released after the stroke
+    meshLock->unlock();
 }
 
 TEST_CASE("A stroke left open when the worker stops is ended and reported", "[sculpt][worker]") {
-    MultiresMesh mesh = goldenSphere(1);
+    auto mesh = std::make_shared<MultiresMesh>(goldenSphere(1));
     StrokeOutcome result;
     {
         StrokeWorker worker(nullptr, [&](StrokeOutcome& outcome) { result = std::move(outcome); });
@@ -119,7 +127,8 @@ TEST_CASE("A stroke left open when the worker stops is ended and reported", "[sc
 // level steps between them are not undoable), each pushed on the UndoStack as the app
 // does; then all undone, and all redone.
 TEST_CASE("200 random strokes through the worker undo and redo bit-exactly", "[sculpt][worker][undo]") {
-    MultiresMesh mesh(makeQuadSphere(8));
+    auto shared = std::make_shared<MultiresMesh>(makeQuadSphere(8));
+    MultiresMesh& mesh = *shared;
     REQUIRE(mesh.addLevel().status == AddLevelStatus::Added);
     REQUIRE(mesh.addLevel().status == AddLevelStatus::Added);
     const MultiresMesh start = mesh;
@@ -140,7 +149,7 @@ TEST_CASE("200 random strokes through the worker undo and redo bit-exactly", "[s
         const std::size_t level = rng() % mesh.levelCount();
         REQUIRE(mesh.setActiveLevel(level)); // the UI thread, between strokes
         const auto kind = static_cast<BrushKind>(rng() % kBrushKindCount);
-        feed(worker, mesh, settingsFor(kind), randomStroke(rng, 12));
+        feed(worker, shared, settingsFor(kind), randomStroke(rng, 12));
         worker.waitUntilIdle();
         std::unique_ptr<StrokeDelta> delta;
         {
@@ -173,4 +182,100 @@ TEST_CASE("200 random strokes through the worker undo and redo bit-exactly", "[s
     while (stack.redo()) {
     }
     undo_test::requireSameMesh(mesh, end);
+}
+
+// ---- The one-writer rule and ownership (ADR-011). Each test was shown to fail on the
+// mutant its comment names. ----
+
+namespace {
+
+// Two positions arrays with the same bits.
+bool unchanged(const std::vector<Vec3>& a, const std::vector<Vec3>& b) {
+    return a.size() == b.size() && std::memcmp(a.data(), b.data(), a.size() * sizeof(Vec3)) == 0;
+}
+
+const auto kBlocked = std::chrono::milliseconds(300);
+
+std::vector<input::PointerSample> shortStroke() {
+    return curvedStroke(Vec2{360.0f, 280.0f}, Vec2{400.0f, 250.0f}, Vec2{440.0f, 300.0f}, 30);
+}
+
+} // namespace
+
+TEST_CASE("The worker writes the mesh only while it holds the mesh lock", "[sculpt][worker][concurrency]") {
+    // Mutant: the worker never takes the lock. It then sculpts while this thread holds it.
+    auto mesh = std::make_shared<MultiresMesh>(goldenSphere(2));
+    const std::vector<Vec3> before = mesh->active().positions;
+    auto lock = std::make_shared<std::timed_mutex>();
+    StrokeWorker worker(nullptr, nullptr);
+
+    lock->lock(); // a UI-thread reader, or an undo job, holds it
+    feed(worker, mesh, settingsFor(BrushKind::Sculpt), shortStroke(), lock);
+    std::this_thread::sleep_for(kBlocked);
+    CHECK(worker.strokeInProgress());
+    CHECK(unchanged(mesh->active().positions, before)); // safe to read: the worker must be waiting
+    lock->unlock();
+
+    worker.waitUntilIdle();
+    CHECK_FALSE(unchanged(mesh->active().positions, before));
+}
+
+TEST_CASE("The worker keeps the mesh and its lock alive while it uses them",
+          "[sculpt][worker][concurrency]") {
+    // B1 of the M2 review: the owner (the viewport) was destroyed before the worker was
+    // joined, freeing the scene and the lock under it. Mutant: the worker holds a
+    // non-owning pointer (as the old raw MultiresMesh*), so the mesh dies with the
+    // owner's reference.
+    auto mesh = std::make_shared<MultiresMesh>(goldenSphere(2));
+    auto lock = std::make_shared<std::timed_mutex>();
+    const std::weak_ptr<MultiresMesh> meshAlive = mesh;
+    const std::weak_ptr<std::timed_mutex> lockAlive = lock;
+    std::timed_mutex* heldLock = lock.get();
+
+    std::mutex resultMutex;
+    StrokeOutcome result;
+    StrokeWorker worker(nullptr, [&](StrokeOutcome& outcome) {
+        const std::lock_guard guard(resultMutex);
+        result = std::move(outcome);
+    });
+    heldLock->lock(); // the worker falls behind
+    feed(worker, mesh, settingsFor(BrushKind::Sculpt), shortStroke(), lock);
+    mesh.reset(); // the owner goes: only its own references may go with it
+    lock.reset();
+    CHECK_FALSE(meshAlive.expired());
+    CHECK_FALSE(lockAlive.expired());
+    heldLock->unlock(); // still alive: the worker owns it too
+    worker.waitUntilIdle();
+
+    CHECK(lockAlive.expired()); // released once the stroke was handed over
+    {
+        const std::lock_guard guard(resultMutex);
+        REQUIRE(result.delta != nullptr);
+        CHECK_FALSE(meshAlive.expired()); // the outcome's delta points into it
+        result = StrokeOutcome{};
+    }
+    CHECK(meshAlive.expired());
+}
+
+TEST_CASE("A stroke is in progress until its finished callback has returned",
+          "[sculpt][worker][concurrency]") {
+    // The owner records the stroke's undo entry from the callback (a queued call in the
+    // app); until then level commands, undo and Import stay refused. Mutant: the worker
+    // counts the stroke as finished before it calls back.
+    auto mesh = std::make_shared<MultiresMesh>(goldenSphere(1));
+    std::atomic<bool> busyInCallback{false};
+    std::atomic<bool> callbackReturned{false};
+    std::atomic<StrokeWorker*> self{nullptr};
+    StrokeWorker worker(nullptr, [&](StrokeOutcome&) {
+        busyInCallback = self.load()->strokeInProgress();
+        std::this_thread::sleep_for(kBlocked); // the owner takes its time
+        callbackReturned = true;
+    });
+    self = &worker;
+    feed(worker, mesh, settingsFor(BrushKind::Sculpt),
+         curvedStroke(Vec2{380.0f, 280.0f}, Vec2{400.0f, 300.0f}, Vec2{420.0f, 290.0f}, 10));
+    worker.waitUntilIdle();
+    CHECK(callbackReturned);
+    CHECK(busyInCallback);
+    CHECK_FALSE(worker.strokeInProgress());
 }

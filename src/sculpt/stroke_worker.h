@@ -19,11 +19,18 @@
 // hands it to the sink, which queues it for the render thread. A slow frame therefore
 // makes the next patch cover more dabs, never makes the input wait.
 //
-// Ownership (ARCHITECTURE §7, one writer per mesh): from beginStroke until the
+// Ownership (ARCHITECTURE §7, one writer per mesh; ADR-011): from beginStroke until the
 // StrokeFinished callback has returned, the worker is the mesh's only writer. The owner
 // must not write the mesh (undo, level operations) until then, and reads it from other
 // threads only under `meshLock`, which the worker holds while it applies a batch and
 // builds its patch. The callbacks run on the worker thread.
+//
+// Lifetime: the worker shares ownership of the mesh and of its lock (shared_ptr; in
+// the app the mesh pointer aliases the scene that holds it), from beginStroke until the
+// stroke's outcome is handed over, and the outcome keeps the mesh alive after that. So
+// the order in which the owner's objects are destroyed cannot free either under the
+// worker: destroying the StrokeWorker finishes and joins, and whatever else goes
+// first only drops its own reference.
 //
 // Latency (PRD §5): each sample carries the time the UI thread received it; a patch
 // carries the earliest such time among the samples of its batch, so the sink can
@@ -65,7 +72,9 @@ uint64_t steadyNowNs();
 // A stroke's outcome: its undo record (null if it moved nothing) and statistics.
 struct StrokeOutcome {
     std::size_t object = 0;
-    MultiresMesh* mesh = nullptr;
+    // The mesh the stroke edited, kept alive for the delta, which points into it; the
+    // owner compares it with what it shows now before recording the delta.
+    std::shared_ptr<MultiresMesh> mesh;
     std::unique_ptr<StrokeDelta> delta;
     StrokeStats stats;
     bool started = false; // false: the level was stale or had no BVH, nothing was written
@@ -92,10 +101,11 @@ class StrokeWorker {
 
     // ---- UI thread ----
     // Starts a stroke on `mesh` (scene object `object`), on its active level, seen
-    // through `camera`. `meshLock` (may be null) is held while the worker writes.
-    // Precondition: no stroke in progress.
-    void beginStroke(MultiresMesh& mesh, std::size_t object, const StrokeSettings& settings,
-                     const Camera& camera, std::timed_mutex* meshLock);
+    // through `camera`. `meshLock` (may be null) is held while the worker writes. The
+    // worker keeps both alive until the stroke is finished (see above). Strokes queue
+    // behind each other.
+    void beginStroke(std::shared_ptr<MultiresMesh> mesh, std::size_t object, const StrokeSettings& settings,
+                     const Camera& camera, std::shared_ptr<std::timed_mutex> meshLock);
     void addSample(const StrokeSample& sample);
     // Ends the stroke; `label` names its undo entry.
     void endStroke(std::string label);
@@ -110,11 +120,11 @@ class StrokeWorker {
     struct Item {
         enum class Kind { Begin, Sample, End } kind = Kind::Sample;
         StrokeSample sample;
-        MultiresMesh* mesh = nullptr;
+        std::shared_ptr<MultiresMesh> mesh;
         std::size_t object = 0;
         StrokeSettings settings;
         Camera camera;
-        std::timed_mutex* meshLock = nullptr;
+        std::shared_ptr<std::timed_mutex> meshLock;
         std::string label;
     };
 
@@ -136,9 +146,9 @@ class StrokeWorker {
 
     // Worker thread only.
     std::unique_ptr<StrokeEngine> m_engine;
-    MultiresMesh* m_mesh = nullptr;
+    std::shared_ptr<MultiresMesh> m_mesh;
     std::size_t m_object = 0;
-    std::timed_mutex* m_meshLock = nullptr;
+    std::shared_ptr<std::timed_mutex> m_meshLock;
     bool m_started = false;
     uint32_t m_batches = 0;
     double m_dabMs = 0.0;
