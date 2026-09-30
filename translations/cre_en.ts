@@ -1538,7 +1538,7 @@ Press Esc to cancel.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Mirror &amp;type:</source>
+        <source>Mirror t&amp;ype:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

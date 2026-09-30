@@ -97,7 +97,7 @@ SymmetryPanel::SymmetryPanel(SymmetryController* symmetry, QMenu* sculptMenu, Ho
     }
     m_choice->setAccessibleName(tr("Mirror"));
     m_choice->setFocusPolicy(Qt::StrongFocus);
-    auto* choiceLabel = new QLabel(tr("Mirror &type:"), this);
+    auto* choiceLabel = new QLabel(tr("Mirror t&ype:"), this);
     choiceLabel->setBuddy(m_choice);
 
     // One row, so the dock stays short: the list, then the two centre-edge commands.
