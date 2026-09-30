@@ -183,7 +183,7 @@ AddLevelResult MultiresMesh::addLevel(const MemoryBudget& budget) {
     return result;
 }
 
-LevelBuild MultiresMesh::buildNextLevel() const {
+LevelBuild MultiresMesh::buildNextLevel(bool withBvh) const {
     LevelBuild build;
     const std::size_t top = highestLevel();
     if (!isCurrent(top)) {
@@ -207,6 +207,9 @@ LevelBuild MultiresMesh::buildNextLevel() const {
     level.frames.resize(positions.size());
     computeTangentFrames(*level.mesh, level.smoothed, level.frames);
     level.detail.assign(positions.size(), Vec3{});
+    if (withBvh && m_baseBvh) {
+        level.bvh = LevelBvh::build(m_baseBvh, base(), *level.mesh, top + 1);
+    }
     build.level = std::move(level);
     return build;
 }
@@ -358,11 +361,13 @@ void MultiresMesh::rebuildLevel(std::size_t index, std::string& error) {
     const Mesh& below = *m_levels[index - 1].mesh;
     MultiresLevel& level = m_levels[index];
     bool done = false;
+    bool unchanged = false; // nothing below this level moved: its arrays stand
     if (m_partialResmoothing && !m_editsUnknown && m_baseBvh) {
         const std::vector<uint8_t> region = staleRegion(index);
         const auto flagged = static_cast<uint64_t>(std::count(region.begin(), region.end(), uint8_t{1}));
         if (region.empty() || flagged == 0) {
             done = true; // nothing below this level moved
+            unchanged = true;
         } else if (2 * flagged <= region.size()) {
             uint64_t recomputed = 0;
             const LevelArrays arrays{*level.mesh, level.smoothed, level.frames, level.detail,
@@ -387,7 +392,7 @@ void MultiresMesh::rebuildLevel(std::size_t index, std::string& error) {
     }
     // Only the active level can have a BVH here (the edit was below it): refit it, and
     // everything it shows needs uploading again.
-    if (level.bvh) {
+    if (level.bvh && !unchanged) {
         level.bvh->refitAll(*level.mesh);
         for (uint32_t leaf = 0; leaf < level.bvh->leaves().size(); ++leaf) {
             level.bvh->markDirty(leaf);

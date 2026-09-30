@@ -153,8 +153,10 @@ class MultiresMesh {
     AddLevelResult addLevel(const MemoryBudget& budget = {});
     // The two halves of addLevel(), for building on a worker thread: the level above
     // the highest one, built from it (which must be current), and appending it. Adding
-    // keeps the active level; setActiveLevel() then shows it.
-    LevelBuild buildNextLevel() const;
+    // keeps the active level; setActiveLevel() then shows it. `withBvh` also builds the
+    // new level's BVH (what showing it needs), so that appending and showing it on
+    // another thread is quick.
+    LevelBuild buildNextLevel(bool withBvh = false) const;
     void commitLevel(MultiresLevel level);
 
     // MUDBOX_PARITY §7 "Delete highest level". The base cannot be deleted. If it was

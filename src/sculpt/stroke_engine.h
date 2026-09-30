@@ -1,0 +1,118 @@
+#pragma once
+
+// One stroke, from pointer samples to mesh edits (ARCHITECTURE §3, the world-space half
+// of the stroke pipeline): the StrokeSampler's screen-space dabs, each turned into an
+// edit of the active level:
+//
+//   ray       through the dab's pixel, from the camera the stroke started with
+//   hit       the active level's BVH ray cast (a dab off the surface does nothing)
+//   radius    the dab's screen radius (MUDBOX_PARITY §3: Size is a radius in screen
+//             pixels) in world units at the hit's depth
+//   gather    the BVH's vertices within that radius
+//   weights   falloffLUT(d / r) x strength x pressure mapping x (1 - freeze); freeze is
+//             M3's mask, 0 until then
+//   region    the average normal, and neighbour means for Smooth (dab_region.h)
+//   apply     the brush operator's new positions (sculpt/ops/)
+//   record    StrokeRecorder::recordBefore, then MultiresMesh::setPositions, which stores
+//             offsets, records the edit for re-smoothing, marks the BVH leaves dirty and
+//             refits their boxes
+//
+// Latching brushes (Grab) gather once, at the first dab that hits, and move that set
+// for the rest of the stroke. The engine never reads or clears the dirty flags: its
+// owner turns them into GPU patches between batches of samples (stroke_worker.h).
+//
+// Deterministic: the same mesh, camera, settings and samples give the same bits (the
+// golden tests of every brush rely on it). Single-threaded; the caller is the mesh's
+// one writer for the stroke's duration (ARCHITECTURE §7).
+
+#include "core/bvh/level_bvh.h"
+#include "core/input/pointer_sample.h"
+#include "core/math/vec.h"
+#include "core/scene/camera.h"
+#include "core/undo/stroke_delta.h"
+#include "sculpt/brush_preset.h"
+#include "sculpt/dab_region.h"
+#include "sculpt/falloff_curve.h"
+#include "sculpt/ops/brush_op.h"
+#include "sculpt/stroke_sampler.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <vector>
+
+namespace cre {
+class MultiresMesh;
+}
+
+namespace cre::sculpt {
+
+struct StrokeSettings {
+    BrushKind brush = BrushKind::Sculpt;
+    BrushPreset preset = defaultBrushPreset(BrushKind::Sculpt);
+    bool invert = false; // MUDBOX_PARITY §3 "Invert (Ctrl while sculpting)", read at the press
+};
+
+struct StrokeStats {
+    uint32_t dabs = 0;          // dabs the sampler produced
+    uint32_t hits = 0;          // dabs that edited the mesh
+    uint64_t verticesMoved = 0; // summed over dabs
+};
+
+// The world units one screen pixel spans at `point`'s depth: the conversion of a
+// brush's screen radius (MUDBOX_PARITY §3 "Size is in screen pixels") to the surface.
+float worldUnitsPerPixelAt(const Camera& camera, Vec3 point, float viewportHeightPixels);
+
+class StrokeEngine {
+  public:
+    // A stroke on `mesh`'s active level as seen through `camera` (a snapshot: moving the
+    // camera during a stroke does not bend it). The mesh must outlive the engine.
+    StrokeEngine(MultiresMesh& mesh, const StrokeSettings& settings, const Camera& camera);
+
+    // Starts recording. False, and nothing will be written, if the active level is
+    // stale or has no BVH.
+    bool begin();
+    // The next sample of the stroke (as InputRecorder stores them), with the viewport's
+    // size in pixels when it was recorded. Applies the dabs that became final.
+    void add(const input::PointerSample& sample, Vec2 viewportPixels);
+    // Applies the remaining dabs and ends the stroke. The undo record of everything the
+    // stroke moved (already applied), or null if it moved nothing. `label` names it in
+    // the Edit menu.
+    std::unique_ptr<StrokeDelta> finish(std::string label);
+
+    std::size_t level() const { return m_level; }
+    const StrokeStats& stats() const { return m_stats; }
+
+  private:
+    void applyDabs();
+    void applyDab(const Dab& dab);
+    // Latching brushes: gathers and weighs the latched set at `hit`.
+    void latch(Vec3 hit, float radius, float strength);
+
+    MultiresMesh& m_mesh;
+    StrokeSettings m_settings;
+    Camera m_camera;
+    Vec2 m_viewport{1.0f, 1.0f};
+    std::unique_ptr<BrushOp> m_op;
+    FalloffLut m_falloff;
+    StrokeSampler m_sampler;
+    StrokeRecorder m_recorder;
+    DabRegion m_region;
+    std::size_t m_level = 0;
+    bool m_started = false;
+    StrokeStats m_stats;
+
+    // Scratch, reused between dabs.
+    std::vector<Dab> m_dabs;
+    std::vector<GatherHit> m_gathered;
+    std::vector<uint32_t> m_vertices;
+    std::vector<float> m_weights;
+    std::vector<Vec3> m_positions;
+
+    // Latching brushes: the set taken at the first hit.
+    bool m_latched = false;
+    Vec3 m_anchor;
+    std::vector<Vec3> m_latchedPositions;
+};
+
+} // namespace cre::sculpt

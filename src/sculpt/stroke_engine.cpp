@@ -1,0 +1,145 @@
+#include "sculpt/stroke_engine.h"
+
+#include "core/mesh/mesh.h"
+#include "core/multires/multires_mesh.h"
+#include "core/scene/navigation.h"
+
+#include <cmath>
+#include <optional>
+#include <utility>
+
+namespace cre::sculpt {
+namespace {
+
+// ARCHITECTURE §2.3: brushes multiply their weight by (1 - freeze). Freeze is M3's
+// paintable mask; until it exists nothing is frozen.
+constexpr float kFreeze = 0.0f;
+
+} // namespace
+
+float worldUnitsPerPixelAt(const Camera& camera, Vec3 point, float viewportHeightPixels) {
+    if (camera.projection == ProjectionMode::Orthographic) {
+        return camera.worldUnitsPerPixel(viewportHeightPixels); // the same at every depth
+    }
+    const float depth = dot(point - camera.eye(), camera.forward());
+    const float height = 2.0f * depth * std::tan(camera.fieldOfViewY * 0.5f);
+    return height / std::fmax(viewportHeightPixels, 1.0f);
+}
+
+StrokeEngine::StrokeEngine(MultiresMesh& mesh, const StrokeSettings& settings, const Camera& camera)
+    : m_mesh(mesh), m_settings(settings), m_camera(camera), m_op(makeBrushOp(settings.brush)),
+      m_falloff(settings.preset.falloff), m_sampler(settings.preset), m_recorder(mesh) {}
+
+bool StrokeEngine::begin() {
+    m_level = m_mesh.activeLevel();
+    if (m_mesh.levelBvh(m_level) == nullptr || !m_recorder.beginStroke(m_level)) {
+        return false;
+    }
+    m_started = true;
+    return true;
+}
+
+void StrokeEngine::add(const input::PointerSample& sample, Vec2 viewportPixels) {
+    if (!m_started) {
+        return;
+    }
+    m_viewport = viewportPixels;
+    m_sampler.add(sample, m_dabs);
+    applyDabs();
+}
+
+std::unique_ptr<StrokeDelta> StrokeEngine::finish(std::string label) {
+    if (!m_started) {
+        return nullptr;
+    }
+    m_sampler.finish(m_dabs);
+    applyDabs();
+    m_started = false;
+    return m_recorder.endStroke(std::move(label));
+}
+
+void StrokeEngine::applyDabs() {
+    for (const Dab& dab : m_dabs) {
+        applyDab(dab);
+    }
+    m_dabs.clear();
+}
+
+void StrokeEngine::latch(Vec3 hit, float radius, float strength) {
+    m_gathered.clear();
+    m_mesh.gather(hit, radius, m_gathered);
+    m_vertices.clear();
+    m_weights.clear();
+    m_latchedPositions.clear();
+    const Mesh& level = m_mesh.level(m_level);
+    for (const GatherHit& g : m_gathered) {
+        m_vertices.push_back(g.vertex);
+        m_weights.push_back(m_falloff.sample(g.distance / radius) * strength * (1.0f - kFreeze));
+        m_latchedPositions.push_back(level.positions[g.vertex]);
+    }
+    m_anchor = hit;
+    m_latched = true;
+}
+
+void StrokeEngine::applyDab(const Dab& dab) {
+    ++m_stats.dabs;
+    const Ray ray = rayThroughPixel(m_camera, dab.position, m_viewport);
+    WorldDab world;
+    world.strength = dab.strength;
+    world.invert = m_settings.invert;
+    world.viewDirection = m_camera.forward();
+
+    if (m_op->latchesVertices() && m_latched) {
+        // Where the cursor is now, in the view plane through the latched point.
+        const float along = dot(ray.direction, world.viewDirection);
+        if (std::fabs(along) < 1e-6f) {
+            return;
+        }
+        const float t = dot(m_anchor - ray.origin, world.viewDirection) / along;
+        world.centre = m_anchor;
+        world.grabOffset = ray.origin + ray.direction * t - m_anchor;
+    } else {
+        const std::optional<RayHit> hit = m_mesh.raycast(ray);
+        if (!hit) {
+            return; // off the surface: this dab does nothing
+        }
+        world.centre = hit->point;
+        world.radius = dab.radius * worldUnitsPerPixelAt(m_camera, hit->point, m_viewport.y);
+        if (!(world.radius > 0.0f)) {
+            return;
+        }
+        if (m_op->latchesVertices()) {
+            latch(hit->point, world.radius, dab.strength); // the first dab: offset zero
+        } else {
+            m_gathered.clear();
+            m_mesh.gather(hit->point, world.radius, m_gathered);
+            m_vertices.clear();
+            m_weights.clear();
+            for (const GatherHit& g : m_gathered) {
+                m_vertices.push_back(g.vertex);
+                m_weights.push_back(m_falloff.sample(g.distance / world.radius) * dab.strength *
+                                    (1.0f - kFreeze));
+            }
+        }
+    }
+    if (m_vertices.empty()) {
+        return;
+    }
+
+    const Mesh& level = m_mesh.level(m_level);
+    if (!m_op->latchesVertices()) {
+        m_region.scan(level, *m_mesh.levelBvh(m_level), m_vertices, m_op->needsNeighbours());
+        world.averageNormal = m_region.averageNormal();
+    }
+    m_positions.resize(m_vertices.size());
+    const BrushInput input{level, m_vertices, m_weights, m_latchedPositions, m_region.neighbourMean(), world};
+    m_op->apply(input, m_positions);
+
+    m_recorder.recordBefore(m_vertices);
+    if (m_mesh.setPositions(m_level, m_vertices, m_positions)) {
+        ++m_stats.hits;
+        m_stats.verticesMoved += m_vertices.size();
+    }
+}
+
+} // namespace cre::sculpt

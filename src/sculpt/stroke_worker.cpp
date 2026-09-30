@@ -1,0 +1,190 @@
+#include "sculpt/stroke_worker.h"
+
+#include "core/bvh/vertex_patch.h"
+#include "core/multires/multires_mesh.h"
+
+#include <chrono>
+#include <limits>
+#include <utility>
+
+namespace cre::sculpt {
+
+uint64_t steadyNowNs() {
+    return static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(
+                                     std::chrono::steady_clock::now().time_since_epoch())
+                                     .count());
+}
+
+StrokeWorker::StrokeWorker(PatchSink sink, StrokeFinished finished)
+    : m_sink(std::move(sink)), m_finished(std::move(finished)), m_thread([this] { run(); }) {}
+
+StrokeWorker::~StrokeWorker() {
+    {
+        const std::lock_guard lock(m_mutex);
+        m_stop = true;
+    }
+    m_wake.notify_all();
+    m_thread.join();
+}
+
+void StrokeWorker::push(Item item) {
+    {
+        const std::lock_guard lock(m_mutex);
+        if (item.kind == Item::Kind::Begin) {
+            ++m_strokes;
+        }
+        m_queue.push_back(std::move(item));
+    }
+    m_wake.notify_all();
+}
+
+void StrokeWorker::beginStroke(MultiresMesh& mesh, std::size_t object, const StrokeSettings& settings,
+                               const Camera& camera, std::timed_mutex* meshLock) {
+    Item item;
+    item.kind = Item::Kind::Begin;
+    item.mesh = &mesh;
+    item.object = object;
+    item.settings = settings;
+    item.camera = camera;
+    item.meshLock = meshLock;
+    push(std::move(item));
+}
+
+void StrokeWorker::addSample(const StrokeSample& sample) {
+    Item item;
+    item.kind = Item::Kind::Sample;
+    item.sample = sample;
+    push(std::move(item));
+}
+
+void StrokeWorker::endStroke(std::string label) {
+    Item item;
+    item.kind = Item::Kind::End;
+    item.label = std::move(label);
+    push(std::move(item));
+}
+
+bool StrokeWorker::strokeInProgress() const {
+    const std::lock_guard lock(m_mutex);
+    return m_strokes > 0;
+}
+
+void StrokeWorker::waitUntilIdle() {
+    std::unique_lock lock(m_mutex);
+    m_idle.wait(lock, [this] { return m_strokes == 0; });
+}
+
+void StrokeWorker::run() {
+    for (;;) {
+        std::deque<Item> batch;
+        {
+            std::unique_lock lock(m_mutex);
+            m_wake.wait(lock, [this] { return m_stop || !m_queue.empty(); });
+            if (m_queue.empty()) {
+                break; // stopping, and everything queued is done
+            }
+            batch.swap(m_queue);
+        }
+        process(batch);
+    }
+    if (m_engine) { // a stroke begun but never ended: end it so its edits can be undone
+        std::deque<Item> end(1);
+        end.front().kind = Item::Kind::End;
+        end.front().label = "Stroke";
+        process(end);
+    }
+}
+
+void StrokeWorker::process(std::deque<Item>& batch) {
+    using Clock = std::chrono::steady_clock;
+    const auto started = Clock::now();
+    const auto milliseconds = [](Clock::duration d) {
+        return std::chrono::duration<double, std::milli>(d).count();
+    };
+    ++m_batches;
+    uint64_t sourceNs = std::numeric_limits<uint64_t>::max();
+    std::unique_lock<std::timed_mutex> meshLock;
+    const auto lockMesh = [&] {
+        if (m_meshLock != nullptr && !meshLock.owns_lock()) {
+            meshLock = std::unique_lock<std::timed_mutex>(*m_meshLock);
+        }
+    };
+    for (Item& item : batch) {
+        switch (item.kind) {
+        case Item::Kind::Begin:
+            m_mesh = item.mesh;
+            m_object = item.object;
+            m_meshLock = item.meshLock;
+            lockMesh();
+            m_engine = std::make_unique<StrokeEngine>(*m_mesh, item.settings, item.camera);
+            m_started = m_engine->begin();
+            break;
+        case Item::Kind::Sample:
+            if (m_engine && m_started) {
+                lockMesh();
+                m_engine->add(item.sample.sample, item.sample.viewportPixels);
+                if (item.sample.receivedNs != 0 && item.sample.receivedNs < sourceNs) {
+                    sourceNs = item.sample.receivedNs;
+                }
+            }
+            break;
+        case Item::Kind::End: {
+            if (!m_engine) {
+                break;
+            }
+            lockMesh();
+            StrokeOutcome outcome;
+            outcome.object = m_object;
+            outcome.mesh = m_mesh;
+            outcome.started = m_started;
+            outcome.delta = m_engine->finish(std::move(item.label));
+            outcome.stats = m_engine->stats();
+            const auto flushed = Clock::now();
+            m_dabMs += milliseconds(flushed - started);
+            if (m_started) {
+                flushPatch(sourceNs == std::numeric_limits<uint64_t>::max() ? 0 : sourceNs);
+            }
+            m_patchMs += milliseconds(Clock::now() - flushed);
+            outcome.batches = std::exchange(m_batches, 0);
+            outcome.dabMs = std::exchange(m_dabMs, 0.0);
+            outcome.patchMs = std::exchange(m_patchMs, 0.0);
+            sourceNs = std::numeric_limits<uint64_t>::max();
+            m_engine.reset();
+            if (meshLock.owns_lock()) {
+                meshLock.unlock();
+            }
+            if (m_finished) {
+                m_finished(outcome);
+            }
+            {
+                const std::lock_guard lock(m_mutex);
+                --m_strokes;
+            }
+            m_idle.notify_all();
+            break;
+        }
+        }
+    }
+    if (m_engine && m_started) {
+        const auto flushed = Clock::now();
+        m_dabMs += milliseconds(flushed - started);
+        flushPatch(sourceNs == std::numeric_limits<uint64_t>::max() ? 0 : sourceNs);
+        m_patchMs += milliseconds(Clock::now() - flushed);
+    }
+}
+
+void StrokeWorker::flushPatch(uint64_t sourceNs) {
+    const std::size_t level = m_engine->level();
+    LevelBvh* bvh = m_mesh->levelBvh(level);
+    if (bvh == nullptr) {
+        return;
+    }
+    const std::vector<uint32_t> leaves = bvh->takeDirtyLeaves();
+    if (leaves.empty() || !m_sink) {
+        return;
+    }
+    m_sink(m_object, std::make_shared<const VertexPatch>(makeVertexPatch(m_mesh->level(level), *bvh, leaves)),
+           sourceNs);
+}
+
+} // namespace cre::sculpt
