@@ -1,6 +1,7 @@
 #include "app/falloff_dock.h"
 
 #include "app/curve_editor.h"
+#include "app/scroll_focus.h"
 #include "app/stroke_controller.h"
 #include "app/widget_keys.h"
 #include "sculpt/ops/brush_op.h"
@@ -66,6 +67,8 @@ FalloffDock::FalloffDock(StrokeController* strokes, QWidget* parent)
     for (const sculpt::FalloffPreset& preset : sculpt::falloffPresets()) {
         m_preset->addItem(presetName(preset.id));
     }
+    //: The falloff preset list's entry for a curve that matches no preset
+    m_preset->addItem(tr("Custom")); // last: shown, not chosen (applyPreset ignores it)
     m_preset->setAccessibleName(tr("Falloff preset"));
     m_reset = new QPushButton(tr("Rese&t"), contents);
     m_reset->setAccessibleName(tr("Reset the curve"));
@@ -100,6 +103,7 @@ FalloffDock::FalloffDock(StrokeController* strokes, QWidget* parent)
     scroll->setFrameShape(QFrame::NoFrame);
     scroll->setFocusPolicy(Qt::NoFocus); // Tab goes to the controls inside
     setWidget(scroll);
+    keepFocusInView(scroll); // Alt+U, Alt+P, Alt+T may land below the fold
 
     connect(m_curve, &QComboBox::currentIndexChanged, this, &FalloffDock::sync);
     connect(m_editor, &CurveEditor::curveEdited, this, &FalloffDock::applyEdit);
@@ -142,6 +146,19 @@ void FalloffDock::sync() {
     m_editor->setPreviewDisc(shownCurve() == Curve::Falloff);
     if (!(m_editor->curve() == *shown)) {
         m_editor->setCurve(*shown); // not while it is the editor's own edit coming back
+    }
+    // The preset the shown falloff equals, else Custom (the last entry).
+    const auto& presets = sculpt::falloffPresets();
+    int match = static_cast<int>(presets.size());
+    for (std::size_t k = 0; k < presets.size() && shownCurve() == Curve::Falloff; ++k) {
+        if (presets[k].curve == *shown) {
+            match = static_cast<int>(k);
+            break;
+        }
+    }
+    {
+        const QSignalBlocker block(m_preset);
+        m_preset->setCurrentIndex(match);
     }
     m_preset->setEnabled(shownCurve() == Curve::Falloff);
     const QSignalBlocker a(m_strengthOnPressure);

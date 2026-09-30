@@ -12,6 +12,7 @@
 #include <QKeyEvent>
 
 #include <cmath>
+#include <vector>
 
 namespace cre::app {
 namespace {
@@ -24,6 +25,15 @@ void press(QWidget* widget, int key, Qt::KeyboardModifiers modifiers = Qt::NoMod
     QKeyEvent up(QEvent::KeyRelease, key, modifiers);
     QCoreApplication::sendEvent(widget, &up);
     QApplication::processEvents();
+}
+
+// The accessibility events raised while it is installed (checkCurveEditorKeyboard).
+std::vector<std::pair<QAccessible::Event, QObject*>>* g_events = nullptr;
+
+void recordEvent(QAccessibleEvent* event) {
+    if (g_events != nullptr) {
+        g_events->emplace_back(event->type(), event->object());
+    }
 }
 
 } // namespace
@@ -56,7 +66,42 @@ void checkCurveEditorKeyboard(MainWindow* window, const QString& outputDirectory
         return;
     }
     const float y0 = editor->curve().points()[1].y;
-    for (int i = 0; i < 5; ++i) {
+    // Screen readers hear the edits as value changes of the focused editor (M2 review
+    // F6), not only as a changed description.
+    std::vector<std::pair<QAccessible::Event, QObject*>> events;
+    const bool wasActive = QAccessible::isActive();
+    QAccessible::setActive(true);
+    g_events = &events;
+    const QAccessible::UpdateHandler previousHandler = QAccessible::installUpdateHandler(&recordEvent);
+    press(editor, Qt::Key_Down);
+    QAccessible::installUpdateHandler(previousHandler);
+    g_events = nullptr;
+    QAccessible::setActive(wasActive);
+    const auto announced = [&](QAccessible::Event type) {
+        for (const auto& [seen, object] : events) {
+            if (seen == type && object == editor) {
+                return true;
+            }
+        }
+        return false;
+    };
+    if (!announced(QAccessible::ValueChanged) || !announced(QAccessible::DescriptionChanged)) {
+        fail(QStringLiteral(
+            "an edit did not raise a value change and a description change for screen readers"));
+    }
+    QAccessibleInterface* accessible = QAccessible::queryAccessibleInterface(editor);
+    QAccessibleValueInterface* value = accessible != nullptr ? accessible->valueInterface() : nullptr;
+    if (value == nullptr || std::fabs(value->currentValue().toFloat() - editor->selectedValue()) > 1e-6f ||
+        accessible->text(QAccessible::Value) != editor->selectedText()) {
+        fail(QStringLiteral("the accessible value is not the selected point"));
+    }
+    // M2 review F7: after an edit the Preset list says Custom.
+    QComboBox* presets = dock->presetChooser();
+    if (presets->currentIndex() != presets->count() - 1) {
+        fail(QStringLiteral("the Preset list shows '%1' for an edited curve, not Custom")
+                 .arg(presets->currentText()));
+    }
+    for (int i = 0; i < 4; ++i) {
         press(editor, Qt::Key_Down);
     }
     press(editor, Qt::Key_Down, Qt::ShiftModifier);
@@ -103,6 +148,12 @@ void checkCurveEditorKeyboard(MainWindow* window, const QString& outputDirectory
     press(editor, Qt::Key_Backtab, Qt::ShiftModifier); // before the first point: back out
     if (editor->hasFocus()) {
         fail(QStringLiteral("Shift+Tab before the first point keeps the focus (a keyboard trap)"));
+    }
+    // The Preset list follows the brush's falloff: a preset shows its own name.
+    const auto& falloffs = sculpt::falloffPresets();
+    strokes->setFalloff(falloffs[3].curve);
+    if (dock->presetChooser()->currentIndex() != 3) {
+        fail(QStringLiteral("the Preset list does not show the preset the curve equals"));
     }
     strokes->setFalloff(original); // leave the brush as it was for the later steps
 }

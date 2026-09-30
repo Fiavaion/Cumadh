@@ -24,17 +24,38 @@ constexpr double kDiscGap = 10.0; // between the graph and the preview disc
 constexpr int kCurveSamples = 128;
 
 // The editor's accessibility: role Chart (as the pressure graph), its title as the
-// name and summary() as the description.
-class CurveEditorAccessible final : public QAccessibleWidget {
+// name, summary() as the description, and the selected point as the value.
+class CurveEditorAccessible final : public QAccessibleWidget, public QAccessibleValueInterface {
   public:
     explicit CurveEditorAccessible(QWidget* widget) : QAccessibleWidget(widget, QAccessible::Chart) {}
 
+    void* interface_cast(QAccessible::InterfaceType type) override {
+        if (type == QAccessible::ValueInterface) {
+            return static_cast<QAccessibleValueInterface*>(this);
+        }
+        return QAccessibleWidget::interface_cast(type);
+    }
+
     QString text(QAccessible::Text t) const override {
         if (t == QAccessible::Description) {
-            return static_cast<const CurveEditor*>(widget())->summary();
+            return editor()->summary();
+        }
+        if (t == QAccessible::Value) {
+            return editor()->selectedText();
         }
         return QAccessibleWidget::text(t);
     }
+
+    QVariant currentValue() const override { return static_cast<double>(editor()->selectedValue()); }
+    void setCurrentValue(const QVariant& value) override {
+        const_cast<CurveEditor*>(editor())->setSelectedValue(value.toFloat());
+    }
+    QVariant maximumValue() const override { return 1.0; }
+    QVariant minimumValue() const override { return 0.0; }
+    QVariant minimumStepSize() const override { return static_cast<double>(CurveEditor::kStep); }
+
+  private:
+    const CurveEditor* editor() const { return static_cast<const CurveEditor*>(widget()); }
 };
 
 QAccessibleInterface* accessibleFactory(const QString& className, QObject* object) {
@@ -85,10 +106,35 @@ void CurveEditor::setCurve(const sculpt::FalloffCurve& curve) {
     m_selected = std::clamp(m_selected, 0, pointCount() - 1);
     m_dragging = false;
     update();
-    if (QAccessible::isActive()) {
-        QAccessibleEvent event(this, QAccessible::DescriptionChanged);
-        QAccessible::updateAccessibility(&event);
+    announce();
+}
+
+float CurveEditor::selectedValue() const { return m_points[static_cast<std::size_t>(m_selected)].y; }
+
+void CurveEditor::setSelectedValue(float y) {
+    const Vec2 p = m_points[static_cast<std::size_t>(m_selected)];
+    movePoint(m_selected, Vec2{p.x, y});
+    edited();
+}
+
+QString CurveEditor::selectedText() const {
+    const Vec2 p = m_points[static_cast<std::size_t>(m_selected)];
+    return tr("Point %1 of %2: %3 %4, %5 %6")
+        .arg(m_selected + 1)
+        .arg(pointCount())
+        .arg(m_xName, number(p.x), m_yName, number(p.y));
+}
+
+void CurveEditor::announce() {
+    if (!QAccessible::isActive()) {
+        return;
     }
+    // The value event is what screen readers announce for the focused control; the
+    // description (summary()) changes with it.
+    QAccessibleValueChangeEvent value(this, static_cast<double>(selectedValue()));
+    QAccessible::updateAccessibility(&value);
+    QAccessibleEvent description(this, QAccessible::DescriptionChanged);
+    QAccessible::updateAccessibility(&description);
 }
 
 QString CurveEditor::summary() const {
@@ -146,10 +192,7 @@ void CurveEditor::select(int index) {
     if (clamped != m_selected) {
         m_selected = clamped;
         update();
-        if (QAccessible::isActive()) {
-            QAccessibleEvent event(this, QAccessible::DescriptionChanged);
-            QAccessible::updateAccessibility(&event);
-        }
+        announce();
     }
 }
 
@@ -198,10 +241,7 @@ void CurveEditor::deleteSelected() {
 
 void CurveEditor::edited() {
     update();
-    if (QAccessible::isActive()) {
-        QAccessibleEvent event(this, QAccessible::DescriptionChanged);
-        QAccessible::updateAccessibility(&event);
-    }
+    announce();
     emit curveEdited(curve());
 }
 
@@ -375,14 +415,10 @@ void CurveEditor::paintEvent(QPaintEvent*) {
 
     // The selected point's values, and the focus frame, while focused.
     if (hasFocus()) {
-        const Vec2 p = m_points[static_cast<std::size_t>(m_selected)];
         const QRectF textRect(kMargin, plot.bottom() + 2.0, width() - 2.0 * kMargin,
                               fontMetrics().height() + 2.0);
         painter.setPen(ink);
-        const QString values = tr("Point %1 of %2: %3 %4, %5 %6")
-                                   .arg(m_selected + 1)
-                                   .arg(pointCount())
-                                   .arg(m_xName, number(p.x), m_yName, number(p.y));
+        const QString values = selectedText();
         painter.drawText(
             textRect, Qt::AlignLeft | Qt::AlignVCenter,
             fontMetrics().elidedText(values, Qt::ElideMiddle, static_cast<int>(textRect.width())));

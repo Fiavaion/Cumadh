@@ -26,8 +26,11 @@
 //   Delete, Backspace, -  delete the selected inner point
 // The focused editor draws a frame in the highlight colour, the selected point as a
 // larger ring, and the selected point's values as text (not colour alone). Screen
-// readers get the same through the accessible description (summary()), updated on
-// every change.
+// readers get the same through the accessible description (summary()), and the
+// selected point through the accessible value interface (value: its y, 0 to 1; value
+// text: "Point 2 of 4: distance 0.50, weight 0.25"). Every edit and every change of the
+// selected point raises QAccessibleValueChangeEvent, which screen readers announce for
+// the focused control, and DescriptionChanged.
 
 #include "sculpt/falloff_curve.h"
 
@@ -62,10 +65,17 @@ class CurveEditor final : public QWidget {
 
     int selectedPoint() const { return m_selected; }
     int pointCount() const { return static_cast<int>(m_points.size()); }
+    // The selected point's y (the accessible value), and setting it as an edit (a
+    // screen reader's value setter; clamped to [0, 1]).
+    float selectedValue() const;
+    void setSelectedValue(float y);
 
     // One line for screen readers and the UI checks: the curve, the selected point
     // and how to operate the editor.
     QString summary() const;
+    // The selected point and its values ("Point 2 of 4: distance 0.50, weight 0.25"),
+    // drawn under the focused graph and read as the accessible value text.
+    QString selectedText() const;
 
     QSize sizeHint() const override;
     QSize minimumSizeHint() const override;
@@ -101,6 +111,8 @@ class CurveEditor final : public QWidget {
     void addPointAfterSelected();
     void deleteSelected();
     void edited(); // repaint, tell screen readers, emit curveEdited
+    // Tells screen readers the selected point or its value changed.
+    void announce();
 
     std::vector<Vec2> m_points{{0.0f, 1.0f}, {1.0f, 0.0f}};
     int m_selected = 0;

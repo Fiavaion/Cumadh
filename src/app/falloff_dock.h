@@ -9,7 +9,9 @@
 //   editor    the curve; every edit goes to the current brush at once
 //             (StrokeController), so the next stroke uses it: the live preview is the
 //             brush itself, and for the falloff the footprint disc beside the graph
-//   Preset    the 12 falloff shapes (falloffPresets()); for the falloff only
+//   Preset    the 12 falloff shapes (falloffPresets()); for the falloff only. It shows
+//             the preset the brush's falloff equals, or "Custom" when it equals none
+//             (after an edit), so it never names a shape the brush does not have
 //   Reset     the brush's default falloff, or the straight pressure mapping
 //   Strength on pressure / Size on pressure   whether the brush uses those mappings
 //
@@ -38,6 +40,7 @@ class FalloffDock final : public QDockWidget {
 
     CurveEditor* editor() const { return m_editor; }
     QComboBox* curveChooser() const { return m_curve; }
+    QComboBox* presetChooser() const { return m_preset; }
 
   private:
     Curve shownCurve() const;
