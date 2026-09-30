@@ -19,7 +19,8 @@
 //     some channel (edges of the silhouette move by a pixel between GPUs and drivers).
 // Each brush's image must also differ from the image before its stroke (the stroke
 // shows): the unsculpted sphere's, or for a fixture that comes after another (Smooth
-// after Sculpt) that one's.
+// after Sculpt) that one's. Brushes are shown in BrushKind order, except that a fixture
+// waits until the one it comes after has been shown (Fill after Knife).
 // --golden-write rewrites the PNGs instead (tools/regen_golden.py brushes --images);
 // look at them before committing. --smoke-output saves the full frames and the reduced
 // images for inspection. Exit code 0 means pass.
@@ -62,6 +63,11 @@ class GoldenBrushTest final : public QObject {
     void onFramePresented();
     // Shows brush `index`'s result (or the unsculpted sphere for index -1).
     QString show(int index);
+    // The next brush to show: the first not yet shown whose baseline has been; -1 if none.
+    int nextIndex();
+    // The image a brush's stroke is compared with: "plain", or the id of the fixture it
+    // comes after ("sculpt"). Read from its fixture once.
+    QString baselineOf(std::size_t index);
     void captured();
     void finish(SmokeResult result, const QString& message);
 
@@ -75,8 +81,9 @@ class GoldenBrushTest final : public QObject {
     bool m_started = false;
     bool m_captureRequested = false;
     bool m_finished = false;
-    QMap<QString, QImage> m_images; // reduced images shown so far, by name ("plain", "sculpt")
-    QString m_baseline;             // the image before the current stroke
+    QMap<QString, QImage> m_images;     // reduced images shown so far, by name ("plain", "sculpt")
+    QString m_baseline;                 // the image before the current stroke
+    QMap<QString, QString> m_baselines; // baselineOf() by brush id
     QStringList m_log;
     QTimer m_watchdog;
 };

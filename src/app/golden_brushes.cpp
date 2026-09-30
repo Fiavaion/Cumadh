@@ -11,7 +11,9 @@
 
 #include <QCoreApplication>
 #include <QDir>
+#include <QDockWidget>
 #include <QFile>
+#include <QLayout>
 
 #include <spdlog/spdlog.h>
 
@@ -132,7 +134,13 @@ void GoldenBrushTest::start() {
     if (!m_outputDir.isEmpty()) {
         QDir().mkpath(m_outputDir);
     }
-    // The fixtures' viewport size, whatever the screen's scale factor.
+    // The fixtures' viewport size, whatever the screen's scale factor. The panels are
+    // hidden first: their minimum heights (17 brush buttons, curve editors) would hold
+    // the window taller than the viewport needs.
+    for (QDockWidget* dock : m_window->findChildren<QDockWidget*>()) {
+        dock->hide();
+    }
+    m_window->layout()->activate(); // the central widget takes the panels' room now
     QWidget* container = m_window->centralWidget();
     m_window->resize(m_window->size() + QSize(kViewportWidth, kViewportHeight) - container->size());
     m_window->viewport()->requestUpdate();
@@ -233,10 +241,7 @@ QString GoldenBrushTest::show(int index) {
     viewport->camera() = fixture->camera;
     viewport->notifyCameraChanged();
     m_index = index;
-    m_baseline = QStringLiteral("plain");
-    if (index >= 0 && !fixture->after.empty()) { // "brush_sculpt.json" -> "sculpt"
-        m_baseline = QString::fromStdString(fixture->after).section(QLatin1Char('.'), 0, 0).mid(6);
-    }
+    m_baseline = index >= 0 ? baselineOf(static_cast<std::size_t>(index)) : QStringLiteral("plain");
     m_settle = kSettleFrames;
     viewport->requestUpdate();
     return {};
@@ -320,14 +325,46 @@ void GoldenBrushTest::captured() {
                    .arg(validationErrorCount()));
         return;
     }
-    if (m_index + 1 < static_cast<int>(sculpt::kBrushKindCount)) {
-        const QString showError = show(m_index + 1);
+    if (const int next = nextIndex(); next >= 0) {
+        const QString showError = show(next);
         if (!showError.isEmpty()) {
             finish(SmokeResult::ImportFailed, QStringLiteral("FAIL, ") + showError);
         }
         return;
     }
+    if (m_images.size() < static_cast<qsizetype>(sculpt::kBrushKindCount) + 1) {
+        finish(SmokeResult::ImportFailed,
+               QStringLiteral("FAIL, some fixtures come after a fixture that is never shown"));
+        return;
+    }
     finish(SmokeResult::Pass, QStringLiteral("PASS, %1").arg(m_log.join(QStringLiteral("; "))));
+}
+
+QString GoldenBrushTest::baselineOf(std::size_t index) {
+    const QString id = idOf(index);
+    if (!m_baselines.contains(id)) {
+        QString baseline = QStringLiteral("plain");
+        QFile file(QDir(m_goldenDir).filePath(QStringLiteral("brush_%1.json").arg(id)));
+        std::string error;
+        std::optional<sculpt::StrokeFixture> fixture;
+        if (file.open(QIODevice::ReadOnly)) {
+            fixture = sculpt::parseStrokeFixture(file.readAll().toStdString(), error);
+        }
+        if (fixture && !fixture->after.empty()) { // "brush_sculpt.json" -> "sculpt"
+            baseline = QString::fromStdString(fixture->after).section(QLatin1Char('.'), 0, 0).mid(6);
+        }
+        m_baselines.insert(id, baseline); // a fixture that cannot be read fails in show()
+    }
+    return m_baselines.value(id);
+}
+
+int GoldenBrushTest::nextIndex() {
+    for (std::size_t k = 0; k < sculpt::kBrushKindCount; ++k) {
+        if (!m_images.contains(idOf(k)) && m_images.contains(baselineOf(k))) {
+            return static_cast<int>(k);
+        }
+    }
+    return -1;
 }
 
 void GoldenBrushTest::finish(SmokeResult result, const QString& message) {
