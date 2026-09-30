@@ -104,6 +104,148 @@
     </message>
 </context>
 <context>
+    <name>cre::app::CurveEditor</name>
+    <message>
+        <source>Curve</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>x</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>y</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 with %2 points. Point %3 of %4 selected: %5 %6, %7 %8. Tab and Shift+Tab choose a point, the arrow keys move it (with Shift in larger steps), Insert adds a point and Delete removes one.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Point %1 of %2: %3 %4, %5 %6</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>cre::app::FalloffDock</name>
+    <message>
+        <source>Smooth</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Linear</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Soft</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Dome</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sharp</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Needle</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Plateau</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Hard Edge</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Flat</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Terrace</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ring</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Rim</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Falloff</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Strength on pressure</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Size on pressure</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Curve to edit</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Falloff preset</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Rese&amp;t</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reset the curve</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>C&amp;urve:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Preset:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 falloff curve</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>distance</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>weight</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 strength on pressure curve</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>pressure</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>strength</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 size on pressure curve</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>size</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>cre::app::HotkeyPage</name>
     <message>
         <source>&amp;Search:</source>
@@ -278,18 +420,6 @@ Use it for %3 instead, and remove it from %2?</source>
 <context>
     <name>cre::app::LevelController</name>
     <message>
-        <source>Sculpt Stroke</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Smooth Stroke</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Grab Stroke</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Add Level</source>
         <translation type="unfinished"></translation>
     </message>
@@ -423,6 +553,10 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>%1 Stroke</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>%1 has no level below the one shown.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -542,6 +676,62 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>&amp;Pinch</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Flatten</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>F&amp;oamy</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Spra&amp;y</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Repeat</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Imprint</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Wax</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>S&amp;crape</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fi&amp;ll</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Knife</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sm&amp;ear</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Bulge</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Amplify</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Co&amp;ntrast</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Raise the surface along its normal; hold Ctrl to dig in</source>
         <translation type="unfinished"></translation>
     </message>
@@ -551,6 +741,62 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
     <message>
         <source>Grab the surface under the cursor and move it with the cursor</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pull the surface toward the stroke&apos;s centre line; hold Ctrl to push it away</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Flatten the surface onto the plane under the stroke&apos;s start; hold Ctrl to push away from it</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Build up soft, rounded volume along the surface normals; hold Ctrl to deflate</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Scatter small dabs at random within the brush; hold Ctrl to dig in</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Press the brush&apos;s impression again and again along the stroke; hold Ctrl to press in</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Press one impression where you click; hold Ctrl to press in</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Build up clay-like layers that level off softly; hold Ctrl to carve</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Scrape high points down to the surface under the brush; hold Ctrl to fill</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fill low points up to the surface under the brush; hold Ctrl to scrape</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cut a sharp crease along the stroke; hold Ctrl to raise a sharp ridge</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Grab the surface under the cursor and slide it along itself</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Inflate the surface along each point&apos;s normal; hold Ctrl to deflate</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Exaggerate fine detail; hold Ctrl to soften it</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Push high areas higher and low areas lower; hold Ctrl to even them out</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -647,6 +893,14 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
     <message>
         <source>Show or hide the brushes and their size and strength</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fall&amp;off Panel</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show or hide the current brush&apos;s falloff and pressure curves</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1017,6 +1271,62 @@ Press Esc to cancel.</source>
     </message>
     <message>
         <source>Grab</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pinch</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Flatten</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Foamy</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Spray</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Repeat</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Imprint</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Wax</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Scrape</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fill</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Knife</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Smear</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bulge</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Amplify</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Contrast</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
