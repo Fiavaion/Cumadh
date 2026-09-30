@@ -27,6 +27,46 @@
         <source>Stren&amp;gth:</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source> % of the radius</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Dab spacing, percent of the brush radius</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Steady stro&amp;ke</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The brush trails the pointer on a string and moves only when the string is pulled taut, for smooth, deliberate strokes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Steady stroke string length in screen pixels</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stroke smoothing in screen pixels</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Dab spacing:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>String lengt&amp;h:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stroke smoothing:</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>cre::app::CameraDock</name>
@@ -190,6 +230,11 @@
     </message>
     <message>
         <source>Curve to edit</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Custom</source>
+        <extracomment>The falloff preset list&apos;s entry for a curve that matches no preset</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -465,10 +510,6 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Level %1 of %2 was not added. It would need about %3 of memory (%4 at the peak while it is built, on top of the %5 the levels hold now) and %6 of GPU memory; the budget is %7 of memory and %8 of GPU memory. The budget can be changed in preferences.ini (multires/memoryBudgetMiB, multires/gpuBudgetMiB).</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>unlimited</source>
         <translation type="unfinished"></translation>
     </message>
@@ -557,6 +598,11 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Level %1 of %2 was not added. It would need about %3 of memory (%4 at the peak while it is built, on top of the %5 the levels hold now and the %6 the undo history holds) and %7 of GPU memory; the budget is %8 of memory and %9 of GPU memory. The budget can be changed in preferences.ini (multires/memoryBudgetMiB, multires/gpuBudgetMiB).</source>
+        <extracomment>%5 memory the levels hold, %6 memory the undo history holds</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>%1 has no level below the one shown.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -625,6 +671,14 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
     <message>
         <source>Saved hotkeys could not be read (%1); using the defaults.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cré is still working on the last command (a subdivision level, undo or redo).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A stroke is still being applied.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1014,6 +1068,11 @@ Use it for %3 instead, and remove it from %2?</source>
     <message>
         <source>Import Mesh</source>
         <translation>Iompórtáil Mogalra</translation>
+    </message>
+    <message>
+        <source>%1 was not imported: %2 Import it again when that has finished.</source>
+        <extracomment>%1 file name, %2 why (a sentence)</extracomment>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Importing %1…</source>
@@ -1813,11 +1872,11 @@ Press Esc to cancel.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Brush latency benchmark: generate a torus, subdivide it until the shown level has at least &lt;faces&gt; faces, time dabs (gather, displace, normals, partial upload, frame), print JSON, then exit.</source>
+        <source>Hold strokes and undo back behind the mesh lock and check that undo, level commands and Import of &lt;mesh&gt; are refused meanwhile, then exit. Exit code 0 means pass.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>With --bench-dab: dabs to measure (default 200).</source>
+        <source>End the event loop right after a stroke while its worker is still busy and check that it is finished before the scene goes. Exit code 0 means pass.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

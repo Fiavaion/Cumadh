@@ -120,6 +120,42 @@ void StrokeController::setBrush(sculpt::BrushKind brush) {
     }
 }
 
+void StrokeController::setSpacing(float fraction) {
+    sculpt::BrushPreset& preset = m_presets[static_cast<std::size_t>(m_brush)];
+    const float value =
+        std::clamp(fraction, sculpt::BrushPreset::kMinSpacing, sculpt::BrushPreset::kMaxSpacing);
+    if (value != preset.spacing) {
+        preset.spacing = value;
+        emit settingsChanged();
+    }
+}
+
+void StrokeController::setSteadyStroke(bool on) {
+    sculpt::BrushPreset& preset = m_presets[static_cast<std::size_t>(m_brush)];
+    if (on != preset.steadyStroke) {
+        preset.steadyStroke = on;
+        emit settingsChanged();
+    }
+}
+
+void StrokeController::setSteadyStrokeDistance(float pixels) {
+    sculpt::BrushPreset& preset = m_presets[static_cast<std::size_t>(m_brush)];
+    const float value = std::clamp(std::round(pixels), 0.0f, sculpt::BrushPreset::kMaxSteadyStrokeDistance);
+    if (value != preset.steadyStrokeDistance) {
+        preset.steadyStrokeDistance = value;
+        emit settingsChanged();
+    }
+}
+
+void StrokeController::setSmoothing(float pixels) {
+    sculpt::BrushPreset& preset = m_presets[static_cast<std::size_t>(m_brush)];
+    const float value = std::clamp(std::round(pixels), 0.0f, sculpt::BrushPreset::kMaxSmoothing);
+    if (value != preset.smoothing) {
+        preset.smoothing = value;
+        emit settingsChanged();
+    }
+}
+
 void StrokeController::setFalloff(const sculpt::FalloffCurve& curve) {
     sculpt::BrushPreset& preset = m_presets[static_cast<std::size_t>(m_brush)];
     if (!(curve == preset.falloff)) {

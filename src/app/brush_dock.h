@@ -1,11 +1,15 @@
 #pragma once
 
 // The Sculpt Tools panel (MUDBOX_PARITY §1 "tool trays", §3): a button per brush and the
-// current brush's Size and Strength (§3 common properties; §8 B / M adjust them by
-// dragging in the viewport too). The brush buttons show the Sculpt menu's actions,
-// so their hotkeys are the hotkey system's (remappable) and the menu and the panel stay
-// in step. Every control is a Tab stop with a keyboard-readable label; Space presses a
-// focused button (widget_keys.h).
+// current brush's settings (§3 common properties): Size and Strength (§8 B / M adjust
+// them by dragging in the viewport too), Stamp Spacing (as a percentage of the brush
+// radius), Steady Stroke on or off with its string length, and stroke smoothing (PRD
+// M2). Each brush keeps its own values; switching brush shows the new one's. The brush
+// buttons show the Sculpt menu's actions, so their hotkeys are the hotkey system's
+// (remappable) and the menu and the panel stay in step. Every control is a Tab stop
+// with a keyboard-readable label and an Alt mnemonic; Space presses a focused button
+// (widget_keys.h). The panel scrolls, and keeps the focused control in view
+// (scroll_focus.h).
 
 #include "sculpt/ops/brush_op.h"
 
@@ -14,6 +18,7 @@
 #include <array>
 
 class QAction;
+class QCheckBox;
 class QSlider;
 class QSpinBox;
 class QVBoxLayout;
@@ -43,6 +48,10 @@ class BrushDock final : public QDockWidget {
     QSpinBox* m_sizeBox = nullptr;
     QSlider* m_strengthSlider = nullptr;
     QSpinBox* m_strengthBox = nullptr;
+    QSpinBox* m_spacingBox = nullptr; // percent of the dab radius
+    QCheckBox* m_steadyStroke = nullptr;
+    QSpinBox* m_steadyDistance = nullptr; // screen pixels
+    QSpinBox* m_smoothing = nullptr;      // screen pixels, 0: off
 };
 
 } // namespace cre::app

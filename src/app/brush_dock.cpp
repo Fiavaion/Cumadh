@@ -1,9 +1,11 @@
 #include "app/brush_dock.h"
 
+#include "app/scroll_focus.h"
 #include "app/stroke_controller.h"
 #include "app/widget_keys.h"
 
 #include <QAction>
+#include <QCheckBox>
 #include <QFormLayout>
 #include <QGridLayout>
 #include <QHBoxLayout>
@@ -16,6 +18,7 @@
 #include <QVBoxLayout>
 
 #include <algorithm>
+#include <cmath>
 
 namespace cre::app {
 namespace {
@@ -74,9 +77,41 @@ BrushDock::BrushDock(StrokeController* strokes,
     sizeLabel->setBuddy(m_sizeSlider);
     auto* strengthLabel = new QLabel(tr("Stren&gth:"), contents);
     strengthLabel->setBuddy(m_strengthSlider);
+    // MUDBOX_PARITY §3 "Stamp Spacing", "Steady Stroke (on/off, distance)"; PRD M2 stroke
+    // smoothing. Created in Tab order, below Strength.
+    m_spacingBox = new QSpinBox(contents);
+    m_spacingBox->setRange(static_cast<int>(std::lround(sculpt::BrushPreset::kMinSpacing * 100.0f)),
+                           static_cast<int>(std::lround(sculpt::BrushPreset::kMaxSpacing * 100.0f)));
+    m_spacingBox->setSuffix(tr(" % of the radius"));
+    m_spacingBox->setAccessibleName(tr("Dab spacing, percent of the brush radius"));
+    m_steadyStroke = new QCheckBox(tr("Steady stro&ke"), contents);
+    m_steadyStroke->setToolTip(tr("The brush trails the pointer on a string and moves only when the string "
+                                  "is pulled taut, for smooth, deliberate strokes"));
+    m_steadyDistance = new QSpinBox(contents);
+    m_steadyDistance->setRange(0, static_cast<int>(sculpt::BrushPreset::kMaxSteadyStrokeDistance));
+    m_steadyDistance->setSuffix(tr(" px"));
+    m_steadyDistance->setAccessibleName(tr("Steady stroke string length in screen pixels"));
+    m_smoothing = new QSpinBox(contents);
+    m_smoothing->setRange(0, static_cast<int>(sculpt::BrushPreset::kMaxSmoothing));
+    m_smoothing->setSuffix(tr(" px"));
+    m_smoothing->setSpecialValueText(tr("Off"));
+    m_smoothing->setAccessibleName(tr("Stroke smoothing in screen pixels"));
+    auto* spacingLabel = new QLabel(tr("&Dab spacing:"), contents);
+    spacingLabel->setBuddy(m_spacingBox);
+    auto* distanceLabel = new QLabel(tr("String lengt&h:"), contents);
+    distanceLabel->setBuddy(m_steadyDistance);
+    // No free Alt letter is left in it (every one names another control or menu); Tab
+    // reaches it after String length.
+    auto* smoothingLabel = new QLabel(tr("Stroke smoothing:"), contents);
+    smoothingLabel->setBuddy(m_smoothing);
+
     auto* form = new QFormLayout;
     form->addRow(sizeLabel, sizeRow);
     form->addRow(strengthLabel, strengthRow);
+    form->addRow(spacingLabel, m_spacingBox);
+    form->addRow(m_steadyStroke);
+    form->addRow(distanceLabel, m_steadyDistance);
+    form->addRow(smoothingLabel, m_smoothing);
 
     m_layout = new QVBoxLayout(contents);
     m_layout->addLayout(buttons);
@@ -90,6 +125,7 @@ BrushDock::BrushDock(StrokeController* strokes,
     scroll->setFrameShape(QFrame::NoFrame);
     scroll->setFocusPolicy(Qt::NoFocus); // Tab goes to the controls inside
     setWidget(scroll);
+    keepFocusInView(scroll); // Alt+Z, Alt+G, Alt+Y ... may land below the fold
 
     const auto setSize = [this](int value) { m_strokes->setSize(static_cast<float>(value)); };
     const auto setStrength = [this](int value) { m_strokes->setStrength(static_cast<float>(value)); };
@@ -97,6 +133,13 @@ BrushDock::BrushDock(StrokeController* strokes,
     connect(m_sizeBox, &QSpinBox::valueChanged, this, setSize);
     connect(m_strengthSlider, &QSlider::valueChanged, this, setStrength);
     connect(m_strengthBox, &QSpinBox::valueChanged, this, setStrength);
+    connect(m_spacingBox, &QSpinBox::valueChanged, this,
+            [this](int percent) { m_strokes->setSpacing(static_cast<float>(percent) / 100.0f); });
+    connect(m_steadyStroke, &QCheckBox::toggled, this, [this](bool on) { m_strokes->setSteadyStroke(on); });
+    connect(m_steadyDistance, &QSpinBox::valueChanged, this,
+            [this](int pixels) { m_strokes->setSteadyStrokeDistance(static_cast<float>(pixels)); });
+    connect(m_smoothing, &QSpinBox::valueChanged, this,
+            [this](int pixels) { m_strokes->setSmoothing(static_cast<float>(pixels)); });
     connect(m_strokes, &StrokeController::settingsChanged, this, &BrushDock::sync);
     sync();
     keepKeysForWidgets(contents);
@@ -115,10 +158,19 @@ void BrushDock::sync() {
     const QSignalBlocker b(m_sizeBox);
     const QSignalBlocker c(m_strengthSlider);
     const QSignalBlocker d(m_strengthBox);
+    const QSignalBlocker e(m_spacingBox);
+    const QSignalBlocker f(m_steadyStroke);
+    const QSignalBlocker g(m_steadyDistance);
+    const QSignalBlocker h(m_smoothing);
     m_sizeSlider->setValue(std::min(size, kSliderMaxSize));
     m_sizeBox->setValue(size);
     m_strengthSlider->setValue(strength);
     m_strengthBox->setValue(strength);
+    m_spacingBox->setValue(static_cast<int>(std::lround(preset.spacing * 100.0f)));
+    m_steadyStroke->setChecked(preset.steadyStroke);
+    m_steadyDistance->setValue(static_cast<int>(std::lround(preset.steadyStrokeDistance)));
+    m_steadyDistance->setEnabled(preset.steadyStroke); // the length matters only when it is on
+    m_smoothing->setValue(static_cast<int>(std::lround(preset.smoothing)));
 }
 
 } // namespace cre::app

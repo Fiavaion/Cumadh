@@ -14,6 +14,8 @@ add_executable(cre
   curve_editor.cpp
   curve_editor_checks.h
   curve_editor_checks.cpp
+  dock_checks.h
+  dock_checks.cpp
   falloff_dock.h
   falloff_dock.cpp
   golden_brushes.h
@@ -47,13 +49,15 @@ add_executable(cre
   pressure_graph.h
   pressure_graph.cpp
   qt_paths.h
+  scroll_focus.h
+  scroll_focus.cpp
+  smoke_concurrency.h
+  smoke_concurrency.cpp
   smoke_dirty_upload.h
   smoke_dirty_upload.cpp
   smoke_multires.h
   smoke_multires.cpp
   smoke_nav.h
-  smoke_concurrency.h
-  smoke_concurrency.cpp
   smoke_render_thread.h
   smoke_render_thread.cpp
   smoke_nav.cpp

@@ -90,6 +90,14 @@ class StrokeController final : public QObject {
     // (0-100), clamped.
     void setSize(float pixels);
     void setStrength(float strength);
+    // The current brush's stroke settings (MUDBOX_PARITY §3 "Steady Stroke (on/off,
+    // distance)", "Stamp Spacing"; PRD M2 "stroke smoothing"), clamped to the ranges of
+    // sculpt::BrushPreset: spacing as a fraction of the dab radius, the steady stroke's
+    // string and the smoothing half width in screen pixels (0: off).
+    void setSpacing(float fraction);
+    void setSteadyStroke(bool on);
+    void setSteadyStrokeDistance(float pixels);
+    void setSmoothing(float pixels);
     // The current brush's falloff (MUDBOX_PARITY §4) and pressure mappings (§3).
     void setFalloff(const sculpt::FalloffCurve& curve);
     void setSizeOnPressure(const sculpt::PressureMapping& mapping);
