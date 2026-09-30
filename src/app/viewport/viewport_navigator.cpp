@@ -11,6 +11,7 @@
 #include <QSize>
 #include <QWheelEvent>
 
+#include <mutex>
 #include <optional>
 
 namespace cre::app {
@@ -105,6 +106,10 @@ bool ViewportNavigator::pivotAt(QPointF pixel) {
     const Scene* scene = m_viewport->scene();
     if (scene == nullptr) {
         return false;
+    }
+    const std::unique_lock<std::timed_mutex> meshes = m_viewport->tryLockMeshes();
+    if (!meshes.owns_lock()) {
+        return false; // a stroke or an undo is writing the meshes
     }
     const QSize size = m_viewport->size();
     const Ray ray =

@@ -1,0 +1,141 @@
+#pragma once
+
+// Sculpting in the viewport: the UI-thread half of the stroke pipeline (ARCHITECTURE §3,
+// §7; ADR-011; CLAUDE.md "Brush strokes are sampled on a worker thread; the UI thread
+// only records input events").
+//
+// The viewport's pointer input is recorded by PointerInputRecorder (pen and mouse, the
+// same samples the Tablet Diagnostics panel shows). This controller reads each new
+// sample and does no more than decide what it belongs to:
+//   - a press of the pen tip or left button starts a stroke unless the navigation
+//     scheme binds that button with the modifiers held (navigation keeps priority,
+//     MUDBOX_PARITY §2; Maya: Alt+LMB tumbles). Ctrl at the press inverts (§3), Shift
+//     smooths with the current size (§3 "Smooth on Shift", §8);
+//   - moves and the release go to the StrokeWorker's queue with the viewport size and
+//     the time they arrived; the worker thread samples dabs, edits the mesh and sends
+//     partial GPU updates to the render thread (sculpt/stroke_worker.h);
+//   - Alt pressed during a stroke ends it (§2 "Alt pressed mid-stroke ends the stroke").
+// The stroke acts on the visible object under the press point, else on the Objects
+// panel's current object (a stroke may start off the surface and move onto it).
+// When the worker has finished a stroke, its undo record comes back here through a
+// queued call and goes on the history (LevelController::recordStroke).
+//
+// One writer per mesh (ARCHITECTURE §7): no stroke starts while a level command, undo or
+// redo is busy, and those are refused while a stroke is in progress (LevelController::
+// setStrokeBusy). Strokes queue behind each other on the worker.
+//
+// Brush settings: the current brush (Sculpt, Smooth, Grab) and each brush's Size (a
+// screen radius in pixels, §3) and Strength (0-100), from its §3 defaults. §8 adjusts
+// them by dragging: after "Adjust Brush Size" (B) or "Adjust Brush Strength" (M) the
+// next drag in the viewport changes the value by its horizontal motion instead of
+// sculpting; Ctrl+middle drag does the same for Size and Ctrl+right drag for Strength
+// when the navigation scheme leaves those free.
+
+#include "core/input/pointer_sample.h"
+#include "sculpt/brush_preset.h"
+#include "sculpt/ops/brush_op.h"
+#include "sculpt/stroke_worker.h"
+
+#include <QObject>
+#include <QPointF>
+#include <QString>
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <optional>
+
+namespace cre::app {
+
+class LevelController;
+class PointerInputRecorder;
+class ViewportNavigator;
+class VulkanViewport;
+
+class StrokeController final : public QObject {
+    Q_OBJECT
+
+  public:
+    StrokeController(VulkanViewport* viewport, ViewportNavigator* navigator, PointerInputRecorder* input,
+                     LevelController* levels, QObject* parent);
+    // Ends a stroke in progress and waits for the worker to finish it.
+    ~StrokeController() override;
+
+    sculpt::BrushKind brush() const { return m_brush; }
+    void setBrush(sculpt::BrushKind brush);
+    const sculpt::BrushPreset& preset(sculpt::BrushKind brush) const {
+        return m_presets[static_cast<std::size_t>(brush)];
+    }
+    // The current brush's Size (screen pixels, 1 to BrushPreset::kMaxSize) and Strength
+    // (0-100), clamped.
+    void setSize(float pixels);
+    void setStrength(float strength);
+
+    // §8 B / M: the next drag in the viewport adjusts Size / Strength.
+    void armSizeAdjust();
+    void armStrengthAdjust();
+
+    // From a press until the worker has finished the stroke (and every queued one).
+    bool strokeInProgress() const { return m_pressed || m_inFlight > 0; }
+    // Waits until the worker has finished every stroke (for scripted runs).
+    void waitForStrokes();
+    // Worker totals over every finished stroke (benchmark).
+    struct Totals {
+        uint64_t strokes = 0;
+        uint64_t batches = 0;
+        uint64_t dabs = 0;
+        double dabMs = 0.0;
+        double patchMs = 0.0;
+    };
+    const Totals& totals() const { return m_totals; }
+
+  signals:
+    void brushChanged(sculpt::BrushKind brush);
+    // Size or Strength of the current brush changed.
+    void settingsChanged();
+    // A stroke began or was finished by the worker (strokeInProgress() may have changed).
+    void strokeStateChanged();
+    void message(const QString& text);
+
+  protected:
+    bool eventFilter(QObject* watched, QEvent* event) override;
+
+  private:
+    enum class Adjust { None, Size, Strength };
+
+    void onRecorded();
+    void handle(const input::PointerSample& sample);
+    bool navigationClaims(uint8_t button, Qt::KeyboardModifiers modifiers) const;
+    void beginStroke(const input::PointerSample& sample, Qt::KeyboardModifiers modifiers);
+    void enqueue(const input::PointerSample& sample);
+    void endStroke();
+    void onStrokeFinished(sculpt::StrokeOutcome& outcome);
+    std::optional<std::size_t> objectUnder(QPointF pixel) const;
+    void adjustTo(float x);
+
+    VulkanViewport* m_viewport;
+    ViewportNavigator* m_navigator;
+    PointerInputRecorder* m_input;
+    LevelController* m_levels;
+    std::unique_ptr<sculpt::StrokeWorker> m_worker;
+
+    sculpt::BrushKind m_brush = sculpt::BrushKind::Sculpt;
+    std::array<sculpt::BrushPreset, sculpt::kBrushKindCount> m_presets;
+
+    uint64_t m_seen = 0;                                         // samples of the recorder handled
+    bool m_pressed = false;                                      // between a stroke's press and its end
+    sculpt::BrushKind m_strokeBrush = sculpt::BrushKind::Sculpt; // the brush of that stroke
+    int m_inFlight = 0;                                          // strokes the worker has not finished
+    Totals m_totals;
+
+    Adjust m_armed = Adjust::None;     // B or M was pressed
+    Adjust m_adjusting = Adjust::None; // a drag is adjusting
+    float m_adjustStartX = 0.0f;
+    float m_adjustStartValue = 0.0f;
+};
+
+// Brush names for menus and messages ("Sculpt").
+QString brushName(sculpt::BrushKind brush);
+
+} // namespace cre::app

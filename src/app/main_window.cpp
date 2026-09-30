@@ -1,5 +1,6 @@
 #include "app/main_window.h"
 
+#include "app/brush_dock.h"
 #include "app/camera_dock.h"
 #include "app/hotkeys.h"
 #include "app/import_options_dialog.h"
@@ -7,6 +8,7 @@
 #include "app/objects_dock.h"
 #include "app/preferences/preferences_dialog.h"
 #include "app/qt_paths.h"
+#include "app/stroke_controller.h"
 #include "app/tablet_dock.h"
 #include "app/viewport/pointer_input.h"
 #include "app/viewport/viewport_navigator.h"
@@ -17,6 +19,7 @@
 #include "io/import.h"
 
 #include <QAction>
+#include <QActionGroup>
 #include <QApplication>
 #include <QElapsedTimer>
 #include <QFileDialog>
@@ -38,6 +41,7 @@
 
 #include <spdlog/spdlog.h>
 
+#include <array>
 #include <memory>
 
 namespace cre::app {
@@ -82,6 +86,12 @@ MainWindow::MainWindow(QVulkanInstance* vulkan)
     connect(m_viewport, &VulkanViewport::sceneChanged, this, &MainWindow::updateLevelIndicator);
     connect(m_viewport, &VulkanViewport::objectLevelChanged, this, &MainWindow::updateLevelIndicator);
     connect(m_objectsDock, &ObjectsDock::currentObjectChanged, this, &MainWindow::updateLevelIndicator);
+
+    // Sculpting (ARCHITECTURE §3): strokes run on the stroke worker; their undo records
+    // join the level commands' history.
+    m_strokes = new StrokeController(m_viewport, m_navigator, m_pointerInput, m_levels, this);
+    connect(m_strokes, &StrokeController::message, this,
+            [this](const QString& text) { statusBar()->showMessage(text, 10'000); });
 
     createMenus();
     updateLevelIndicator();
@@ -154,13 +164,83 @@ void MainWindow::createMenus() {
     connect(quitAction, &QAction::triggered, this, &QWidget::close);
 
     QMenu* editMenu = menuBar()->addMenu(tr("&Edit"));
+    // MUDBOX_PARITY §8 Ctrl+Z / Ctrl+Y; Ctrl+Shift+Z is the other common redo key, a
+    // separate remappable command so both work.
+    m_undoAction = addCommand(editMenu, QStringLiteral("edit.undo"), tr("&Undo"), QStringLiteral("Ctrl+Z"),
+                              tr("Undo the last stroke or level command"));
+    m_redoAction = addCommand(editMenu, QStringLiteral("edit.redo"), tr("&Redo"), QStringLiteral("Ctrl+Y"),
+                              tr("Redo what was last undone"));
+    m_redoAlternativeAction = new QAction(tr("Redo (Alternative Key)"), this);
+    m_redoAlternativeAction->setObjectName(QStringLiteral("edit.redoAlternative"));
+    m_redoAlternativeAction->setStatusTip(m_redoAction->statusTip());
+    addAction(m_redoAlternativeAction); // not in the menu; its shortcut works in the window
+    m_hotkeys->registerAction(m_redoAlternativeAction, QStringLiteral("Ctrl+Shift+Z"));
+    connect(m_undoAction, &QAction::triggered, m_levels, &LevelController::undo);
+    connect(m_redoAction, &QAction::triggered, m_levels, &LevelController::redo);
+    connect(m_redoAlternativeAction, &QAction::triggered, m_levels, &LevelController::redo);
+    connect(m_levels, &LevelController::historyChanged, this, &MainWindow::updateHistoryActions);
+    connect(m_levels, &LevelController::busyChanged, this, &MainWindow::updateHistoryActions);
+    connect(m_strokes, &StrokeController::strokeStateChanged, this, &MainWindow::updateHistoryActions);
+    updateHistoryActions();
+    editMenu->addSeparator();
     QAction* preferencesAction = addCommand(editMenu, QStringLiteral("edit.preferences"), tr("&Preferences…"),
                                             QStringLiteral("Ctrl+,"), tr("Change navigation and hotkeys"));
     preferencesAction->setMenuRole(QAction::PreferencesRole);
     connect(preferencesAction, &QAction::triggered, this, &MainWindow::showPreferences);
 
     createMeshMenu();
+    createSculptMenu();
     createViewMenu();
+}
+
+void MainWindow::updateHistoryActions() {
+    m_undoAction->setEnabled(m_levels->canUndo());
+    m_redoAction->setEnabled(m_levels->canRedo());
+    m_redoAlternativeAction->setEnabled(m_redoAction->isEnabled());
+    m_undoAction->setText(m_levels->undoText());
+    m_redoAction->setText(m_levels->redoText());
+}
+
+void MainWindow::createSculptMenu() {
+    // MUDBOX_PARITY §3 brushes (Sculpt, Smooth, Grab so far) and §8 B / M brush
+    // adjustments. The brush commands have no default keys (Mudbox has none); they are
+    // in the hotkey table to be bound.
+    QMenu* sculptMenu = menuBar()->addMenu(tr("S&culpt"));
+    auto* brushes = new QActionGroup(this);
+    std::array<QAction*, sculpt::kBrushKindCount> brushActions{};
+    const QString menuText[sculpt::kBrushKindCount] = {tr("&Sculpt"), tr("S&mooth"), tr("&Grab")};
+    const QString tips[sculpt::kBrushKindCount] = {
+        tr("Raise the surface along its normal; hold Ctrl to dig in"),
+        tr("Relax the surface toward its neighbours (also Shift with any brush)"),
+        tr("Grab the surface under the cursor and move it with the cursor")};
+    for (std::size_t k = 0; k < sculpt::kBrushKindCount; ++k) {
+        const auto kind = static_cast<sculpt::BrushKind>(k);
+        QAction* action =
+            addCommand(sculptMenu, QStringLiteral("brush.") + QString::fromLatin1(sculpt::brushId(kind)),
+                       menuText[k], QString(), tips[k]);
+        action->setCheckable(true);
+        action->setChecked(kind == m_strokes->brush());
+        brushes->addAction(action);
+        connect(action, &QAction::triggered, m_strokes, [this, kind] { m_strokes->setBrush(kind); });
+        brushActions[k] = action;
+    }
+    connect(m_strokes, &StrokeController::brushChanged, this, [brushActions](sculpt::BrushKind kind) {
+        brushActions[static_cast<std::size_t>(kind)]->setChecked(true);
+    });
+    sculptMenu->addSeparator();
+    QAction* adjustSize = addCommand(sculptMenu, QStringLiteral("brush.adjustSize"), tr("Adjust Brush Si&ze"),
+                                     QStringLiteral("B"), tr("Then drag left or right in the viewport"));
+    QAction* adjustStrength =
+        addCommand(sculptMenu, QStringLiteral("brush.adjustStrength"), tr("Adjust Brush S&trength"),
+                   QStringLiteral("M"), tr("Then drag left or right in the viewport"));
+    adjustSize->setAutoRepeat(false);
+    adjustStrength->setAutoRepeat(false);
+    connect(adjustSize, &QAction::triggered, m_strokes, &StrokeController::armSizeAdjust);
+    connect(adjustStrength, &QAction::triggered, m_strokes, &StrokeController::armStrengthAdjust);
+
+    m_brushDock = new BrushDock(m_strokes, brushActions, this);
+    addDockWidget(Qt::RightDockWidgetArea, m_brushDock);
+    splitDockWidget(m_objectsDock, m_brushDock, Qt::Vertical);
 }
 
 void MainWindow::createMeshMenu() {
@@ -252,6 +332,13 @@ void MainWindow::createViewMenu() {
     objectsPanel->setStatusTip(tr("Show or hide the list of objects and their visibility"));
     viewMenu->addAction(objectsPanel);
     m_hotkeys->registerAction(objectsPanel, QString());
+
+    QAction* sculptPanel = m_brushDock->toggleViewAction();
+    sculptPanel->setObjectName(QStringLiteral("window.sculptToolsPanel"));
+    sculptPanel->setText(tr("Sculpt Too&ls Panel"));
+    sculptPanel->setStatusTip(tr("Show or hide the brushes and their size and strength"));
+    viewMenu->addAction(sculptPanel);
+    m_hotkeys->registerAction(sculptPanel, QString());
 
     QAction* cameraPanel = m_cameraDock->toggleViewAction();
     cameraPanel->setObjectName(QStringLiteral("window.cameraPanel"));

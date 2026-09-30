@@ -259,8 +259,9 @@ bool Renderer::replaceMesh(std::size_t index, const MeshSource& mesh, std::strin
     return true;
 }
 
-bool Renderer::applyVertexPatch(std::size_t index, const VertexPatch& patch) {
-    return index < m_meshes.size() && m_meshes[index]->applyPatch(m_device, patch);
+bool Renderer::vertexPatchWrites(std::size_t index, const VertexPatch& patch,
+                                 std::vector<gpu::BufferWrite>& writes) const {
+    return index < m_meshes.size() && m_meshes[index]->patchWrites(patch, writes);
 }
 
 void Renderer::clearMeshes() {

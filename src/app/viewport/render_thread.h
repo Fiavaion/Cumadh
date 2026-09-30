@@ -14,9 +14,11 @@
 //   - postVertexPatch(): partial updates of an object's vertex buffers (the dirty BVH
 //     leaves of a sculpted level, core/bvh/vertex_patch.h; ARCHITECTURE §3
 //     "GpuUploader"). Patches are data, copied from the mesh by its writer, so this
-//     thread never reads a mesh being sculpted. Before each frame the patches queued
-//     since the last one are merged per object (the newest data per leaf) and copied in
-//     one batch (gpu::Device::uploadRegions).
+//     thread never reads a mesh being sculpted. The patches queued since the last frame
+//     are merged per object (the newest data per leaf) and their copies recorded at
+//     the start of the next frame's own command buffer, through that frame slot's
+//     staging buffer (gpu::Device::recordRegionCopies): nothing waits for the frames
+//     still in flight, the GPU orders the copies after their reads.
 // Results come back through Callbacks, invoked on this thread; the viewport forwards
 // them to the UI thread as queued calls. Nothing here ever waits for the UI thread, so
 // the UI thread may wait for this one (call(), stop()) without deadlock.
@@ -147,13 +149,25 @@ class RenderThread {
     // has started is waited for to the end, since it may use the caller's variables.
     bool call(const Job& job, std::chrono::milliseconds timeout = kDefaultWait);
 
-    // Queues a partial update of object `object`'s vertex buffers for the next frame
-    // (see above). A patch in another vertex order than the object's buffers (made
-    // before a level switch) is dropped. Any thread may call this.
-    void postVertexPatch(std::size_t object, std::shared_ptr<const VertexPatch> patch);
-    // Milliseconds each batch of patches took to copy, including the wait for frames in
-    // flight (benchmark), oldest first.
+    // Queues a partial update of object `object`'s vertex buffers and asks for a frame
+    // to show it (see above). A patch in another vertex order than the object's buffers
+    // (made before a level switch) is dropped. Any thread may call this (the stroke
+    // worker does). `sourceNs`: the steady-clock time (ns) of the earliest pen sample
+    // behind the patch, or 0; the batch it lands in then reports its latency.
+    void postVertexPatch(std::size_t object, std::shared_ptr<const VertexPatch> patch, uint64_t sourceNs = 0);
+    // Milliseconds each batch of patches took to merge and record into its frame
+    // (benchmark), oldest first.
     std::vector<double> takePatchUploadTimes();
+    // Per batch with a known source time: milliseconds from the earliest pen sample
+    // behind it to the submission of the frame that copies it to the GPU and shows it
+    // (PRD §5 brush latency), oldest first.
+    std::vector<double> takePatchLatencies();
+    // Per batch: milliseconds its oldest patch waited on this thread, from
+    // postVertexPatch to the frame's submission (benchmark), oldest first.
+    std::vector<double> takePatchQueueTimes();
+    // Per patch with a known source time: milliseconds from its earliest pen sample to
+    // postVertexPatch, i.e. the stroke worker's part (benchmark), oldest first.
+    std::vector<double> takePatchComputeTimes();
 
     // Asks the thread to stop and waits up to `timeout` for it. True: it has been
     // joined, the GPU is idle and every Vulkan object the thread made, the device
@@ -185,8 +199,16 @@ class RenderThread {
     FrameResult drawFrame(const FrameState& state, bool readback);
     bool ensureSwapchain(const FrameState& state, bool& zeroSize);
     void recordReadback(VkCommandBuffer commands, VkImage image);
-    using PatchQueue = std::vector<std::pair<std::size_t, std::shared_ptr<const VertexPatch>>>;
-    void applyPatches(const PatchQueue& patches);
+    struct QueuedPatch {
+        std::size_t object = 0;
+        std::shared_ptr<const VertexPatch> patch;
+        uint64_t sourceNs = 0;
+        uint64_t postedNs = 0; // when postVertexPatch queued it
+    };
+    using PatchQueue = std::vector<QueuedPatch>;
+    // Records the pending patches' copies at the start of `slot`'s command buffer.
+    // Returns the earliest source time among them (0 if none is known).
+    uint64_t recordPatches(FrameSlot& slot, uint64_t& earliestPosted);
     void decodeReadback();
     void shutDown();
 
@@ -208,6 +230,10 @@ class RenderThread {
     std::deque<Job> m_jobs;
     PatchQueue m_patches; // oldest first
     std::vector<double> m_patchUploadMs;
+    std::vector<double> m_patchLatencyMs;
+    std::vector<double> m_patchQueueMs;
+    std::vector<double> m_patchComputeMs; // under m_mutex
+    PatchQueue m_pendingPatches;          // render thread only: waiting for the next frame
     FrameReadback m_readback;
     bool m_readbackReady = false;
 

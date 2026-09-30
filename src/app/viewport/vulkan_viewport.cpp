@@ -160,6 +160,8 @@ void VulkanViewport::startRendering() {
             Qt::QueuedConnection);
     };
     m_renderThread = std::make_unique<RenderThread>(std::move(setup), std::move(callbacks));
+    const std::lock_guard gate(m_patchGate->mutex);
+    m_patchGate->thread = m_renderThread.get();
 }
 
 void VulkanViewport::stopRendering() {
@@ -167,6 +169,10 @@ void VulkanViewport::stopRendering() {
     m_rendererRunning = false;
     if (!m_renderThread) {
         return;
+    }
+    {
+        const std::lock_guard gate(m_patchGate->mutex);
+        m_patchGate->thread = nullptr;
     }
     if (m_renderThread->stop()) {
         m_renderThread.reset(); // joined: the GPU is idle and the swapchain is gone
@@ -337,6 +343,39 @@ std::vector<double> VulkanViewport::takePatchUploadTimes() {
     return m_renderThread ? m_renderThread->takePatchUploadTimes() : std::vector<double>{};
 }
 
+std::vector<double> VulkanViewport::takePatchComputeTimes() {
+    return m_renderThread ? m_renderThread->takePatchComputeTimes() : std::vector<double>{};
+}
+
+std::vector<double> VulkanViewport::takePatchQueueTimes() {
+    return m_renderThread ? m_renderThread->takePatchQueueTimes() : std::vector<double>{};
+}
+
+std::vector<double> VulkanViewport::takePatchLatencies() {
+    return m_renderThread ? m_renderThread->takePatchLatencies() : std::vector<double>{};
+}
+
+VulkanViewport::PatchSink VulkanViewport::patchSink() const {
+    return [gate = m_patchGate](std::size_t object, std::shared_ptr<const VertexPatch> patch,
+                                uint64_t sourceNs) {
+        const std::lock_guard lock(gate->mutex); // the thread cannot be stopped meanwhile
+        if (gate->thread != nullptr) {
+            gate->thread->postVertexPatch(object, std::move(patch), sourceNs);
+        }
+    };
+}
+
+std::unique_lock<std::timed_mutex> VulkanViewport::tryLockMeshes() const {
+    // Long enough for a stroke worker's batch or a small undo, short enough that the
+    // UI does not stall behind a long one.
+    constexpr std::chrono::milliseconds kWait{100};
+    std::unique_lock<std::timed_mutex> lock(m_meshes->lock, std::defer_lock);
+    if (!lock.try_lock_for(kWait)) {
+        spdlog::debug("The meshes are being written; the UI skipped reading them");
+    }
+    return lock;
+}
+
 bool VulkanViewport::finishRenderJobs() {
     return !m_renderThread || m_renderThread->call([](RenderContext*) {});
 }
@@ -385,6 +424,10 @@ void VulkanViewport::frameIfPending() {
 }
 
 void VulkanViewport::frameAll() {
+    const std::unique_lock<std::timed_mutex> meshes = tryLockMeshes();
+    if (!meshes.owns_lock()) {
+        return; // a stroke or an undo is writing them: framing waits for the next press
+    }
     frameBox(m_camera, visibleBounds(), aspectRatio()); // an empty box frames the unit cube
     notifyCameraChanged();
 }

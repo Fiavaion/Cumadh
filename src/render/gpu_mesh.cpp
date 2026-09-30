@@ -106,18 +106,18 @@ bool GpuMesh::upload(gpu::Device& device, const Mesh& mesh, const LevelBvh* orde
     return true;
 }
 
-bool GpuMesh::applyPatch(gpu::Device& device, const VertexPatch& patch) {
+bool GpuMesh::patchWrites(const VertexPatch& patch, std::vector<gpu::BufferWrite>& writes) const {
     if (orderId == 0 || patch.orderId != orderId) {
         return false;
     }
-    std::vector<gpu::BufferWrite> writes;
-    writes.reserve(patch.ranges.size() * 2);
+    const std::size_t first = writes.size();
     // All positions, then all normals: one vkCmdCopyBuffer per buffer.
     for (const bool normal : {false, true}) {
         const std::vector<Vec3>& values = normal ? patch.normals : patch.positions;
         for (const VertexPatch::Range& range : patch.ranges) {
             if (uint64_t{range.firstSlot} + range.count > vertexCount ||
                 uint64_t{range.offset} + range.count > values.size()) {
+                writes.resize(first);
                 return false;
             }
             const std::span<const Vec3> data(values.data() + range.offset, range.count);
@@ -127,7 +127,7 @@ bool GpuMesh::applyPatch(gpu::Device& device, const VertexPatch& patch) {
     }
     // `bounds` stays as uploaded: it only sizes the grid, which follows the model
     // coarsely, and the next full upload (another level shown) renews it.
-    return device.uploadRegions(writes);
+    return true;
 }
 
 } // namespace cre::render

@@ -16,8 +16,8 @@
 //             the dirty leaves marked and their boxes refit;
 //   normals   the patch of the dirty leaves and their neighbours: positions copied,
 //             normals recomputed (core/bvh/vertex_patch.h);
-//   upload    on the render thread: the patch copied into the vertex buffers
-//             (gpu::Device::uploadRegions), including the wait for frames in flight;
+//   upload    on the render thread: the patch merged and its copies recorded into the
+//             next frame (gpu::Device::recordRegionCopies; ADR-011);
 //   frame     the GPU time of the frame that shows the dab (timestamps).
 // The latency is the CPU edit plus the upload (raycast .. upload), which the PRD's
 // 16 ms budget covers; the frame follows it. The work runs on the UI thread here,

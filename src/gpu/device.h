@@ -23,7 +23,7 @@
 
 namespace cre::gpu {
 
-// One piece of a partial buffer update (Device::uploadRegions).
+// One piece of a partial buffer update (Device::recordRegionCopies).
 struct BufferWrite {
     const Buffer* destination = nullptr;
     VkDeviceSize offset = 0;
@@ -83,15 +83,19 @@ class Device {
     // input and shaders of every later submission. Returns false on failure.
     bool uploadBuffer(const Buffer& destination, VkDeviceSize offset, std::span<const std::byte> data);
 
-    // Copies every write into its buffer through the staging buffer and waits: as few
-    // submissions as the staging buffer allows, each with one vkCmdCopyBuffer per run
-    // of consecutive writes to the same buffer, one region per write (ARCHITECTURE §6,
-    // partial updates of dirty BVH nodes). The writes must not overlap. Unlike
-    // uploadBuffer, the destinations may be buffers that frames still in flight read:
-    // the copies first wait for every earlier read by vertex input and shaders on the
-    // queue. False, with nothing copied, if a write does not fit its buffer; false if a
-    // submission fails.
-    bool uploadRegions(std::span<const BufferWrite> writes);
+    // Records into `commands` the copies of every write into its buffer (ARCHITECTURE
+    // §6, partial updates of dirty BVH nodes), through `staging`: the data is copied
+    // into it now (it must be host-visible, mapped, a transfer source, at least as
+    // large as the writes together, and not in use by the GPU), then the command
+    // buffer gets a barrier that waits for every earlier read by vertex input and
+    // shaders on the queue (the destinations may be buffers that frames still in flight
+    // read), one vkCmdCopyBuffer per run of consecutive writes to the same buffer (one
+    // region per write), and a barrier that makes the copies visible to vertex input
+    // and shaders of everything after them. The writes must not overlap. Nothing waits:
+    // the render thread records this into the frame that shows the update. False, with
+    // nothing recorded, if a write does not fit its buffer or the staging buffer.
+    bool recordRegionCopies(VkCommandBuffer commands, const Buffer& staging,
+                            std::span<const BufferWrite> writes) const;
 
     // Fills a whole sampled image (tightly packed texels) and leaves it in
     // SHADER_READ_ONLY_OPTIMAL. The pixels must fit in the staging buffer.

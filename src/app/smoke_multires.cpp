@@ -332,9 +332,9 @@ void MultiresSmokeTest::buildSteps() {
          Picture::Same});
     // MUDBOX_PARITY §7 / §11: delete the highest level (from it: level 4 is shown), then
     // the lower levels (level 4 becomes the base; the picture stays).
-    m_steps.push_back({QStringLiteral("delete-highest"), [levels] { levels->deleteHighestLevel(false); },
+    m_steps.push_back({QStringLiteral("delete-highest"), [levels] { levels->deleteHighestLevel(); },
                        [this] { return levelIs(kTopLevel - 1, kTopLevel - 1); }, Picture::Changes});
-    m_steps.push_back({QStringLiteral("delete-lower"), [levels] { levels->deleteLowerLevels(false); },
+    m_steps.push_back({QStringLiteral("delete-lower"), [levels] { levels->deleteLowerLevels(); },
                        [this] { return levelIs(0, 0); }, Picture::Same});
 }
 

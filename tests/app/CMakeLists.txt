@@ -28,6 +28,14 @@ add_test(NAME cre_smoke_dirty_upload
   COMMAND cre --smoke-dirty-upload "${PROJECT_SOURCE_DIR}/tests/data/quad_sphere.obj")
 set_tests_properties(cre_smoke_dirty_upload PROPERTIES LABELS gpu TIMEOUT 300)
 
+# Golden brush images (PRD M2 "Each brush has a golden-image test", PRD §7): each
+# brush's recorded stroke on the level-3 sphere, rendered and compared with
+# tests/golden/brush_<id>.png within a pixel tolerance (app/golden_brushes.h). The
+# positions half is the cre_headless test "Golden brushes: ...".
+add_test(NAME cre_golden_brushes
+  COMMAND cre --golden-brushes --golden-dir "${PROJECT_SOURCE_DIR}/tests/golden")
+set_tests_properties(cre_golden_brushes PROPERTIES LABELS gpu TIMEOUT 600)
+
 # Tablet input (PRD M1): synthetic pen, eraser and mouse events through Qt's platform
 # input entry point; checks the recorded samples and the Tablet Diagnostics panel.
 add_test(NAME cre_smoke_tablet COMMAND cre --smoke-tablet)
@@ -52,6 +60,12 @@ set_tests_properties(cre_bench_render_small PROPERTIES LABELS "gpu;bench" TIMEOU
 # are run by hand in a release build (docs/STATUS.md). Label `bench`: not run in CI.
 add_test(NAME cre_bench_dab_small COMMAND cre --bench-dab 20000 --bench-dabs 20)
 set_tests_properties(cre_bench_dab_small PROPERTIES LABELS "gpu;bench" TIMEOUT 300)
+
+# The same budget through the whole stroke pipeline (pen sample to uploaded patch, the
+# stroke worker in between), at a small size; it also undoes every stroke and checks
+# the level comes back bit for bit. 5 M is run by hand in release (docs/STATUS.md).
+add_test(NAME cre_bench_stroke_small COMMAND cre --bench-stroke 20000 --bench-strokes 4)
+set_tests_properties(cre_bench_stroke_small PROPERTIES LABELS "gpu;bench" TIMEOUT 300)
 
 # Control for cre_headless_imports_no_qt_or_vulkan: the same check run on the Qt app
 # must fail with the Qt-import message (not merely fail), which shows the check can

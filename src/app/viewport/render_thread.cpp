@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <chrono>
 #include <exception>
+#include <iterator>
 #include <limits>
 #include <memory>
 #include <utility>
@@ -39,6 +40,7 @@ struct RenderThread::FrameSlot {
     VkCommandPool pool = VK_NULL_HANDLE;
     VkCommandBuffer commands = VK_NULL_HANDLE;
     VkFence fence = VK_NULL_HANDLE;          // signalled when the slot's last frame has finished
+    gpu::Buffer staging;                     // the vertex patches its frame copies (recordPatches)
     VkSemaphore imageReady = VK_NULL_HANDLE; // signalled when the acquired image may be written
     bool timed = false;                      // its last frame wrote GPU timestamps
 };
@@ -118,13 +120,21 @@ void RenderThread::post(Job job) {
     runJob(job, nullptr);
 }
 
-void RenderThread::postVertexPatch(std::size_t object, std::shared_ptr<const VertexPatch> patch) {
+void RenderThread::postVertexPatch(std::size_t object, std::shared_ptr<const VertexPatch> patch,
+                                   uint64_t sourceNs) {
     {
         const std::lock_guard lock(m_mutex);
         if (m_finished) {
             return; // no renderer: nothing to patch
         }
-        m_patches.emplace_back(object, std::move(patch));
+        const auto nowNs = static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(
+                                                     std::chrono::steady_clock::now().time_since_epoch())
+                                                     .count());
+        m_patches.push_back(QueuedPatch{object, std::move(patch), sourceNs, nowNs});
+        if (sourceNs != 0) {
+            m_patchComputeMs.push_back(nowNs > sourceNs ? static_cast<double>(nowNs - sourceNs) / 1e6 : 0.0);
+        }
+        m_frameRequested = true; // a patch is there to be seen
     }
     m_wake.notify_all();
 }
@@ -133,6 +143,23 @@ std::vector<double> RenderThread::takePatchUploadTimes() {
     std::vector<double> times;
     call([&](RenderContext*) { times = std::exchange(m_patchUploadMs, {}); });
     return times;
+}
+
+std::vector<double> RenderThread::takePatchComputeTimes() {
+    const std::lock_guard lock(m_mutex);
+    return std::exchange(m_patchComputeMs, {});
+}
+
+std::vector<double> RenderThread::takePatchQueueTimes() {
+    std::vector<double> times;
+    call([&](RenderContext*) { times = std::exchange(m_patchQueueMs, {}); });
+    return times;
+}
+
+std::vector<double> RenderThread::takePatchLatencies() {
+    std::vector<double> latencies;
+    call([&](RenderContext*) { latencies = std::exchange(m_patchLatencyMs, {}); });
+    return latencies;
 }
 
 bool RenderThread::call(const Job& job, std::chrono::milliseconds timeout) {
@@ -271,7 +298,10 @@ void RenderThread::run() {
             for (const Job& job : jobs) {
                 runJob(job, &context); // uploads land before the frame that shows them
             }
-            applyPatches(patches); // after the jobs: a level just uploaded refuses older patches
+            // Copied by the next frame, after the jobs: a level just uploaded refuses older
+            // patches then.
+            m_pendingPatches.insert(m_pendingPatches.end(), std::make_move_iterator(patches.begin()),
+                                    std::make_move_iterator(patches.end()));
             if (!frame) {
                 continue;
             }
@@ -389,35 +419,65 @@ bool RenderThread::start() {
     return true;
 }
 
-void RenderThread::applyPatches(const PatchQueue& patches) {
-    if (patches.empty()) {
-        return;
+uint64_t RenderThread::recordPatches(FrameSlot& slot, uint64_t& earliestPosted) {
+    earliestPosted = 0;
+    if (m_pendingPatches.empty()) {
+        return 0;
     }
     const auto start = std::chrono::steady_clock::now();
+    PatchQueue patches;
+    patches.swap(m_pendingPatches);
     std::vector<std::size_t> objects;
-    for (const auto& [object, patch] : patches) {
-        if (std::find(objects.begin(), objects.end(), object) == objects.end()) {
-            objects.push_back(object);
+    uint64_t earliestSource = 0;
+    for (const QueuedPatch& queued : patches) {
+        if (queued.sourceNs != 0 && (earliestSource == 0 || queued.sourceNs < earliestSource)) {
+            earliestSource = queued.sourceNs;
+        }
+        if (earliestPosted == 0 || queued.postedNs < earliestPosted) {
+            earliestPosted = queued.postedNs;
+        }
+        if (std::find(objects.begin(), objects.end(), queued.object) == objects.end()) {
+            objects.push_back(queued.object);
         }
     }
+    // Merged per object (the newest data per leaf); the writes point into `merged`.
+    std::vector<VertexPatch> merged;
+    merged.reserve(objects.size());
+    std::vector<gpu::BufferWrite> writes;
     std::vector<const VertexPatch*> ofObject;
     for (const std::size_t object : objects) {
         ofObject.clear();
-        for (const auto& [target, patch] : patches) {
-            if (target == object) {
-                ofObject.push_back(patch.get());
+        for (const QueuedPatch& queued : patches) {
+            if (queued.object == object) {
+                ofObject.push_back(queued.patch.get());
             }
         }
-        const VertexPatch merged = mergeVertexPatches(ofObject);
-        if (!merged.empty() && !m_renderer->applyVertexPatch(object, merged)) {
+        merged.push_back(mergeVertexPatches(ofObject));
+        if (!merged.back().empty() && !m_renderer->vertexPatchWrites(object, merged.back(), writes)) {
             spdlog::warn(
                 "A vertex update of object {} did not match its buffers (another level is shown) and "
                 "was dropped",
                 object);
         }
     }
+    VkDeviceSize bytes = 0;
+    for (const gpu::BufferWrite& write : writes) {
+        bytes += write.data.size();
+    }
+    if (bytes > 0) {
+        if (!slot.staging || slot.staging.size() < bytes) {
+            // Grown to the largest batch so far (a few hundred kilobytes for a dab).
+            constexpr VkDeviceSize kMinimum = VkDeviceSize{1} << 20;
+            slot.staging = m_device->createBuffer(std::max(bytes, kMinimum), VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
+                                                  gpu::MemoryUsage::Upload);
+        }
+        if (!slot.staging || !m_device->recordRegionCopies(slot.commands, slot.staging, writes)) {
+            spdlog::warn("A vertex update of {} bytes could not be recorded and was dropped", bytes);
+        }
+    }
     m_patchUploadMs.push_back(
         std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count());
+    return earliestSource;
 }
 
 RenderThread::FrameResult RenderThread::drawFrame(const FrameState& state, bool readback) {
@@ -466,6 +526,16 @@ RenderThread::FrameResult RenderThread::drawFrame(const FrameState& state, bool 
     beginInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
     beginInfo.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
     vk.vkBeginCommandBuffer(slot.commands, &beginInfo);
+    {
+        // Patches that arrived while this thread waited for the slot's fence and the
+        // image (up to a display frame) go into this frame, not the next one.
+        const std::lock_guard lock(m_mutex);
+        m_pendingPatches.insert(m_pendingPatches.end(), std::make_move_iterator(m_patches.begin()),
+                                std::make_move_iterator(m_patches.end()));
+        m_patches.clear();
+    }
+    uint64_t patchPosted = 0;
+    const uint64_t patchSource = recordPatches(slot, patchPosted); // before the draws that show them
     render::FrameTarget target;
     target.image = m_swapchain->image(imageIndex);
     target.view = m_swapchain->view(imageIndex);
@@ -500,6 +570,14 @@ RenderThread::FrameResult RenderThread::drawFrame(const FrameState& state, bool 
         return lost("a frame could not be submitted");
     }
     ++m_frameNumber;
+    if (patchSource != 0) {
+        const auto nowNs = static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(
+                                                     std::chrono::steady_clock::now().time_since_epoch())
+                                                     .count());
+        m_patchLatencyMs.push_back(nowNs > patchSource ? static_cast<double>(nowNs - patchSource) / 1e6
+                                                       : 0.0);
+        m_patchQueueMs.push_back(nowNs > patchPosted ? static_cast<double>(nowNs - patchPosted) / 1e6 : 0.0);
+    }
 
     switch (m_swapchain->present(imageIndex)) { // FIFO: blocks here when frames queue up
     case gpu::SwapchainStatus::Ok:

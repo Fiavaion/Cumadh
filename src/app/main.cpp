@@ -2,6 +2,8 @@
 
 #include "app/bench_dab.h"
 #include "app/bench_render.h"
+#include "app/bench_stroke.h"
+#include "app/golden_brushes.h"
 #include "app/main_window.h"
 #include "app/preferences/app_preferences.h"
 #include "app/qt_paths.h"
@@ -173,6 +175,33 @@ int main(int argc, char* argv[]) {
         QStringLiteral("bench-dabs"),
         QApplication::translate("main", "With --bench-dab: dabs to measure (default 200)."),
         QStringLiteral("n"), QStringLiteral("200"));
+    const QCommandLineOption benchStrokeOption(
+        QStringLiteral("bench-stroke"),
+        QApplication::translate("main",
+                                "Stroke latency benchmark: generate a torus, subdivide it until the shown "
+                                "level has at least <faces> faces, draw Sculpt strokes with synthetic pen "
+                                "input through the stroke worker, print the latency from pen sample to "
+                                "uploaded patch as JSON, undo every stroke, then exit."),
+        QStringLiteral("faces"));
+    const QCommandLineOption benchStrokesOption(
+        QStringLiteral("bench-strokes"),
+        QApplication::translate("main", "With --bench-stroke: strokes to draw (default 20)."),
+        QStringLiteral("n"), QStringLiteral("20"));
+    const QCommandLineOption goldenBrushesOption(
+        QStringLiteral("golden-brushes"),
+        QApplication::translate("main",
+                                "Render each brush's golden stroke on the level-3 sphere and compare the "
+                                "frames with the reference images in --golden-dir, then exit. Exit code 0 "
+                                "means pass."));
+    const QCommandLineOption goldenDirOption(
+        QStringLiteral("golden-dir"),
+        QApplication::translate("main", "With --golden-brushes: the tests/golden directory."),
+        QStringLiteral("dir"));
+    const QCommandLineOption goldenWriteOption(
+        QStringLiteral("golden-write"),
+        QApplication::translate("main",
+                                "With --golden-brushes: rewrite the reference images instead of comparing "
+                                "(tools/regen_golden.py brushes --images)."));
     const QCommandLineOption benchFramesOption(
         QStringLiteral("bench-frames"),
         QApplication::translate("main", "With --bench-render: frames to measure per phase (default 300)."),
@@ -190,6 +219,11 @@ int main(int argc, char* argv[]) {
     parser.addOption(benchFramesOption);
     parser.addOption(benchDabOption);
     parser.addOption(benchDabsOption);
+    parser.addOption(benchStrokeOption);
+    parser.addOption(benchStrokesOption);
+    parser.addOption(goldenBrushesOption);
+    parser.addOption(goldenDirOption);
+    parser.addOption(goldenWriteOption);
     parser.addOption(languageOption);
     parser.process(app);
     const bool smokeClear = parser.isSet(smokeOption);
@@ -201,8 +235,11 @@ int main(int argc, char* argv[]) {
     const bool smokeDirtyUpload = parser.isSet(smokeDirtyUploadOption);
     const bool bench = parser.isSet(benchOption);
     const bool benchDab = parser.isSet(benchDabOption);
+    const bool benchStroke = parser.isSet(benchStrokeOption);
+    const bool goldenBrushes = parser.isSet(goldenBrushesOption);
     const bool smoke = smokeClear || smokeRender || smokeNav || smokeMultires || smokeTablet ||
-                       smokeRenderThread || smokeDirtyUpload || bench || benchDab;
+                       smokeRenderThread || smokeDirtyUpload || bench || benchDab || benchStroke ||
+                       goldenBrushes;
 
     cre::app::BenchOptions benchOptions;
     if (bench) {
@@ -232,6 +269,23 @@ int main(int argc, char* argv[]) {
             std::fputs("cre --bench-dab: give the level's face count (> 0) and --bench-dabs >= 1\n", stderr);
             return 2;
         }
+    }
+
+    cre::app::StrokeBenchOptions strokeOptions;
+    if (benchStroke) {
+        bool facesOk = true;
+        bool strokesOk = true;
+        strokeOptions.minimumFaces = parser.value(benchStrokeOption).toULongLong(&facesOk);
+        strokeOptions.strokes = parser.value(benchStrokesOption).toInt(&strokesOk);
+        if (!facesOk || !strokesOk || strokeOptions.minimumFaces == 0 || strokeOptions.strokes < 1) {
+            std::fputs("cre --bench-stroke: give the level's face count (> 0) and --bench-strokes >= 1\n",
+                       stderr);
+            return 2;
+        }
+    }
+    if (goldenBrushes && !parser.isSet(goldenDirOption)) {
+        std::fputs("cre --golden-brushes: give --golden-dir <tests/golden>\n", stderr);
+        return 2;
     }
 
     if (smoke) {
@@ -271,12 +325,13 @@ int main(int argc, char* argv[]) {
     window.setTabletApiInUse(cre::platform::activeTabletApi());
     window.show();
 
-    const QString meshPath = smokeRender         ? parser.value(smokeRenderOption)
-                             : smokeNav          ? parser.value(smokeNavOption)
-                             : smokeMultires     ? parser.value(smokeMultiresOption)
-                             : smokeDirtyUpload  ? parser.value(smokeDirtyUploadOption)
-                             : bench || benchDab ? QString() // the benchmarks make their own, timed
-                                                 : parser.positionalArguments().value(0);
+    const QString meshPath = smokeRender        ? parser.value(smokeRenderOption)
+                             : smokeNav         ? parser.value(smokeNavOption)
+                             : smokeMultires    ? parser.value(smokeMultiresOption)
+                             : smokeDirtyUpload ? parser.value(smokeDirtyUploadOption)
+                             : bench || benchDab || benchStroke || goldenBrushes
+                                 ? QString() // the benchmarks and golden tests make their own
+                                 : parser.positionalArguments().value(0);
     if (!meshPath.isEmpty()) {
         QString error;
         if (!window.importMeshFile(meshPath, &error)) {
@@ -297,7 +352,17 @@ int main(int argc, char* argv[]) {
     std::unique_ptr<cre::app::RenderBenchmark> benchmark;
     std::unique_ptr<cre::app::DirtyUploadSmokeTest> dirtyUploadTest;
     std::unique_ptr<cre::app::DabBenchmark> dabBenchmark;
-    if (benchDab) {
+    std::unique_ptr<cre::app::StrokeBenchmark> strokeBenchmark;
+    std::unique_ptr<cre::app::GoldenBrushTest> goldenTest;
+    if (goldenBrushes) {
+        goldenTest = std::make_unique<cre::app::GoldenBrushTest>(&window, parser.value(goldenDirOption),
+                                                                 parser.isSet(goldenWriteOption),
+                                                                 parser.value(smokeOutputOption));
+        goldenTest->start();
+    } else if (benchStroke) {
+        strokeBenchmark = std::make_unique<cre::app::StrokeBenchmark>(&window, strokeOptions);
+        strokeBenchmark->start();
+    } else if (benchDab) {
         dabBenchmark = std::make_unique<cre::app::DabBenchmark>(&window, dabOptions);
         dabBenchmark->start();
     } else if (smokeDirtyUpload) {

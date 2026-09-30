@@ -21,9 +21,16 @@
 // is on the GPU, and write level positions only after finishRenderJobs().
 //
 // Sculpting (ADR-009) does not re-upload: the mesh's writer moves vertices through
-// MultiresMesh::setPositions, which marks the BVH leaves owning them dirty, and hands
-// the dirty leaves to markDirty(), which copies their vertices and recomputed normals
-// into a patch the render thread applies before its next frame.
+// MultiresMesh::setPositions, which marks the BVH leaves owning them dirty, and turns
+// the dirty leaves into a patch (their vertices and recomputed normals) that the render
+// thread applies before its next frame. The stroke worker (ADR-011) hands its patches
+// to patchSink() from its own thread; the UI thread uses markDirty().
+//
+// The mesh lock (ARCHITECTURE §7, ADR-011): while a stroke or an undo runs on another
+// thread, that thread is the shown meshes' writer and holds meshLock() while it writes.
+// UI-thread code that reads positions or BVHs of shown levels in the meantime (picking
+// the tumble pivot, framing) takes the lock first, with a short timeout, and skips its
+// work if it cannot get it.
 
 #include "app/viewport/render_thread.h"
 #include "core/math/bounds.h"
@@ -34,10 +41,12 @@
 #include <QString>
 #include <QWindow>
 
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <mutex>
 #include <span>
 #include <vector>
 
@@ -99,8 +108,25 @@ class VulkanViewport final : public QWindow {
     // Queues an already built patch of object `object` (markDirty's second half, for
     // the benchmark, which times the two apart) and asks for a frame.
     void postVertexPatch(std::size_t object, std::shared_ptr<const VertexPatch> patch);
+    // A function any thread may call to queue a patch (RenderThread::postVertexPatch):
+    // the stroke worker's sink. It stays valid after the viewport is gone (it then drops
+    // patches), and follows the render thread as it is stopped and restarted.
+    using PatchSink =
+        std::function<void(std::size_t object, std::shared_ptr<const VertexPatch> patch, uint64_t sourceNs)>;
+    PatchSink patchSink() const;
     // Milliseconds each batch of patches took on the render thread (RenderThread).
     std::vector<double> takePatchUploadTimes();
+    // Milliseconds from pen sample to uploaded patch, per batch (RenderThread).
+    std::vector<double> takePatchLatencies();
+    // Milliseconds a patch waited on the render thread, per batch (RenderThread).
+    std::vector<double> takePatchQueueTimes();
+    // Milliseconds from pen sample to patch handed to the render thread (RenderThread).
+    std::vector<double> takePatchComputeTimes();
+
+    // Held by a thread other than the UI thread while it writes shown meshes (see
+    // above). The UI thread locks it with tryLockMeshes() before reading them.
+    std::timed_mutex& meshLock() const { return m_meshes->lock; }
+    std::unique_lock<std::timed_mutex> tryLockMeshes() const;
     // Waits until the render thread has run every job posted so far (up to
     // RenderThread::kDefaultWait), so no upload still reads a level mesh. False if it
     // did not answer.
@@ -190,6 +216,16 @@ class VulkanViewport final : public QWindow {
     void frameIfPending();
 
     std::unique_ptr<RenderThread> m_renderThread;
+    // Shared with patch sinks on other threads: the running render thread, or null.
+    struct PatchGate {
+        std::mutex mutex;
+        RenderThread* thread = nullptr;
+    };
+    std::shared_ptr<PatchGate> m_patchGate = std::make_shared<PatchGate>();
+    struct MeshLock {
+        std::timed_mutex lock;
+    };
+    std::unique_ptr<MeshLock> m_meshes = std::make_unique<MeshLock>();
     // Changes whenever a render thread starts or stops. Status messages carry the value
     // their thread started with, and those from an earlier thread are dropped: a
     // "started" queued just before a join must not mark the viewport as running.

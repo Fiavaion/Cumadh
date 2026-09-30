@@ -1,0 +1,320 @@
+#include "app/stroke_controller.h"
+
+#include "app/level_controller.h"
+#include "app/viewport/pointer_input.h"
+#include "app/viewport/viewport_navigator.h"
+#include "app/viewport/vulkan_viewport.h"
+#include "core/multires/multires_mesh.h"
+#include "core/scene/navigation.h"
+#include "core/scene/scene.h"
+
+#include <QEvent>
+#include <QGuiApplication>
+#include <QKeyEvent>
+#include <QLocale>
+
+#include <algorithm>
+#include <cmath>
+#include <utility>
+
+namespace cre::app {
+namespace {
+
+input::Modifiers toModifiers(Qt::KeyboardModifiers modifiers) {
+    input::Modifiers result = input::NoModifier;
+    if (modifiers & Qt::ShiftModifier) {
+        result |= input::Shift;
+    }
+    if (modifiers & Qt::ControlModifier) {
+        result |= input::Ctrl;
+    }
+    if (modifiers & Qt::AltModifier) {
+        result |= input::Alt;
+    }
+    if (modifiers & Qt::MetaModifier) {
+        result |= input::Meta;
+    }
+    return result;
+}
+
+// PointerSample button bits (pointer_sample.h).
+constexpr uint8_t kLeft = 1;
+constexpr uint8_t kRight = 2;
+constexpr uint8_t kMiddle = 4;
+
+// Horizontal drag to value: a pixel per pixel of Size, a quarter point of Strength.
+constexpr float kStrengthPerPixel = 0.25f;
+
+} // namespace
+
+QString brushName(sculpt::BrushKind brush) {
+    switch (brush) {
+    case sculpt::BrushKind::Sculpt: return StrokeController::tr("Sculpt");
+    case sculpt::BrushKind::Smooth: return StrokeController::tr("Smooth");
+    case sculpt::BrushKind::Grab: return StrokeController::tr("Grab");
+    }
+    return {};
+}
+
+StrokeController::StrokeController(VulkanViewport* viewport, ViewportNavigator* navigator,
+                                   PointerInputRecorder* input, LevelController* levels, QObject* parent)
+    : QObject(parent), m_viewport(viewport), m_navigator(navigator), m_input(input), m_levels(levels) {
+    for (std::size_t k = 0; k < sculpt::kBrushKindCount; ++k) {
+        m_presets[k] = sculpt::defaultBrushPreset(static_cast<sculpt::BrushKind>(k));
+    }
+    // The worker's callbacks run on its thread: the patch sink queues for the render
+    // thread directly; a finished stroke comes back here as a queued call (dropped if
+    // this controller is gone by then).
+    m_worker = std::make_unique<sculpt::StrokeWorker>(
+        m_viewport->patchSink(), [this](sculpt::StrokeOutcome& outcome) {
+            auto finished = std::make_shared<sculpt::StrokeOutcome>(std::move(outcome));
+            QMetaObject::invokeMethod(
+                this, [this, finished] { onStrokeFinished(*finished); }, Qt::QueuedConnection);
+        });
+    m_levels->setStrokeBusy([this] { return strokeInProgress(); });
+    connect(m_input, &PointerInputRecorder::recorded, this, &StrokeController::onRecorded);
+    m_viewport->installEventFilter(this);
+}
+
+StrokeController::~StrokeController() {
+    endStroke();
+    m_worker->waitUntilIdle();
+    m_worker.reset();
+}
+
+void StrokeController::setBrush(sculpt::BrushKind brush) {
+    if (brush != m_brush) {
+        m_brush = brush;
+        emit brushChanged(brush);
+        emit settingsChanged();
+    }
+}
+
+void StrokeController::setSize(float pixels) {
+    sculpt::BrushPreset& preset = m_presets[static_cast<std::size_t>(m_brush)];
+    const float size = std::clamp(std::round(pixels), 1.0f, sculpt::BrushPreset::kMaxSize);
+    if (size != preset.size) {
+        preset.size = size;
+        emit settingsChanged();
+    }
+}
+
+void StrokeController::setStrength(float strength) {
+    sculpt::BrushPreset& preset = m_presets[static_cast<std::size_t>(m_brush)];
+    const float value = std::clamp(std::round(strength), 0.0f, 100.0f);
+    if (value != preset.strength) {
+        preset.strength = value;
+        emit settingsChanged();
+    }
+}
+
+void StrokeController::armSizeAdjust() {
+    m_armed = Adjust::Size;
+    emit message(tr("Drag left or right in the viewport to change the brush size."));
+}
+
+void StrokeController::armStrengthAdjust() {
+    m_armed = Adjust::Strength;
+    emit message(tr("Drag left or right in the viewport to change the brush strength."));
+}
+
+void StrokeController::waitForStrokes() {
+    m_worker->waitUntilIdle();
+    QCoreApplication::sendPostedEvents(this); // the queued "finished" calls
+}
+
+bool StrokeController::eventFilter(QObject* watched, QEvent* event) {
+    if (watched == m_viewport) {
+        if (event->type() == QEvent::KeyPress && static_cast<QKeyEvent*>(event)->key() == Qt::Key_Alt) {
+            endStroke(); // MUDBOX_PARITY §2: Alt pressed mid-stroke ends the stroke
+        } else if (event->type() == QEvent::KeyPress &&
+                   static_cast<QKeyEvent*>(event)->key() == Qt::Key_Escape) {
+            m_armed = Adjust::None;
+        } else if (event->type() == QEvent::FocusOut) {
+            endStroke(); // the release will not come here
+            m_adjusting = Adjust::None;
+        }
+    }
+    return false; // observe only
+}
+
+void StrokeController::onRecorded() {
+    const input::InputRecorder& recorder = m_input->recorder();
+    const uint64_t total = recorder.totalRecorded();
+    if (total < m_seen) { // cleared
+        m_seen = total;
+        return;
+    }
+    const auto fresh = static_cast<std::size_t>(std::min<uint64_t>(total - m_seen, recorder.size()));
+    m_seen = total;
+    for (std::size_t i = recorder.size() - fresh; i < recorder.size(); ++i) {
+        handle(recorder.at(i));
+    }
+}
+
+bool StrokeController::navigationClaims(uint8_t button, Qt::KeyboardModifiers modifiers) const {
+    const input::MouseButton mouse = button == kLeft     ? input::MouseButton::Left
+                                     : button == kMiddle ? input::MouseButton::Middle
+                                                         : input::MouseButton::Right;
+    const input::NavigationScheme& scheme = m_navigator->controller().scheme();
+    const input::Modifiers mods = toModifiers(modifiers);
+    return scheme.match(input::InputKind::Drag, mouse, mods) != input::NavAction::None ||
+           scheme.match(input::InputKind::Click, mouse, mods) != input::NavAction::None;
+}
+
+void StrokeController::handle(const input::PointerSample& sample) {
+    const Qt::KeyboardModifiers modifiers = QGuiApplication::keyboardModifiers();
+    switch (sample.phase) {
+    case input::PointerPhase::Press: {
+        if (m_pressed || m_adjusting != Adjust::None) {
+            return; // a second button during a drag
+        }
+        const bool tip = (sample.buttons & kLeft) != 0;
+        Adjust adjust = Adjust::None;
+        if (m_armed != Adjust::None && tip) {
+            adjust = m_armed;
+        } else if ((modifiers & Qt::ControlModifier) && sample.buttons == kMiddle &&
+                   !navigationClaims(kMiddle, modifiers)) {
+            adjust = Adjust::Size; // §8 Ctrl+MMB drag
+        } else if ((modifiers & Qt::ControlModifier) && sample.buttons == kRight &&
+                   !navigationClaims(kRight, modifiers)) {
+            adjust = Adjust::Strength; // §8 Ctrl+RMB drag
+        }
+        if (adjust != Adjust::None) {
+            m_armed = Adjust::None;
+            m_adjusting = adjust;
+            m_adjustStartX = sample.position.x;
+            m_adjustStartValue = adjust == Adjust::Size ? preset(m_brush).size : preset(m_brush).strength;
+            return;
+        }
+        if (!tip || sample.kind == input::PointerKind::Eraser || navigationClaims(kLeft, modifiers)) {
+            return; // navigation, or not a sculpting button
+        }
+        beginStroke(sample, modifiers);
+        return;
+    }
+    case input::PointerPhase::Move:
+        if (m_adjusting != Adjust::None) {
+            adjustTo(sample.position.x);
+        } else if (m_pressed) {
+            if (modifiers & Qt::AltModifier) {
+                endStroke(); // §2: Alt mid-stroke ends the stroke
+            } else {
+                enqueue(sample);
+            }
+        }
+        return;
+    case input::PointerPhase::Release:
+        if (m_adjusting != Adjust::None) {
+            adjustTo(sample.position.x);
+            m_adjusting = Adjust::None;
+        } else if (m_pressed) {
+            enqueue(sample);
+            endStroke();
+        }
+        return;
+    case input::PointerPhase::Hover: return;
+    }
+}
+
+std::optional<std::size_t> StrokeController::objectUnder(QPointF pixel) const {
+    const Scene* scene = m_viewport->scene();
+    const std::unique_lock<std::timed_mutex> meshes = m_viewport->tryLockMeshes();
+    if (scene == nullptr || !meshes.owns_lock()) {
+        return std::nullopt;
+    }
+    const QSize size = m_viewport->size();
+    const Ray ray = rayThroughPixel(m_viewport->camera(), Vec2{float(pixel.x()), float(pixel.y())},
+                                    Vec2{float(size.width()), float(size.height())});
+    std::optional<std::size_t> nearest;
+    float distance = 0.0f;
+    for (std::size_t i = 0; i < scene->objects.size(); ++i) {
+        if (!scene->objects[i].visible) {
+            continue;
+        }
+        const std::optional<RayHit> hit = scene->objects[i].mesh.raycast(ray);
+        if (hit && (!nearest || hit->distance < distance)) {
+            nearest = i;
+            distance = hit->distance;
+        }
+    }
+    return nearest;
+}
+
+void StrokeController::beginStroke(const input::PointerSample& sample, Qt::KeyboardModifiers modifiers) {
+    const std::shared_ptr<Scene> scene = m_viewport->sharedScene();
+    if (!scene || scene->objects.empty()) {
+        return;
+    }
+    if (m_levels->busy()) {
+        emit message(tr("Cré is still working on the last command; the stroke was not applied."));
+        return;
+    }
+    std::optional<std::size_t> object = objectUnder(QPointF(sample.position.x, sample.position.y));
+    if (!object) {
+        object = m_levels->targetObject();
+        if (!object || !scene->objects[*object].visible) {
+            return;
+        }
+    }
+
+    // §3 Smooth on Shift: the Smooth brush at the current brush's size.
+    const bool shift = (modifiers & Qt::ShiftModifier) != 0;
+    sculpt::StrokeSettings settings;
+    settings.brush = shift ? sculpt::BrushKind::Smooth : m_brush;
+    settings.preset = preset(settings.brush);
+    if (shift) {
+        settings.preset.size = preset(m_brush).size;
+    }
+    settings.invert = (modifiers & Qt::ControlModifier) != 0; // §3 Invert (Ctrl)
+    m_strokeBrush = settings.brush;
+    m_worker->beginStroke(scene->objects[*object].mesh, *object, settings, m_viewport->camera(),
+                          &m_viewport->meshLock());
+    m_pressed = true;
+    ++m_inFlight;
+    enqueue(sample);
+    emit strokeStateChanged();
+}
+
+void StrokeController::enqueue(const input::PointerSample& sample) {
+    const QSize size = m_viewport->size();
+    m_worker->addSample(
+        sculpt::StrokeSample{sample, Vec2{float(size.width()), float(size.height())}, sculpt::steadyNowNs()});
+}
+
+void StrokeController::endStroke() {
+    if (!m_pressed) {
+        return;
+    }
+    m_pressed = false;
+    m_worker->endStroke(std::string(sculpt::brushId(m_strokeBrush)));
+}
+
+void StrokeController::onStrokeFinished(sculpt::StrokeOutcome& outcome) {
+    --m_inFlight;
+    ++m_totals.strokes;
+    m_totals.batches += outcome.batches;
+    m_totals.dabs += outcome.stats.dabs;
+    m_totals.dabMs += outcome.dabMs;
+    m_totals.patchMs += outcome.patchMs;
+    if (!outcome.started) {
+        emit message(tr("The stroke was not applied: the level is not ready yet."));
+    }
+    if (outcome.delta) {
+        m_levels->recordStroke(std::move(outcome.delta));
+    }
+    emit strokeStateChanged();
+}
+
+void StrokeController::adjustTo(float x) {
+    const float dx = x - m_adjustStartX;
+    if (m_adjusting == Adjust::Size) {
+        setSize(m_adjustStartValue + dx);
+        emit message(tr("Brush size: %1 px").arg(QLocale().toString(preset(m_brush).size, 'f', 0)));
+    } else if (m_adjusting == Adjust::Strength) {
+        setStrength(m_adjustStartValue + dx * kStrengthPerPixel);
+        emit message(tr("Brush strength: %1").arg(QLocale().toString(preset(m_brush).strength, 'f', 0)));
+    }
+}
+
+} // namespace cre::app

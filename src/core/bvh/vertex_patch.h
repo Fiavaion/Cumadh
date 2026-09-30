@@ -6,8 +6,8 @@
 //
 // The writer of the mesh (the stroke worker, M2's next slice) builds a patch right
 // after an edit, from the mesh it owns; the render thread only copies the patch into
-// the buffers (render::Renderer::applyVertexPatch). The render thread therefore never
-// reads a mesh that is being written (ADR-006).
+// the buffers (render::Renderer::vertexPatchWrites, recorded into the next frame). The render thread
+// therefore never reads a mesh that is being written (ADR-006).
 //
 // A moved vertex changes its own position and the normals of every vertex that shares
 // a face with it. Those vertices are owned by the moved vertex's leaf or a neighbour

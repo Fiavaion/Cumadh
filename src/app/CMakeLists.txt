@@ -8,6 +8,12 @@ add_executable(cre
   bench_dab.cpp
   bench_render.h
   bench_render.cpp
+  bench_stroke.h
+  bench_stroke.cpp
+  brush_dock.h
+  brush_dock.cpp
+  golden_brushes.h
+  golden_brushes.cpp
   main_window.h
   main_window.cpp
   objects_dock.h
@@ -51,6 +57,8 @@ add_executable(cre
   smoke_test.cpp
   smoke_ui_checks.h
   smoke_ui_checks.cpp
+  stroke_controller.h
+  stroke_controller.cpp
   tablet_dock.h
   tablet_dock.cpp
   vulkan_validation.h
@@ -74,7 +82,7 @@ target_compile_definitions(cre PRIVATE CRE_VERSION="${PROJECT_VERSION}")
 # Qt6::GuiPrivate gives smoke_tablet.cpp QWindowSystemInterface, the entry point Qt's
 # platform plugins use for input: Qt has no public way to inject tablet events.
 target_link_libraries(cre PRIVATE
-  cre_core cre_io cre_render cre_platform cre_platform_gui
+  cre_core cre_sculpt cre_io cre_render cre_platform cre_platform_gui
   Qt6::Gui Qt6::GuiPrivate Qt6::Widgets Vulkan::Headers)
 cre_set_warnings(cre)
 

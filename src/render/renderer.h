@@ -98,10 +98,12 @@ class Renderer {
     // The new buffers are uploaded before the old ones are freed, so on failure the
     // old mesh is still drawn; both are on the GPU for a moment.
     bool replaceMesh(std::size_t index, const MeshSource& mesh, std::string& error);
-    // Copies a partial update of mesh `index`'s vertices into its buffers, in place,
-    // while frames may still be in flight (GpuMesh::applyPatch). False, with the buffers
-    // unchanged, if there is no such mesh or the patch is in another vertex order.
-    bool applyVertexPatch(std::size_t index, const VertexPatch& patch);
+    // Appends the buffer writes of a partial update of mesh `index`'s vertices
+    // (GpuMesh::patchWrites), for gpu::Device::recordRegionCopies into the frame that
+    // shows it. False, with nothing appended, if there is no such mesh or the patch is
+    // in another vertex order.
+    bool vertexPatchWrites(std::size_t index, const VertexPatch& patch,
+                           std::vector<gpu::BufferWrite>& writes) const;
     void clearMeshes();
     const std::vector<std::unique_ptr<GpuMesh>>& meshes() const { return m_meshes; }
 

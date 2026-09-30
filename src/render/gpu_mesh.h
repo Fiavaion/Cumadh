@@ -13,15 +13,17 @@
 // Vertex order (ADR-009): given the level's BVH, vertices are stored in its slot order
 // (core/bvh/level_bvh.h) and the index buffers refer to slots, so each BVH leaf's
 // vertices are one contiguous range of both vertex buffers and a sculpted leaf is
-// updated with one copy region per buffer (Renderer::applyVertexPatch). `orderId`
+// updated with one copy region per buffer (Renderer::vertexPatchWrites). `orderId`
 // records the order; patches in another order are refused. Without a BVH the mesh's own
 // vertex order is used (orderId 0) and no patch applies.
 
 #include "core/math/bounds.h"
+#include "gpu/device.h"
 #include "gpu/resources.h"
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace cre {
 struct Mesh;
@@ -51,9 +53,10 @@ struct GpuMesh {
     // if the mesh is too large or GPU memory runs out.
     bool upload(gpu::Device& device, const Mesh& mesh, const LevelBvh* order, std::string& error);
 
-    // Copies `patch` into the vertex buffers. False (nothing copied) if it is in another
-    // order than the buffers or does not fit them, or if the copy fails.
-    bool applyPatch(gpu::Device& device, const VertexPatch& patch);
+    // Appends the buffer writes that copy `patch` into the vertex buffers (positions,
+    // then normals). False (nothing appended) if it is in another order than the
+    // buffers or does not fit them.
+    bool patchWrites(const VertexPatch& patch, std::vector<gpu::BufferWrite>& writes) const;
 };
 
 } // namespace cre::render

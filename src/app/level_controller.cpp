@@ -3,8 +3,10 @@
 #include "app/objects_dock.h"
 #include "app/preferences/app_preferences.h"
 #include "app/viewport/vulkan_viewport.h"
+#include "core/bvh/level_bvh.h"
 #include "core/multires/multires_mesh.h"
 #include "core/scene/scene.h"
+#include "core/undo/level_commands.h"
 #include "platform/process_memory.h"
 
 #include <QApplication>
@@ -18,9 +20,11 @@
 
 #include <exception>
 #include <memory>
+#include <mutex>
 #include <new>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace cre::app {
 namespace {
@@ -31,10 +35,53 @@ QString bytesText(uint64_t bytes) {
     return QLocale().formattedDataSize(static_cast<qint64>(bytes), 1, QLocale::DataSizeTraditionalFormat);
 }
 
+// What an object showed before an undo or redo, to tell afterwards whether its GPU
+// buffers can be patched or must be uploaded again.
+struct Shown {
+    std::size_t level = 0;
+    std::size_t levelCount = 0;
+    uint64_t order = 0; // LevelBvh::orderId of the shown level, 0 without one
+};
+
+Shown shownOf(const MultiresMesh& mesh) {
+    const LevelBvh* bvh = mesh.levelBvh(mesh.activeLevel());
+    return {mesh.activeLevel(), mesh.levelCount(), bvh != nullptr ? bvh->orderId() : 0};
+}
+
 } // namespace
 
+QString commandText(const Command& command) {
+    // Core labels are English identifiers (TD-004); the Edit menu shows them translated.
+    const std::string& label = command.label();
+    if (label == "sculpt") {
+        return LevelController::tr("Sculpt Stroke");
+    }
+    if (label == "smooth") {
+        return LevelController::tr("Smooth Stroke");
+    }
+    if (label == "grab") {
+        return LevelController::tr("Grab Stroke");
+    }
+    if (label == "Add level") {
+        return LevelController::tr("Add Level");
+    }
+    if (label == "Delete highest level") {
+        return LevelController::tr("Delete Highest Level");
+    }
+    if (label == "Delete lower levels") {
+        return LevelController::tr("Delete Lower Levels");
+    }
+    return QString::fromStdString(label);
+}
+
 LevelController::LevelController(VulkanViewport* viewport, ObjectsDock* objects, QWidget* dialogParent)
-    : QObject(dialogParent), m_viewport(viewport), m_objects(objects), m_dialogParent(dialogParent) {}
+    : QObject(dialogParent), m_viewport(viewport), m_objects(objects), m_dialogParent(dialogParent) {
+    // Commands point into the meshes of the scene they were recorded on.
+    connect(m_viewport, &VulkanViewport::sceneChanged, this, [this] {
+        m_history.clear();
+        emit historyChanged();
+    });
+}
 
 LevelController::~LevelController() {
     if (m_worker != nullptr) {
@@ -107,22 +154,29 @@ void LevelController::setBusy(bool busy) {
     }
 }
 
+bool LevelController::refuseWhileBusy() {
+    if (m_busy) {
+        emit message(tr("Cré is still working on the last command; try again when it has finished."));
+        return true;
+    }
+    if (m_strokeBusy && m_strokeBusy()) {
+        emit message(tr("A stroke is still being applied; try again when it has finished."));
+        return true;
+    }
+    return false;
+}
+
 void LevelController::fail(const QString& text) {
     spdlog::error("{}", text.toStdString());
     setBusy(false);
     emit message(text);
     emit levelsChanged();
+    emit historyChanged();
     // Not modal to the event loop: scripted runs keep going (as showRenderError).
     auto* box = new QMessageBox(QMessageBox::Warning, tr("Subdivision Levels"), text, QMessageBox::Ok,
                                 m_dialogParent);
     box->setAttribute(Qt::WA_DeleteOnClose);
     box->open();
-}
-
-bool LevelController::confirm(const QString& question) const {
-    return QMessageBox::question(m_dialogParent, tr("Subdivision Levels"), question,
-                                 QMessageBox::Yes | QMessageBox::Cancel,
-                                 QMessageBox::Cancel) == QMessageBox::Yes;
 }
 
 void LevelController::runInBackground(std::function<QString()> work,
@@ -184,13 +238,14 @@ void LevelController::upload(std::size_t index, std::size_t level, std::function
         }
         setBusy(false);
         emit levelsChanged();
+        emit historyChanged();
     });
 }
 
 void LevelController::addLevel() {
     std::size_t index = 0;
     MultiresMesh* mesh = targetMesh(&index);
-    if (m_busy || mesh == nullptr) {
+    if (mesh == nullptr || refuseWhileBusy()) {
         return;
     }
     // MUDBOX_PARITY §7 "memory warning above estimate": refuse before building anything.
@@ -221,8 +276,9 @@ void LevelController::addLevel() {
         return;
     }
 
-    // Built on a worker: the scene stays alive through the shared pointer, and the new
-    // level is appended back here, where everything else reads the object.
+    // Built on a worker, with its BVH: the scene stays alive through the shared pointer,
+    // and the new level is appended back here, where everything else reads the object,
+    // by an undoable command.
     const std::shared_ptr<Scene> scene = m_viewport->sharedScene();
     auto built = std::make_shared<std::optional<MultiresLevel>>();
     auto timer = std::make_shared<QElapsedTimer>();
@@ -235,7 +291,7 @@ void LevelController::addLevel() {
             if (!target.updateThrough(target.highestLevel(), &error)) {
                 return QString::fromStdString(error); // stale levels above the shown one
             }
-            LevelBuild build = target.buildNextLevel();
+            LevelBuild build = target.buildNextLevel(true);
             if (!build.level) {
                 return QString::fromStdString(build.error);
             }
@@ -251,8 +307,14 @@ void LevelController::addLevel() {
                 setBusy(false); // a new scene arrived meanwhile: the level belongs to the old one
                 return;
             }
-            scene->objects[index].mesh.commitLevel(std::move(**built));
+            MultiresMesh& target = scene->objects[index].mesh;
+            if (!m_history.execute(std::make_unique<AddLevelCommand>(target, std::move(**built)))) {
+                fail(tr("Level %1 could not be added: its level below changed while it was built.")
+                         .arg(newLevel));
+                return;
+            }
             built->reset();
+            emit historyChanged();
             show(index, newLevel, [this, scene, index, newLevel, timer] {
                 const uint32_t faces = scene->objects[index].mesh.active().faceCount();
                 const QString text =
@@ -270,7 +332,7 @@ void LevelController::addLevel() {
 void LevelController::stepUp() {
     std::size_t index = 0;
     MultiresMesh* mesh = targetMesh(&index);
-    if (m_busy || mesh == nullptr) {
+    if (mesh == nullptr || refuseWhileBusy()) {
         return;
     }
     const std::size_t level = mesh->activeLevel() + 1;
@@ -306,7 +368,7 @@ void LevelController::stepUp() {
 void LevelController::stepDown() {
     std::size_t index = 0;
     MultiresMesh* mesh = targetMesh(&index);
-    if (m_busy || mesh == nullptr) {
+    if (mesh == nullptr || refuseWhileBusy()) {
         return;
     }
     if (mesh->activeLevel() == 0) {
@@ -316,10 +378,10 @@ void LevelController::stepDown() {
     show(index, mesh->activeLevel() - 1); // levels below the shown one are always current
 }
 
-void LevelController::deleteHighestLevel(bool ask) {
+void LevelController::deleteHighestLevel() {
     std::size_t index = 0;
     MultiresMesh* mesh = targetMesh(&index);
-    if (m_busy || mesh == nullptr) {
+    if (mesh == nullptr || refuseWhileBusy()) {
         return;
     }
     const std::size_t highest = mesh->highestLevel();
@@ -327,16 +389,13 @@ void LevelController::deleteHighestLevel(bool ask) {
         emit message(tr("%1 has no level above its base.").arg(objectName(index)));
         return;
     }
-    if (ask &&
-        !confirm(tr("Delete level %1 of %2? Its sculpted detail will be lost; this cannot be undone yet.")
-                     .arg(highest)
-                     .arg(objectName(index)))) {
-        return;
-    }
     const auto remove = [this, index, highest] {
-        m_viewport->sharedScene()->objects[index].mesh.deleteHighestLevel();
-        emit message(tr("%1: deleted level %2").arg(objectName(index)).arg(highest));
+        MultiresMesh& target = m_viewport->sharedScene()->objects[index].mesh;
+        if (m_history.execute(std::make_unique<DeleteHighestLevelCommand>(target))) {
+            emit message(tr("%1: deleted level %2").arg(objectName(index)).arg(highest));
+        }
         emit levelsChanged();
+        emit historyChanged();
     };
     if (mesh->activeLevel() == highest) {
         show(index, highest - 1, remove); // show the level below first
@@ -345,10 +404,10 @@ void LevelController::deleteHighestLevel(bool ask) {
     }
 }
 
-void LevelController::deleteLowerLevels(bool ask) {
+void LevelController::deleteLowerLevels() {
     std::size_t index = 0;
     MultiresMesh* mesh = targetMesh(&index);
-    if (m_busy || mesh == nullptr) {
+    if (mesh == nullptr || refuseWhileBusy()) {
         return;
     }
     const std::size_t active = mesh->activeLevel();
@@ -356,27 +415,138 @@ void LevelController::deleteLowerLevels(bool ask) {
         emit message(tr("%1 has no level below the one shown.").arg(objectName(index)));
         return;
     }
-    if (ask && !confirm(tr("Delete the levels below level %1 of %2? Level %1 becomes the base; the "
-                           "detail of the lower levels is kept in it. This cannot be undone yet.")
-                            .arg(active)
-                            .arg(objectName(index)))) {
-        return;
-    }
     // The shown mesh stays the same (it becomes level 0), but its BVH, and with it the
     // vertex order of its GPU buffers, is rebuilt on the new base: shown again.
     if (!m_viewport->finishRenderJobs()) {
         return; // an upload may still read the levels: do not delete them
     }
-    mesh->deleteLowerLevels();
+    if (!m_history.execute(std::make_unique<DeleteLowerLevelsCommand>(*mesh))) {
+        return;
+    }
+    emit historyChanged();
     show(index, 0, [this, index, active] {
         emit message(tr("%1: level %2 is now the base").arg(objectName(index)).arg(active));
     });
 }
 
+// ---- History ----------------------------------------------------------------------
+
+void LevelController::recordStroke(std::unique_ptr<Command> stroke) {
+    m_history.push(std::move(stroke));
+    emit historyChanged();
+}
+
+bool LevelController::canUndo() const {
+    return !m_busy && !(m_strokeBusy && m_strokeBusy()) && m_history.canUndo();
+}
+
+bool LevelController::canRedo() const {
+    return !m_busy && !(m_strokeBusy && m_strokeBusy()) && m_history.canRedo();
+}
+
+QString LevelController::undoText() const {
+    return canUndo() ? tr("&Undo %1").arg(commandText(m_history.command(m_history.index() - 1)))
+                     : tr("&Undo");
+}
+
+QString LevelController::redoText() const {
+    return canRedo() ? tr("&Redo %1").arg(commandText(m_history.command(m_history.index()))) : tr("&Redo");
+}
+
+void LevelController::undo() { stepHistory(true); }
+
+void LevelController::redo() { stepHistory(false); }
+
+void LevelController::stepHistory(bool back) {
+    if (refuseWhileBusy()) {
+        return;
+    }
+    const std::shared_ptr<Scene> scene = m_viewport->sharedScene();
+    if (!scene || !(back ? m_history.canUndo() : m_history.canRedo())) {
+        emit message(back ? tr("There is nothing to undo.") : tr("There is nothing to redo."));
+        return;
+    }
+    if (!m_viewport->finishRenderJobs()) {
+        return; // an upload may still read a level the command changes
+    }
+    const std::size_t entry = back ? m_history.index() - 1 : m_history.index();
+    const QString text = commandText(m_history.command(entry));
+    auto before = std::make_shared<std::vector<Shown>>();
+    for (const SceneObject& object : scene->objects) {
+        before->push_back(shownOf(object.mesh));
+    }
+    auto changes = std::make_shared<std::vector<MeshChange>>();
+    std::timed_mutex* meshLock = &m_viewport->meshLock();
+    runInBackground(
+        [this, back, entry, changes, meshLock] {
+            const std::lock_guard lock(*meshLock);
+            if (!(back ? m_history.undo() : m_history.redo())) {
+                return tr("The history could not be changed.");
+            }
+            m_history.command(entry).collectChanges(*changes);
+            return QString();
+        },
+        [this, scene, before, changes, back, text](const QString& error) {
+            if (!error.isEmpty()) {
+                fail(error);
+                return;
+            }
+            if (scene != m_viewport->sharedScene()) {
+                setBusy(false);
+                return;
+            }
+            // Bring the GPU up to date: a patch where only the shown level's vertices
+            // moved, a whole upload where the shown level or the levels changed.
+            std::vector<std::size_t> uploads;
+            for (std::size_t i = 0; i < scene->objects.size(); ++i) {
+                MultiresMesh& mesh = scene->objects[i].mesh;
+                bool touched = false;
+                bool topology = false;
+                for (const MeshChange& change : *changes) {
+                    if (change.mesh == &mesh) {
+                        touched = true;
+                        topology = topology || change.topology;
+                    }
+                }
+                if (!touched) {
+                    continue;
+                }
+                const Shown now = shownOf(mesh);
+                const Shown& was = (*before)[i];
+                LevelBvh* bvh = mesh.levelBvh(mesh.activeLevel());
+                if (topology || bvh == nullptr || now.level != was.level ||
+                    now.levelCount != was.levelCount || now.order != was.order) {
+                    if (bvh != nullptr) {
+                        bvh->takeDirtyLeaves(); // uploaded whole instead
+                    }
+                    uploads.push_back(i);
+                } else {
+                    const std::vector<uint32_t> leaves = bvh->takeDirtyLeaves();
+                    m_viewport->markDirty(i, mesh.activeLevel(), leaves);
+                }
+            }
+            const QString done = back ? tr("Undid %1").arg(text) : tr("Redid %1").arg(text);
+            if (uploads.empty()) {
+                setBusy(false);
+                emit message(done);
+                emit levelsChanged();
+                emit historyChanged();
+                return;
+            }
+            // A command changes one object's levels; upload each changed one in turn.
+            const std::size_t first = uploads.front();
+            upload(first, scene->objects[first].mesh.activeLevel(), [this, done] { emit message(done); });
+            for (std::size_t k = 1; k < uploads.size(); ++k) {
+                m_viewport->showLevel(uploads[k], scene->objects[uploads[k]].mesh.activeLevel(),
+                                      [](const QString&) {});
+            }
+        });
+}
+
 bool LevelController::editActiveLevel(const std::function<void(MultiresMesh&, std::size_t)>& edit) {
     std::size_t index = 0;
     MultiresMesh* mesh = targetMesh(&index);
-    if (m_busy || mesh == nullptr || !m_viewport->finishRenderJobs()) {
+    if (mesh == nullptr || refuseWhileBusy() || !m_viewport->finishRenderJobs()) {
         return false; // an upload may still read the level: do not write it
     }
     edit(*mesh, mesh->activeLevel());
