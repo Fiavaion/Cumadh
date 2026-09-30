@@ -20,6 +20,8 @@
 //                 "orthographic": false },
 //     "viewport": [800, 600],                  pixels
 //     "brush": "sculpt", "invert": false,
+//     "symmetry": "x",                         optional: world X/Y/Z mirror ("x", "y",
+//                                              "z"); absent means off (symmetry.h)
 //     "preset": { ... brush_preset.h ... },
 //     "samples": [[time, x, y, pressure], ...],
 //     "moved": [[vertex, x, y, z], ...]        the level's positions the stroke changed

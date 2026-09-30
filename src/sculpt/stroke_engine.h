@@ -39,10 +39,12 @@
 #include "sculpt/falloff_curve.h"
 #include "sculpt/ops/brush_op.h"
 #include "sculpt/stroke_sampler.h"
+#include "sculpt/symmetry.h"
 
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <string>
 #include <vector>
 
 namespace cre {
@@ -51,16 +53,23 @@ class MultiresMesh;
 
 namespace cre::sculpt {
 
+class SymmetricDabs;
+
 struct StrokeSettings {
     BrushKind brush = BrushKind::Sculpt;
     BrushPreset preset = defaultBrushPreset(BrushKind::Sculpt);
-    bool invert = false; // MUDBOX_PARITY §3 "Invert (Ctrl while sculpting)", read at the press
+    bool invert = false;     // MUDBOX_PARITY §3 "Invert (Ctrl while sculpting)", read at the press
+    StrokeSymmetry symmetry; // MUDBOX_PARITY §3 "Mirror"; off by default (symmetry.h)
 };
 
 struct StrokeStats {
     uint32_t dabs = 0;          // dabs the sampler produced
     uint32_t hits = 0;          // dabs that edited the mesh
     uint64_t verticesMoved = 0; // summed over dabs
+    uint32_t mirroredDabs = 0;  // dabs whose mirror copy moved vertices
+    // Symmetry was asked for but cannot mirror on this mesh (e.g. no topological map for
+    // its base): the stroke ran without it. Empty otherwise.
+    std::string symmetryProblem;
 };
 
 // The world units one screen pixel spans at `point`'s depth: the conversion of a
@@ -72,6 +81,7 @@ class StrokeEngine {
     // A stroke on `mesh`'s active level as seen through `camera` (a snapshot: moving the
     // camera during a stroke does not bend it). The mesh must outlive the engine.
     StrokeEngine(MultiresMesh& mesh, const StrokeSettings& settings, const Camera& camera);
+    ~StrokeEngine();
 
     // Starts recording. False, and nothing will be written, if the active level is
     // stale or has no BVH.
@@ -133,6 +143,9 @@ class StrokeEngine {
     // Spray's generator (splitmix64), seeded at the stroke's first dab.
     bool m_seeded = false;
     uint64_t m_random = 0;
+
+    // Symmetry on: every dab goes through this instead (symmetric_dabs.h).
+    std::unique_ptr<SymmetricDabs> m_symmetric;
 };
 
 } // namespace cre::sculpt

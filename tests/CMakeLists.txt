@@ -10,6 +10,8 @@ add_executable(cre_headless
   core/mesh/adjacency_test.cpp
   core/mesh/display_topology_test.cpp
   core/mesh/primitives_test.cpp
+  core/mesh/topological_mirror_test.cpp
+  core/mesh/mirror_test_meshes.h
   core/input/hotkey_map_test.cpp
   core/input/navigation_controller_test.cpp
   core/input/navigation_scheme_test.cpp
@@ -42,7 +44,9 @@ add_executable(cre_headless
   sculpt/stroke_golden_test.cpp
   sculpt/stroke_sampler_test.cpp
   sculpt/stroke_test_support.h
-  sculpt/stroke_worker_test.cpp)
+  sculpt/stroke_worker_test.cpp
+  sculpt/symmetry_golden_test.cpp
+  sculpt/symmetry_test.cpp)
 
 target_include_directories(cre_headless PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}") # test_printers.h
 target_link_libraries(cre_headless PRIVATE cre_core cre_sculpt cre_io Catch2::Catch2WithMain)

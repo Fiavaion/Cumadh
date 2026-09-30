@@ -56,7 +56,11 @@ add_library(cre_sculpt STATIC
   stroke_sampler.h
   stroke_sampler.cpp
   stroke_worker.h
-  stroke_worker.cpp)
+  stroke_worker.cpp
+  symmetric_dabs.h
+  symmetric_dabs.cpp
+  symmetry.h
+  symmetry.cpp)
 
 target_link_libraries(cre_sculpt PUBLIC cre_core)
 target_compile_features(cre_sculpt PUBLIC cxx_std_20)

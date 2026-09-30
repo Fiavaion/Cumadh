@@ -3,6 +3,7 @@
 #include "core/mesh/mesh.h"
 #include "core/multires/multires_mesh.h"
 #include "core/scene/navigation.h"
+#include "sculpt/symmetric_dabs.h"
 
 #include <bit>
 #include <cmath>
@@ -31,12 +32,20 @@ StrokeEngine::StrokeEngine(MultiresMesh& mesh, const StrokeSettings& settings, c
     : m_mesh(mesh), m_settings(settings), m_camera(camera), m_op(makeBrushOp(settings.brush)),
       m_falloff(settings.preset.falloff), m_sampler(settings.preset), m_recorder(mesh) {}
 
+StrokeEngine::~StrokeEngine() = default;
+
 bool StrokeEngine::begin() {
     m_level = m_mesh.activeLevel();
     if (m_mesh.levelBvh(m_level) == nullptr || !m_recorder.beginStroke(m_level)) {
         return false;
     }
     m_started = true;
+    if (m_settings.symmetry.active()) {
+        m_symmetric = std::make_unique<SymmetricDabs>(m_settings.symmetry);
+        if (!m_symmetric->begin(m_mesh, m_level, m_stats.symmetryProblem)) {
+            m_symmetric.reset(); // the stroke runs without symmetry
+        }
+    }
     return true;
 }
 
@@ -123,6 +132,17 @@ void StrokeEngine::applyDab(const Dab& dab) {
     ++m_stats.dabs;
     if (m_op->pressesOnce() && m_stats.hits > 0) {
         return; // Imprint: the stroke has pressed its one dab
+    }
+    if (m_symmetric) {
+        DabContext context{m_mesh,     m_level,  *m_op,      m_falloff,        m_region,
+                           m_recorder, m_camera, m_viewport, m_settings.invert};
+        bool mirrored = false;
+        if (const std::size_t moved = m_symmetric->apply(context, dab, mirrored); moved > 0) {
+            ++m_stats.hits;
+            m_stats.verticesMoved += moved;
+            m_stats.mirroredDabs += mirrored ? 1u : 0u;
+        }
+        return;
     }
     const Ray ray = rayThroughPixel(m_camera, dab.position, m_viewport);
     WorldDab world;

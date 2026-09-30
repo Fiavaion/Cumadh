@@ -184,6 +184,16 @@ std::optional<StrokeFixture> parseStrokeFixture(std::string_view text, std::stri
         return std::nullopt;
     }
     fixture.settings.invert = invert->asBool();
+    if (const json::Value* symmetry = document->find("symmetry")) {
+        const std::optional<SymmetryAxis> axis =
+            symmetry->isString() ? symmetryAxisFromId(symmetry->asString()) : std::nullopt;
+        if (!axis) {
+            error = "\"symmetry\" must be \"x\", \"y\" or \"z\" (a world mirror axis)";
+            return std::nullopt;
+        }
+        fixture.settings.symmetry.mode = SymmetryMode::World;
+        fixture.settings.symmetry.plane = MirrorPlane{Vec3{}, *axis};
+    }
     const json::Value* preset = document->find("preset");
     if (preset == nullptr) {
         error = "\"preset\" is missing";
@@ -248,7 +258,7 @@ std::string writeStrokeFixture(const StrokeFixture& fixture) {
                                             {"farClip", shortestDecimal(c.farClip)},
                                             {"orthographic", c.projection == ProjectionMode::Orthographic}};
     // The header through json::write (indented), then the rows one per line.
-    const json::Value header = json::Object{
+    json::Object header{
         {"format", std::string(kFormat)},
         {"version", kVersion},
         {"note", "Regenerated only by tools/regen_golden.py brushes; review the diff before committing."},
@@ -260,7 +270,10 @@ std::string writeStrokeFixture(const StrokeFixture& fixture) {
         {"brush", std::string(brushId(fixture.settings.brush))},
         {"invert", fixture.settings.invert},
         {"preset", toJson(fixture.settings.preset)}};
-    std::string text = json::write(header);
+    if (fixture.settings.symmetry.mode == SymmetryMode::World) { // the only mode a fixture stores
+        header.emplace_back("symmetry", std::string(symmetryAxisId(fixture.settings.symmetry.plane.axis)));
+    }
+    std::string text = json::write(json::Value(std::move(header)));
     // Reopen the object: drop the closing "}\n" and append the arrays.
     text.resize(text.rfind('}'));
     while (!text.empty() && (text.back() == '\n' || text.back() == ' ')) {

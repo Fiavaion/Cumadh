@@ -27,9 +27,13 @@ add_library(cre_core STATIC
   mesh/raycast.h
   mesh/raycast.cpp
   mesh/triangulate.h
+  mesh/topological_mirror.h
+  mesh/topological_mirror.cpp
   mesh/triangulate.cpp
   multires/memory_estimate.h
   multires/memory_estimate.cpp
+  multires/mirror_levels.h
+  multires/mirror_levels.cpp
   multires/multires_mesh.h
   multires/multires_mesh.cpp
   multires/partial_resmooth.h

@@ -1,0 +1,373 @@
+// Sculpt symmetry (sculpt/symmetry.h, sculpt/symmetric_dabs.h; PRD M2 "Symmetry: X/Y/Z
+// world, local, tangent, topological"; MUDBOX_PARITY §3 "Mirror"; ADR-012): what a
+// mirrored stroke does to a mesh, the straddle rule, latching brushes and undo.
+
+#include "../core/mesh/mirror_test_meshes.h"
+#include "core/mesh/topological_mirror.h"
+#include "core/multires/mirror_levels.h"
+#include "core/undo/stroke_delta.h"
+#include "sculpt/stroke_engine.h"
+#include "sculpt/symmetry.h"
+#include "sculpt_test_support.h"
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <cmath>
+#include <cstring>
+#include <memory>
+#include <string>
+#include <vector>
+
+using namespace cre;
+using namespace cre::sculpt;
+using namespace cre::sculpt::test;
+
+namespace {
+
+StrokeSettings settingsFor(BrushKind kind, SymmetryMode mode = SymmetryMode::Off) {
+    StrokeSettings settings;
+    settings.brush = kind;
+    settings.preset = defaultBrushPreset(kind);
+    settings.symmetry.mode = mode;
+    settings.symmetry.plane = MirrorPlane{Vec3{}, SymmetryAxis::X};
+    return settings;
+}
+
+std::unique_ptr<StrokeDelta> runStroke(MultiresMesh& mesh, const StrokeSettings& settings,
+                                       const Camera& camera, const std::vector<input::PointerSample>& samples,
+                                       StrokeStats* stats = nullptr) {
+    StrokeEngine engine(mesh, settings, camera);
+    REQUIRE(engine.begin());
+    for (const input::PointerSample& sample : samples) {
+        engine.add(sample, kViewport);
+    }
+    std::unique_ptr<StrokeDelta> delta = engine.finish("test");
+    if (stats != nullptr) {
+        *stats = engine.stats();
+    }
+    return delta;
+}
+
+Vec3 reflectX(Vec3 p, float centre = 0.0f) { return {2.0f * centre - p.x, p.y, p.z}; }
+
+// The largest |reflect(p[v]) - p[pair[v]]| over the level: how far from mirrored it is.
+float asymmetry(const std::vector<Vec3>& p, const std::vector<uint32_t>& pair, float centre = 0.0f) {
+    float worst = 0.0f;
+    for (std::size_t v = 0; v < p.size(); ++v) {
+        REQUIRE(pair[v] != cre::test::kUnpaired);
+        worst = std::fmax(worst, length(reflectX(p[v], centre) - p[pair[v]]));
+    }
+    return worst;
+}
+
+float largestMove(const std::vector<Vec3>& before, const std::vector<Vec3>& after) {
+    float worst = 0.0f;
+    for (std::size_t v = 0; v < before.size(); ++v) {
+        worst = std::fmax(worst, length(after[v] - before[v]));
+    }
+    return worst;
+}
+
+// Vertices moved on the +X and the -X side.
+std::pair<std::size_t, std::size_t> movedPerSide(const std::vector<Vec3>& before,
+                                                 const std::vector<Vec3>& after, float centre = 0.0f) {
+    std::size_t plus = 0;
+    std::size_t minus = 0;
+    for (std::size_t v = 0; v < before.size(); ++v) {
+        if (before[v] != after[v]) {
+            (before[v].x > centre ? plus : minus) += 1;
+        }
+    }
+    return {plus, minus};
+}
+
+// A stroke on the sphere's +X side as sphereCamera sees it.
+std::vector<input::PointerSample> offCentreStroke() {
+    return curvedStroke(Vec2{470.0f, 260.0f}, Vec2{500.0f, 300.0f}, Vec2{480.0f, 350.0f}, 30);
+}
+
+// Straight on, so the screen's centre column is the x = 0 plane.
+Camera frontCamera(Vec3 focus = {}) {
+    Camera camera = sphereCamera();
+    camera.focus = focus;
+    camera.pivot = focus;
+    camera.yaw = 0.0f;
+    camera.pitch = 0.0f;
+    return camera;
+}
+
+std::shared_ptr<LevelMirrors> topologyOf(const MultiresMesh& mesh) {
+    const MirrorResult result = detectCentreEdge(mesh.base(), 0);
+    INFO(result.error);
+    REQUIRE(result.ok());
+    return std::make_shared<LevelMirrors>(mesh.base(), result.map);
+}
+
+} // namespace
+
+TEST_CASE("Symmetry ids round-trip and a plane reflects exactly", "[sculpt][symmetry]") {
+    for (const SymmetryMode mode : {SymmetryMode::Off, SymmetryMode::World, SymmetryMode::Local,
+                                    SymmetryMode::Tangent, SymmetryMode::Topological}) {
+        CHECK(symmetryModeFromId(symmetryModeId(mode)) == mode);
+    }
+    for (const SymmetryAxis axis : {SymmetryAxis::X, SymmetryAxis::Y, SymmetryAxis::Z}) {
+        CHECK(symmetryAxisFromId(symmetryAxisId(axis)) == axis);
+    }
+    CHECK_FALSE(symmetryModeFromId("radial").has_value());
+    const MirrorPlane world{Vec3{}, SymmetryAxis::Y};
+    CHECK(world.reflect(Vec3{0.3f, 0.7f, -0.1f}) == Vec3{0.3f, -0.7f, -0.1f});
+    CHECK(world.reflectVector(Vec3{0.3f, 0.7f, -0.1f}) == Vec3{0.3f, -0.7f, -0.1f});
+    const MirrorPlane local{Vec3{0.0f, 0.0f, 2.0f}, SymmetryAxis::Z};
+    CHECK(local.reflect(Vec3{1.0f, 1.0f, 3.0f}) == Vec3{1.0f, 1.0f, 1.0f});
+    CHECK(local.signedDistance(Vec3{0.0f, 0.0f, 3.5f}) == 1.5f);
+}
+
+TEST_CASE("World X: a stroke off the centre line leaves the sphere mirror-symmetric", "[sculpt][symmetry]") {
+    MultiresMesh mesh = goldenSphere(2);
+    const std::vector<Vec3> before = mesh.active().positions;
+    const std::vector<uint32_t> pair = cre::test::geometricMirror(before, 0, 1e-4f);
+    const float baseline = asymmetry(before, pair); // subdivision rounding, about 1e-7
+    REQUIRE(baseline < 1e-6f);
+
+    // Without symmetry the stroke stays on the +X side.
+    {
+        MultiresMesh plain = mesh;
+        runStroke(plain, settingsFor(BrushKind::Sculpt), sphereCamera(), offCentreStroke());
+        const auto [plus, minus] = movedPerSide(before, plain.active().positions);
+        REQUIRE(plus > 50);
+        REQUIRE(minus == 0);
+    }
+
+    StrokeStats stats;
+    const auto delta = runStroke(mesh, settingsFor(BrushKind::Sculpt, SymmetryMode::World), sphereCamera(),
+                                 offCentreStroke(), &stats);
+    REQUIRE(delta != nullptr);
+    const std::vector<Vec3>& after = mesh.active().positions;
+    const auto [plus, minus] = movedPerSide(before, after);
+    CHECK(plus > 50);
+    CHECK(minus == plus); // vertex for vertex
+    CHECK(stats.mirroredDabs > 0);
+    CHECK(largestMove(before, after) > 1e-3f);
+    CHECK(asymmetry(after, pair) <= 1e-6f);
+}
+
+TEST_CASE("A dab on the mirror plane is applied once, not twice", "[sculpt][symmetry]") {
+    // The straddle rule (symmetry.h): a vertex both copies reach moves by the nearer copy,
+    // or the mean on the plane. A stroke down the centre line with X symmetry must
+    // therefore do what it does without symmetry; applying both copies would double it.
+    MultiresMesh plain = goldenSphere(2);
+    MultiresMesh mirrored = plain;
+    const std::vector<Vec3> before = plain.active().positions;
+    const auto samples = curvedStroke(Vec2{400.0f, 220.0f}, Vec2{400.0f, 300.0f}, Vec2{400.0f, 380.0f}, 30);
+    runStroke(plain, settingsFor(BrushKind::Sculpt), frontCamera(), samples);
+    runStroke(mirrored, settingsFor(BrushKind::Sculpt, SymmetryMode::World), frontCamera(), samples);
+
+    const float moved = largestMove(before, plain.active().positions);
+    REQUIRE(moved > 1e-3f);
+    CHECK(largestMove(plain.active().positions, mirrored.active().positions) <= 1e-6f);
+    // And the plane's vertices stay on it.
+    for (std::size_t v = 0; v < before.size(); ++v) {
+        if (before[v].x == 0.0f) {
+            CHECK(std::fabs(mirrored.active().positions[v].x) <= 1e-6f);
+        }
+    }
+}
+
+TEST_CASE("A dab straddling the plane moves each vertex by one copy", "[sculpt][symmetry]") {
+    // A stroke a few pixels off the centre column: both copies reach the vertices near
+    // the plane. The result must still be mirrored, and no larger than the stroke alone.
+    MultiresMesh plain = goldenSphere(2);
+    MultiresMesh mirrored = plain;
+    const std::vector<Vec3> before = plain.active().positions;
+    const std::vector<uint32_t> pair = cre::test::geometricMirror(before, 0, 1e-4f);
+    const auto samples = curvedStroke(Vec2{406.0f, 220.0f}, Vec2{406.0f, 300.0f}, Vec2{406.0f, 380.0f}, 30);
+    runStroke(plain, settingsFor(BrushKind::Sculpt), frontCamera(), samples);
+    runStroke(mirrored, settingsFor(BrushKind::Sculpt, SymmetryMode::World), frontCamera(), samples);
+    CHECK(asymmetry(mirrored.active().positions, pair) <= 1e-6f);
+    const float alone = largestMove(before, plain.active().positions);
+    CHECK(largestMove(before, mirrored.active().positions) <= alone * 1.05f);
+}
+
+TEST_CASE("Grab latches both sides and pulls them mirrored", "[sculpt][symmetry][grab]") {
+    MultiresMesh mesh = goldenSphere(2);
+    const std::vector<Vec3> before = mesh.active().positions;
+    const std::vector<uint32_t> pair = cre::test::geometricMirror(before, 0, 1e-4f);
+    std::vector<input::PointerSample> samples;
+    for (int i = 0; i <= 30; ++i) { // press inside the right silhouette, pull it outward and up
+        samples.push_back(penAt(0.005 * i, Vec2{540.0f + 2.0f * i, 300.0f - 1.0f * i}, 1.0f));
+    }
+    StrokeStats stats;
+    runStroke(mesh, settingsFor(BrushKind::Grab, SymmetryMode::World), frontCamera(), samples, &stats);
+    const std::vector<Vec3>& after = mesh.active().positions;
+    const auto [plus, minus] = movedPerSide(before, after);
+    CHECK(plus > 20);
+    CHECK(minus == plus);
+    CHECK(largestMove(before, after) > 0.05f);
+    CHECK(asymmetry(after, pair) <= 1e-6f);
+    // The left side moved left (outward), as the mirror of a pull to the right.
+    float leftPull = 0.0f;
+    for (std::size_t v = 0; v < before.size(); ++v) {
+        if (before[v].x < 0.0f) {
+            leftPull = std::fmin(leftPull, after[v].x - before[v].x);
+        }
+    }
+    CHECK(leftPull < -0.05f);
+}
+
+TEST_CASE("Local X mirrors across the object's own centre", "[sculpt][symmetry]") {
+    Mesh shifted = cre::makeQuadSphere(16);
+    for (Vec3& p : shifted.positions) {
+        p.x += 2.0f;
+    }
+    MultiresMesh mesh(shifted);
+    REQUIRE(mesh.addLevel().status == AddLevelStatus::Added);
+    REQUIRE(mesh.addLevel().status == AddLevelStatus::Added);
+    const std::vector<Vec3> before = mesh.active().positions;
+    std::vector<Vec3> centred = before;
+    for (Vec3& p : centred) {
+        p.x -= 2.0f;
+    }
+    const std::vector<uint32_t> pair = cre::test::geometricMirror(centred, 0, 1e-4f);
+    const float baseline = asymmetry(before, pair, 2.0f);
+
+    StrokeSettings settings = settingsFor(BrushKind::Sculpt, SymmetryMode::Local);
+    settings.symmetry.plane = MirrorPlane{Vec3{2.0f, 0.0f, 0.0f}, SymmetryAxis::X};
+    settings.symmetry.planeTolerance = 1e-5f;
+    Camera camera = sphereCamera();
+    camera.focus = Vec3{2.0f, 0.0f, 0.0f};
+    camera.pivot = camera.focus;
+    StrokeStats stats;
+    runStroke(mesh, settings, camera, offCentreStroke(), &stats);
+    const std::vector<Vec3>& after = mesh.active().positions;
+    const auto [plus, minus] = movedPerSide(before, after, 2.0f);
+    CHECK(plus > 20);
+    CHECK(minus == plus);
+    CHECK(asymmetry(after, pair, 2.0f) <= baseline + 2e-6f);
+}
+
+TEST_CASE("Topological and tangent modes on a symmetric sphere match the world mirror",
+          "[sculpt][symmetry][mirror]") {
+    MultiresMesh mesh = goldenSphere(2);
+    const std::vector<Vec3> before = mesh.active().positions;
+    const std::vector<uint32_t> pair = cre::test::geometricMirror(before, 0, 1e-4f);
+    const std::shared_ptr<LevelMirrors> topology = topologyOf(mesh);
+
+    for (const SymmetryMode mode : {SymmetryMode::Topological, SymmetryMode::Tangent}) {
+        DYNAMIC_SECTION("mode " << symmetryModeId(mode)) {
+            MultiresMesh copy = mesh;
+            StrokeSettings settings = settingsFor(BrushKind::Sculpt, mode);
+            settings.symmetry.topology = topology;
+            StrokeStats stats;
+            runStroke(copy, settings, sphereCamera(), offCentreStroke(), &stats);
+            CHECK(stats.symmetryProblem.empty());
+            CHECK(stats.mirroredDabs > 0);
+            const std::vector<Vec3>& after = copy.active().positions;
+            const auto [plus, minus] = movedPerSide(before, after);
+            CHECK(plus > 50);
+            CHECK(minus == plus);
+            CHECK(largestMove(before, after) > 1e-3f);
+            // The mirrored frame carries displacements to within rounding of a reflection.
+            CHECK(asymmetry(after, pair) <= 1e-5f);
+        }
+    }
+}
+
+TEST_CASE("Topological symmetry on a posed head moves each vertex's partner by as much",
+          "[sculpt][symmetry][mirror]") {
+    const cre::test::HeadProxy head = cre::test::makeHeadProxy(10, true);
+    MultiresMesh mesh(head.mesh);
+    REQUIRE(mesh.addLevel().status == AddLevelStatus::Added);
+    REQUIRE(mesh.addLevel().status == AddLevelStatus::Added);
+    const MirrorResult base = buildTopologicalMirror(head.mesh, head.centreEdge.v0, head.centreEdge.v1);
+    REQUIRE(base.ok());
+    auto topology = std::make_shared<LevelMirrors>(mesh.base(), base.map);
+    std::string error;
+    const MirrorMap* level2 = topology->forLevel(mesh, 2, &error);
+    REQUIRE(level2 != nullptr);
+    const std::vector<uint32_t> partner = level2->vertex;
+
+    const std::vector<Vec3> before = mesh.active().positions;
+    StrokeSettings settings = settingsFor(BrushKind::Sculpt, SymmetryMode::Topological);
+    settings.symmetry.topology = topology;
+    StrokeStats stats;
+    runStroke(mesh, settings, sphereCamera(), offCentreStroke(), &stats);
+    const std::vector<Vec3>& after = mesh.active().positions;
+
+    std::size_t moved = 0;
+    float worst = 0.0f;
+    for (std::size_t v = 0; v < before.size(); ++v) {
+        const float d = length(after[v] - before[v]);
+        if (d == 0.0f) {
+            continue;
+        }
+        ++moved;
+        const uint32_t w = partner[v];
+        REQUIRE(w != MirrorMap::kNone);
+        if (w != v) {
+            worst = std::fmax(worst, std::fabs(d - length(after[w] - before[w])));
+        }
+    }
+    CHECK(moved > 50);
+    CHECK(stats.mirroredDabs > 0);
+    CHECK(worst <= 1e-5f); // same displacement, turned into the partner's frame
+}
+
+TEST_CASE("A symmetric stroke is one undo entry with both sides, restored bit for bit",
+          "[sculpt][symmetry][undo]") {
+    MultiresMesh mesh = goldenSphere(2);
+    const std::vector<Vec3> before = mesh.active().positions;
+    std::unique_ptr<StrokeDelta> delta = runStroke(mesh, settingsFor(BrushKind::Sculpt, SymmetryMode::World),
+                                                   sphereCamera(), offCentreStroke());
+    REQUIRE(delta != nullptr);
+    const std::vector<Vec3> after = mesh.active().positions;
+    std::size_t plus = 0;
+    std::size_t minus = 0;
+    for (const uint32_t v : delta->vertices()) {
+        (before[v].x > 0.0f ? plus : minus) += 1;
+    }
+    CHECK(plus > 50);
+    CHECK(minus == plus); // the record holds the mirror side too
+
+    delta->undo();
+    CHECK(std::memcmp(mesh.active().positions.data(), before.data(), before.size() * sizeof(Vec3)) == 0);
+    delta->redo();
+    CHECK(std::memcmp(mesh.active().positions.data(), after.data(), after.size() * sizeof(Vec3)) == 0);
+}
+
+TEST_CASE("Topological symmetry without a map sculpts one side and says why", "[sculpt][symmetry]") {
+    MultiresMesh mesh = goldenSphere(1);
+    const std::vector<Vec3> before = mesh.active().positions;
+    StrokeStats stats;
+    runStroke(mesh, settingsFor(BrushKind::Sculpt, SymmetryMode::Topological), sphereCamera(),
+              offCentreStroke(), &stats);
+    CHECK_FALSE(stats.symmetryProblem.empty());
+    CHECK(stats.mirroredDabs == 0);
+    const auto [plus, minus] = movedPerSide(before, mesh.active().positions);
+    CHECK(plus > 0);
+    CHECK(minus == 0);
+}
+
+TEST_CASE("Every brush with World X symmetry leaves the sphere mirror-symmetric",
+          "[sculpt][symmetry][brush]") {
+    // Each WorldDab field a brush reads (planes, stroke direction, vertex normals, the
+    // latched normal) must be mirrored or recomputed on the mirror side (symmetric_dabs.h);
+    // Spray's scattered dabs and Imprint's single press are mirrored whole.
+    const MultiresMesh sphere = goldenSphere(2);
+    const std::vector<Vec3> before = sphere.active().positions;
+    const std::vector<uint32_t> pair = cre::test::geometricMirror(before, 0, 1e-4f);
+    for (std::size_t k = 0; k < kBrushKindCount; ++k) {
+        const auto kind = static_cast<BrushKind>(k);
+        DYNAMIC_SECTION("brush " << brushId(kind)) {
+            MultiresMesh mesh = sphere;
+            StrokeStats stats;
+            runStroke(mesh, settingsFor(kind, SymmetryMode::World), sphereCamera(), offCentreStroke(),
+                      &stats);
+            const std::vector<Vec3>& after = mesh.active().positions;
+            const auto [plus, minus] = movedPerSide(before, after);
+            CHECK(plus > 0);
+            CHECK(minus == plus);
+            CHECK(stats.mirroredDabs > 0);
+            CHECK(asymmetry(after, pair) <= 1e-5f);
+        }
+    }
+}
