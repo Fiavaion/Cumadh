@@ -12,6 +12,12 @@ add_executable(cre
   bench_stroke.cpp
   brush_dock.h
   brush_dock.cpp
+  curve_editor.h
+  curve_editor.cpp
+  curve_editor_checks.h
+  curve_editor_checks.cpp
+  falloff_dock.h
+  falloff_dock.cpp
   golden_brushes.h
   golden_brushes.cpp
   main_window.h

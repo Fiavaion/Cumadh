@@ -2,6 +2,7 @@
 
 #include "app/brush_dock.h"
 #include "app/camera_dock.h"
+#include "app/falloff_dock.h"
 #include "app/hotkeys.h"
 #include "app/import_options_dialog.h"
 #include "app/level_controller.h"
@@ -258,6 +259,10 @@ void MainWindow::createSculptMenu() {
     m_brushDock = new BrushDock(m_strokes, brushActions, this);
     addDockWidget(Qt::RightDockWidgetArea, m_brushDock);
     splitDockWidget(m_objectsDock, m_brushDock, Qt::Vertical);
+    // MUDBOX_PARITY §4: the current brush's falloff and pressure curves.
+    m_falloffDock = new FalloffDock(m_strokes, this);
+    addDockWidget(Qt::RightDockWidgetArea, m_falloffDock);
+    splitDockWidget(m_brushDock, m_falloffDock, Qt::Vertical); // both in view: no dock tab to reach
 }
 
 void MainWindow::createMeshMenu() {
@@ -356,6 +361,13 @@ void MainWindow::createViewMenu() {
     sculptPanel->setStatusTip(tr("Show or hide the brushes and their size and strength"));
     viewMenu->addAction(sculptPanel);
     m_hotkeys->registerAction(sculptPanel, QString());
+
+    QAction* falloffPanel = m_falloffDock->toggleViewAction();
+    falloffPanel->setObjectName(QStringLiteral("window.falloffPanel"));
+    falloffPanel->setText(tr("Fall&off Panel"));
+    falloffPanel->setStatusTip(tr("Show or hide the current brush's falloff and pressure curves"));
+    viewMenu->addAction(falloffPanel);
+    m_hotkeys->registerAction(falloffPanel, QString());
 
     QAction* cameraPanel = m_cameraDock->toggleViewAction();
     cameraPanel->setObjectName(QStringLiteral("window.cameraPanel"));

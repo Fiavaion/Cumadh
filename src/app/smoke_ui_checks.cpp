@@ -1,6 +1,7 @@
 #include "app/smoke_ui_checks.h"
 
 #include "app/colour_contrast.h"
+#include "app/curve_editor_checks.h"
 #include "app/hotkeys.h"
 #include "app/item_delegate.h"
 #include "app/main_window.h"
@@ -482,6 +483,7 @@ QStringList runUiChecks(MainWindow* window, const QString& outputDirectory, QStr
 
     checkShortcutPrompt(window, failures);
     checkHotkeyLoadConflicts(window, failures);
+    checkCurveEditorKeyboard(window, outputDirectory, notes, failures);
     return failures;
 }
 

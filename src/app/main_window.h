@@ -16,6 +16,7 @@ namespace cre::app {
 
 class BrushDock;
 class CameraDock;
+class FalloffDock;
 class HotkeyManager;
 class LevelController;
 class ObjectsDock;
@@ -45,6 +46,7 @@ class MainWindow final : public QMainWindow {
     PointerInputRecorder* pointerInput() const { return m_pointerInput; }
     TabletDock* tabletDock() const { return m_tabletDock; }
     ObjectsDock* objectsDock() const { return m_objectsDock; }
+    FalloffDock* falloffDock() const { return m_falloffDock; }
     LevelController* levels() const { return m_levels; }
     StrokeController* strokes() const { return m_strokes; }
     QLabel* levelIndicator() const { return m_levelIndicator; }
@@ -93,6 +95,7 @@ class MainWindow final : public QMainWindow {
     LevelController* m_levels = nullptr;
     StrokeController* m_strokes = nullptr;
     BrushDock* m_brushDock = nullptr;
+    FalloffDock* m_falloffDock = nullptr;
     QAction* m_undoAction = nullptr;
     QAction* m_redoAction = nullptr;
     QAction* m_redoAlternativeAction = nullptr;
