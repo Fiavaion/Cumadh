@@ -1340,11 +1340,209 @@ Press Esc to cancel.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>The stroke was not mirrored: this object has no topological mirror that fits it. Use Find Centre Edge or Pick Centre Edge.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Brush size: %1 px</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Brush strength: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>cre::app::SymmetryController</name>
+    <message>
+        <source>Off</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>X</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Y</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Z</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Local X</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Local Y</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Local Z</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tangent</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Topological</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>There is no object to find a centre line on.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cré is still sculpting; find the centre edge again in a moment.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Click near an edge on the object&apos;s centre line to pick it (Esc cancels).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cré is still sculpting; pick the centre edge again in a moment.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>There is no surface there: pick an edge on the object&apos;s centre line.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>That edge is not on a centre line of a mirror-symmetric mesh; nothing mirrors topologically.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cré is still sculpting; the stroke was not mirrored.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Picking the centre edge was cancelled.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Mirror off</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Strokes are not mirrored.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>World %1 plane</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Strokes are mirrored across the world %1 plane, through the origin.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Object&apos;s %1 plane</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Strokes are mirrored across the object&apos;s own %1 plane, through the centre of its bounds.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No topological mirror found</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No topological mirror found for this object: strokes sculpt one side. Choose Find Centre Edge, or Pick Centre Edge and click an edge on the centre line.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Topological: %1 of %2 paired</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Topological mirror found: %1 of %2 base vertices paired, %3 on the centre line.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>cre::app::SymmetryPanel</name>
+    <message>
+        <source>Mi&amp;rror</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Off</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;X (World)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Y (World)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Z (World)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Local X</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Lo&amp;cal Y</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Loc&amp;al Z</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Tangent</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>To&amp;pological</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Mirror strokes: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Find Centre Edge</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Find Centre</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Find the object&apos;s topological mirror from an edge on its centre line</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pic&amp;k Centre Edge</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pick Centre</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Then click near an edge on the object&apos;s centre line in the viewport</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Mirror</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Mirror &amp;type:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Mirror status</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
