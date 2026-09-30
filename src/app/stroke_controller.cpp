@@ -101,6 +101,31 @@ void StrokeController::setBrush(sculpt::BrushKind brush) {
         m_brush = brush;
         emit brushChanged(brush);
         emit settingsChanged();
+        updateCursor();
+    }
+}
+
+void StrokeController::setFalloff(const sculpt::FalloffCurve& curve) {
+    sculpt::BrushPreset& preset = m_presets[static_cast<std::size_t>(m_brush)];
+    if (!(curve == preset.falloff)) {
+        preset.falloff = curve;
+        emit settingsChanged();
+    }
+}
+
+void StrokeController::setSizeOnPressure(const sculpt::PressureMapping& mapping) {
+    sculpt::BrushPreset& preset = m_presets[static_cast<std::size_t>(m_brush)];
+    if (!(mapping == preset.sizeOnPressure)) {
+        preset.sizeOnPressure = mapping;
+        emit settingsChanged();
+    }
+}
+
+void StrokeController::setStrengthOnPressure(const sculpt::PressureMapping& mapping) {
+    sculpt::BrushPreset& preset = m_presets[static_cast<std::size_t>(m_brush)];
+    if (!(mapping == preset.strengthOnPressure)) {
+        preset.strengthOnPressure = mapping;
+        emit settingsChanged();
     }
 }
 
@@ -110,6 +135,7 @@ void StrokeController::setSize(float pixels) {
     if (size != preset.size) {
         preset.size = size;
         emit settingsChanged();
+        updateCursor();
     }
 }
 
@@ -141,6 +167,15 @@ bool StrokeController::eventFilter(QObject* watched, QEvent* event) {
     if (watched == m_viewport) {
         if (event->type() == QEvent::KeyPress && static_cast<QKeyEvent*>(event)->key() == Qt::Key_Alt) {
             endStroke(); // MUDBOX_PARITY §2: Alt pressed mid-stroke ends the stroke
+            m_cursorHidden = true;
+            updateCursor();
+        } else if (event->type() == QEvent::KeyRelease &&
+                   static_cast<QKeyEvent*>(event)->key() == Qt::Key_Alt) {
+            m_cursorHidden = false;
+            updateCursor();
+        } else if (event->type() == QEvent::Leave) {
+            m_cursorInside = false;
+            updateCursor();
         } else if (event->type() == QEvent::KeyPress &&
                    static_cast<QKeyEvent*>(event)->key() == Qt::Key_Escape) {
             m_armed = Adjust::None;
@@ -176,8 +211,32 @@ bool StrokeController::navigationClaims(uint8_t button, Qt::KeyboardModifiers mo
            scheme.match(input::InputKind::Click, mouse, mods) != input::NavAction::None;
 }
 
+void StrokeController::trackCursor(const input::PointerSample& sample, Qt::KeyboardModifiers modifiers) {
+    m_cursorAt = QPointF(sample.position.x, sample.position.y);
+    m_cursorInside = true;
+    // A button held that neither sculpts nor adjusts the brush is navigating (or is a
+    // button Cré does not use): no ring then, nor while Alt is held (§2).
+    const bool buttonHeld = sample.phase != input::PointerPhase::Release && sample.buttons != 0;
+    const bool navigating = buttonHeld && !m_pressed && m_adjusting == Adjust::None;
+    m_cursorHidden = navigating || (modifiers & Qt::AltModifier) != 0;
+    updateCursor();
+}
+
+void StrokeController::updateCursor() {
+    if (m_cursorInside && !m_cursorHidden) {
+        m_viewport->showBrushCursor(m_cursorAt, preset(m_brush).size);
+    } else {
+        m_viewport->hideBrushCursor();
+    }
+}
+
 void StrokeController::handle(const input::PointerSample& sample) {
     const Qt::KeyboardModifiers modifiers = QGuiApplication::keyboardModifiers();
+    handleSample(sample, modifiers);
+    trackCursor(sample, modifiers);
+}
+
+void StrokeController::handleSample(const input::PointerSample& sample, Qt::KeyboardModifiers modifiers) {
     switch (sample.phase) {
     case input::PointerPhase::Press: {
         if (m_pressed || m_adjusting != Adjust::None) {

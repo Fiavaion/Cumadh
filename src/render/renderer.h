@@ -6,6 +6,7 @@
 //   1. mesh surfaces, matcap shaded, one draw per object  (MUDBOX_PARITY §10, §11)
 //   2. wireframe overlay of the polygon edges, optional  (§10, hotkey W in §8)
 //   3. ground plane and grid on y = 0, each optional     (§10)
+//   4. the brush cursor, a ring over everything, optional (§3 Size; BrushCursor)
 // Rendering is multisampled (4x where supported) into the renderer's own colour and
 // depth targets and resolved into the frame target, typically a swapchain image.
 //
@@ -55,6 +56,20 @@ struct DisplayOptions {
     bool wireframe = false;
     bool grid = true;
     bool groundPlane = true;
+};
+
+// The brush cursor: a screen-space ring around the pointer whose radius is the brush
+// Size (MUDBOX_PARITY §3 "Size is in screen pixels"), drawn over the scene without a
+// depth test. A dark ring under a light one keeps it visible on the light matcap and on
+// the dark background alike. §3 and §4 describe no inner (falloff or strength) ring.
+struct BrushCursor {
+    bool visible = false;
+    float x = 0.0f; // centre in framebuffer pixels, y down
+    float y = 0.0f;
+    float radius = 0.0f; // framebuffer pixels
+    float scale = 1.0f;  // framebuffer pixels per logical pixel: the rings' widths
+
+    friend bool operator==(const BrushCursor&, const BrushCursor&) = default;
 };
 
 // The image a frame ends up in. The renderer transitions it from UNDEFINED (its old
@@ -115,7 +130,8 @@ class Renderer {
     // been called with target.extent. `visible[i]` false hides mesh i; meshes past the
     // end of `visible` are shown.
     void record(VkCommandBuffer commands, const FrameTarget& target, const Camera& camera,
-                const DisplayOptions& options, const std::vector<bool>& visible) const;
+                const DisplayOptions& options, const std::vector<bool>& visible,
+                const BrushCursor& cursor = {}) const;
 
     VkSampleCountFlagBits sampleCount() const { return m_samples; }
     VkFormat targetFormat() const { return m_targetFormat; }
@@ -129,6 +145,7 @@ class Renderer {
                       const std::vector<bool>& visible) const;
     void recordGrid(VkCommandBuffer commands, const Camera& camera, float aspect,
                     const DisplayOptions& options) const;
+    void recordCursor(VkCommandBuffer commands, VkExtent2D extent, const BrushCursor& cursor) const;
 
     gpu::Device& m_device;
     VkFormat m_targetFormat = VK_FORMAT_UNDEFINED;
@@ -149,6 +166,7 @@ class Renderer {
     gpu::Pipeline m_meshPipeline;
     gpu::Pipeline m_wireframePipeline;
     gpu::Pipeline m_gridPipeline;
+    gpu::Pipeline m_cursorPipeline;
 
     std::vector<std::unique_ptr<GpuMesh>> m_meshes;
 };

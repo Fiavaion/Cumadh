@@ -30,6 +30,11 @@
 // next drag in the viewport changes the value by its horizontal motion instead of
 // sculpting; Ctrl+middle drag does the same for Size and Ctrl+right drag for Strength
 // when the navigation scheme leaves those free.
+//
+// The brush cursor (render::BrushCursor): a ring of the current brush's Size follows the
+// pen or mouse over the viewport, while hovering and while sculpting. It is hidden while
+// the pointer is outside the viewport, while Alt (the navigation modifier, §2) is held
+// and while a drag the navigation scheme claims is in progress.
 
 #include "core/input/pointer_sample.h"
 #include "sculpt/brush_preset.h"
@@ -71,6 +76,10 @@ class StrokeController final : public QObject {
     // (0-100), clamped.
     void setSize(float pixels);
     void setStrength(float strength);
+    // The current brush's falloff (MUDBOX_PARITY §4) and pressure mappings (§3).
+    void setFalloff(const sculpt::FalloffCurve& curve);
+    void setSizeOnPressure(const sculpt::PressureMapping& mapping);
+    void setStrengthOnPressure(const sculpt::PressureMapping& mapping);
 
     // §8 B / M: the next drag in the viewport adjusts Size / Strength.
     void armSizeAdjust();
@@ -92,7 +101,7 @@ class StrokeController final : public QObject {
 
   signals:
     void brushChanged(sculpt::BrushKind brush);
-    // Size or Strength of the current brush changed.
+    // A setting of the current brush changed (Size, Strength, falloff, pressure).
     void settingsChanged();
     // A stroke began or was finished by the worker (strokeInProgress() may have changed).
     void strokeStateChanged();
@@ -106,6 +115,7 @@ class StrokeController final : public QObject {
 
     void onRecorded();
     void handle(const input::PointerSample& sample);
+    void handleSample(const input::PointerSample& sample, Qt::KeyboardModifiers modifiers);
     bool navigationClaims(uint8_t button, Qt::KeyboardModifiers modifiers) const;
     void beginStroke(const input::PointerSample& sample, Qt::KeyboardModifiers modifiers);
     void enqueue(const input::PointerSample& sample);
@@ -113,6 +123,10 @@ class StrokeController final : public QObject {
     void onStrokeFinished(sculpt::StrokeOutcome& outcome);
     std::optional<std::size_t> objectUnder(QPointF pixel) const;
     void adjustTo(float x);
+    // The brush cursor after `sample`: where it is, and whether navigation hides it.
+    void trackCursor(const input::PointerSample& sample, Qt::KeyboardModifiers modifiers);
+    // Shows or hides the ring as the state says, with the current brush's Size.
+    void updateCursor();
 
     VulkanViewport* m_viewport;
     ViewportNavigator* m_navigator;
@@ -133,6 +147,11 @@ class StrokeController final : public QObject {
     Adjust m_adjusting = Adjust::None; // a drag is adjusting
     float m_adjustStartX = 0.0f;
     float m_adjustStartValue = 0.0f;
+
+    // The brush cursor.
+    QPointF m_cursorAt;          // the pointer's last position, logical pixels
+    bool m_cursorInside = false; // the pointer is over the viewport
+    bool m_cursorHidden = false; // navigating, or Alt held
 };
 
 // Brush names for menus and messages ("Sculpt").

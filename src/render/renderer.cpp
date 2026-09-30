@@ -11,6 +11,7 @@
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 namespace cre::render {
@@ -29,13 +30,27 @@ struct GridPush {
     Mat4 viewProjection;
     float params[4]; // minor spacing, half size, grid on, ground on
 };
+struct CursorPush {
+    float ring[4];     // centre x, y, radius, half width (framebuffer pixels)
+    float viewport[4]; // width, height, unused, unused
+    float color[4];    // sRGB-encoded, alpha
+};
 // 128 bytes is the most push-constant space every Vulkan device guarantees.
-static_assert(sizeof(MeshPush) == 128 && sizeof(WireframePush) == 80 && sizeof(GridPush) == 80);
+static_assert(sizeof(MeshPush) == 128 && sizeof(WireframePush) == 80 && sizeof(GridPush) == 80 &&
+              sizeof(CursorPush) == 48);
 
 constexpr uint32_t kMatcapSize = 256;
 constexpr VkSampleCountFlagBits kWantedSamples = VK_SAMPLE_COUNT_4_BIT;
 // Wireframe lines: near-black, mostly opaque, sRGB-encoded.
 constexpr float kWireframeColor[4] = {0.08f, 0.09f, 0.11f, 0.75f};
+// The brush cursor: a light ring on a dark one (sRGB-encoded), half widths in logical
+// pixels. The light ring against the background and the dark one against the matcap's
+// lightest grey both exceed the 3:1 a UI component needs.
+constexpr std::array<float, 4> kCursorOuterColor = {0.0f, 0.0f, 0.0f, 0.85f};
+constexpr std::array<float, 4> kCursorInnerColor = {1.0f, 1.0f, 1.0f, 1.0f};
+constexpr float kCursorOuterHalfWidth = 1.75f;
+constexpr float kCursorInnerHalfWidth = 0.75f;
+constexpr uint32_t kCursorSegments = 96; // as brush_cursor.vert
 
 bool isSrgb(VkFormat format) {
     return format == VK_FORMAT_B8G8R8A8_SRGB || format == VK_FORMAT_R8G8B8A8_SRGB ||
@@ -194,7 +209,23 @@ bool Renderer::createPipelines(std::string& error) {
     if (m_wireframePipeline) {
         m_gridPipeline = gpu::createGraphicsPipeline(m_device, grid, error);
     }
-    return static_cast<bool>(m_gridPipeline);
+
+    gpu::GraphicsPipelineDesc cursor;
+    cursor.vertexShader = shaders::brushCursorVert();
+    cursor.fragmentShader = shaders::brushCursorFrag();
+    cursor.fragmentConstants = srgbConstant;
+    cursor.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP;
+    cursor.depthTest = false; // over everything
+    cursor.depthWrite = false;
+    cursor.alphaBlend = true;
+    cursor.colorFormat = m_targetFormat;
+    cursor.depthFormat = m_depthFormat;
+    cursor.samples = m_samples;
+    cursor.pushConstantBytes = sizeof(CursorPush);
+    if (m_gridPipeline) {
+        m_cursorPipeline = gpu::createGraphicsPipeline(m_device, cursor, error);
+    }
+    return static_cast<bool>(m_cursorPipeline);
 }
 
 bool Renderer::resize(VkExtent2D extent) {
@@ -287,7 +318,8 @@ Aabb Renderer::sceneBounds() const {
 }
 
 void Renderer::record(VkCommandBuffer commands, const FrameTarget& target, const Camera& camera,
-                      const DisplayOptions& options, const std::vector<bool>& visible) const {
+                      const DisplayOptions& options, const std::vector<bool>& visible,
+                      const BrushCursor& cursor) const {
     const gpu::DeviceFunctions& vk = m_device.vk();
     const bool multisampled = m_samples != VK_SAMPLE_COUNT_1_BIT;
 
@@ -369,6 +401,9 @@ void Renderer::record(VkCommandBuffer commands, const FrameTarget& target, const
     if (options.grid || options.groundPlane) {
         recordGrid(commands, camera, aspect, options);
     }
+    if (cursor.visible && cursor.radius > 0.0f) {
+        recordCursor(commands, target.extent, cursor);
+    }
     vk.vkCmdEndRendering(commands);
 
     // Hand the frame target over for presentation, or for a copy (readback).
@@ -442,6 +477,23 @@ void Renderer::recordGrid(VkCommandBuffer commands, const Camera& camera, float 
     vk.vkCmdPushConstants(commands, m_gridPipeline.layout(),
                           VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(push), &push);
     vk.vkCmdDraw(commands, 6, 1, 0, 0);
+}
+
+void Renderer::recordCursor(VkCommandBuffer commands, VkExtent2D extent, const BrushCursor& cursor) const {
+    const gpu::DeviceFunctions& vk = m_device.vk();
+    vk.vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, m_cursorPipeline.handle());
+    const auto draw = [&](const std::array<float, 4>& color, float halfWidth) {
+        const CursorPush push{
+            {cursor.x, cursor.y, cursor.radius, halfWidth * cursor.scale},
+            {static_cast<float>(extent.width), static_cast<float>(extent.height), 0.0f, 0.0f},
+            {color[0], color[1], color[2], color[3]}};
+        vk.vkCmdPushConstants(commands, m_cursorPipeline.layout(),
+                              VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(push),
+                              &push);
+        vk.vkCmdDraw(commands, 2 * (kCursorSegments + 1), 1, 0, 0);
+    };
+    draw(kCursorOuterColor, kCursorOuterHalfWidth);
+    draw(kCursorInnerColor, kCursorInnerHalfWidth);
 }
 
 } // namespace cre::render

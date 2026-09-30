@@ -12,7 +12,8 @@ find_program(CRE_GLSLC glslc
 set(shader_dir "${PROJECT_SOURCE_DIR}/shaders")
 set(shader_output_dir "${CMAKE_CURRENT_BINARY_DIR}/shaders")
 set(shader_outputs "")
-foreach(shader IN ITEMS mesh.vert mesh.frag wireframe.vert wireframe.frag grid.vert grid.frag)
+foreach(shader IN ITEMS mesh.vert mesh.frag wireframe.vert wireframe.frag grid.vert grid.frag
+                        brush_cursor.vert brush_cursor.frag)
   set(output "${shader_output_dir}/${shader}.spv.inc")
   add_custom_command(
     OUTPUT "${output}"

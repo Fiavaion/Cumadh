@@ -545,7 +545,7 @@ RenderThread::FrameResult RenderThread::drawFrame(const FrameState& state, bool 
         m_frameTimer->begin(slot.commands, slotIndex);
         slot.timed = true;
     }
-    m_renderer->record(slot.commands, target, state.camera, state.options, state.visible);
+    m_renderer->record(slot.commands, target, state.camera, state.options, state.visible, state.cursor);
     if (m_frameTimer) {
         m_frameTimer->end(slot.commands, slotIndex);
     }

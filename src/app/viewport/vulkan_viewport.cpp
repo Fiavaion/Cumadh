@@ -87,12 +87,34 @@ FrameState VulkanViewport::frameState() const {
     state.pixelSize = {static_cast<uint32_t>(std::lround(width() * scale)),
                        static_cast<uint32_t>(std::lround(height() * scale))};
     state.exposed = isExposed();
+    state.cursor.visible = m_cursorShown;
+    state.cursor.x = static_cast<float>(m_cursorCentre.x() * scale);
+    state.cursor.y = static_cast<float>(m_cursorCentre.y() * scale);
+    state.cursor.radius = static_cast<float>(m_cursorRadius * scale);
+    state.cursor.scale = static_cast<float>(scale);
     if (m_scene) {
         for (const SceneObject& object : m_scene->objects) {
             state.visible.push_back(object.visible);
         }
     }
     return state;
+}
+
+void VulkanViewport::showBrushCursor(QPointF centre, float radius) {
+    if (m_cursorShown && centre == m_cursorCentre && radius == m_cursorRadius) {
+        return;
+    }
+    m_cursorShown = true;
+    m_cursorCentre = centre;
+    m_cursorRadius = radius;
+    scheduleFrame();
+}
+
+void VulkanViewport::hideBrushCursor() {
+    if (m_cursorShown) {
+        m_cursorShown = false;
+        scheduleFrame();
+    }
 }
 
 void VulkanViewport::scheduleFrame() {

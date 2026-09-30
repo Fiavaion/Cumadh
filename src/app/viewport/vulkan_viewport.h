@@ -38,6 +38,7 @@
 #include "core/scene/camera_bookmarks.h"
 #include "render/renderer.h"
 
+#include <QPointF>
 #include <QString>
 #include <QWindow>
 
@@ -160,6 +161,13 @@ class VulkanViewport final : public QWindow {
     const render::DisplayOptions& displayOptions() const { return m_displayOptions; }
     void setDisplayOptions(const render::DisplayOptions& options);
 
+    // The brush cursor ring (render::BrushCursor): centred on `centre` with radius
+    // `radius`, both in logical pixels of this window. Drawn by the render thread over
+    // the next frames until hideBrushCursor().
+    void showBrushCursor(QPointF centre, float radius);
+    void hideBrushCursor();
+    bool brushCursorShown() const { return m_cursorShown; }
+
     int framesPresented() const { return m_framesPresented; }
 
     // True once the render thread has a device and renderer (until it stops).
@@ -234,6 +242,9 @@ class VulkanViewport final : public QWindow {
     Camera m_camera;
     CameraBookmarks m_bookmarks;
     render::DisplayOptions m_displayOptions;
+    bool m_cursorShown = false;
+    QPointF m_cursorCentre; // logical pixels
+    float m_cursorRadius = 0.0f;
     RenderInfo m_info;
     bool m_rendererRunning = false;
     bool m_renderFailed = false; // do not restart a renderer that could not start
