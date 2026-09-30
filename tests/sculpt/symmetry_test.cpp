@@ -371,3 +371,48 @@ TEST_CASE("Every brush with World X symmetry leaves the sphere mirror-symmetric"
         }
     }
 }
+
+namespace {
+
+// Runs `samples` with brush `kind` twice, without and with World X symmetry, and checks
+// that the +X side of the mirrored run is the unmirrored run and the -X side its mirror
+// image: each copy did exactly what the brush alone does.
+void checkCopyActsAlone(BrushKind kind, const std::vector<input::PointerSample>& samples) {
+    MultiresMesh plain = goldenSphere(2);
+    MultiresMesh mirrored = plain;
+    const std::vector<Vec3> before = plain.active().positions;
+    const std::vector<uint32_t> pair = cre::test::geometricMirror(before, 0, 1e-4f);
+    runStroke(plain, settingsFor(kind), sphereCamera(), samples);
+    StrokeStats stats;
+    runStroke(mirrored, settingsFor(kind, SymmetryMode::World), sphereCamera(), samples, &stats);
+    const std::vector<Vec3>& alone = plain.active().positions;
+    const std::vector<Vec3>& both = mirrored.active().positions;
+    REQUIRE(largestMove(before, alone) > 1e-3f);
+    CHECK(stats.mirroredDabs > 0);
+    float primarySide = 0.0f;
+    float mirrorSide = 0.0f;
+    for (std::size_t v = 0; v < before.size(); ++v) {
+        if (before[v].x > 0.0f) {
+            primarySide = std::fmax(primarySide, length(both[v] - alone[v]));
+            mirrorSide = std::fmax(mirrorSide, length(both[pair[v]] - reflectX(alone[v])));
+        }
+    }
+    CHECK(primarySide <= 1e-6f);
+    CHECK(mirrorSide <= 1e-5f);
+}
+
+} // namespace
+
+TEST_CASE("Imprint with symmetry presses once on each side", "[sculpt][symmetry][brush]") {
+    // Imprint presses only the stroke's first hitting dab (pressesOnce); the mirror copy
+    // is part of that dab, so it gets its one impression too, and later dabs add nothing
+    // on either side.
+    SECTION("a click") { checkCopyActsAlone(BrushKind::Imprint, {penAt(0.0, Vec2{480.0f, 290.0f}, 1.0f)}); }
+    SECTION("a drag") { checkCopyActsAlone(BrushKind::Imprint, offCentreStroke()); }
+}
+
+TEST_CASE("Flatten with symmetry locks a mirrored plane for the mirror copy", "[sculpt][symmetry][brush]") {
+    // Flatten locks the first dab's plane for the stroke (locksPlane); each copy locks
+    // its own, so the -X side flattens onto the mirror of the +X side's plane.
+    checkCopyActsAlone(BrushKind::Flatten, offCentreStroke());
+}
