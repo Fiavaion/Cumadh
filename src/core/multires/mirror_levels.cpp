@@ -81,9 +81,8 @@ MirrorResult subdivideMirror(const Mesh& coarse, const MirrorMap& coarseMap, con
 }
 
 LevelMirrors::LevelMirrors(const Mesh& base, MirrorMap baseMap)
-    : m_faces(base.faces), m_corners(base.corners), m_vertexCount(base.vertexCount()) {
-    m_levels.push_back(std::move(baseMap));
-}
+    : m_faces(base.faces), m_corners(base.corners), m_vertexCount(base.vertexCount()),
+      m_base(std::move(baseMap)) {}
 
 bool LevelMirrors::matches(const Mesh& base) const {
     return base.vertexCount() == m_vertexCount && base.faces == m_faces && base.corners == m_corners;
@@ -102,15 +101,16 @@ const MirrorMap* LevelMirrors::forLevel(const MultiresMesh& mesh, std::size_t in
     if (!matches(mesh.base())) {
         return fail("the base mesh is not the one the mirror was built for");
     }
-    while (m_levels.size() <= index) {
-        const std::size_t below = m_levels.size() - 1;
-        MirrorResult next = subdivideMirror(mesh.level(below), m_levels.back(), mesh.level(below + 1));
+    while (m_above.size() < index) {
+        const std::size_t below = m_above.size();
+        const MirrorMap& belowMap = m_above.empty() ? m_base : m_above.back();
+        MirrorResult next = subdivideMirror(mesh.level(below), belowMap, mesh.level(below + 1));
         if (!next.ok()) {
             return fail(next.error);
         }
-        m_levels.push_back(std::move(next.map));
+        m_above.push_back(std::move(next.map));
     }
-    return &m_levels[index];
+    return index == 0 ? &m_base : &m_above[index - 1];
 }
 
 } // namespace cre

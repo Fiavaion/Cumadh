@@ -24,6 +24,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <deque>
 #include <string>
 #include <vector>
 
@@ -41,12 +42,15 @@ MirrorResult subdivideMirror(const Mesh& coarse, const MirrorMap& coarseMap, con
 // wrongly.
 //
 // Threads: forLevel() adds levels, so one thread at a time; in the app the stroke
-// worker is its only caller while a stroke is in progress (ADR-011).
+// worker is its only caller while a stroke is in progress (ADR-011). baseMap() and
+// matches() read only what the constructor wrote, which nothing changes afterwards, so
+// any thread may call them while forLevel() runs on another (the Sculpt Tools panel
+// describes the base map while the worker extends the levels).
 class LevelMirrors {
   public:
     LevelMirrors(const Mesh& base, MirrorMap baseMap);
 
-    const MirrorMap& baseMap() const { return m_levels.front(); }
+    const MirrorMap& baseMap() const { return m_base; }
     // True if `base` has the faces the map was built for.
     bool matches(const Mesh& base) const;
 
@@ -55,10 +59,14 @@ class LevelMirrors {
     const MirrorMap* forLevel(const MultiresMesh& mesh, std::size_t index, std::string* error = nullptr);
 
   private:
+    // Written by the constructor only.
     std::vector<Face> m_faces;
     std::vector<uint32_t> m_corners;
     uint32_t m_vertexCount = 0;
-    std::vector<MirrorMap> m_levels; // [0] the base
+    MirrorMap m_base;
+    // Levels 1, 2, ... as forLevel() derives them; a deque, so a map handed out stays
+    // where it is when a higher level is added.
+    std::deque<MirrorMap> m_above;
 };
 
 } // namespace cre

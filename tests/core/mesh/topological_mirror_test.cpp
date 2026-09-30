@@ -133,10 +133,19 @@ TEST_CASE("The topological mirror propagates to subdivision level 2", "[mirror][
     REQUIRE(mesh.addLevel().status == AddLevelStatus::Added);
 
     LevelMirrors mirrors(mesh.base(), base.map);
+    // The panel reads the base map on the UI thread while the stroke worker extends the
+    // levels (M2 review F12): extending must not move it, nor a level handed out.
+    const MirrorMap* baseBefore = &mirrors.baseMap();
+    const uint32_t pairedBefore = mirrors.baseMap().mappedVertices;
     std::string error;
+    const MirrorMap* level1First = mirrors.forLevel(mesh, 1, &error);
+    REQUIRE(level1First != nullptr);
     const MirrorMap* level2 = mirrors.forLevel(mesh, 2, &error);
     INFO(error);
     REQUIRE(level2 != nullptr);
+    CHECK(&mirrors.baseMap() == baseBefore);
+    CHECK(mirrors.baseMap().mappedVertices == pairedBefore);
+    CHECK(mirrors.forLevel(mesh, 0, &error) == baseBefore);
     const Mesh& fine = mesh.level(2);
     CHECK(level2->mappedVertices == fine.vertexCount());
 
@@ -146,7 +155,7 @@ TEST_CASE("The topological mirror propagates to subdivision level 2", "[mirror][
     CHECK(mismatches(*level2, truth) == 0);
     // And level 1 was built on the way.
     const MirrorMap* level1 = mirrors.forLevel(mesh, 1, &error);
-    REQUIRE(level1 != nullptr);
+    REQUIRE(level1 == level1First);
     CHECK(mismatches(*level1, geometricMirror(mesh.level(1).positions, 0, 1e-4f)) == 0);
 }
 
