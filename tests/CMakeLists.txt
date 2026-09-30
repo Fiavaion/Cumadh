@@ -22,6 +22,11 @@ add_executable(cre_headless
   core/scene/camera_test.cpp
   core/scene/navigation_test.cpp
   core/scene/scene_test.cpp
+  core/undo/level_commands_test.cpp
+  core/undo/stroke_delta_test.cpp
+  core/undo/undo_bit_exact_test.cpp
+  core/undo/undo_stack_test.cpp
+  core/undo/undo_test_support.h
   io/fbx_test.cpp
   io/import_test.cpp
   io/obj_test.cpp

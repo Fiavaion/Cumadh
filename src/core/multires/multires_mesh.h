@@ -209,7 +209,16 @@ class MultiresMesh {
     const ResmoothStats& resmoothStats() const { return m_resmoothStats; }
 
   private:
+    // Undo (core/undo/multires_access.h) restores stored offsets, levels and staleness
+    // exactly, which the editing API above cannot: it re-derives offsets from positions.
+    friend class MultiresUndoAccess;
+
     void rebuildLevel(std::size_t index, std::string& error);
+    // After the stored state of `vertices` of level `index` changed (setPositions, or
+    // undo writing offsets back): records the edit for re-smoothing the levels above,
+    // marks the BVH leaves owning the vertices dirty and refits their boxes, and makes
+    // every level above stale.
+    void verticesWritten(std::size_t index, std::span<const uint32_t> vertices);
     // Builds level `index`'s BVH if it has none (and the base can have one).
     void ensureBvh(std::size_t index);
     // The base faces owning `vertices` of level `index`, flagged in `faces`.

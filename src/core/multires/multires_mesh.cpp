@@ -442,18 +442,6 @@ bool MultiresMesh::setPositions(std::size_t index, std::span<const uint32_t> ver
             return false;
         }
     }
-    // Levels above re-smooth where these vertices can reach (partial_resmooth.h), or
-    // in full if the base has no BVH order to name its faces by yet.
-    if (index < highestLevel()) {
-        if (m_baseBvh) {
-            m_edits.resize(m_levels.size());
-            std::vector<uint8_t>& faces = m_edits[index];
-            faces.resize(base().faceCount(), 0);
-            flagOwners(index, vertices, faces);
-        } else {
-            m_editsUnknown = true;
-        }
-    }
     for (std::size_t i = 0; i < vertices.size(); ++i) {
         const uint32_t v = vertices[i];
         if (index == 0) {
@@ -466,11 +454,28 @@ bool MultiresMesh::setPositions(std::size_t index, std::span<const uint32_t> ver
         level.detail[v] = level.frames[v].toLocal(positions[i] - level.smoothed[v]);
         finalPositions[v] = level.smoothed[v] + level.frames[v].toWorld(level.detail[v]);
     }
+    verticesWritten(index, vertices);
+    return true;
+}
+
+void MultiresMesh::verticesWritten(std::size_t index, std::span<const uint32_t> vertices) {
+    // Levels above re-smooth where these vertices can reach (partial_resmooth.h), or
+    // in full if the base has no BVH order to name its faces by yet.
+    if (index < highestLevel()) {
+        if (m_baseBvh) {
+            m_edits.resize(m_levels.size());
+            std::vector<uint8_t>& faces = m_edits[index];
+            faces.resize(base().faceCount(), 0);
+            flagOwners(index, vertices, faces);
+        } else {
+            m_editsUnknown = true;
+        }
+    }
+    MultiresLevel& level = m_levels[index];
     if (level.bvh) {
         level.bvh->verticesMoved(*level.mesh, vertices);
     }
     m_currentThrough = index;
-    return true;
 }
 
 std::optional<RayHit> MultiresMesh::raycast(const Ray& ray) const {

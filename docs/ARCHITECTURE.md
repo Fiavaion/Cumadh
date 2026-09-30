@@ -72,6 +72,9 @@ stamps/stencils libraries, brush presets. Serialises to `.cre`.
 Command pattern with **delta records**: a stroke stores (level, node id, vertex ids,
 old offsets) for touched nodes only. Memory-capped ring; oldest entries coalesced.
 Topology-changing ops (subdivide, remesh) store full snapshots.
+As built (ADR-010, `core/undo/`): no BVH node ids yet (a stroke delta lists its vertices
+and the caller maps them to nodes); level operations keep what they remove instead of a
+copy of the whole mesh.
 
 ## 3. Stroke pipeline
 
@@ -167,6 +170,7 @@ Readers must accept older schema versions (PRD D11).
 | ADR-007 | 2026-09-28 | Import yields a `Scene` of named objects, one GPU buffer set and draw per object; FBX separate by default, combining is an option |
 | ADR-008 | 2026-09-29 | Multires levels refined one step at a time by OpenSubdiv Far; per-level detail stored as offsets in an edge-anchored tangent frame of the smoothed position; memory estimate from element counts guards adding levels |
 | ADR-009 | 2026-09-30 | One BVH over base faces (implicit median split), cut per level; level vertices keep OpenSubdiv's numbering and reach the GPU in "slot" order (by owning base face), so a BVH leaf is one buffer range; dirty leaves are patched per frame; stale levels re-smooth only where an edit reaches, bit-identical to a full re-smooth |
+| ADR-010 | 2026-09-30 | Undo stores stroke deltas as the touched vertices' offsets (finals only on the base) with finals kept derived from offsets; level operations keep what they remove; stepping levels is not undoable; memory cap merges or drops the oldest entries |
 
 Add a row and a short section below it whenever a binding decision changes.
 
@@ -453,3 +457,71 @@ format, the dirty flags and the render thread's upload path all depend on it.
   up tracing, which is not the bottleneck; the median split is simple and deterministic.
   Leaves smaller than a base face: they need ownership below the base face; deferred
   (TD-006).
+
+### ADR-010: what undo stores, and why it is bit-exact
+
+**Status: accepted and implemented (2026-09-30, M2 undo slice, merged with the stroke pipeline).** PRD M2 requires "Undo
+of 200 strokes restores mesh bit-exactly" with a level-aware, memory-capped history
+(§2.5). Code: `core/undo/` (in `cre_core`, Qt- and Vulkan-free), tests
+`tests/core/undo/`.
+
+- **Stroke deltas store offsets.** Per vertex a stroke touched on its level:
+  the vertex id and its stored value before and after, which is the final position
+  on the base and the tangent-frame `detail` above it (ADR-008). Positions are not enough
+  above the base: a level re-derives its finals from `detail` whenever a lower edit
+  re-smooths it, and `toLocal(final − smoothed)` does not give back the offset's bits.
+  28 bytes per touched vertex. The recorder (`StrokeRecorder`) keeps each vertex's value
+  the first time a dab of the stroke reaches it (a bitmap over the level, cleared word by
+  word afterwards), sorts by vertex id, and returns a `StrokeDelta` for `UndoStack::push`.
+- **Canonical finals.** Above the base a final is stored as `smoothed +
+  frame.toWorld(detail)`, what a re-smoothing of the level computes, not as the brush's
+  position (which differs by rounding). One mechanism keeps this for every edit:
+  `MultiresMesh::setPositions` stores the position the offset rebuilds (ADR-009, which
+  local re-smoothing needs too), and undo's `writeStoredValues` uses the same expression
+  (`MultiresUndoAccess::canonicalFinal`). The undo branch's own rewrite of the touched
+  finals in `StrokeRecorder::endStroke` was removed when the branches merged: it
+  repeated what `setPositions` already does. With this invariant a level above the base
+  is a pure function of its offsets and the level below, so a re-smoothing never loses
+  anything and undo can restore offsets alone. Rejected: storing finals and offsets (twice the memory, and a level re-smoothed
+  between the stroke and its undo still would not match); a whole-level snapshot per
+  re-smoothing (far too large).
+- **Undo writes stored state directly** through `MultiresUndoAccess`, a friend of
+  `MultiresMesh`: offsets with their finals recomputed, levels moved out and back, and
+  the staleness mark. Written vertices go through `MultiresMesh::verticesWritten`, the
+  second half of `setPositions`: the edit is recorded for local re-smoothing (ADR-009),
+  and the BVH leaves owning the vertices are marked dirty and refit, so the app patches
+  them on the GPU as after a dab. Level restores give back the BVH state too: a level
+  put back keeps no BVH unless shown, a stale one re-smooths in full (edits below it while
+  it was away were not recorded for it), and undoing "delete lower levels" restores the
+  old base's BVH order and rebuilds the shown level's BVH in it. Levels above an undone stroke are
+  marked stale and re-smoothed lazily, which reproduces them bit for bit. A level put
+  back is marked current only if it was current when taken and everything below it is
+  current. "Bit-exact" is checked as: every level's stored offsets as they are, and every
+  level's finals, smoothed positions and frames once all levels are up to date (a stale
+  level's arrays are placeholders until then); level operations also match raw.
+- **Level operations** keep what they remove (ARCHITECTURE §2.5 "full snapshots"): add
+  level holds the level while undone, delete highest holds it while deleted, delete lower
+  levels holds those levels and the new base's smoothed positions, frames and offsets.
+- **Level-aware history.** Stepping levels (Page Up/Down) is not a command, like a camera
+  move: MUDBOX_PARITY does not list it as undoable, and recording it would bury
+  sculpting under navigation. Undo and redo show the level they concern instead: a stroke
+  its level; a level operation the level active before it (undo) or after it (redo).
+- **Memory cap.** `UndoStack` counts every recorded command's `byteSize()` (the object
+  plus its vector capacities; undone commands included, as they may hold a level).
+  Default 1 GiB; `undoBudgetForRam` gives a fraction of RAM that the platform layer
+  reports. After each record, and when the budget is lowered, the oldest applied history
+  shrinks until it fits or one entry is left: the two oldest entries merge if they are
+  strokes on the same mesh and level whose merge is no larger than the newer one (that
+  frees at least what dropping the oldest would, and keeps the oldest state reachable);
+  otherwise the oldest entry is dropped. A redo branch is never trimmed. Trimming the
+  saved state leaves no state clean.
+- **Tests and mutations.** The 200-stroke test (random strokes on random levels with
+  level steps, adds and deletes between them, undone and redone as a whole) and the
+  level-operation round trips fail under each of: storing finals instead of offsets,
+  re-recording a vertex's value on a later dab, `setPositions` storing the brush's
+  position instead of the canonical final, not marking
+  levels above an undone stroke stale, not restoring the base's offsets after deleting
+  lower levels; the stack's tests fail under wrong accounting and merge or drop policy.
+- **Not yet:** sculpt layers (M3) will need a delta per layer. Deltas hold vertex ids,
+  not BVH node ids: the leaves follow from the vertices (`LevelBvh::leavesOwning`), and
+  a level's BVH, unlike its vertex numbering, changes with the base.
