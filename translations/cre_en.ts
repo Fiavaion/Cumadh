@@ -2,6 +2,33 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="en">
 <context>
+    <name>cre::app::BrushDock</name>
+    <message>
+        <source>Sculpt Tools</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Brush size in screen pixels</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source> px</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Brush strength</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Si&amp;ze:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stren&amp;gth:</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>cre::app::CameraDock</name>
     <message>
         <source>Camera</source>
@@ -245,6 +272,30 @@ Use it for %3 instead, and remove it from %2?</source>
 <context>
     <name>cre::app::LevelController</name>
     <message>
+        <source>Sculpt Stroke</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Smooth Stroke</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Grab Stroke</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add Level</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Delete Highest Level</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Delete Lower Levels</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>No object</source>
         <translation type="unfinished"></translation>
     </message>
@@ -255,6 +306,14 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
     <message>
         <source>(working…)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cré is still working on the last command; try again when it has finished.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A stroke is still being applied; try again when it has finished.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -290,6 +349,10 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Level %1 could not be added: its level below changed while it was built.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>%1: added level %2 (%3 faces) in %4 s</source>
         <translation type="unfinished"></translation>
     </message>
@@ -314,7 +377,39 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Delete level %1 of %2? Its sculpted detail will be lost; this cannot be undone yet.</source>
+        <source>&amp;Undo %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Undo</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Redo %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Redo</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>There is nothing to undo.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>There is nothing to redo.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The history could not be changed.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Undid %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Redid %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -323,10 +418,6 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
     <message>
         <source>%1 has no level below the one shown.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Delete the levels below level %1 of %2? Level %1 becomes the base; the detail of the lower levels is kept in it. This cannot be undone yet.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -401,11 +492,71 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>&amp;Undo</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Undo the last stroke or level command</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Redo</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Redo what was last undone</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Redo (Alternative Key)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>&amp;Preferences…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Change navigation and hotkeys</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>S&amp;culpt</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Sculpt</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>S&amp;mooth</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Grab</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Raise the surface along its normal; hold Ctrl to dig in</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Relax the surface toward its neighbours (also Shift with any brush)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Grab the surface under the cursor and move it with the cursor</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Adjust Brush Si&amp;ze</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Then drag left or right in the viewport</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Adjust Brush S&amp;trength</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -482,6 +633,14 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
     <message>
         <source>Show or hide the list of objects and their visibility</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sculpt Too&amp;ls Panel</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show or hide the brushes and their size and strength</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -841,6 +1000,45 @@ Press Esc to cancel.</source>
     </message>
 </context>
 <context>
+    <name>cre::app::StrokeController</name>
+    <message>
+        <source>Sculpt</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Smooth</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Grab</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Drag left or right in the viewport to change the brush size.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Drag left or right in the viewport to change the brush strength.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cré is still working on the last command; the stroke was not applied.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The stroke was not applied: the level is not ready yet.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Brush size: %1 px</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Brush strength: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>cre::app::TabletDock</name>
     <message>
         <source>Eraser</source>
@@ -1106,6 +1304,26 @@ Press Esc to cancel.</source>
     </message>
     <message>
         <source>With --bench-dab: dabs to measure (default 200).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stroke latency benchmark: generate a torus, subdivide it until the shown level has at least &lt;faces&gt; faces, draw Sculpt strokes with synthetic pen input through the stroke worker, print the latency from pen sample to uploaded patch as JSON, undo every stroke, then exit.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>With --bench-stroke: strokes to draw (default 20).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Render each brush&apos;s golden stroke on the level-3 sphere and compare the frames with the reference images in --golden-dir, then exit. Exit code 0 means pass.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>With --golden-brushes: the tests/golden directory.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>With --golden-brushes: rewrite the reference images instead of comparing (tools/regen_golden.py brushes --images).</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
