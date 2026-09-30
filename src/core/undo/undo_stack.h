@@ -8,9 +8,6 @@
 // command discards the redo branch. States are numbered by the index: state i is the
 // mesh after the first i commands; the clean marker names one of them (the saved file).
 //
-// Grouping: commands recorded between beginGroup() and the matching endGroup() become
-// one entry, undone and redone together (one stroke with its symmetric copies, say).
-//
 // Memory cap. totalBytes() is the sum of every recorded command's byteSize(), undone
 // ones included. After a command is recorded, and when the budget is lowered, the
 // oldest history shrinks until the total fits or one entry is left (the newest command
@@ -26,8 +23,19 @@
 //
 // Notifications go to one plain callback (no Qt), after every change of the history.
 //
-// Threads: not thread-safe. The UI thread dispatches undo and redo (ARCHITECTURE §7),
-// and must not while a stroke worker owns the mesh.
+// Threads (ARCHITECTURE §7, ADR-010, ADR-011): not thread-safe; one thread (the UI
+// thread) owns the stack and is the only one to call it. An undo or redo that must run
+// on a worker (it may re-smooth levels for seconds) is split in three:
+//   1. the owner lends the command: beginUndo() / beginRedo() return it and the stack
+//      is then *lent*;
+//   2. the worker runs Command::undo() or redo() on that command, and collectChanges(),
+//      and touches nothing else of the stack;
+//   3. the owner settles it with finishStep(), which moves the index and remeasures.
+// While the stack is lent it refuses every change (push, execute, undo, redo, a second
+// begin, clear, setByteBudget return false and change nothing), so no call on the
+// owner's thread can destroy or replace the command the worker is running. The owner
+// must not let the stack be destroyed while it is lent (join the worker first). A
+// stroke worker never touches the stack: its record is pushed by the owner afterwards.
 
 #include "core/undo/command.h"
 
@@ -36,33 +44,12 @@
 #include <functional>
 #include <memory>
 #include <optional>
-#include <string>
 #include <vector>
 
 namespace cre {
 
-// Several commands as one entry: redone in order, undone in reverse.
-class CommandGroup final : public Command {
-  public:
-    explicit CommandGroup(std::string label) : m_label(std::move(label)) {}
-
-    void add(std::unique_ptr<Command> command) { m_commands.push_back(std::move(command)); }
-    bool empty() const { return m_commands.empty(); }
-    std::size_t size() const { return m_commands.size(); }
-
-    const std::string& label() const override { return m_label; }
-    bool redo() override;
-    void undo() override;
-    std::size_t byteSize() const override;
-    void collectChanges(std::vector<MeshChange>& out) const override;
-
-  private:
-    std::string m_label;
-    std::vector<std::unique_ptr<Command>> m_commands;
-};
-
 enum class UndoEvent {
-    Recorded, // a command (or a closed group) was added; `command` is it
+    Recorded, // a command was added; `command` is it
     Undone,   // `command` was undone
     Redone,   // `command` was redone
     Trimmed,  // the memory cap merged or dropped the oldest history
@@ -79,39 +66,45 @@ class UndoStack {
     explicit UndoStack(std::size_t byteBudget = kDefaultByteBudget) : m_budget(byteBudget) {}
 
     // Applies `command` (redo()) and records it. False, with the command dropped and
-    // the history unchanged, if it could not apply.
+    // the history unchanged, if it could not apply or the stack is lent.
     bool execute(std::unique_ptr<Command> command);
-    // Records a command the caller has already applied (a stroke's delta).
-    void push(std::unique_ptr<Command> command);
+    // Records a command the caller has already applied (a stroke's delta). False, with
+    // the command dropped, if it is null or the stack is lent.
+    bool push(std::unique_ptr<Command> command);
 
-    bool canUndo() const { return m_index > 0 && !inGroup(); }
-    bool canRedo() const { return m_index < m_entries.size() && !inGroup(); }
-    // False (nothing done) if there is nothing to undo or redo, or a group is open.
+    bool canUndo() const { return m_index > 0 && !lent(); }
+    bool canRedo() const { return m_index < m_entries.size() && !lent(); }
+    // Undo or redo here and now. False (nothing done) if there is nothing to undo or
+    // redo, or the stack is lent.
     bool undo();
     bool redo();
 
-    // Opens a group; nested begin/end pairs join the outermost group.
-    void beginGroup(std::string label);
-    // Closes the innermost group; the outermost one's commands become one entry (none
-    // if it is empty). False if no group is open.
-    bool endGroup();
-    bool inGroup() const { return m_groupDepth > 0; }
+    // ---- An undo or redo run on another thread (see above) ----
+    // Lends the command undo() / redo() would run, or returns null (nothing lent) if
+    // there is none or the stack is already lent.
+    Command* beginUndo();
+    Command* beginRedo();
+    // Settles the lent command: `applied` says whether its undo() or redo() ran (false
+    // after a failure or an exception: the index stays). No-op if nothing is lent.
+    void finishStep(bool applied);
+    bool lent() const { return m_lent.has_value(); }
 
     // Marks the current state as clean (saved); isClean() is true until it changes.
     void setClean();
     bool isClean() const { return m_clean == m_index; }
 
-    // Forgets every command (the mesh keeps its state) and ends any open group. Call it
-    // before destroying a mesh the commands point to.
-    void clear();
+    // Forgets every command (the mesh keeps its state). Call it before destroying a
+    // mesh the commands point to. False, with nothing forgotten, while the stack is lent.
+    bool clear();
 
     std::size_t count() const { return m_entries.size(); }
     std::size_t index() const { return m_index; }
     const Command& command(std::size_t i) const { return *m_entries[i].command; }
 
     std::size_t byteBudget() const { return m_budget; }
-    // Changes the budget and trims to it at once.
-    void setByteBudget(std::size_t bytes);
+    // Changes the budget and trims to it at once. False, with nothing changed, while
+    // the stack is lent.
+    bool setByteBudget(std::size_t bytes);
     std::size_t totalBytes() const { return m_totalBytes; }
 
     void setListener(UndoListener listener) { m_listener = std::move(listener); }
@@ -120,6 +113,11 @@ class UndoStack {
     struct Entry {
         std::unique_ptr<Command> command;
         std::size_t bytes = 0; // command->byteSize() after its last undo or redo
+    };
+
+    struct Lent {
+        std::size_t entry = 0; // the lent command's index in m_entries
+        bool undo = true;
     };
 
     void record(std::unique_ptr<Command> command);
@@ -135,8 +133,7 @@ class UndoStack {
     std::optional<std::size_t> m_clean = 0; // the empty history starts clean
     std::size_t m_budget;
     std::size_t m_totalBytes = 0;
-    std::unique_ptr<CommandGroup> m_group; // the open outermost group
-    int m_groupDepth = 0;
+    std::optional<Lent> m_lent; // a command running on another thread
     UndoListener m_listener;
 };
 

@@ -6,58 +6,22 @@
 
 namespace cre {
 
-// ---- CommandGroup --------------------------------------------------------------
-
-bool CommandGroup::redo() {
-    for (const std::unique_ptr<Command>& command : m_commands) {
-        command->redo();
-    }
-    return true;
-}
-
-void CommandGroup::undo() {
-    for (auto it = m_commands.rbegin(); it != m_commands.rend(); ++it) {
-        (*it)->undo();
-    }
-}
-
-std::size_t CommandGroup::byteSize() const {
-    std::size_t bytes = sizeof(CommandGroup) + m_commands.capacity() * sizeof(std::unique_ptr<Command>);
-    for (const std::unique_ptr<Command>& command : m_commands) {
-        bytes += command->byteSize();
-    }
-    return bytes;
-}
-
-void CommandGroup::collectChanges(std::vector<MeshChange>& out) const {
-    for (const std::unique_ptr<Command>& command : m_commands) {
-        command->collectChanges(out);
-    }
-}
-
 // ---- UndoStack -----------------------------------------------------------------
 
 bool UndoStack::execute(std::unique_ptr<Command> command) {
-    if (!command || !command->redo()) {
+    if (!command || lent() || !command->redo()) {
         return false;
     }
-    push(std::move(command));
-    return true;
+    return push(std::move(command));
 }
 
-void UndoStack::push(std::unique_ptr<Command> command) {
-    if (!command) {
-        return;
-    }
-    if (inGroup()) {
-        if (m_group->empty()) {
-            discardRedoBranch(); // the group's first command already changed the mesh
-        }
-        m_group->add(std::move(command));
-        return;
+bool UndoStack::push(std::unique_ptr<Command> command) {
+    if (!command || lent()) {
+        return false;
     }
     discardRedoBranch();
     record(std::move(command));
+    return true;
 }
 
 void UndoStack::record(std::unique_ptr<Command> command) {
@@ -80,25 +44,53 @@ void UndoStack::discardRedoBranch() {
 }
 
 bool UndoStack::undo() {
-    if (!canUndo()) {
+    Command* command = beginUndo();
+    if (command == nullptr) {
         return false;
     }
-    --m_index;
-    m_entries[m_index].command->undo();
-    remeasure(m_index);
-    notify(UndoEvent::Undone, m_entries[m_index].command.get());
+    command->undo();
+    finishStep(true);
     return true;
 }
 
 bool UndoStack::redo() {
-    if (!canRedo()) {
+    Command* command = beginRedo();
+    if (command == nullptr) {
         return false;
     }
-    m_entries[m_index].command->redo();
-    remeasure(m_index);
-    ++m_index;
-    notify(UndoEvent::Redone, m_entries[m_index - 1].command.get());
-    return true;
+    const bool applied = command->redo(); // "after a successful first call it must succeed"
+    finishStep(applied);
+    return applied;
+}
+
+Command* UndoStack::beginUndo() {
+    if (!canUndo()) {
+        return nullptr;
+    }
+    m_lent = Lent{m_index - 1, true};
+    return m_entries[m_index - 1].command.get();
+}
+
+Command* UndoStack::beginRedo() {
+    if (!canRedo()) {
+        return nullptr;
+    }
+    m_lent = Lent{m_index, false};
+    return m_entries[m_index].command.get();
+}
+
+void UndoStack::finishStep(bool applied) {
+    if (!m_lent) {
+        return;
+    }
+    const Lent step = *m_lent;
+    m_lent.reset();
+    remeasure(step.entry); // an undone level command holds its level, whatever happened
+    if (!applied) {
+        return;
+    }
+    m_index = step.undo ? step.entry : step.entry + 1;
+    notify(step.undo ? UndoEvent::Undone : UndoEvent::Redone, m_entries[step.entry].command.get());
 }
 
 void UndoStack::remeasure(std::size_t i) {
@@ -108,43 +100,30 @@ void UndoStack::remeasure(std::size_t i) {
     m_totalBytes += entry.bytes;
 }
 
-void UndoStack::beginGroup(std::string label) {
-    if (m_groupDepth++ == 0) {
-        m_group = std::make_unique<CommandGroup>(std::move(label));
-    }
-}
-
-bool UndoStack::endGroup() {
-    if (m_groupDepth == 0) {
-        return false;
-    }
-    if (--m_groupDepth == 0) {
-        std::unique_ptr<CommandGroup> group = std::move(m_group);
-        if (!group->empty()) {
-            record(std::move(group)); // its first command already discarded the redo branch
-        }
-    }
-    return true;
-}
-
 void UndoStack::setClean() {
     m_clean = m_index;
     notify(UndoEvent::Marked, nullptr);
 }
 
-void UndoStack::clear() {
+bool UndoStack::clear() {
+    if (lent()) {
+        return false; // a worker is running one of the commands
+    }
     m_entries.clear();
     m_index = 0;
     m_totalBytes = 0;
     m_clean.reset(); // the mesh's state no longer matches any recorded state
-    m_group.reset();
-    m_groupDepth = 0;
     notify(UndoEvent::Cleared, nullptr);
+    return true;
 }
 
-void UndoStack::setByteBudget(std::size_t bytes) {
+bool UndoStack::setByteBudget(std::size_t bytes) {
+    if (lent()) {
+        return false;
+    }
     m_budget = bytes;
     trimToBudget();
+    return true;
 }
 
 void UndoStack::trimToBudget() {

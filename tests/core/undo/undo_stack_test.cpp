@@ -1,5 +1,6 @@
-// UndoStack (core/undo/undo_stack.h): history, redo branch, groups, the clean marker,
-// notifications and the memory cap, on stand-in commands that add to a counter.
+// UndoStack (core/undo/undo_stack.h): history, redo branch, lending a command to a
+// worker, the clean marker, notifications and the memory cap, on stand-in commands that
+// add to a counter.
 
 #include "core/undo/undo_stack.h"
 
@@ -143,7 +144,7 @@ TEST_CASE("UndoStack push records an applied command without applying it again",
     UndoStack stack;
     auto command = add(counter, "a", 3);
     REQUIRE(command->redo()); // the caller applied it
-    stack.push(std::move(command));
+    REQUIRE(stack.push(std::move(command)));
     CHECK(counter.value == 3);
     REQUIRE(stack.undo());
     CHECK(counter.value == 0);
@@ -173,55 +174,66 @@ TEST_CASE("A new command discards the redo branch", "[undo]") {
     CHECK(counter.value == 1001);
 }
 
-TEST_CASE("A group is one entry, undone in reverse and redone in order", "[undo]") {
+TEST_CASE("A lent command blocks every change of the stack until it is settled", "[undo]") {
+    // The protocol for an undo or redo run on a worker (undo_stack.h "Threads"): while
+    // the command is lent nothing on the owner's thread may destroy or replace it.
     Counter counter;
     UndoStack stack;
-    REQUIRE(stack.execute(add(counter, "before", 1)));
-    stack.beginGroup("Stroke");
-    REQUIRE(stack.execute(add(counter, "a", 10)));
-    stack.beginGroup("inner"); // nested groups join the outer one
-    REQUIRE(stack.execute(add(counter, "b", 100)));
-    REQUIRE(stack.endGroup());
-    CHECK(stack.inGroup());
-    CHECK_FALSE(stack.canUndo()); // not while the group is open
+    std::vector<UndoEvent> events;
+    stack.setListener([&events](UndoEvent event, const Command*) { events.push_back(event); });
+    REQUIRE(stack.execute(add(counter, "a", 1)));
+    auto b = add(counter, "b", 10, 100);
+    b->undoneBytes(700); // like a level held while undone
+    REQUIRE(stack.execute(std::move(b)));
+    events.clear();
+
+    Command* lent = stack.beginUndo();
+    REQUIRE(lent != nullptr);
+    CHECK(lent->label() == "b");
+    CHECK(stack.lent());
+    CHECK_FALSE(stack.canUndo());
+    CHECK_FALSE(stack.canRedo());
     CHECK_FALSE(stack.undo());
-    REQUIRE(stack.execute(add(counter, "c", 1000)));
-    REQUIRE(stack.endGroup());
-    CHECK_FALSE(stack.endGroup());
-
+    CHECK_FALSE(stack.redo());
+    CHECK(stack.beginUndo() == nullptr);
+    CHECK(stack.beginRedo() == nullptr);
+    CHECK_FALSE(stack.push(add(counter, "c", 100)));
+    CHECK_FALSE(stack.execute(add(counter, "d", 1000)));
+    CHECK_FALSE(stack.clear());
+    CHECK_FALSE(stack.setByteBudget(0));
     CHECK(stack.count() == 2);
-    CHECK(stack.command(1).label() == "Stroke");
-    CHECK(stack.totalBytes() == sumOfEntries(stack));
-    counter.log.clear();
-    REQUIRE(stack.undo());
+    CHECK(stack.index() == 2);
+    CHECK(counter.value == 11); // "d" was refused before it applied
+    CHECK(events.empty());
+
+    lent->undo(); // the worker's part
+    stack.finishStep(true);
+    CHECK_FALSE(stack.lent());
+    CHECK(stack.index() == 1);
     CHECK(counter.value == 1);
-    CHECK(counter.log == std::vector<std::string>{"-c", "-b", "-a"});
-    REQUIRE(stack.redo());
-    CHECK(counter.value == 1111);
-    CHECK(counter.log == std::vector<std::string>{"-c", "-b", "-a", "+a", "+b", "+c"});
-}
+    CHECK(stack.totalBytes() == 800);
+    CHECK(stack.totalBytes() == sumOfEntries(stack));
+    CHECK(events == std::vector<UndoEvent>{UndoEvent::Undone});
 
-TEST_CASE("An empty group records nothing and keeps the redo branch", "[undo]") {
-    Counter counter;
-    UndoStack stack;
-    REQUIRE(stack.execute(add(counter, "a", 1)));
-    REQUIRE(stack.undo());
-    stack.beginGroup("nothing");
-    REQUIRE(stack.endGroup());
-    CHECK(stack.count() == 1);
-    CHECK(stack.canRedo());
-}
+    lent = stack.beginRedo();
+    REQUIRE(lent != nullptr);
+    REQUIRE(lent->redo());
+    stack.finishStep(true);
+    CHECK(stack.index() == 2);
+    CHECK(counter.value == 11);
+    CHECK(stack.totalBytes() == 200);
 
-TEST_CASE("A group's first command discards the redo branch", "[undo]") {
-    Counter counter;
-    UndoStack stack;
-    REQUIRE(stack.execute(add(counter, "a", 1)));
-    REQUIRE(stack.undo());
-    stack.beginGroup("g");
-    REQUIRE(stack.execute(add(counter, "b", 10)));
-    REQUIRE(stack.endGroup());
-    CHECK(stack.count() == 1);
-    CHECK(stack.command(0).label() == "g");
+    SECTION("a step that did not apply leaves the index") {
+        REQUIRE(stack.beginUndo() != nullptr);
+        stack.finishStep(false);
+        CHECK_FALSE(stack.lent());
+        CHECK(stack.index() == 2);
+        CHECK(stack.canUndo());
+    }
+    SECTION("settling with nothing lent does nothing") {
+        stack.finishStep(true);
+        CHECK(stack.index() == 2);
+    }
 }
 
 TEST_CASE("The clean marker follows the saved state", "[undo]") {
