@@ -1,0 +1,114 @@
+{
+  "format": "cre-alpha-library",
+  "version": 1,
+  "kind": "stamp",
+  "entries": [
+    {
+      "name": "Round Soft",
+      "file": "round_soft.png",
+      "description": "A round alpha with a wide, soft edge.",
+      "tags": [
+        "basic",
+        "round",
+        "soft"
+      ]
+    },
+    {
+      "name": "Round Hard",
+      "file": "round_hard.png",
+      "description": "A round alpha with a crisp edge.",
+      "tags": [
+        "basic",
+        "round",
+        "hard"
+      ]
+    },
+    {
+      "name": "Square",
+      "file": "square.png",
+      "description": "A square alpha with slightly softened edges.",
+      "tags": [
+        "basic",
+        "square",
+        "hard"
+      ]
+    },
+    {
+      "name": "Noise",
+      "file": "noise.png",
+      "description": "Fractal value noise in a soft round mask, for breaking up surfaces.",
+      "tags": [
+        "noise",
+        "organic"
+      ]
+    },
+    {
+      "name": "Crater",
+      "file": "crater.png",
+      "description": "A raised ring around a shallow centre.",
+      "tags": [
+        "shape",
+        "crater"
+      ]
+    },
+    {
+      "name": "Scales",
+      "file": "scales.png",
+      "description": "Overlapping reptile or fish scales.",
+      "tags": [
+        "pattern",
+        "creature",
+        "scales"
+      ]
+    },
+    {
+      "name": "Fabric",
+      "file": "fabric.png",
+      "description": "A plain weave of crossing threads.",
+      "tags": [
+        "pattern",
+        "fabric",
+        "cloth"
+      ]
+    },
+    {
+      "name": "Skin Pores",
+      "file": "skin_pores.png",
+      "description": "Small scattered dots for skin pores (use with Invert to press them in).",
+      "tags": [
+        "pattern",
+        "skin",
+        "pores"
+      ]
+    },
+    {
+      "name": "Wrinkles",
+      "file": "wrinkles.png",
+      "description": "Five parallel creases for skin folds.",
+      "tags": [
+        "skin",
+        "wrinkles"
+      ]
+    },
+    {
+      "name": "Rocks",
+      "file": "rocks.png",
+      "description": "Rounded stones with gaps between them.",
+      "tags": [
+        "pattern",
+        "rock",
+        "stone"
+      ]
+    },
+    {
+      "name": "Cracks",
+      "file": "cracks.png",
+      "description": "A network of thin cracks.",
+      "tags": [
+        "pattern",
+        "crack",
+        "stone"
+      ]
+    }
+  ]
+}
