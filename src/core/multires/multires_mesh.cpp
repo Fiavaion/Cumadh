@@ -151,13 +151,14 @@ uint64_t MultiresMesh::indexBytes() const {
     return bytes;
 }
 
-bool MultiresMesh::fitsBudget(const MemoryBudget& budget, MemoryEstimate* estimate) const {
+bool MultiresMesh::fitsBudget(const MemoryBudget& budget, MemoryEstimate* estimate,
+                              uint64_t heldElsewhere) const {
     const MemoryEstimate next = estimateNextLevel();
     if (estimate != nullptr) {
         *estimate = next;
     }
     const uint64_t peakCpu =
-        allocatedBytes() + indexBytes() + next.cpuBytes + next.bvhBytes + next.transientBytes;
+        heldElsewhere + allocatedBytes() + indexBytes() + next.cpuBytes + next.bvhBytes + next.transientBytes;
     const bool cpuFits = budget.cpuBytes == 0 || peakCpu <= budget.cpuBytes;
     const bool gpuFits = budget.gpuBytes == 0 || next.gpuBytes <= budget.gpuBytes;
     return cpuFits && gpuFits;

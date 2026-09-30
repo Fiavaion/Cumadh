@@ -73,6 +73,25 @@ TEST_CASE("Adding a level built on a worker goes through the same command", "[un
     requireSameRaw(mesh, reference);
 }
 
+TEST_CASE("The memory guard counts the level a deleted level's history entry holds", "[undo][multires]") {
+    // M2 review F5: after Delete Highest Level the history holds that level (3.2 GB at
+    // level 6); adding a level must count it (LevelController passes the history's
+    // bytes). Mutant: fitsBudget ignores what is held elsewhere.
+    MultiresMesh mesh = makeMesh(2);
+    UndoStack stack;
+    REQUIRE(stack.execute(std::make_unique<DeleteHighestLevelCommand>(mesh)));
+    const uint64_t history = stack.totalBytes();
+    REQUIRE(history > MultiresUndoAccess::levelBytes(mesh.levelData(1))); // it holds level 2
+    const MemoryEstimate next = mesh.estimateNextLevel();
+    const uint64_t peak =
+        mesh.allocatedBytes() + mesh.indexBytes() + next.cpuBytes + next.bvhBytes + next.transientBytes;
+
+    CHECK(mesh.fitsBudget(MemoryBudget{peak, 0}));                         // the levels alone fit
+    CHECK_FALSE(mesh.fitsBudget(MemoryBudget{peak, 0}, nullptr, history)); // not with the history
+    CHECK_FALSE(mesh.fitsBudget(MemoryBudget{peak + history - 1, 0}, nullptr, history));
+    CHECK(mesh.fitsBudget(MemoryBudget{peak + history, 0}, nullptr, history));
+}
+
 TEST_CASE("Adding a level over budget is refused and not recorded", "[undo]") {
     MultiresMesh mesh = makeMesh(1);
     UndoStack stack;

@@ -142,10 +142,12 @@ class MultiresMesh {
     // Bytes of RAM the spatial index holds now: the base BVH, the level BVHs and the
     // base adjacency partial re-smoothing uses.
     uint64_t indexBytes() const;
-    // Whether a level may be added under `budget`: the RAM held now plus the new
-    // level's (with its BVH) and the build's transient RAM, and the new level's GPU
-    // memory.
-    bool fitsBudget(const MemoryBudget& budget, MemoryEstimate* estimate = nullptr) const;
+    // Whether a level may be added under `budget`: the RAM held now (by the levels, and
+    // `heldElsewhere`: what else the budget must cover, such as the undo history, which
+    // may hold a deleted level) plus the new level's (with its BVH) and the build's
+    // transient RAM, and the new level's GPU memory.
+    bool fitsBudget(const MemoryBudget& budget, MemoryEstimate* estimate = nullptr,
+                    uint64_t heldElsewhere = 0) const;
 
     // Adds a level on top (MUDBOX_PARITY §7 Shift+D) and makes it active, after
     // updating stale levels. Refused, with nothing changed, if it would exceed
