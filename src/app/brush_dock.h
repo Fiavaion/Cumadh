@@ -16,6 +16,7 @@
 class QAction;
 class QSlider;
 class QSpinBox;
+class QVBoxLayout;
 
 namespace cre::app {
 
@@ -29,10 +30,15 @@ class BrushDock final : public QDockWidget {
     BrushDock(StrokeController* strokes, const std::array<QAction*, sculpt::kBrushKindCount>& brushActions,
               QWidget* parent);
 
+    // Adds a section (the Mirror panel) below the brush settings, keeping the panel's
+    // keys (widget_keys.h).
+    void addSection(QWidget* section);
+
   private:
     void sync();
 
     StrokeController* m_strokes;
+    QVBoxLayout* m_layout = nullptr;
     QSlider* m_sizeSlider = nullptr;
     QSpinBox* m_sizeBox = nullptr;
     QSlider* m_strengthSlider = nullptr;

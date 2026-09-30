@@ -55,6 +55,7 @@ namespace cre::app {
 
 class LevelController;
 class PointerInputRecorder;
+class SymmetryController;
 class ViewportNavigator;
 class VulkanViewport;
 
@@ -66,6 +67,9 @@ class StrokeController final : public QObject {
                      LevelController* levels, QObject* parent);
     // Ends a stroke in progress and waits for the worker to finish it.
     ~StrokeController() override;
+
+    // The Mirror settings each stroke takes (symmetry_controller.h); may stay null.
+    void setSymmetry(SymmetryController* symmetry) { m_symmetry = symmetry; }
 
     sculpt::BrushKind brush() const { return m_brush; }
     void setBrush(sculpt::BrushKind brush);
@@ -132,6 +136,7 @@ class StrokeController final : public QObject {
     ViewportNavigator* m_navigator;
     PointerInputRecorder* m_input;
     LevelController* m_levels;
+    SymmetryController* m_symmetry = nullptr;
     std::unique_ptr<sculpt::StrokeWorker> m_worker;
 
     sculpt::BrushKind m_brush = sculpt::BrushKind::Sculpt;

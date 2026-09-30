@@ -1,6 +1,7 @@
 #include "app/stroke_controller.h"
 
 #include "app/level_controller.h"
+#include "app/symmetry_controller.h"
 #include "app/viewport/pointer_input.h"
 #include "app/viewport/viewport_navigator.h"
 #include "app/viewport/vulkan_viewport.h"
@@ -273,6 +274,9 @@ void StrokeController::handleSample(const input::PointerSample& sample, Qt::Keyb
         if (!tip || sample.kind == input::PointerKind::Eraser || navigationClaims(kLeft, modifiers)) {
             return; // navigation, or not a sculpting button
         }
+        if (m_symmetry != nullptr && m_symmetry->pickAt(QPointF(sample.position.x, sample.position.y))) {
+            return; // "Pick Centre Edge" took the click
+        }
         beginStroke(sample, modifiers);
         return;
     }
@@ -350,6 +354,9 @@ void StrokeController::beginStroke(const input::PointerSample& sample, Qt::Keybo
         settings.preset.size = preset(m_brush).size;
     }
     settings.invert = (modifiers & Qt::ControlModifier) != 0; // §3 Invert (Ctrl)
+    if (m_symmetry != nullptr) {
+        settings.symmetry = m_symmetry->strokeSymmetry(*object, scene->objects[*object].mesh); // §3 Mirror
+    }
     m_strokeBrush = settings.brush;
     m_worker->beginStroke(scene->objects[*object].mesh, *object, settings, m_viewport->camera(),
                           &m_viewport->meshLock());
@@ -382,6 +389,10 @@ void StrokeController::onStrokeFinished(sculpt::StrokeOutcome& outcome) {
     m_totals.patchMs += outcome.patchMs;
     if (!outcome.started) {
         emit message(tr("The stroke was not applied: the level is not ready yet."));
+    }
+    if (!outcome.stats.symmetryProblem.empty()) {
+        emit message(tr("The stroke was not mirrored: this object has no topological mirror that fits it. "
+                        "Use Find Centre Edge or Pick Centre Edge."));
     }
     if (outcome.delta) {
         m_levels->recordStroke(std::move(outcome.delta));

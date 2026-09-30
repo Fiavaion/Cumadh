@@ -22,6 +22,7 @@ class LevelController;
 class ObjectsDock;
 class PointerInputRecorder;
 class StrokeController;
+class SymmetryController;
 class TabletDock;
 class ViewportNavigator;
 class VulkanViewport;
@@ -49,6 +50,7 @@ class MainWindow final : public QMainWindow {
     FalloffDock* falloffDock() const { return m_falloffDock; }
     LevelController* levels() const { return m_levels; }
     StrokeController* strokes() const { return m_strokes; }
+    SymmetryController* symmetry() const { return m_symmetry; }
     QLabel* levelIndicator() const { return m_levelIndicator; }
 
     // The tablet API in effect (platform::activeTabletApi()), shown in the Tablet
@@ -94,6 +96,7 @@ class MainWindow final : public QMainWindow {
     TabletDock* m_tabletDock = nullptr;
     LevelController* m_levels = nullptr;
     StrokeController* m_strokes = nullptr;
+    SymmetryController* m_symmetry = nullptr;
     BrushDock* m_brushDock = nullptr;
     FalloffDock* m_falloffDock = nullptr;
     QAction* m_undoAction = nullptr;

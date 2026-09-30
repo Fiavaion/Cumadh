@@ -10,6 +10,8 @@
 #include "app/preferences/preferences_dialog.h"
 #include "app/qt_paths.h"
 #include "app/stroke_controller.h"
+#include "app/symmetry_controller.h"
+#include "app/symmetry_panel.h"
 #include "app/tablet_dock.h"
 #include "app/viewport/pointer_input.h"
 #include "app/viewport/viewport_navigator.h"
@@ -92,6 +94,11 @@ MainWindow::MainWindow(QVulkanInstance* vulkan)
     // join the level commands' history.
     m_strokes = new StrokeController(m_viewport, m_navigator, m_pointerInput, m_levels, this);
     connect(m_strokes, &StrokeController::message, this,
+            [this](const QString& text) { statusBar()->showMessage(text, 10'000); });
+    // MUDBOX_PARITY §3 Mirror: the symmetry each stroke takes.
+    m_symmetry = new SymmetryController(m_viewport, m_levels, this);
+    m_strokes->setSymmetry(m_symmetry);
+    connect(m_symmetry, &SymmetryController::message, this,
             [this](const QString& text) { statusBar()->showMessage(text, 10'000); });
 
     createMenus();
@@ -259,6 +266,7 @@ void MainWindow::createSculptMenu() {
     m_brushDock = new BrushDock(m_strokes, brushActions, this);
     addDockWidget(Qt::RightDockWidgetArea, m_brushDock);
     splitDockWidget(m_objectsDock, m_brushDock, Qt::Vertical);
+    m_brushDock->addSection(new SymmetryPanel(m_symmetry, sculptMenu, m_hotkeys, m_brushDock));
     // MUDBOX_PARITY §4: the current brush's falloff and pressure curves.
     m_falloffDock = new FalloffDock(m_strokes, this);
     addDockWidget(Qt::RightDockWidgetArea, m_falloffDock);

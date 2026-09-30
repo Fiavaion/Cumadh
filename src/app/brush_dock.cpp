@@ -78,10 +78,10 @@ BrushDock::BrushDock(StrokeController* strokes,
     form->addRow(sizeLabel, sizeRow);
     form->addRow(strengthLabel, strengthRow);
 
-    auto* layout = new QVBoxLayout(contents);
-    layout->addLayout(buttons);
-    layout->addLayout(form);
-    layout->addStretch();
+    m_layout = new QVBoxLayout(contents);
+    m_layout->addLayout(buttons);
+    m_layout->addLayout(form);
+    m_layout->addStretch();
     // In a scroll area, so the panel does not hold the main window taller than a small
     // screen (the docks' minimum heights add up; 17 brush buttons are five rows).
     auto* scroll = new QScrollArea(this);
@@ -100,6 +100,11 @@ BrushDock::BrushDock(StrokeController* strokes,
     connect(m_strokes, &StrokeController::settingsChanged, this, &BrushDock::sync);
     sync();
     keepKeysForWidgets(contents);
+}
+
+void BrushDock::addSection(QWidget* section) {
+    m_layout->insertWidget(m_layout->count() - 1, section); // above the stretch
+    keepKeysForWidgets(section);
 }
 
 void BrushDock::sync() {

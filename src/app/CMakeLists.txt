@@ -64,6 +64,10 @@ add_executable(cre
   smoke_ui_checks.h
   smoke_ui_checks.cpp
   stroke_controller.h
+  symmetry_controller.h
+  symmetry_controller.cpp
+  symmetry_panel.h
+  symmetry_panel.cpp
   stroke_controller.cpp
   tablet_dock.h
   tablet_dock.cpp
