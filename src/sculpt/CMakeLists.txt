@@ -1,16 +1,25 @@
 # cre_sculpt: the brush engine's Qt- and Vulkan-free half (ARCHITECTURE §1, §3-§5):
-# falloff curves, brush presets, stroke sampling, the brush operators (ops/), the
-# stroke engine and its worker thread. Must never link Qt or Vulkan (PRD D4); the
+# falloff curves, brush presets and their library, stamps and stencils (alpha images
+# and their libraries), stroke sampling, the brush operators (ops/), the stroke engine
+# and its worker thread. Must never link Qt or Vulkan (PRD D4); the
 # top-level CMakeLists.txt checks it.
 add_library(cre_sculpt STATIC
+  alpha_image.h
+  alpha_image.cpp
+  alpha_library.h
+  alpha_library.cpp
   arc_length_resampler.h
   arc_length_resampler.cpp
+  brush_library.h
+  brush_library.cpp
   brush_preset.h
   brush_preset.cpp
   dab_region.h
   dab_region.cpp
   falloff_curve.h
   falloff_curve.cpp
+  json_fields.h
+  json_fields.cpp
   json_number.h
   json_number.cpp
   ops/brush_op.h
@@ -49,6 +58,10 @@ add_library(cre_sculpt STATIC
   ops/spray_op.cpp
   ops/wax_op.h
   ops/wax_op.cpp
+  stamp.h
+  stamp.cpp
+  stencil.h
+  stencil.cpp
   stroke_engine.h
   stroke_engine.cpp
   stroke_fixture.h

@@ -98,8 +98,8 @@ TEST_CASE("Brush preset JSON: malformed documents are rejected with a reason", "
     CHECK_THAT(rejection("{\"format\": "), ContainsSubstring("line 1"));
     CHECK_THAT(rejection(R"({"format": "cre-navigation-scheme", "version": 1, "name": "x"})"),
                ContainsSubstring("not a brush preset"));
-    CHECK_THAT(rejection(R"({"format": "cre-brush-preset", "version": 2, "name": "x"})"),
-               ContainsSubstring("version"));
+    CHECK_THAT(rejection(R"({"format": "cre-brush-preset", "version": 3, "name": "x"})"),
+               ContainsSubstring("unsupported brush preset version (expected 1 or 2)"));
     CHECK_THAT(rejection(R"({"format": "cre-brush-preset", "version": 1})"), ContainsSubstring("\"name\""));
     CHECK_THAT(rejection(R"({"format": "cre-brush-preset", "version": 1, "name": ""})"),
                ContainsSubstring("\"name\""));
@@ -126,4 +126,99 @@ TEST_CASE("Brush preset JSON: malformed documents are rejected with a reason", "
                ContainsSubstring("\"sizeOnPressure\" must be an object"));
     CHECK_THAT(rejection(presetWith(R"("strengthOnPressure": {"curve": [[0, 0], [0.5, 1]]})")),
                ContainsSubstring("\"strengthOnPressure\": \"curve\": the first point must be at x = 0"));
+}
+
+// ---- Version 2: brush, stamp, stencil ------------------------------------------------
+
+TEST_CASE("Brush preset JSON v2: brush, stamp and stencil round-trip", "[brush][json]") {
+    BrushPreset preset;
+    preset.name = "Pores";
+    preset.brush = "imprint";
+    preset.stamp.enabled = true;
+    preset.stamp.image = "Skin Pores";
+    preset.stamp.rotation = StampRotation::Random;
+    preset.stamp.randomScale = 0.3f;
+    preset.stamp.invert = true;
+    preset.stamp.overrideSpacing = true;
+    preset.stamp.spacing = 1.5f;
+    preset.stencil.enabled = true;
+    preset.stencil.image = "Fabric";
+    preset.stencil.opacity = 0.45f;
+    preset.stencil.tile = true;
+
+    const std::string text = writeBrushPreset(preset);
+    CHECK_THAT(text, ContainsSubstring("\"version\": 2,"));
+    CHECK_THAT(text, ContainsSubstring("\"brush\": \"imprint\""));
+    CHECK_THAT(text, ContainsSubstring("\"rotation\": \"random\""));
+    std::string error;
+    const std::optional<BrushPreset> back = parseBrushPreset(text, error);
+    INFO(error);
+    REQUIRE(back);
+    CHECK(*back == preset);
+    CHECK(writeBrushPreset(*back) == text);
+}
+
+TEST_CASE("Brush preset JSON: a version 1 file migrates to version 2", "[brush][json]") {
+    // PRD D11: M2's files stay readable. The brush comes from the name, ignoring case.
+    std::string error;
+    const std::optional<BrushPreset> wax = parseBrushPreset(
+        R"({"format": "cre-brush-preset", "version": 1, "name": "wAX", "size": 22, "spacing": 0.3})", error);
+    INFO(error);
+    REQUIRE(wax);
+    CHECK(wax->brush == "wax");
+    CHECK(wax->name == "wAX");
+    CHECK(wax->size == 22.0f);
+    CHECK(wax->spacing == 0.3f);
+    CHECK(wax->stamp == StampOptions{});
+    CHECK(wax->stencil == StencilOptions{});
+
+    const std::optional<BrushPreset> mine = parseBrushPreset(presetWith(""), error);
+    REQUIRE(mine);
+    CHECK(mine->brush == "sculpt");
+
+    // Version 1 had no "brush" or "stamp": such members are ignored, as M2 ignored them.
+    const std::optional<BrushPreset> extra =
+        parseBrushPreset(presetWith(R"("brush": "nonsense", "stamp": {"scale": -1})"), error);
+    REQUIRE(extra);
+    CHECK(extra->brush == "sculpt");
+    CHECK(extra->stamp == StampOptions{});
+
+    // Written back, it is a version 2 file that reads the same.
+    const std::optional<BrushPreset> again = parseBrushPreset(writeBrushPreset(*wax), error);
+    REQUIRE(again);
+    CHECK(*again == *wax);
+}
+
+TEST_CASE("Brush preset JSON v2: bad brush, stamp and stencil members are rejected", "[brush][json]") {
+    const auto v2 = [](std::string_view members) {
+        return R"({"format": "cre-brush-preset", "version": 2, "name": "x", )" + std::string(members) + "}";
+    };
+    CHECK_THAT(rejection(v2(R"("brush": "hammer")")),
+               ContainsSubstring("\"brush\": unknown brush \"hammer\""));
+    CHECK_THAT(rejection(v2(R"("brush": 3)")), ContainsSubstring("\"brush\" must be a string"));
+    CHECK_THAT(rejection(v2(R"("stamp": {"rotation": "sideways"})")),
+               ContainsSubstring("\"stamp\": \"rotation\" must be"));
+    CHECK_THAT(rejection(v2(R"("stamp": {"scale": 0})")), ContainsSubstring("\"stamp\": \"scale\""));
+    CHECK_THAT(rejection(v2(R"("stamp": true)")), ContainsSubstring("\"stamp\": must be an object"));
+    CHECK_THAT(rejection(v2(R"("stencil": {"opacity": -0.1})")),
+               ContainsSubstring("\"stencil\": \"opacity\""));
+
+    std::string error;
+    const std::optional<BrushPreset> minimal =
+        parseBrushPreset(R"({"format": "cre-brush-preset", "version": 2, "name": "x"})", error);
+    REQUIRE(minimal);
+    CHECK(minimal->brush == "sculpt");
+}
+
+TEST_CASE("Brush preset: a stamp may override the dab spacing", "[brush]") {
+    BrushPreset preset;
+    preset.spacing = 0.2f;
+    preset.stamp.spacing = 1.2f;
+    CHECK(effectiveSpacing(preset) == 0.2f);
+    preset.stamp.overrideSpacing = true;
+    CHECK(effectiveSpacing(preset) == 0.2f); // the stamp is not in use
+    preset.stamp.enabled = true;
+    CHECK(effectiveSpacing(preset) == 1.2f);
+    preset.stamp.overrideSpacing = false;
+    CHECK(effectiveSpacing(preset) == 0.2f);
 }

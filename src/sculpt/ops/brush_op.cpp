@@ -104,6 +104,7 @@ BrushPreset defaultBrushPreset(BrushKind kind) {
     case BrushKind::Amplify: preset.name = "Amplify"; break;
     case BrushKind::Contrast: preset.name = "Contrast"; break;
     }
+    preset.brush = std::string(brushId(kind));
     return preset;
 }
 
