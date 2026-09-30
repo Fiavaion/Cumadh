@@ -2,12 +2,15 @@
 
 #include "app/objects_dock.h"
 #include "app/preferences/app_preferences.h"
+#include "app/stroke_controller.h"
 #include "app/viewport/vulkan_viewport.h"
 #include "core/bvh/level_bvh.h"
 #include "core/multires/multires_mesh.h"
 #include "core/scene/scene.h"
 #include "core/undo/level_commands.h"
+#include "core/undo/stroke_delta.h"
 #include "platform/process_memory.h"
+#include "sculpt/stroke_fixture.h"
 
 #include <QApplication>
 #include <QElapsedTimer>
@@ -22,6 +25,7 @@
 #include <memory>
 #include <mutex>
 #include <new>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -53,14 +57,8 @@ Shown shownOf(const MultiresMesh& mesh) {
 QString commandText(const Command& command) {
     // Core labels are English identifiers (TD-004); the Edit menu shows them translated.
     const std::string& label = command.label();
-    if (label == "sculpt") {
-        return LevelController::tr("Sculpt Stroke");
-    }
-    if (label == "smooth") {
-        return LevelController::tr("Smooth Stroke");
-    }
-    if (label == "grab") {
-        return LevelController::tr("Grab Stroke");
+    if (const std::optional<sculpt::BrushKind> brush = sculpt::brushKindFromId(label)) {
+        return LevelController::tr("%1 Stroke").arg(brushName(*brush)); // strokes: the brush id
     }
     if (label == "Add level") {
         return LevelController::tr("Add Level");
@@ -543,14 +541,25 @@ void LevelController::stepHistory(bool back) {
         });
 }
 
-bool LevelController::editActiveLevel(const std::function<void(MultiresMesh&, std::size_t)>& edit) {
+bool LevelController::editActiveLevel(
+    const std::function<ScriptedEdit(const MultiresMesh&, std::size_t)>& edit) {
     std::size_t index = 0;
     MultiresMesh* mesh = targetMesh(&index);
     if (mesh == nullptr || refuseWhileBusy() || !m_viewport->finishRenderJobs()) {
         return false; // an upload may still read the level: do not write it
     }
-    edit(*mesh, mesh->activeLevel());
-    show(index, mesh->activeLevel()); // upload the edited level
+    const std::size_t level = mesh->activeLevel();
+    const ScriptedEdit change = edit(*mesh, level);
+    StrokeRecorder recorder(*mesh);
+    if (!recorder.beginStroke(level)) {
+        return false;
+    }
+    recorder.recordBefore(change.vertices);
+    mesh->setPositions(level, change.vertices, change.positions);
+    if (std::unique_ptr<StrokeDelta> delta = recorder.endStroke("sculpt")) {
+        recordStroke(std::move(delta));
+    }
+    show(index, level); // upload the edited level
     return true;
 }
 

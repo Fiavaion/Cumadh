@@ -37,6 +37,7 @@
 // A refusal says what the level would need. The history's own budget is the undo
 // stack's default (1 GiB, UndoStack::kDefaultByteBudget).
 
+#include "core/math/vec.h"
 #include "core/multires/memory_estimate.h"
 #include "core/undo/undo_stack.h"
 
@@ -44,9 +45,11 @@
 #include <QString>
 
 #include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <optional>
+#include <vector>
 
 class QThread;
 class QWidget;
@@ -100,11 +103,20 @@ class LevelController final : public QObject {
     QString redoText() const;
     const UndoStack& history() const { return m_history; }
 
-    // Changes the target object's active level with `edit` (which gets the mesh and the
-    // active level's index) and shows the result. Not recorded in the history: a
-    // scripted stand-in for sculpting that `cre --smoke-multires` uses to make exact
-    // edits. False if busy or there is no object.
-    bool editActiveLevel(const std::function<void(MultiresMesh& mesh, std::size_t level)>& edit);
+    // A scripted edit of the active level: the vertices to move and their new positions
+    // (parallel).
+    struct ScriptedEdit {
+        std::vector<uint32_t> vertices;
+        std::vector<Vec3> positions;
+    };
+    // Moves the target object's active level as `edit` says (it gets the mesh and the
+    // active level's index) and shows the result. Recorded in the history like a stroke
+    // (a StrokeRecorder records the old values first, CLAUDE.md "All mesh edits go
+    // through the undo system"), so it can be undone. A stand-in for sculpting that
+    // `cre --smoke-multires` uses to make exact edits. False if busy, there is no object
+    // or the level is stale.
+    bool
+    editActiveLevel(const std::function<ScriptedEdit(const MultiresMesh& mesh, std::size_t level)>& edit);
 
     // The budget adding a level must fit (see above).
     MemoryBudget budget() const;

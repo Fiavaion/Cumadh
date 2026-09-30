@@ -219,16 +219,18 @@ void MultiresSmokeTest::buildSteps() {
     // PRD M2 propagation. Detail at level 5 first: ripples along the normals.
     m_steps.push_back({QStringLiteral("sculpt-level-5"),
                        [levels] {
-                           levels->editActiveLevel([](MultiresMesh& mesh, std::size_t level) {
+                           levels->editActiveLevel([](const MultiresMesh& mesh, std::size_t level) {
                                const Mesh& shown = mesh.level(level);
                                const std::vector<TangentFrame>& frames = mesh.levelData(level).frames;
-                               std::vector<Vec3> moved(shown.positions.size());
-                               for (std::size_t v = 0; v < moved.size(); ++v) {
+                               LevelController::ScriptedEdit ripples{allVertices(shown), {}};
+                               ripples.positions.resize(shown.positions.size());
+                               for (std::size_t v = 0; v < shown.positions.size(); ++v) {
                                    const Vec3 p = shown.positions[v];
-                                   moved[v] = p + frames[v].normal * (0.012f * std::sin(40.0f * p.x) *
-                                                                      std::sin(40.0f * p.y));
+                                   ripples.positions[v] =
+                                       p + frames[v].normal *
+                                               (0.012f * std::sin(40.0f * p.x) * std::sin(40.0f * p.y));
                                }
-                               mesh.setPositions(level, allVertices(shown), moved);
+                               return ripples;
                            });
                        },
                        [this] {
@@ -255,25 +257,32 @@ void MultiresSmokeTest::buildSteps() {
                            const Camera& camera = viewport->camera();
                            const Vec3 toEye = normalize(camera.eye() - viewport->visibleBounds().center());
                            m_bumpCentre = normalize(toEye + camera.right() * 1.5f);
-                           levels->editActiveLevel([this](MultiresMesh& mesh, std::size_t level) {
+                           levels->editActiveLevel([this](const MultiresMesh& mesh, std::size_t level) {
                                const Mesh& shown = mesh.level(level);
                                const std::vector<TangentFrame>& frames = mesh.levelData(level).frames;
-                               std::vector<uint32_t> bumped;
-                               std::vector<Vec3> moved;
+                               LevelController::ScriptedEdit bump;
                                for (uint32_t v = 0; v < shown.positions.size(); ++v) {
                                    const float s = length(shown.positions[v] - m_bumpCentre) / kBumpRadius;
                                    if (s < 1.0f) {
-                                       bumped.push_back(v);
-                                       moved.push_back(shown.positions[v] +
-                                                       frames[v].normal *
-                                                           (kBumpHeight * (1 - s * s) * (1 - s * s)));
+                                       bump.vertices.push_back(v);
+                                       bump.positions.push_back(
+                                           shown.positions[v] +
+                                           frames[v].normal * (kBumpHeight * (1 - s * s) * (1 - s * s)));
                                    }
                                }
-                               mesh.setPositions(level, bumped, moved);
+                               return bump;
                            });
                        },
-                       [this] { return levelIs(kEditLevel, kTopLevel); }, Picture::Changes,
-                       QStringLiteral("level2-after-edit")});
+                       [this, levels] {
+                           // TD-007: the scripted edit is on the history like a stroke.
+                           const UndoStack& history = levels->history();
+                           if (history.index() == 0 ||
+                               history.command(history.index() - 1).label() != "sculpt") {
+                               return QStringLiteral("the level-2 edit is not on the undo history");
+                           }
+                           return levelIs(kEditLevel, kTopLevel);
+                       },
+                       Picture::Changes, QStringLiteral("level2-after-edit")});
     for (std::size_t level = kEditLevel + 1; level <= kTopLevel; ++level) {
         m_steps.push_back({QStringLiteral("page-up-level-%1").arg(level),
                            [this] { key(Qt::Key_PageUp, Qt::NoModifier); },
