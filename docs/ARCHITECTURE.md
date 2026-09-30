@@ -96,6 +96,17 @@ QTabletEvent ──► InputRecorder (UI thread) ──► StrokeQueue
 - `Grab`-class brushes latch the vertex set on stroke start (Mudbox behaviour).
 - Symmetry duplicates dabs (axis mirror) or vertex sets (topological).
 
+As built (ADR-011, M2 slice 5): the UI thread's `app/stroke_controller.h` reads the
+samples `PointerInputRecorder` records and queues a stroke's samples (press to release)
+for `sculpt::StrokeWorker` (`sculpt/stroke_worker.h`, Qt-free). The worker drains the
+queue in batches and runs `sculpt::StrokeEngine` (`sculpt/stroke_engine.h`): sampler,
+ray through the dab's pixel from the camera snapshot taken at the press, BVH ray cast
+and gather, falloff LUT x strength x pressure x (1 − freeze), `DabRegion` (average
+normal, neighbour means from the leaves around the dab), the operator,
+`StrokeRecorder::recordBefore`, `setPositions`. After each batch the dirtied leaves
+become one `VertexPatch` for the render thread. Freeze is M3's; it is 0 until then.
+Steady stroke and smoothing run inside the sampler (their UI is the next slice).
+
 ## 4. Brush operators
 
 ```
@@ -109,6 +120,11 @@ class BrushOp {
 ```
 Each operator lives in its own file under `sculpt/ops/` and references the parity
 spec section it implements. Parameters are a `BrushPreset` (JSON-serialisable).
+As built (`sculpt/ops/brush_op.h`): `apply(const BrushInput&, span<Vec3> positions)`
+computes new positions and never writes the level; the stroke engine records them for
+undo and writes them through `MultiresMesh::setPositions`, the one write path that
+keeps offsets, dirty leaves and re-smoothing right. Sculpt, Smooth and Grab exist
+(M2 slice 5); `defaultBrushPreset` gives each its §3 defaults.
 
 ## 5. Falloff curves
 
@@ -122,8 +138,10 @@ Presets: Mudbox defaults (see `MUDBOX_PARITY.md` §4). The curve editor widget i
   queue + one transfer queue. Buffers: per-BVH-node vertex ranges so partial
   `vkCmdCopyBuffer` updates touch only dirty nodes. Descriptor indexing for materials.
   As built (ADR-009): vertex buffers in BVH slot order, a leaf one range of each;
-  patches of dirty leaves batched per frame on the render thread through
-  `gpu::Device::uploadRegions`, on the graphics queue (no transfer queue yet: a dab's
+  patches of dirty leaves batched per frame on the render thread, their copies
+  recorded at the start of that frame's command buffer (`gpu::Device::recordRegionCopies`
+  since ADR-011; `uploadRegions`, a waited submission, before), on the graphics queue
+  (no transfer queue yet: a dab's
   patch is a few hundred kilobytes).
 - **Renderer (`render/`):** passes: opaque (matcap | PBR), wireframe overlay, freeze
   overlay, stencil overlay (screen-space quad), grid, gizmos, id-buffer for picking.
@@ -143,6 +161,14 @@ Presets: Mudbox defaults (see `MUDBOX_PARITY.md` §4). The curve editor widget i
 
 Rule: one writer per mesh at a time; jobs take a mesh lock, strokes are rejected while
 a topology job runs.
+
+As built (ADR-011): the job pool is `LevelController`'s worker thread (level builds,
+re-smoothing, undo and redo, one job at a time); the StrokeWorker is one thread for the
+app. While a stroke is in flight every level command, undo and redo is refused; while
+a job runs no stroke starts. The mesh lock is `VulkanViewport::meshLock()`: the stroke
+worker holds it per batch, undo and redo for their whole job, and UI-thread readers of
+shown meshes (pivot pick, framing, the object under a new stroke) try it for 100 ms and
+skip their work if they cannot get it.
 
 ## 8. Project format (`.cre`)
 
@@ -171,6 +197,7 @@ Readers must accept older schema versions (PRD D11).
 | ADR-008 | 2026-09-29 | Multires levels refined one step at a time by OpenSubdiv Far; per-level detail stored as offsets in an edge-anchored tangent frame of the smoothed position; memory estimate from element counts guards adding levels |
 | ADR-009 | 2026-09-30 | One BVH over base faces (implicit median split), cut per level; level vertices keep OpenSubdiv's numbering and reach the GPU in "slot" order (by owning base face), so a BVH leaf is one buffer range; dirty leaves are patched per frame; stale levels re-smooth only where an edit reaches, bit-identical to a full re-smooth |
 | ADR-010 | 2026-09-30 | Undo stores stroke deltas as the touched vertices' offsets (finals only on the base) with finals kept derived from offsets; level operations keep what they remove; stepping levels is not undoable; memory cap merges or drops the oldest entries |
+| ADR-011 | 2026-09-30 | Strokes run on one Qt-free StrokeWorker thread fed by a queue the UI thread fills; one patch per drained batch goes straight to the render thread; the worker is the meshes' only writer from press until its undo record is back on the UI thread, and a mesh lock guards UI reads meanwhile; undo and redo run as worker jobs |
 
 Add a row and a short section below it whenever a binding decision changes.
 
@@ -525,3 +552,60 @@ of 200 strokes restores mesh bit-exactly" with a level-aware, memory-capped hist
 - **Not yet:** sculpt layers (M3) will need a delta per layer. Deltas hold vertex ids,
   not BVH node ids: the leaves follow from the vertices (`LevelBvh::leavesOwning`), and
   a level's BVH, unlike its vertex numbering, changes with the base.
+
+### ADR-011: the stroke worker thread, patches straight to the render thread, a mesh lock
+
+**Status: accepted and implemented (2026-09-30, M2 slice 5).** CLAUDE.md requires brush
+strokes to be sampled on a worker thread with the UI thread only recording input, and
+ARCHITECTURE §7 one writer per mesh. How the threads hand samples, meshes, patches and
+undo records to each other is hard to reverse: every brush, symmetry, layers (M3) and
+paint (M4) will run inside it.
+
+- **One worker, a queue.** `sculpt::StrokeWorker` (`cre_sculpt`, `std::thread`, no Qt)
+  owns one thread for the app. The UI thread calls `beginStroke` (mesh, object,
+  settings, a copy of the camera), `addSample` per recorded sample (with the viewport
+  size and the steady-clock time it arrived) and `endStroke`; each appends to a deque
+  under a mutex (a few hundred nanoseconds; pens deliver at most about 1 kHz). The
+  worker takes everything queued as one batch, applies it through a
+  `sculpt::StrokeEngine`, and builds one `VertexPatch` of the leaves the batch dirtied.
+  A slow frame makes the next batch longer; it never blocks input. Strokes queue behind
+  each other in order.
+- **Patches go straight to the render thread.** The worker calls a `PatchSink`
+  (`VulkanViewport::patchSink()`), which posts to `RenderThread::postVertexPatch`
+  (thread-safe, and now asks for a frame) under a small gate that follows the render
+  thread as it stops and restarts. `VulkanViewport::markDirty` stays UI-only. Each
+  patch carries the arrival time of the earliest sample behind it, and the render
+  thread records the latency to the submission of the frame that shows it
+  (`takePatchLatencies`). The copies are recorded at the start of that frame's own
+  command buffer through a staging buffer per frame slot
+  (`gpu::Device::recordRegionCopies`), and patches that arrive while the thread waits
+  for its fence and swapchain image still go into that frame. The waited submission of
+  ADR-009 (`uploadRegions`) queued behind a frame waiting for its image, so every patch
+  waited a vsync; it is gone.
+- **Ownership and the mesh lock.** From the press until the stroke's `StrokeFinished`
+  callback returns, the worker is the mesh's only writer. The undo record returns to the
+  UI thread through a queued call and is pushed on the history there
+  (`LevelController::recordStroke`); level commands, undo and redo are refused until
+  then, and strokes are refused while one of those runs. Undo and redo themselves run
+  on the level controller's worker (they may re-smooth levels or build a BVH), holding
+  the mesh lock, then patch or re-upload the shown level on the UI thread. The UI thread
+  still reads meshes in a few places while another thread may write them (the tumble
+  pivot pick, framing, the object under a new stroke): it takes the lock
+  (`std::timed_mutex`) with a 100 ms timeout and skips the read if it cannot get it.
+  The worker holds it per batch, milliseconds at 5 M faces.
+- **What the worker sees.** The camera is copied at the press (Alt ends a stroke,
+  MUDBOX_PARITY §2, so the view cannot change inside one); each sample carries the
+  viewport size it was recorded at. Modifiers are read at the press: Ctrl inverts,
+  Shift smooths.
+- **Rejected.** Dabs on the UI thread (forbidden by CLAUDE.md, and a 5 M-face dab takes
+  milliseconds); a patch per dab (the normals of shared neighbour leaves would be
+  recomputed once per dab instead of once per batch); a lock-free ring (the mutex costs
+  nothing measurable at pen rates and is simpler to reason about); Qt threads and
+  signals in the worker (`cre_sculpt` must stay Qt-free, PRD D4); letting the UI read
+  meshes without a lock (a data race on vectors the worker writes); a reader-writer lock
+  per scene object (`Scene` is a plain struct in core; one lock is enough while one
+  worker writes).
+- **Measured** (release, RTX 3080 Laptop, 5 M faces, 200 Hz synthetic pen, 165 Hz
+  panel; docs/STATUS.md M2 slice 5, `cre --bench-stroke`): pen sample to patch p95
+  8.4-8.7 ms; to the submission of the frame showing it p95 15.3-16.8 ms; on a 60 Hz
+  display the second is bounded by FIFO presentation (p95 34 ms).

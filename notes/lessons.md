@@ -206,3 +206,26 @@ retrospectively.
   took it to 0.9 s. A per-vertex minimum (owner rank) parallelises with a
   compare-exchange loop on `std::atomic_ref`, and stays deterministic because a minimum
   does not depend on order.
+- **LESSON-PERF-006:** a partial buffer upload submitted and waited on separately
+  (`submitAndWait`) queues behind the frame already submitted, and that frame waits on
+  its swapchain image: every patch waited a vsync (16 ms at 60 Hz), though the copy took
+  microseconds. Record such copies into the next frame's own command buffer (a barrier
+  on earlier vertex reads orders them on the queue) with a staging buffer per frame
+  slot; nothing waits.
+- **LESSON-PERF-007:** a render loop that takes queued work at the top and then blocks on
+  the frame fence and image acquire makes work that arrives during the block wait a
+  whole extra frame. Take the queue again after the waits, right before recording.
+- **LESSON-UI-008:** two items of one menu with the same mnemonic letter make the key
+  cycle between them instead of triggering either (Sculpt > &Sculpt and "Adjust Brush
+  &Size"); a SendInput test then loses the next click to the still-open menu. The
+  smoke's unique-mnemonic check covers the menu bar, not items inside a menu.
+- **LESSON-TEST-014:** a Catch2 test name with a non-ASCII character ("§3") failed under
+  ctest on Windows in 0.03 s (discovery and run disagree on the name's encoding) while
+  the same test passed when run directly. Keep test names ASCII.
+- **LESSON-ARCH-003:** once a new level arrives with its BVH already built
+  (`buildNextLevel(true)`), `rebuildLevel` of a level nothing below had changed still
+  refit it and marked every leaf dirty, so the first dab's patch covered the whole
+  level. Mark leaves only when something was recomputed.
+- **LESSON-BUILD-013:** `Set-Content -Encoding ascii` (PowerShell 5.1) turns every
+  non-ASCII character into `?` (a `§` in a comment); like LESSON-BUILD-011, edit sources
+  with the Edit tool or Python.

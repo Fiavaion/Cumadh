@@ -1,12 +1,98 @@
 # STATUS.md: Cré
 
-Short and current. Updated 2026-09-30.
+Short and current. Updated 2026-09-30 (M2 slice 5).
 
 ## Now
 
 **M2 (multires + sculpt engine core): in progress on branch `m2`, stacked on `m1`.**
 **Started before M1 closed (user exception, 2026-09-29):** M1's remaining items are
 hands-on hardware checks only (tablet pens, the §2 feel check, a Mac; below).
+
+### M2 slice 5: sculpting end to end: stroke worker, first brushes, undo (ADR-010, ADR-011, 2026-09-30)
+
+- **Undo merged** (branch `m2-undo`, now ADR-010; the BVH kept ADR-009). One
+  canonical-final mechanism: `setPositions` stores `smoothed + frame * detail`, so the
+  undo branch's rewrite in `StrokeRecorder::endStroke` is gone. Undo writes go through
+  `MultiresMesh::verticesWritten` (edit recorded for local re-smoothing, BVH leaves
+  dirty and refit); level restores give back the BVH state (a stale level put back
+  re-smooths in full; undoing Delete Lower Levels restores the old base's BVH order).
+- **Stroke pipeline** (ARCHITECTURE §3, ADR-011): `app/stroke_controller.h` reads the
+  recorded pen/mouse samples and queues a stroke (press to release) for
+  `sculpt::StrokeWorker`, a Qt-free thread that runs `sculpt::StrokeEngine` (sampler,
+  ray from the camera copied at the press, BVH ray cast and gather, falloff LUT x
+  strength x pressure x (1 − freeze = 0), average normal and neighbour means from the
+  leaves around the dab, operator, `recordBefore`, `setPositions`) and sends one patch
+  per drained batch straight to the render thread. Navigation keeps priority (the
+  scheme's bindings are checked at the press); Alt mid-stroke ends the stroke
+  (MUDBOX_PARITY §2); Ctrl inverts, Shift smooths. The finished stroke's delta returns
+  by a queued call and goes on the `UndoStack` in `LevelController`, which now owns the
+  history: Edit > Undo (Ctrl+Z) / Redo (Ctrl+Y, and Ctrl+Shift+Z as a second remappable
+  command) with the command's name and enabled state; level commands are undoable and
+  the delete confirmations are gone. Undo and redo run on the level worker under the
+  viewport's mesh lock, then patch or re-upload the shown level. One writer per mesh:
+  strokes refused while a level job or undo runs, and those refused while a stroke is in
+  flight.
+- **Brushes** (`sculpt/ops/`, MUDBOX_PARITY §3): Sculpt (average normal, Size 15,
+  Strength 25, `kRate` 0.1 of the radius per full-weight dab: a default stroke raises a
+  ridge about 0.17 of the radius on the golden sphere), Smooth (umbrella Laplacian of
+  world positions, gain 2), Grab (latches at the first hit, moves in the view plane;
+  Size 30, Strength 100: §3 names no Smooth or Grab defaults). Sculpt Tools panel
+  (buttons, Size and Strength sliders and boxes, Tab stops), Sculpt menu with the brush
+  commands (remappable, no default keys) and §8 B / M then drag, Ctrl+MMB / Ctrl+RMB drag.
+- **GPU patches in the frame**: patch copies are now recorded at the start of the next
+  frame's command buffer (per-slot staging buffer, `gpu::Device::recordRegionCopies`)
+  instead of a waited submission, which had queued behind the frame waiting for the
+  swapchain image (every patch waited a vsync: 16 ms at 60 Hz). Patches that arrive
+  while the render thread waits for its fence and image go into that frame.
+- **Golden tests** (PRD M2 criterion 1): `tests/golden/brush_<id>.json` (a recorded
+  stroke, camera, preset and the positions it leaves on the level-3 quad sphere;
+  `sculpt/stroke_fixture.h`), checked per vertex in `cre_headless` (tolerance 1e-5 world
+  units, a thousandth of an edge; bit-exact locally), and `cre --golden-brushes`
+  (ctest `cre_golden_brushes`, gpu) renders them and compares with
+  `tests/golden/brush_<id>.png` (200x150 reduction of the central 4:3 frame; mean
+  difference ≤ 2 levels, ≤ 1 % of pixels over 24). `tools/regen_golden.py brushes
+  [--images]`. Smooth's fixture smooths the Sculpt ridge (`"after"`).
+
+Evidence (RTX 3080 Laptop, 32 GB, local):
+- Debug and release 253/253 ctest (201 before the slice; +34 undo tests from the
+  branch, +4 merge tests, +11 sculpt tests, `cre_golden_brushes`, `cre_bench_stroke_small`).
+- Mutations, each killed (executables deleted before each build): undo writes skipping
+  `verticesWritten`, `setPositions` storing the brush position, a stale restored level
+  not re-smoothed in full, undo of Delete Lower Levels keeping the new base's order, the
+  recorder re-recording, undo not marking levels above stale; Sculpt ignoring Ctrl,
+  Smooth doing nothing, Grab re-gathering (hangs: reads an empty latched set), the dab
+  region skipping neighbour leaves, world radius at the focus distance, the worker
+  never patching the last batch, recording after writing, falloff ignored, Sculpt along
+  the view instead of the average normal.
+- PRD M2 criterion 4 end to end: 200 random strokes (all three brushes, random levels
+  of a 384-quad sphere, level steps between them) through the `StrokeWorker`, pushed on
+  the `UndoStack`, all undone: every level bit-exact; all redone: the end state
+  bit-exact. `cre --bench-stroke` also undoes its 20 strokes on the 5 M-face level and
+  compares bit for bit: restored in every run.
+- Latency (`cre --bench-stroke 5000000`, release, level 5 of a 4 900-quad torus, 5.0 M
+  faces, 20 Sculpt strokes of 120 synthetic mouse samples at 200 Hz through Qt's input
+  path, brush radius 2 % of the diagonal, 165 Hz panel, two runs):
+
+  | Measure | p50 | p95 | max |
+  |---|---|---|---|
+  | Pen sample to patch handed to the render thread (worker: dabs, record, patch) | 3.8-3.9 | 8.4-8.7 | 16-18 |
+  | Pen sample to submission of the frame that copies and shows it | 8.4-11.4 | 15.3-16.8 | 23 |
+  | of which waiting on the render thread | 4.2-7.2 | 9.9-10.7 | 17 |
+
+  Milliseconds. The worker's part meets PRD §5's 16 ms with room (1.3 ms per dab,
+  1.9 ms per patch). End to end it is at the budget on a 165 Hz panel and bounded by the
+  display on a 60 Hz one (same benchmark on the 60 Hz external monitor: p50 12.3, p95
+  33.9): FIFO present blocks the render thread for up to a frame, and a patch that just
+  misses a frame waits for the next (open question below).
+- Golden images looked at (frames in the scratchpad `brushes/golden/`): Sculpt a
+  raised curved ridge thinning with pressure, Smooth the same ridge flattened (height
+  0.0066 -> 0.0033 in one pass), Grab a horn pulled out of the silhouette.
+- Real app (release, scratch profile, SendInput): quad_sphere.obj, Shift+D x3, Sculpt
+  stroke (ridge), Ctrl+Sculpt (groove), Smooth x3 over half the ridge (visibly flatter
+  there), Grab at the silhouette (horn), Ctrl+Z x2 (status "Undid Smooth Stroke", horn
+  gone), Ctrl+Y ("Redid Smooth Stroke"), Ctrl+Z x12 (back to the plain base, "Undid Add
+  Level", level 0 of 0-0), Alt+F4 exit 0. A duplicate mnemonic (Sculpt / Adjust Brush
+  Size both S) made Alt+C, S cycle instead of choose; fixed (Si&ze).
 
 ### M2 slice 3: BVH, dirty leaves, partial GPU updates, local re-smoothing (ADR-009, 2026-09-30)
 
@@ -135,17 +221,18 @@ M2 acceptance (PRD §6):
 
 | # | Criterion | Status |
 |---|---|---|
-| 1 | Golden-image test per brush | not started (brushes slice) |
-| 2 | Brush latency ≤ 16 ms at 5 M polys | **pass locally** (slice 3): a dab's CPU edit plus upload p95 6.1-8.3 ms at 5 M faces (`cre --bench-dab`). "CI-reported on Windows" is not possible yet: the Windows runners have no GPU (the bench's label is `gpu;bench`). The stroke worker (next slice) must keep it |
+| 1 | Golden-image test per brush | **pass for the three brushes so far** (Sculpt, Smooth, Grab; slice 5): positions per vertex (cre_headless) and rendered images (`cre_golden_brushes`, gpu). The other 14 brushes need theirs |
+| 2 | Brush latency ≤ 16 ms at 5 M polys | **pass locally for the stroke worker**, borderline end to end (slice 5, `cre --bench-stroke`): pen sample to patch p95 8.4-8.7 ms; to the frame's submission p95 15.3-16.8 ms at 165 Hz, display-bound at 60 Hz (p95 34 ms). "CI-reported on Windows" is not possible yet: the Windows runners have no GPU |
 | 3 | 10 k-quad base to level 6 within 10 % of the estimate | **pass**, measured: +0.19 % retained, +0.08 % peak (slice 1); with BVHs (slice 3) −3.4 % retained at level 6, −0.2 % all levels, peak −27.5 % |
-| 4 | Undo of 200 strokes bit-exact | not started (undo slice) |
+| 4 | Undo of 200 strokes bit-exact | **pass**: 200 random strokes through the stroke worker, undone and redone, bit-exact on every level (headless); 20 strokes at 5 M faces in the real app, bit-exact (`--bench-stroke`) |
 | 5 | Edit level 2, step to 5: smooth propagation, detail kept | **pass**: numeric (core test and smoke) and pictures inspected; a side-by-side with Mudbox is left to the user |
 
-Open in M2: the stroke pipeline (worker thread; it calls `setPositions`,
-`takeDirtyLeaves` and `markDirty`), brushes, falloff (another agent's slice),
-symmetry, undo (level operations will need snapshots; deleting a level asks first until
-then), "Recompute subdivision" (§7), creases, a Preferences page for the level memory
-budget, levels in `.cre` (M6). CLAUDE.md names OpenSubdiv 3.6; the vcpkg baseline has
+Open in M2: the other 14 brushes, the falloff curve editor, symmetry, steady stroke
+and smoothing UI (the sampler has them), a brush cursor ring in the viewport,
+"Recompute subdivision" (§7), creases, a Preferences page for the level memory budget,
+levels in `.cre` (M6). Open questions (user): the Smooth gain and Grab defaults were
+chosen without Mudbox numbers (§3 gives none); whether PRD §5's 16 ms includes waiting
+for the display (see slice 5). CLAUDE.md names OpenSubdiv 3.6; the vcpkg baseline has
 3.5.0 (open question for the user: moving the baseline rebuilds every package, Qt
 included, LESSON-BUILD-003).
 
@@ -328,7 +415,7 @@ Debug and release: 135/135 ctest.
 | Ortho presets (numpad / View menu); Space toggles | **auto**: six axes, Num+1/3/7 (Ctrl = opposite), Space |
 | Bookmarks Ctrl+1..9 store, 1..9 recall; panel lists them | **auto**: round-trip, identical picture; Camera panel lists 1..9. Not saved with the scene until `.cre` (M6) |
 | FOV and clipping editable in camera properties | Camera panel spin boxes; **user**: not covered by an automated test |
-| Navigation works outside strokes; Alt mid-stroke ends the stroke | Navigation: yes. Stroke part: **M2** (no strokes exist yet) |
+| Navigation works outside strokes; Alt mid-stroke ends the stroke | **auto** (M2 slice 5): the navigation scheme's bindings win at the press; Alt pressed during a stroke (key event, or a sample with Alt held) ends it. **User**: feel with a pen |
 | ZBrush / Blender presets in Preferences > Interface; hotkey table follows | **auto**: scheme parsing/matching, Blender MMB tumble in smoke; table rows follow the chosen scheme |
 
 ## M1 acceptance checklist (PRD §6)
