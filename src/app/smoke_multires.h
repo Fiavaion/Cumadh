@@ -11,7 +11,9 @@
 // bump, and back at level 5 the bump is there, smoothly, with the level-5 detail
 // unchanged in its tangent frames (checked numerically; with --smoke-output the
 // frames before and after are saved as PNG files to look at). Finally Delete Highest
-// Level and Delete Lower Levels. Fails on any Vulkan validation error.
+// Level, a budget that the next level fits beside the levels but not beside the
+// history holding the deleted one (refused), and Delete Lower Levels. Fails on any
+// Vulkan validation error.
 
 #include "app/smoke_test.h"
 #include "core/math/vec.h"
@@ -23,6 +25,7 @@
 #include <QTimer>
 
 #include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <vector>
 
@@ -72,6 +75,7 @@ class MultiresSmokeTest final : public QObject {
     bool m_finished = false;
     int m_directTriggers = 0;
     int m_refusals = 0;
+    uint64_t m_historyBytes = 0; // what the history held when the budget step ran
     std::vector<render::Rgb8> m_previous;
     std::vector<std::pair<QString, std::vector<render::Rgb8>>> m_saved;
     std::vector<Vec3> m_detailBefore;   // level-5 offsets in their frames, before the edit

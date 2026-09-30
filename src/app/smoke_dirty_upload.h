@@ -5,7 +5,8 @@
 //
 // The mesh is subdivided to level 3 and shown without grid or ground. Then, twice
 // (shaded, then with the wireframe on): a dab raises the surface under a point near
-// the view's centre, found with the BVH (raycast, gather); the dirty leaves go to
+// the view's centre, found with the BVH (raycast, gather) and recorded on the undo
+// history like every mesh edit; the dirty leaves go to
 // VulkanViewport::markDirty, whose patch the render thread copies into the vertex
 // buffers before the next frame, which is read back; then the whole level is uploaded
 // again (showLevel) and that frame is read back too. The two frames must be identical,

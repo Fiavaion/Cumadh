@@ -343,6 +343,36 @@ void MultiresSmokeTest::buildSteps() {
     // the lower levels (level 4 becomes the base; the picture stays).
     m_steps.push_back({QStringLiteral("delete-highest"), [levels] { levels->deleteHighestLevel(); },
                        [this] { return levelIs(kTopLevel - 1, kTopLevel - 1); }, Picture::Changes});
+    // M2 review F5: the history now holds the deleted level; the guard must count it. A
+    // budget that fits the next level beside the levels alone, but not beside the
+    // history too, refuses Shift+D.
+    m_steps.push_back({QStringLiteral("budget-counts-history"),
+                       [this, levels, viewport] {
+                           const MultiresMesh& mesh = viewport->scene()->objects.front().mesh;
+                           const MemoryEstimate next = mesh.estimateNextLevel();
+                           const uint64_t levelsPeak = mesh.allocatedBytes() + mesh.indexBytes() +
+                                                       next.cpuBytes + next.bvhBytes + next.transientBytes;
+                           m_historyBytes = levels->history().totalBytes();
+                           levels->setBudgetOverride(MemoryBudget{levelsPeak + m_historyBytes / 2, 0});
+                           key(Qt::Key_D, Qt::ShiftModifier);
+                       },
+                       [this, levels] {
+                           levels->setBudgetOverride(std::nullopt);
+                           if (m_historyBytes < 1024 * 1024) {
+                               return QStringLiteral("the history does not hold the deleted level");
+                           }
+                           if (m_refusals != 2) {
+                               return QStringLiteral("Shift+D was not refused although the history's memory "
+                                                     "puts it over the budget");
+                           }
+                           for (QMessageBox* box : m_window->findChildren<QMessageBox*>()) {
+                               box->close();
+                           }
+                           m_window->activateWindow();
+                           m_window->viewport()->requestActivate();
+                           return levelIs(kTopLevel - 1, kTopLevel - 1);
+                       },
+                       Picture::Same});
     m_steps.push_back({QStringLiteral("delete-lower"), [levels] { levels->deleteLowerLevels(); },
                        [this] { return levelIs(0, 0); }, Picture::Same});
 }

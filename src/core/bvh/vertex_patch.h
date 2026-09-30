@@ -4,10 +4,11 @@
 // leaves whose vertices changed, in slot order (ARCHITECTURE §3 "GpuUploader", §6
 // "per-BVH-node vertex ranges"; level_bvh.h; ADR-009).
 //
-// The writer of the mesh (the stroke worker, M2's next slice) builds a patch right
-// after an edit, from the mesh it owns; the render thread only copies the patch into
-// the buffers (render::Renderer::vertexPatchWrites, recorded into the next frame). The render thread
-// therefore never reads a mesh that is being written (ADR-006).
+// Whoever owns the mesh after an edit builds a patch from it (the stroke worker after
+// each batch; the UI thread after an undo or redo job has returned the mesh to it);
+// the render thread only copies the patch into the buffers (render::Renderer::
+// vertexPatchWrites, recorded into the next frame). The render thread therefore never
+// reads a mesh that is being written (ADR-006).
 //
 // A moved vertex changes its own position and the normals of every vertex that shares
 // a face with it. Those vertices are owned by the moved vertex's leaf or a neighbour

@@ -9,6 +9,7 @@
 #include "core/multires/multires_mesh.h"
 #include "core/scene/navigation.h"
 #include "core/scene/scene.h"
+#include "core/undo/stroke_delta.h"
 
 #include <QCoreApplication>
 
@@ -62,7 +63,8 @@ void DirtyUploadSmokeTest::start() {
 
 // A dab at the surface under a point near the view's centre: the vertices within
 // kDabRadius rise by `height` along their normals, with a smooth falloff. Found and
-// marked the way the stroke worker will: raycast, gather, setPositions, dirty leaves.
+// marked as the stroke worker does: raycast, gather, setPositions, dirty leaves; and,
+// like every mesh edit (CLAUDE.md), recorded on the undo history.
 QString DirtyUploadSmokeTest::dab(float height) {
     VulkanViewport* viewport = m_window->viewport();
     if (!viewport->finishRenderJobs()) {
@@ -88,9 +90,19 @@ QString DirtyUploadSmokeTest::dab(float height) {
         positions.push_back(mesh.level(level).positions[g.vertex] +
                             frames[g.vertex].normal * (height * (1 - s * s) * (1 - s * s)));
     }
-    if (vertices.size() < 10 || !mesh.setPositions(level, vertices, positions)) {
+    StrokeRecorder recorder(mesh);
+    if (vertices.size() < 10 || !recorder.beginStroke(level)) {
         return QStringLiteral("the dab moved nothing");
     }
+    recorder.recordBefore(vertices);
+    if (!mesh.setPositions(level, vertices, positions)) {
+        return QStringLiteral("the dab moved nothing");
+    }
+    std::unique_ptr<StrokeDelta> delta = recorder.endStroke("sculpt");
+    if (delta == nullptr) {
+        return QStringLiteral("the dab was not recorded for undo");
+    }
+    m_window->levels()->recordStroke(std::move(delta));
     const std::vector<uint32_t> leaves = mesh.levelBvh(level)->takeDirtyLeaves();
     const VertexPatch patch = makeVertexPatch(mesh.level(level), *mesh.levelBvh(level), leaves);
     const double share = static_cast<double>(patch.positions.size()) / mesh.level(level).vertexCount();

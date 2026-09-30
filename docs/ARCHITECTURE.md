@@ -415,9 +415,9 @@ layer, bake and export depends on.
   `Renderer::replaceMesh`) and switch the active level once it is on the GPU. The UI
   never waits for either; the viewport draws no frames while a level uploads (0.2 s for
   3 M triangles in release).
-- **Not yet:** per-BVH-node rebuilds and partial uploads (the BVH slice), creases,
-  "Recompute subdivision" (MUDBOX_PARITY §7), undo snapshots of level operations (the
-  undo slice; deleting a level asks first until then), levels in `.cre` (M6).
+- **Not yet:** creases, "Recompute subdivision" (MUDBOX_PARITY §7), levels in `.cre`
+  (M6). (Per-BVH-node partial uploads came with ADR-009, undoable level operations
+  with ADR-010.)
 
 ### ADR-009: a BVH over base faces, slot order on the GPU, local re-smoothing
 
