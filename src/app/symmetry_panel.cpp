@@ -39,7 +39,7 @@ SymmetryPanel::SymmetryPanel(SymmetryController* symmetry, QMenu* sculptMenu, Ho
     setObjectName(QStringLiteral("panel.mirror"));
 
     // ---- The Sculpt menu's Mirror submenu (MUDBOX_PARITY §3, §8) ----
-    QMenu* menu = sculptMenu->addMenu(tr("Mi&rror"));
+    QMenu* menu = sculptMenu->addMenu(tr("Mirror Mo&de"));
     struct Item {
         Choice choice;
         const char* id;
