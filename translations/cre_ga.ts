@@ -608,6 +608,10 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Falloff Pa&amp;nel</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>&amp;Orthographic</source>
         <translation>&amp;Ortagrafach</translation>
     </message>
@@ -893,10 +897,6 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
     <message>
         <source>Show or hide the brushes and their size and strength</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Fall&amp;off Panel</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
