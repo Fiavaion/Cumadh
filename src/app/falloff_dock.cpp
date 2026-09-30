@@ -11,6 +11,7 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QPushButton>
+#include <QScrollArea>
 #include <QSignalBlocker>
 #include <QVBoxLayout>
 
@@ -91,7 +92,14 @@ FalloffDock::FalloffDock(StrokeController* strokes, QWidget* parent)
     layout->addWidget(m_strengthOnPressure);
     layout->addWidget(m_sizeOnPressure);
     layout->addStretch();
-    setWidget(contents);
+    // In a scroll area, so the panel does not hold the main window taller than a small
+    // screen (the docks' minimum heights add up).
+    auto* scroll = new QScrollArea(this);
+    scroll->setWidget(contents);
+    scroll->setWidgetResizable(true);
+    scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setFocusPolicy(Qt::NoFocus); // Tab goes to the controls inside
+    setWidget(scroll);
 
     connect(m_curve, &QComboBox::currentIndexChanged, this, &FalloffDock::sync);
     connect(m_editor, &CurveEditor::curveEdited, this, &FalloffDock::applyEdit);

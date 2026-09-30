@@ -8,6 +8,7 @@
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QScrollArea>
 #include <QSignalBlocker>
 #include <QSlider>
 #include <QSpinBox>
@@ -81,7 +82,14 @@ BrushDock::BrushDock(StrokeController* strokes,
     layout->addLayout(buttons);
     layout->addLayout(form);
     layout->addStretch();
-    setWidget(contents);
+    // In a scroll area, so the panel does not hold the main window taller than a small
+    // screen (the docks' minimum heights add up; 17 brush buttons are five rows).
+    auto* scroll = new QScrollArea(this);
+    scroll->setWidget(contents);
+    scroll->setWidgetResizable(true);
+    scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setFocusPolicy(Qt::NoFocus); // Tab goes to the controls inside
+    setWidget(scroll);
 
     const auto setSize = [this](int value) { m_strokes->setSize(static_cast<float>(value)); };
     const auto setStrength = [this](int value) { m_strokes->setStrength(static_cast<float>(value)); };

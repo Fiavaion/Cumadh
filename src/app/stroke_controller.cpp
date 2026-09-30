@@ -12,6 +12,7 @@
 #include <QGuiApplication>
 #include <QKeyEvent>
 #include <QLocale>
+#include <QMouseEvent>
 
 #include <algorithm>
 #include <cmath>
@@ -175,6 +176,15 @@ bool StrokeController::eventFilter(QObject* watched, QEvent* event) {
             updateCursor();
         } else if (event->type() == QEvent::Leave) {
             m_cursorInside = false;
+            updateCursor();
+        } else if (event->type() == QEvent::MouseMove &&
+                   static_cast<QMouseEvent*>(event)->buttons() == Qt::NoButton) {
+            // A hovering mouse: the pointer recorder keeps only moves with a button down
+            // (and pen hovers, which reach trackCursor), so the ring follows it from here.
+            const auto* mouse = static_cast<QMouseEvent*>(event);
+            m_cursorAt = mouse->position();
+            m_cursorInside = true;
+            m_cursorHidden = (mouse->modifiers() & Qt::AltModifier) != 0;
             updateCursor();
         } else if (event->type() == QEvent::KeyPress &&
                    static_cast<QKeyEvent*>(event)->key() == Qt::Key_Escape) {

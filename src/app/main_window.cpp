@@ -364,7 +364,7 @@ void MainWindow::createViewMenu() {
 
     QAction* falloffPanel = m_falloffDock->toggleViewAction();
     falloffPanel->setObjectName(QStringLiteral("window.falloffPanel"));
-    falloffPanel->setText(tr("Fall&off Panel"));
+    falloffPanel->setText(tr("Falloff Pa&nel"));
     falloffPanel->setStatusTip(tr("Show or hide the current brush's falloff and pressure curves"));
     viewMenu->addAction(falloffPanel);
     m_hotkeys->registerAction(falloffPanel, QString());

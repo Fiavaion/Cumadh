@@ -24,7 +24,7 @@
 // redo is busy, and those are refused while a stroke is in progress (LevelController::
 // setStrokeBusy). Strokes queue behind each other on the worker.
 //
-// Brush settings: the current brush (Sculpt, Smooth, Grab) and each brush's Size (a
+// Brush settings: the current brush (one of the 17 of MUDBOX_PARITY §3) and each brush's Size (a
 // screen radius in pixels, §3) and Strength (0-100), from its §3 defaults. §8 adjusts
 // them by dragging: after "Adjust Brush Size" (B) or "Adjust Brush Strength" (M) the
 // next drag in the viewport changes the value by its horizontal motion instead of
