@@ -17,7 +17,8 @@ Targets:
           "[regen-golden]" in cre_headless, so build it first.
   brushes tests/golden/brush_<id>.json: per brush (the 17 of PRD M2), a recorded
           stroke on the level-3 quad sphere and the positions it leaves (PRD M2 golden
-          brush tests). Inputs are kept (a missing file starts from the defaults in
+          brush tests), plus brush_sculpt_mirror_x.json (the Sculpt stroke with World X
+          symmetry, tests/sculpt/symmetry_golden_test.cpp). Inputs are kept (a missing file starts from the defaults in
           tests/sculpt/brush_golden_test.cpp); only "moved" is recomputed. Runs the
           hidden test "[regen-golden-brushes]" in cre_headless. With --images it then
           also runs `cre --golden-brushes --golden-write`, which renders each result

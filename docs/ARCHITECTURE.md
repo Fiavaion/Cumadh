@@ -95,6 +95,9 @@ QTabletEvent ──► InputRecorder (UI thread) ──► StrokeQueue
 - The worker owns the mesh during a stroke; the UI thread never writes vertices.
 - `Grab`-class brushes latch the vertex set on stroke start (Mudbox behaviour).
 - Symmetry duplicates dabs (axis mirror) or vertex sets (topological).
+  As built (ADR-012): `sculpt/symmetric_dabs.h` takes every dab while symmetry is on;
+  world, local and tangent mirror the dab, topological the vertex set through
+  `core/mesh/topological_mirror.h`; both sides are one write and one undo entry.
 
 As built (ADR-011, M2 slice 5): the UI thread's `app/stroke_controller.h` reads the
 samples `PointerInputRecorder` records and queues a stroke's samples (press to release)
@@ -210,6 +213,7 @@ Readers must accept older schema versions (PRD D11).
 | ADR-009 | 2026-09-30 | One BVH over base faces (implicit median split), cut per level; level vertices keep OpenSubdiv's numbering and reach the GPU in "slot" order (by owning base face), so a BVH leaf is one buffer range; dirty leaves are patched per frame; stale levels re-smooth only where an edit reaches, bit-identical to a full re-smooth |
 | ADR-010 | 2026-09-30 | Undo stores stroke deltas as the touched vertices' offsets (finals only on the base) with finals kept derived from offsets; level operations keep what they remove; stepping levels is not undoable; memory cap merges or drops the oldest entries |
 | ADR-011 | 2026-09-30 | Strokes run on one Qt-free StrokeWorker thread fed by a queue the UI thread fills; one patch per drained batch goes straight to the render thread; the worker is the meshes' only writer from press until its undo record is back on the UI thread, and a mesh lock guards UI reads meanwhile; undo and redo run as worker jobs |
+| ADR-012 | 2026-09-30 | Symmetry: world/local mirrors duplicate the dab across a plane, tangent duplicates it through the surface, topological duplicates its vertex set through a mirror map built from topology alone (flood from a centre-line edge, propagated to levels through the Catmull-Clark child layout); straddling vertices move by the nearer copy (the mean on the mirror); both sides are one write and one undo entry |
 
 Add a row and a short section below it whenever a binding decision changes.
 
@@ -621,3 +625,79 @@ paint (M4) will run inside it.
   panel; docs/STATUS.md M2 slice 5, `cre --bench-stroke`): pen sample to patch p95
   8.4-8.7 ms; to the submission of the frame showing it p95 15.3-16.8 ms; on a 60 Hz
   display the second is bounded by FIFO presentation (p95 34 ms).
+
+### ADR-012: sculpt symmetry, and the topological mirror
+
+**Status: accepted and implemented (2026-09-30, M2).** PRD M2: "Symmetry: X/Y/Z world,
+local, tangent, topological", should: "Topological symmetry works on a mirrored-but-
+asymmetric-UV head mesh". MUDBOX_PARITY §3 names the modes (Mirror Off/X/Y/Z/Local/
+Tangent/Topological) and §8 the X / Y / Z toggles, without describing them; ARCHITECTURE
+§3 says symmetry "duplicates dabs (axis mirror) or vertex sets (topological)". Every
+brush runs through it, and the map format is what the remesher's and UV unwrap's
+symmetry (M5) will reuse, so the choices are recorded here.
+
+- **Modes** (`sculpt/symmetry.h`). *World X/Y/Z*: the dab's hit point, radius and
+  vectors are reflected across the plane through the origin; the copy gathers, weighs
+  and runs the brush on its own side (its own region, normal, plane and locked plane).
+  *Local X/Y/Z*: the same across the object's plane; objects have no transforms yet
+  (import bakes them), so the plane goes through the centre of the object's base bounds,
+  taken once per object (`app/symmetry_controller.h`), not per stroke, so sculpting one
+  side does not move it. Object transforms will hand the stroke a plane through the
+  pivot on the object's axis: `MirrorPlane` is all the engine sees. *Tangent*: the dab
+  is carried through the surface: the hit triangle's vertices go through the
+  topological map and the same barycentric weights give the mirror point; vectors go
+  from the hit triangle's tangent frame to the mirror triangle's with the side axis
+  flipped; the copy then gathers by radius on its side. It follows posed models.
+  (Mudbox's tangent mirror reads the correspondence from UVs mirrored about U = 0.5;
+  Cré reads it from topology, so UVs never matter.) *Topological*: no second gather:
+  each vertex of the dab's set moves its partner by the same weight and the displacement
+  carried into the mirror frame (the same frame pair as Tangent).
+- **The topological map** (`core/mesh/topological_mirror.h`). A flood from a centre-line
+  edge (a, b): a mirror fixes a and b and swaps the edge's two faces with their winding
+  reversed; paired faces (f, f', k) map corner j to corner (k - j) mod n; each edge of a
+  paired face pairs the faces across it and its mirror edge. Positions and UVs are never
+  read, so shuffled numbering, posing and asymmetric UV seams do not matter. Any
+  contradiction (a vertex or face given two partners, unequal corner counts, a border
+  meeting an inner edge, non-manifold edges, inconsistent winding) fails the map: the
+  mesh is not symmetric or the seed is not on its centre line. Seeds come from a pick
+  (the base edge nearest the clicked point) or from auto-detection: edges nearest the
+  X, then Y, then Z centre plane of the bounds, tried in order (only the seed choice
+  reads positions). Other connected pieces stay unmapped. O(corners).
+- **Levels** (`core/multires/mirror_levels.h`). A Catmull-Clark child of mirrored parents
+  is mirrored: the child quad of corner j of f mirrors the child of corner (k - j) of f',
+  with OpenSubdiv's corner roles (vertex, edge j, face, edge j - 1; LESSON-API-004)
+  reversed. The maps of the levels up to the stroke's are derived on first use on the
+  stroke worker (one pass per level; a vertex reached twice must get the same partner,
+  which checks the layout) and kept with a copy of the base's faces, so a changed base
+  is refused rather than mirrored wrongly.
+- **Straddling dabs** (`sculpt/symmetric_dabs.h`). Both copies read the positions from
+  before the dab. A vertex both reach moves by the copy whose centre is nearer (the
+  primary on a tie), or by the mean of the two if it lies on the mirror (within a
+  tolerance of the plane, or mapped to itself), so the centre line stays on the plane
+  and a dab on the plane does exactly what it does without symmetry. Applying both
+  copies would double the dab there.
+- **One write, one undo entry.** The union of both copies' vertices is recorded
+  (`StrokeRecorder::recordBefore`) and written with one `setPositions` per dab, so a
+  symmetric stroke is one `StrokeDelta` holding both sides. Latching brushes (Grab,
+  Smear) latch each copy's set and normal at the first dab; the mirror copy's pull is
+  the reflected (or frame-carried) pull.
+- **The engine seam.** `StrokeEngine::applyDab` hands every dab to `SymmetricDabs` when
+  symmetry is on, after the engine-level brush rules (Imprint's single press, Spray's
+  scatter), so each scattered dab or the one imprint is mirrored whole. Every WorldDab
+  field is either recomputed per copy or carried with `mirrorVector`; a new field must
+  be given one of the two.
+- **Rejected.** Mirroring by nearest position (fails on posed or slightly asymmetric
+  meshes, the PRD's head case); UV-based correspondence (fails the PRD's asymmetric-UV
+  head); a separate flood per level (41 M-vertex levels, and the propagation is exact);
+  applying the copies one after the other (double application on the plane, and the
+  second copy would read the first's result); ray-casting a mirrored camera ray (hits
+  depend on the view; reflecting the hit point is exact).
+- **Tested** (`tests/core/mesh/topological_mirror_test.cpp`,
+  `tests/sculpt/symmetry_test.cpp`, `tests/sculpt/symmetry_golden_test.cpp`): a
+  procedural head proxy (mirrored in X only, shuffled numbering and corner starts,
+  off-centre UV seam and a one-sided UV island, and a posed variant) pairs every vertex
+  correctly from a picked and an auto-detected edge; the map propagates to level 2;
+  detection fails with a reason on a lopsided sphere; every brush with World X leaves
+  the sphere mirrored within 1e-5; the X stroke within 1e-6; a centre-line dab equals
+  the unmirrored one; one undo entry restores bit for bit; the golden
+  `brush_sculpt_mirror_x.json`. Each was shown to fail on a mutant.
