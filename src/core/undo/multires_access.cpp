@@ -22,18 +22,36 @@ std::size_t meshBytes(const Mesh& mesh) {
 
 } // namespace
 
-void MultiresUndoAccess::writeStoredValues(MultiresMesh& mesh, std::size_t index,
+void MultiresUndoAccess::writeStoredValues(MultiresMesh& mesh, std::size_t index, uint32_t layer,
                                            std::span<const uint32_t> vertices, std::span<const Vec3> values) {
     MultiresLevel& level = mesh.m_levels[index];
     std::vector<Vec3>& finals = level.mesh->positions;
+    SculptLayer* target = index == 0 ? nullptr : level.layers.find(layer);
     for (std::size_t i = 0; i < vertices.size(); ++i) {
         const uint32_t v = vertices[i];
         if (index == 0) {
             finals[v] = values[i];
+            continue;
+        }
+        if (target != nullptr) {
+            target->offsets.write(v) = values[i];
         } else {
             level.detail[v] = values[i];
-            finals[v] = canonicalFinal(level, v);
         }
+        finals[v] = canonicalFinal(level, v);
+    }
+    mesh.verticesWritten(index, vertices);
+}
+
+void MultiresUndoAccess::refreshFinals(MultiresMesh& mesh, std::size_t index,
+                                       std::span<const uint32_t> vertices) {
+    if (index == 0 || vertices.empty()) {
+        return;
+    }
+    MultiresLevel& level = mesh.m_levels[index];
+    std::vector<Vec3>& finals = level.mesh->positions;
+    for (const uint32_t v : vertices) {
+        finals[v] = canonicalFinal(level, v);
     }
     mesh.verticesWritten(index, vertices);
 }
@@ -70,6 +88,8 @@ LowerLevels MultiresUndoAccess::takeLowerLevels(MultiresMesh& mesh) {
     lower.smoothed = std::move(newBase.smoothed);
     lower.frames = std::move(newBase.frames);
     lower.detail = std::move(newBase.detail);
+    lower.layers = std::move(newBase.layers);
+    newBase.layers = LayerStack{};
     lower.baseBvh = mesh.m_baseBvh;
     lower.baseVertexFaces = std::move(mesh.m_baseVertexFaces);
     mesh.deleteLowerLevels(); // erases the moved-from entries and renumbers
@@ -82,6 +102,7 @@ void MultiresUndoAccess::restoreLowerLevels(MultiresMesh& mesh, LowerLevels lowe
     base.smoothed = std::move(lower.smoothed);
     base.frames = std::move(lower.frames);
     base.detail = std::move(lower.detail);
+    base.layers = std::move(lower.layers);
     mesh.m_levels.insert(mesh.m_levels.begin(), std::make_move_iterator(lower.levels.begin()),
                          std::make_move_iterator(lower.levels.end()));
     // The restored levels are the ones that were current when they were taken, and the
@@ -102,7 +123,8 @@ void MultiresUndoAccess::restoreLowerLevels(MultiresMesh& mesh, LowerLevels lowe
 
 std::size_t MultiresUndoAccess::levelBytes(const MultiresLevel& level) {
     const std::size_t mesh = level.mesh ? sizeof(Mesh) + meshBytes(*level.mesh) : 0;
-    return mesh + capacityBytes(level.smoothed) + capacityBytes(level.frames) + capacityBytes(level.detail);
+    return mesh + capacityBytes(level.smoothed) + capacityBytes(level.frames) + capacityBytes(level.detail) +
+           level.layers.byteSize();
 }
 
 } // namespace cre

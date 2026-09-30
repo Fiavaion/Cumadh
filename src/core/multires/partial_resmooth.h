@@ -31,6 +31,7 @@
 
 #include "core/math/vec.h"
 #include "core/mesh/adjacency.h"
+#include "core/multires/sculpt_layers.h"
 #include "core/multires/tangent_frame.h"
 
 #include <cstddef>
@@ -62,6 +63,7 @@ struct LevelArrays {
     std::span<TangentFrame> frames;
     std::span<const Vec3> detail;
     std::span<Vec3> positions;
+    const LayerStack& layers; // final = smoothed + frame * layeredOffset(detail, layers)
 };
 
 // Re-smooths level `index` (>= 1) inside `region` from the final positions of

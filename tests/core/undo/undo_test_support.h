@@ -39,6 +39,32 @@ bool sameBits(const std::vector<T>& a, const std::vector<T>& b) {
     return sameBits(std::span<const T>(a), std::span<const T>(b));
 }
 
+// Two layer stacks hold the same layers in the same order with the same ids, names,
+// flags, opacities (bits) and offsets (bits of every vertex's value; how the offsets are
+// stored may differ), and give the next layer the same id.
+inline void requireSameLayers(const LayerStack& a, const LayerStack& b) {
+    CHECK(a.nextId == b.nextId);
+    REQUIRE(a.layers.size() == b.layers.size());
+    for (std::size_t i = 0; i < a.layers.size(); ++i) {
+        INFO("layer " << i);
+        const SculptLayer& la = a.layers[i];
+        const SculptLayer& lb = b.layers[i];
+        CHECK(la.id == lb.id);
+        CHECK(la.name == lb.name);
+        CHECK(std::memcmp(&la.opacity, &lb.opacity, sizeof(float)) == 0);
+        CHECK(la.visible == lb.visible);
+        CHECK(la.locked == lb.locked);
+        REQUIRE(la.offsets.vertexCount() == lb.offsets.vertexCount());
+        std::vector<Vec3> va(la.offsets.vertexCount());
+        std::vector<Vec3> vb(lb.offsets.vertexCount());
+        for (uint32_t v = 0; v < va.size(); ++v) {
+            va[v] = la.offsets.at(v);
+            vb[v] = lb.offsets.at(v);
+        }
+        CHECK(sameBits(va, vb));
+    }
+}
+
 // Every stored array of every level, the active level and which levels are current,
 // compared bit for bit as they are (stale levels included).
 inline void requireSameRaw(const MultiresMesh& a, const MultiresMesh& b) {
@@ -53,6 +79,7 @@ inline void requireSameRaw(const MultiresMesh& a, const MultiresMesh& b) {
         CHECK(sameBits(la.smoothed, lb.smoothed));
         CHECK(sameBits(la.frames, lb.frames));
         CHECK(sameBits(la.detail, lb.detail));
+        requireSameLayers(la.layers, lb.layers);
         CHECK(la.mesh->corners == lb.mesh->corners);
         CHECK(la.mesh->faces == lb.mesh->faces);
     }
@@ -66,6 +93,7 @@ inline void requireSameMesh(const MultiresMesh& a, const MultiresMesh& b) {
     for (std::size_t k = 0; k < a.levelCount(); ++k) {
         INFO("stored detail, level " << k);
         CHECK(sameBits(a.levelData(k).detail, b.levelData(k).detail));
+        requireSameLayers(a.layers(k), b.layers(k));
     }
     MultiresMesh ca = a;
     MultiresMesh cb = b;

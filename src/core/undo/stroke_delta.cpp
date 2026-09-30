@@ -12,9 +12,9 @@
 namespace cre {
 
 StrokeDelta::StrokeDelta(MultiresMesh& mesh, std::size_t level, std::vector<uint32_t> vertices,
-                         std::vector<Vec3> before, std::vector<Vec3> after, std::string label)
-    : m_mesh(&mesh), m_level(level), m_vertices(std::move(vertices)), m_before(std::move(before)),
-      m_after(std::move(after)), m_label(std::move(label)) {}
+                         std::vector<Vec3> before, std::vector<Vec3> after, std::string label, uint32_t layer)
+    : m_mesh(&mesh), m_level(level), m_layer(layer), m_vertices(std::move(vertices)),
+      m_before(std::move(before)), m_after(std::move(after)), m_label(std::move(label)) {}
 
 bool StrokeDelta::redo() {
     write(m_after);
@@ -31,7 +31,7 @@ void StrokeDelta::write(std::span<const Vec3> values) {
         spdlog::error("undo: cannot show level {} to restore a stroke: {}", m_level, error);
         return;
     }
-    MultiresUndoAccess::writeStoredValues(*m_mesh, m_level, m_vertices, values);
+    MultiresUndoAccess::writeStoredValues(*m_mesh, m_level, m_layer, m_vertices, values);
 }
 
 // The label is not counted: brush names fit in the string object itself (small-string
@@ -47,7 +47,8 @@ void StrokeDelta::collectChanges(std::vector<MeshChange>& out) const {
 
 std::unique_ptr<Command> StrokeDelta::coalescedWith(const Command& newer) const {
     const auto* stroke = dynamic_cast<const StrokeDelta*>(&newer);
-    if (stroke == nullptr || stroke->m_mesh != m_mesh || stroke->m_level != m_level) {
+    if (stroke == nullptr || stroke->m_mesh != m_mesh || stroke->m_level != m_level ||
+        stroke->m_layer != m_layer) {
         return nullptr;
     }
     // Both vertex lists are ascending: merge them.
@@ -79,14 +80,19 @@ std::unique_ptr<Command> StrokeDelta::coalescedWith(const Command& newer) const 
     before.shrink_to_fit();
     after.shrink_to_fit();
     return std::make_unique<StrokeDelta>(*m_mesh, m_level, std::move(vertices), std::move(before),
-                                         std::move(after), m_label);
+                                         std::move(after), m_label, m_layer);
 }
 
-bool StrokeRecorder::beginStroke(std::size_t level) {
+bool StrokeRecorder::beginStroke(std::size_t level, uint32_t layer) {
     if (m_recording || level >= m_mesh.levelCount() || !m_mesh.isCurrent(level)) {
         return false;
     }
+    if (layer != kBaseDetail &&
+        (level == 0 || layerWriteRefusal(m_mesh.layers(level), layer) != LayerRefusal::None)) {
+        return false;
+    }
     m_level = level;
+    m_layer = layer;
     m_recording = true;
     const std::size_t words = (m_mesh.level(level).positions.size() + 63) / 64;
     if (m_seen.size() != words) {
@@ -111,7 +117,7 @@ void StrokeRecorder::recordBefore(std::span<const uint32_t> vertices) {
         }
         word |= bit;
         m_touched.push_back(v);
-        m_before.push_back(MultiresUndoAccess::storedValue(m_mesh, m_level, v));
+        m_before.push_back(MultiresUndoAccess::storedValue(m_mesh, m_level, v, m_layer));
     }
 }
 
@@ -145,10 +151,10 @@ std::unique_ptr<StrokeDelta> StrokeRecorder::endStroke(std::string label) {
     // now are the ones redo must write back.
     std::vector<Vec3> after(vertices.size());
     for (std::size_t i = 0; i < vertices.size(); ++i) {
-        after[i] = MultiresUndoAccess::storedValue(m_mesh, m_level, vertices[i]);
+        after[i] = MultiresUndoAccess::storedValue(m_mesh, m_level, vertices[i], m_layer);
     }
     return std::make_unique<StrokeDelta>(m_mesh, m_level, std::move(vertices), std::move(before),
-                                         std::move(after), std::move(label));
+                                         std::move(after), std::move(label), m_layer);
 }
 
 } // namespace cre

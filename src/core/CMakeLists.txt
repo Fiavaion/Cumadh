@@ -38,6 +38,8 @@ add_library(cre_core STATIC
   multires/multires_mesh.cpp
   multires/partial_resmooth.h
   multires/partial_resmooth.cpp
+  multires/sculpt_layers.h
+  multires/sculpt_layers.cpp
   multires/subdivision.h
   multires/subdivision.cpp
   multires/tangent_frame.h
@@ -45,6 +47,8 @@ add_library(cre_core STATIC
   undo/command.h
   undo/level_commands.h
   undo/level_commands.cpp
+  undo/layer_commands.h
+  undo/layer_commands.cpp
   undo/multires_access.h
   undo/multires_access.cpp
   undo/stroke_delta.h

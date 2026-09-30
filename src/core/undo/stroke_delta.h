@@ -5,7 +5,8 @@
 //
 // What is stored, per vertex a stroke touched on its level, is the vertex's *stored
 // state* before and after the stroke: the final position on the base (level 0, which
-// has no offsets), the tangent-frame detail offset above it (ADR-008). Not the final
+// has no offsets), above it the tangent-frame offset the stroke wrote: the base detail
+// (ADR-008) or the sculpt layer it was made on (ADR-013). Not the final
 // position above the base, because the final is not what the level keeps: it is
 // re-derived from the detail whenever a lower edit re-smooths the level, and turning a
 // final back into an offset (frame.toLocal) does not give back the same bits. Not both,
@@ -16,7 +17,8 @@
 // back bit for bit.
 //
 // Recording (StrokeRecorder), on the thread that runs the stroke:
-//   beginStroke(level)       the level the stroke edits (current, normally the active one)
+//   beginStroke(level, layer) the level the stroke edits (current, normally the active
+//                            one) and the offsets it writes (kBaseDetail or a layer id)
 //   recordBefore(vertices)   before each dab writes; each vertex's old value is kept the
 //                            first time it is seen in the stroke and ignored afterwards
 //                            (a bitmap over the level's vertices, reused between strokes)
@@ -28,6 +30,7 @@
 // it, as stepping to it would), write the values back and leave the levels above stale.
 
 #include "core/math/vec.h"
+#include "core/multires/sculpt_layers.h"
 #include "core/undo/command.h"
 
 #include <cstddef>
@@ -45,9 +48,11 @@ class StrokeDelta final : public Command {
   public:
     // `vertices` ascending and unique; `before` and `after` one value per vertex.
     StrokeDelta(MultiresMesh& mesh, std::size_t level, std::vector<uint32_t> vertices,
-                std::vector<Vec3> before, std::vector<Vec3> after, std::string label);
+                std::vector<Vec3> before, std::vector<Vec3> after, std::string label,
+                uint32_t layer = kBaseDetail);
 
     std::size_t level() const { return m_level; }
+    uint32_t layer() const { return m_layer; }
     const MultiresMesh* mesh() const { return m_mesh; }
     std::span<const uint32_t> vertices() const { return m_vertices; }
     std::span<const Vec3> before() const { return m_before; }
@@ -58,7 +63,7 @@ class StrokeDelta final : public Command {
     void undo() override;
     std::size_t byteSize() const override;
     void collectChanges(std::vector<MeshChange>& out) const override;
-    // Merges with a newer stroke on the same mesh and level: the union of the vertices,
+    // Merges with a newer stroke on the same mesh, level and layer: the union of the vertices,
     // each with its oldest before-value and newest after-value.
     std::unique_ptr<Command> coalescedWith(const Command& newer) const override;
 
@@ -67,6 +72,7 @@ class StrokeDelta final : public Command {
 
     MultiresMesh* m_mesh;
     std::size_t m_level;
+    uint32_t m_layer;
     std::vector<uint32_t> m_vertices;
     std::vector<Vec3> m_before;
     std::vector<Vec3> m_after;
@@ -77,9 +83,10 @@ class StrokeRecorder {
   public:
     explicit StrokeRecorder(MultiresMesh& mesh) : m_mesh(mesh) {}
 
-    // Starts recording a stroke on `level`. False if a stroke is already being
-    // recorded, the level does not exist or is stale (setPositions refuses stale levels).
-    bool beginStroke(std::size_t level);
+    // Starts recording a stroke on `level` that writes `layer` (kBaseDetail: the base
+    // detail). False if a stroke is already being recorded, the level does not exist or
+    // is stale, or the layer refuses writes (setPositions refuses all of these).
+    bool beginStroke(std::size_t level, uint32_t layer = kBaseDetail);
     // Records the stored values of `vertices` not yet recorded in this stroke. Call it
     // before each write of those vertices. Out-of-range ids are skipped (setPositions
     // refuses them).
@@ -94,6 +101,7 @@ class StrokeRecorder {
   private:
     MultiresMesh& m_mesh;
     std::size_t m_level = 0;
+    uint32_t m_layer = kBaseDetail;
     bool m_recording = false;
     std::vector<uint64_t> m_seen;    // one bit per vertex of the level; all clear between strokes
     std::vector<uint32_t> m_touched; // first-seen order

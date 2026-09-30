@@ -8,10 +8,13 @@
 // keeps, per vertex:
 //   smoothed  the subdivided position of level k - 1's final positions (subdivision.h);
 //   frames    the tangent frame of `smoothed` (tangent_frame.h);
-//   detail    the sculpted offset in that frame: the implicit base layer. The sculpt
-//             layer stack of M3 adds more offset arrays next to it;
-//   final     smoothed + frame.toWorld(detail): what is drawn, picked and edited. It is
-//             the level's mesh positions.
+//   detail    the sculpted offset in that frame: the implicit base layer ("base detail",
+//             what sculpting with no layer selected writes);
+//   layers    the sculpt layer stack (sculpt_layers.h, ADR-013): more offsets in the
+//             same frame, each with a name, opacity, visibility and lock;
+//   final     smoothed + frame.toWorld(detail + the visible layers' offsets), summed in
+//             a fixed order (levelFinal): what is drawn, picked and edited. It is the
+//             level's mesh positions.
 //
 // Rebuild rule (ARCHITECTURE §2.2): editing level n changes its final positions, which
 // makes every level above n stale. Updating a stale level k re-smooths it from level
@@ -51,6 +54,7 @@
 #include "core/mesh/mesh.h"
 #include "core/mesh/raycast.h"
 #include "core/multires/memory_estimate.h"
+#include "core/multires/sculpt_layers.h"
 #include "core/multires/tangent_frame.h"
 
 #include <cstddef>
@@ -77,7 +81,15 @@ struct MultiresLevel {
     std::optional<uint64_t> edgeCount;
     // The level's BVH, while it is active or prepared to be (see above).
     std::shared_ptr<LevelBvh> bvh = nullptr;
+    // Sculpt layers (above the base only).
+    LayerStack layers{};
 };
+
+// The final position of vertex v of a level above the base, from its stored state: what
+// re-smoothing, setPositions and undo all compute, so all give the same bits (ADR-010).
+inline Vec3 levelFinal(const MultiresLevel& level, uint32_t v) {
+    return level.smoothed[v] + level.frames[v].toWorld(layeredOffset(level.detail[v], level.layers, v));
+}
 
 // What updating stale levels has done since the mesh was made (for tests and the
 // benchmark): levels re-smoothed in part or in full, and the vertices the partial
@@ -186,15 +198,23 @@ class MultiresMesh {
 
     // Moves vertices of level `index` (which must be current) to `positions`, one per
     // entry of `vertices`. Above the base the offsets from the smoothed positions are
-    // stored in their tangent frames, and the position kept is the one the offset gives
-    // back (smoothed + frame * offset, within an ulp or so of the one asked for), so the
-    // level's positions are always a function of its smoothed positions, frames and
-    // offsets, as re-smoothing recomputes them. Every level above becomes stale, the active one
-    // too if it is above `index`; the base faces owning the vertices are recorded so
+    // stored in their tangent frames, and the position kept is the one the offsets give
+    // back (levelFinal, within an ulp or so of the one asked for), so the level's
+    // positions are always a function of its smoothed positions, frames and offsets, as
+    // re-smoothing recomputes them. `layer` says which offsets take the change: the base
+    // detail (kBaseDetail) or a layer of the level, which must accept writes
+    // (layerWriteRefusal); a layer stores the change divided by its opacity, so the
+    // vertex lands where it was asked to at any opacity. The base has no layers. Every level above becomes
+    // stale, the active one too if it is above `index`; the base faces owning the vertices are recorded so
     // they re-smooth locally. If the level has a BVH, the leaves owning the vertices
     // are marked dirty and the boxes refit. False, with nothing changed, if a vertex is
-    // out of range, the spans differ in length or the level is stale.
-    bool setPositions(std::size_t index, std::span<const uint32_t> vertices, std::span<const Vec3> positions);
+    // out of range, the spans differ in length, the level is stale or the layer refuses.
+    bool setPositions(std::size_t index, std::span<const uint32_t> vertices, std::span<const Vec3> positions,
+                      uint32_t layer = kBaseDetail);
+
+    // Level `index`'s sculpt layers. Changed only by the layer commands
+    // (core/undo/layer_commands.h), so that every change is undoable.
+    const LayerStack& layers(std::size_t index) const { return m_levels[index].layers; }
 
     // ---- Spatial queries and the BVH ----
     // The nearest hit of `ray` on the active level (null without a BVH, e.g. a mesh

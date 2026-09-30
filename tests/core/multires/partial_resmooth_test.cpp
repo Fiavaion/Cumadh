@@ -97,9 +97,11 @@ TEST_CASE("Partial re-smoothing: the local stencils equal OpenSubdiv bit for bit
             std::vector<Vec3> smoothed(fine.positions.size(), Vec3{-9, -9, -9});
             std::vector<TangentFrame> frames(fine.positions.size());
             const std::vector<Vec3> detail(fine.positions.size());
+            const cre::LayerStack noLayers;
             uint64_t recomputed = 0;
             REQUIRE(cre::resmoothRegion(mesh.base(), around, k, coarse, everything,
-                                        {fine, smoothed, frames, detail, fine.positions}, &recomputed));
+                                        {fine, smoothed, frames, detail, fine.positions, noLayers},
+                                        &recomputed));
             CHECK(recomputed == fine.positions.size());
             CHECK(sameBits(smoothed, expected));
             CHECK(sameBits(frames, expectedFrames));

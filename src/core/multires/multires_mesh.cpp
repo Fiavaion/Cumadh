@@ -98,7 +98,8 @@ MultiresMesh& MultiresMesh::operator=(MultiresMesh&& other) noexcept {
         m_partialResmoothing = other.m_partialResmoothing;
         m_resmoothStats = other.m_resmoothStats;
         // The moved-from mesh is one empty base level, without a BVH.
-        other.m_levels.assign(1, MultiresLevel{std::make_shared<Mesh>(), {}, {}, {}, std::nullopt, nullptr});
+        other.m_levels.assign(1,
+                              MultiresLevel{std::make_shared<Mesh>(), {}, {}, {}, std::nullopt, nullptr, {}});
         other.m_active = 0;
         other.m_currentThrough = 0;
         other.m_baseBvh.reset();
@@ -135,7 +136,7 @@ uint64_t MultiresMesh::allocatedBytes() const {
     uint64_t bytes = 0;
     for (const MultiresLevel& level : m_levels) {
         bytes += meshBytes(*level.mesh) + capacityBytes(level.smoothed) + capacityBytes(level.frames) +
-                 capacityBytes(level.detail);
+                 capacityBytes(level.detail) + level.layers.byteSize();
     }
     return bytes;
 }
@@ -253,6 +254,7 @@ bool MultiresMesh::deleteLowerLevels() {
     release(base.smoothed);
     release(base.frames);
     release(base.detail);
+    base.layers = LayerStack{}; // the base has no layers; the visible ones live on in its finals
     m_active = 0;
     m_currentThrough -= removed; // the active level was current, so this stays >= 0
     // A new base means a new BVH order (and new face runs above it), built when the
@@ -371,8 +373,8 @@ void MultiresMesh::rebuildLevel(std::size_t index, std::string& error) {
             unchanged = true;
         } else if (2 * flagged <= region.size()) {
             uint64_t recomputed = 0;
-            const LevelArrays arrays{*level.mesh, level.smoothed, level.frames, level.detail,
-                                     level.mesh->positions};
+            const LevelArrays arrays{*level.mesh,  level.smoothed,        level.frames,
+                                     level.detail, level.mesh->positions, level.layers};
             done = resmoothRegion(base(), *m_baseVertexFaces, index, below, region, arrays, &recomputed);
             if (done) {
                 ++m_resmoothStats.partialLevels;
@@ -387,7 +389,7 @@ void MultiresMesh::rebuildLevel(std::size_t index, std::string& error) {
         computeTangentFrames(*level.mesh, level.smoothed, level.frames);
         std::vector<Vec3>& finalPositions = level.mesh->positions;
         for (std::size_t v = 0; v < finalPositions.size(); ++v) {
-            finalPositions[v] = level.smoothed[v] + level.frames[v].toWorld(level.detail[v]);
+            finalPositions[v] = levelFinal(level, static_cast<uint32_t>(v));
         }
         ++m_resmoothStats.fullLevels;
     }
@@ -437,28 +439,45 @@ void MultiresMesh::flagOwners(std::size_t index, std::span<const uint32_t> verti
 }
 
 bool MultiresMesh::setPositions(std::size_t index, std::span<const uint32_t> vertices,
-                                std::span<const Vec3> positions) {
+                                std::span<const Vec3> positions, uint32_t layer) {
     if (index >= m_levels.size() || !isCurrent(index) || vertices.size() != positions.size()) {
         return false;
     }
     MultiresLevel& level = m_levels[index];
+    if (layer != kBaseDetail &&
+        (index == 0 || layerWriteRefusal(level.layers, layer) != LayerRefusal::None)) {
+        return false;
+    }
     std::vector<Vec3>& finalPositions = level.mesh->positions;
     for (const uint32_t vertex : vertices) {
         if (vertex >= finalPositions.size()) {
             return false;
         }
     }
+    SculptLayer* target = level.layers.find(layer); // null: the base detail
     for (std::size_t i = 0; i < vertices.size(); ++i) {
         const uint32_t v = vertices[i];
         if (index == 0) {
             finalPositions[v] = positions[i];
             continue;
         }
-        // Above the base the stored position is what the offset rebuilds, which can
+        // The total offset the new position asks for, in the vertex's frame.
+        const Vec3 wanted = level.frames[v].toLocal(positions[i] - level.smoothed[v]);
+        if (target == nullptr) {
+            // The base detail takes what the layers do not give. Without layers this is
+            // the offset itself, bit for bit.
+            Vec3 layered;
+            level.detail[v] = layersOnly(level.layers, v, layered) ? wanted - layered : wanted;
+        } else {
+            // The layer takes the change at its opacity: the vertex lands where asked.
+            const Vec3 change = wanted - layeredOffset(level.detail[v], level.layers, v);
+            Vec3& offset = target->offsets.write(v);
+            offset = offset + change / target->opacity;
+        }
+        // Above the base the stored position is what the offsets rebuild, which can
         // differ from the one asked for in the last bit: re-smoothing recomputes it the
         // same way, so a vertex an edit below does not reach keeps its exact bits.
-        level.detail[v] = level.frames[v].toLocal(positions[i] - level.smoothed[v]);
-        finalPositions[v] = level.smoothed[v] + level.frames[v].toWorld(level.detail[v]);
+        finalPositions[v] = levelFinal(level, v);
     }
     verticesWritten(index, vertices);
     return true;

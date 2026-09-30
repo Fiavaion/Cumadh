@@ -8,11 +8,11 @@
 // staleness mark directly. Only core/undo uses this class (MultiresMesh befriends it).
 //
 // The invariant that makes offsets enough (ADR-010): above the base, a vertex's final
-// position is `smoothed + frame.toWorld(detail)`, computed by the same expression the
-// level's rebuild uses (canonicalFinal). MultiresMesh::setPositions keeps it (it stores
-// the position the offset rebuilds, ADR-009), and so does writeStoredValues. With the
-// invariant, a level above the base is a pure function of its detail and the level
-// below, so re-smoothing a level never loses anything undo would have to restore.
+// position is `smoothed + frame.toWorld(detail + visible layers)`, computed by the same
+// expression the level's rebuild uses (levelFinal, sculpt_layers.h; canonicalFinal).
+// MultiresMesh::setPositions keeps it (it stores the position the offset rebuilds, ADR-009), and so does
+// writeStoredValues. With the invariant, a level above the base is a pure function of its detail and the
+// level below, so re-smoothing a level never loses anything undo would have to restore.
 //
 // Undo writes are edits like any other for what depends on the positions: they are
 // recorded for local re-smoothing of the levels above, and the BVH leaves owning the
@@ -34,13 +34,15 @@ namespace cre {
 
 // Everything deleteLowerLevels() discards: the levels below the one that became the
 // base, that level's smoothed positions, frames and detail (meaningless without the
-// levels below, so the mesh frees them), and the old base's BVH order and vertex-face
-// table (seconds to rebuild on a large base).
+// levels below, so the mesh frees them) and its sculpt layers (the base has none; their
+// visible offsets live on in its final positions), and the old base's BVH order and
+// vertex-face table (seconds to rebuild on a large base).
 struct LowerLevels {
     std::vector<MultiresLevel> levels;
     std::vector<Vec3> smoothed;
     std::vector<TangentFrame> frames;
     std::vector<Vec3> detail;
+    LayerStack layers;
     std::shared_ptr<const BaseBvh> baseBvh;
     std::optional<CompressedRows> baseVertexFaces;
 };
@@ -49,23 +51,40 @@ class MultiresUndoAccess {
   public:
     // The final position of vertex v of a level above the base, from its stored state:
     // the expression MultiresMesh::rebuildLevel evaluates, so both give the same bits.
-    static Vec3 canonicalFinal(const MultiresLevel& level, uint32_t v) {
-        return level.smoothed[v] + level.frames[v].toWorld(level.detail[v]);
-    }
+    static Vec3 canonicalFinal(const MultiresLevel& level, uint32_t v) { return levelFinal(level, v); }
 
     // Levels above this one are stale (MultiresMesh::isCurrent).
     static std::size_t currentThrough(const MultiresMesh& mesh) { return mesh.m_currentThrough; }
 
-    // Stored state of one vertex: the final position on the base, the detail offset
-    // above it (what a stroke delta records).
-    static Vec3 storedValue(const MultiresMesh& mesh, std::size_t index, uint32_t v) {
+    // Stored state of one vertex: the final position on the base, above it the base
+    // detail offset (layer kBaseDetail) or layer `layer`'s offset (what a stroke delta
+    // records). `layer` must exist.
+    static Vec3 storedValue(const MultiresMesh& mesh, std::size_t index, uint32_t v,
+                            uint32_t layer = kBaseDetail) {
         const MultiresLevel& level = mesh.m_levels[index];
-        return index == 0 ? level.mesh->positions[v] : level.detail[v];
+        if (index == 0) {
+            return level.mesh->positions[v];
+        }
+        return layer == kBaseDetail ? level.detail[v] : level.layers.find(layer)->offsets.at(v);
     }
-    // Writes stored state back: finals on the base; detail above it, with finals
-    // recomputed by canonicalFinal. `index` must be current. Levels above become stale.
-    static void writeStoredValues(MultiresMesh& mesh, std::size_t index, std::span<const uint32_t> vertices,
-                                  std::span<const Vec3> values);
+    // Writes stored state back: finals on the base; the base detail or a layer's offsets
+    // above it, with finals recomputed by canonicalFinal (a layer's lock does not stop
+    // undo). `index` must be current and `layer` exist. Levels above become stale.
+    static void writeStoredValues(MultiresMesh& mesh, std::size_t index, uint32_t layer,
+                                  std::span<const uint32_t> vertices, std::span<const Vec3> values);
+
+    // ---- Sculpt layers (core/undo/layer_commands.h) ----
+    // Level `index`'s layer stack, for the layer commands to change.
+    static LayerStack& layers(MultiresMesh& mesh, std::size_t index) { return mesh.m_levels[index].layers; }
+    // After the layers of level `index` (current, above the base) changed: recomputes
+    // the finals of `vertices` (every vertex whose total offset may have changed) and
+    // treats them as written (verticesWritten: re-smoothing record, dirty BVH leaves,
+    // levels above stale).
+    static void refreshFinals(MultiresMesh& mesh, std::size_t index, std::span<const uint32_t> vertices);
+    // Level `index`'s base detail, for merging a layer into it.
+    static std::vector<Vec3>& detail(MultiresMesh& mesh, std::size_t index) {
+        return mesh.m_levels[index].detail;
+    }
 
     // Removes the highest level and returns it whole. The mesh then behaves exactly as
     // after deleteHighestLevel(). Requires more than one level.

@@ -410,7 +410,8 @@ bool resmoothRegion(const Mesh& base, const CompressedRows& vertexFaces, std::si
         const uint32_t v = vertices[i];
         finishFrame(frames[i]);
         level.frames[v] = frames[i];
-        level.positions[v] = level.smoothed[v] + frames[i].toWorld(level.detail[v]);
+        level.positions[v] =
+            level.smoothed[v] + frames[i].toWorld(layeredOffset(level.detail[v], level.layers, v));
     }
     if (recomputed != nullptr) {
         *recomputed = vertices.size();

@@ -18,12 +18,14 @@ add_executable(cre_headless
   core/input/pointer_input_test.cpp
   core/json/json_test.cpp
   core/multires/multires_mesh_test.cpp
+  core/multires/sculpt_layers_test.cpp
   core/multires/partial_resmooth_test.cpp
   core/multires/subdivision_test.cpp
   core/multires/tangent_frame_test.cpp
   core/scene/camera_test.cpp
   core/scene/navigation_test.cpp
   core/scene/scene_test.cpp
+  core/undo/layer_commands_test.cpp
   core/undo/level_commands_test.cpp
   core/undo/stroke_delta_test.cpp
   core/undo/undo_bit_exact_test.cpp
