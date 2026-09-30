@@ -1466,7 +1466,7 @@ Press Esc to cancel.</source>
 <context>
     <name>cre::app::SymmetryPanel</name>
     <message>
-        <source>Mi&amp;rror</source>
+        <source>Mirror Mo&amp;de</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
