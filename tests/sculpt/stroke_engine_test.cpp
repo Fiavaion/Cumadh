@@ -6,7 +6,9 @@
 #include "core/mesh/adjacency.h"
 #include "core/mesh/normals.h"
 #include "core/scene/navigation.h"
+#include "core/undo/layer_commands.h"
 #include "core/undo/stroke_delta.h"
+#include "core/undo/undo_stack.h"
 #include "sculpt/dab_region.h"
 #include "sculpt/ops/brush_op.h"
 #include "sculpt/stroke_fixture.h"
@@ -254,6 +256,41 @@ TEST_CASE("Strokes are deterministic and undo restores the level bit-exactly", "
         delta->undo();
         CHECK(sameBits(a.active().positions, before));
     }
+}
+
+// MUDBOX_PARITY §7 sculpt layers (ADR-013): a stroke with a layer writes that layer's
+// offsets and leaves the base detail alone, lands exactly where the same stroke without
+// layers does, and a locked layer refuses the stroke before anything moves.
+TEST_CASE("A stroke into a sculpt layer writes the layer, not the base detail; a locked layer refuses it",
+          "[sculpt][stroke][layers]") {
+    const MultiresMesh start = goldenSphere(2);
+    MultiresMesh plain = start;
+    MultiresMesh layered = start;
+    UndoStack history;
+    auto add = std::make_unique<AddLayerCommand>(layered, 2, "Layer 1");
+    AddLayerCommand* added = add.get();
+    REQUIRE(history.execute(std::move(add)));
+    StrokeSettings settings = settingsFor(BrushKind::Sculpt);
+    REQUIRE(stroke(plain, settings, shortStroke()) != nullptr);
+    settings.layer = added->id();
+    std::unique_ptr<StrokeDelta> delta = stroke(layered, settings, shortStroke());
+    REQUIRE(delta != nullptr);
+    CHECK(delta->layer() == added->id());
+
+    const MultiresLevel& level = layered.levelData(2);
+    CHECK(level.detail == start.levelData(2).detail);
+    CHECK_FALSE(level.layers.find(added->id())->offsets.nonZeroVertices().empty());
+    float largest = 0.0f;
+    for (std::size_t v = 0; v < level.mesh->positions.size(); ++v) {
+        largest = std::max(largest, length(level.mesh->positions[v] - plain.active().positions[v]));
+    }
+    CHECK(largest < 1e-6f); // the same stroke, through a layer at opacity 1
+    delta->undo();
+    CHECK(sameBits(layered.active().positions, start.active().positions));
+
+    REQUIRE(history.execute(LayerPropertyCommand::locked(layered, 2, added->id(), true)));
+    StrokeEngine refused(layered, settings, sphereCamera());
+    CHECK_FALSE(refused.begin());
 }
 
 TEST_CASE("A stroke on a mesh without faces moves and records nothing", "[sculpt][stroke]") {

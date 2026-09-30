@@ -41,7 +41,7 @@ StrokeEngine::~StrokeEngine() = default;
 
 bool StrokeEngine::begin() {
     m_level = m_mesh.activeLevel();
-    if (m_mesh.levelBvh(m_level) == nullptr || !m_recorder.beginStroke(m_level)) {
+    if (m_mesh.levelBvh(m_level) == nullptr || !m_recorder.beginStroke(m_level, m_settings.layer)) {
         return false;
     }
     m_started = true;
@@ -139,8 +139,8 @@ void StrokeEngine::applyDab(const Dab& dab) {
         return; // Imprint: the stroke has pressed its one dab
     }
     if (m_symmetric) {
-        DabContext context{m_mesh,     m_level,  *m_op,      m_falloff,        m_region,
-                           m_recorder, m_camera, m_viewport, m_settings.invert};
+        DabContext context{m_mesh,     m_level,  *m_op,      m_falloff,         m_region,
+                           m_recorder, m_camera, m_viewport, m_settings.invert, m_settings.layer};
         bool mirrored = false;
         if (const std::size_t moved = m_symmetric->apply(context, dab, mirrored); moved > 0) {
             ++m_stats.hits;
@@ -224,7 +224,7 @@ void StrokeEngine::applyDab(const Dab& dab) {
     const auto brushed = Clock::now();
 
     m_recorder.recordBefore(m_vertices);
-    if (m_mesh.setPositions(m_level, m_vertices, m_positions)) {
+    if (m_mesh.setPositions(m_level, m_vertices, m_positions, m_settings.layer)) {
         ++m_stats.hits;
         m_stats.verticesMoved += m_vertices.size();
         m_stats.findMs += milliseconds(found - started);

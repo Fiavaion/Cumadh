@@ -315,7 +315,9 @@ std::size_t SymmetricDabs::combineAndWrite(DabContext& context, bool& mirrored) 
         return 0;
     }
     context.recorder.recordBefore(m_vertices);
-    return context.mesh.setPositions(context.level, m_vertices, m_positions) ? m_vertices.size() : 0;
+    return context.mesh.setPositions(context.level, m_vertices, m_positions, context.layer)
+               ? m_vertices.size()
+               : 0;
 }
 
 } // namespace cre::sculpt

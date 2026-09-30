@@ -68,6 +68,7 @@ struct DabContext {
     const Camera& camera;
     Vec2 viewport;
     bool invert;
+    uint32_t layer; // the offsets the stroke writes (kBaseDetail or a layer id)
 };
 
 class SymmetricDabs {

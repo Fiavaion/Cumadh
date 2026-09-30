@@ -14,8 +14,8 @@
 //   region    the average normal, and neighbour means for Smooth (dab_region.h)
 //   apply     the brush operator's new positions (sculpt/ops/)
 //   record    StrokeRecorder::recordBefore, then MultiresMesh::setPositions, which stores
-//             offsets, records the edit for re-smoothing, marks the BVH leaves dirty and
-//             refits their boxes
+//             offsets (in the base detail or the stroke's sculpt layer), records the edit
+//             for re-smoothing, marks the BVH leaves dirty and refits their boxes
 //
 // Latching brushes (Grab, Smear) gather once, at the first dab that hits, and move that
 // set for the rest of the stroke. A brush that locksPlane() (Flatten) keeps the first
@@ -60,6 +60,9 @@ struct StrokeSettings {
     BrushPreset preset = defaultBrushPreset(BrushKind::Sculpt);
     bool invert = false;     // MUDBOX_PARITY §3 "Invert (Ctrl while sculpting)", read at the press
     StrokeSymmetry symmetry; // MUDBOX_PARITY §3 "Mirror"; off by default (symmetry.h)
+    // The offsets the stroke writes on its level (MUDBOX_PARITY §7 sculpt layers, ADR-013):
+    // the base detail, or the id of a layer of that level, which must accept writes.
+    uint32_t layer = kBaseDetail;
 };
 
 struct StrokeStats {
@@ -92,7 +95,8 @@ class StrokeEngine {
     ~StrokeEngine();
 
     // Starts recording. False, and nothing will be written, if the active level is
-    // stale or has no BVH.
+    // stale or has no BVH, or the stroke's layer refuses writes (locked, hidden, nearly
+    // transparent, gone, or asked of the base).
     bool begin();
     // The next sample of the stroke (as InputRecorder stores them), with the viewport's
     // size in pixels when it was recorded. Applies the dabs that became final.
