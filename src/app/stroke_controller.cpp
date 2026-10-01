@@ -69,6 +69,7 @@ QString brushName(sculpt::BrushKind brush) {
     case sculpt::BrushKind::Bulge: return StrokeController::tr("Bulge");
     case sculpt::BrushKind::Amplify: return StrokeController::tr("Amplify");
     case sculpt::BrushKind::Contrast: return StrokeController::tr("Contrast");
+    case sculpt::BrushKind::Freeze: return StrokeController::tr("Freeze");
     }
     return {};
 }
@@ -397,16 +398,20 @@ void StrokeController::beginStroke(const input::PointerSample& sample, Qt::Keybo
         }
     }
 
-    // §3 Smooth on Shift: the Smooth brush at the current brush's size.
+    // §3 Smooth on Shift: the Smooth brush at the current brush's size. The Freeze brush
+    // keeps painting the mask: Shift smooths it, Ctrl erases, Ctrl+Shift inverts (§3
+    // Freeze row; freeze_stroke.h).
     const bool shift = (modifiers & Qt::ShiftModifier) != 0;
+    const bool freeze = m_brush == sculpt::BrushKind::Freeze;
     sculpt::StrokeSettings settings;
-    settings.brush = shift ? sculpt::BrushKind::Smooth : m_brush;
+    settings.brush = shift && !freeze ? sculpt::BrushKind::Smooth : m_brush;
     settings.preset = preset(settings.brush);
-    if (shift) {
+    if (shift && !freeze) {
         settings.preset.size = preset(m_brush).size;
     }
+    settings.smooth = shift && freeze;
     settings.invert = (modifiers & Qt::ControlModifier) != 0; // §3 Invert (Ctrl)
-    if (m_layers != nullptr) { // §7: the object's current sculpt layer at its level
+    if (m_layers != nullptr && !freeze) { // §7: the object's current sculpt layer at its level
         QString refusal;
         const std::optional<uint32_t> layer = m_layers->strokeLayer(*object, &refusal);
         if (!layer) {

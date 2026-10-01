@@ -109,6 +109,19 @@ QString commandText(const Command& command) {
     if (label == "Unlock layer") {
         return LevelController::tr("Unlock Layer");
     }
+    // Freeze commands (core/undo/freeze_commands.h; the Freeze brush is a stroke above).
+    if (label == "Invert freeze") {
+        return LevelController::tr("Invert Freeze");
+    }
+    if (label == "Clear freeze") {
+        return LevelController::tr("Clear Freeze");
+    }
+    if (label == "Freeze by curvature") {
+        return LevelController::tr("Freeze by Curvature");
+    }
+    if (label == "Freeze border") {
+        return LevelController::tr("Freeze Border");
+    }
     return QString::fromStdString(label);
 }
 

@@ -92,6 +92,8 @@ class LevelController final : public QObject {
     // The object the commands act on (see above), if the scene has any.
     std::optional<std::size_t> targetObject() const;
     bool busy() const { return m_busy; }
+    // Nothing (a job, a stroke, closing) would refuse a command now.
+    bool idle() const { return !m_busy && !m_shutDown && !(m_strokeBusy && m_strokeBusy()); }
     // Tells the controller whether a stroke owns a mesh now (the stroke controller).
     void setStrokeBusy(std::function<bool()> strokeBusy) { m_strokeBusy = std::move(strokeBusy); }
 

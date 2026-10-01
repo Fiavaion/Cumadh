@@ -20,6 +20,8 @@ add_executable(cre
   dock_checks.cpp
   falloff_dock.h
   falloff_dock.cpp
+  freeze_controller.h
+  freeze_controller.cpp
   golden_brushes.h
   golden_brushes.cpp
   main_window.h
@@ -57,6 +59,8 @@ add_executable(cre
   qt_paths.h
   scroll_focus.h
   scroll_focus.cpp
+  smoke_freeze.h
+  smoke_freeze.cpp
   smoke_concurrency.h
   smoke_concurrency.cpp
   smoke_dirty_upload.h

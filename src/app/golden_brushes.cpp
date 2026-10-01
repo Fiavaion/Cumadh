@@ -332,7 +332,8 @@ void GoldenBrushTest::captured() {
         }
         return;
     }
-    if (m_images.size() < static_cast<qsizetype>(sculpt::kBrushKindCount) + 1) {
+    // The plain sphere and every brush but Freeze, which moves nothing (ADR-014).
+    if (m_images.size() < static_cast<qsizetype>(sculpt::kBrushKindCount)) {
         finish(SmokeResult::ImportFailed,
                QStringLiteral("FAIL, some fixtures come after a fixture that is never shown"));
         return;
@@ -360,6 +361,9 @@ QString GoldenBrushTest::baselineOf(std::size_t index) {
 
 int GoldenBrushTest::nextIndex() {
     for (std::size_t k = 0; k < sculpt::kBrushKindCount; ++k) {
+        if (static_cast<sculpt::BrushKind>(k) == sculpt::BrushKind::Freeze) {
+            continue; // no golden image: it moves nothing
+        }
         if (!m_images.contains(idOf(k)) && m_images.contains(baselineOf(k))) {
             return static_cast<int>(k);
         }

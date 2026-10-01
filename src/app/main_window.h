@@ -12,11 +12,16 @@ class QLabel;
 class QMenu;
 class QVulkanInstance;
 
+namespace cre::render {
+struct DisplayOptions;
+}
+
 namespace cre::app {
 
 class BrushDock;
 class CameraDock;
 class FalloffDock;
+class FreezeController;
 class HotkeyManager;
 class LayerController;
 class LayersDock;
@@ -64,6 +69,7 @@ class MainWindow final : public QMainWindow {
     StrokeController* strokes() const { return m_strokes; }
     SymmetryController* symmetry() const { return m_symmetry; }
     LayerController* layers() const { return m_layerController; }
+    FreezeController* freeze() const { return m_freeze; }
     LayersDock* layersDock() const { return m_layersDock; }
     QLabel* levelIndicator() const { return m_levelIndicator; }
 
@@ -107,6 +113,8 @@ class MainWindow final : public QMainWindow {
     void importMeshWithDialog();
     void showPreferences();
     void syncDisplayOptions();
+    // The freeze overlay's part of the display options, from the Freeze menu (ADR-014).
+    void applyFreezeDisplay(render::DisplayOptions& options) const;
     void syncProjectionAction();
     void setOrthographicView(ViewAxis axis);
     void showRenderError(const QString& message);
@@ -124,6 +132,7 @@ class MainWindow final : public QMainWindow {
     BrushDock* m_brushDock = nullptr;
     FalloffDock* m_falloffDock = nullptr;
     LayerController* m_layerController = nullptr;
+    FreezeController* m_freeze = nullptr;
     LayersDock* m_layersDock = nullptr;
     QAction* m_importAction = nullptr;
     QAction* m_undoAction = nullptr;

@@ -291,6 +291,107 @@
     </message>
 </context>
 <context>
+    <name>cre::app::FreezeController</name>
+    <message>
+        <source>&amp;Freeze</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Invert Freeze</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Freeze what is free and free what is frozen, on the shown level</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Clear Freeze</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Free every vertex of the shown level</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Freeze by C&amp;urvature…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Freeze the parts of the shown level that curve more than a threshold you choose</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Freeze &amp;Border</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Freeze the open border of the shown level, so it stays joined</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Show Freeze</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show frozen areas tinted blue and striped (the overlay)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Freeze Overlay &amp;Opacity…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose how strongly frozen areas are tinted and striped</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Freeze Overlay Opacity</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>How strongly frozen areas are tinted and striped (0–100 %):</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Freeze overlay opacity: %1 %</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>There is no object to work on.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Nothing to change: the freeze of the shown level is already like that.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Inverted the freeze of %1 at level %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cleared the freeze of %1 at level %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Froze the border of %1 at level %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Freeze by Curvature</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Freeze every part of the shown level that curves at least this much. 1 is as curved as a sphere the size of the object, 10 as curved as one a tenth of its size; larger values freeze only sharper creases and ridges. What is frozen already stays frozen.
+
+Relative curvature:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Froze %1 at level %2 where it curves at least %3</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>cre::app::HotkeyPage</name>
     <message>
         <source>&amp;Search:</source>
@@ -816,6 +917,22 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Invert Freeze</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clear Freeze</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Freeze by Curvature</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Freeze Border</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>No object</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1129,6 +1246,10 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Freeze</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Raise the surface along its normal; hold Ctrl to dig in</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1194,6 +1315,10 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
     <message>
         <source>Push high areas higher and low areas lower; hold Ctrl to even them out</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Paint frozen areas, which no brush moves; hold Ctrl to unfreeze, Shift to smooth the edge, Ctrl+Shift to invert</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1740,6 +1865,10 @@ Press Esc to cancel.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Freeze</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Drag left or right in the viewport to change the brush size.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2203,7 +2332,11 @@ Press Esc to cancel.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>With --smoke-nav, --smoke-tablet, --smoke-multires or --smoke-layers: save the checked frames or panels as PNG files in &lt;dir&gt;.</source>
+        <source>Freeze a generated sphere from the Mesh &gt; Freeze menu, check the overlay, its stripes, hiding and opacity, freeze by curvature, undo everything, then exit. Exit code 0 means pass.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>With --smoke-nav, --smoke-tablet, --smoke-multires, --smoke-layers or --smoke-freeze: save the checked frames or panels as PNG files in &lt;dir&gt;.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

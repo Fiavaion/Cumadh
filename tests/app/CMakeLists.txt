@@ -36,6 +36,14 @@ set_tests_properties(cre_smoke_dirty_upload PROPERTIES LABELS gpu TIMEOUT 300)
 add_test(NAME cre_smoke_layers COMMAND cre --smoke-layers)
 set_tests_properties(cre_smoke_layers PROPERTIES LABELS gpu TIMEOUT 300)
 
+# Freeze (PRD M3 "Freeze (mask) painting, invert, clear, freeze by curvature/level
+# border", MUDBOX_PARITY §7 "frozen shown as blue overlay with adjustable opacity",
+# ADR-014): Invert Freeze from the Mesh menu shows the overlay with its stripes; hiding it
+# or opacity 0 gives back the plain frame pixel for pixel; Clear and Undo restore it;
+# Freeze by Curvature freezes a bump's rim. Fails on any validation error.
+add_test(NAME cre_smoke_freeze COMMAND cre --smoke-freeze)
+set_tests_properties(cre_smoke_freeze PROPERTIES LABELS gpu TIMEOUT 300)
+
 # Golden brush images (PRD M2 "Each brush has a golden-image test", PRD §7): each
 # brush's recorded stroke on the level-3 sphere, rendered and compared with
 # tests/golden/brush_<id>.png within a pixel tolerance (app/golden_brushes.h). The

@@ -10,7 +10,9 @@
 //   - a press of the pen tip or left button starts a stroke unless the navigation
 //     scheme binds that button with the modifiers held (navigation keeps priority,
 //     MUDBOX_PARITY §2; Maya: Alt+LMB tumbles). Ctrl at the press inverts (§3), Shift
-//     smooths with the current size (§3 "Smooth on Shift", §8);
+//     smooths with the current size (§3 "Smooth on Shift", §8); with the Freeze brush
+//     Ctrl erases the mask, Shift smooths it and Ctrl+Shift inverts it (§3 Freeze row),
+//     and the stroke writes no sculpt layer;
 //   - moves and the release go to the StrokeWorker's queue with the viewport size and
 //     the time they arrived; the worker thread samples dabs, edits the mesh and sends
 //     partial GPU updates to the render thread (sculpt/stroke_worker.h);
@@ -28,7 +30,7 @@
 // shutDown() ends and joins the worker; the main window calls it before its children
 // are destroyed.
 //
-// Brush settings: the current brush (one of the 17 of MUDBOX_PARITY §3) and each brush's Size (a
+// Brush settings: the current brush (one of the 18 of MUDBOX_PARITY §3) and each brush's Size (a
 // screen radius in pixels, §3) and Strength (0-100), from its §3 defaults. §8 adjusts
 // them by dragging: after "Adjust Brush Size" (B) or "Adjust Brush Strength" (M) the
 // next drag in the viewport changes the value by its horizontal motion instead of

@@ -3,6 +3,7 @@
 #include "app/brush_dock.h"
 #include "app/camera_dock.h"
 #include "app/falloff_dock.h"
+#include "app/freeze_controller.h"
 #include "app/hotkeys.h"
 #include "app/import_options_dialog.h"
 #include "app/layer_controller.h"
@@ -247,10 +248,11 @@ void MainWindow::createSculptMenu() {
     QMenu* sculptMenu = menuBar()->addMenu(tr("S&culpt"));
     auto* brushes = new QActionGroup(this);
     std::array<QAction*, sculpt::kBrushKindCount> brushActions{};
+    // Freeze has no mnemonic: every letter of it is taken in this menu (LESSON-UI-008).
     const QString menuText[sculpt::kBrushKindCount] = {
-        tr("&Sculpt"), tr("S&mooth"), tr("&Grab"),    tr("&Pinch"),   tr("&Flatten"), tr("F&oamy"),
-        tr("Spra&y"),  tr("&Repeat"), tr("&Imprint"), tr("&Wax"),     tr("S&crape"),  tr("Fi&ll"),
-        tr("&Knife"),  tr("Sm&ear"),  tr("&Bulge"),   tr("&Amplify"), tr("Co&ntrast")};
+        tr("&Sculpt"), tr("S&mooth"), tr("&Grab"),    tr("&Pinch"),   tr("&Flatten"),  tr("F&oamy"),
+        tr("Spra&y"),  tr("&Repeat"), tr("&Imprint"), tr("&Wax"),     tr("S&crape"),   tr("Fi&ll"),
+        tr("&Knife"),  tr("Sm&ear"),  tr("&Bulge"),   tr("&Amplify"), tr("Co&ntrast"), tr("Freeze")};
     const QString tips[sculpt::kBrushKindCount] = {
         tr("Raise the surface along its normal; hold Ctrl to dig in"),
         tr("Relax the surface toward its neighbours (also Shift with any brush)"),
@@ -268,7 +270,9 @@ void MainWindow::createSculptMenu() {
         tr("Grab the surface under the cursor and slide it along itself"),
         tr("Inflate the surface along each point's normal; hold Ctrl to deflate"),
         tr("Exaggerate fine detail; hold Ctrl to soften it"),
-        tr("Push high areas higher and low areas lower; hold Ctrl to even them out")};
+        tr("Push high areas higher and low areas lower; hold Ctrl to even them out"),
+        tr("Paint frozen areas, which no brush moves; hold Ctrl to unfreeze, Shift to smooth the edge, "
+           "Ctrl+Shift to invert")};
     for (std::size_t k = 0; k < sculpt::kBrushKindCount; ++k) {
         const auto kind = static_cast<sculpt::BrushKind>(k);
         QAction* action =
@@ -352,6 +356,16 @@ void MainWindow::createMeshMenu() {
     connect(m_layerController, &LayerController::message, this,
             [this](const QString& text) { statusBar()->showMessage(text, 10'000); });
     m_layersDock = new LayersDock(m_layerController, m_levels, layersMenu, m_hotkeys, this);
+
+    // MUDBOX_PARITY §7 freeze: invert, clear, by curvature, border, and the overlay.
+    m_freeze = new FreezeController(m_viewport, m_levels, meshMenu, m_hotkeys, this, this);
+    connect(m_freeze, &FreezeController::displayChanged, this, [this] {
+        render::DisplayOptions options = m_viewport->displayOptions(); // only the overlay changes
+        applyFreezeDisplay(options);
+        m_viewport->setDisplayOptions(options);
+    });
+    connect(m_freeze, &FreezeController::message, this,
+            [this](const QString& text) { statusBar()->showMessage(text, 10'000); });
     addDockWidget(Qt::RightDockWidgetArea, m_layersDock);
     splitDockWidget(m_objectsDock, m_layersDock, Qt::Vertical);
 
@@ -533,7 +547,15 @@ void MainWindow::syncDisplayOptions() {
     options.wireframe = m_wireframeAction->isChecked();
     options.grid = m_gridAction->isChecked();
     options.groundPlane = m_groundPlaneAction->isChecked();
+    applyFreezeDisplay(options);
     m_viewport->setDisplayOptions(options);
+}
+
+void MainWindow::applyFreezeDisplay(render::DisplayOptions& options) const {
+    options.showFreeze = m_freeze->showFreeze();
+    options.freezeOpacity = static_cast<float>(m_freeze->overlayOpacityPercent()) / 100.0f;
+    // Stripes 12 logical pixels apart, whatever the display's scale.
+    options.freezeStripePixels = static_cast<float>(12.0 * m_viewport->devicePixelRatio());
 }
 
 void MainWindow::showPreferences() {
