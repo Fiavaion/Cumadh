@@ -149,7 +149,15 @@ TEST_CASE("Frozen vertices move exactly 0.0 under every brush with and without s
                 freezeAll(masked, frozen, 1.0f);
                 const std::vector<Vec3> before = relief.active().positions;
                 runStroke(plain, settings, crossingStroke());
-                runStroke(masked, settings, crossingStroke());
+                const std::unique_ptr<Command> record = runStroke(masked, settings, crossingStroke());
+                // Frozen vertices are left out of the write, so out of the undo record too
+                // (frozen_filter.h): a weight of 0 alone would still record and rewrite them.
+                if (const auto* delta = dynamic_cast<const StrokeDelta*>(record.get())) {
+                    for (const uint32_t v : delta->vertices()) {
+                        INFO("recorded vertex " << v);
+                        REQUIRE(isFrozen[v] == 0);
+                    }
+                }
 
                 std::size_t frozenMovedWithout = 0;
                 std::size_t freeMoved = 0;
