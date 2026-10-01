@@ -13,7 +13,10 @@
 //     2. an undo job in flight: Import (the scene change that clears the history the job
 //        is using), a stroke and adding a level are refused; the undo completes and
 //        restores the level bit for bit; Import works once it is idle;
-//     3. a render thread restarted while the lock is held waits for it before it
+//     3. sculpt layers (ADR-013): a layer command is refused while a stroke is in
+//        flight, and while a layer command runs a stroke, adding a level and Import are
+//        refused; the held-back command then applies and goes on the history;
+//     4. a render thread restarted while the lock is held waits for it before it
 //        uploads the shown meshes (no frame is presented until the lock is released).
 //   --smoke-quit-mid-stroke
 //     a stroke is released and the event loop ends at once while the worker is still
@@ -52,6 +55,7 @@ class ConcurrencySmokeTest final : public QObject {
     bool load();
     void checkRefusedDuringStroke();
     void checkRefusedDuringUndo();
+    void checkLayerCommands();
     void checkRenderRestartWaits();
     void quitMidStroke();
     // Press, drag and release across the object in the viewport's centre.

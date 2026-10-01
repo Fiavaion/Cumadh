@@ -1,5 +1,6 @@
 #include "app/smoke_concurrency.h"
 
+#include "app/layer_controller.h"
 #include "app/level_controller.h"
 #include "app/main_window.h"
 #include "app/smoke_test.h"
@@ -141,6 +142,7 @@ void ConcurrencySmokeTest::run() {
         }
         checkRefusedDuringStroke();
         checkRefusedDuringUndo();
+        checkLayerCommands();
         checkRenderRestartWaits();
     }
     finish();
@@ -292,7 +294,62 @@ void ConcurrencySmokeTest::checkRefusedDuringUndo() {
     check(waitFrames(2, 10000), QStringLiteral("no frames after Import"));
 }
 
-// 3. A render thread that (re)starts uploads the shown meshes under the mesh lock: it
+// 3. Sculpt layer commands are mesh jobs like any other (ADR-011, ADR-013).
+void ConcurrencySmokeTest::checkLayerCommands() {
+    VulkanViewport* viewport = m_window->viewport();
+    LevelController* levels = m_window->levels();
+    LayerController* layers = m_window->layers();
+    StrokeController* strokes = m_window->strokes();
+    auto* import = m_window->findChild<QAction*>(QStringLiteral("file.import"));
+    const std::shared_ptr<Scene> scene = viewport->sharedScene();
+    const MultiresMesh& mesh = scene->objects.front().mesh;
+    levels->addLevel(); // the imported sphere has only its base; layers need a level
+    check(waitIdle(60000) && mesh.activeLevel() == 1, QStringLiteral("no level to put layers on"));
+    layers->newLayer();
+    check(waitIdle(30000) && mesh.layers(1).layers.size() == 1, QStringLiteral("New Layer did nothing"));
+    if (mesh.layers(1).layers.empty()) {
+        return;
+    }
+    const uint32_t id = mesh.layers(1).layers.front().id;
+
+    // A stroke in flight (into the new layer): no layer command may start.
+    m_holder = std::make_unique<MeshLockHolder>(viewport->sharedMeshLock(), 60s);
+    stroke();
+    check(strokes->strokeInProgress(), QStringLiteral("the held-back stroke into a layer is not in flight"));
+    layers->newLayer();
+    layers->setVisible(id, false);
+    check(!levels->busy() && mesh.layers(1).layers.size() == 1 && mesh.layers(1).layers.front().visible,
+          QStringLiteral("a layer command started during a stroke"));
+    m_holder.reset();
+    strokes->waitForStrokes();
+    check(!mesh.layers(1).layers.front().offsets.nonZeroVertices().empty(),
+          QStringLiteral("the stroke did not go into the current layer"));
+    const std::size_t recorded = levels->history().count();
+
+    // A layer command in flight: no stroke, level command or Import.
+    m_holder = std::make_unique<MeshLockHolder>(viewport->sharedMeshLock(), 60s);
+    layers->setVisible(id, false); // blocks on the lock on the level worker
+    check(levels->busy(), QStringLiteral("the layer command did not start"));
+    stroke();
+    check(!strokes->strokeInProgress(), QStringLiteral("a stroke started during a layer command"));
+    levels->addLevel();
+    check(mesh.levelCount() == 2, QStringLiteral("a level was added during a layer command"));
+    check(import != nullptr && !import->isEnabled(),
+          QStringLiteral("Import is enabled during a layer command"));
+    QString error;
+    check(!m_window->importMeshFile(m_meshPath, &error),
+          QStringLiteral("Import went ahead during a layer command"));
+    check(viewport->sharedScene() == scene, QStringLiteral("the scene was replaced during a layer command"));
+    m_holder.reset();
+    check(waitIdle(30000), QStringLiteral("the held-back layer command did not finish"));
+    check(!mesh.layers(1).layers.front().visible,
+          QStringLiteral("the held-back layer command did not apply"));
+    check(levels->history().count() == recorded + 1 &&
+              levels->history().command(levels->history().index() - 1).label() == "Hide layer",
+          QStringLiteral("the layer command is not on the history"));
+}
+
+// 4. A render thread that (re)starts uploads the shown meshes under the mesh lock: it
 // must not draw before a writer holding the lock lets go.
 void ConcurrencySmokeTest::checkRenderRestartWaits() {
     VulkanViewport* viewport = m_window->viewport();

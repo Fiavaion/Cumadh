@@ -28,6 +28,14 @@ add_test(NAME cre_smoke_dirty_upload
   COMMAND cre --smoke-dirty-upload "${PROJECT_SOURCE_DIR}/tests/data/quad_sphere.obj")
 set_tests_properties(cre_smoke_dirty_upload PROPERTIES LABELS gpu TIMEOUT 300)
 
+# Sculpt layers (PRD M3 "Editing level 1 with a layer at level 5 preserves the layer's
+# detail (visual + numeric test)", MUDBOX_PARITY §7, ADR-013): a layer sculpted at level
+# 5, hidden (the frame from before the layer, pixel for pixel), shown, faded; level 1
+# edited and level 5 checked (offsets bit-identical, finals on the new surface); all
+# undone. Fails on any validation error.
+add_test(NAME cre_smoke_layers COMMAND cre --smoke-layers)
+set_tests_properties(cre_smoke_layers PROPERTIES LABELS gpu TIMEOUT 300)
+
 # Golden brush images (PRD M2 "Each brush has a golden-image test", PRD §7): each
 # brush's recorded stroke on the level-3 sphere, rendered and compared with
 # tests/golden/brush_<id>.png within a pixel tolerance (app/golden_brushes.h). The
@@ -75,6 +83,11 @@ set_tests_properties(cre_bench_render_small PROPERTIES LABELS "gpu;bench" TIMEOU
 # 5 M is run by hand in release (docs/STATUS.md). Label `bench`: not run in CI.
 add_test(NAME cre_bench_stroke_small COMMAND cre --bench-stroke 20000 --bench-strokes 4)
 set_tests_properties(cre_bench_stroke_small PROPERTIES LABELS "gpu;bench" TIMEOUT 300)
+
+# Layer visibility benchmark (PRD M3 "10 layers at level 5 on a 5 M mesh: toggling
+# visibility < 100 ms") at a small size; 5 M is run by hand in release (docs/STATUS.md).
+add_test(NAME cre_bench_layers_small COMMAND cre --bench-layers 20000 --bench-toggles 20)
+set_tests_properties(cre_bench_layers_small PROPERTIES LABELS "gpu;bench" TIMEOUT 300)
 
 # Control for cre_headless_imports_no_qt_or_vulkan: the same check run on the Qt app
 # must fail with the Qt-import message (not merely fail), which shows the check can

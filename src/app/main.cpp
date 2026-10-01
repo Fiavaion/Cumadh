@@ -1,5 +1,6 @@
 // Cré application entry point.
 
+#include "app/bench_layers.h"
 #include "app/bench_render.h"
 #include "app/bench_stroke.h"
 #include "app/golden_brushes.h"
@@ -8,6 +9,7 @@
 #include "app/qt_paths.h"
 #include "app/smoke_concurrency.h"
 #include "app/smoke_dirty_upload.h"
+#include "app/smoke_layers.h"
 #include "app/smoke_multires.h"
 #include "app/smoke_nav.h"
 #include "app/smoke_render_thread.h"
@@ -131,11 +133,17 @@ int main(int argc, char* argv[]) {
                                 "in part, and check each frame equals a full upload of the level, then "
                                 "exit. Exit code 0 means pass."),
         QStringLiteral("mesh"));
+    const QCommandLineOption smokeLayersOption(
+        QStringLiteral("smoke-layers"),
+        QApplication::translate("main",
+                                "Sculpt a layer at level 5 of a generated sphere, hide, show and fade it, "
+                                "edit level 1 and check the layer's detail is kept, undo everything, then "
+                                "exit. Exit code 0 means pass."));
     const QCommandLineOption smokeOutputOption(
         QStringLiteral("smoke-output"),
         QApplication::translate(
-            "main", "With --smoke-nav, --smoke-tablet or --smoke-multires: save the checked frames "
-                    "or panels as PNG files in <dir>."),
+            "main", "With --smoke-nav, --smoke-tablet, --smoke-multires or --smoke-layers: save the checked "
+                    "frames or panels as PNG files in <dir>."),
         QStringLiteral("dir"));
     const QCommandLineOption languageOption(
         QStringLiteral("language"),
@@ -189,6 +197,17 @@ int main(int argc, char* argv[]) {
         QStringLiteral("bench-strokes"),
         QApplication::translate("main", "With --bench-stroke: strokes to draw (default 20)."),
         QStringLiteral("n"), QStringLiteral("20"));
+    const QCommandLineOption benchLayersOption(
+        QStringLiteral("bench-layers"),
+        QApplication::translate("main",
+                                "Layer visibility benchmark: generate a torus whose level 5 has at least "
+                                "<faces> faces, add 10 sculpted layers there, toggle their visibility, "
+                                "print the time from toggle to frame as JSON, then exit."),
+        QStringLiteral("faces"));
+    const QCommandLineOption benchTogglesOption(
+        QStringLiteral("bench-toggles"),
+        QApplication::translate("main", "With --bench-layers: visibility toggles to time (default 40)."),
+        QStringLiteral("n"), QStringLiteral("40"));
     const QCommandLineOption goldenBrushesOption(
         QStringLiteral("golden-brushes"),
         QApplication::translate("main",
@@ -215,6 +234,7 @@ int main(int argc, char* argv[]) {
     parser.addOption(smokeTabletOption);
     parser.addOption(smokeRenderThreadOption);
     parser.addOption(smokeDirtyUploadOption);
+    parser.addOption(smokeLayersOption);
     parser.addOption(smokeOutputOption);
     parser.addOption(benchOption);
     parser.addOption(benchGenerateOption);
@@ -223,6 +243,8 @@ int main(int argc, char* argv[]) {
     parser.addOption(smokeQuitMidStrokeOption);
     parser.addOption(benchStrokeOption);
     parser.addOption(benchStrokesOption);
+    parser.addOption(benchLayersOption);
+    parser.addOption(benchTogglesOption);
     parser.addOption(goldenBrushesOption);
     parser.addOption(goldenDirOption);
     parser.addOption(goldenWriteOption);
@@ -239,10 +261,12 @@ int main(int argc, char* argv[]) {
     const bool smokeQuitMidStroke = parser.isSet(smokeQuitMidStrokeOption);
     const bool bench = parser.isSet(benchOption);
     const bool benchStroke = parser.isSet(benchStrokeOption);
+    const bool smokeLayers = parser.isSet(smokeLayersOption);
+    const bool benchLayers = parser.isSet(benchLayersOption);
     const bool goldenBrushes = parser.isSet(goldenBrushesOption);
     const bool smoke = smokeClear || smokeRender || smokeNav || smokeMultires || smokeTablet ||
                        smokeRenderThread || smokeDirtyUpload || smokeConcurrency || smokeQuitMidStroke ||
-                       bench || benchStroke || goldenBrushes;
+                       bench || benchStroke || goldenBrushes || smokeLayers || benchLayers;
 
     cre::app::BenchOptions benchOptions;
     if (bench) {
@@ -270,6 +294,18 @@ int main(int argc, char* argv[]) {
         strokeOptions.strokes = parser.value(benchStrokesOption).toInt(&strokesOk);
         if (!facesOk || !strokesOk || strokeOptions.minimumFaces == 0 || strokeOptions.strokes < 1) {
             std::fputs("cre --bench-stroke: give the level's face count (> 0) and --bench-strokes >= 1\n",
+                       stderr);
+            return 2;
+        }
+    }
+    cre::app::LayerBenchOptions layerOptions;
+    if (benchLayers) {
+        bool facesOk = true;
+        bool togglesOk = true;
+        layerOptions.minimumFaces = parser.value(benchLayersOption).toULongLong(&facesOk);
+        layerOptions.toggles = parser.value(benchTogglesOption).toInt(&togglesOk);
+        if (!facesOk || !togglesOk || layerOptions.minimumFaces == 0 || layerOptions.toggles < 1) {
+            std::fputs("cre --bench-layers: give the level's face count (> 0) and --bench-toggles >= 1\n",
                        stderr);
             return 2;
         }
@@ -320,7 +356,8 @@ int main(int argc, char* argv[]) {
                              : smokeNav         ? parser.value(smokeNavOption)
                              : smokeMultires    ? parser.value(smokeMultiresOption)
                              : smokeDirtyUpload ? parser.value(smokeDirtyUploadOption)
-                             : bench || benchStroke || goldenBrushes || smokeConcurrency || smokeQuitMidStroke
+                             : bench || benchStroke || goldenBrushes || smokeConcurrency ||
+                                     smokeQuitMidStroke || smokeLayers || benchLayers
                                  ? QString() // the benchmarks and these tests make their own
                                  : parser.positionalArguments().value(0);
     if (!meshPath.isEmpty()) {
@@ -345,7 +382,15 @@ int main(int argc, char* argv[]) {
     std::unique_ptr<cre::app::ConcurrencySmokeTest> concurrencyTest;
     std::unique_ptr<cre::app::StrokeBenchmark> strokeBenchmark;
     std::unique_ptr<cre::app::GoldenBrushTest> goldenTest;
-    if (goldenBrushes) {
+    std::unique_ptr<cre::app::LayersSmokeTest> layersTest;
+    std::unique_ptr<cre::app::LayerBenchmark> layerBenchmark;
+    if (smokeLayers) {
+        layersTest = std::make_unique<cre::app::LayersSmokeTest>(&window, parser.value(smokeOutputOption));
+        layersTest->start();
+    } else if (benchLayers) {
+        layerBenchmark = std::make_unique<cre::app::LayerBenchmark>(&window, layerOptions);
+        layerBenchmark->start();
+    } else if (goldenBrushes) {
         goldenTest = std::make_unique<cre::app::GoldenBrushTest>(&window, parser.value(goldenDirOption),
                                                                  parser.isSet(goldenWriteOption),
                                                                  parser.value(smokeOutputOption));
