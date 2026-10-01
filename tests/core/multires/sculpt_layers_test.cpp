@@ -24,8 +24,8 @@ using namespace cre;
 
 namespace {
 
-MultiresMesh sphereWithLevels(int levels) {
-    MultiresMesh mesh(makeQuadSphere(2));
+MultiresMesh sphereWithLevels(int levels, uint32_t segments = 2) {
+    MultiresMesh mesh(makeQuadSphere(segments));
     for (int i = 0; i < levels; ++i) {
         REQUIRE(mesh.addLevel().status == AddLevelStatus::Added);
     }
@@ -218,7 +218,9 @@ TEST_CASE("Editing level 1 with a layer at level 5 preserves the layer's detail 
           "[core][layers]") {
     for (const bool partial : {true, false}) {
         DYNAMIC_SECTION((partial ? "partial" : "full") << " re-smoothing") {
-            MultiresMesh mesh = sphereWithLevels(5); // 24 576 quads at level 5
+            // 96 base quads (98 304 at level 5): a small level-1 edit re-smooths only part
+            // of the levels above, so the partial path is exercised too.
+            MultiresMesh mesh = sphereWithLevels(5, 4);
             mesh.setPartialResmoothing(partial);
             UndoStack stack;
             const uint32_t id = addLayer(mesh, stack, "Detail");
@@ -238,7 +240,12 @@ TEST_CASE("Editing level 1 with a layer at level 5 preserves the layer's detail 
 
             // Edit level 1: pull a patch of it outwards.
             REQUIRE(mesh.setActiveLevel(1));
-            const std::vector<uint32_t> patch = range(0, 20);
+            std::vector<uint32_t> patch;
+            for (uint32_t v = 0; v < mesh.level(1).positions.size(); ++v) {
+                if (length(mesh.level(1).positions[v] - mesh.level(1).positions[0]) < 0.3f) {
+                    patch.push_back(v);
+                }
+            }
             std::vector<Vec3> pulled;
             for (const uint32_t v : patch) {
                 pulled.push_back(mesh.level(1).positions[v] * 1.2f);
@@ -265,6 +272,9 @@ TEST_CASE("Editing level 1 with a layer at level 5 preserves the layer's detail 
                 }
             }
             CHECK(moved > 1000); // the edit reached level 5
+            if (partial) {
+                CHECK(mesh.resmoothStats().partialLevels >= 4); // levels 2-5 in part, not in full
+            }
         }
     }
 }

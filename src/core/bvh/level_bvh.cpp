@@ -1,6 +1,7 @@
 #include "core/bvh/level_bvh.h"
 
 #include "core/bvh/base_bvh.h"
+#include "core/math/parallel_for.h"
 #include "core/mesh/mesh.h"
 
 #include <algorithm>
@@ -22,6 +23,9 @@ std::atomic<uint64_t> g_nextOrderId{1};
 // a fixed order, so the BVH is the same whatever the thread count.
 constexpr uint32_t kParallelFaces = 1u << 16;
 constexpr unsigned kMostThreads = 16;
+// Refits of at least this many leaves run on several threads (a layer toggle; a dab
+// refits a few dozen).
+constexpr std::size_t kParallelLeaves = 256;
 
 unsigned threadsFor(uint32_t faces) {
     return faces < kParallelFaces ? 1u : std::clamp(std::thread::hardware_concurrency(), 1u, kMostThreads);
@@ -445,15 +449,21 @@ void LevelBvh::gather(const Mesh& level, Vec3 centre, float radius, std::vector<
 }
 
 std::vector<uint32_t> LevelBvh::leavesOwning(std::span<const uint32_t> vertices) const {
-    std::vector<uint32_t> leaves;
+    // A flag per leaf, not a sorted list per vertex: a layer toggle moves a million
+    // vertices of a thousand leaves (ADR-013).
+    std::vector<uint8_t> owns(m_leaves.size(), 0);
     for (const uint32_t v : vertices) {
         const uint32_t leaf = leafOfVertex(v);
         if (leaf != kNoIndex) {
+            owns[leaf] = 1;
+        }
+    }
+    std::vector<uint32_t> leaves;
+    for (uint32_t leaf = 0; leaf < owns.size(); ++leaf) {
+        if (owns[leaf] != 0) {
             leaves.push_back(leaf);
         }
     }
-    std::sort(leaves.begin(), leaves.end());
-    leaves.erase(std::unique(leaves.begin(), leaves.end()), leaves.end());
     return leaves;
 }
 
@@ -494,9 +504,12 @@ void LevelBvh::refitAncestors(uint32_t node) {
 }
 
 void LevelBvh::refitLeaves(const Mesh& level, std::span<const uint32_t> leaves) {
-    for (const uint32_t leaf : leaves) {
-        m_nodes[m_leaves[leaf].node].bounds = leafBounds(level, m_leaves[leaf]);
-    }
+    // Each leaf's box is its own node's: independent, so large refits run in parallel.
+    parallelFor(leaves.size(), kParallelLeaves, [&](std::size_t begin, std::size_t end) {
+        for (std::size_t i = begin; i < end; ++i) {
+            m_nodes[m_leaves[leaves[i]].node].bounds = leafBounds(level, m_leaves[leaves[i]]);
+        }
+    });
     for (const uint32_t leaf : leaves) {
         refitAncestors(m_leaves[leaf].node);
     }

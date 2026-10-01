@@ -11,6 +11,7 @@ add_library(cre_core STATIC
   math/mat4.h
   math/bounds.h
   math/ray.h
+  math/parallel_for.h
   math/stats.h
   math/stats.cpp
   mesh/mesh.h

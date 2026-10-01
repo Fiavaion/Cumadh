@@ -1,6 +1,7 @@
 #include "core/bvh/vertex_patch.h"
 
 #include "core/bvh/level_bvh.h"
+#include "core/math/parallel_for.h"
 #include "core/mesh/mesh.h"
 #include "core/mesh/normals.h"
 
@@ -10,6 +11,9 @@ namespace cre {
 namespace {
 
 constexpr uint32_t kNoIndex = LevelBvh::kNoIndex;
+// Patches of at least this many leaves are built on several threads (a layer toggle; a
+// dab's patch carries a few dozen leaves).
+constexpr std::size_t kParallelLeaves = 64;
 
 // `leaves` and all their neighbours, each once, ascending.
 std::vector<uint32_t> withNeighbours(const LevelBvh& bvh, std::span<const uint32_t> leaves) {
@@ -29,7 +33,6 @@ VertexPatch makeVertexPatch(const Mesh& level, const LevelBvh& bvh, std::span<co
     VertexPatch patch;
     patch.orderId = bvh.orderId();
     const std::vector<uint32_t> carried = withNeighbours(bvh, movedLeaves);
-    const std::vector<uint32_t> faceLeaves = withNeighbours(bvh, carried);
 
     // Where each carried leaf's data goes.
     std::vector<uint32_t> offsetOfLeaf(bvh.leaves().size(), kNoIndex);
@@ -44,44 +47,62 @@ VertexPatch makeVertexPatch(const Mesh& level, const LevelBvh& bvh, std::span<co
     patch.positions.resize(total);
     patch.normals.assign(total, Vec3{});
     const std::span<const uint32_t> slotVertex = bvh.slotVertex();
-    for (const VertexPatch::Range& range : patch.ranges) {
-        for (uint32_t i = 0; i < range.count; ++i) {
-            patch.positions[range.offset + i] = level.positions[slotVertex[range.firstSlot + i]];
-        }
-    }
 
-    // Normals: the faces of the carried leaves' neighbourhood, in ascending face order.
-    std::vector<FaceRun> runs;
-    for (const uint32_t leaf : faceLeaves) {
-        const LevelBvh::Leaf& info = bvh.leaves()[leaf];
-        for (uint32_t rank = info.rankBegin; rank < info.rankEnd; ++rank) {
-            runs.push_back(bvh.faceRun(rank));
+    // The carried leaves split into contiguous groups, one per thread for a large patch (a
+    // layer toggle, ADR-013), one for a dab's. A group sums the normals of its own
+    // vertices from the faces of its leaves' neighbourhood, in ascending face order, which
+    // holds every face around those vertices (level_bvh.h "Neighbours"): each vertex gets
+    // the sum a full upload computes, in the same order, whatever the grouping.
+    parallelFor(patch.ranges.size(), kParallelLeaves, [&](std::size_t begin, std::size_t end) {
+        std::vector<uint32_t> group;
+        for (std::size_t r = begin; r < end; ++r) {
+            const VertexPatch::Range& range = patch.ranges[r];
+            group.push_back(range.leaf);
+            for (uint32_t i = 0; i < range.count; ++i) {
+                patch.positions[range.offset + i] = level.positions[slotVertex[range.firstSlot + i]];
+            }
         }
-    }
-    std::sort(runs.begin(), runs.end(), [](const FaceRun& a, const FaceRun& b) { return a.first < b.first; });
-    std::vector<uint32_t> targets; // per corner of the current face: where its normal goes
-    for (const FaceRun& run : runs) {
-        for (uint32_t f = run.first; f < run.first + run.count; ++f) {
-            const std::span<const uint32_t> corners = level.faceVertices(f);
-            targets.clear();
-            for (const uint32_t v : corners) {
-                const uint32_t leaf = bvh.leafOfVertex(v);
-                if (leaf != kNoIndex && offsetOfLeaf[leaf] != kNoIndex) {
-                    targets.push_back(offsetOfLeaf[leaf] + (bvh.slotOf(v) - bvh.leaves()[leaf].slotBegin));
+        const uint32_t firstLeaf = group.front();
+        const uint32_t lastLeaf = group.back();
+        std::vector<FaceRun> runs;
+        for (const uint32_t leaf : withNeighbours(bvh, group)) {
+            const LevelBvh::Leaf& info = bvh.leaves()[leaf];
+            for (uint32_t rank = info.rankBegin; rank < info.rankEnd; ++rank) {
+                runs.push_back(bvh.faceRun(rank));
+            }
+        }
+        std::sort(runs.begin(), runs.end(),
+                  [](const FaceRun& a, const FaceRun& b) { return a.first < b.first; });
+        std::vector<uint32_t> targets; // per corner of the current face: where its normal goes
+        for (const FaceRun& run : runs) {
+            for (uint32_t f = run.first; f < run.first + run.count; ++f) {
+                const std::span<const uint32_t> corners = level.faceVertices(f);
+                targets.clear();
+                for (const uint32_t v : corners) {
+                    const uint32_t leaf = bvh.leafOfVertex(v);
+                    // Carried leaves are ascending, so the group's are those in [first, last].
+                    if (leaf != kNoIndex && leaf >= firstLeaf && leaf <= lastLeaf &&
+                        offsetOfLeaf[leaf] != kNoIndex) {
+                        targets.push_back(offsetOfLeaf[leaf] +
+                                          (bvh.slotOf(v) - bvh.leaves()[leaf].slotBegin));
+                    }
+                }
+                if (targets.empty()) {
+                    continue;
+                }
+                const Vec3 weighted = polygonNormalTimesTwoArea(level, f);
+                for (const uint32_t target : targets) {
+                    patch.normals[target] += weighted;
                 }
             }
-            if (targets.empty()) {
-                continue;
-            }
-            const Vec3 weighted = polygonNormalTimesTwoArea(level, f);
-            for (const uint32_t target : targets) {
-                patch.normals[target] += weighted;
+        }
+        for (std::size_t r = begin; r < end; ++r) {
+            const VertexPatch::Range& range = patch.ranges[r];
+            for (uint32_t i = 0; i < range.count; ++i) {
+                patch.normals[range.offset + i] = normalize(patch.normals[range.offset + i]);
             }
         }
-    }
-    for (Vec3& n : patch.normals) {
-        n = normalize(n);
-    }
+    });
     return patch;
 }
 

@@ -147,6 +147,9 @@ TEST_CASE("Duplicate doubles a layer's effect; delete and undo put it back", "[u
     REQUIRE(stack.execute(std::make_unique<DeleteLayerCommand>(mesh, 2, id))); // the original, below the copy
     CHECK(layers.layers.size() == 1);
     REQUIRE(stack.undo());
+    REQUIRE(layers.layers.size() == 2); // the deleted layer back in its place, below the copy
+    CHECK(layers.layers[0].id == id);
+    CHECK(layers.layers[1].id == command->id());
     REQUIRE(stack.undo());
     requireSameRaw(mesh, once);
 }
@@ -246,11 +249,15 @@ TEST_CASE("Undoing 50 mixed layer operations and strokes is bit-exact, and so is
     std::mt19937 rng(20261001);
     REQUIRE(mesh.setActiveLevel(1));
     const MultiresMesh start = mesh;
+    std::vector<MultiresMesh> states{start}; // states[i]: after the first i commands
 
     int operations = 0;
     int strokes = 0;
     int kinds[9] = {};
     while (operations + strokes < 50) {
+        if (stack.count() > states.size() - 1) {
+            states.push_back(mesh);
+        }
         if (rng() % 8 == 0) {
             REQUIRE(mesh.setActiveLevel(1 + rng() % 2)); // not undoable
         }
@@ -301,13 +308,23 @@ TEST_CASE("Undoing 50 mixed layer operations and strokes is bit-exact, and so is
         INFO("operation kind " << kind);
         CHECK(kinds[kind] > 0); // the seed exercises every kind
     }
-    const MultiresMesh end = mesh;
-    while (stack.undo()) {
+    if (stack.count() > states.size() - 1) {
+        states.push_back(mesh);
+    }
+    REQUIRE(states.size() == stack.count() + 1);
+    // Every state on the way back and forth, not only the ends: a wrong layer order or
+    // next id in the middle of the history may be undone again before the end.
+    for (std::size_t i = stack.count(); i > 0; --i) {
+        INFO("undoing command " << i);
+        REQUIRE(stack.undo());
+        requireSameMesh(mesh, states[i - 1]);
     }
     requireSameMesh(mesh, start);
-    while (stack.redo()) {
+    for (std::size_t i = 1; i < states.size(); ++i) {
+        INFO("redoing command " << i);
+        REQUIRE(stack.redo());
+        requireSameMesh(mesh, states[i]);
     }
-    requireSameMesh(mesh, end);
 }
 
 TEST_CASE("Strokes into different layers are never merged by the history's memory cap", "[undo][layers]") {

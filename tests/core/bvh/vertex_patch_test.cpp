@@ -135,3 +135,28 @@ TEST_CASE("Vertex patch: merged patches equal the patches applied in turn", "[co
     const std::vector<const VertexPatch*> withStale{&stale, &patches[2]};
     CHECK(cre::mergeVertexPatches(withStale).ranges.size() == patches[2].ranges.size());
 }
+
+// ADR-013: a patch of hundreds of leaves (a layer toggle) is built by several threads,
+// each summing its own group's normals; it must still equal a full upload bit for bit,
+// at every boundary between groups.
+TEST_CASE("Vertex patch: a patch of hundreds of leaves, built in parallel, equals a full upload",
+          "[core][bvh]") {
+    cre::MultiresMesh multires(cre::makeQuadSphere(8));
+    REQUIRE(multires.addLevel().status == cre::AddLevelStatus::Added);
+    REQUIRE(multires.addLevel().status == cre::AddLevelStatus::Added);
+    Mesh level = multires.active();
+    const auto base = std::make_shared<const cre::BaseBvh>(multires.base());
+    const std::shared_ptr<LevelBvh> bvh = LevelBvh::build(base, multires.base(), level, 2, 8);
+    REQUIRE(bvh);
+    Buffers gpu = fullUpload(level, *bvh);
+
+    std::vector<uint32_t> moved;
+    dab(level, *bvh, level.positions[0], 1.2f, moved); // most of the sphere
+    const std::vector<uint32_t> dirty = bvh->takeDirtyLeaves();
+    const VertexPatch patch = makeVertexPatch(level, *bvh, dirty);
+    REQUIRE(patch.ranges.size() > 2 * 64); // carried leaves: past the 64-leaf parallel threshold
+    apply(gpu, patch);
+    const Buffers expected = fullUpload(level, *bvh);
+    CHECK(sameBits(gpu.positions, expected.positions));
+    CHECK(sameBits(gpu.normals, expected.normals));
+}

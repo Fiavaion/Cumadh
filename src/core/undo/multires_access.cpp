@@ -1,5 +1,7 @@
 #include "core/undo/multires_access.h"
 
+#include "core/math/parallel_for.h"
+
 #include <algorithm>
 #include <utility>
 
@@ -50,9 +52,13 @@ void MultiresUndoAccess::refreshFinals(MultiresMesh& mesh, std::size_t index,
     }
     MultiresLevel& level = mesh.m_levels[index];
     std::vector<Vec3>& finals = level.mesh->positions;
-    for (const uint32_t v : vertices) {
-        finals[v] = canonicalFinal(level, v);
-    }
+    // Each vertex on its own: a layer toggle recomputes a million of them in parallel.
+    constexpr std::size_t kParallelVertices = 1u << 15;
+    parallelFor(vertices.size(), kParallelVertices, [&](std::size_t begin, std::size_t end) {
+        for (std::size_t i = begin; i < end; ++i) {
+            finals[vertices[i]] = canonicalFinal(level, vertices[i]);
+        }
+    });
     mesh.verticesWritten(index, vertices);
 }
 
