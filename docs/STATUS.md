@@ -74,8 +74,8 @@ Evidence (local, 2026-10-01):
 Open (M3 slice 3): whether Mudbox carries a mask between existing levels when stepping
 (Cré: per level, inherited only when a level is added); Mudbox's default Freeze
 strength; "freeze border of level" read as the mesh's open border; Ctrl+F freeze from
-selection (§7 should; no selection yet); the Freeze brush ignores stamps and stencils
-(TD-008).
+selection (§7 should; no selection yet). (The Freeze brush ignoring stamps and stencils,
+TD-008, is resolved in M3 slice 2.)
 
 ### M3 slice 1: sculpt layers (ADR-013, 2026-10-01)
 
@@ -174,6 +174,10 @@ Mudbox scales strokes on a faded layer (Cré lands them where aimed); TD-006.
   drawn by the render thread (`render/stencil_overlay.h`). User folders
   `<config>/stamps`, `<config>/stencils`; user presets `<config>/brushes`. `.ts` refreshed
   (108 new strings).
+- **TD-008 resolved**: Freeze strokes (`FreezeStroke`) take the same stamp and stencil
+  factors (`A stencil and a stamp shape a Freeze stroke`).
+- **Sculpt Tools**: the 18 brush buttons sit above the scrolling settings in rows of five,
+  so all stay in view (smoke-checked at 1366 x 768 and 1920 x 1080).
 - **UI fix**: a selected row's visibility check box (Objects, Layers) is drawn by the item
   delegate on Base with a tick; the Windows 11 style's tick did not show there (an
   accent box on the accent selection: "empty box"). `cre --smoke-stamps` measures the tick.
@@ -196,7 +200,7 @@ MUDBOX_PARITY §5 checklist:
 | Move S+LMB, rotate S+MMB, scale S+RMB | pass | smoke: drag amounts exact, no sculpting, camera unchanged, release disarms; `stencil_test.cpp` |
 | Opacity, Invert, Tile | pass | `stencil_test.cpp`; engine test (opacity 0 = off); smoke (tiled black stencil holds a stroke back) |
 | Lock to camera | **open** | stored in the options, not acted on: the stencil stays put on screen as the camera moves |
-| Stencil modulates any tool at the projected point | pass (sculpt) | `A stencil modulates every brush ...` (Sculpt, Bulge, Grab; perspective and orthographic); golden stencilled stroke; paint tools are M4 |
+| Stencil modulates any tool at the projected point | pass (sculpt) | `A stencil modulates every brush ...` (Sculpt, Bulge, Grab; perspective and orthographic); `A stencil and a stamp shape a Freeze stroke`; golden stencilled stroke; paint tools are M4 |
 | Feel (drag rates, overlay look, default stamps) | needs the user's check | |
 
 **M2 (multires + sculpt engine core): code complete on branch `m2`, stacked on `m1`; user checks pending.**
