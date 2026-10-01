@@ -7,7 +7,8 @@
 //      the freeze overlay: blue tint and stripes where frozen (§7, ADR-014)
 //   2. wireframe overlay of the polygon edges, optional  (§10, hotkey W in §8)
 //   3. ground plane and grid on y = 0, each optional     (§10)
-//   4. the brush cursor, a ring over everything, optional (§3 Size; BrushCursor)
+//   4. the stencil, semi-transparent in screen space, optional (§5; stencil_overlay.h)
+//   5. the brush cursor, a ring over everything, optional (§3 Size; BrushCursor)
 // Rendering is multisampled (4x where supported) into the renderer's own colour and
 // depth targets and resolved into the frame target, typically a swapchain image.
 //
@@ -18,6 +19,7 @@
 #include "gpu/pipeline.h"
 #include "gpu/resources.h"
 #include "render/gpu_mesh.h"
+#include "render/stencil_overlay.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -136,7 +138,11 @@ class Renderer {
     // end of `visible` are shown.
     void record(VkCommandBuffer commands, const FrameTarget& target, const Camera& camera,
                 const DisplayOptions& options, const std::vector<bool>& visible,
-                const BrushCursor& cursor = {}) const;
+                const BrushCursor& cursor = {}, const StencilOverlay& stencil = {}) const;
+
+    // The stencil overlay's image (StencilOverlayPass::setImage): call before recording
+    // a frame that shows it; the same pointer again does nothing.
+    bool setStencilImage(const std::shared_ptr<const OverlayImage>& image, std::string& error);
 
     VkSampleCountFlagBits sampleCount() const { return m_samples; }
     VkFormat targetFormat() const { return m_targetFormat; }
@@ -172,6 +178,7 @@ class Renderer {
     gpu::Pipeline m_wireframePipeline;
     gpu::Pipeline m_gridPipeline;
     gpu::Pipeline m_cursorPipeline;
+    std::unique_ptr<StencilOverlayPass> m_stencil;
 
     std::vector<std::unique_ptr<GpuMesh>> m_meshes;
 };

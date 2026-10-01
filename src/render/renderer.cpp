@@ -227,7 +227,11 @@ bool Renderer::createPipelines(std::string& error) {
     if (m_gridPipeline) {
         m_cursorPipeline = gpu::createGraphicsPipeline(m_device, cursor, error);
     }
-    return static_cast<bool>(m_cursorPipeline);
+    if (m_cursorPipeline) {
+        m_stencil = StencilOverlayPass::create(m_device, m_targetFormat, m_targetIsSrgb, m_depthFormat,
+                                               m_samples, error);
+    }
+    return m_stencil != nullptr;
 }
 
 bool Renderer::resize(VkExtent2D extent) {
@@ -249,6 +253,10 @@ bool Renderer::resize(VkExtent2D extent) {
     depth.aspect = VK_IMAGE_ASPECT_DEPTH_BIT;
     m_depthTarget = m_device.createImage(depth);
     return static_cast<bool>(m_depthTarget) && (m_samples == VK_SAMPLE_COUNT_1_BIT || m_colorTarget);
+}
+
+bool Renderer::setStencilImage(const std::shared_ptr<const OverlayImage>& image, std::string& error) {
+    return m_stencil->setImage(image, error);
 }
 
 void Renderer::releaseTargets() {
@@ -321,7 +329,7 @@ Aabb Renderer::sceneBounds() const {
 
 void Renderer::record(VkCommandBuffer commands, const FrameTarget& target, const Camera& camera,
                       const DisplayOptions& options, const std::vector<bool>& visible,
-                      const BrushCursor& cursor) const {
+                      const BrushCursor& cursor, const StencilOverlay& stencil) const {
     const gpu::DeviceFunctions& vk = m_device.vk();
     const bool multisampled = m_samples != VK_SAMPLE_COUNT_1_BIT;
 
@@ -403,6 +411,7 @@ void Renderer::record(VkCommandBuffer commands, const FrameTarget& target, const
     if (options.grid || options.groundPlane) {
         recordGrid(commands, camera, aspect, options);
     }
+    m_stencil->record(commands, stencil); // nothing unless shown
     if (cursor.visible && cursor.radius > 0.0f) {
         recordCursor(commands, target.extent, cursor);
     }

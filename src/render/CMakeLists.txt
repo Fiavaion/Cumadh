@@ -13,7 +13,7 @@ set(shader_dir "${PROJECT_SOURCE_DIR}/shaders")
 set(shader_output_dir "${CMAKE_CURRENT_BINARY_DIR}/shaders")
 set(shader_outputs "")
 foreach(shader IN ITEMS mesh.vert mesh.frag wireframe.vert wireframe.frag grid.vert grid.frag
-                        brush_cursor.vert brush_cursor.frag)
+                        brush_cursor.vert brush_cursor.frag stencil_overlay.vert stencil_overlay.frag)
   set(output "${shader_output_dir}/${shader}.spv.inc")
   add_custom_command(
     OUTPUT "${output}"
@@ -36,6 +36,8 @@ add_library(cre_render STATIC
   offscreen_frames.cpp
   shader_code.h
   shader_code.cpp
+  stencil_overlay.h
+  stencil_overlay.cpp
   ${shader_outputs})
 
 target_include_directories(cre_render PRIVATE "${shader_output_dir}")

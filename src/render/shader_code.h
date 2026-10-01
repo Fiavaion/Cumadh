@@ -17,5 +17,7 @@ std::span<const uint32_t> gridVert();
 std::span<const uint32_t> gridFrag();
 std::span<const uint32_t> brushCursorVert();
 std::span<const uint32_t> brushCursorFrag();
+std::span<const uint32_t> stencilOverlayVert();
+std::span<const uint32_t> stencilOverlayFrag();
 
 } // namespace cre::render::shaders

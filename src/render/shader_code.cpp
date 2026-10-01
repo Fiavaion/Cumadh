@@ -31,6 +31,12 @@ constexpr uint32_t kBrushCursorVert[] =
 constexpr uint32_t kBrushCursorFrag[] =
 #include "brush_cursor.frag.spv.inc"
 ;
+constexpr uint32_t kStencilOverlayVert[] =
+#include "stencil_overlay.vert.spv.inc"
+;
+constexpr uint32_t kStencilOverlayFrag[] =
+#include "stencil_overlay.frag.spv.inc"
+;
 // clang-format on
 
 } // namespace
@@ -43,5 +49,7 @@ std::span<const uint32_t> gridVert() { return kGridVert; }
 std::span<const uint32_t> gridFrag() { return kGridFrag; }
 std::span<const uint32_t> brushCursorVert() { return kBrushCursorVert; }
 std::span<const uint32_t> brushCursorFrag() { return kBrushCursorFrag; }
+std::span<const uint32_t> stencilOverlayVert() { return kStencilOverlayVert; }
+std::span<const uint32_t> stencilOverlayFrag() { return kStencilOverlayFrag; }
 
 } // namespace cre::render::shaders
