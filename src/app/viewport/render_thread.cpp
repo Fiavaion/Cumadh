@@ -506,6 +506,9 @@ RenderThread::FrameResult RenderThread::drawFrame(const FrameState& state, bool 
     if (zeroSize) {
         return FrameResult::Skipped; // minimised; the next resize asks for a frame
     }
+    if (std::string error; !m_renderer->setStencilImage(state.stencil.image, error)) {
+        spdlog::warn("The stencil is not shown in the viewport: {}", error);
+    }
     const gpu::DeviceFunctions& vk = m_device->vk();
     const VkDevice device = m_device->handle();
     const uint32_t slotIndex = static_cast<uint32_t>(m_frameNumber % kFramesInFlight);
@@ -563,7 +566,8 @@ RenderThread::FrameResult RenderThread::drawFrame(const FrameState& state, bool 
         m_frameTimer->begin(slot.commands, slotIndex);
         slot.timed = true;
     }
-    m_renderer->record(slot.commands, target, state.camera, state.options, state.visible, state.cursor);
+    m_renderer->record(slot.commands, target, state.camera, state.options, state.visible, state.cursor,
+                       state.stencil);
     if (m_frameTimer) {
         m_frameTimer->end(slot.commands, slotIndex);
     }

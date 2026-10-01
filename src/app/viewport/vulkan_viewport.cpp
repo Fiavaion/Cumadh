@@ -92,6 +92,12 @@ FrameState VulkanViewport::frameState() const {
     state.cursor.y = static_cast<float>(m_cursorCentre.y() * scale);
     state.cursor.radius = static_cast<float>(m_cursorRadius * scale);
     state.cursor.scale = static_cast<float>(scale);
+    state.stencil = m_stencil; // to physical pixels: positions scale up, per-pixel rates down
+    for (int i = 0; i < 2; ++i) {
+        state.stencil.centre[i] = static_cast<float>(m_stencil.centre[i] * scale);
+        state.stencil.axisU[i] = static_cast<float>(m_stencil.axisU[i] / scale);
+        state.stencil.axisV[i] = static_cast<float>(m_stencil.axisV[i] / scale);
+    }
     if (m_scene) {
         for (const SceneObject& object : m_scene->objects) {
             state.visible.push_back(object.visible);
@@ -108,6 +114,13 @@ void VulkanViewport::showBrushCursor(QPointF centre, float radius) {
     m_cursorCentre = centre;
     m_cursorRadius = radius;
     scheduleFrame();
+}
+
+void VulkanViewport::setStencilOverlay(const render::StencilOverlay& overlay) {
+    if (!(overlay == m_stencil)) {
+        m_stencil = overlay;
+        scheduleFrame();
+    }
 }
 
 void VulkanViewport::hideBrushCursor() {

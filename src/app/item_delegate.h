@@ -13,8 +13,14 @@
 // reaches 4.5:1 on that fill. Unselected cells, hover included, are left to the style,
 // so hover stays faint and clearly different from the selection.
 //
-// A check box in a selected cell keeps the view's Base colour behind it: a checked box
-// is often filled with the accent colour, which is the selection fill.
+// A check box in a selected cell is drawn by the delegate, on the view's Base colour: a
+// box outlined in the view's text colour, filled with the selection fill and marked
+// with a tick in black or white when checked (a dash when partly checked). The style's
+// own box is not used there: the Windows 11 style fills a checked box with the accent
+// colour, which is the selection fill, and in Cré's builds its tick (a glyph of the
+// Segoe Fluent Icons font, animated per view) did not show in the panels, so on a
+// selected row a checked box read as an empty one (cre --smoke-stamps measures the
+// tick, check_box_checks.h). Unselected rows keep the style's box.
 //
 // The same style draws no focus frame on the current item of a focused view, so Tab
 // into a list showed nothing. The delegate draws its own, in every style: a frame

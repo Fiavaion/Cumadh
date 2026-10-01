@@ -37,6 +37,10 @@
 // sculpting; Ctrl+middle drag does the same for Size and Ctrl+right drag for Strength
 // when the navigation scheme leaves those free.
 //
+// Stamps and stencils (MUDBOX_PARITY §5): each stroke takes the image of its brush's
+// stamp from the stamp library (alpha_shelf.h) and the viewport's stencil
+// (stencil_controller.h), decoded on the UI thread and shared with the worker.
+//
 // The brush cursor (render::BrushCursor): a ring of the current brush's Size follows the
 // pen or mouse over the viewport, while hovering and while sculpting. It is hidden while
 // the pointer is outside the viewport, while Alt (the navigation modifier, §2) is held
@@ -59,8 +63,10 @@
 
 namespace cre::app {
 
+class AlphaShelf;
 class LayerController;
 class LevelController;
+class StencilController;
 class PointerInputRecorder;
 class SymmetryController;
 class ViewportNavigator;
@@ -87,6 +93,12 @@ class StrokeController final : public QObject {
     // stay null (strokes then write the base detail). A stroke onto a locked, hidden or
     // transparent layer is refused at the press with a status message.
     void setLayers(LayerController* layers) { m_layers = layers; }
+    // Where strokes find their stamp image and stencil (MUDBOX_PARITY §5); either may
+    // stay null (no stamp image, no stencil).
+    void setAlphaSources(AlphaShelf* stamps, StencilController* stencil) {
+        m_stamps = stamps;
+        m_stencil = stencil;
+    }
 
     sculpt::BrushKind brush() const { return m_brush; }
     void setBrush(sculpt::BrushKind brush);
@@ -109,6 +121,13 @@ class StrokeController final : public QObject {
     void setFalloff(const sculpt::FalloffCurve& curve);
     void setSizeOnPressure(const sculpt::PressureMapping& mapping);
     void setStrengthOnPressure(const sculpt::PressureMapping& mapping);
+    // The current brush's stamp options (MUDBOX_PARITY §3 "Use Stamp", §5), clamped to
+    // StampOptions' ranges.
+    void setStamp(const sculpt::StampOptions& stamp);
+    // A brush preset (PRD M3 brush presets): it replaces the settings of the brush it
+    // names (BrushPreset::brush), which becomes the current brush. False, with nothing
+    // changed, if it names no brush Cré has.
+    bool applyPreset(const sculpt::BrushPreset& preset);
 
     // §8 B / M: the next drag in the viewport adjusts Size / Strength.
     void armSizeAdjust();
@@ -169,6 +188,8 @@ class StrokeController final : public QObject {
     LevelController* m_levels;
     SymmetryController* m_symmetry = nullptr;
     LayerController* m_layers = nullptr;
+    AlphaShelf* m_stamps = nullptr;
+    StencilController* m_stencil = nullptr;
     std::unique_ptr<sculpt::StrokeWorker> m_worker;
 
     sculpt::BrushKind m_brush = sculpt::BrushKind::Sculpt;

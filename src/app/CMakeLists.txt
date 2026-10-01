@@ -4,6 +4,25 @@
 # there, so nothing links the loader. The viewport renders on its own thread (ADR-006).
 add_executable(cre
   main.cpp
+  alpha_list.h
+  alpha_list.cpp
+  alpha_shelf.h
+  alpha_shelf.cpp
+  brush_presets.h
+  brush_presets.cpp
+  check_box_checks.h
+  check_box_checks.cpp
+  main_window_alphas.cpp
+  preset_dock.h
+  preset_dock.cpp
+  smoke_stamps.h
+  smoke_stamps.cpp
+  stamp_dock.h
+  stamp_dock.cpp
+  stencil_controller.h
+  stencil_controller.cpp
+  stencil_dock.h
+  stencil_dock.cpp
   bench_layers.h
   bench_layers.cpp
   bench_render.h
@@ -105,6 +124,13 @@ set_target_properties(cre PROPERTIES
   WIN32_EXECUTABLE ON) # no console window on Windows; smoke output still reaches pipes
 
 target_compile_definitions(cre PRIVATE CRE_VERSION="${PROJECT_VERSION}")
+# The default stamp and stencil libraries (MUDBOX_PARITY §5): copied next to the
+# executable after every build (assets/), with the source tree's as the fallback for a
+# build run in place (app/alpha_shelf.h defaultAssetsDirectory).
+target_compile_definitions(cre PRIVATE CRE_SOURCE_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets")
+add_custom_command(TARGET cre POST_BUILD
+  COMMAND "${CMAKE_COMMAND}" -E copy_directory_if_different "${PROJECT_SOURCE_DIR}/assets" "$<TARGET_FILE_DIR:cre>/assets"
+  VERBATIM)
 # Qt6::GuiPrivate gives smoke_tablet.cpp QWindowSystemInterface, the entry point Qt's
 # platform plugins use for input: Qt has no public way to inject tablet events.
 target_link_libraries(cre PRIVATE

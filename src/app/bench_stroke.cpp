@@ -3,6 +3,7 @@
 #include "app/level_controller.h"
 #include "app/main_window.h"
 #include "app/smoke_test.h"
+#include "app/stencil_controller.h"
 #include "app/stroke_controller.h"
 #include "app/viewport/vulkan_viewport.h"
 #include "app/vulkan_validation.h"
@@ -194,6 +195,22 @@ void StrokeBenchmark::load() {
     StrokeController* strokes = m_window->strokes();
     strokes->setBrush(sculpt::BrushKind::Sculpt);
     strokes->setSize(m_brushPixels);
+    if (!m_options.stamp.isEmpty()) { // §5: the brush's stamp
+        sculpt::StampOptions stamp;
+        stamp.enabled = true;
+        stamp.image = m_options.stamp.toStdString();
+        stamp.rotation = sculpt::StampRotation::FollowStroke;
+        strokes->setStamp(stamp);
+    }
+    if (!m_options.stencil.isEmpty()) { // §5: a stencil over the whole viewport
+        StencilController* stencil = m_window->stencil();
+        if (!stencil->choose(m_options.stencil)) {
+            fail(QStringLiteral("there is no stencil called %1").arg(m_options.stencil));
+            return;
+        }
+        stencil->setTile(true);
+        stencil->setVisible(true);
+    }
     // Strokes along the front half of the ring (facing the camera, which looks along -Z
     // from +Z): each starts at another angle.
     for (int s = 0; s < m_options.strokes; ++s) {
@@ -292,6 +309,8 @@ void StrokeBenchmark::report() {
                                  {"samples", static_cast<double>(m_samplesSent)},
                                  {"sampleRateHz", static_cast<double>(kSampleRateHz)},
                                  {"brush", "Sculpt, radius 2 % of the bounding box diagonal"},
+                                 {"stamp", m_options.stamp.toStdString()},
+                                 {"stencil", m_options.stencil.toStdString()},
                                  {"brushPixels", rounded(m_brushPixels, 1)}}},
         {"worker",
          json::Object{

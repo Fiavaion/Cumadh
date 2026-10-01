@@ -106,6 +106,7 @@ MainWindow::MainWindow(QVulkanInstance* vulkan)
             [this](const QString& text) { statusBar()->showMessage(text, 10'000); });
 
     createMenus();
+    arrangeDocks();
     updateLevelIndicator();
 
     QString error;
@@ -118,7 +119,14 @@ MainWindow::MainWindow(QVulkanInstance* vulkan)
     applyNavigationPreferences(loadNavigationPreferences());
 }
 
-MainWindow::~MainWindow() { stopBackgroundWork(); }
+MainWindow::~MainWindow() {
+    stopBackgroundWork();
+    // The viewport (the scene's owner) goes first, before the controllers that report on
+    // it, as it did when it was simply the first child: with tabbed docks Qt no longer
+    // destroys the children in creation order (cre --smoke-quit-mid-stroke saw the
+    // controllers go first).
+    delete centralWidget();
+}
 
 void MainWindow::closeEvent(QCloseEvent* event) {
     stopBackgroundWork(); // closing during a long level build waits for it
@@ -306,6 +314,7 @@ void MainWindow::createSculptMenu() {
     m_falloffDock = new FalloffDock(m_strokes, this);
     addDockWidget(Qt::RightDockWidgetArea, m_falloffDock);
     splitDockWidget(m_brushDock, m_falloffDock, Qt::Vertical); // both in view: no dock tab to reach
+    createAlphaPanels(sculptMenu); // MUDBOX_PARITY §5 stamps and stencils, PRD M3 brush presets
 }
 
 void MainWindow::createMeshMenu() {
@@ -442,6 +451,8 @@ void MainWindow::createViewMenu() {
     falloffPanel->setStatusTip(tr("Show or hide the current brush's falloff and pressure curves"));
     viewMenu->addAction(falloffPanel);
     m_hotkeys->registerAction(falloffPanel, QString());
+
+    addAlphaPanelToggles(viewMenu);
 
     QAction* cameraPanel = m_cameraDock->toggleViewAction();
     cameraPanel->setObjectName(QStringLiteral("window.cameraPanel"));

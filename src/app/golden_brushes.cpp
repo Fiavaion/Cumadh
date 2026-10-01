@@ -1,4 +1,5 @@
 #include "app/golden_brushes.h"
+#include "app/alpha_shelf.h"
 
 #include "app/main_window.h"
 #include "app/qt_paths.h"
@@ -188,9 +189,15 @@ QString GoldenBrushTest::show(int index) {
         return QStringLiteral("cannot read %1").arg(path);
     }
     std::string error;
-    const std::optional<sculpt::StrokeFixture> fixture =
+    std::optional<sculpt::StrokeFixture> fixture =
         sculpt::parseStrokeFixture(file.readAll().toStdString(), error);
-    if (!fixture) {
+    // The stamps and stencils fixtures name, decoded from the default libraries the app
+    // shows (MUDBOX_PARITY §5): the same pixels as the headless test's copies.
+    const sculpt::AlphaResolver alphas = [this](sculpt::AlphaKind kind, const std::string& name) {
+        return (kind == sculpt::AlphaKind::Stamp ? m_window->stamps() : m_window->stencils())
+            ->image(QString::fromStdString(name));
+    };
+    if (!fixture || !sculpt::resolveFixtureAlphas(*fixture, alphas, error)) {
         return QStringLiteral("%1: %2").arg(path, QString::fromStdString(error));
     }
     const std::filesystem::path root = toPath(m_goldenDir).parent_path().parent_path();
@@ -212,7 +219,8 @@ QString GoldenBrushTest::show(int index) {
         if (firstFile.open(QIODevice::ReadOnly)) {
             first = sculpt::parseStrokeFixture(firstFile.readAll().toStdString(), error);
         }
-        if (!first || sculpt::replayStroke(mesh, *first) == nullptr) {
+        if (!first || !sculpt::resolveFixtureAlphas(*first, alphas, error) ||
+            sculpt::replayStroke(mesh, *first) == nullptr) {
             return QStringLiteral("%1: its first stroke could not be replayed").arg(path);
         }
     }

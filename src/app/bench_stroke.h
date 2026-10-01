@@ -25,6 +25,10 @@
 // JSON document (p50, p95, max) and exits 0, or non-zero with a message. Every stroke
 // lands on the undo stack; the benchmark then undoes them all and checks the level's
 // positions are back bit for bit.
+//
+// With --bench-stamp <name> the Sculpt brush uses that stamp of the stamp library, and
+// with --bench-stencil <name> that stencil is shown, tiled, over the viewport (MUDBOX_PARITY
+// §5): the cost of the stamp and stencil factors per vertex (sculpt/dab_alpha.h).
 
 #include "core/math/vec.h"
 
@@ -42,6 +46,8 @@ class MainWindow;
 struct StrokeBenchOptions {
     uint64_t minimumFaces = 5'000'000;
     int strokes = 20;
+    QString stamp;   // a stamp for the Sculpt brush, or none
+    QString stencil; // a stencil shown tiled, or none
 };
 
 class StrokeBenchmark final : public QObject {

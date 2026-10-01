@@ -73,10 +73,11 @@ struct RenderContext {
 struct FrameState {
     Camera camera;
     render::DisplayOptions options;
-    VkExtent2D pixelSize{};     // drawable size in physical pixels
-    bool exposed = false;       // false while hidden or minimised: nothing is drawn
-    std::vector<bool> visible;  // per uploaded mesh (scene object); missing entries are shown
-    render::BrushCursor cursor; // in physical pixels
+    VkExtent2D pixelSize{};         // drawable size in physical pixels
+    bool exposed = false;           // false while hidden or minimised: nothing is drawn
+    std::vector<bool> visible;      // per uploaded mesh (scene object); missing entries are shown
+    render::BrushCursor cursor;     // in physical pixels
+    render::StencilOverlay stencil; // MUDBOX_PARITY §5, in physical pixels
 };
 
 // A mesh to upload and the BVH whose slot order its buffers take (render::MeshSource);

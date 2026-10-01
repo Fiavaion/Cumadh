@@ -14,6 +14,7 @@
 #include "app/smoke_multires.h"
 #include "app/smoke_nav.h"
 #include "app/smoke_render_thread.h"
+#include "app/smoke_stamps.h"
 #include "app/smoke_tablet.h"
 #include "app/smoke_test.h"
 #include "app/viewport/vulkan_viewport.h"
@@ -146,11 +147,17 @@ int main(int argc, char* argv[]) {
                                 "Freeze a generated sphere from the Mesh > Freeze menu, check the overlay, "
                                 "its stripes, hiding and opacity, freeze by curvature, undo everything, "
                                 "then exit. Exit code 0 means pass."));
+    const QCommandLineOption smokeStampsOption(
+        QStringLiteral("smoke-stamps"),
+        QApplication::translate(
+            "main", "Check the Stamps, Stencils and Brush Presets panels, the stencil's hotkeys and "
+                    "overlay, stamped and stencilled strokes, and the panels' layout, then exit. "
+                    "Exit code 0 means pass."));
     const QCommandLineOption smokeOutputOption(
         QStringLiteral("smoke-output"),
-        QApplication::translate(
-            "main", "With --smoke-nav, --smoke-tablet, --smoke-multires, --smoke-layers or --smoke-freeze: "
-                    "save the checked frames or panels as PNG files in <dir>."),
+        QApplication::translate("main", "With --smoke-nav, --smoke-tablet, --smoke-multires, --smoke-layers, "
+                                        "--smoke-freeze or --smoke-stamps: save the checked frames or panels as "
+                                        "PNG files in <dir>."),
         QStringLiteral("dir"));
     const QCommandLineOption languageOption(
         QStringLiteral("language"),
@@ -204,6 +211,16 @@ int main(int argc, char* argv[]) {
         QStringLiteral("bench-strokes"),
         QApplication::translate("main", "With --bench-stroke: strokes to draw (default 20)."),
         QStringLiteral("n"), QStringLiteral("20"));
+    const QCommandLineOption benchStampOption(
+        QStringLiteral("bench-stamp"),
+        QApplication::translate("main",
+                                "With --bench-stroke: the stamp the Sculpt brush uses (default none)."),
+        QStringLiteral("name"));
+    const QCommandLineOption benchStencilOption(
+        QStringLiteral("bench-stencil"),
+        QApplication::translate(
+            "main", "With --bench-stroke: a stencil shown tiled over the viewport (default none)."),
+        QStringLiteral("name"));
     const QCommandLineOption benchLayersOption(
         QStringLiteral("bench-layers"),
         QApplication::translate("main",
@@ -243,6 +260,7 @@ int main(int argc, char* argv[]) {
     parser.addOption(smokeDirtyUploadOption);
     parser.addOption(smokeLayersOption);
     parser.addOption(smokeFreezeOption);
+    parser.addOption(smokeStampsOption);
     parser.addOption(smokeOutputOption);
     parser.addOption(benchOption);
     parser.addOption(benchGenerateOption);
@@ -251,6 +269,8 @@ int main(int argc, char* argv[]) {
     parser.addOption(smokeQuitMidStrokeOption);
     parser.addOption(benchStrokeOption);
     parser.addOption(benchStrokesOption);
+    parser.addOption(benchStampOption);
+    parser.addOption(benchStencilOption);
     parser.addOption(benchLayersOption);
     parser.addOption(benchTogglesOption);
     parser.addOption(goldenBrushesOption);
@@ -271,11 +291,13 @@ int main(int argc, char* argv[]) {
     const bool benchStroke = parser.isSet(benchStrokeOption);
     const bool smokeLayers = parser.isSet(smokeLayersOption);
     const bool smokeFreeze = parser.isSet(smokeFreezeOption);
+    const bool smokeStamps = parser.isSet(smokeStampsOption);
     const bool benchLayers = parser.isSet(benchLayersOption);
     const bool goldenBrushes = parser.isSet(goldenBrushesOption);
     const bool smoke = smokeClear || smokeRender || smokeNav || smokeMultires || smokeTablet ||
                        smokeRenderThread || smokeDirtyUpload || smokeConcurrency || smokeQuitMidStroke ||
-                       bench || benchStroke || goldenBrushes || smokeLayers || benchLayers || smokeFreeze;
+                       bench || benchStroke || goldenBrushes || smokeLayers || benchLayers || smokeFreeze ||
+                       smokeStamps;
 
     cre::app::BenchOptions benchOptions;
     if (bench) {
@@ -301,6 +323,8 @@ int main(int argc, char* argv[]) {
         bool strokesOk = true;
         strokeOptions.minimumFaces = parser.value(benchStrokeOption).toULongLong(&facesOk);
         strokeOptions.strokes = parser.value(benchStrokesOption).toInt(&strokesOk);
+        strokeOptions.stamp = parser.value(benchStampOption);
+        strokeOptions.stencil = parser.value(benchStencilOption);
         if (!facesOk || !strokesOk || strokeOptions.minimumFaces == 0 || strokeOptions.strokes < 1) {
             std::fputs("cre --bench-stroke: give the level's face count (> 0) and --bench-strokes >= 1\n",
                        stderr);
@@ -366,7 +390,8 @@ int main(int argc, char* argv[]) {
                              : smokeMultires    ? parser.value(smokeMultiresOption)
                              : smokeDirtyUpload ? parser.value(smokeDirtyUploadOption)
                              : bench || benchStroke || goldenBrushes || smokeConcurrency ||
-                                     smokeQuitMidStroke || smokeLayers || benchLayers || smokeFreeze
+                                     smokeQuitMidStroke || smokeLayers || benchLayers || smokeFreeze ||
+                                     smokeStamps
                                  ? QString() // the benchmarks and these tests make their own
                                  : parser.positionalArguments().value(0);
     if (!meshPath.isEmpty()) {
@@ -394,7 +419,11 @@ int main(int argc, char* argv[]) {
     std::unique_ptr<cre::app::LayersSmokeTest> layersTest;
     std::unique_ptr<cre::app::FreezeSmokeTest> freezeTest;
     std::unique_ptr<cre::app::LayerBenchmark> layerBenchmark;
-    if (smokeFreeze) {
+    std::unique_ptr<cre::app::StampsSmokeTest> stampsTest;
+    if (smokeStamps) {
+        stampsTest = std::make_unique<cre::app::StampsSmokeTest>(&window, parser.value(smokeOutputOption));
+        stampsTest->start();
+    } else if (smokeFreeze) {
         freezeTest = std::make_unique<cre::app::FreezeSmokeTest>(&window, parser.value(smokeOutputOption));
         freezeTest->start();
     } else if (smokeLayers) {

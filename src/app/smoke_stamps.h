@@ -1,0 +1,86 @@
+#pragma once
+
+// `cre --smoke-stamps [--smoke-output <dir>]`: stamps, stencils and brush presets in the
+// real application (MUDBOX_PARITY §5, §8 Q and S; PRD M3), and two UI fixes that came
+// with them. Runs from Qt's test locations, with the user's stamp, stencil and preset
+// folders emptied first. In order:
+//   docks      Objects, Camera and Layers form one tab group with Layers in front;
+//              Stamps, Stencils and Brush Presets another with Stamps in front
+//   libraries  the Stamps and Stencils panels list "None" and every image of the
+//              default libraries (assets/), in their order, each with a thumbnail and a
+//              decoded image; no warnings
+//   keyboard   arrow keys in the Stamps list give the current brush that stamp (and
+//              Home, "None", takes it away); in the Stencils list they choose the stencil
+//   drag       S held (the Transform Stencil hotkey, default S, remappable) with a left,
+//              middle or right drag moves, turns and scales the stencil by dragStencil's
+//              amounts, without sculpting or moving the camera; releasing S disarms it
+//   overlay    the stencil is drawn over the viewport; Q (Show Stencil) hides it, giving
+//              back the frame without a stencil, and shows it again
+//   strokes    end to end through the panels and the stroke worker: a black user stamp
+//              (added through the user folder) moves nothing, "None" moves the surface;
+//              a black stencil shown moves nothing, hidden it does not act
+//   presets    Save Current Brush… (the panel's button and its name dialog) writes the
+//              preset to the user library; after changing the brush, Enter on its row
+//              loads it back, equal; a fresh read of the folder holds it; Export… then
+//              Import… round-trips a default preset; Delete removes it and its file
+//   check boxes  a selected row's visibility check box in the Objects and Layers panels
+//              shows its checked state (check_box_checks.h)
+//   sizes      at 1366 x 768 and 1920 x 1080 the Layers and Stamps lists show at least
+//              four rows (window grabs saved with --smoke-output)
+// Fails on any Vulkan validation error.
+
+#include "app/smoke_test.h"
+#include "core/math/vec.h"
+#include "render/renderer.h"
+
+#include <QObject>
+#include <QString>
+#include <QStringList>
+
+#include <vector>
+
+namespace cre::app {
+
+class MainWindow;
+
+class StampsSmokeTest final : public QObject {
+    Q_OBJECT
+
+  public:
+    StampsSmokeTest(MainWindow* window, const QString& outputDirectory);
+
+    // Starts the run. Calls QCoreApplication::exit with a SmokeResult.
+    void start();
+
+  private:
+    void run();
+    bool load();
+    void checkDocks();
+    void checkLibraries();
+    void checkKeyboardSelection();
+    void checkStencilDrag();
+    void checkOverlay();
+    void checkStrokes();
+    void checkPresets();
+    void checkCheckBoxes();
+    void checkSizes();
+
+    // A stroke across the sphere; returns whether the level's positions changed.
+    bool strokeMoves();
+    void pressKey(int key);
+    void releaseKey(int key);
+    void mouseDrag(Qt::MouseButton button, Vec2 from, Vec2 to);
+    bool waitFrames(int frames, int timeoutMs);
+    std::vector<render::Rgb8> frame(const QString& name);
+    void check(bool ok, const QString& what);
+    void finish();
+
+    MainWindow* m_window;
+    QString m_outputDirectory;
+    QString m_scratch; // images the test writes
+    int m_timestamp = 0;
+    QStringList m_failures;
+    QStringList m_notes;
+};
+
+} // namespace cre::app

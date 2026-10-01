@@ -35,6 +35,13 @@ set_tests_properties(cre_smoke_dirty_upload PROPERTIES LABELS gpu TIMEOUT 300)
 # undone. Fails on any validation error.
 add_test(NAME cre_smoke_layers COMMAND cre --smoke-layers)
 set_tests_properties(cre_smoke_layers PROPERTIES LABELS gpu TIMEOUT 300)
+# Stamps, stencils and brush presets (PRD M3, MUDBOX_PARITY §5, §8 Q and S): the library
+# panels list the default assets; arrow keys choose stamps and stencils; S+drag moves,
+# turns and scales the stencil; Q hides its overlay; black user stamps and stencils hold
+# strokes back end to end; a preset saved from the panel loads back equal; selected rows'
+# check boxes show their state; the panels' lists keep usable heights at 1366 x 768.
+add_test(NAME cre_smoke_stamps COMMAND cre --smoke-stamps)
+set_tests_properties(cre_smoke_stamps PROPERTIES LABELS gpu TIMEOUT 300)
 
 # Freeze (PRD M3 "Freeze (mask) painting, invert, clear, freeze by curvature/level
 # border", MUDBOX_PARITY §7 "frozen shown as blue overlay with adjustable opacity",

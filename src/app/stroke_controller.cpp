@@ -1,7 +1,9 @@
 #include "app/stroke_controller.h"
 
+#include "app/alpha_shelf.h"
 #include "app/layer_controller.h"
 #include "app/level_controller.h"
+#include "app/stencil_controller.h"
 #include "app/symmetry_controller.h"
 #include "app/viewport/pointer_input.h"
 #include "app/viewport/viewport_navigator.h"
@@ -9,6 +11,7 @@
 #include "core/multires/multires_mesh.h"
 #include "core/scene/navigation.h"
 #include "core/scene/scene.h"
+#include "sculpt/stroke_fixture.h"
 
 #include <QEvent>
 #include <QGuiApplication>
@@ -180,6 +183,39 @@ void StrokeController::setStrengthOnPressure(const sculpt::PressureMapping& mapp
         preset.strengthOnPressure = mapping;
         emit settingsChanged();
     }
+}
+
+void StrokeController::setStamp(const sculpt::StampOptions& stamp) {
+    using sculpt::StampOptions;
+    sculpt::StampOptions value = stamp;
+    value.angle = std::clamp(value.angle, -StampOptions::kMaxAngle, StampOptions::kMaxAngle);
+    value.scale = std::clamp(value.scale, 0.01f, StampOptions::kMaxScale);
+    value.randomRotation = std::clamp(value.randomRotation, 0.0f, StampOptions::kMaxRandomRotation);
+    value.randomScale = std::clamp(value.randomScale, 0.0f, StampOptions::kMaxRandomScale);
+    value.randomStrength = std::clamp(value.randomStrength, 0.0f, 1.0f);
+    value.fade = std::clamp(value.fade, 0.0f, 1.0f);
+    value.spacing =
+        std::clamp(value.spacing, sculpt::BrushPreset::kMinSpacing, sculpt::BrushPreset::kMaxSpacing);
+    sculpt::BrushPreset& preset = m_presets[static_cast<std::size_t>(m_brush)];
+    if (!(value == preset.stamp)) {
+        preset.stamp = value;
+        emit settingsChanged();
+    }
+}
+
+bool StrokeController::applyPreset(const sculpt::BrushPreset& preset) {
+    const std::optional<sculpt::BrushKind> kind = sculpt::brushKindFromId(preset.brush);
+    if (!kind) {
+        return false;
+    }
+    m_presets[static_cast<std::size_t>(*kind)] = preset;
+    if (*kind != m_brush) {
+        setBrush(*kind); // emits settingsChanged
+    } else {
+        emit settingsChanged();
+        updateCursor();
+    }
+    return true;
 }
 
 void StrokeController::setSize(float pixels) {
@@ -422,6 +458,12 @@ void StrokeController::beginStroke(const input::PointerSample& sample, Qt::Keybo
     }
     if (m_symmetry != nullptr) {
         settings.symmetry = m_symmetry->strokeSymmetry(*object, scene->objects[*object].mesh); // §3 Mirror
+    }
+    if (m_stamps != nullptr && settings.preset.stamp.enabled) { // §5: the brush's stamp image
+        settings.stampImage = m_stamps->image(QString::fromStdString(settings.preset.stamp.image));
+    }
+    if (m_stencil != nullptr) { // §5: the stencil modulates every brush
+        settings.stencil = m_stencil->strokeStencil();
     }
     m_strokeBrush = settings.brush;
     // The worker shares ownership of the scene (through the mesh) and of the lock

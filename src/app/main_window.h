@@ -18,7 +18,9 @@ struct DisplayOptions;
 
 namespace cre::app {
 
+class AlphaShelf;
 class BrushDock;
+class BrushPresets;
 class CameraDock;
 class FalloffDock;
 class FreezeController;
@@ -28,6 +30,10 @@ class LayersDock;
 class LevelController;
 class ObjectsDock;
 class PointerInputRecorder;
+class PresetDock;
+class StampDock;
+class StencilController;
+class StencilDock;
 class StrokeController;
 class SymmetryController;
 class TabletDock;
@@ -35,9 +41,16 @@ class ViewportNavigator;
 class VulkanViewport;
 
 // The application shell: the Vulkan viewport, the File, Edit, Mesh, Sculpt and View
-// menus, the Objects, Layers, Sculpt Tools, Camera and Tablet Diagnostics panels and a status
-// bar that also shows the current object's subdivision level. More docks arrive with
-// the milestones that need them.
+// menus, the Objects, Layers, Sculpt Tools, Camera and Tablet Diagnostics panels, the
+// Stamps, Stencils and Brush Presets panels (main_window_alphas.cpp) and a status bar
+// that also shows the current object's subdivision level. More docks arrive with the
+// milestones that need them.
+//
+// Dock layout (arrangeDocks): the right column holds Objects, Camera and Layers as one
+// tab group (Layers in front), then Sculpt Tools, then Falloff; the left column holds
+// Stamps, Stencils and Brush Presets as another tab group (Stamps in front). So each
+// list gets a usable height on a 1366 x 768 screen; every panel stays one View menu
+// command away.
 //
 // Every command is a QAction with a stable object name (e.g. "view.wireframe")
 // registered with the hotkey system (hotkeys.h), which owns its shortcut, so every
@@ -71,6 +84,13 @@ class MainWindow final : public QMainWindow {
     LayerController* layers() const { return m_layerController; }
     FreezeController* freeze() const { return m_freeze; }
     LayersDock* layersDock() const { return m_layersDock; }
+    AlphaShelf* stamps() const { return m_stamps; }
+    AlphaShelf* stencils() const { return m_stencils; }
+    StencilController* stencil() const { return m_stencil; }
+    BrushPresets* brushPresets() const { return m_brushPresets; }
+    StampDock* stampDock() const { return m_stampDock; }
+    StencilDock* stencilDock() const { return m_stencilDock; }
+    PresetDock* presetDock() const { return m_presetDock; }
     QLabel* levelIndicator() const { return m_levelIndicator; }
 
     // The tablet API in effect (platform::activeTabletApi()), shown in the Tablet
@@ -108,6 +128,11 @@ class MainWindow final : public QMainWindow {
     void createViewMenu();
     void updateLevelIndicator();
     void createCameraMenus(QMenu* viewMenu);
+    // main_window_alphas.cpp: the stamp and stencil libraries, the stencil, brush presets
+    // and their panels and commands (MUDBOX_PARITY §5, PRD M3).
+    void createAlphaPanels(QMenu* sculptMenu);
+    void addAlphaPanelToggles(QMenu* viewMenu);
+    void arrangeDocks();
     QAction* addCommand(QMenu* menu, const QString& id, const QString& text, const QString& defaultShortcut,
                         const QString& statusTip);
     void importMeshWithDialog();
@@ -134,6 +159,13 @@ class MainWindow final : public QMainWindow {
     LayerController* m_layerController = nullptr;
     FreezeController* m_freeze = nullptr;
     LayersDock* m_layersDock = nullptr;
+    AlphaShelf* m_stamps = nullptr;
+    AlphaShelf* m_stencils = nullptr;
+    StencilController* m_stencil = nullptr;
+    BrushPresets* m_brushPresets = nullptr;
+    StampDock* m_stampDock = nullptr;
+    StencilDock* m_stencilDock = nullptr;
+    PresetDock* m_presetDock = nullptr;
     QAction* m_importAction = nullptr;
     QAction* m_undoAction = nullptr;
     QAction* m_redoAction = nullptr;

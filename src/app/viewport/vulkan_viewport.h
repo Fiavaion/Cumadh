@@ -175,6 +175,10 @@ class VulkanViewport final : public QWindow {
     // the next frames until hideBrushCursor().
     void showBrushCursor(QPointF centre, float radius);
     void hideBrushCursor();
+    // The stencil overlay (render/stencil_overlay.h, MUDBOX_PARITY §5), its placement in
+    // logical pixels of this window. Drawn by the render thread until replaced.
+    void setStencilOverlay(const render::StencilOverlay& overlay);
+    const render::StencilOverlay& stencilOverlay() const { return m_stencil; }
 
     int framesPresented() const { return m_framesPresented; }
 
@@ -250,6 +254,7 @@ class VulkanViewport final : public QWindow {
     bool m_cursorShown = false;
     QPointF m_cursorCentre; // logical pixels
     float m_cursorRadius = 0.0f;
+    render::StencilOverlay m_stencil; // logical pixels
     RenderInfo m_info;
     bool m_rendererRunning = false;
     bool m_renderFailed = false; // do not restart a renderer that could not start
