@@ -34,13 +34,14 @@ bool createAndUpload(gpu::Device& device, gpu::Buffer& buffer, VkBufferUsageFlag
 
 // Uploads `values` (one per vertex) into a new vertex buffer, in `order`'s slot order
 // if given.
-bool uploadVertexStream(gpu::Device& device, gpu::Buffer& buffer, const std::vector<Vec3>& values,
+template <typename T>
+bool uploadVertexStream(gpu::Device& device, gpu::Buffer& buffer, const std::vector<T>& values,
                         const LevelBvh* order) {
     const VkBufferUsageFlags usage = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT;
     if (order == nullptr) {
         return createAndUpload(device, buffer, usage, values);
     }
-    std::vector<Vec3> ordered(values.size());
+    std::vector<T> ordered(values.size());
     const std::span<const uint32_t> slotVertex = order->slotVertex();
     for (std::size_t slot = 0; slot < ordered.size(); ++slot) {
         ordered[slot] = values[slotVertex[slot]];
@@ -75,6 +76,11 @@ bool GpuMesh::upload(gpu::Device& device, const Mesh& mesh, const LevelBvh* orde
     if (ok) {
         ok = uploadVertexStream(device, normals, computeVertexNormals(mesh), order);
     }
+    if (ok) { // a level without a mask shows none (all zero)
+        ok = mesh.freeze.size() == mesh.positions.size()
+                 ? uploadVertexStream(device, freeze, mesh.freeze, order)
+                 : uploadVertexStream(device, freeze, std::vector<float>(mesh.positions.size(), 0.0f), order);
+    }
     if (ok) {
         std::vector<uint32_t> triangleIndices = triangulateFaces(mesh);
         for (uint32_t& index : triangleIndices) {
@@ -98,9 +104,9 @@ bool GpuMesh::upload(gpu::Device& device, const Mesh& mesh, const LevelBvh* orde
     }
 
     const double seconds = std::chrono::duration<double>(Clock::now() - start).count();
-    const double megabytes =
-        static_cast<double>(positions.size() + normals.size() + triangles.size() + edges.size()) /
-        (1024.0 * 1024.0);
+    const double megabytes = static_cast<double>(positions.size() + normals.size() + freeze.size() +
+                                                 triangles.size() + edges.size()) /
+                             (1024.0 * 1024.0);
     spdlog::info("Uploaded mesh: {} vertices, {} triangles, {} edges, {:.1f} MiB of GPU buffers, in {:.2f} s",
                  vertexCount, triangleIndexCount / 3, edgeIndexCount / 2, megabytes, seconds);
     return true;
@@ -111,7 +117,7 @@ bool GpuMesh::patchWrites(const VertexPatch& patch, std::vector<gpu::BufferWrite
         return false;
     }
     const std::size_t first = writes.size();
-    // All positions, then all normals: one vkCmdCopyBuffer per buffer.
+    // All positions, then all normals, then the mask: one vkCmdCopyBuffer per buffer.
     for (const bool normal : {false, true}) {
         const std::vector<Vec3>& values = normal ? patch.normals : patch.positions;
         for (const VertexPatch::Range& range : patch.ranges) {
@@ -124,6 +130,14 @@ bool GpuMesh::patchWrites(const VertexPatch& patch, std::vector<gpu::BufferWrite
             writes.push_back({normal ? &normals : &positions, VkDeviceSize{range.firstSlot} * sizeof(Vec3),
                               std::as_bytes(data)});
         }
+    }
+    for (const VertexPatch::Range& range : patch.ranges) {
+        if (uint64_t{range.offset} + range.count > patch.freeze.size()) {
+            writes.resize(first);
+            return false;
+        }
+        const std::span<const float> data(patch.freeze.data() + range.offset, range.count);
+        writes.push_back({&freeze, VkDeviceSize{range.firstSlot} * sizeof(float), std::as_bytes(data)});
     }
     // `bounds` stays as uploaded: it only sizes the grid, which follows the model
     // coarsely, and the next full upload (another level shown) renews it.

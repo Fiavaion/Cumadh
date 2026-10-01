@@ -5,6 +5,8 @@
 // Buffers, one per stream so each can be updated alone:
 //   positions  Vec3 per vertex        (vertex buffer, binding 0)
 //   normals    Vec3 per vertex        (vertex buffer, binding 1)
+//   freeze     float per vertex       (vertex buffer, binding 2): the freeze mask for the
+//                                      overlay (Mesh::freeze, 0 without one; ADR-014)
 //   triangles  3 x uint32 per triangle (index buffer for the surface)
 //   edges      2 x uint32 per edge     (index buffer for the wireframe overlay)
 // Indices are 32-bit, so a mesh can have up to 4 G vertices; 20 M polygons need
@@ -40,6 +42,7 @@ namespace cre::render {
 struct GpuMesh {
     gpu::Buffer positions;
     gpu::Buffer normals;
+    gpu::Buffer freeze;
     gpu::Buffer triangles;
     gpu::Buffer edges;
     uint32_t vertexCount = 0;
@@ -54,7 +57,7 @@ struct GpuMesh {
     bool upload(gpu::Device& device, const Mesh& mesh, const LevelBvh* order, std::string& error);
 
     // Appends the buffer writes that copy `patch` into the vertex buffers (positions,
-    // then normals). False (nothing appended) if it is in another order than the
+    // then normals, then the freeze mask). False (nothing appended) if it is in another order than the
     // buffers or does not fit them.
     bool patchWrites(const VertexPatch& patch, std::vector<gpu::BufferWrite>& writes) const;
 };

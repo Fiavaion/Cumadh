@@ -3,7 +3,8 @@
 // The viewport renderer (ARCHITECTURE §6): draws the scene into a frame target.
 //
 // Passes, in order, inside one dynamic-rendering scope:
-//   1. mesh surfaces, matcap shaded, one draw per object  (MUDBOX_PARITY §10, §11)
+//   1. mesh surfaces, matcap shaded, one draw per object  (MUDBOX_PARITY §10, §11), with
+//      the freeze overlay: blue tint and stripes where frozen (§7, ADR-014)
 //   2. wireframe overlay of the polygon edges, optional  (§10, hotkey W in §8)
 //   3. ground plane and grid on y = 0, each optional     (§10)
 //   4. the brush cursor, a ring over everything, optional (§3 Size; BrushCursor)
@@ -56,6 +57,10 @@ struct DisplayOptions {
     bool wireframe = false;
     bool grid = true;
     bool groundPlane = true;
+    // MUDBOX_PARITY §7 "frozen shown as blue overlay with adjustable opacity" (ADR-014).
+    bool showFreeze = true;
+    float freezeOpacity = 0.6f;       // 0..1
+    float freezeStripePixels = 12.0f; // the stripes' period in framebuffer pixels
 };
 
 // The brush cursor: a screen-space ring around the pointer whose radius is the brush
@@ -141,8 +146,8 @@ class Renderer {
     explicit Renderer(gpu::Device& device) : m_device(device) {}
     bool createMatcap(std::string& error);
     bool createPipelines(std::string& error);
-    void recordMeshes(VkCommandBuffer commands, const Camera& camera, float aspect, bool wireframe,
-                      const std::vector<bool>& visible) const;
+    void recordMeshes(VkCommandBuffer commands, const Camera& camera, float aspect,
+                      const DisplayOptions& options, const std::vector<bool>& visible) const;
     void recordGrid(VkCommandBuffer commands, const Camera& camera, float aspect,
                     const DisplayOptions& options) const;
     void recordCursor(VkCommandBuffer commands, VkExtent2D extent, const BrushCursor& cursor) const;

@@ -20,7 +20,8 @@ namespace {
 // Push constants, laid out exactly as the shaders declare them (shaders/*.vert).
 struct MeshPush {
     Mat4 viewProjection;
-    Mat4 view;
+    float viewRows[3][4];   // the view matrix's rotation, by rows
+    float freezeOverlay[4]; // opacity (0: hidden), stripe period in framebuffer pixels, unused x2
 };
 struct WireframePush {
     Mat4 viewProjection;
@@ -168,7 +169,8 @@ bool Renderer::createPipelines(std::string& error) {
     mesh.vertexShader = shaders::meshVert();
     mesh.fragmentShader = shaders::meshFrag();
     mesh.fragmentConstants = srgbConstant;
-    mesh.vertexStreams = {vec3Stream, vec3Stream}; // positions, normals
+    const gpu::VertexStream floatStream{sizeof(float), VK_FORMAT_R32_SFLOAT};
+    mesh.vertexStreams = {vec3Stream, vec3Stream, floatStream}; // positions, normals, freeze
     // Push the surface slightly away from the camera so the wireframe drawn on top of
     // it wins the depth test (reversed depth: negative bias = farther).
     mesh.depthBiasConstant = -1.0f;
@@ -396,7 +398,7 @@ void Renderer::record(VkCommandBuffer commands, const FrameTarget& target, const
     const float aspect =
         static_cast<float>(target.extent.width) / std::max(1.0f, float(target.extent.height));
     if (!m_meshes.empty()) {
-        recordMeshes(commands, camera, aspect, options.wireframe, visible);
+        recordMeshes(commands, camera, aspect, options, visible);
     }
     if (options.grid || options.groundPlane) {
         recordGrid(commands, camera, aspect, options);
@@ -417,13 +419,21 @@ void Renderer::record(VkCommandBuffer commands, const FrameTarget& target, const
 
 // One indexed draw per shown object (and one more per object for the wireframe); the
 // pipeline, matcap and camera are bound once for all of them.
-void Renderer::recordMeshes(VkCommandBuffer commands, const Camera& camera, float aspect, bool wireframe,
-                            const std::vector<bool>& visible) const {
+void Renderer::recordMeshes(VkCommandBuffer commands, const Camera& camera, float aspect,
+                            const DisplayOptions& options, const std::vector<bool>& visible) const {
     const gpu::DeviceFunctions& vk = m_device.vk();
     const auto shown = [&visible](std::size_t index) { return index >= visible.size() || visible[index]; };
-    const VkDeviceSize offsets[] = {0, 0};
+    const VkDeviceSize offsets[] = {0, 0, 0};
 
-    const MeshPush push{camera.viewProjection(aspect), camera.viewMatrix()};
+    MeshPush push{camera.viewProjection(aspect), {}, {}};
+    const Mat4 view = camera.viewMatrix();
+    for (int row = 0; row < 3; ++row) {
+        for (int column = 0; column < 3; ++column) {
+            push.viewRows[row][column] = view.at(row, column);
+        }
+    }
+    push.freezeOverlay[0] = options.showFreeze ? std::clamp(options.freezeOpacity, 0.0f, 1.0f) : 0.0f;
+    push.freezeOverlay[1] = options.freezeStripePixels;
     vk.vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, m_meshPipeline.handle());
     vk.vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, m_meshPipeline.layout(), 0, 1,
                                &m_matcapSet, 0, nullptr);
@@ -434,13 +444,13 @@ void Renderer::recordMeshes(VkCommandBuffer commands, const Camera& camera, floa
             continue;
         }
         const GpuMesh& mesh = *m_meshes[i];
-        const VkBuffer streams[] = {mesh.positions.handle(), mesh.normals.handle()};
-        vk.vkCmdBindVertexBuffers(commands, 0, 2, streams, offsets);
+        const VkBuffer streams[] = {mesh.positions.handle(), mesh.normals.handle(), mesh.freeze.handle()};
+        vk.vkCmdBindVertexBuffers(commands, 0, 3, streams, offsets);
         vk.vkCmdBindIndexBuffer(commands, mesh.triangles.handle(), 0, VK_INDEX_TYPE_UINT32);
         vk.vkCmdDrawIndexed(commands, mesh.triangleIndexCount, 1, 0, 0, 0);
     }
 
-    if (!wireframe) {
+    if (!options.wireframe) {
         return;
     }
     WireframePush wirePush{push.viewProjection, {}};
