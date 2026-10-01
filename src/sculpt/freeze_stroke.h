@@ -19,6 +19,12 @@
 // each clamped to [0, 1] and snapped (snapFreeze), so painting at full weight freezes
 // exactly and painting softly reaches 1 in a few passes rather than never.
 //
+// Stamps and stencils (MUDBOX_PARITY §5 "Stencil modulates any sculpt or paint tool"):
+// w is multiplied by the brush's stamp and the viewport's stencil as in StrokeEngine
+// (dab_alpha.h). With no region scan here, the stamp lies in the plane facing the
+// camera through the hit; a World or Local mirror gather takes the stamp reflected
+// (the mirror image), Tangent and Topological partners take their primary's weight.
+//
 // Symmetry (§3 "Mirror", ADR-012) mirrors the mask as it mirrors a sculpt stroke: World
 // and Local gather a second time around the reflected hit point; Tangent and Topological
 // give each gathered vertex's topological partner the same weight (a mask needs no
@@ -37,6 +43,7 @@
 #include "core/math/vec.h"
 #include "core/scene/camera.h"
 #include "core/undo/freeze_commands.h"
+#include "sculpt/dab_alpha.h"
 #include "sculpt/falloff_curve.h"
 #include "sculpt/stroke_engine.h"
 #include "sculpt/stroke_sampler.h"
@@ -81,7 +88,8 @@ class FreezeStroke {
   private:
     void applyDabs();
     void applyDab(const Dab& dab);
-    // Appends (vertex, weight) of the vertices within `radius` of `centre`.
+    // Appends (vertex, weight) of the vertices within `radius` of `centre`, the weight
+    // times the stamp and stencil as placed (m_alpha).
     void gatherWeights(Vec3 centre, float radius, float strength);
     // m_means[i] = the mean mask value of m_vertices[i]'s edge neighbours.
     void neighbourMeans(const Mesh& level, const LevelBvh& bvh);
@@ -94,6 +102,7 @@ class FreezeStroke {
     FalloffLut m_falloff;
     StrokeSampler m_sampler;
     FreezeRecorder m_recorder;
+    DabAlpha m_alpha; // the stamp and stencil factors (dab_alpha.h)
     std::size_t m_level = 0;
     bool m_started = false;
     const MirrorMap* m_map = nullptr; // Tangent, Topological

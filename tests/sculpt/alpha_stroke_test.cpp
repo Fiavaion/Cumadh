@@ -13,6 +13,7 @@
 #include "alpha_test_support.h"
 #include "core/mesh/mesh.h"
 #include "core/scene/navigation.h"
+#include "sculpt/freeze_stroke.h"
 #include "sculpt/ops/brush_op.h"
 #include "sculpt/stroke_engine.h"
 #include "sculpt/stroke_fixture.h"
@@ -400,5 +401,52 @@ TEST_CASE("A stencil moved on screen selects other vertices: it is projected thr
     const PixelProjection project(sphereCamera(), kViewport);
     for (const uint32_t v : right) {
         CHECK(project(before[v])->x > 400.0f - 1.0f);
+    }
+}
+
+// TD-008: the Freeze brush (sculpt/freeze_stroke.h) is modulated like every other brush.
+TEST_CASE("A stencil and a stamp shape a Freeze stroke", "[sculpt][stencil][stamp][freeze]") {
+    const auto freezeWith = [](const StrokeSettings& settings) {
+        MultiresMesh mesh = goldenSphere(3);
+        FreezeStroke stroke(mesh, settings, sphereCamera());
+        REQUIRE(stroke.begin());
+        stroke.add(penAt(0.0, kClick, 1.0f), kViewport);
+        stroke.finish("freeze");
+        std::vector<uint32_t> frozen;
+        const Mesh& level = mesh.active();
+        for (uint32_t v = 0; v < level.positions.size(); ++v) {
+            if (freezeAt(level, v) > 0.0f) {
+                frozen.push_back(v);
+            }
+        }
+        return frozen;
+    };
+    const std::vector<Vec3> before = goldenSphere(3).active().positions;
+    const PixelProjection project(sphereCamera(), kViewport);
+    StrokeSettings settings = settingsFor(BrushKind::Freeze);
+    settings.preset.size = 40.0f;
+    const std::size_t plain = freezeWith(settings).size();
+    REQUIRE(plain > 20);
+
+    StrokeSettings stencilled = settings; // white left of x = 400
+    stencilled.stencil.image = makeAlpha(800, 600, [](int x, int) { return x < 400 ? 255 : 0; });
+    stencilled.stencil.options.enabled = true;
+    stencilled.stencil.placement.centre = Vec2{400.0f, 300.0f};
+    const std::vector<uint32_t> left = freezeWith(stencilled);
+    REQUIRE(left.size() > 10);
+    CHECK(left.size() < plain * 3 / 4);
+    for (const uint32_t v : left) {
+        CHECK(project(before[v])->x < 400.0f + 1.0f);
+    }
+
+    StrokeSettings stamped = settings; // the right half of the image
+    stamped.preset.stamp.enabled = true;
+    stamped.preset.stamp.scale = 1.5f;
+    stamped.stampImage = makeAlpha(64, 64, [](int x, int) { return x >= 32 ? 255 : 0; });
+    const std::vector<uint32_t> right = freezeWith(stamped);
+    REQUIRE(right.size() > 10);
+    CHECK(right.size() < plain * 3 / 4);
+    for (const uint32_t v : right) {
+        CHECK(project(before[v])->x > 400.0f - 1.5f);
     }
 }

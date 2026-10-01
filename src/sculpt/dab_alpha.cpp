@@ -54,20 +54,24 @@ void DabAlpha::placeMirror(Vec3 centre, Vec3 axisU, Vec3 axisV) {
 
 void DabAlpha::modulate(const Mesh& level, std::span<const uint32_t> vertices,
                         std::span<float> weights) const {
+    for (std::size_t i = 0; i < vertices.size(); ++i) {
+        weights[i] *= factor(level, vertices[i]);
+    }
+}
+
+float DabAlpha::factor(const Mesh& level, uint32_t vertex) const {
     // Outside the view (behind the eye): as outside the image, which samples 0.
     constexpr float kNaN = std::numeric_limits<float>::quiet_NaN();
-    for (std::size_t i = 0; i < vertices.size(); ++i) {
-        const Vec3 p = level.positions[vertices[i]];
-        float factor = 1.0f;
-        if (m_stampOn) {
-            factor *= stampWeight(m_frame, p);
-        }
-        if (m_stencilOn) {
-            const std::optional<Vec2> pixel = m_projection(p);
-            factor *= stencilWeight(m_stencilFrame, pixel ? *pixel : Vec2{kNaN, kNaN});
-        }
-        weights[i] *= factor;
+    const Vec3 p = level.positions[vertex];
+    float factor = 1.0f;
+    if (m_stampOn) {
+        factor *= stampWeight(m_frame, p);
     }
+    if (m_stencilOn) {
+        const std::optional<Vec2> pixel = m_projection(p);
+        factor *= stencilWeight(m_stencilFrame, pixel ? *pixel : Vec2{kNaN, kNaN});
+    }
+    return factor;
 }
 
 } // namespace cre::sculpt

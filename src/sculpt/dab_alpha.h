@@ -83,8 +83,10 @@ class DabAlpha {
     void placeMirror(Vec3 centre, Vec3 axisU, Vec3 axisV);
     const StampDabFrame& stampFrame() const { return m_frame; }
 
-    // weights[i] *= stamp(level.positions[vertices[i]]) x stencil(its pixel), as placed.
+    // weights[i] *= factor(level, vertices[i]).
     void modulate(const Mesh& level, std::span<const uint32_t> vertices, std::span<float> weights) const;
+    // stamp(level.positions[vertex]) x stencil(its pixel), as placed; 1 when inactive.
+    float factor(const Mesh& level, uint32_t vertex) const;
 
   private:
     StampOptions m_stamp;

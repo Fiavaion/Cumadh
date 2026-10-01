@@ -34,7 +34,8 @@ float FreezeStroke::update(Mode mode, float f, float w, float mean) {
 
 FreezeStroke::FreezeStroke(MultiresMesh& mesh, const StrokeSettings& settings, const Camera& camera)
     : m_mesh(mesh), m_settings(settings), m_camera(camera), m_mode(modeFor(settings)),
-      m_falloff(settings.preset.falloff), m_sampler(settings.preset), m_recorder(mesh) {}
+      m_falloff(settings.preset.falloff), m_sampler(settings.preset), m_recorder(mesh),
+      m_alpha(settings.preset.stamp, settings.stampImage, settings.stencil, camera) {}
 
 FreezeStroke::~FreezeStroke() = default;
 
@@ -76,6 +77,7 @@ std::unique_ptr<FreezeDelta> FreezeStroke::finish(std::string label) {
 
 void FreezeStroke::applyDabs() {
     for (const Dab& dab : m_dabs) {
+        m_alpha.seed(dab); // the stroke's first dab seeds the stamp's randomness
         applyDab(dab);
     }
     m_dabs.clear();
@@ -84,8 +86,10 @@ void FreezeStroke::applyDabs() {
 void FreezeStroke::gatherWeights(Vec3 centre, float radius, float strength) {
     m_gathered.clear();
     m_mesh.gather(centre, radius, m_gathered);
+    const Mesh& level = m_mesh.level(m_level);
     for (const GatherHit& g : m_gathered) {
-        const float w = std::clamp(m_falloff.sample(g.distance / radius) * strength, 0.0f, 1.0f);
+        const float alpha = m_alpha.active() ? m_alpha.factor(level, g.vertex) : 1.0f;
+        const float w = std::clamp(m_falloff.sample(g.distance / radius) * strength * alpha, 0.0f, 1.0f);
         // A non-negative float's bits sort like its value: the largest weight of a vertex
         // reached twice sorts last.
         m_entries.push_back(uint64_t{g.vertex} << 32 | std::bit_cast<uint32_t>(w));
@@ -103,11 +107,24 @@ void FreezeStroke::applyDab(const Dab& dab) {
     if (!(radius > 0.0f)) {
         return;
     }
+    if (m_alpha.active()) {
+        // No region scan here: the stamp faces the camera (a zero normal, stamp.h).
+        const Vec3 travel = m_camera.right() * dab.direction.x - m_camera.up() * dab.direction.y;
+        m_alpha.place(
+            StampDabGeometry{hit->point, radius, Vec3{}, normalize(travel), m_camera.right(), m_camera.up()},
+            m_viewport);
+    }
     m_entries.clear();
     gatherWeights(hit->point, radius, dab.strength);
     const SymmetryMode symmetry = m_settings.symmetry.mode;
     if (symmetry == SymmetryMode::World || symmetry == SymmetryMode::Local) {
-        gatherWeights(m_settings.symmetry.plane.reflect(hit->point), radius, dab.strength);
+        const MirrorPlane& plane = m_settings.symmetry.plane;
+        if (m_alpha.active()) { // the mirror image of the primary's stamp
+            const StampDabFrame& primary = m_alpha.stampFrame();
+            m_alpha.placeMirror(plane.reflect(hit->point), plane.reflectVector(primary.axisU),
+                                plane.reflectVector(primary.axisV));
+        }
+        gatherWeights(plane.reflect(hit->point), radius, dab.strength);
     } else if (m_map != nullptr) {
         const std::size_t primary = m_entries.size();
         for (std::size_t i = 0; i < primary; ++i) {
