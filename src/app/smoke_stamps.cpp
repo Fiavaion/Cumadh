@@ -37,6 +37,7 @@
 #include <QPushButton>
 #include <QStandardPaths>
 #include <QTimer>
+#include <QToolButton>
 #include <QWindow>
 
 #include <qpa/qwindowsysteminterface.h>
@@ -651,6 +652,27 @@ void StampsSmokeTest::checkSizes() {
             << QStringLiteral("%1: Layers shows %2 rows, Stamps %3").arg(where).arg(layerRows).arg(stampRows);
         check(layerRows >= kMinimumRows,
               QStringLiteral("%1: the Layers list shows %2 rows").arg(where).arg(layerRows));
+        // Every brush button of the Sculpt Tools panel wholly in view (none scrolled away).
+        int brushesInView = 0;
+        int brushes = 0;
+        if (auto* tools = m_window->findChild<QDockWidget*>(QStringLiteral("dock.sculptTools"))) {
+            for (QToolButton* button : tools->findChildren<QToolButton*>()) {
+                if (button->defaultAction() != nullptr &&
+                    button->defaultAction()->objectName().startsWith(QStringLiteral("brush."))) {
+                    ++brushes;
+                    brushesInView +=
+                        button->isVisible() && button->visibleRegion().boundingRect() == button->rect() ? 1
+                                                                                                        : 0;
+                }
+            }
+        }
+        m_notes << QStringLiteral("%1: %2 of %3 brush buttons in view")
+                       .arg(where)
+                       .arg(brushesInView)
+                       .arg(brushes);
+        check(
+            brushes == static_cast<int>(sculpt::kBrushKindCount) && brushesInView == brushes,
+            QStringLiteral("%1: %2 of %3 brush buttons in view").arg(where).arg(brushesInView).arg(brushes));
         check(stampRows >= kMinimumRows,
               QStringLiteral("%1: the Stamps list shows %2 rows").arg(where).arg(stampRows));
         if (!m_outputDirectory.isEmpty()) {

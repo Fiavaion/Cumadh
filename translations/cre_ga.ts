@@ -2,6 +2,36 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="ga">
 <context>
+    <name>AlphaList</name>
+    <message>
+        <source>Your image: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>AlphaShelf</name>
+    <message>
+        <source>%1 is not an image Cré can read</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 (user)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The folder %1 could not be created.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is not a PNG, TIFF or EXR image</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 could not be copied (a file of that name may already be there)</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>cre::app::BrushDock</name>
     <message>
         <source>Sculpt Tools</source>
@@ -65,6 +95,13 @@
     </message>
     <message>
         <source>Stroke smoothing:</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>cre::app::BrushPresets</name>
+    <message>
+        <source>“%1” is not one of your presets (the default presets cannot be deleted).</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -1580,6 +1617,62 @@ Use it for %3 instead, and remove it from %2?</source>
         <source>Viewport</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Stencil</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show Stencil</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show or hide the stencil; a hidden stencil does not act</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Transform Stencil</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Hold and drag in the viewport: left button moves the stencil, middle turns it, right scales it</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fit Stencil to View</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show the whole stencil, centred and unrotated</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Your brush presets could not be read: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stamps Panel</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show or hide the stamp library and options</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stencils Panel</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show or hide the stencil library and options</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Brush Presets Panel</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show or hide the brush presets</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>cre::app::NavigationText</name>
@@ -1762,6 +1855,121 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
 </context>
 <context>
+    <name>cre::app::PresetDock</name>
+    <message>
+        <source>Brush Presets</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Brush presets</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Load</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Make the chosen preset the settings of its brush, and use that brush</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save Current Brush…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save the current brush&apos;s settings as a new preset</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Delete the chosen preset (only your own presets can be deleted)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Export…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Write the chosen preset to a JSON file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Import…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add a preset from a JSON file to your presets</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Default preset</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 (yours)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Your preset, for the %1 brush</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Loaded the brush preset “%1”</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save Brush Preset</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Name of the new preset:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The preset could not be saved: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Saved the brush preset “%1”</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Delete Brush Preset</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Delete your preset “%1”?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Export Brush Preset</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Brush presets (*.json)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The preset could not be written: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Import Brush Preset</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The preset could not be read: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Imported the brush preset “%1”</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>cre::app::PressureGraph</name>
     <message>
         <source>Pressure graph</source>
@@ -1797,6 +2005,235 @@ Press Esc to cancel.</source>
     </message>
     <message>
         <source>Press the new key combination, or Esc to cancel.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>cre::app::StampDock</name>
+    <message>
+        <source>Stamps</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add Images…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copy PNG or TIFF images into your stamp folder and list them here</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fixed angle</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Follow stroke</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Random</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stamp rotation</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>°</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stamp angle in degrees</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source> %</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stamp scale, percent of the brush</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Randomize rotation, degrees either way</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Randomize scale, percent either way</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Randomize strength, percent</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Random flip</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Mirror the stamp left to right on a random half of the dabs</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Invert stamp</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fade toward the stamp&apos;s edge, percent</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stamp&apos;s own spacing</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Space the dabs by the stamp&apos;s spacing instead of the brush&apos;s</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source> % of the radius</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stamp spacing, percent of the brush radius</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Rotation:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Angle:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Scale:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Randomize rotation:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Randomize scale:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Randomize strength:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fade:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stamp spacing:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>None (no stamp)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stamp options of the %1 brush%2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source> (no stamp in use)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add Stamp Images</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Images (*.png *.tif *.tiff *.exr)</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>cre::app::StencilController</name>
+    <message>
+        <source>Choose a stencil and show it before moving it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Drag in the viewport: left button moves the stencil, middle rotates it, right scales it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>cre::app::StencilDock</name>
+    <message>
+        <source>Stencils</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add Images…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copy PNG or TIFF images into your stencil folder and list them here</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show stencil</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A hidden stencil is not drawn and does not affect the brushes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stencil opacity</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source> %</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Invert stencil</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tile stencil</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Repeat the stencil across the whole viewport</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fit to View</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show the whole stencil, centred and unrotated</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Opacity:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>None (no stencil)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>To move, turn or scale the stencil, give Transform Stencil a key in Preferences, hold it and drag in the viewport.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Hold %1 and drag in the viewport: the left button moves the stencil, the middle button turns it, the right button scales it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add Stencil Images</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Images (*.png *.tif *.tiff *.exr)</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -2342,7 +2779,11 @@ Press Esc to cancel.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>With --smoke-nav, --smoke-tablet, --smoke-multires, --smoke-layers or --smoke-freeze: save the checked frames or panels as PNG files in &lt;dir&gt;.</source>
+        <source>Check the Stamps, Stencils and Brush Presets panels, the stencil&apos;s hotkeys and overlay, stamped and stencilled strokes, and the panels&apos; layout, then exit. Exit code 0 means pass.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>With --smoke-nav, --smoke-tablet, --smoke-multires, --smoke-layers, --smoke-freeze or --smoke-stamps: save the checked frames or panels as PNG files in &lt;dir&gt;.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2379,6 +2820,14 @@ Press Esc to cancel.</source>
     </message>
     <message>
         <source>With --bench-stroke: strokes to draw (default 20).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>With --bench-stroke: the stamp the Sculpt brush uses (default none).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>With --bench-stroke: a stencil shown tiled over the viewport (default none).</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

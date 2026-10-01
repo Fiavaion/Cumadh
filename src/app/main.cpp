@@ -155,9 +155,10 @@ int main(int argc, char* argv[]) {
                     "Exit code 0 means pass."));
     const QCommandLineOption smokeOutputOption(
         QStringLiteral("smoke-output"),
-        QApplication::translate("main", "With --smoke-nav, --smoke-tablet, --smoke-multires, --smoke-layers, "
-                                        "--smoke-freeze or --smoke-stamps: save the checked frames or panels as "
-                                        "PNG files in <dir>."),
+        QApplication::translate("main",
+                                "With --smoke-nav, --smoke-tablet, --smoke-multires, --smoke-layers, "
+                                "--smoke-freeze or --smoke-stamps: save the checked frames or panels as "
+                                "PNG files in <dir>."),
         QStringLiteral("dir"));
     const QCommandLineOption languageOption(
         QStringLiteral("language"),

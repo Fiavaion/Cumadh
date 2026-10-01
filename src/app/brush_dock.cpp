@@ -25,8 +25,9 @@ namespace {
 
 // Size slider range in screen pixels (the spin box takes up to BrushPreset::kMaxSize).
 constexpr int kSliderMaxSize = 500;
-// The brush buttons' grid: 17 brushes in rows of this many.
-constexpr std::size_t kButtonColumns = 4;
+// The brush buttons' grid: 18 brushes in rows of this many (four rows), above the
+// scrolling settings so every brush stays in view at 1366 x 768.
+constexpr std::size_t kButtonColumns = 5;
 
 } // namespace
 
@@ -34,13 +35,16 @@ BrushDock::BrushDock(StrokeController* strokes,
                      const std::array<QAction*, sculpt::kBrushKindCount>& brushActions, QWidget* parent)
     : QDockWidget(tr("Sculpt Tools"), parent), m_strokes(strokes) {
     setObjectName(QStringLiteral("dock.sculptTools"));
-    auto* contents = new QWidget(this);
+    auto* panel = new QWidget(this);
+    auto* brushes = new QWidget(panel);
+    auto* contents = new QWidget(panel);
 
-    // The brushes in §3's order, row by row (Tab follows the same order).
-    auto* buttons = new QGridLayout;
+    // The brushes in §3's order, row by row (Tab follows the same order). They do not
+    // scroll: only the settings below them do.
+    auto* buttons = new QGridLayout(brushes);
     for (std::size_t k = 0; k < brushActions.size(); ++k) {
         QAction* action = brushActions[k];
-        auto* button = new QToolButton(contents);
+        auto* button = new QToolButton(brushes);
         button->setDefaultAction(action);
         button->setToolButtonStyle(Qt::ToolButtonTextOnly);
         button->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
@@ -114,17 +118,20 @@ BrushDock::BrushDock(StrokeController* strokes,
     form->addRow(smoothingLabel, m_smoothing);
 
     m_layout = new QVBoxLayout(contents);
-    m_layout->addLayout(buttons);
     m_layout->addLayout(form);
     m_layout->addStretch();
-    // In a scroll area, so the panel does not hold the main window taller than a small
-    // screen (the docks' minimum heights add up; 17 brush buttons are five rows).
-    auto* scroll = new QScrollArea(this);
+    // The settings in a scroll area, so the panel does not hold the main window taller
+    // than a small screen (the docks' minimum heights add up).
+    auto* scroll = new QScrollArea(panel);
     scroll->setWidget(contents);
     scroll->setWidgetResizable(true);
     scroll->setFrameShape(QFrame::NoFrame);
     scroll->setFocusPolicy(Qt::NoFocus); // Tab goes to the controls inside
-    setWidget(scroll);
+    auto* panelLayout = new QVBoxLayout(panel);
+    panelLayout->setContentsMargins(0, 0, 0, 0);
+    panelLayout->addWidget(brushes);
+    panelLayout->addWidget(scroll, 1);
+    setWidget(panel);
     keepFocusInView(scroll); // Alt+Z, Alt+G, Alt+Y ... may land below the fold
 
     const auto setSize = [this](int value) { m_strokes->setSize(static_cast<float>(value)); };
@@ -142,6 +149,7 @@ BrushDock::BrushDock(StrokeController* strokes,
             [this](int pixels) { m_strokes->setSmoothing(static_cast<float>(pixels)); });
     connect(m_strokes, &StrokeController::settingsChanged, this, &BrushDock::sync);
     sync();
+    keepKeysForWidgets(brushes);
     keepKeysForWidgets(contents);
 }
 

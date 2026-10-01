@@ -8,8 +8,8 @@
 // buttons show the Sculpt menu's actions, so their hotkeys are the hotkey system's
 // (remappable) and the menu and the panel stay in step. Every control is a Tab stop
 // with a keyboard-readable label and an Alt mnemonic; Space presses a focused button
-// (widget_keys.h). The panel scrolls, and keeps the focused control in view
-// (scroll_focus.h).
+// (widget_keys.h). The brush buttons stay in view; the settings below them scroll, and
+// keep the focused control in view (scroll_focus.h).
 
 #include "sculpt/ops/brush_op.h"
 
