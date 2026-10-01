@@ -451,7 +451,8 @@ uint64_t RenderThread::recordPatches(FrameSlot& slot, uint64_t& earliestPosted) 
             objects.push_back(queued.object);
         }
     }
-    // Merged per object (the newest data per leaf); the writes point into `merged`.
+    // Merged per object (the newest data per leaf); the writes point into `merged` or
+    // into the queued patches, both alive until the copies are recorded.
     std::vector<VertexPatch> merged;
     merged.reserve(objects.size());
     std::vector<gpu::BufferWrite> writes;
@@ -463,8 +464,14 @@ uint64_t RenderThread::recordPatches(FrameSlot& slot, uint64_t& earliestPosted) 
                 ofObject.push_back(queued.patch.get());
             }
         }
-        merged.push_back(mergeVertexPatches(ofObject));
-        if (!merged.back().empty() && !m_renderer->vertexPatchWrites(object, merged.back(), writes)) {
+        // One patch (a layer toggle's may carry a million vertices) is written as it is;
+        // several are merged first.
+        const VertexPatch* patch = ofObject.front();
+        if (ofObject.size() > 1) {
+            merged.push_back(mergeVertexPatches(ofObject));
+            patch = &merged.back();
+        }
+        if (!patch->empty() && !m_renderer->vertexPatchWrites(object, *patch, writes)) {
             spdlog::warn(
                 "A vertex update of object {} did not match its buffers (another level is shown) and "
                 "was dropped",
