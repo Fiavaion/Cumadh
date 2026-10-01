@@ -299,3 +299,24 @@ retrospectively.
   holds a comma by name ("...bit-exact, and so is redoing them") matches nothing; a
   mutation rig that treats a non-zero exit as "killed" then counts the mutant killed.
   Escape commas (`\,`) and treat "No test cases matched" as a rig error.
+- **LESSON-BUILD-014:** Python's `open()` on Windows defaults to the ANSI code page
+  (cp1252): a script that reads a UTF-8 source that way round-trips the existing bytes,
+  but a `§` it inserts is written as the single byte 0xA7, which is not UTF-8 (the freeze
+  slice's first edit of `brush_op.cpp`). Always pass `encoding="utf-8", newline=""`, and
+  check new non-ASCII text with `bytes.decode("utf-8")`. Long Markdown with backticks and
+  apostrophes also failed to parse as a Bash heredoc in the agents' tool: write such
+  text with the Write tool and apply it with a script (as LESSON-BUILD-006).
+- **LESSON-TEST-023:** a mask painted by accumulation (`f + (1 - f) w` per dab) never
+  reaches exactly 1 where no dab's centre lands (best vertex 0.999998 after a Strength 100
+  stroke), so "frozen" (exactly 1, PRD M3 "move 0.0") needed a snap (within 1e-3). The
+  test that found it counted vertices at exactly 1; checking `> 0.99` would have hidden it.
+- **LESSON-ARCH-007:** per-vertex data of a subdivision level kept on the level's `Mesh`
+  (the freeze mask, ADR-014) travels with the level through copies, level deletes and
+  their undo, the GPU upload and the vertex patch with no new plumbing; kept beside it in
+  `MultiresLevel` it would have needed each of those paths extended.
+- **LESSON-TEST-024:** a guard that only defends against a last-bit change survives its
+  mutant if the test checks bits alone: removing the freeze slice's write filter (fully
+  frozen vertices are not written) left every frozen position, base detail and layer
+  offset bit-identical, because a zero weight round-trips through `setPositions` exactly
+  on these meshes. The filter's observable effect is that frozen vertices are not in the
+  undo record (nor re-smoothed); the test now checks that, and kills the mutant.

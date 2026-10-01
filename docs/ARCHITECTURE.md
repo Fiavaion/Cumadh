@@ -68,6 +68,10 @@ summed bottom layer first (`levelFinal`); layer operations are undo commands
 
 ### 2.3 `Freeze` (mask)
 Per-level `std::vector<float>` in [0,1]; brushes multiply weight by `1 − freeze`.
+As built (ADR-014): the array is `Mesh::freeze` of each level's mesh (empty until
+something is frozen), so it travels with its level through every level operation; a new
+level inherits the level below's mask linearly; fully frozen vertices are also left out
+of every write (`sculpt/frozen_filter.h`), so they move exactly 0.0.
 
 ### 2.4 `Scene`
 Objects (each a `MultiresMesh` + materials + paint layers), cameras, lights, bookmarks,
@@ -112,7 +116,9 @@ ray through the dab's pixel from the camera snapshot taken at the press, BVH ray
 and gather, falloff LUT x strength x pressure x (1 − freeze), `DabRegion` (average
 normal, neighbour means from the leaves around the dab), the operator,
 `StrokeRecorder::recordBefore`, `setPositions`. After each batch the dirtied leaves
-become one `VertexPatch` for the render thread. Freeze is M3's; it is 0 until then.
+become one `VertexPatch` for the render thread. Freeze (ADR-014) multiplies the weights
+and removes fully frozen vertices from the write; a Freeze brush stroke runs through
+`sculpt::FreezeStroke` instead of the engine and writes the mask.
 Steady stroke and smoothing run inside the sampler (their UI is the next slice).
 
 ## 4. Brush operators
@@ -163,7 +169,8 @@ falloff and its Strength / Size on Pressure curves (the same type) through the
   patch is a few hundred kilobytes).
 - **Renderer (`render/`):** passes: opaque (matcap | PBR), wireframe overlay, freeze
   overlay, stencil overlay (screen-space quad), grid, gizmos, id-buffer for picking.
-  SSAO optional pass. As built: matcap, wireframe, grid, and the brush cursor ring
+  SSAO optional pass. As built: matcap with the freeze overlay (a third vertex stream,
+  blue tint and screen-space stripes, ADR-014), wireframe, grid, and the brush cursor ring
   (`render::BrushCursor`, screen space, no depth test; the UI thread places it through
   `VulkanViewport::showBrushCursor` and it travels in the `FrameState`).
 - **Shaders:** GLSL → SPIR-V at build via `glslc`; hot-reload in debug builds.
@@ -865,3 +872,110 @@ bake, "Displacement Map → Sculpt Layer", export per layer) reads this represen
   operations and strokes undone and redone bit for bit, strokes into different layers
   never merged, a parallel patch equal to a full upload. Each was shown to fail on a
   mutant (docs/STATUS.md M3).
+
+### ADR-014: the freeze mask: per level on the level's mesh, dense, carried up linearly
+
+**Status: accepted and implemented (2026-10-01, M3 slice 3).** PRD M3: "Freeze (mask)
+painting, invert, clear, freeze by curvature/level border; freeze affects all brushes",
+must "Frozen vertices move 0.0 under any brush". MUDBOX_PARITY §3 (Freeze row: "Paints
+mask; `Ctrl` erases; `Ctrl+Shift` invert") and §7 ("paintable mask; ... invert, clear,
+freeze border of level, freeze by curvature (should); frozen shown as blue overlay with
+adjustable opacity"). ARCHITECTURE §2.3 fixed the shape (a float per vertex per level,
+weight x (1 − freeze)); every brush, and later bake, paint and the remesher's
+keep-freeze-as-boundary (PRD M5), read it.
+
+- **Storage: `Mesh::freeze`, dense, empty until used.** One `float` per vertex of a
+  level, on that level's `Mesh` (`core/mesh/mesh.h`), empty while nothing on the level is
+  frozen; `MultiresMesh::setFreeze` allocates it (all zero) on its first write. On the
+  mesh, not beside it in `MultiresLevel`, so it goes wherever the level's mesh goes:
+  copies, Delete Highest Level and its undo (the level is held whole), Delete Lower Levels
+  (the new base keeps its mask), the GPU upload (`GpuMesh::upload` reads the mesh) and the
+  vertex patch (`makeVertexPatch` reads it), with no new plumbing. Dense rather than
+  ADR-013's sparse 64-vertex blocks: a mask is 4 bytes per vertex, a third of a layer's
+  12, and it is commonly dense (Invert of a small painted area freezes everything else,
+  and a sparse store would then hold every block); the whole-level operations are linear
+  scans, which a flat array serves best; and a level that is never frozen costs nothing
+  (an empty vector). At 41 M vertices a used mask is 164 MB beside the level's ~3 GB; the
+  CPU memory estimate for a new level leaves it out (it exists only if the level below
+  has one). Rejected: reusing `SparseOffsets` (Vec3 values, three times the memory, and no
+  saving once inverted); a mask per BVH leaf (leaves exist only for the shown level,
+  ADR-013's argument); a bit per vertex (§7's mask is graded: soft brush edges, partial
+  freeze).
+- **Propagation: carried up linearly when a level is added; otherwise per level.**
+  `subdivide` interpolates the mask with OpenSubdiv's *varying* (linear) weights: a
+  vertex's child keeps its value, an edge's child the mean of its ends, a face's child
+  the mean of its corners. So the new level is frozen where the level below was, the
+  mask stays in [0, 1], and the edge of a frozen region becomes a one-vertex ramp.
+  Catmull-Clark weights were rejected: the vertex rule pulls a frozen vertex's child
+  below 1 when its neighbours are free, which shrinks the frozen region at every level.
+  Once a level exists its mask is its own: stepping (Page Up/Down) and edits of other
+  levels never change it, as §2.3 has it ("per-level"). MUDBOX_PARITY does not say
+  whether Mudbox carries a mask painted at level 3 down to level 1 or up to an existing
+  level 4; doing so on every step would need undo records for derived masks, or would make
+  undo depend on navigation (open question in docs/STATUS.md).
+- **Snap.** `snapFreeze` makes values within 1e-3 of 0 or 1 exactly 0 or 1 (painting,
+  smoothing, inverting, propagation). Painting accumulates (`f + (1 − f) w` per dab) and
+  only a vertex right under a dab's centre ever gets `w = 1`; without the snap a painted
+  vertex stopped at 0.999998 and would still have moved by two millionths of the brush.
+- **Brushes (`sculpt/frozen_filter.h`).** Every weight is multiplied by `1 − freeze` at
+  the gather (both copies of a symmetric dab weigh their own vertices; a Grab or Smear
+  latch takes the factor with the latch). Fully frozen vertices are also removed from the
+  write before `StrokeRecorder::recordBefore` and `setPositions`: a zero weight asks them
+  not to move, but an operator's arithmetic and `setPositions`' re-derivation of offsets
+  (ADR-010) could change their last bit; removed, they are not written, recorded or
+  re-smoothed, and their base detail and layer offsets keep every bit. (On the test meshes
+  the zero weight alone already kept the bits: the filter's mutant was killed only by
+  checking that frozen vertices stay out of the undo record, LESSON-TEST-024.) Topological
+  symmetry moves a partner by its source's displacement times its own `1 − freeze`. With
+  no mask the factor is exactly 1 and the filter passes the spans through, so every brush
+  golden is unchanged.
+- **The Freeze brush.** `BrushKind::Freeze` (the 18th, in §3's order); the stroke worker
+  runs it through `sculpt::FreezeStroke`, not the `StrokeEngine` (which refuses it). Per
+  dab: weight = falloff x strength x pressure; then paint `f + (1 − f) w`, Ctrl erase
+  `f − f w`, Shift smooth towards the mean of the edge neighbours' values (§8 "Shift:
+  Smooth while held", here the mask's; scanned like `DabRegion`'s neighbour means) and
+  Ctrl+Shift invert `f + (1 − 2f) w` (§3). Default Strength 100 (Mudbox's number is not
+  in MUDBOX_PARITY). Symmetry: World and Local gather around the reflected hit; Tangent
+  and Topological give each gathered vertex's partner the same weight; a vertex both
+  reach takes the larger weight, once. It writes no sculpt layer (a locked layer does not
+  stop it). Stamps and stencils do not modulate it yet (their wiring is a parallel slice).
+- **Whole-level operations (`core/mesh/freeze_mask.h`).** Invert (`1 − f`), Clear,
+  Freeze by Curvature and Freeze Border. The last two add to the mask (the larger of old
+  and new), so they combine with painting and with each other. *Curvature*: the umbrella
+  estimate of mean curvature, `H ~ 2 |(c − p) · n| / L^2` (c the mean of the edge
+  neighbours, L their mean distance, n the area-weighted normal), times R, the largest
+  distance of a vertex from the centre of the bounds: dimensionless and independent of
+  scale; a sphere reads about 1, a crease far more, a plane and an open mesh's flat border
+  0. The dialog asks for the threshold (default 4). *Border*: §7's "freeze border of
+  level" is not defined in MUDBOX_PARITY; Cré reads it as the shown level's open border
+  (the vertices on an edge with one face), what keeps an open piece joined to what it
+  meets. A closed mesh has none (the command then changes nothing and says so).
+- **Undo (`core/undo/freeze_commands.h`, ADR-010 pattern).** The mask is stored exactly
+  as written and nothing is derived from it, so a record is the values before and after
+  of the vertices that changed: `FreezeDelta` (a Freeze stroke, recorded first-seen by
+  `FreezeRecorder`; merges under the memory cap like a stroke) and `FreezeLevelCommand`
+  (computes on its first `redo()`, on the level worker, and keeps only the changed
+  vertices; one that changes nothing is dropped). Both show their level first, as a
+  stroke does. Their `MeshChange` lists the vertices; `setFreeze` marks the BVH leaves
+  owning them dirty, so the app patches the overlay through the same path as a dab.
+- **Overlay.** A third vertex stream (`GpuMesh::freeze`, 4 bytes per vertex, counted in
+  `levelGpuBytes`), carried in every `VertexPatch`. The matcap fragment shader mixes the
+  colour towards blue by `freeze x opacity x 0.7` and darkens diagonal screen-space
+  stripes (12 logical pixels apart) by `0.45 x freeze x opacity`, so frozen areas are
+  never told apart by colour alone (.claude/rules/accessibility.md). The push constant
+  carries the view rotation as three rows instead of a `mat4`, to make room for the
+  overlay's opacity and stripe period within 128 bytes. Mesh > Freeze > Show Freeze and
+  Freeze Overlay Opacity… change only the display (default 60 %).
+- **Threads (ADR-011).** Freeze strokes run on the stroke worker like any stroke; the
+  whole-level commands run through `LevelController::runLayerCommand` on the level
+  worker under the mesh lock, refused while a stroke runs, and strokes are refused while
+  they run.
+- **Tested** (`tests/sculpt/freeze_test.cpp`, `tests/core/undo/freeze_commands_test.cpp`,
+  `tests/core/mesh/freeze_mask_test.cpp`, `tests/core/bvh/vertex_patch_test.cpp`, the
+  200-stroke worker test, `cre --smoke-freeze`): all 18 brushes x {no symmetry, World X,
+  Topological} x {base detail, layer} on a half-frozen relief sphere: every frozen
+  vertex's position, base detail and layer offset bit-identical, while the same stroke
+  without the mask moves some of them; a 0.25 mask scales a dab's motion to 0.75; the
+  Freeze brush's modes, mirror and undo; invert, clear, curvature and border results and
+  their undo bit for bit; propagation across two level adds and its undo; patches carrying
+  the mask; the overlay's stripes on screen. Mutants in docs/STATUS.md M3.

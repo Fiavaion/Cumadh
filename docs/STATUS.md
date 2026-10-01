@@ -1,6 +1,6 @@
 # STATUS.md: Cré
 
-Short and current. Updated 2026-10-01 (M3 slice 1, sculpt layers).
+Short and current. Updated 2026-10-01 (M3 slice 3, freeze).
 
 ## Now
 
@@ -8,6 +8,74 @@ Short and current. Updated 2026-10-01 (M3 slice 1, sculpt layers).
 `m2` → `m1` (none merged to main).** **Started with M2's user checks still pending (user:
 "start m3", 2026-09-30):** M2 criterion 2's reading of the 16 ms, the brush defaults and
 the real-head symmetry check, and M1's hands-on hardware checks (below), are open.
+
+### M3 slice 3: freeze (ADR-014, 2026-10-01)
+
+- **Core** (`core/mesh/freeze_mask.h`, `core/undo/freeze_commands.h`): the mask is
+  `Mesh::freeze` per level (dense float, empty until used), set through
+  `MultiresMesh::setFreeze` (marks the BVH leaves dirty); a new level inherits the level
+  below's mask with OpenSubdiv's linear (varying) weights; values within 1e-3 of 0 or 1
+  snap. Invert, Clear, Freeze by Curvature (relative umbrella mean curvature x the
+  model's radius; a sphere reads 1) and Freeze Border (the level's open border; a closed
+  mesh has none) as undo commands; Freeze strokes as `FreezeDelta`s.
+- **Sculpt**: every brush weight x (1 − freeze), fully frozen vertices left out of the
+  write and the undo record (`sculpt/frozen_filter.h`), in the engine and in both
+  symmetric copies; a topological partner moves by its own mask. The Freeze brush is the
+  18th `BrushKind`, run by `sculpt::FreezeStroke`: paint, Ctrl erase, Shift smooth the
+  mask, Ctrl+Shift invert (§3), mirrored with symmetry; Strength 100 by default.
+- **Render**: a third vertex stream carries the mask (full uploads and patches); the
+  matcap shader tints frozen surface blue and darkens diagonal stripes (not colour only),
+  scaled by an overlay opacity.
+- **App**: Mesh > Freeze (Invert Freeze, Clear Freeze, Freeze by Curvature…, Freeze
+  Border, Show Freeze, Freeze Overlay Opacity…; all in the hotkey table without default
+  keys: §8 lists none), Freeze in the Sculpt menu and Sculpt Tools panel (no mnemonic:
+  every letter of "Freeze" is taken in that menu), Edit > Undo names each command. `.ts`
+  refreshed (33 new strings, Irish untranslated).
+
+Evidence (local, 2026-10-01):
+- Windows debug, MSVC warnings as errors: **363/363 ctest** (347 before: +15 headless
+  cases, `cre_smoke_freeze`). Release: **363/363 ctest**.
+- Linux (Docker `cre-m3-freeze-linux` on volume `cre-m2review-cache`, ubuntu 24.04, gcc
+  13.3 `-Werror`, Qt 6.11.2, xvfb + lavapipe): **359/359 `ctest -LE bench`** at commit
+  a2d7bec (before the test-only commit 5251883), `cre_smoke_freeze` included.
+- gcc `-Wshadow -Werror` syntax check of every changed C++ file; clang-format 23 clean;
+  every file under 800 lines (largest `level_controller.cpp`, 721); `cre_core` /
+  `cre_sculpt` Qt- and Vulkan-free (`cre_headless_imports_no_qt_or_vulkan`).
+- PRD M3 must: `Frozen vertices move exactly 0.0 under every brush with and without
+  symmetry and layers`: 18 brushes x {off, World X, Topological} x {base detail, layer}
+  = 108 runs on a half-frozen relief sphere (level 2): every frozen vertex's position,
+  base detail and layer offset bit-identical and absent from the undo record, while the
+  same stroke without the mask moves frozen-half vertices and the masked stroke still
+  moves free ones.
+- Mutants (24, debug, executable and `.ilk` deleted before each build; rig and results:
+  session scratchpad `freeze/mutate.py`, `freeze/mutants-run1.json`, `-run2.json`), all
+  killed: weights ignoring the mask in the engine, its latch and the symmetric copies;
+  frozen vertices written by the engine or the symmetric dabs; topological partner not
+  scaled or scaled twice; Freeze paint rule, World mirror and snap; delta undo, recorder
+  re-recording; no propagation, Catmull-Clark propagation; no dirty leaves, patch without
+  the mask; border, curvature union and scale; Invert command; the worker routing Freeze
+  to the engine; GPU patch without the mask, overlay without stripes, Show Freeze ignored
+  (the last three by `cre --smoke-freeze`). Two first survived (the write filter, engine
+  and symmetric) because a zero weight already kept every bit; the must test now also
+  checks the undo record (LESSON-TEST-024). One first failed to build (an unused
+  variable) and was rewritten.
+- Screenshots (`cre --smoke-freeze --smoke-output`, session scratchpad `freeze/`, looked
+  at): `freeze_01_all-frozen.png` the whole sphere blue with diagonal stripes;
+  `freeze_08_curvature.png` the rim of a bump frozen and striped, the rest plain.
+- Real app (release, fresh scratch profile, real keyboard and mouse input, no other
+  `cre.exe`; frames in the session scratchpad `freeze/real/`, looked at): quad_sphere.obj,
+  Shift+D x2, Alt+M F I (Invert Freeze: the sphere blue and striped, "Inverted the freeze
+  of quad_sphere at level 2"), a Sculpt drag across it: nothing moved; Alt+M F C (Clear),
+  the same drag raised a ridge; Ctrl+Z x3 back to the plain sphere ("Undid Invert
+  Freeze"); Alt+F4 exit 0. The Freeze brush itself was not painted with real input (its
+  button sits below the Sculpt Tools panel's fold at the default window size and it has no
+  default key); headless tests and the worker cover it.
+
+Open (M3 slice 3): whether Mudbox carries a mask between existing levels when stepping
+(Cré: per level, inherited only when a level is added); Mudbox's default Freeze
+strength; "freeze border of level" read as the mesh's open border; Ctrl+F freeze from
+selection (§7 should; no selection yet); the Freeze brush ignores stamps and stencils
+(TD-008).
 
 ### M3 slice 1: sculpt layers (ADR-013, 2026-10-01)
 
@@ -39,7 +107,7 @@ M3 acceptance (PRD §6):
 |---|---|---|
 | 1 | 10 layers at level 5 on a 5 M mesh: toggling visibility < 100 ms | **pass** (release, RTX 3080 Laptop, 165 Hz, `cre --bench-layers 5000000`): toggle request to submission of the frame showing it, 40 toggles of layers of ~750 k vertices each on a 5 017 600-face level: p50 66.4 / p95 87.2 / max 91.1 ms and p50 64.9 / p95 69.2 / max 71.6 ms (two runs); after every layer is shown again the level is bit-identical to before. The first version took p50 241 / p95 1036 ms (ADR-013 "Performance"). Layers: 99 MB (dense would be 602 MB) |
 | 2 | Editing level 1 with a layer at level 5 preserves the layer's detail (visual + numeric) | **pass**: numeric, `Editing level 1 with a layer at level 5 preserves the layer's detail (numeric)` (partial and full re-smoothing: every layer offset bit-identical, every level-5 final exactly the new smoothed surface plus the same layered offsets); in the app, `cre --smoke-layers` checks the same and saves frames (`layers_15_level5-after-level1-edit.png`: the level-1 bulge on the right with the level-5 ripples running across it unchanged; looked at) |
-| 3 | Frozen vertices move 0.0 under any brush | not started (later slice) |
+| 3 | Frozen vertices move 0.0 under any brush | **pass**: `Frozen vertices move exactly 0.0 under every brush with and without symmetry and layers` (18 brushes x 3 symmetry modes x base/layer, positions, base detail and layer offsets bit-identical, frozen vertices absent from the undo record; Windows debug and release, Linux); real app: a Sculpt drag over an inverted (fully frozen) sphere moved nothing (M3 slice 3) |
 | 4 | Stamp/stencil behaviours (§5) | not started (branch `m3-stamps`) |
 | deliverable | create, delete, duplicate, merge, opacity, mute, lock, per-level stacks, offsets per D7 | **in**; §7's Merge Visible, Flatten, solo, drag reordering and per-level tabs are not (open) |
 
