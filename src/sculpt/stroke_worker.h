@@ -12,6 +12,9 @@
 //                                                            ─► PatchSink (render thread)
 //                                      at the end: StrokeFinished(delta) ─► UI's UndoStack
 //
+// A Freeze brush stroke runs through a FreezeStroke (freeze_stroke.h) instead of the
+// StrokeEngine: it writes the freeze mask, and its patches carry the overlay.
+//
 // The UI thread only appends to the queue (a mutex and a condition variable; a copy per
 // sample). The worker drains everything queued so far as one batch: it applies the
 // batch's dabs, then turns the BVH leaves they dirtied into one patch (positions and
@@ -39,7 +42,8 @@
 #include "core/input/pointer_sample.h"
 #include "core/math/vec.h"
 #include "core/scene/camera.h"
-#include "core/undo/stroke_delta.h"
+#include "core/undo/command.h"
+#include "sculpt/freeze_stroke.h"
 #include "sculpt/stroke_engine.h"
 
 #include <condition_variable>
@@ -69,13 +73,14 @@ struct StrokeSample {
 // Nanoseconds on std::chrono::steady_clock, the clock StrokeSample::receivedNs uses.
 uint64_t steadyNowNs();
 
-// A stroke's outcome: its undo record (null if it moved nothing) and statistics.
+// A stroke's outcome: its undo record (null if it changed nothing; a StrokeDelta, or a
+// FreezeDelta for the Freeze brush) and statistics.
 struct StrokeOutcome {
     std::size_t object = 0;
     // The mesh the stroke edited, kept alive for the delta, which points into it; the
     // owner compares it with what it shows now before recording the delta.
     std::shared_ptr<MultiresMesh> mesh;
-    std::unique_ptr<StrokeDelta> delta;
+    std::unique_ptr<Command> delta;
     StrokeStats stats;
     bool started = false; // false: the level was stale or had no BVH, nothing was written
     // Worker time (benchmark): batches, milliseconds applying dabs and building patches.
@@ -144,8 +149,9 @@ class StrokeWorker {
     int m_strokes = 0; // begun and not yet finished
     bool m_stop = false;
 
-    // Worker thread only.
+    // Worker thread only. The open stroke: m_engine, or m_freeze for the Freeze brush.
     std::unique_ptr<StrokeEngine> m_engine;
+    std::unique_ptr<FreezeStroke> m_freeze;
     std::shared_ptr<MultiresMesh> m_mesh;
     std::size_t m_object = 0;
     std::shared_ptr<std::timed_mutex> m_meshLock;

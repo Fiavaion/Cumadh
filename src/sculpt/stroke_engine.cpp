@@ -14,10 +14,6 @@
 namespace cre::sculpt {
 namespace {
 
-// ARCHITECTURE §2.3: brushes multiply their weight by (1 - freeze). Freeze is M3's
-// paintable mask; until it exists nothing is frozen.
-constexpr float kFreeze = 0.0f;
-
 using Clock = std::chrono::steady_clock;
 
 double milliseconds(Clock::duration d) { return std::chrono::duration<double, std::milli>(d).count(); }
@@ -41,6 +37,9 @@ StrokeEngine::~StrokeEngine() = default;
 
 bool StrokeEngine::begin() {
     m_level = m_mesh.activeLevel();
+    if (m_settings.brush == BrushKind::Freeze) {
+        return false; // the Freeze brush paints the mask: sculpt::FreezeStroke
+    }
     if (m_mesh.levelBvh(m_level) == nullptr || !m_recorder.beginStroke(m_level, m_settings.layer)) {
         return false;
     }
@@ -124,7 +123,8 @@ void StrokeEngine::latch(Vec3 hit, float radius, float strength) {
     const Mesh& level = m_mesh.level(m_level);
     for (const GatherHit& g : m_gathered) {
         m_vertices.push_back(g.vertex);
-        m_weights.push_back(m_falloff.sample(g.distance / radius) * strength * (1.0f - kFreeze));
+        // ARCHITECTURE §2.3: weight x (1 - freeze), taken once with the latch.
+        m_weights.push_back(m_falloff.sample(g.distance / radius) * strength * unfrozen(level, g.vertex));
         m_latchedPositions.push_back(level.positions[g.vertex]);
     }
     m_anchor = hit;
@@ -183,10 +183,12 @@ void StrokeEngine::applyDab(const Dab& dab) {
             m_mesh.gather(hit->point, world.radius, m_gathered);
             m_vertices.clear();
             m_weights.clear();
+            const Mesh& gatheredLevel = m_mesh.level(m_level);
             for (const GatherHit& g : m_gathered) {
                 m_vertices.push_back(g.vertex);
+                // ARCHITECTURE §2.3: weight x (1 - freeze).
                 m_weights.push_back(m_falloff.sample(g.distance / world.radius) * dab.strength *
-                                    (1.0f - kFreeze));
+                                    unfrozen(gatheredLevel, g.vertex));
             }
         }
     }
@@ -223,10 +225,15 @@ void StrokeEngine::applyDab(const Dab& dab) {
     m_op->apply(input, m_positions);
     const auto brushed = Clock::now();
 
-    m_recorder.recordBefore(m_vertices);
-    if (m_mesh.setPositions(m_level, m_vertices, m_positions, m_settings.layer)) {
+    // Fully frozen vertices are not written at all (frozen_filter.h): they move 0.0.
+    m_unfrozen.keepUnfrozen(level, m_vertices, m_positions);
+    if (m_unfrozen.vertices().empty()) {
+        return;
+    }
+    m_recorder.recordBefore(m_unfrozen.vertices());
+    if (m_mesh.setPositions(m_level, m_unfrozen.vertices(), m_unfrozen.positions(), m_settings.layer)) {
         ++m_stats.hits;
-        m_stats.verticesMoved += m_vertices.size();
+        m_stats.verticesMoved += m_unfrozen.vertices().size();
         m_stats.findMs += milliseconds(found - started);
         m_stats.brushMs += milliseconds(brushed - found);
         m_stats.writeMs += milliseconds(Clock::now() - brushed);

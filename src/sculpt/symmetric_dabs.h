@@ -34,6 +34,7 @@
 #include "core/math/vec.h"
 #include "core/mesh/raycast.h"
 #include "core/scene/camera.h"
+#include "sculpt/frozen_filter.h"
 #include "sculpt/ops/brush_op.h"
 #include "sculpt/symmetry.h"
 
@@ -134,6 +135,7 @@ class SymmetricDabs {
     std::vector<uint64_t> m_order; // (vertex << 32) | (copy << 31) | index, sorted
     std::vector<uint32_t> m_vertices;
     std::vector<Vec3> m_positions;
+    FrozenFilter m_unfrozen; // the part of the combined write that may move
 };
 
 } // namespace cre::sculpt

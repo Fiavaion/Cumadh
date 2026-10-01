@@ -88,7 +88,7 @@ void StrokeWorker::run() {
         }
         process(batch);
     }
-    if (m_engine) { // a stroke begun but never ended: end it so its edits can be undone
+    if (m_engine || m_freeze) { // a stroke begun but never ended: end it so its edits can be undone
         std::deque<Item> end(1);
         end.front().kind = Item::Kind::End;
         end.front().label = "Stroke";
@@ -117,28 +117,42 @@ void StrokeWorker::process(std::deque<Item>& batch) {
             m_object = item.object;
             m_meshLock = std::move(item.meshLock);
             lockMesh();
-            m_engine = std::make_unique<StrokeEngine>(*m_mesh, item.settings, item.camera);
-            m_started = m_engine->begin();
+            if (item.settings.brush == BrushKind::Freeze) { // paints the mask (freeze_stroke.h)
+                m_freeze = std::make_unique<FreezeStroke>(*m_mesh, item.settings, item.camera);
+                m_started = m_freeze->begin();
+            } else {
+                m_engine = std::make_unique<StrokeEngine>(*m_mesh, item.settings, item.camera);
+                m_started = m_engine->begin();
+            }
             break;
         case Item::Kind::Sample:
-            if (m_engine && m_started) {
+            if ((m_engine || m_freeze) && m_started) {
                 lockMesh();
-                m_engine->add(item.sample.sample, item.sample.viewportPixels);
+                if (m_engine) {
+                    m_engine->add(item.sample.sample, item.sample.viewportPixels);
+                } else {
+                    m_freeze->add(item.sample.sample, item.sample.viewportPixels);
+                }
                 if (item.sample.receivedNs != 0 && item.sample.receivedNs < sourceNs) {
                     sourceNs = item.sample.receivedNs;
                 }
             }
             break;
         case Item::Kind::End: {
-            if (!m_engine) {
+            if (!m_engine && !m_freeze) {
                 break;
             }
             lockMesh();
             StrokeOutcome outcome;
             outcome.object = m_object;
             outcome.started = m_started;
-            outcome.delta = m_engine->finish(std::move(item.label));
-            outcome.stats = m_engine->stats();
+            if (m_engine) {
+                outcome.delta = m_engine->finish(std::move(item.label));
+                outcome.stats = m_engine->stats();
+            } else {
+                outcome.delta = m_freeze->finish(std::move(item.label));
+                outcome.stats = m_freeze->stats();
+            }
             const auto flushed = Clock::now();
             m_dabMs += milliseconds(flushed - started);
             if (m_started) {
@@ -150,6 +164,7 @@ void StrokeWorker::process(std::deque<Item>& batch) {
             outcome.patchMs = std::exchange(m_patchMs, 0.0);
             sourceNs = std::numeric_limits<uint64_t>::max();
             m_engine.reset();
+            m_freeze.reset();
             if (meshLock.owns_lock()) {
                 meshLock.unlock();
             }
@@ -167,7 +182,7 @@ void StrokeWorker::process(std::deque<Item>& batch) {
         }
         }
     }
-    if (m_engine && m_started) {
+    if ((m_engine || m_freeze) && m_started) {
         const auto flushed = Clock::now();
         m_dabMs += milliseconds(flushed - started);
         flushPatch(sourceNs == std::numeric_limits<uint64_t>::max() ? 0 : sourceNs);
@@ -176,7 +191,7 @@ void StrokeWorker::process(std::deque<Item>& batch) {
 }
 
 void StrokeWorker::flushPatch(uint64_t sourceNs) {
-    const std::size_t level = m_engine->level();
+    const std::size_t level = m_engine ? m_engine->level() : m_freeze->level();
     LevelBvh* bvh = m_mesh->levelBvh(level);
     if (bvh == nullptr) {
         return;

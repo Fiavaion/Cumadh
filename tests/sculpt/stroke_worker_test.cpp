@@ -95,8 +95,10 @@ TEST_CASE("The worker edits the mesh exactly as the engine does and patches ever
     CHECK(result.stats.hits > 0);
     CHECK(result.mesh == viaWorker); // the outcome names the mesh its delta points into
     CHECK(undo_test::sameBits(viaWorker->active().positions, direct.active().positions));
-    CHECK(std::equal(result.delta->vertices().begin(), result.delta->vertices().end(),
-                     expected->vertices().begin(), expected->vertices().end()));
+    const auto* delta = dynamic_cast<const StrokeDelta*>(result.delta.get());
+    REQUIRE(delta != nullptr);
+    CHECK(std::equal(delta->vertices().begin(), delta->vertices().end(), expected->vertices().begin(),
+                     expected->vertices().end()));
     CHECK(patches >= 1);
     for (const uint32_t leaf : dirty) {
         INFO("leaf " << leaf);
@@ -135,7 +137,7 @@ TEST_CASE("200 random strokes through the worker undo and redo bit-exactly", "[s
     UndoStack stack;
     std::mt19937 rng(20260930);
 
-    std::vector<std::unique_ptr<StrokeDelta>> finished;
+    std::vector<std::unique_ptr<Command>> finished; // StrokeDelta, or FreezeDelta for Freeze
     std::mutex finishedMutex;
     StrokeWorker worker(nullptr, [&](StrokeOutcome& outcome) {
         const std::lock_guard lock(finishedMutex);
@@ -151,7 +153,7 @@ TEST_CASE("200 random strokes through the worker undo and redo bit-exactly", "[s
         const auto kind = static_cast<BrushKind>(rng() % kBrushKindCount);
         feed(worker, shared, settingsFor(kind), randomStroke(rng, 12));
         worker.waitUntilIdle();
-        std::unique_ptr<StrokeDelta> delta;
+        std::unique_ptr<Command> delta;
         {
             const std::lock_guard lock(finishedMutex);
             REQUIRE(finished.size() == 1);
@@ -169,7 +171,10 @@ TEST_CASE("200 random strokes through the worker undo and redo bit-exactly", "[s
         ++brushes[static_cast<std::size_t>(kind)];
     }
     for (const int count : brushes) {
-        CHECK(count > 3); // every brush is exercised (200 strokes over 17 brushes: about 12 each)
+        // Every brush is exercised (200 strokes over 18 brushes: about 11 each). Freeze
+        // strokes freeze vertices that later strokes then leave alone (ADR-014), and the
+        // masks are compared too (requireSameMesh).
+        CHECK(count > 3);
     }
     const MultiresMesh end = mesh;
 

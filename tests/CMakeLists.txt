@@ -9,6 +9,7 @@ add_executable(cre_headless
   core/math/vec_test.cpp
   core/mesh/adjacency_test.cpp
   core/mesh/display_topology_test.cpp
+  core/mesh/freeze_mask_test.cpp
   core/mesh/primitives_test.cpp
   core/mesh/topological_mirror_test.cpp
   core/mesh/mirror_test_meshes.h
@@ -25,6 +26,7 @@ add_executable(cre_headless
   core/scene/camera_test.cpp
   core/scene/navigation_test.cpp
   core/scene/scene_test.cpp
+  core/undo/freeze_commands_test.cpp
   core/undo/layer_commands_test.cpp
   core/undo/level_commands_test.cpp
   core/undo/stroke_delta_test.cpp
@@ -43,6 +45,7 @@ add_executable(cre_headless
   sculpt/brush_ops_test.cpp
   sculpt/brush_preset_test.cpp
   sculpt/falloff_curve_test.cpp
+  sculpt/freeze_test.cpp
   sculpt/library_test_support.h
   sculpt/sculpt_test_support.h
   sculpt/stamp_golden_test.cpp

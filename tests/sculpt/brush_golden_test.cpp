@@ -101,6 +101,7 @@ StrokeFixture defaultFixture(BrushKind kind) {
             fixture.samples.push_back(penAt(0.005 * i, Vec2{412.0f + 0.5f * i, 252.0f - 0.85f * i}, 1.0f));
         }
         break;
+    case BrushKind::Freeze: break; // no golden: it moves nothing
     }
     return fixture;
 }
@@ -135,6 +136,9 @@ TEST_CASE("Golden brushes: a fixed stroke on the level-3 sphere leaves the store
           "[sculpt][golden]") {
     for (std::size_t k = 0; k < kBrushKindCount; ++k) {
         const auto kind = static_cast<BrushKind>(k);
+        if (kind == BrushKind::Freeze) {
+            continue; // moves nothing: its tests are freeze_test.cpp's
+        }
         INFO("brush " << brushId(kind));
         const StrokeFixture fixture = loadFixture(kind);
         CHECK(fixture.level == kGoldenLevel);
@@ -173,6 +177,9 @@ TEST_CASE("Golden brushes: a fixed stroke on the level-3 sphere leaves the store
 TEST_CASE("Regenerate the golden brush fixtures", "[.][regen-golden-brushes]") {
     for (std::size_t k = 0; k < kBrushKindCount; ++k) {
         const auto kind = static_cast<BrushKind>(k);
+        if (kind == BrushKind::Freeze) {
+            continue;
+        }
         StrokeFixture fixture =
             std::filesystem::exists(fixturePath(kind)) ? loadFixture(kind) : defaultFixture(kind);
         MultiresMesh mesh = fixtureMesh(fixture);

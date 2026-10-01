@@ -18,9 +18,6 @@
 namespace cre::sculpt {
 namespace {
 
-// As in stroke_engine.cpp: freeze is M3's mask, 0 until then.
-constexpr float kFreeze = 0.0f;
-
 float squaredDistance(Vec3 a, Vec3 b) {
     const Vec3 d = a - b;
     return dot(d, d);
@@ -103,7 +100,9 @@ void SymmetricDabs::gatherInto(DabContext& context, Copy& copy, Vec3 centre, flo
     const Mesh& level = context.mesh.level(context.level);
     for (const GatherHit& g : m_gathered) {
         copy.vertices.push_back(g.vertex);
-        copy.weights.push_back(context.falloff.sample(g.distance / radius) * strength * (1.0f - kFreeze));
+        // ARCHITECTURE §2.3: each copy's vertices weighed by their own freeze.
+        copy.weights.push_back(context.falloff.sample(g.distance / radius) * strength *
+                               unfrozen(level, g.vertex));
         if (latch) {
             copy.latched.push_back(level.positions[g.vertex]);
         }
@@ -173,7 +172,12 @@ void SymmetricDabs::mirrorVertexSet(DabContext& context, bool latchNow) {
         const uint32_t s = m_mirror.source[i];
         const Vec3 from = latching ? m_primary.latched[s] : level.positions[m_primary.vertices[s]];
         const Vec3 to = latching ? m_mirror.latched[i] : level.positions[m_mirror.vertices[i]];
-        m_mirror.proposed[i] = to + mirrorVector(m_primary.proposed[s] - from);
+        // The source's motion was weighed by its own mask; the partner moves by its own
+        // instead (frozen_filter.h): the same mask on both sides gives a factor of exactly
+        // 1, and a fully frozen source moves nothing to carry over.
+        const float source = unfrozen(level, m_primary.vertices[s]);
+        const float scale = source > 0.0f ? unfrozen(level, m_mirror.vertices[i]) / source : 0.0f;
+        m_mirror.proposed[i] = to + mirrorVector(m_primary.proposed[s] - from) * scale;
     }
 }
 
@@ -314,9 +318,15 @@ std::size_t SymmetricDabs::combineAndWrite(DabContext& context, bool& mirrored) 
     if (m_vertices.empty()) {
         return 0;
     }
-    context.recorder.recordBefore(m_vertices);
-    return context.mesh.setPositions(context.level, m_vertices, m_positions, context.layer)
-               ? m_vertices.size()
+    // Fully frozen vertices are not written at all (frozen_filter.h): they move 0.0.
+    m_unfrozen.keepUnfrozen(level, m_vertices, m_positions);
+    if (m_unfrozen.vertices().empty()) {
+        return 0;
+    }
+    context.recorder.recordBefore(m_unfrozen.vertices());
+    return context.mesh.setPositions(context.level, m_unfrozen.vertices(), m_unfrozen.positions(),
+                                     context.layer)
+               ? m_unfrozen.vertices().size()
                : 0;
 }
 

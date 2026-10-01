@@ -82,7 +82,7 @@ TEST_CASE("Each brush has its MUDBOX_PARITY section 3 defaults and an operator o
     CHECK(makeBrushOp(BrushKind::Imprint)->pressesOnce());
     CHECK(makeBrushOp(BrushKind::Spray)->scatterCount() > 0);
     CHECK(makeBrushOp(BrushKind::Bulge)->needsVertexNormals());
-    CHECK_FALSE(brushKindFromId("freeze").has_value()); // M3
+    CHECK(brushKindFromId("freeze") == BrushKind::Freeze); // M3, ADR-014
 }
 
 TEST_CASE("A brush's screen radius becomes world units at the hit's depth", "[sculpt][stroke]") {
@@ -231,7 +231,9 @@ TEST_CASE("A stroke off the surface moves nothing and records nothing", "[sculpt
     const std::vector<Vec3> before = mesh.active().positions;
     const auto corner = curvedStroke(Vec2{5.0f, 5.0f}, Vec2{40.0f, 10.0f}, Vec2{60.0f, 40.0f}, 20);
     for (std::size_t k = 0; k < kBrushKindCount; ++k) {
-        CHECK(stroke(mesh, settingsFor(static_cast<BrushKind>(k)), corner) == nullptr);
+        if (static_cast<BrushKind>(k) != BrushKind::Freeze) { // the engine refuses Freeze
+            CHECK(stroke(mesh, settingsFor(static_cast<BrushKind>(k)), corner) == nullptr);
+        }
     }
     CHECK(sameBits(mesh.active().positions, before));
 }
@@ -240,6 +242,9 @@ TEST_CASE("Strokes are deterministic and undo restores the level bit-exactly", "
     for (std::size_t k = 0; k < kBrushKindCount; ++k) {
         const auto kind = static_cast<BrushKind>(k);
         INFO(brushId(kind));
+        if (kind == BrushKind::Freeze) {
+            continue; // it paints the mask, not positions (freeze_test.cpp)
+        }
         MultiresMesh a = goldenSphere(2);
         if (kind == BrushKind::Fill) {
             // Fill only raises what lies below the dab's plane, and on a convex sphere

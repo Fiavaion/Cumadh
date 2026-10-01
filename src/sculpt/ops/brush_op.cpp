@@ -6,6 +6,7 @@
 #include "sculpt/ops/fill_op.h"
 #include "sculpt/ops/flatten_op.h"
 #include "sculpt/ops/foamy_op.h"
+#include "sculpt/ops/freeze_op.h"
 #include "sculpt/ops/grab_op.h"
 #include "sculpt/ops/imprint_op.h"
 #include "sculpt/ops/knife_op.h"
@@ -39,6 +40,7 @@ std::string_view brushId(BrushKind kind) {
     case BrushKind::Bulge: return "bulge";
     case BrushKind::Amplify: return "amplify";
     case BrushKind::Contrast: return "contrast";
+    case BrushKind::Freeze: return "freeze";
     }
     return "sculpt";
 }
@@ -103,6 +105,12 @@ BrushPreset defaultBrushPreset(BrushKind kind) {
     case BrushKind::Bulge: preset.name = "Bulge"; break;
     case BrushKind::Amplify: preset.name = "Amplify"; break;
     case BrushKind::Contrast: preset.name = "Contrast"; break;
+    case BrushKind::Freeze:
+        // §3 "Freeze: Paints mask": Strength 100 freezes fully under the brush's centre
+        // in one pass, as painting a mask is expected to.
+        preset.name = "Freeze";
+        preset.strength = 100.0f;
+        break;
     }
     preset.brush = std::string(brushId(kind));
     return preset;
@@ -127,6 +135,7 @@ std::unique_ptr<BrushOp> makeBrushOp(BrushKind kind) {
     case BrushKind::Bulge: return std::make_unique<BulgeOp>();
     case BrushKind::Amplify: return std::make_unique<AmplifyOp>();
     case BrushKind::Contrast: return std::make_unique<ContrastOp>();
+    case BrushKind::Freeze: return std::make_unique<FreezeOp>();
     }
     return std::make_unique<SculptOp>();
 }

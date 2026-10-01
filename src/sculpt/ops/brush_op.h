@@ -4,7 +4,7 @@
 //
 // An operator turns one dab into new positions for the vertices under it. It only
 // computes: the stroke engine (stroke_engine.h) finds the vertices (BVH ray cast and
-// gather), weighs them (falloff x strength x (1 - freeze)), records their old values for
+// gather), weighs them (falloff x strength x (1 - freeze), ADR-014), records their old values for
 // undo and writes the result through MultiresMesh::setPositions, which keeps the level's
 // offsets, BVH and dirty flags right. So an operator never writes the mesh, and every
 // edit goes through the undo system (CLAUDE.md). ARCHITECTURE §4 sketches `apply` as
@@ -46,9 +46,10 @@ enum class BrushKind : uint8_t {
     Smear,
     Bulge,
     Amplify,
-    Contrast
+    Contrast,
+    Freeze
 };
-inline constexpr std::size_t kBrushKindCount = 17;
+inline constexpr std::size_t kBrushKindCount = 18;
 
 // Stable id for files and hotkey names ("sculpt", "smooth", "grab", ...).
 std::string_view brushId(BrushKind kind);

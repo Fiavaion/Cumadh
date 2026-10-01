@@ -18,6 +18,10 @@ add_library(cre_sculpt STATIC
   dab_region.cpp
   falloff_curve.h
   falloff_curve.cpp
+  freeze_stroke.h
+  freeze_stroke.cpp
+  frozen_filter.h
+  frozen_filter.cpp
   json_fields.h
   json_fields.cpp
   json_number.h
@@ -36,6 +40,8 @@ add_library(cre_sculpt STATIC
   ops/flatten_op.cpp
   ops/foamy_op.h
   ops/foamy_op.cpp
+  ops/freeze_op.h
+  ops/freeze_op.cpp
   ops/grab_op.h
   ops/grab_op.cpp
   ops/imprint_op.h

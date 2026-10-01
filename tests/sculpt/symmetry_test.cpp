@@ -384,6 +384,9 @@ TEST_CASE("Every brush with World X symmetry leaves the sphere mirror-symmetric"
     const std::vector<uint32_t> pair = cre::test::geometricMirror(before, 0, 1e-4f);
     for (std::size_t k = 0; k < kBrushKindCount; ++k) {
         const auto kind = static_cast<BrushKind>(k);
+        if (kind == BrushKind::Freeze) {
+            continue; // it paints the mask (freeze_test.cpp mirrors it)
+        }
         DYNAMIC_SECTION("brush " << brushId(kind)) {
             MultiresMesh mesh = sphere;
             StrokeStats stats;
