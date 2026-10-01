@@ -5,6 +5,7 @@
 #include "app/stroke_controller.h"
 #include "app/viewport/vulkan_viewport.h"
 #include "core/bvh/level_bvh.h"
+#include "core/bvh/vertex_patch.h"
 #include "core/multires/multires_mesh.h"
 #include "core/scene/scene.h"
 #include "core/undo/level_commands.h"
@@ -12,6 +13,7 @@
 #include "core/undo/undo_stack.h"
 #include "platform/process_memory.h"
 #include "sculpt/stroke_fixture.h"
+#include "sculpt/stroke_worker.h"
 
 #include <QApplication>
 #include <QElapsedTimer>
@@ -69,6 +71,43 @@ QString commandText(const Command& command) {
     }
     if (label == "Delete lower levels") {
         return LevelController::tr("Delete Lower Levels");
+    }
+    // Sculpt layer commands (core/undo/layer_commands.h).
+    if (label == "Add layer") {
+        return LevelController::tr("New Layer");
+    }
+    if (label == "Delete layer") {
+        return LevelController::tr("Delete Layer");
+    }
+    if (label == "Duplicate layer") {
+        return LevelController::tr("Duplicate Layer");
+    }
+    if (label == "Merge layer down") {
+        return LevelController::tr("Merge Layer Down");
+    }
+    if (label == "Move layer up") {
+        return LevelController::tr("Move Layer Up");
+    }
+    if (label == "Move layer down") {
+        return LevelController::tr("Move Layer Down");
+    }
+    if (label == "Rename layer") {
+        return LevelController::tr("Rename Layer");
+    }
+    if (label == "Layer opacity") {
+        return LevelController::tr("Layer Opacity");
+    }
+    if (label == "Show layer") {
+        return LevelController::tr("Show Layer");
+    }
+    if (label == "Hide layer") {
+        return LevelController::tr("Hide Layer");
+    }
+    if (label == "Lock layer") {
+        return LevelController::tr("Lock Layer");
+    }
+    if (label == "Unlock layer") {
+        return LevelController::tr("Unlock Layer");
     }
     return QString::fromStdString(label);
 }
@@ -445,6 +484,78 @@ void LevelController::deleteLowerLevels() {
     });
 }
 
+// ---- Sculpt layers --------------------------------------------------------------------
+
+void LevelController::runLayerCommand(std::size_t object, std::unique_ptr<Command> command, QString done,
+                                      std::function<void(bool)> then) {
+    const uint64_t requestedNs = sculpt::steadyNowNs(); // the latency counts from the request
+    const std::shared_ptr<Scene> scene = m_viewport->sharedScene();
+    if (refuseWhileBusy() || !scene || object >= scene->objects.size() || !m_viewport->finishRenderJobs()) {
+        if (then) {
+            then(false);
+        }
+        return;
+    }
+    auto held = std::make_shared<std::unique_ptr<Command>>(std::move(command));
+    auto applied = std::make_shared<bool>(false);
+    // Like an undo job (stepHistory): the job shares the scene and the lock. It also
+    // builds the patch, as the stroke worker does, so the UI thread never copies the
+    // hundreds of thousands of vertices a layer can cover.
+    runInBackground(
+        [held, applied, scene, object, requestedNs, lock = m_viewport->sharedMeshLock(),
+         sink = m_viewport->patchSink()] {
+            const std::lock_guard guard(*lock);
+            const uint64_t lockedNs = sculpt::steadyNowNs();
+            if (!(*held)->redo()) {
+                return QString(); // nothing changed
+            }
+            *applied = true;
+            const uint64_t appliedNs = sculpt::steadyNowNs();
+            MultiresMesh& mesh = scene->objects[object].mesh;
+            std::size_t leafCount = 0;
+            std::size_t patched = 0;
+            if (LevelBvh* bvh = mesh.levelBvh(mesh.activeLevel())) {
+                const std::vector<uint32_t> leaves = bvh->takeDirtyLeaves();
+                if (!leaves.empty()) {
+                    auto patch =
+                        std::make_shared<const VertexPatch>(makeVertexPatch(mesh.active(), *bvh, leaves));
+                    leafCount = leaves.size();
+                    patched = patch->positions.size();
+                    sink(object, std::move(patch), requestedNs);
+                }
+            }
+            const auto ms = [](uint64_t from, uint64_t to) { return static_cast<double>(to - from) / 1e6; };
+            const uint64_t endNs = sculpt::steadyNowNs();
+            spdlog::log(
+                ms(requestedNs, endNs) >= 50.0 ? spdlog::level::info : spdlog::level::debug,
+                "Layer command '{}': started after {:.1f} ms, applied in {:.1f} ms, patch of {} leaves "
+                "({} vertices) in {:.1f} ms",
+                (*held)->label(), ms(requestedNs, lockedNs), ms(lockedNs, appliedNs), leafCount, patched,
+                ms(appliedNs, endNs));
+            return QString();
+        },
+        [this, held, applied, scene, done = std::move(done), then = std::move(then)](const QString& error) {
+            if (!error.isEmpty()) {
+                fail(error);
+                if (then) {
+                    then(false);
+                }
+                return;
+            }
+            const bool recorded =
+                *applied && scene == m_viewport->sharedScene() && m_history.push(std::move(*held));
+            setBusy(false);
+            if (recorded) {
+                emit message(done);
+            }
+            emit levelsChanged();
+            emit historyChanged();
+            if (then) {
+                then(recorded);
+            }
+        });
+}
+
 // ---- History ----------------------------------------------------------------------
 
 void LevelController::recordStroke(std::unique_ptr<Command> stroke) {
@@ -582,11 +693,11 @@ bool LevelController::editActiveLevel(
     const std::size_t level = mesh->activeLevel();
     const ScriptedEdit change = edit(*mesh, level);
     StrokeRecorder recorder(*mesh);
-    if (!recorder.beginStroke(level)) {
+    if (!recorder.beginStroke(level, change.layer)) {
         return false;
     }
     recorder.recordBefore(change.vertices);
-    mesh->setPositions(level, change.vertices, change.positions);
+    mesh->setPositions(level, change.vertices, change.positions, change.layer);
     if (std::unique_ptr<StrokeDelta> delta = recorder.endStroke("sculpt")) {
         recordStroke(std::move(delta));
     }

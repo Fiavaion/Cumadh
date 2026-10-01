@@ -105,6 +105,17 @@ class LevelController final : public QObject {
     void deleteHighestLevel();
     void deleteLowerLevels();
 
+    // ---- Sculpt layers (MUDBOX_PARITY §7, ADR-013) ----
+    // Runs a layer command (core/undo/layer_commands.h) on object `object`'s mesh: its
+    // redo() on the worker under the mesh lock, like an undo, and the patch of the BVH
+    // leaves it dirtied built there too and sent straight to the render thread (its
+    // latency measured from this call); then, back here, the command goes on the
+    // history and `then(applied)` runs (applied false: refused while busy, or the
+    // command did not apply, e.g. a merge into a locked layer). `done` is the status
+    // message after it applied.
+    void runLayerCommand(std::size_t object, std::unique_ptr<Command> command, QString done,
+                         std::function<void(bool applied)> then = nullptr);
+
     // ---- History ----
     // Records a stroke the stroke worker applied (UI thread, after it finished).
     void recordStroke(std::unique_ptr<Command> stroke);
@@ -119,10 +130,11 @@ class LevelController final : public QObject {
     const UndoStack& history() const { return m_history; }
 
     // A scripted edit of the active level: the vertices to move and their new positions
-    // (parallel).
+    // (parallel), written into the base detail or a sculpt layer of the level.
     struct ScriptedEdit {
         std::vector<uint32_t> vertices;
         std::vector<Vec3> positions;
+        uint32_t layer = 0; // kBaseDetail
     };
     // Moves the target object's active level as `edit` says (it gets the mesh and the
     // active level's index) and shows the result. Recorded in the history like a stroke

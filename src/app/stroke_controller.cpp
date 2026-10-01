@@ -1,5 +1,6 @@
 #include "app/stroke_controller.h"
 
+#include "app/layer_controller.h"
 #include "app/level_controller.h"
 #include "app/symmetry_controller.h"
 #include "app/viewport/pointer_input.h"
@@ -405,6 +406,15 @@ void StrokeController::beginStroke(const input::PointerSample& sample, Qt::Keybo
         settings.preset.size = preset(m_brush).size;
     }
     settings.invert = (modifiers & Qt::ControlModifier) != 0; // §3 Invert (Ctrl)
+    if (m_layers != nullptr) { // §7: the object's current sculpt layer at its level
+        QString refusal;
+        const std::optional<uint32_t> layer = m_layers->strokeLayer(*object, &refusal);
+        if (!layer) {
+            emit message(refusal);
+            return;
+        }
+        settings.layer = *layer;
+    }
     if (m_symmetry != nullptr) {
         settings.symmetry = m_symmetry->strokeSymmetry(*object, scene->objects[*object].mesh); // §3 Mirror
     }

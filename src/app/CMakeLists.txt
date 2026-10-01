@@ -4,6 +4,8 @@
 # there, so nothing links the loader. The viewport renders on its own thread (ADR-006).
 add_executable(cre
   main.cpp
+  bench_layers.h
+  bench_layers.cpp
   bench_render.h
   bench_render.cpp
   bench_stroke.h
@@ -36,6 +38,10 @@ add_executable(cre
   item_delegate.cpp
   level_controller.h
   level_controller.cpp
+  layer_controller.h
+  layer_controller.cpp
+  layers_dock.h
+  layers_dock.cpp
   preferences/app_preferences.h
   preferences/app_preferences.cpp
   preferences/hotkey_page.h
@@ -55,6 +61,8 @@ add_executable(cre
   smoke_concurrency.cpp
   smoke_dirty_upload.h
   smoke_dirty_upload.cpp
+  smoke_layers.h
+  smoke_layers.cpp
   smoke_multires.h
   smoke_multires.cpp
   smoke_nav.h

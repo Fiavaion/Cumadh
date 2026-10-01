@@ -5,6 +5,8 @@
 #include "app/falloff_dock.h"
 #include "app/hotkeys.h"
 #include "app/import_options_dialog.h"
+#include "app/layer_controller.h"
+#include "app/layers_dock.h"
 #include "app/level_controller.h"
 #include "app/objects_dock.h"
 #include "app/preferences/preferences_dialog.h"
@@ -339,6 +341,20 @@ void MainWindow::createMeshMenu() {
     m_levelActions.push_back(deleteHighest);
     m_levelActions.push_back(deleteLower);
 
+    // MUDBOX_PARITY §7 sculpt layers: the Mesh menu's submenu and the Layers panel share
+    // the commands; strokes write the current layer.
+    meshMenu->addSeparator();
+    QMenu* layersMenu = meshMenu->addMenu(tr("Sculpt La&yers"));
+    m_layerController = new LayerController(m_viewport, m_levels, this);
+    m_strokes->setLayers(m_layerController);
+    connect(m_objectsDock, &ObjectsDock::currentObjectChanged, m_layerController,
+            &LayerController::layersChanged);
+    connect(m_layerController, &LayerController::message, this,
+            [this](const QString& text) { statusBar()->showMessage(text, 10'000); });
+    m_layersDock = new LayersDock(m_layerController, m_levels, layersMenu, m_hotkeys, this);
+    addDockWidget(Qt::RightDockWidgetArea, m_layersDock);
+    splitDockWidget(m_objectsDock, m_layersDock, Qt::Vertical);
+
     connect(m_levels, &LevelController::busyChanged, this, [this](bool busy) {
         for (QAction* action : m_levelActions) {
             action->setEnabled(!busy);
@@ -391,6 +407,13 @@ void MainWindow::createViewMenu() {
     objectsPanel->setStatusTip(tr("Show or hide the list of objects and their visibility"));
     viewMenu->addAction(objectsPanel);
     m_hotkeys->registerAction(objectsPanel, QString());
+
+    QAction* layersPanel = m_layersDock->toggleViewAction();
+    layersPanel->setObjectName(QStringLiteral("window.layersPanel"));
+    layersPanel->setText(tr("La&yers Panel"));
+    layersPanel->setStatusTip(tr("Show or hide the sculpt layers of the shown level"));
+    viewMenu->addAction(layersPanel);
+    m_hotkeys->registerAction(layersPanel, QString());
 
     QAction* sculptPanel = m_brushDock->toggleViewAction();
     sculptPanel->setObjectName(QStringLiteral("window.sculptToolsPanel"));

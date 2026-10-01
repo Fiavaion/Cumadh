@@ -18,6 +18,8 @@ class BrushDock;
 class CameraDock;
 class FalloffDock;
 class HotkeyManager;
+class LayerController;
+class LayersDock;
 class LevelController;
 class ObjectsDock;
 class PointerInputRecorder;
@@ -28,7 +30,7 @@ class ViewportNavigator;
 class VulkanViewport;
 
 // The application shell: the Vulkan viewport, the File, Edit, Mesh, Sculpt and View
-// menus, the Objects, Sculpt Tools, Camera and Tablet Diagnostics panels and a status
+// menus, the Objects, Layers, Sculpt Tools, Camera and Tablet Diagnostics panels and a status
 // bar that also shows the current object's subdivision level. More docks arrive with
 // the milestones that need them.
 //
@@ -61,6 +63,8 @@ class MainWindow final : public QMainWindow {
     LevelController* levels() const { return m_levels; }
     StrokeController* strokes() const { return m_strokes; }
     SymmetryController* symmetry() const { return m_symmetry; }
+    LayerController* layers() const { return m_layerController; }
+    LayersDock* layersDock() const { return m_layersDock; }
     QLabel* levelIndicator() const { return m_levelIndicator; }
 
     // The tablet API in effect (platform::activeTabletApi()), shown in the Tablet
@@ -119,6 +123,8 @@ class MainWindow final : public QMainWindow {
     SymmetryController* m_symmetry = nullptr;
     BrushDock* m_brushDock = nullptr;
     FalloffDock* m_falloffDock = nullptr;
+    LayerController* m_layerController = nullptr;
+    LayersDock* m_layersDock = nullptr;
     QAction* m_importAction = nullptr;
     QAction* m_undoAction = nullptr;
     QAction* m_redoAction = nullptr;

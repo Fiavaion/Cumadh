@@ -57,6 +57,7 @@
 
 namespace cre::app {
 
+class LayerController;
 class LevelController;
 class PointerInputRecorder;
 class SymmetryController;
@@ -80,6 +81,10 @@ class StrokeController final : public QObject {
 
     // The Mirror settings each stroke takes (symmetry_controller.h); may stay null.
     void setSymmetry(SymmetryController* symmetry) { m_symmetry = symmetry; }
+    // The sculpt layer each stroke writes (layer_controller.h, MUDBOX_PARITY §7); may
+    // stay null (strokes then write the base detail). A stroke onto a locked, hidden or
+    // transparent layer is refused at the press with a status message.
+    void setLayers(LayerController* layers) { m_layers = layers; }
 
     sculpt::BrushKind brush() const { return m_brush; }
     void setBrush(sculpt::BrushKind brush);
@@ -161,6 +166,7 @@ class StrokeController final : public QObject {
     PointerInputRecorder* m_input;
     LevelController* m_levels;
     SymmetryController* m_symmetry = nullptr;
+    LayerController* m_layers = nullptr;
     std::unique_ptr<sculpt::StrokeWorker> m_worker;
 
     sculpt::BrushKind m_brush = sculpt::BrushKind::Sculpt;

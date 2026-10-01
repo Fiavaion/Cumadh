@@ -457,6 +457,303 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
 </context>
 <context>
+    <name>cre::app::LayerController</name>
+    <message>
+        <source>There is no object to work on.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sculpt layers need a subdivision level: add one with Mesh &gt; Add New Subdivision Level.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose a layer in the Layers panel first.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Layer %1</source>
+        <extracomment>the name of a new sculpt layer; %1 a number</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Added sculpt layer “%1” at level %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 copy</source>
+        <extracomment>the name of a duplicated sculpt layer; %1 the original&apos;s name</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Duplicated sculpt layer “%1”</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Deleted sculpt layer “%1”</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Only visible layers can be merged: show “%1” and the layer below it first.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Locked layers cannot be merged: unlock “%1” and the layer below it first.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>the base detail</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Merged sculpt layer “%1” into %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>“%1” is already the top layer.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Moved sculpt layer “%1” up</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>“%1” is already the bottom layer.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Moved sculpt layer “%1” down</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Renamed sculpt layer “%1” to “%2”</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Showed sculpt layer “%1”</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Hid sculpt layer “%1”</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Locked sculpt layer “%1”</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unlocked sculpt layer “%1”</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sculpt layer “%1”: opacity %2 %</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The stroke was not applied: sculpt layer “%1” is locked.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The stroke was not applied: sculpt layer “%1” is hidden. Show it to sculpt on it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The stroke was not applied: sculpt layer “%1” is at 0 % opacity. Raise it to sculpt on it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>cre::app::LayersDock</name>
+    <message>
+        <source>Layers</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;New Layer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add an empty sculpt layer on top of the shown level&apos;s layers</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Duplicate Layer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copy the current sculpt layer above itself</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>D&amp;elete Layer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Delete the current sculpt layer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Merge Layer Down</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Merge the current sculpt layer into the one below it, or into the base detail</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move Layer &amp;Up</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move the current sculpt layer one place up</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move Layer Do&amp;wn</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move the current sculpt layer one place down</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Rename Layer…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Give the current sculpt layer a new name</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Show or Hide Layer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show or hide (mute) the current sculpt layer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Lock or Unlock Layer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Lock the current sculpt layer against sculpting, or unlock it</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sculpt layers, top first:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sculpt layers</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The current layer receives strokes. Space shows or hides it; Delete deletes it</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Where strokes go</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Visible</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Locked</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Opacity:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Layer opacity</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source> %</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Duplicate</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move Up</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move Down</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Merge Down</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Rename…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No object</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1, level 0 (the base): sculpt layers need a subdivision level.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1, level %2</source>
+        <extracomment>%1 object name, %2 subdivision level</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 %</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>locked</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Base (no layer)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Strokes go to the level itself when no layer is chosen</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Strokes go to the mesh itself.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Strokes go to layer “%1”.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Strokes go to the base detail (no layer).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Rename Layer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Layer name:</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>cre::app::LevelController</name>
     <message>
         <source>Add Level</source>
@@ -468,6 +765,54 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
     <message>
         <source>Delete Lower Levels</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>New Layer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Delete Layer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Duplicate Layer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Merge Layer Down</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move Layer Up</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move Layer Down</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Rename Layer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Layer Opacity</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show Layer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Hide Layer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Lock Layer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unlock Layer</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -908,6 +1253,10 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Sculpt La&amp;yers</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>&amp;Frame Selected</source>
         <translation type="unfinished"></translation>
     </message>
@@ -937,6 +1286,14 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
     <message>
         <source>Show or hide the list of objects and their visibility</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>La&amp;yers Panel</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show or hide the sculpt layers of the shown level</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1842,7 +2199,11 @@ Press Esc to cancel.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>With --smoke-nav, --smoke-tablet or --smoke-multires: save the checked frames or panels as PNG files in &lt;dir&gt;.</source>
+        <source>Sculpt a layer at level 5 of a generated sphere, hide, show and fade it, edit level 1 and check the layer&apos;s detail is kept, undo everything, then exit. Exit code 0 means pass.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>With --smoke-nav, --smoke-tablet, --smoke-multires or --smoke-layers: save the checked frames or panels as PNG files in &lt;dir&gt;.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1879,6 +2240,14 @@ Press Esc to cancel.</source>
     </message>
     <message>
         <source>With --bench-stroke: strokes to draw (default 20).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Layer visibility benchmark: generate a torus whose level 5 has at least &lt;faces&gt; faces, add 10 sculpted layers there, toggle their visibility, print the time from toggle to frame as JSON, then exit.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>With --bench-layers: visibility toggles to time (default 40).</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
