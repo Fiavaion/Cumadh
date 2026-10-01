@@ -20,6 +20,8 @@ add_library(cre_core STATIC
   mesh/adjacency.cpp
   mesh/edges.h
   mesh/edges.cpp
+  mesh/freeze_mask.h
+  mesh/freeze_mask.cpp
   mesh/index_map.h
   mesh/normals.h
   mesh/normals.cpp
@@ -46,6 +48,8 @@ add_library(cre_core STATIC
   multires/tangent_frame.h
   multires/tangent_frame.cpp
   undo/command.h
+  undo/freeze_commands.h
+  undo/freeze_commands.cpp
   undo/level_commands.h
   undo/level_commands.cpp
   undo/layer_commands.h

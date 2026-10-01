@@ -1,8 +1,8 @@
 #pragma once
 
-// A partial update of a level's GPU vertex buffers: the positions and normals of the
-// leaves whose vertices changed, in slot order (ARCHITECTURE §3 "GpuUploader", §6
-// "per-BVH-node vertex ranges"; level_bvh.h; ADR-009).
+// A partial update of a level's GPU vertex buffers: the positions, normals and freeze
+// mask values (ADR-014) of the leaves whose vertices changed, in slot order (ARCHITECTURE §3 "GpuUploader",
+// §6 "per-BVH-node vertex ranges"; level_bvh.h; ADR-009).
 //
 // Whoever owns the mesh after an edit builds a patch from it (the stroke worker after
 // each batch; the UI thread after an undo or redo job has returned the mesh to it);
@@ -43,6 +43,7 @@ struct VertexPatch {
     std::vector<Range> ranges; // ascending leaf (and slot)
     std::vector<Vec3> positions;
     std::vector<Vec3> normals;
+    std::vector<float> freeze; // Mesh::freeze (0 where the level has no mask), for the overlay
 
     bool empty() const { return ranges.empty(); }
 };

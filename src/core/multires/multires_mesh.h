@@ -212,6 +212,15 @@ class MultiresMesh {
     bool setPositions(std::size_t index, std::span<const uint32_t> vertices, std::span<const Vec3> positions,
                       uint32_t layer = kBaseDetail);
 
+    // Sets the freeze mask (Mesh::freeze, ADR-014) of `vertices` of level `index` to
+    // `values` (one per vertex, in [0, 1]); the level's mask is allocated, all zero, on its
+    // first write. Positions, offsets and staleness do not change; if the level has a
+    // BVH, the leaves owning the vertices are marked dirty so the overlay is patched on
+    // the GPU. Any level may be written, current or not. Called by the freeze commands
+    // and the Freeze brush (core/undo/freeze_commands.h), so every change is undoable.
+    // False, with nothing changed, if a vertex is out of range or the spans differ.
+    bool setFreeze(std::size_t index, std::span<const uint32_t> vertices, std::span<const float> values);
+
     // Level `index`'s sculpt layers. Changed only by the layer commands
     // (core/undo/layer_commands.h), so that every change is undoable.
     const LayerStack& layers(std::size_t index) const { return m_levels[index].layers; }

@@ -1,5 +1,7 @@
 #include "core/multires/subdivision.h"
 
+#include "core/mesh/freeze_mask.h"
+
 #include <opensubdiv/far/primvarRefiner.h>
 #include <opensubdiv/far/topologyDescriptor.h>
 #include <opensubdiv/far/topologyRefiner.h>
@@ -159,6 +161,25 @@ std::unique_ptr<Far::TopologyRefiner> refineOnce(const Mesh& mesh, const FaceVar
     return refiner;
 }
 
+// The freeze mask of the new level (ADR-014): carried up with OpenSubdiv's *varying*
+// (linear) weights, not Catmull-Clark's: a vertex's child keeps the vertex's value, an
+// edge's child takes the mean of its two ends and a face's child the mean of its
+// corners. The mask stays in [0, 1], a vertex frozen below keeps its child frozen, and
+// the border of a frozen region becomes a one-vertex ramp. A child whose parents are
+// all fully frozen (or all free) must come out exactly 1 (or 0): the means of 2 and 4
+// ones are exact, an n-gon's sum of n weights of 1/n can be an ulp off, so values are
+// snapped (snapFreeze; a value within its thousandth of 1 or 0 only comes from such
+// parents or from parents that were themselves that close).
+void propagateFreeze(const Far::PrimvarRefiner& primvars, const std::vector<float>& coarse,
+                     std::vector<float>& fine, std::size_t fineCount) {
+    fine.assign(fineCount, 0.0f);
+    PrimvarArray<float> fineValues{fine.data()};
+    primvars.InterpolateVarying(1, ConstPrimvarArray<float>{coarse.data()}, fineValues);
+    for (float& value : fine) {
+        value = snapFreeze(value);
+    }
+}
+
 } // namespace
 
 bool cornersInRange(const Mesh& mesh) {
@@ -216,6 +237,10 @@ SubdivisionResult subdivide(const Mesh& coarse, std::span<const Vec3> positions)
     mesh.positions.resize(static_cast<std::size_t>(fine.GetNumVertices()));
     PrimvarArray<Vec3> finePositions{mesh.positions.data()};
     primvars.Interpolate(1, ConstPrimvarArray<Vec3>{positions.data()}, finePositions);
+
+    if (!coarse.freeze.empty() && coarse.freeze.size() == coarse.positions.size()) {
+        propagateFreeze(primvars, coarse.freeze, mesh.freeze, mesh.positions.size());
+    }
 
     if (withUvs) {
         std::vector<Vec2> fineValues(static_cast<std::size_t>(fine.GetNumFVarValues(0)));

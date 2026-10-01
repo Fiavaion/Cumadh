@@ -46,6 +46,7 @@ VertexPatch makeVertexPatch(const Mesh& level, const LevelBvh& bvh, std::span<co
     }
     patch.positions.resize(total);
     patch.normals.assign(total, Vec3{});
+    patch.freeze.resize(total);
     const std::span<const uint32_t> slotVertex = bvh.slotVertex();
 
     // The carried leaves split into contiguous groups, one per thread for a large patch (a
@@ -59,7 +60,9 @@ VertexPatch makeVertexPatch(const Mesh& level, const LevelBvh& bvh, std::span<co
             const VertexPatch::Range& range = patch.ranges[r];
             group.push_back(range.leaf);
             for (uint32_t i = 0; i < range.count; ++i) {
-                patch.positions[range.offset + i] = level.positions[slotVertex[range.firstSlot + i]];
+                const uint32_t v = slotVertex[range.firstSlot + i];
+                patch.positions[range.offset + i] = level.positions[v];
+                patch.freeze[range.offset + i] = freezeAt(level, v);
             }
         }
         const uint32_t firstLeaf = group.front();
@@ -142,6 +145,8 @@ VertexPatch mergeVertexPatches(std::span<const VertexPatch* const> patches) {
                                 source.patch->positions.begin() + to);
         merged.normals.insert(merged.normals.end(), source.patch->normals.begin() + from,
                               source.patch->normals.begin() + to);
+        merged.freeze.insert(merged.freeze.end(), source.patch->freeze.begin() + from,
+                             source.patch->freeze.begin() + to);
     }
     return merged;
 }

@@ -334,7 +334,8 @@ TEST_CASE("Multires: the memory estimate matches what a level allocates", "[core
             }
             // GPU: what render::GpuMesh::upload allocates for this level.
             const Mesh& level = mesh.active();
-            const uint64_t gpu = level.positions.size() * 2 * sizeof(Vec3) + cre::triangleCount(level) * 12 +
+            const uint64_t gpu = level.positions.size() * (2 * sizeof(Vec3) + sizeof(float)) +
+                                 cre::triangleCount(level) * 12 +
                                  cre::uniqueEdges(level).size() * sizeof(cre::Edge);
             CHECK(estimate.gpuBytes == gpu);
             CHECK(estimate.transientBytes > 0);

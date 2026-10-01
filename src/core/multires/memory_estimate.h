@@ -36,8 +36,8 @@ struct MemoryEstimate {
     // indices per vertex (owner, slot, slot's vertex) and a few hundred bytes per leaf.
     // Only the shown level has one, so adding a level also frees the previous one's.
     uint64_t bvhBytes = 0;
-    // GPU buffers that display it (render::GpuMesh: positions, normals, triangle and
-    // wireframe edge indices). Only the active level is on the GPU.
+    // GPU buffers that display it (render::GpuMesh: positions, normals, the freeze mask,
+    // triangle and wireframe edge indices). Only the active level is on the GPU.
     uint64_t gpuBytes = 0;
     // Extra RAM needed only while the level is built from the one below (the
     // OpenSubdiv refiner, UV welding) and while it is prepared for upload (the largest

@@ -65,6 +65,19 @@ inline void requireSameLayers(const LayerStack& a, const LayerStack& b) {
     }
 }
 
+// Two levels' freeze masks hold the same bits at every vertex (an empty mask reads as all
+// zero: undo may leave a zero-filled one where there was none, which freezes nothing).
+inline void requireSameFreeze(const Mesh& a, const Mesh& b) {
+    REQUIRE(a.positions.size() == b.positions.size());
+    std::vector<float> fa(a.positions.size());
+    std::vector<float> fb(b.positions.size());
+    for (uint32_t v = 0; v < fa.size(); ++v) {
+        fa[v] = freezeAt(a, v);
+        fb[v] = freezeAt(b, v);
+    }
+    CHECK(sameBits(fa, fb));
+}
+
 // Every stored array of every level, the active level and which levels are current,
 // compared bit for bit as they are (stale levels included).
 inline void requireSameRaw(const MultiresMesh& a, const MultiresMesh& b) {
@@ -80,6 +93,7 @@ inline void requireSameRaw(const MultiresMesh& a, const MultiresMesh& b) {
         CHECK(sameBits(la.frames, lb.frames));
         CHECK(sameBits(la.detail, lb.detail));
         requireSameLayers(la.layers, lb.layers);
+        requireSameFreeze(*la.mesh, *lb.mesh);
         CHECK(la.mesh->corners == lb.mesh->corners);
         CHECK(la.mesh->faces == lb.mesh->faces);
     }
@@ -94,6 +108,7 @@ inline void requireSameMesh(const MultiresMesh& a, const MultiresMesh& b) {
         INFO("stored detail, level " << k);
         CHECK(sameBits(a.levelData(k).detail, b.levelData(k).detail));
         requireSameLayers(a.layers(k), b.layers(k));
+        requireSameFreeze(a.level(k), b.level(k));
     }
     MultiresMesh ca = a;
     MultiresMesh cb = b;

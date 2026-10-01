@@ -14,6 +14,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <cstring>
 #include <memory>
 #include <vector>
@@ -159,4 +160,31 @@ TEST_CASE("Vertex patch: a patch of hundreds of leaves, built in parallel, equal
     const Buffers expected = fullUpload(level, *bvh);
     CHECK(sameBits(gpu.positions, expected.positions));
     CHECK(sameBits(gpu.normals, expected.normals));
+}
+
+// ADR-014: a freeze write marks the leaves owning the vertices dirty, and the patch of
+// those leaves carries the mask for the overlay (render::GpuMesh's freeze stream).
+TEST_CASE("Vertex patch: a freeze write is patched with its mask values", "[core][bvh][freeze]") {
+    cre::MultiresMesh multires(cre::makeQuadSphere(4));
+    REQUIRE(multires.addLevel().status == cre::AddLevelStatus::Added);
+    LevelBvh* bvh = multires.levelBvh(1);
+    REQUIRE(bvh != nullptr);
+    bvh->takeDirtyLeaves();
+    const std::vector<uint32_t> frozen{0, 7, 40};
+    REQUIRE(multires.setFreeze(1, frozen, std::vector<float>{1.0f, 0.5f, 0.25f}));
+    const std::vector<uint32_t> dirty = bvh->takeDirtyLeaves();
+    CHECK(dirty == bvh->leavesOwning(frozen));
+    const VertexPatch patch = makeVertexPatch(multires.active(), *bvh, dirty);
+    REQUIRE(patch.freeze.size() == patch.positions.size());
+    std::size_t seen = 0;
+    for (const VertexPatch::Range& range : patch.ranges) {
+        for (uint32_t i = 0; i < range.count; ++i) {
+            const uint32_t v = bvh->slotVertex()[range.firstSlot + i];
+            CHECK(patch.freeze[range.offset + i] == cre::freezeAt(multires.active(), v));
+            seen += std::count(frozen.begin(), frozen.end(), v);
+        }
+    }
+    CHECK(seen == frozen.size());
+    const VertexPatch* both[] = {&patch, &patch};
+    CHECK(mergeVertexPatches(both).freeze == patch.freeze);
 }

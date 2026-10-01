@@ -29,6 +29,11 @@ struct Mesh {
     std::vector<uint32_t> corners; // vertex index of every face corner
     std::vector<Vec2> uvs;         // empty, or exactly one UV per corner
     Adjacency adjacency;           // valid only after rebuildAdjacency()
+    // The freeze mask (MUDBOX_PARITY §7 "Freeze", ARCHITECTURE §2.3, ADR-014): empty when
+    // nothing is frozen, otherwise one value per vertex in [0, 1]. Brushes move a vertex
+    // by (1 - freeze) of what they would; a vertex at 1 does not move at all. On a level
+    // of a multires mesh it is that level's mask (core/mesh/freeze_mask.h).
+    std::vector<float> freeze{};
 
     uint32_t vertexCount() const { return static_cast<uint32_t>(positions.size()); }
     uint32_t faceCount() const { return static_cast<uint32_t>(faces.size()); }
@@ -48,5 +53,8 @@ struct Mesh {
     // Recomputes `adjacency`. Call after any change to `faces` or `corners`.
     void rebuildAdjacency() { adjacency = buildAdjacency(*this); }
 };
+
+// Vertex v's freeze value: 0 where the mesh has no mask.
+inline float freezeAt(const Mesh& mesh, uint32_t v) { return mesh.freeze.empty() ? 0.0f : mesh.freeze[v]; }
 
 } // namespace cre

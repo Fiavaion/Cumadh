@@ -32,7 +32,9 @@
 namespace cre {
 
 struct SubdivisionResult {
-    Mesh mesh;                // the new level: topology, smoothed positions, UVs if the input had them
+    // The new level: topology, smoothed positions, UVs if the input had them, and its
+    // freeze mask carried up linearly if the input had one (ADR-014).
+    Mesh mesh;
     uint64_t coarseEdges = 0; // the unique edges of the input, as OpenSubdiv counted them
     std::string error;        // empty on success
 

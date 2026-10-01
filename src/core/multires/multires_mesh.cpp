@@ -22,10 +22,11 @@ uint64_t capacityBytes(const std::vector<T>& values) {
 uint64_t meshBytes(const Mesh& mesh) {
     const Adjacency& adjacency = mesh.adjacency;
     return capacityBytes(mesh.positions) + capacityBytes(mesh.faces) + capacityBytes(mesh.corners) +
-           capacityBytes(mesh.uvs) + capacityBytes(adjacency.vertexFaces.starts) +
-           capacityBytes(adjacency.vertexFaces.values) + capacityBytes(adjacency.vertexVertices.starts) +
-           capacityBytes(adjacency.vertexVertices.values) + capacityBytes(adjacency.edges) +
-           capacityBytes(adjacency.edgeFaces.starts) + capacityBytes(adjacency.edgeFaces.values);
+           capacityBytes(mesh.uvs) + capacityBytes(mesh.freeze) +
+           capacityBytes(adjacency.vertexFaces.starts) + capacityBytes(adjacency.vertexFaces.values) +
+           capacityBytes(adjacency.vertexVertices.starts) + capacityBytes(adjacency.vertexVertices.values) +
+           capacityBytes(adjacency.edges) + capacityBytes(adjacency.edgeFaces.starts) +
+           capacityBytes(adjacency.edgeFaces.values);
 }
 
 MultiresLevel baseLevel(Mesh mesh) {
@@ -480,6 +481,31 @@ bool MultiresMesh::setPositions(std::size_t index, std::span<const uint32_t> ver
         finalPositions[v] = levelFinal(level, v);
     }
     verticesWritten(index, vertices);
+    return true;
+}
+
+bool MultiresMesh::setFreeze(std::size_t index, std::span<const uint32_t> vertices,
+                             std::span<const float> values) {
+    if (index >= m_levels.size() || vertices.size() != values.size()) {
+        return false;
+    }
+    Mesh& mesh = *m_levels[index].mesh;
+    for (const uint32_t vertex : vertices) {
+        if (vertex >= mesh.positions.size()) {
+            return false;
+        }
+    }
+    if (mesh.freeze.size() != mesh.positions.size()) {
+        mesh.freeze.assign(mesh.positions.size(), 0.0f);
+    }
+    for (std::size_t i = 0; i < vertices.size(); ++i) {
+        mesh.freeze[vertices[i]] = values[i];
+    }
+    if (LevelBvh* bvh = m_levels[index].bvh.get()) {
+        for (const uint32_t leaf : bvh->leavesOwning(vertices)) {
+            bvh->markDirty(leaf);
+        }
+    }
     return true;
 }
 

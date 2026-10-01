@@ -17,6 +17,7 @@ constexpr uint64_t kFace = sizeof(Face);
 constexpr uint64_t kIndex = sizeof(uint32_t);
 constexpr uint64_t kUv = sizeof(Vec2);
 constexpr uint64_t kEdge = sizeof(Edge);
+constexpr uint64_t kFreeze = sizeof(float);
 
 // The OpenSubdiv refiner that builds a level holds the full topology of the level
 // below (face, edge and vertex relations with their local indices, tags and the maps
@@ -57,7 +58,8 @@ uint64_t levelCpuBytes(const LevelCounts& counts, bool base) {
 uint64_t levelGpuBytes(const LevelCounts& counts) {
     // Fan triangulation: an n-gon gives n - 2 triangles, so C - 2F in all.
     const uint64_t triangles = counts.corners - 2 * counts.faces;
-    return counts.vertices * 2 * kPosition + triangles * 3 * kIndex + counts.edges * kEdge;
+    // Per vertex: position, normal and the freeze overlay's value (render::GpuMesh).
+    return counts.vertices * (2 * kPosition + kFreeze) + triangles * 3 * kIndex + counts.edges * kEdge;
 }
 
 uint64_t levelBvhBytes(const LevelCounts& counts) {
