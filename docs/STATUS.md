@@ -108,7 +108,7 @@ M3 acceptance (PRD §6):
 | 1 | 10 layers at level 5 on a 5 M mesh: toggling visibility < 100 ms | **pass** (release, RTX 3080 Laptop, 165 Hz, `cre --bench-layers 5000000`): toggle request to submission of the frame showing it, 40 toggles of layers of ~750 k vertices each on a 5 017 600-face level: p50 66.4 / p95 87.2 / max 91.1 ms and p50 64.9 / p95 69.2 / max 71.6 ms (two runs); after every layer is shown again the level is bit-identical to before. The first version took p50 241 / p95 1036 ms (ADR-013 "Performance"). Layers: 99 MB (dense would be 602 MB) |
 | 2 | Editing level 1 with a layer at level 5 preserves the layer's detail (visual + numeric) | **pass**: numeric, `Editing level 1 with a layer at level 5 preserves the layer's detail (numeric)` (partial and full re-smoothing: every layer offset bit-identical, every level-5 final exactly the new smoothed surface plus the same layered offsets); in the app, `cre --smoke-layers` checks the same and saves frames (`layers_15_level5-after-level1-edit.png`: the level-1 bulge on the right with the level-5 ripples running across it unchanged; looked at) |
 | 3 | Frozen vertices move 0.0 under any brush | **pass**: `Frozen vertices move exactly 0.0 under every brush with and without symmetry and layers` (18 brushes x 3 symmetry modes x base/layer, positions, base detail and layer offsets bit-identical, frozen vertices absent from the undo record; Windows debug and release, Linux); real app: a Sculpt drag over an inverted (fully frozen) sphere moved nothing (M3 slice 3) |
-| 4 | Stamp/stencil behaviours (§5) | not started (branch `m3-stamps`) |
+| 4 | Stamp/stencil behaviours (§5) | **pass except one item** (branch `m3-integrate`): 14 of §5's 15 items automated (checklist below); "Lock to camera" is stored but not acted on (open); the Mudbox feel of the drags, overlay and default stamps needs the user's check |
 | deliverable | create, delete, duplicate, merge, opacity, mute, lock, per-level stacks, offsets per D7 | **in**; §7's Merge Visible, Flatten, solo, drag reordering and per-level tabs are not (open) |
 
 Evidence (local, 2026-10-01):
@@ -147,6 +147,57 @@ Open (M3 slice 1): the right dock column now holds five panels and the Layers pa
 about one list row at the default window size (layout decision); MUDBOX_PARITY §7's Merge
 Visible, Flatten, solo, drag reordering and per-level tabs; layers on level 0; whether
 Mudbox scales strokes on a faded layer (Cré lands them where aimed); TD-006.
+
+### M3 slice 2: stamps, stencils, brush presets in the stroke engine and the UI (2026-10-01)
+
+- **Engine** (`sculpt/dab_alpha.h`): w = falloff x strength x stamp(uv) x stencil(pixel)
+  x (1 - freeze). The stamp is placed per dab after the region scan (average normal,
+  stroke direction); the stencil is looked up at each vertex's pixel through the stroke's
+  camera snapshot (`PixelProjection`, `core/scene/navigation.h`, the inverse of
+  `rayThroughPixel`). One `StampRandom` per stroke, seeded from the first dab like Spray.
+  Latching brushes keep the stamp of the latch; a symmetric dab's mirror copy takes the
+  primary's stamp carried across the mirror (the mirror image, same random draws). A
+  stamp's own spacing replaces the brush's in the sampler (`effectiveSpacing`). No
+  allocation per vertex. Fixtures may hold a stencil; images are resolved by name
+  (`resolveFixtureAlphas`): headless from `tests/data/alphas/*.pgm` (written and checked by
+  `tools/gen_stamps.py`), the app from the PNGs with Qt.
+- **Defaults**: Spray "Round Soft" (random rotation), Repeat "Crater" (follow stroke),
+  Imprint "Scales"; Repeat and Imprint take the plateau falloff so the stamp shapes the
+  impression. Goldens regenerated: `brush_spray/repeat/imprint.json` and `.png` changed
+  (positions and images; the stroke inputs are kept), new `brush_sculpt_stamp.json`
+  (Scales, follow stroke, every randomize option, fade) and `brush_sculpt_stencil.json`
+  (tiled Noise stencil, turned 30°, scale 0.6). The other 15 brush goldens are unchanged.
+- **App**: Stamps, Stencils and Brush Presets panels (left column, one tab group);
+  Objects, Camera and Layers are one tab group on the right with Layers in front.
+  Sculpt > Stencil: Show Stencil (Q), Transform Stencil (S held + left/middle/right drag:
+  move/turn/scale), Fit Stencil to View, all in the hotkey table. The stencil overlay is
+  drawn by the render thread (`render/stencil_overlay.h`). User folders
+  `<config>/stamps`, `<config>/stencils`; user presets `<config>/brushes`. `.ts` refreshed
+  (108 new strings).
+- **UI fix**: a selected row's visibility check box (Objects, Layers) is drawn by the item
+  delegate on Base with a tick; the Windows 11 style's tick did not show there (an
+  accent box on the accent selection: "empty box"). `cre --smoke-stamps` measures the tick.
+
+MUDBOX_PARITY §5 checklist:
+
+| §5 item | Status | Evidence |
+|---|---|---|
+| Stamp library panel of image alphas | pass (PNG) | `cre --smoke-stamps` libraries: every default image listed with a thumbnail. TIFF needs Qt's imageformats plugin (not deployed), EXR is not read by Qt: listed files that cannot be decoded are skipped with a warning (open) |
+| Stamp user folders | pass | smoke: an image added to `<config>/stamps` is listed and used by a stroke |
+| Rotate fixed / follow stroke / random | pass | `stamp_test.cpp` (core); golden `brush_sculpt_stamp.json` (follow stroke); determinism test (random) |
+| Scale | pass | `stamp_test.cpp`; `A stamp multiplies each vertex's weight by the alpha under it` (scale 1.5) |
+| Spacing | pass | `A stamp's own spacing replaces the brush's while the stamp is in use` |
+| Randomize rotation / scale / strength | pass | `Stamped strokes are deterministic and their jitter is seeded by the stroke's start`; golden stamped stroke |
+| Invert | pass | `A stamp multiplies ...` (invert swaps the halves) |
+| Fade | pass | `stamp_test.cpp`; golden stamped stroke (fade 0.25) |
+| Sampled in tangent space aligned to stroke direction | pass | `stamp_test.cpp`; golden stamped stroke; mirrored stamp test |
+| Stencil library panel, one active at a time | pass | smoke: libraries and arrow-key choice |
+| Show/hide Q | pass | smoke: Q hides the overlay (frame equal to no stencil) and a hidden stencil does not act |
+| Move S+LMB, rotate S+MMB, scale S+RMB | pass | smoke: drag amounts exact, no sculpting, camera unchanged, release disarms; `stencil_test.cpp` |
+| Opacity, Invert, Tile | pass | `stencil_test.cpp`; engine test (opacity 0 = off); smoke (tiled black stencil holds a stroke back) |
+| Lock to camera | **open** | stored in the options, not acted on: the stencil stays put on screen as the camera moves |
+| Stencil modulates any tool at the projected point | pass (sculpt) | `A stencil modulates every brush ...` (Sculpt, Bulge, Grab; perspective and orthographic); golden stencilled stroke; paint tools are M4 |
+| Feel (drag rates, overlay look, default stamps) | needs the user's check | |
 
 **M2 (multires + sculpt engine core): code complete on branch `m2`, stacked on `m1`; user checks pending.**
 **Started before M1 closed (user exception, 2026-09-29):** M1's remaining items are
