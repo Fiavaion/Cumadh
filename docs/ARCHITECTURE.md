@@ -59,7 +59,12 @@ mesh's positions, the implicit base layer's offsets are `detail`, and `SceneObje
 is a `MultiresMesh` (`core/multires/multires_mesh.h`). As built (ADR-009): `bvh` is the
 base faces' BVH cut for the level (`core/bvh/level_bvh.h`), kept for the shown level
 only; `dirty` is a flag per BVH leaf (for the GPU) and, per edited level, a flag per
-base face (for re-smoothing, which recomputes only the region an edit can reach).
+base face (for re-smoothing, which recomputes only the region an edit can reach). As built
+(ADR-013): `layers` is a `LayerStack` per level above the base (`core/multires/
+sculpt_layers.h`), `detail` is the level's base detail beside it, offsets are stored in
+64-vertex blocks, and `final` is `smoothed + frame * (detail + Σ visible opacity * offset)`
+summed bottom layer first (`levelFinal`); layer operations are undo commands
+(`core/undo/layer_commands.h`).
 
 ### 2.3 `Freeze` (mask)
 Per-level `std::vector<float>` in [0,1]; brushes multiply weight by `1 − freeze`.
@@ -217,6 +222,7 @@ Readers must accept older schema versions (PRD D11).
 | ADR-010 | 2026-09-30 | Undo stores stroke deltas as the touched vertices' offsets (finals only on the base) with finals kept derived from offsets; level operations keep what they remove; stepping levels is not undoable; memory cap merges or drops the oldest entries |
 | ADR-011 | 2026-09-30 | Strokes run on one Qt-free StrokeWorker thread fed by a queue the UI thread fills; one patch per drained batch goes straight to the render thread; the worker is the meshes' only writer from press until its undo record is back on the UI thread, and a mesh lock guards UI reads meanwhile; undo and redo run as worker jobs on a command the history lends them; workers share ownership of the scene and the lock, and the window joins them before its children die (review fixes 2026-09-30) |
 | ADR-012 | 2026-09-30 | Symmetry: world/local mirrors duplicate the dab across a plane, tangent duplicates it through the surface, topological duplicates its vertex set through a mirror map built from topology alone (flood from a centre-line edge, propagated to levels through the Catmull-Clark child layout); straddling vertices move by the nearer copy (the mean on the mirror); both sides are one write and one undo entry |
+| ADR-013 | 2026-09-30 | Sculpt layers: a stack per level above the base, beside the level's base detail; offsets in the level's tangent frames stored in 64-vertex blocks allocated on write; final = smoothed + frame * (detail + visible layers x opacity, bottom first, zero offsets skipped); brush writes land where aimed (the change divided by the opacity); every layer operation an undo command that recomputes only the vertices its layers touch, run on the level worker with its patch built there |
 
 Add a row and a short section below it whenever a binding decision changes.
 
@@ -585,7 +591,8 @@ of 200 strokes restores mesh bit-exactly" with a level-aware, memory-capped hist
   scene change ever came while a command was lent, the history is cleared when the
   command is settled. Grouping (`CommandGroup`) was never used and was removed: a
   symmetric stroke is one delta (ADR-012). The Edit menu follows the stack's listener.
-- **Not yet:** sculpt layers (M3) will need a delta per layer. Deltas hold vertex ids,
+- **Not yet:** sculpt layers (M3) will need a delta per layer (done in ADR-013: a stroke
+  delta names the layer it wrote). Deltas hold vertex ids,
   not BVH node ids: the leaves follow from the vertices (`LevelBvh::leavesOwning`), and
   a level's BVH, unlike its vertex numbering, changes with the base.
 
@@ -756,3 +763,105 @@ symmetry (M5) will reuse, so the choices are recorded here.
   Tangent, so a displacement measured from live instead of latched positions fails.
   `LevelMirrors` keeps the base map apart from the levels it derives, so the panel may
   read it while the worker extends the levels.
+
+### ADR-013: sculpt layers, per level, in sparse blocks beside the base detail
+
+**Status: accepted and implemented (2026-09-30, M3 slice 1).** PRD D7 ("Layers store
+offsets in the tangent frame of the level below"), PRD M3 (layers per level: create,
+delete, duplicate, merge, opacity, mute, lock; "10 layers at level 5 on a 5 M mesh:
+toggling visibility < 100 ms"; "Editing level 1 with a layer at level 5 preserves the
+layer's detail") and MUDBOX_PARITY §7. Every later M3 and M4 feature (freeze, stamps,
+bake, "Displacement Map → Sculpt Layer", export per layer) reads this representation.
+
+- **Representation** (`core/multires/sculpt_layers.h`). Each level above the base keeps a
+  `LayerStack`: layers bottom first, each `SculptLayer { id, name, opacity (-1 to 1,
+  §7 "negative inverts"), visible, locked, SparseOffsets }`, and the id the next layer
+  gets. ADR-008's `detail` stays: it is the level's *base detail*, what sculpting with no
+  layer writes. Ids are unique per level and restored by undo, so a redo recreates the
+  same ids.
+- **The final position** is `smoothed + frame.toWorld(total)` with `total = detail`, then
+  `+ opacity * offset` for each visible layer, bottom first, skipping a layer wherever its
+  offset is exactly zero (`layeredOffset`, `levelFinal`). It is the one expression full
+  and partial re-smoothing, `setPositions` and undo evaluate, so ADR-010's canonical-final
+  rule holds with layers. Skipping zero offsets makes the bits independent of storage (a
+  block undo wrote back to zero adds nothing, like one never written) and bounds a
+  layer's influence to its non-zero vertices, which is what a toggle recomputes. Without
+  layers the expression is M2's, bit for bit (the brush goldens are unchanged).
+- **Base detail, not a "Base" layer, but a Base row.** The base detail has no opacity,
+  mute or lock and cannot be deleted or moved, as in Mudbox (§7 lists no such layer;
+  sculpting with no layer selected edits the level). The Layers panel lists it as a
+  "Base (no layer)" row at the bottom, the default choice, because choosing "no layer"
+  from the keyboard needs something to choose, and the panel then always says where
+  strokes go (.claude/rules/accessibility.md: no hidden state).
+- **Writes** (`MultiresMesh::setPositions(level, vertices, positions, layer)`). The total
+  the new position asks for, minus the current total, divided by the layer's opacity,
+  is added to the layer's offset: the vertex lands where the brush aimed at any opacity
+  (Grab stays under the cursor, Flatten reaches its plane). The base detail takes the
+  asked total minus the layers (exactly the asked total without layers). Refused, with
+  nothing written: a locked, hidden or missing layer, an opacity below 1 % in magnitude
+  (the division would store a hundred times the stroke), and any layer on level 0.
+  Whether Mudbox scales strokes on a faded layer instead is not in MUDBOX_PARITY (open
+  question).
+- **Storage: sparse blocks.** `SparseOffsets` keeps a 4-byte slot per 64 consecutive
+  vertices and allocates a block (768 bytes, its own allocation, so growth never doubles
+  a large array) on its first write. An untouched layer at 5 M vertices costs 0.3 MB; a
+  fully written one about 13 bytes per vertex against a dense array's 12. The benchmark's
+  10 layers of 750 k vertices each at level 5 of 5 M faces hold 99 MB, where dense arrays
+  would take 602 MB (4.9 GB at 41 M). Vertex numbering follows OpenSubdiv's (children of
+  vertices, faces, edges; ADR-009), which is local enough that a dab's vertices fall in a
+  few dozen blocks. Rejected: dense arrays (above); hash maps per vertex (several times
+  the memory per written vertex, and slow to sum); blocks per BVH leaf (leaves exist only
+  for the shown level and change with the base, a layer outlives both).
+- **The leaves a layer touches are derived, not stored.** A toggle takes the layer's
+  non-zero vertices from its blocks and the level's BVH maps them to leaves
+  (`leavesOwning`, now a flag per leaf rather than a sorted list per vertex). A stored leaf
+  list per layer would go stale whenever the BVH is rebuilt (the level shown again,
+  Delete Lower Levels).
+- **Operations** (`core/undo/layer_commands.h`): Add (on top), Delete, Duplicate (above,
+  "name copy"), Move up/down, Merge Down (into the layer below: `lower.opacity * lower +
+  upper.opacity * upper` at opacity 1, both visible and unlocked, the finals changing only
+  in the last bit where the sum regroups; into the base detail when the layer is the
+  bottom one, the finals keeping every bit), and properties (opacity, visibility, lock,
+  name). Each is a command that keeps what it removes, recomputes exactly the vertices
+  whose total may change (`MultiresUndoAccess::refreshFinals`: those where a changed
+  layer is non-zero), and reports them; like every command it first shows its level
+  (ADR-010). A stroke's delta names its layer, and the memory cap merges strokes only
+  within one layer.
+- **Levels (D7).** Layers ride with their level: an edit of level n re-smooths the levels
+  above, whose finals follow the new smoothed surface and frames while their layer offsets
+  are never touched; Delete Highest Level holds the level's layers with it; Delete Lower
+  Levels drops the new base's layers (their visible offsets live on in its finals; undo
+  gives them back). Level 0 has no layers: it has no smoothed position or frame to hold an
+  offset (a later slice may give it world-space layers).
+- **Threads (ADR-011).** A layer command runs on the level worker under the mesh lock
+  (`LevelController::runLayerCommand`), builds its GPU patch there and posts it straight
+  to the render thread, then goes on the history on the UI thread. It is refused while a
+  stroke is in flight, and strokes, level commands, undo and Import are refused while it
+  runs. Which layer is current (strokes write it) is UI state per object and level in
+  `app/layer_controller.h`, not part of the mesh; a stroke onto a locked, hidden or
+  transparent layer is refused at the press with a status message.
+- **Performance** (PRD M3, `cre --bench-layers`, release, RTX 3080 Laptop, 165 Hz):
+  toggling one of 10 layers (each 750 k of 5.0 M vertices) at level 5, request to the
+  submission of the frame showing it: p50 65-66 ms, p95 69-87 ms over 40 toggles, two
+  runs (budget 100 ms). First version: p50 241 ms, p95 1036 ms. What it took: the finals,
+  the BVH leaf boxes and the patch's normals computed on up to 16 threads
+  (`core/math/parallel_for.h`; each index handled once and writing only its own data, so
+  the bits do not depend on the threads; the patch's normals are summed per group of
+  leaves over that group's neighbourhood in ascending face order, exactly as a full
+  upload sums them), owner leaves found by flags, and a single queued patch no longer
+  copied by the render thread. Remaining cost: about 25 ms recomputing the finals and
+  boxes, 30 ms building the patch (1 M vertices with normals), a frame to upload it.
+- **History memory.** Each layer command keeps the vertices it recomputed (4 bytes each:
+  a toggle of a 750 k-vertex layer holds 3 MB); a delete holds the layer, a merge the
+  lower layer's former state. All of it is counted by `byteSize()` under ADR-010's cap.
+- **Tested** (`tests/core/multires/sculpt_layers_test.cpp`,
+  `tests/core/undo/layer_commands_test.cpp`, `tests/sculpt/stroke_engine_test.cpp`,
+  `tests/core/bvh/vertex_patch_test.cpp`, `cre --smoke-layers`, `cre --smoke-concurrency`
+  part 3): the layered final, writes at opacity 0.25, base-detail writes unchanged by an
+  empty layer, the refusals, PRD M3's preservation (level 1 edited under a rippled level-5
+  layer: offsets bit-identical and every final on the new surface, partial and full
+  re-smoothing, and the same in the app with frames), opacity/visibility recomputing
+  exactly the layer's vertices, duplicate, merge and move maths, 50 random layer
+  operations and strokes undone and redone bit for bit, strokes into different layers
+  never merged, a parallel patch equal to a full upload. Each was shown to fail on a
+  mutant (docs/STATUS.md M3).

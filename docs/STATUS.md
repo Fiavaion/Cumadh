@@ -1,10 +1,86 @@
 # STATUS.md: Cré
 
-Short and current. Updated 2026-09-30 (M2 review fixes).
+Short and current. Updated 2026-10-01 (M3 slice 1, sculpt layers).
 
 ## Now
 
-**M2 (multires + sculpt engine core): in progress on branch `m2`, stacked on `m1`.**
+**M3 (sculpt layers, masking, stamps and stencils): in progress on branch `m3`, stacked on
+`m2` → `m1` (none merged to main).** **Started with M2's user checks still pending (user:
+"start m3", 2026-09-30):** M2 criterion 2's reading of the 16 ms, the brush defaults and
+the real-head symmetry check, and M1's hands-on hardware checks (below), are open.
+
+### M3 slice 1: sculpt layers (ADR-013, 2026-10-01)
+
+- **Core** (`core/multires/sculpt_layers.h`, `core/undo/layer_commands.h`): a layer stack
+  per level above the base (name, opacity -1..1, visible, locked, offsets in the level's
+  tangent frames in 64-vertex blocks); the level's ADR-008 `detail` is its base detail.
+  final = smoothed + frame * (detail + Σ visible opacity * offset), bottom first, zero
+  offsets skipped. Add, delete, duplicate, merge down (into the layer below or the base
+  detail), move up/down, opacity, show/hide, lock, rename: undo commands that recompute
+  only the vertices their layers touch. Strokes write the current layer (the change
+  divided by the opacity: the brush lands where it aims); locked, hidden, under-1 %
+  layers refuse; level 0 has no layers. Deleting a level takes its layers with it
+  (undoable).
+- **App**: the Layers panel (`app/layers_dock.h`, View > Layers Panel): the shown level's
+  layers top first plus a "Base (no layer)" row, a visibility check box per row (Space),
+  "(60 %, locked)" in words, the current layer's Visible / Locked / Opacity (slider and
+  spin box, -100..100 %), New / Duplicate / Move Up / Move Down / Merge Down / Delete /
+  Rename… and a line saying where strokes go; Mesh > Sculpt Layers has the same commands,
+  all in the hotkey table (§8 Delete deletes the current layer while the panel has focus;
+  no other defaults, §8 lists none). Edit > Undo names each command ("Undo Hide Layer").
+  Layer commands run on the level worker (ADR-011): refused during a stroke, and strokes,
+  level commands, undo and Import are refused while one runs. `.ts` refreshed (91 new
+  strings, Irish untranslated like the rest).
+- **TD-006 not done** in this slice (left for the next M3 slice, TECHNICAL_DEBT.md).
+
+M3 acceptance (PRD §6):
+
+| # | Criterion | Status |
+|---|---|---|
+| 1 | 10 layers at level 5 on a 5 M mesh: toggling visibility < 100 ms | **pass** (release, RTX 3080 Laptop, 165 Hz, `cre --bench-layers 5000000`): toggle request to submission of the frame showing it, 40 toggles of layers of ~750 k vertices each on a 5 017 600-face level: p50 66.4 / p95 87.2 / max 91.1 ms and p50 64.9 / p95 69.2 / max 71.6 ms (two runs); after every layer is shown again the level is bit-identical to before. The first version took p50 241 / p95 1036 ms (ADR-013 "Performance"). Layers: 99 MB (dense would be 602 MB) |
+| 2 | Editing level 1 with a layer at level 5 preserves the layer's detail (visual + numeric) | **pass**: numeric, `Editing level 1 with a layer at level 5 preserves the layer's detail (numeric)` (partial and full re-smoothing: every layer offset bit-identical, every level-5 final exactly the new smoothed surface plus the same layered offsets); in the app, `cre --smoke-layers` checks the same and saves frames (`layers_15_level5-after-level1-edit.png`: the level-1 bulge on the right with the level-5 ripples running across it unchanged; looked at) |
+| 3 | Frozen vertices move 0.0 under any brush | not started (later slice) |
+| 4 | Stamp/stencil behaviours (§5) | not started (branch `m3-stamps`) |
+| deliverable | create, delete, duplicate, merge, opacity, mute, lock, per-level stacks, offsets per D7 | **in**; §7's Merge Visible, Flatten, solo, drag reordering and per-level tabs are not (open) |
+
+Evidence (local, 2026-10-01):
+- Windows debug and release, MSVC warnings as errors: **308/308 ctest** each (291 before:
+  +13 headless test cases, `cre_smoke_layers`, `cre_bench_layers_small`, and the
+  concurrency smoke's new layer part).
+- Linux (Docker `cre-m3-layers-linux` on volume `cre-m2review-cache`, ubuntu 24.04, gcc
+  13.3 `-Werror`, Qt 6.11.2, xvfb + lavapipe): **304/304 `ctest -LE bench`** (the C-locale
+  JSON case skipped by design), `cre_smoke_layers` and the concurrency smoke included.
+- gcc `-Wshadow -Werror` syntax check of every changed file; clang-format 23 clean; every
+  file under 800 lines (largest `level_controller.cpp`, 708); `cre_core` / `cre_sculpt`
+  Qt- and Vulkan-free (`cre_headless_imports_no_qt_or_vulkan`).
+- Mutants (14, debug, executables and `.ilk` deleted before each build), all killed: a
+  layer write not divided by the opacity; hidden layers still summed; hiding recomputing
+  no vertex; merge ignoring the lower opacity; strokes of different layers merged by the
+  history; full and (separately) partial re-smoothing without the layers; a locked layer
+  taking writes; undoing a delete putting the layer on top; undoing a duplicate keeping
+  the used id; a parallel patch group summing the next group's vertices; a stroke into a
+  layer writing the base detail; a layer command ignoring a stroke in flight
+  (`cre_smoke_concurrency`); a layer command sending no GPU patch (`cre_smoke_layers`).
+  Three first survived and made the tests stronger: the preservation test now uses a
+  base where the level-1 edit re-smooths in part (and checks it did), the 50-operation
+  undo test compares every intermediate state, and the duplicate/delete test checks the
+  restored order. Rig and results: session scratchpad `layers/mutate.py`,
+  `layers/mutants*.json`.
+- Real app (release, fresh scratch profile, real input, no other `cre.exe`; frames in the
+  session scratchpad `layers/real/`): quad_sphere.obj, Shift+D x3, Mesh > Sculpt Layers >
+  New Layer three times with a stroke on each (Ctrl on the second), Show or Hide (the
+  third ridge goes and comes back), Merge Down ("Merged sculpt layer “Layer 3” into
+  Layer 2"), Lock then a stroke: refused ("The stroke was not applied: sculpt layer
+  “Layer 2” is locked."), Ctrl+Z x24 back to the plain base at level 0, Alt+F4 exit 0.
+  The opacity spin box was not reached by the script (the panel showed one row; opacity is
+  covered by the smoke and the core tests).
+
+Open (M3 slice 1): the right dock column now holds five panels and the Layers panel gets
+about one list row at the default window size (layout decision); MUDBOX_PARITY §7's Merge
+Visible, Flatten, solo, drag reordering and per-level tabs; layers on level 0; whether
+Mudbox scales strokes on a faded layer (Cré lands them where aimed); TD-006.
+
+**M2 (multires + sculpt engine core): code complete on branch `m2`, stacked on `m1`; user checks pending.**
 **Started before M1 closed (user exception, 2026-09-29):** M1's remaining items are
 hands-on hardware checks only (tablet pens, the §2 feel check, a Mac; below).
 

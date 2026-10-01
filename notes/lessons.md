@@ -273,3 +273,29 @@ retrospectively.
   worker blocks at a known point, and the lock must be unlocked by the thread that took
   it (`std::timed_mutex`), so the helper releases it on request or on a timeout even
   while the UI thread is blocked joining the worker.
+- **LESSON-PERF-008:** code sized for a dab (a few thousand vertices) can be quadratic-ish
+  or allocation-bound at a layer's scale (a million): `leavesOwning` pushed one entry per
+  vertex and sorted them (tens of milliseconds); a flag per leaf is linear. And a loop that
+  must stay bit-exact can still go parallel if each thread owns its outputs and sums them
+  in the same order the serial code did: the vertex patch's normals are summed per group
+  of leaves over that group's neighbourhood in ascending face order (a layer toggle at 5 M
+  faces: p95 1036 ms -> 69-87 ms, `core/math/parallel_for.h`).
+- **LESSON-ARCH-006:** when a sum of stored terms must be bit-exact across undo, skip
+  terms by *value* (an exactly zero offset), never by *storage* (an allocated block):
+  undo writes a zero back into a block the stroke allocated, and `x + 0` turns a `-0.0`
+  into `+0.0`, so skipping by allocation would make the bits depend on history.
+- **LESSON-TEST-020:** `cre.exe` is a Windows GUI program: PowerShell's call operator
+  (`& cre.exe --bench-layers ... > out.json`) returns at once and the redirected stdout
+  stays empty. Run benchmarks with `Start-Process -Wait -RedirectStandardOutput` (or
+  through ctest).
+- **LESSON-TEST-021:** a benchmark that builds and edits a mesh in core before showing it
+  leaves BVH leaves marked dirty; the full upload makes them stale, but the first patch
+  then carries the whole level (a first "toggle" of 735 ms). Take the dirty leaves after
+  a full upload in such harnesses.
+- **LESSON-BUG-006:** a command helper that resets per-call state (`LayerCommand::begin`
+  clears the list of changed vertices) must not run before `undo()` reads what `redo()`
+  recorded there: Merge Down's undo restored nothing until it read the list first.
+- **LESSON-TEST-022:** a Catch2 test spec splits on commas, so running a test whose name
+  holds a comma by name ("...bit-exact, and so is redoing them") matches nothing; a
+  mutation rig that treats a non-zero exit as "killed" then counts the mutant killed.
+  Escape commas (`\,`) and treat "No test cases matched" as a rig error.
