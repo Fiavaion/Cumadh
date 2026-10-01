@@ -88,4 +88,26 @@ Ray rayThroughPixel(const Camera& camera, Vec2 pixel, Vec2 viewportPixels) {
     return {camera.eye(), normalize(direction)};
 }
 
+PixelProjection::PixelProjection(const Camera& camera, Vec2 viewportPixels)
+    : m_eye(camera.eye()), m_right(camera.right()), m_up(camera.up()), m_forward(camera.forward()),
+      m_orthographic(camera.projection == ProjectionMode::Orthographic),
+      m_size{std::max(viewportPixels.x, 1.0f), std::max(viewportPixels.y, 1.0f)} {
+    // As rayThroughPixel: the same half extents, so the two are each other's inverse.
+    m_halfHeight = m_orthographic ? halfHeightAtFocus(camera) : std::tan(camera.fieldOfViewY * 0.5f);
+    m_halfWidth = m_halfHeight * (m_size.x / m_size.y);
+}
+
+std::optional<Vec2> PixelProjection::operator()(Vec3 point) const {
+    const Vec3 v = point - m_eye;
+    float depth = 1.0f; // orthographic: the extents do not shrink with depth
+    if (!m_orthographic) {
+        depth = dot(v, m_forward);
+        if (!(depth > 0.0f)) {
+            return std::nullopt;
+        }
+    }
+    const Vec2 ndc{dot(v, m_right) / (depth * m_halfWidth), dot(v, m_up) / (depth * m_halfHeight)};
+    return Vec2{(ndc.x + 1.0f) * 0.5f * m_size.x, (1.0f - ndc.y) * 0.5f * m_size.y};
+}
+
 } // namespace cre

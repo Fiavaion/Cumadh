@@ -74,6 +74,28 @@ void togglePerspective(Camera& camera);
 // view shows.
 Ray rayThroughPixel(const Camera& camera, Vec2 pixel, Vec2 viewportPixels);
 
+// The inverse of rayThroughPixel: the pixel (y down, as PointerSample) at which `point`
+// appears in a viewport of `viewportPixels`. Set up once per camera and viewport, so
+// that projecting each vertex of a dab costs a few dot products (the stencil of
+// MUDBOX_PARITY §5 is looked up at each vertex's projected position). A point on or
+// behind a perspective camera's eye plane has no pixel.
+class PixelProjection {
+  public:
+    PixelProjection(const Camera& camera, Vec2 viewportPixels);
+
+    std::optional<Vec2> operator()(Vec3 point) const;
+
+  private:
+    Vec3 m_eye;
+    Vec3 m_right;
+    Vec3 m_up;
+    Vec3 m_forward;
+    bool m_orthographic = false;
+    float m_halfWidth = 1.0f;  // the view's half width at unit depth (perspective) or at the eye
+    float m_halfHeight = 1.0f; // the same, vertically
+    Vec2 m_size{1.0f, 1.0f};   // the viewport in pixels, at least 1 x 1
+};
+
 // §2 tumble on object (Alt+MMB click): makes `point`, the surface under the cursor, the
 // tumble pivot. As in Mudbox the view does not move: eye, focus, distance and angles
 // are untouched, so the picture is the same until the next tumble, which orbits about

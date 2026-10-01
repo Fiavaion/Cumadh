@@ -77,6 +77,41 @@ bool readVec3(const json::Value& object, std::string_view key, Vec3& out, std::s
     return true;
 }
 
+// "stencil": { "options": {...}, "placement": { "centre": [x, y], "angle": a, "scale": s } }.
+bool readStencil(const json::Value& object, StrokeStencil& stencil, std::string& error) {
+    const json::Value* options = object.isObject() ? object.find("options") : nullptr;
+    const json::Value* placement = object.isObject() ? object.find("placement") : nullptr;
+    if (options == nullptr || placement == nullptr || !placement->isObject()) {
+        error = "\"stencil\" must hold \"options\" and \"placement\" objects";
+        return false;
+    }
+    if (!readStencilOptions(*options, stencil.options, error)) {
+        error = "stencil options: " + error;
+        return false;
+    }
+    const json::Value* centre = placement->find("centre");
+    double xy[2] = {};
+    if (centre == nullptr || !readRow(*centre, 2, xy) ||
+        !readFloat(*placement, "angle", stencil.placement.angle, error) ||
+        !readFloat(*placement, "scale", stencil.placement.scale, error) ||
+        !(stencil.placement.scale >= StencilPlacement::kMinScale &&
+          stencil.placement.scale <= StencilPlacement::kMaxScale)) {
+        error = "stencil placement: \"centre\" [x, y], \"angle\" and \"scale\" (in range) are needed";
+        return false;
+    }
+    stencil.placement.centre = Vec2{static_cast<float>(xy[0]), static_cast<float>(xy[1])};
+    return true;
+}
+
+json::Value stencilJson(const StrokeStencil& stencil) {
+    const StencilPlacement& p = stencil.placement;
+    return json::Object{{"options", toJson(stencil.options)},
+                        {"placement", json::Object{{"centre", json::Array{shortestDecimal(p.centre.x),
+                                                                          shortestDecimal(p.centre.y)}},
+                                                   {"angle", shortestDecimal(p.angle)},
+                                                   {"scale", shortestDecimal(p.scale)}}}};
+}
+
 bool readCamera(const json::Value& object, Camera& camera, std::string& error) {
     if (!object.isObject()) {
         error = "\"camera\" must be an object";
@@ -194,6 +229,11 @@ std::optional<StrokeFixture> parseStrokeFixture(std::string_view text, std::stri
         fixture.settings.symmetry.mode = SymmetryMode::World;
         fixture.settings.symmetry.plane = MirrorPlane{Vec3{}, *axis};
     }
+    if (const json::Value* stencil = document->find("stencil")) {
+        if (!readStencil(*stencil, fixture.settings.stencil, error)) {
+            return std::nullopt;
+        }
+    }
     const json::Value* preset = document->find("preset");
     if (preset == nullptr) {
         error = "\"preset\" is missing";
@@ -273,6 +313,9 @@ std::string writeStrokeFixture(const StrokeFixture& fixture) {
     if (fixture.settings.symmetry.mode == SymmetryMode::World) { // the only mode a fixture stores
         header.emplace_back("symmetry", std::string(symmetryAxisId(fixture.settings.symmetry.plane.axis)));
     }
+    if (fixture.settings.stencil.options.enabled) {
+        header.emplace_back("stencil", stencilJson(fixture.settings.stencil));
+    }
     std::string text = json::write(json::Value(std::move(header)));
     // Reopen the object: drop the closing "}\n" and append the arrays.
     text.resize(text.rfind('}'));
@@ -306,6 +349,25 @@ std::unique_ptr<StrokeDelta> replayStroke(MultiresMesh& mesh, const StrokeFixtur
         engine.add(sample, fixture.viewport);
     }
     return engine.finish(fixture.settings.preset.name);
+}
+
+bool resolveFixtureAlphas(StrokeFixture& fixture, const AlphaResolver& resolve, std::string& error) {
+    StrokeSettings& settings = fixture.settings;
+    if (settings.preset.stamp.enabled) {
+        settings.stampImage = resolve(AlphaKind::Stamp, settings.preset.stamp.image);
+        if (settings.stampImage == nullptr) {
+            error = "no stamp called \"" + settings.preset.stamp.image + "\"";
+            return false;
+        }
+    }
+    if (settings.stencil.options.enabled) {
+        settings.stencil.image = resolve(AlphaKind::Stencil, settings.stencil.options.image);
+        if (settings.stencil.image == nullptr) {
+            error = "no stencil called \"" + settings.stencil.options.image + "\"";
+            return false;
+        }
+    }
+    return true;
 }
 
 std::vector<MovedVertex> movedVertices(std::span<const Vec3> before, std::span<const Vec3> after) {

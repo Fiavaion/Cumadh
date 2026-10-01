@@ -82,16 +82,33 @@ BrushPreset defaultBrushPreset(BrushKind kind) {
         preset.name = "Spray";
         preset.size = 30.0f;
         preset.spacing = 0.5f;
+        // Stamp-driven in Mudbox (§3 "Use Stamp", §5): each scattered dab presses a soft
+        // round alpha, turned at random so repeated dabs do not line up.
+        preset.stamp.enabled = true;
+        preset.stamp.image = "Round Soft";
+        preset.stamp.rotation = StampRotation::Random;
         break;
     case BrushKind::Repeat:
         // Impressions two radii apart: side by side, each distinct.
         preset.name = "Repeat";
         preset.spacing = 2.0f;
+        // §3 "Re-applies stamp at spacing": a crater ring, turned with the stroke, so the
+        // impressions read as a row of rivets. The plateau falloff leaves the stamp's own
+        // edge (the alphas fade to black at their border) to shape each impression.
+        preset.falloff = falloff("plateau");
+        preset.stamp.enabled = true;
+        preset.stamp.image = "Crater";
+        preset.stamp.rotation = StampRotation::FollowStroke;
         break;
     case BrushKind::Imprint:
         // One impression, large enough to read as a stamp.
         preset.name = "Imprint";
         preset.size = 40.0f;
+        // §3 "Single stamped impression on click": a patch of scales, upright on screen,
+        // shaped by the stamp (plateau falloff, as Repeat).
+        preset.falloff = falloff("plateau");
+        preset.stamp.enabled = true;
+        preset.stamp.image = "Scales";
         break;
     case BrushKind::Wax: preset.name = "Wax"; break;
     case BrushKind::Scrape: preset.name = "Scrape"; break;

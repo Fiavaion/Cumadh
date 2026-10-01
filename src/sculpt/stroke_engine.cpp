@@ -5,7 +5,6 @@
 #include "core/scene/navigation.h"
 #include "sculpt/symmetric_dabs.h"
 
-#include <bit>
 #include <chrono>
 #include <cmath>
 #include <optional>
@@ -31,7 +30,8 @@ float worldUnitsPerPixelAt(const Camera& camera, Vec3 point, float viewportHeigh
 
 StrokeEngine::StrokeEngine(MultiresMesh& mesh, const StrokeSettings& settings, const Camera& camera)
     : m_mesh(mesh), m_settings(settings), m_camera(camera), m_op(makeBrushOp(settings.brush)),
-      m_falloff(settings.preset.falloff), m_sampler(settings.preset), m_recorder(mesh) {}
+      m_falloff(settings.preset.falloff), m_sampler(settings.preset), m_recorder(mesh),
+      m_alpha(settings.preset.stamp, settings.stampImage, settings.stencil, camera) {}
 
 StrokeEngine::~StrokeEngine() = default;
 
@@ -74,6 +74,7 @@ std::unique_ptr<StrokeDelta> StrokeEngine::finish(std::string label) {
 
 void StrokeEngine::applyDabs() {
     for (const Dab& dab : m_dabs) {
+        m_alpha.seed(dab); // the stroke's first dab seeds the stamp's randomness
         if (m_op->scatterCount() > 0) {
             scatter(dab);
         } else {
@@ -95,8 +96,7 @@ float StrokeEngine::nextRandom() {
 void StrokeEngine::scatter(const Dab& dab) {
     if (!m_seeded) {
         // Seeded by where and when the stroke starts: a repeated stroke sprays the same.
-        m_random = (uint64_t{std::bit_cast<uint32_t>(dab.position.x)} << 32) ^
-                   std::bit_cast<uint32_t>(dab.position.y) ^ std::bit_cast<uint64_t>(dab.timeSeconds);
+        m_random = strokeSeed(dab);
         m_seeded = true;
     }
     for (int i = 0; i < m_op->scatterCount(); ++i) {
@@ -131,6 +131,14 @@ void StrokeEngine::latch(Vec3 hit, float radius, float strength) {
     m_latched = true;
     m_region.scan(level, *m_mesh.levelBvh(m_level), m_vertices, false);
     m_latchedNormal = m_region.averageNormal();
+    if (m_alpha.active()) { // the latched set keeps the stamp and stencil of the latch
+        m_alpha.place(stampGeometry(hit, radius, m_latchedNormal, Vec3{}), m_viewport);
+        m_alpha.modulate(level, m_vertices, m_weights);
+    }
+}
+
+StampDabGeometry StrokeEngine::stampGeometry(Vec3 centre, float radius, Vec3 normal, Vec3 direction) const {
+    return StampDabGeometry{centre, radius, normal, direction, m_camera.right(), m_camera.up()};
 }
 
 void StrokeEngine::applyDab(const Dab& dab) {
@@ -139,8 +147,17 @@ void StrokeEngine::applyDab(const Dab& dab) {
         return; // Imprint: the stroke has pressed its one dab
     }
     if (m_symmetric) {
-        DabContext context{m_mesh,     m_level,  *m_op,      m_falloff,         m_region,
-                           m_recorder, m_camera, m_viewport, m_settings.invert, m_settings.layer};
+        DabContext context{m_mesh,
+                           m_level,
+                           *m_op,
+                           m_falloff,
+                           m_region,
+                           m_recorder,
+                           m_camera,
+                           m_viewport,
+                           m_settings.invert,
+                           m_settings.layer,
+                           m_alpha.active() ? &m_alpha : nullptr};
         bool mirrored = false;
         if (const std::size_t moved = m_symmetric->apply(context, dab, mirrored); moved > 0) {
             ++m_stats.hits;
@@ -212,6 +229,12 @@ void StrokeEngine::applyDab(const Dab& dab) {
         // The screen direction (y down) in world units, in the plane of the dab.
         const Vec3 travel = m_camera.right() * dab.direction.x - m_camera.up() * dab.direction.y;
         world.strokeDirection = normalize(travel - world.averageNormal * dot(travel, world.averageNormal));
+        if (m_alpha.active()) { // x stamp x stencil (dab_alpha.h)
+            m_alpha.place(
+                stampGeometry(world.centre, world.radius, world.averageNormal, world.strokeDirection),
+                m_viewport);
+            m_alpha.modulate(level, m_vertices, m_weights);
+        }
     }
     const auto found = Clock::now();
     m_positions.resize(m_vertices.size());

@@ -12,6 +12,8 @@
 //   weights   falloffLUT(d / r) x strength x pressure mapping x (1 - freeze), the
 //             level's freeze mask (frozen_filter.h, ADR-014)
 //   region    the average normal, and neighbour means for Smooth (dab_region.h)
+//   alpha     x the stamp under each vertex (the brush's, MUDBOX_PARITY §5) x the
+//             stencil at its projected pixel (the viewport's, every brush): dab_alpha.h
 //   apply     the brush operator's new positions (sculpt/ops/)
 //   record    without the fully frozen vertices (FrozenFilter: they move exactly 0.0),
 //             StrokeRecorder::recordBefore, then MultiresMesh::setPositions, which stores
@@ -23,7 +25,9 @@
 // hit's plane; one that pressesOnce() (Imprint) applies only the first dab that hits.
 // Spray replaces each dab by scatterCount() smaller dabs at random places within it
 // (scatter(), below), from a generator seeded by the stroke's first dab, so the same
-// stroke sprays the same dabs. The engine never reads or clears the dirty flags: its
+// stroke sprays the same dabs; the stamp's random rotation, scale and strength come from
+// a generator seeded the same way (dab_alpha.h). A stamp with its own spacing replaces
+// the brush's (effectiveSpacing, in the sampler). The engine never reads or clears the dirty flags: its
 // owner turns them into GPU patches between batches of samples (stroke_worker.h).
 //
 // Deterministic: the same mesh, camera, settings and samples give the same bits (the
@@ -35,7 +39,9 @@
 #include "core/math/vec.h"
 #include "core/scene/camera.h"
 #include "core/undo/stroke_delta.h"
+#include "sculpt/alpha_image.h"
 #include "sculpt/brush_preset.h"
+#include "sculpt/dab_alpha.h"
 #include "sculpt/dab_region.h"
 #include "sculpt/falloff_curve.h"
 #include "sculpt/frozen_filter.h"
@@ -68,6 +74,12 @@ struct StrokeSettings {
     // The offsets the stroke writes on its level (MUDBOX_PARITY §7 sculpt layers, ADR-013):
     // the base detail, or the id of a layer of that level, which must accept writes.
     uint32_t layer = kBaseDetail;
+    // MUDBOX_PARITY §5 stamps: the image of preset.stamp, decoded by the app. The stamp is
+    // used when preset.stamp.enabled and this is set; a stroke without it has no stamp.
+    std::shared_ptr<const AlphaImage> stampImage;
+    // MUDBOX_PARITY §5 stencils: the viewport's active stencil, which modulates every
+    // brush; inactive (no image) by default.
+    StrokeStencil stencil;
 };
 
 struct StrokeStats {
@@ -126,6 +138,8 @@ class StrokeEngine {
     float nextRandom();
     // Latching brushes: gathers and weighs the latched set at `hit`.
     void latch(Vec3 hit, float radius, float strength);
+    // The stamp's view of a dab centred at `centre` (dab_alpha.h).
+    StampDabGeometry stampGeometry(Vec3 centre, float radius, Vec3 normal, Vec3 direction) const;
 
     MultiresMesh& m_mesh;
     StrokeSettings m_settings;
@@ -162,6 +176,9 @@ class StrokeEngine {
     // Spray's generator (splitmix64), seeded at the stroke's first dab.
     bool m_seeded = false;
     uint64_t m_random = 0;
+
+    // Stamp and stencil factors of the weights (dab_alpha.h).
+    DabAlpha m_alpha;
 
     // Symmetry on: every dab goes through this instead (symmetric_dabs.h).
     std::unique_ptr<SymmetricDabs> m_symmetric;

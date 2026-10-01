@@ -54,6 +54,7 @@ struct MirrorMap;
 
 namespace cre::sculpt {
 
+class DabAlpha;
 class DabRegion;
 struct Dab;
 struct FalloffLut;
@@ -70,6 +71,10 @@ struct DabContext {
     Vec2 viewport;
     bool invert;
     uint32_t layer; // the offsets the stroke writes (kBaseDetail or a layer id)
+    // The stamp and stencil factors (dab_alpha.h), or null when neither is in use. The
+    // mirror copy takes the primary's stamp carried across with mirrorVector (the mirror
+    // image, the same random draws); the stencil is looked up at each vertex's own pixel.
+    DabAlpha* alpha = nullptr;
 };
 
 class SymmetricDabs {
@@ -120,6 +125,10 @@ class SymmetricDabs {
     void mirrorVertexSet(DabContext& context, bool latchNow);
     bool onMirror(uint32_t vertex, Vec3 position) const;
     std::size_t combineAndWrite(DabContext& context, bool& mirrored);
+    // Multiplies `copy`'s weights by the stamp and stencil (DabContext::alpha): the
+    // primary places the stamp for its dab (stroke direction `direction`, zero when
+    // latching); the mirror copy, which runs after it, mirrors that placement.
+    void applyAlpha(DabContext& context, Copy& copy, Vec3 normal, Vec3 direction);
 
     StrokeSymmetry m_symmetry;
     const MirrorMap* m_map = nullptr; // Tangent, Topological: the level's map

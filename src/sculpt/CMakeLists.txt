@@ -14,6 +14,8 @@ add_library(cre_sculpt STATIC
   brush_library.cpp
   brush_preset.h
   brush_preset.cpp
+  dab_alpha.h
+  dab_alpha.cpp
   dab_region.h
   dab_region.cpp
   falloff_curve.h

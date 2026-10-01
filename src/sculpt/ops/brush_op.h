@@ -53,7 +53,8 @@ inline constexpr std::size_t kBrushKindCount = 18;
 
 // Stable id for files and hotkey names ("sculpt", "smooth", "grab", ...).
 std::string_view brushId(BrushKind kind);
-// The brush's §3 default parameters (Size, Strength, falloff, spacing).
+// The brush's §3 default parameters (Size, Strength, falloff, spacing; the stamp of the
+// stamp-driven Spray, Repeat and Imprint, named as in the default stamp library).
 BrushPreset defaultBrushPreset(BrushKind kind);
 
 // One dab in world space: what an operator sees of the stroke.

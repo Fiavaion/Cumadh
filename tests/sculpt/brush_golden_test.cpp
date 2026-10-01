@@ -25,6 +25,7 @@
 // (ctest cre_golden_brushes, label gpu), which renders the same strokes and compares
 // them with tests/golden/brush_<id>.png.
 
+#include "alpha_test_support.h"
 #include "core/mesh/mesh.h"
 #include "sculpt/ops/brush_op.h"
 #include "sculpt/stroke_fixture.h"
@@ -108,9 +109,10 @@ StrokeFixture defaultFixture(BrushKind kind) {
 
 StrokeFixture loadFixture(BrushKind kind) {
     std::string error;
-    const std::optional<StrokeFixture> fixture = parseStrokeFixture(readText(fixturePath(kind)), error);
+    std::optional<StrokeFixture> fixture = parseStrokeFixture(readText(fixturePath(kind)), error);
     INFO(fixturePath(kind).string() << ": " << error);
     REQUIRE(fixture.has_value());
+    resolveGoldenAlphas(*fixture); // the stamp of Spray, Repeat and Imprint
     return *fixture;
 }
 
@@ -121,10 +123,11 @@ MultiresMesh fixtureMesh(const StrokeFixture& fixture) {
     REQUIRE(mesh.activeLevel() == fixture.level);
     if (!fixture.after.empty()) {
         std::string error;
-        const auto first =
+        auto first =
             parseStrokeFixture(readText(std::filesystem::path(CRE_GOLDEN_DIR) / fixture.after), error);
         INFO(fixture.after << ": " << error);
         REQUIRE(first.has_value());
+        resolveGoldenAlphas(*first);
         REQUIRE(replayStroke(mesh, *first) != nullptr);
     }
     return mesh;
@@ -173,7 +176,9 @@ TEST_CASE("Golden brushes: a fixed stroke on the level-3 sphere leaves the store
     }
 }
 
-// Hidden ("[.]"): runs only when named, by tools/regen_golden.py brushes.
+// Hidden ("[.]"): runs only when named, by tools/regen_golden.py brushes. Each fixture
+// keeps its stroke, camera and mesh; its preset becomes the brush's current default
+// (what the golden test requires), so a change of defaults shows in the diff.
 TEST_CASE("Regenerate the golden brush fixtures", "[.][regen-golden-brushes]") {
     for (std::size_t k = 0; k < kBrushKindCount; ++k) {
         const auto kind = static_cast<BrushKind>(k);
@@ -182,6 +187,9 @@ TEST_CASE("Regenerate the golden brush fixtures", "[.][regen-golden-brushes]") {
         }
         StrokeFixture fixture =
             std::filesystem::exists(fixturePath(kind)) ? loadFixture(kind) : defaultFixture(kind);
+        fixture.settings.preset = defaultBrushPreset(kind);
+        fixture.settings.stampImage = nullptr;
+        resolveGoldenAlphas(fixture);
         MultiresMesh mesh = fixtureMesh(fixture);
         const std::vector<Vec3> before = mesh.active().positions;
         REQUIRE(replayStroke(mesh, fixture) != nullptr);

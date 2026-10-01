@@ -135,7 +135,8 @@ void StrokeSampler::dabStage(const StrokePoint& point, std::vector<Dab>& out) {
         ++m_dabCount;
         // The product in float, so 10 % of 50 px is exactly 5 px (0.1f widened to double
         // first would give 5.0000000745 and drift a dab off a 1000 px stroke).
-        const float spacingPx = m_preset.spacing * dab.radius;
+        // §5 Spacing: a stamp's own spacing replaces the brush's while it is in use.
+        const float spacingPx = effectiveSpacing(m_preset) * dab.radius;
         m_dabPath.advance(std::max(static_cast<double>(spacingPx), kMinSpacingPx));
     }
 }

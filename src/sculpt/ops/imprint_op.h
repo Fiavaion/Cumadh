@@ -4,11 +4,11 @@
 // click"; Ctrl inverts).
 //
 // One impression per stroke (pressesOnce): a click gives the stroke sampler's single
-// dab, and only the first dab that hits is applied if the pen moves. Stamps are M3
-// (§5), so the impression is the falloff's shape, raised along the dab's average normal
-// by weight x radius x kDepth (at Strength 25 the centre rises an eighth of the
-// radius). Ctrl presses it in. Mudbox's drag-to-size the impression needs stamps and is
-// M3.
+// dab, and only the first dab that hits is applied if the pen moves. The impression is
+// the falloff times the brush's stamp (§5; the default preset's is "Scales"), raised
+// along the dab's average normal by weight x radius x kDepth (at Strength 25 a white
+// texel at the centre rises an eighth of the radius). Ctrl presses it in. Mudbox's
+// drag-to-size the impression is not done (docs/STATUS.md M3).
 
 #include "sculpt/ops/brush_op.h"
 

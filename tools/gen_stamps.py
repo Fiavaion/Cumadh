@@ -17,6 +17,11 @@ Output, all 8-bit greyscale PNG (white = full effect, black = none):
   assets/stencils/*.png   512 x 512, seamlessly tileable (the stencil Tile option)
   assets/{stamps,stencils}/index.json   name, file, description and tags per image,
                           in the cre-alpha-library format (src/sculpt/alpha_library.h)
+  tests/data/alphas/{stamps,stencils}/*.pgm   decoded copies (binary PGM, P5) of the
+                          images the golden stroke fixtures use (GOLDEN_COPIES): the
+                          headless tests replay stamped and stencilled strokes with the
+                          same pixels the app decodes from the PNGs, without an image
+                          codec in the core (src/sculpt/stroke_fixture.h)
 
 Determinism: the noise is an integer hash (no random module, no seeds from the
 clock) and the maths is Python floats, so the same script gives the same pixels. The
@@ -358,6 +363,32 @@ STENCILS = [
 ]
 
 
+# The images the golden stroke fixtures name (tests/sculpt/alpha_golden_test.cpp and the
+# default Spray, Repeat and Imprint presets), copied as PGM for the headless tests.
+GOLDEN_COPIES = {
+    "stamp": ["round_soft", "crater", "scales"],
+    "stencil": ["noise"],
+}
+
+
+def encode_pgm(width, height, pixels):
+    return b"P5\n%d %d\n255\n" % (width, height) + pixels
+
+
+def golden_copy(kind, stem, size, pixels, check):
+    path = REPO_ROOT / "tests" / "data" / "alphas" / (kind + "s") / (stem + ".pgm")
+    data = encode_pgm(size, size, pixels)
+    if check:
+        if not path.exists() or path.read_bytes() != data:
+            print(f"{path.relative_to(REPO_ROOT)}: differs")
+            return 1
+        return 0
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(data)
+    print(f"{path.relative_to(REPO_ROOT)}: {len(data)} bytes")
+    return 0
+
+
 def render(function, size):
     pixels = bytearray(size * size)
     for y in range(size):
@@ -385,6 +416,8 @@ def library(kind, folder, size, images, check):
         else:
             path.write_bytes(encode_png(size, size, pixels))
             print(f"{path.relative_to(REPO_ROOT)}: {path.stat().st_size} bytes")
+        if stem in GOLDEN_COPIES[kind]:
+            failures += golden_copy(kind, stem, size, pixels, check)
         entries.append({"name": name, "file": file_name, "description": description, "tags": tags})
     index = json.dumps({"format": "cre-alpha-library", "version": 1, "kind": kind, "entries": entries},
                        indent=2, ensure_ascii=False) + "\n"

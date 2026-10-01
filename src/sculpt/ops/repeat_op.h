@@ -5,10 +5,10 @@
 //
 // Repeat presses the same impression again and again along the stroke, each a spacing
 // apart: its preset's spacing is 2 radii (defaultBrushPreset), so the impressions sit
-// side by side instead of blending into a line as Sculpt's do. Stamps are M3 (§5), so
-// the impression is the falloff's shape: each dab raises the surface along its average
-// normal by weight x radius x kRate, three times Sculpt's rate since a vertex sees one
-// dab instead of about twenty.
+// side by side instead of blending into a line as Sculpt's do. The impression is the
+// falloff times the brush's stamp (§5; the default preset's is "Crater", following the
+// stroke): each dab raises the surface along its average normal by weight x radius x
+// kRate, three times Sculpt's rate since a vertex sees one dab instead of about twenty.
 
 #include "sculpt/ops/brush_op.h"
 

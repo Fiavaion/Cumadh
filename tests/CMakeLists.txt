@@ -40,6 +40,8 @@ add_executable(cre_headless
   io/stl_test.cpp
   io/temp_file.h
   sculpt/alpha_library_test.cpp
+  sculpt/alpha_stroke_test.cpp
+  sculpt/alpha_test_support.h
   sculpt/brush_golden_test.cpp
   sculpt/brush_library_test.cpp
   sculpt/brush_ops_test.cpp

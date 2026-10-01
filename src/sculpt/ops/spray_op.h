@@ -9,7 +9,8 @@
 // exactly). Each of those raises the surface as a Sculpt dab does, along the dab's
 // average normal by weight x radius x kRate, at six times Sculpt's rate: a vertex sees
 // one or two scattered dabs where a Sculpt stroke gives it about twenty. The result is
-// a scatter of bumps along the stroke. Stamps (M3, §5) will give each dab its alpha.
+// a scatter of bumps along the stroke. Each scattered dab presses the brush's stamp
+// (§5; the default preset's is "Round Soft", turned at random).
 
 #include "sculpt/ops/brush_op.h"
 

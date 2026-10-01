@@ -12,6 +12,7 @@
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
 #include <cmath>
+#include <optional>
 
 using Catch::Matchers::WithinAbs;
 using Catch::Matchers::WithinRel;
@@ -328,4 +329,26 @@ TEST_CASE("Camera bookmarks round-trip the whole camera", "[navigation][bookmark
     bookmarks.store(10, camera); // ignored
     bookmarks.clear(3);
     CHECK_FALSE(bookmarks.isStored(3));
+}
+
+TEST_CASE("Pixel projection is the inverse of the pixel ray and agrees with the view projection",
+          "[navigation][pick]") {
+    const ProjectionMode mode = GENERATE(ProjectionMode::Perspective, ProjectionMode::Orthographic);
+    Camera camera = tiltedCamera();
+    camera.projection = mode;
+    const cre::PixelProjection project(camera, kViewport);
+    for (const Vec2 pixel : {Vec2{400, 300}, Vec2{10, 590}, Vec2{777, 42}}) {
+        const cre::Ray ray = cre::rayThroughPixel(camera, pixel, kViewport);
+        const Vec3 point = ray.origin + ray.direction * (camera.farClip * 0.5f + 3.0f);
+        const std::optional<Vec2> projected = project(point);
+        REQUIRE(projected.has_value());
+        checkPixel(*projected, pixel, 0.05);
+        checkPixel(*projected, toPixel(camera, point), 0.05); // the renderer's matrices
+    }
+    if (mode == ProjectionMode::Perspective) { // the eye plane and behind it: no pixel
+        CHECK_FALSE(project(camera.eye()).has_value());
+        CHECK_FALSE(project(camera.eye() - camera.forward()).has_value());
+    } else { // orthographic views show what lies behind the eye too
+        CHECK(project(camera.eye() - camera.forward()).has_value());
+    }
 }

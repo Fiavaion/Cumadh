@@ -22,6 +22,10 @@
 //     "brush": "sculpt", "invert": false,
 //     "symmetry": "x",                         optional: world X/Y/Z mirror ("x", "y",
 //                                              "z"); absent means off (symmetry.h)
+//     "stencil": { "options": { ... stencil.h StencilOptions ... },
+//                  "placement": { "centre": [400, 300], "angle": 30, "scale": 0.6 } },
+//                                              optional: the viewport's stencil
+//                                              (MUDBOX_PARITY §5); absent means none
 //     "preset": { ... brush_preset.h ... },
 //     "samples": [[time, x, y, pressure], ...],
 //     "moved": [[vertex, x, y, z], ...]        the level's positions the stroke changed
@@ -29,13 +33,20 @@
 //
 // Numbers in "samples" and "moved" are shortest round-trip text of the float (time: of
 // the double), one row per line, so a regenerated file's diff is readable.
+//
+// Alpha images (the preset's stamp, the stencil) are named, not stored: the core decodes
+// no image files, so whoever replays a fixture resolves the names (resolveFixtureAlphas)
+// from its own copy of the default libraries (assets/stamps, assets/stencils).
 
 #include "core/input/pointer_sample.h"
 #include "core/math/vec.h"
 #include "core/scene/camera.h"
+#include "sculpt/alpha_image.h"
+#include "sculpt/alpha_library.h"
 #include "sculpt/stroke_engine.h"
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <span>
@@ -69,6 +80,15 @@ std::optional<BrushKind> brushKindFromId(std::string_view id);
 
 std::optional<StrokeFixture> parseStrokeFixture(std::string_view text, std::string& error);
 std::string writeStrokeFixture(const StrokeFixture& fixture);
+
+// The image called `name` in the stamp or stencil library, or null if there is none.
+using AlphaResolver =
+    std::function<std::shared_ptr<const AlphaImage>(AlphaKind kind, const std::string& name)>;
+
+// Gives the fixture's settings their images: settings.stampImage when the preset uses a
+// stamp, settings.stencil.image when the fixture has a stencil. False, with `error`, if
+// one cannot be resolved (a stroke replayed without it would not be the recorded one).
+bool resolveFixtureAlphas(StrokeFixture& fixture, const AlphaResolver& resolve, std::string& error);
 
 // Replays the fixture's stroke on `mesh`'s active level (the caller shows fixture.level
 // first) through a StrokeEngine, one sample at a time as the worker feeds them. The undo

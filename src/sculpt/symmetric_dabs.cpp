@@ -6,6 +6,7 @@
 #include "core/multires/multires_mesh.h"
 #include "core/scene/navigation.h"
 #include "core/undo/stroke_delta.h"
+#include "sculpt/dab_alpha.h"
 #include "sculpt/dab_region.h"
 #include "sculpt/falloff_curve.h"
 #include "sculpt/stroke_engine.h"
@@ -110,12 +111,32 @@ void SymmetricDabs::gatherInto(DabContext& context, Copy& copy, Vec3 centre, flo
     if (latch) { // as StrokeEngine::latch: the latched set's normal, taken once
         context.region.scan(level, *context.mesh.levelBvh(context.level), copy.vertices, false);
         copy.latchedNormal = context.region.averageNormal();
+        applyAlpha(context, copy, copy.latchedNormal, Vec3{});
     }
+}
+
+void SymmetricDabs::applyAlpha(DabContext& context, Copy& copy, Vec3 normal, Vec3 direction) {
+    if (context.alpha == nullptr) {
+        return;
+    }
+    if (&copy == &m_mirror) {
+        const StampDabFrame& primary = context.alpha->stampFrame();
+        context.alpha->placeMirror(copy.world.centre, mirrorVector(primary.axisU),
+                                   mirrorVector(primary.axisV));
+    } else {
+        context.alpha->place(StampDabGeometry{copy.world.centre, copy.world.radius, normal, direction,
+                                              context.camera.right(), context.camera.up()},
+                             context.viewport);
+    }
+    context.alpha->modulate(context.mesh.level(context.level), copy.vertices, copy.weights);
 }
 
 void SymmetricDabs::runBrush(DabContext& context, Copy& copy, Vec3 travel) {
     copy.proposed.resize(copy.vertices.size());
     if (copy.vertices.empty()) {
+        if (&copy == &m_primary && !context.op.latchesVertices()) {
+            applyAlpha(context, copy, Vec3{}, Vec3{}); // still placed: the mirror copy mirrors it
+        }
         return;
     }
     // As StrokeEngine::applyDab, on this copy's own side.
@@ -139,6 +160,7 @@ void SymmetricDabs::runBrush(DabContext& context, Copy& copy, Vec3 travel) {
         world.planeOrigin = op.locksPlane() ? copy.lockedOrigin : world.averagePosition;
         world.planeNormal = op.locksPlane() ? copy.lockedNormal : world.averageNormal;
         world.strokeDirection = normalize(travel - world.averageNormal * dot(travel, world.averageNormal));
+        applyAlpha(context, copy, world.averageNormal, world.strokeDirection);
         neighbourMean = context.region.neighbourMean();
         vertexNormal = context.region.vertexNormal();
     }
