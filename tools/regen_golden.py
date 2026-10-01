@@ -5,6 +5,7 @@
     python tools/regen_golden.py stroke --build-dir build/linux-gcc-debug
     python tools/regen_golden.py brushes                         # the brushes' positions
     python tools/regen_golden.py brushes --images                # ... and their reference images
+    python tools/regen_golden.py stamp                           # the stamp weight grid
 
 Golden outputs change only through this script, and only on purpose: after running it,
 review `git diff tests/golden` line by line and explain the change in the commit
@@ -25,6 +26,10 @@ Targets:
           and rewrites tests/golden/brush_<id>.png (needs a GPU and the cre build).
           Look at the images (git shows them side by side) as well as the diff:
           a golden that encodes a broken brush protects the breakage.
+  stamp   tests/golden/stamp_weights.json: the weights a fixed stamp image on a fixed dab
+          frame gives on a grid of points (tests/sculpt/stamp_golden_test.cpp holds the
+          inputs; the file holds only the weights). Runs the hidden test
+          "[regen-golden-stamp]" in cre_headless.
 """
 
 import argparse
@@ -36,6 +41,7 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 TARGETS = {
     "stroke": {"executable": "cre_headless", "tag": "[regen-golden]", "fixture": "tests/golden/stroke_sampler.json"},
     "brushes": {"executable": "cre_headless", "tag": "[regen-golden-brushes]", "fixture": "tests/golden/brush_*"},
+    "stamp": {"executable": "cre_headless", "tag": "[regen-golden-stamp]", "fixture": "tests/golden/stamp_weights.json"},
 }
 
 

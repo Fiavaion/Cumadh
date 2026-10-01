@@ -37,11 +37,17 @@ add_executable(cre_headless
   io/ply_test.cpp
   io/stl_test.cpp
   io/temp_file.h
+  sculpt/alpha_library_test.cpp
   sculpt/brush_golden_test.cpp
+  sculpt/brush_library_test.cpp
   sculpt/brush_ops_test.cpp
   sculpt/brush_preset_test.cpp
   sculpt/falloff_curve_test.cpp
+  sculpt/library_test_support.h
   sculpt/sculpt_test_support.h
+  sculpt/stamp_golden_test.cpp
+  sculpt/stamp_test.cpp
+  sculpt/stencil_test.cpp
   sculpt/stroke_engine_test.cpp
   sculpt/stroke_golden_test.cpp
   sculpt/stroke_sampler_test.cpp
@@ -54,6 +60,8 @@ target_include_directories(cre_headless PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}") #
 target_link_libraries(cre_headless PRIVATE cre_core cre_sculpt cre_io Catch2::Catch2WithMain)
 # The golden fixtures (PRD §7), read by the tests and rewritten only by tools/regen_golden.py.
 target_compile_definitions(cre_headless PRIVATE CRE_GOLDEN_DIR="${PROJECT_SOURCE_DIR}/tests/golden")
+# The default stamp and stencil libraries (tools/gen_stamps.py), which the library tests load.
+target_compile_definitions(cre_headless PRIVATE CRE_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets")
 cre_set_warnings(cre_headless)
 
 include(Catch)

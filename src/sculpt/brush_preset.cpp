@@ -1,60 +1,20 @@
 #include "sculpt/brush_preset.h"
 
+#include "sculpt/json_fields.h"
 #include "sculpt/json_number.h"
+#include "sculpt/ops/brush_op.h"
 
-#include <charconv>
+#include <algorithm>
+#include <cctype>
 
 namespace cre::sculpt {
 namespace {
 
 constexpr std::string_view kFormat = "cre-brush-preset";
-constexpr int kVersion = 1;
-
-// A range limit as the user would type it ("0.01", not "0.010000").
-std::string numberText(float value) {
-    char buffer[32];
-    const std::to_chars_result result = std::to_chars(buffer, buffer + sizeof buffer, value);
-    return std::string(buffer, result.ptr);
-}
+constexpr int kVersion = 2;
 
 json::Value pressureToJson(const PressureMapping& mapping) {
     return json::Object{{"enabled", mapping.enabled}, {"curve", toJson(mapping.curve)}};
-}
-
-// Reads the optional number `key` of `object` into `target` if present. Fails unless it
-// is a number in [low, high] (with `lowExclusive`, strictly above low).
-bool readNumber(const json::Value& object, std::string_view key, float low, float high, bool lowExclusive,
-                float& target, std::string& error) {
-    const json::Value* value = object.find(key);
-    if (value == nullptr) {
-        return true;
-    }
-    if (!value->isNumber()) {
-        error = "\"" + std::string(key) + "\" must be a number";
-        return false;
-    }
-    const double number = value->asNumber();
-    const bool aboveLow = lowExclusive ? number > low : number >= low;
-    if (!aboveLow || number > high) {
-        error = "\"" + std::string(key) + "\" must be " + (lowExclusive ? "above " : "from ") +
-                numberText(low) + (lowExclusive ? " and at most " : " to ") + numberText(high);
-        return false;
-    }
-    target = static_cast<float>(number);
-    return true;
-}
-
-bool readBool(const json::Value& object, std::string_view key, bool& target, std::string& error) {
-    const json::Value* value = object.find(key);
-    if (value == nullptr) {
-        return true;
-    }
-    if (!value->isBool()) {
-        error = "\"" + std::string(key) + "\" must be true or false";
-        return false;
-    }
-    target = value->asBool();
-    return true;
 }
 
 bool readCurve(const json::Value& object, std::string_view key, FalloffCurve& target, std::string& error) {
@@ -90,13 +50,65 @@ bool readPressure(const json::Value& object, std::string_view key, PressureMappi
     return true;
 }
 
+bool knownBrush(std::string_view id) {
+    for (std::size_t i = 0; i < kBrushKindCount; ++i) {
+        if (brushId(static_cast<BrushKind>(i)) == id) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool equalIgnoringCase(std::string_view a, std::string_view b) {
+    return std::equal(a.begin(), a.end(), b.begin(), b.end(),
+                      [](unsigned char x, unsigned char y) { return std::tolower(x) == std::tolower(y); });
+}
+
+// Version 1 -> 2: the brush whose default preset has the preset's name (brush_preset.h).
+std::string brushForVersion1(std::string_view name) {
+    for (std::size_t i = 0; i < kBrushKindCount; ++i) {
+        const auto kind = static_cast<BrushKind>(i);
+        if (equalIgnoringCase(defaultBrushPreset(kind).name, name)) {
+            return std::string(brushId(kind));
+        }
+    }
+    return std::string(brushId(BrushKind::Sculpt));
+}
+
+// The members version 2 added: "brush", "stamp", "stencil".
+bool readVersion2Members(const json::Value& document, BrushPreset& preset, std::string& error) {
+    if (!readString(document, "brush", preset.brush, error)) {
+        return false;
+    }
+    if (!knownBrush(preset.brush)) {
+        error = "\"brush\": unknown brush \"" + preset.brush + "\"";
+        return false;
+    }
+    if (const json::Value* stamp = document.find("stamp");
+        stamp != nullptr && !readStampOptions(*stamp, preset.stamp, error)) {
+        error = "\"stamp\": " + error;
+        return false;
+    }
+    if (const json::Value* stencil = document.find("stencil");
+        stencil != nullptr && !readStencilOptions(*stencil, preset.stencil, error)) {
+        error = "\"stencil\": " + error;
+        return false;
+    }
+    return true;
+}
+
 } // namespace
+
+float effectiveSpacing(const BrushPreset& preset) {
+    return preset.stamp.enabled && preset.stamp.overrideSpacing ? preset.stamp.spacing : preset.spacing;
+}
 
 json::Value toJson(const BrushPreset& preset) {
     return json::Object{
         {"format", std::string(kFormat)},
         {"version", kVersion},
         {"name", preset.name},
+        {"brush", preset.brush},
         {"size", shortestDecimal(preset.size)},
         {"strength", shortestDecimal(preset.strength)},
         {"falloff", toJson(preset.falloff)},
@@ -106,6 +118,8 @@ json::Value toJson(const BrushPreset& preset) {
         {"smoothing", shortestDecimal(preset.smoothing)},
         {"sizeOnPressure", pressureToJson(preset.sizeOnPressure)},
         {"strengthOnPressure", pressureToJson(preset.strengthOnPressure)},
+        {"stamp", toJson(preset.stamp)},
+        {"stencil", toJson(preset.stencil)},
     };
 }
 
@@ -122,8 +136,9 @@ std::optional<BrushPreset> brushPresetFromJson(const json::Value& document, std:
         return std::nullopt;
     }
     const json::Value* version = document.find("version");
-    if (version == nullptr || !version->isNumber() || version->asNumber() != kVersion) {
-        error = "unsupported brush preset version (expected 1)";
+    if (version == nullptr || !version->isNumber() ||
+        (version->asNumber() != 1 && version->asNumber() != 2)) {
+        error = "unsupported brush preset version (expected 1 or 2)";
         return std::nullopt;
     }
     const json::Value* name = document.find("name");
@@ -156,6 +171,11 @@ std::optional<BrushPreset> brushPresetFromJson(const json::Value& document, std:
             error = "\"steadyStroke\": " + error;
             return std::nullopt;
         }
+    }
+    if (version->asNumber() == 1) {
+        preset.brush = brushForVersion1(preset.name);
+    } else if (!readVersion2Members(document, preset, error)) {
+        return std::nullopt;
     }
     return preset;
 }
