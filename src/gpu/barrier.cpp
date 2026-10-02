@@ -14,7 +14,7 @@ void transitionImage(const DeviceFunctions& vk, VkCommandBuffer commands, const 
     barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
     barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
     barrier.image = transition.image;
-    barrier.subresourceRange = {transition.aspect, 0, 1, 0, 1};
+    barrier.subresourceRange = {transition.aspect, 0, transition.levelCount, 0, 1};
 
     VkDependencyInfo dependency = {};
     dependency.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO;

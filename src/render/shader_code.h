@@ -19,5 +19,9 @@ std::span<const uint32_t> brushCursorVert();
 std::span<const uint32_t> brushCursorFrag();
 std::span<const uint32_t> stencilOverlayVert();
 std::span<const uint32_t> stencilOverlayFrag();
+std::span<const uint32_t> pbrVert(); // lit shading, meshes without UVs
+std::span<const uint32_t> pbrFrag();
+std::span<const uint32_t> pbrUvVert(); // lit shading, meshes with UVs (CRE_UV)
+std::span<const uint32_t> pbrUvFrag();
 
 } // namespace cre::render::shaders

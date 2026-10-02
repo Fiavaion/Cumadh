@@ -231,7 +231,10 @@ bool Renderer::createPipelines(std::string& error) {
         m_stencil = StencilOverlayPass::create(m_device, m_targetFormat, m_targetIsSrgb, m_depthFormat,
                                                m_samples, error);
     }
-    return m_stencil != nullptr;
+    if (m_stencil) {
+        m_pbr = PbrPass::create(m_device, m_targetFormat, m_targetIsSrgb, m_depthFormat, m_samples, error);
+    }
+    return m_pbr != nullptr;
 }
 
 bool Renderer::resize(VkExtent2D extent) {
@@ -257,6 +260,15 @@ bool Renderer::resize(VkExtent2D extent) {
 
 bool Renderer::setStencilImage(const std::shared_ptr<const OverlayImage>& image, std::string& error) {
     return m_stencil->setImage(image, error);
+}
+
+bool Renderer::setEnvironment(const std::shared_ptr<const EnvironmentMaps>& maps, std::string& error) {
+    return m_pbr->setEnvironment(maps, error);
+}
+
+bool Renderer::setMaterials(std::span<const std::shared_ptr<const MaterialBinding>> materials,
+                            std::string& error) {
+    return m_pbr->setMaterials(materials, error);
 }
 
 void Renderer::releaseTargets() {
@@ -301,8 +313,9 @@ bool Renderer::replaceMesh(std::size_t index, const MeshSource& mesh, std::strin
 }
 
 bool Renderer::vertexPatchWrites(std::size_t index, const VertexPatch& patch,
-                                 std::vector<gpu::BufferWrite>& writes) const {
-    return index < m_meshes.size() && m_meshes[index]->patchWrites(patch, writes);
+                                 std::vector<gpu::BufferWrite>& writes,
+                                 std::deque<ExtraPatch>& extras) const {
+    return index < m_meshes.size() && m_meshes[index]->patchWrites(patch, writes, extras);
 }
 
 void Renderer::clearMeshes() {
@@ -340,6 +353,9 @@ void Renderer::record(VkCommandBuffer commands, const FrameTarget& target, const
     const VkPipelineStageFlags2 colorStage = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
     const VkPipelineStageFlags2 depthStages =
         VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT;
+    if (options.shading == ShadingMode::Lit && !m_meshes.empty()) {
+        m_pbr->recordUpdates(commands, camera, options.lights); // outside the rendering scope
+    }
     gpu::transitionImage(vk, commands,
                          {target.image, VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_UNDEFINED,
                           VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, colorStage, VK_ACCESS_2_NONE, colorStage,
@@ -432,8 +448,43 @@ void Renderer::recordMeshes(VkCommandBuffer commands, const Camera& camera, floa
                             const DisplayOptions& options, const std::vector<bool>& visible) const {
     const gpu::DeviceFunctions& vk = m_device.vk();
     const auto shown = [&visible](std::size_t index) { return index >= visible.size() || visible[index]; };
-    const VkDeviceSize offsets[] = {0, 0, 0};
+    const float freezeOpacity = options.showFreeze ? std::clamp(options.freezeOpacity, 0.0f, 1.0f) : 0.0f;
+    if (options.shading == ShadingMode::Lit) {
+        m_pbr->recordMeshes(commands, m_meshes, visible, camera, aspect, freezeOpacity,
+                            options.freezeStripePixels);
+    } else {
+        recordMatcapMeshes(commands, camera, aspect, freezeOpacity, options.freezeStripePixels, visible);
+    }
+    if (!options.wireframe) {
+        return;
+    }
+    WireframePush wirePush{camera.viewProjection(aspect), {}};
+    std::copy(std::begin(kWireframeColor), std::end(kWireframeColor), wirePush.color);
+    vk.vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, m_wireframePipeline.handle());
+    vk.vkCmdPushConstants(commands, m_wireframePipeline.layout(),
+                          VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(wirePush),
+                          &wirePush);
+    const VkDeviceSize offset = 0;
+    for (std::size_t i = 0; i < m_meshes.size(); ++i) {
+        const GpuMesh& mesh = *m_meshes[i];
+        if (!shown(i) || mesh.edgeIndexCount == 0) {
+            continue;
+        }
+        const VkBuffer positions = mesh.positions.handle();
+        vk.vkCmdBindVertexBuffers(commands, 0, 1, &positions, &offset);
+        vk.vkCmdBindIndexBuffer(commands, mesh.edges.handle(), 0, VK_INDEX_TYPE_UINT32);
+        vk.vkCmdDrawIndexed(commands, mesh.edgeIndexCount, 1, 0, 0, 0);
+    }
+}
 
+// The matcap surfaces: one indexed draw per shown object; the pipeline, matcap and camera
+// are bound once for all of them.
+void Renderer::recordMatcapMeshes(VkCommandBuffer commands, const Camera& camera, float aspect,
+                                  float freezeOpacity, float freezeStripePixels,
+                                  const std::vector<bool>& visible) const {
+    const gpu::DeviceFunctions& vk = m_device.vk();
+    const auto shown = [&visible](std::size_t index) { return index >= visible.size() || visible[index]; };
+    const VkDeviceSize offsets[] = {0, 0, 0};
     MeshPush push{camera.viewProjection(aspect), {}, {}};
     const Mat4 view = camera.viewMatrix();
     for (int row = 0; row < 3; ++row) {
@@ -441,8 +492,8 @@ void Renderer::recordMeshes(VkCommandBuffer commands, const Camera& camera, floa
             push.viewRows[row][column] = view.at(row, column);
         }
     }
-    push.freezeOverlay[0] = options.showFreeze ? std::clamp(options.freezeOpacity, 0.0f, 1.0f) : 0.0f;
-    push.freezeOverlay[1] = options.freezeStripePixels;
+    push.freezeOverlay[0] = freezeOpacity;
+    push.freezeOverlay[1] = freezeStripePixels;
     vk.vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, m_meshPipeline.handle());
     vk.vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, m_meshPipeline.layout(), 0, 1,
                                &m_matcapSet, 0, nullptr);
@@ -457,26 +508,6 @@ void Renderer::recordMeshes(VkCommandBuffer commands, const Camera& camera, floa
         vk.vkCmdBindVertexBuffers(commands, 0, 3, streams, offsets);
         vk.vkCmdBindIndexBuffer(commands, mesh.triangles.handle(), 0, VK_INDEX_TYPE_UINT32);
         vk.vkCmdDrawIndexed(commands, mesh.triangleIndexCount, 1, 0, 0, 0);
-    }
-
-    if (!options.wireframe) {
-        return;
-    }
-    WireframePush wirePush{push.viewProjection, {}};
-    std::copy(std::begin(kWireframeColor), std::end(kWireframeColor), wirePush.color);
-    vk.vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, m_wireframePipeline.handle());
-    vk.vkCmdPushConstants(commands, m_wireframePipeline.layout(),
-                          VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(wirePush),
-                          &wirePush);
-    for (std::size_t i = 0; i < m_meshes.size(); ++i) {
-        const GpuMesh& mesh = *m_meshes[i];
-        if (!shown(i) || mesh.edgeIndexCount == 0) {
-            continue;
-        }
-        const VkBuffer positions = mesh.positions.handle();
-        vk.vkCmdBindVertexBuffers(commands, 0, 1, &positions, offsets);
-        vk.vkCmdBindIndexBuffer(commands, mesh.edges.handle(), 0, VK_INDEX_TYPE_UINT32);
-        vk.vkCmdDrawIndexed(commands, mesh.edgeIndexCount, 1, 0, 0, 0);
     }
 }
 

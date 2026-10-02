@@ -94,12 +94,18 @@ std::unique_ptr<Device> Device::createForSurface(const SurfaceDeviceCreateInfo& 
     }
 
     // Every supported Vulkan 1.0 feature except robustBufferAccess (as Qt enabled them
-    // before ADR-006), plus the two Vulkan 1.3 features the renderer is built on.
+    // before ADR-006), plus the two Vulkan 1.3 features the renderer is built on, and,
+    // where the GPU has it, the descriptor-indexing feature UDIM material textures use
+    // (ARCHITECTURE §6 "descriptor indexing for materials", ADR-018; core in Vulkan 1.2,
+    // and in MoltenVK).
     VkPhysicalDeviceVulkan13Features supported13 = {};
     supported13.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES;
+    VkPhysicalDeviceVulkan12Features supported12 = {};
+    supported12.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES;
+    supported12.pNext = &supported13;
     VkPhysicalDeviceFeatures2 supported = {};
     supported.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
-    supported.pNext = &supported13;
+    supported.pNext = &supported12;
     vki.vkGetPhysicalDeviceFeatures2(gpu->physicalDevice, &supported);
     if (!supported13.dynamicRendering || !supported13.synchronization2) {
         error = "the GPU lacks Vulkan 1.3 dynamic rendering or synchronization2";
@@ -109,9 +115,14 @@ std::unique_ptr<Device> Device::createForSurface(const SurfaceDeviceCreateInfo& 
     enabled13.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES;
     enabled13.dynamicRendering = VK_TRUE;
     enabled13.synchronization2 = VK_TRUE;
+    VkPhysicalDeviceVulkan12Features enabled12 = {};
+    enabled12.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES;
+    enabled12.pNext = &enabled13;
+    enabled12.shaderSampledImageArrayNonUniformIndexing =
+        supported12.shaderSampledImageArrayNonUniformIndexing;
     VkPhysicalDeviceFeatures2 enabled = {};
     enabled.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
-    enabled.pNext = &enabled13;
+    enabled.pNext = &enabled12;
     enabled.features = supported.features;
     enabled.features.robustBufferAccess = VK_FALSE;
 
@@ -156,6 +167,7 @@ std::unique_ptr<Device> Device::createForSurface(const SurfaceDeviceCreateInfo& 
         return nullptr;
     }
     device->m_ownsDevice = true;
+    device->m_nonUniformTextureIndexing = enabled12.shaderSampledImageArrayNonUniformIndexing == VK_TRUE;
     return device;
 }
 

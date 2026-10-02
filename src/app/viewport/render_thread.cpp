@@ -432,6 +432,7 @@ uint64_t RenderThread::recordPatches(FrameSlot& slot, uint64_t& earliestPosted) 
     std::vector<VertexPatch> merged;
     merged.reserve(objects.size());
     std::vector<gpu::BufferWrite> writes;
+    std::deque<render::ExtraPatch> extras; // the UV seams' copies of patched vertices (gpu_mesh.h)
     std::vector<const VertexPatch*> ofObject;
     for (const std::size_t object : objects) {
         ofObject.clear();
@@ -447,7 +448,7 @@ uint64_t RenderThread::recordPatches(FrameSlot& slot, uint64_t& earliestPosted) 
             merged.push_back(mergeVertexPatches(ofObject));
             patch = &merged.back();
         }
-        if (!patch->empty() && !m_renderer->vertexPatchWrites(object, *patch, writes)) {
+        if (!patch->empty() && !m_renderer->vertexPatchWrites(object, *patch, writes, extras)) {
             spdlog::warn(
                 "A vertex update of object {} did not match its buffers (another level is shown) and "
                 "was dropped",
@@ -484,6 +485,12 @@ RenderThread::FrameResult RenderThread::drawFrame(const FrameState& state, bool 
     }
     if (std::string error; !m_renderer->setStencilImage(state.stencil.image, error)) {
         spdlog::warn("The stencil is not shown in the viewport: {}", error);
+    }
+    if (std::string error; !m_renderer->setEnvironment(state.environment, error)) {
+        spdlog::warn("The environment is not shown in the viewport: {}", error);
+    }
+    if (std::string error; !m_renderer->setMaterials(state.materials, error)) {
+        spdlog::warn("A material is not shown as it should be: {}", error);
     }
     const gpu::DeviceFunctions& vk = m_device->vk();
     const VkDevice device = m_device->handle();

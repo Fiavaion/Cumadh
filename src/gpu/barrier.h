@@ -19,6 +19,7 @@ struct ImageTransition {
     VkAccessFlags2 srcAccess = VK_ACCESS_2_NONE;
     VkPipelineStageFlags2 dstStage = VK_PIPELINE_STAGE_2_NONE;
     VkAccessFlags2 dstAccess = VK_ACCESS_2_NONE;
+    uint32_t levelCount = 1; // mip levels from 0
 };
 
 void transitionImage(const DeviceFunctions& vk, VkCommandBuffer commands, const ImageTransition& transition);
