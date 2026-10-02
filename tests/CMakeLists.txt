@@ -48,6 +48,7 @@ add_executable(cre_headless
   core/undo/undo_stack_test.cpp
   core/undo/undo_test_support.h
   io/environment_asset_test.cpp
+  io/export_test.cpp
   io/fbx_test.cpp
   io/image_io_test.cpp
   io/import_test.cpp
@@ -89,7 +90,9 @@ add_executable(cre_headless
   sculpt/symmetry_test.cpp)
 
 target_include_directories(cre_headless PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}") # test_printers.h
-target_link_libraries(cre_headless PRIVATE cre_core cre_sculpt cre_bake cre_paint cre_io Catch2::Catch2WithMain)
+# cre_ufbx: the FBX export test reads materials and texture paths through ufbx directly.
+target_link_libraries(cre_headless PRIVATE cre_core cre_sculpt cre_bake cre_paint cre_io cre_ufbx
+  Catch2::Catch2WithMain)
 # The golden fixtures (PRD §7), read by the tests and rewritten only by tools/regen_golden.py.
 target_compile_definitions(cre_headless PRIVATE CRE_GOLDEN_DIR="${PROJECT_SOURCE_DIR}/tests/golden")
 # The default stamp and stencil libraries (tools/gen_stamps.py), which the library tests load.
@@ -143,6 +146,27 @@ add_test(NAME cre_sources_include_zip_library_only_in_zip_archive
     "-DWHAT=the zip library (ADR-020: only src/io/project/zip_archive.cpp)"
     "-DALLOW=zip_archive.cpp"
     -P "${PROJECT_SOURCE_DIR}/cmake/CheckHeadlessIncludes.cmake")
+
+# The FBX export imported in Blender (ADR-021): cre_fbx_export_sample writes a known
+# scene, Blender imports it and tests/io/blender_fbx_check.py compares counts, positions,
+# UVs, the material and its textures. Skipped where Blender is not installed. Label
+# `blender`: CI has no Blender.
+add_executable(cre_fbx_export_sample io/fbx_export_sample.cpp)
+target_link_libraries(cre_fbx_export_sample PRIVATE cre_core cre_paint cre_io)
+cre_set_warnings(cre_fbx_export_sample)
+find_program(CRE_BLENDER NAMES blender blender.exe
+  HINTS "D:/Program Files/Blender Foundation/Blender 5.1" "C:/Program Files/Blender Foundation/Blender 5.1"
+        "/Applications/Blender.app/Contents/MacOS"
+  DOC "Blender, for the FBX import check (optional)")
+add_test(NAME cre_fbx_export_imports_in_blender
+  COMMAND "${CMAKE_COMMAND}"
+    "-DSAMPLE=$<TARGET_FILE:cre_fbx_export_sample>"
+    "-DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/io/blender_fbx_check.py"
+    "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/fbx_blender_check"
+    "-DBLENDER=${CRE_BLENDER}"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/io/blender_fbx_check.cmake")
+set_tests_properties(cre_fbx_export_imports_in_blender PROPERTIES
+  LABELS blender TIMEOUT 300 SKIP_REGULAR_EXPRESSION "Blender not found")
 
 # cre_multires_bench: the process's real memory against the multires estimate (PRD M2,
 # "subdivide a 10 k-quad base to level 6 ... within 10 %"). The full run is by hand in

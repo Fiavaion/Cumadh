@@ -9,6 +9,13 @@ target_include_directories(cre_ufbx SYSTEM PUBLIC "${CRE_UFBX_DIR}")
 
 add_library(cre_io STATIC
   byte_order.h
+  export/export_scene.h
+  export/export_scene.cpp
+  export/export_types.h
+  export/fbx_export.h
+  export/fbx_export.cpp
+  export/obj_export.h
+  export/obj_export.cpp
   fbx.h
   fbx.cpp
   file_util.h
