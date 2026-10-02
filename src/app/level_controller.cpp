@@ -92,9 +92,9 @@ QString LevelController::indicatorText() const {
     }
     //: %1 object name, %2 its shown subdivision level, %3 its highest level (0 = the base mesh)
     QString text =
-        tr("%1: level %2 of 0â€“%3").arg(objectName(index)).arg(mesh->activeLevel()).arg(mesh->highestLevel());
+        tr("%1: level %2 of 0–%3").arg(objectName(index)).arg(mesh->activeLevel()).arg(mesh->highestLevel());
     if (m_busy) {
-        text += QLatin1Char(' ') + tr("(workingâ€¦)");
+        text += QLatin1Char(' ') + tr("(working…)");
     }
     return text;
 }
@@ -131,7 +131,7 @@ bool LevelController::refuseWhileBusy() {
         return true; // the window is closing
     }
     if (m_busy) {
-        emit message(tr("CrÃ© is still working on the last command; try again when it has finished."));
+        emit message(tr("Cré is still working on the last command; try again when it has finished."));
         return true;
     }
     if (m_strokeBusy && m_strokeBusy()) {
@@ -227,7 +227,7 @@ void LevelController::addLevel() {
     if (mesh == nullptr || refuseWhileBusy()) {
         return;
     }
-    // MUDBOX_PARITY Â§7 "memory warning above estimate": refuse before building anything.
+    // MUDBOX_PARITY §7 "memory warning above estimate": refuse before building anything.
     // The history's memory counts too: after Delete Highest Level it holds that level.
     const std::size_t newLevel = mesh->levelCount();
     const MemoryBudget limit = budget();
@@ -266,7 +266,7 @@ void LevelController::addLevel() {
     auto built = std::make_shared<std::optional<MultiresLevel>>();
     auto timer = std::make_shared<QElapsedTimer>();
     timer->start();
-    emit message(tr("Adding level %1 to %2â€¦").arg(newLevel).arg(objectName(index)));
+    emit message(tr("Adding level %1 to %2…").arg(newLevel).arg(objectName(index)));
     runInBackground(
         [scene, index, built] {
             MultiresMesh& target = scene->objects[index].mesh;
@@ -326,10 +326,10 @@ void LevelController::stepUp() {
         show(index, level);
         return;
     }
-    // A level below was edited: re-smooth up to this one first (ARCHITECTURE Â§2.2) and
+    // A level below was edited: re-smooth up to this one first (ARCHITECTURE §2.2) and
     // build its BVH, on the worker, since it can take seconds on dense levels.
     const std::shared_ptr<Scene> scene = m_viewport->sharedScene();
-    emit message(tr("Updating level %1 of %2â€¦").arg(level).arg(objectName(index)));
+    emit message(tr("Updating level %1 of %2…").arg(level).arg(objectName(index)));
     runInBackground(
         [scene, index, level] {
             std::string error;
