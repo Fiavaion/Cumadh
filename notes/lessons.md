@@ -388,3 +388,31 @@ retrospectively.
 - **LESSON-BUILD-019:** `tools/check_format.py` passes every source on one command line,
   which passes Windows' 32 k limit from an agent worktree's deeper path (WinError 206).
   Run `clang-format --dry-run -Werror` on the changed files instead.
+- **LESSON-PERF-012:** a time measured from the start of a batch must restart at every
+  item boundary inside it: the stroke worker timed each stroke of a multi-stroke batch from
+  the batch's start, which looked like a phase costing two to five times the timed ones
+  (TD-009). Cross-check any summed worker time against wall time: 49 s of work in 18 s is
+  impossible, and a test can assert the sum never exceeds the wall clock.
+- **LESSON-PERF-013:** a per-sample time is not a latency budget at a sample rate: the CPU
+  paint benchmark's 14 ms per pen sample "fits" 32 ms, but at 200 Hz a sample arrives every
+  5 ms, so the worker falls behind without bound and latency becomes backlog. Compare work
+  per sample with the sample interval first; then make the cost per batch sublinear in its
+  samples (a capped brush resolved once per batch: about one dab plus the strip the pen
+  moved).
+- **LESSON-ARCH-008:** a GPU texture changed in place by patches must start in a known state
+  (cleared to zero, as the empty composite is) and take its patches in the order the data
+  changed; a patch for an image not yet made must wait, not be dropped, and a restarted
+  render thread needs the writer to send everything again. Building the mips on the CPU with
+  the full upload's own floats and order made the patched image equal a full upload byte for
+  byte, which a GPU blit could not promise.
+- **LESSON-TEST-028:** frames compared pixel for pixel after synthetic strokes include the
+  brush cursor ring left where the pointer stopped: hide it before the capture.
+- **LESSON-UI-012:** at the main window's level (menu bar, panel labels and buttons) single
+  letters run out: every letter of "Paint" was taken (Preset, Far clip, Field of view, Near
+  clip, Tangent), so the Paint menu has no mnemonic, as the Freeze brush has none. Inside a
+  menu, check its items' letters too (Paint Mode, Merge; Dry Brush, Duplicate; Paint Erase,
+  Delete clashed).
+- **LESSON-BUILD-020:** in the agents' Bash tool a stray `python - <<'EOF'` with an empty
+  heredoc left a console Python whose pyreadline3 failed on every prompt in a loop, writing
+  64 MB of tracebacks until killed. Run scripts from files, and check `Get-CimInstance
+  Win32_Process` for your own leftover interpreters by start time before finishing.

@@ -240,7 +240,11 @@ Readers must accept older schema versions (PRD D11).
 | ADR-018 | 2026-10-02 | Materials keep Mudbox's channels (constant or texture, UDIM) and are shaded as spec/gloss GGX (glTF's spec/gloss formulas; metal/rough by conversion); linear shading, exposure, PBR Neutral tone mapping; three camera-relative lights plus an equirect environment prepared on the CPU (SH9 irradiance, GGX-prefiltered mips, split-sum table); one descriptor set per material with a non-uniformly indexed image array and a UDIM tile table; meshes with UVs drawn with display vertices (slots, then seam extras sorted by source slot, so patches stay ranges); MikkTSpace-convention tangents through a `TangentGenerator` interface |
 | ADR-019 | 2026-10-02 | Paint layers per channel stack, each a sparse texture of 64 x 64 tiles per UDIM tile (format per channel: colour 8-bit sRGB, Bump float, Normal 16-bit, alpha last as coverage); W3C blend modes on linear values with an incremental per-tile composite; dabs rasterise the UV triangles of the faces their world sphere reaches, tile by tile on the stroke worker's pool, with padding into uncovered gutter texels; capped brushes rebuild texels from the stroke's start through a max mask, the Airbrush accumulates; undo keeps whole before/after tiles |
 
+| ADR-022 | 2026-10-02 | Paint textures on the GPU change in place: one image per painted UDIM tile, made all zero, then written only by patches of the changed 64 x 64 blocks with their mip texels, computed on the CPU exactly as a full upload computes them, recorded into the next frame through the slot's staging buffer and applied in the order they were made |
+
 ADR-009 amended 2026-10-02 (M4 slice 1, TD-006): on dense levels BVH leaves are cut below a base face into *cells* (runs of a lower level's face descendants), so a leaf never exceeds 1024 faces.
+
+Amended 2026-10-02 (M4 paint slice; details in each ADR's "Amended" paragraph): ADR-011 (the stroke worker runs any `WorkerStroke` and ordered jobs; strokes sharing a batch are timed from their own start, TD-009), ADR-015 (the UDIM numbering's one home is `core/image/udim.h`), ADR-016 and ADR-018 (one definition of vertex normals, angle weighted, for display, patches and bake; the viewport's tangents are the bake's MikkTSpace; texture files read off the UI thread; a texture shows over its channel's constant by its alpha), ADR-019 (painting in the app: strokes on the worker, per-batch resolution of capped strokes, an undo record built per batch, layer commands, channel set-up, the paint-to-material channel map).
 
 Add a row and a short section below it whenever a binding decision changes.
 
@@ -722,6 +726,18 @@ paint (M4) will run inside it.
   the viewport goes). Each fails on a mutant restoring the old behaviour
   (docs/STATUS.md).
 
+**Amended 2026-10-02 (M4 paint slice).** (1) The worker runs any stroke given as a
+`sculpt::WorkerStroke` (begin with the worker's pool, add, finish, and flush after each
+batch, all under the mesh lock): a paint stroke (`app/paint_stroke_job.h`) rides the same
+queue, batching, lock, outcome and undo hand-over as sculpting. (2) `StrokeWorker::run`
+queues a job between strokes, run in order with them under the mesh lock and counted as a
+stroke for `strokeInProgress()`: what must change paint data on the thread that paints it
+(the paint controller's resend after a render-thread start). (3) TD-009: a batch holding
+several strokes timed every stroke from the batch's start, so `--bench-stroke`'s worker
+time per dab read two to five times its timed phases; each stroke is now timed from the
+end of the one before it in the batch (`Strokes that share a batch are timed without
+overlap`), and the outcome splits its time into lock wait, sample handling and stroke end.
+
 ### ADR-012: sculpt symmetry, and the topological mirror
 
 **Status: accepted and implemented (2026-09-30, M2).** PRD M2: "Symmetry: X/Y/Z world,
@@ -1074,6 +1090,12 @@ no Qt, PRD D4) will be written against that type, and every format choice reache
   link graph. Half as an in-memory type: it needs a half type in core for no gain until
   memory forces it (an 8 k RGBA float layer is 512 MB; revisit with paint layers).
 
+**Amended 2026-10-02 (M4 paint slice).** The UDIM numbering (1001 + u + 10 v, the range
+1001-9999, a tile's coordinates) has one home, `core/image/udim.h`; `io/image/udim.h`
+keeps tile file names and discovery, bake's `UdimTile`/`tileOfUdim` and paint's
+`validUdim`/`udimOfCell` are gone, and render and the app use `kFirstUdim`. A ctest
+(`cmake/CheckUdimHome.cmake`) fails on the numbering written anywhere else in `src`.
+
 ### ADR-016: map extraction: the smoothed target, MikkTSpace, and two ways to find the source
 
 **Status: accepted and implemented (2026-10-02, M4 bake slice).** PRD M4 extracts normal,
@@ -1287,11 +1309,37 @@ provisional (the bake merge uses 016/017 and the PBR slice likely 018).
   stroke's undo record at pen-up 16-24 ms. First version: dab p50 8.5 ms, batch p95 32-36
   ms; the per-texel codec inline (LESSON-PERF-011), a counting sort instead of sorting
   the bins, and the coverage rows looked up once per tile took it here.
-- **Not yet:** paint symmetry, the GPU upload of dirty composite tiles, Ptex, layer
-  commands on the undo stack (add, delete, reorder, properties: the Layers panel slice),
-  the brush presets' paint fields in their JSON, the colour picker's sRGB conversion,
+- **Not yet:** paint symmetry, Ptex, the brush presets' paint fields in their JSON,
   painting through freeze. MUDBOX_PARITY's other §9 tools (Pencil, Dodge, Burn,
   Contrast, Hue, Saturation, Blur) fit the operator interface but are not in this slice.
+- **Amended 2026-10-02 (M4 paint slice: painting in the app).** *Strokes:* paint mode
+  (`app/paint_controller.h`) turns a press into a `PaintStrokeJob`, a `sculpt::WorkerStroke`
+  on the one stroke worker (ADR-011 amended): the same sampler, falloff, stamp and stencil;
+  after each batch the dirty composite tiles go to the GPU (ADR-022). *Batches:* a capped
+  op whose texels depend on no dab state (Paint Brush, Paint Erase) without a stamp is
+  deferred and resolved once per worker batch: the faces every dab reaches, each once with
+  the dabs that reach it; one triangle build; each texel visited once with the largest of
+  its dabs' weights, rebuilt once from the stroke's start. Inside the UV islands this gives
+  the texels dab-by-dab painting gives, whatever the batching (tested); seam-padding texels
+  take the nearest triangle of the batch's faces and may differ with batching. A batch of
+  k pen samples then costs about one dab plus the strip the pen moved. *Undo record:*
+  built per batch (`PaintStroke::recordAfters` copies the tiles written since the last
+  batch; equal to one built at pen-up, tested), so pen-up copies only the last dabs' tiles.
+  *Layer commands* (`paint/paint_layer_commands.h`): new, delete, duplicate, merge down,
+  move up and down, and the properties (name, opacity, visibility, lock, blend), each a
+  Command run on the level worker under the mesh lock like the sculpt layer commands
+  (ADR-013), undone bit for bit (tested); the level worker flushes paint to the GPU after
+  every command, undo and redo. Merge Down composites the layer onto the one below with
+  its own blend and opacity. *Channels:* set up per object (Paint > Set Up Channel: 1 k-8 k,
+  the formats above, the UDIM tiles of the base mesh's UVs) with one layer; the set-up is
+  not an undo step. *Display:* each channel feeds the material channel of its name
+  (Diffuse, Specular, Gloss, Bump, Normal, Reflection, Emissive), replacing a file texture
+  there; Opacity and Incandescence have no material channel and are painted but not shown
+  (`app/paint_textures.h` `materialChannelOf`). *Freeze and Mirror:* not applied to paint:
+  MUDBOX_PARITY §3 lists Mirror among the sculpt tools' properties and §7 the freeze mask
+  among sculpt features; neither says paint follows them (open for the side-by-side check).
+  *One owner:* `PaintController::document` and `adoptDocument` hand the documents to a
+  project save or export and take a loaded project's (the `.cre` slice).
 ### ADR-018: the material model, lit shading and how textures are bound
 
 **Status: accepted and implemented (2026-10-02, M4 PBR slice).** PRD M4: "Materials:
@@ -1380,13 +1428,12 @@ hard to reverse.
   sign per corner; display vertices average the corners that share one. The shader decodes
   normal maps as the MikkTSpace reference recommends and Blender's baker encodes them:
   B = sign x cross(vN, vT) from the interpolated, unnormalised normal and tangent, n =
-  normalize(t.x vT + t.y vB + t.z vN). Until it is wired, a built-in generator follows
-  MikkTSpace's rules (UV-gradient tangents projected onto the vertex normal's plane,
-  weighted by corner angle) but not all its degenerate-case handling. **To wire the bake
-  slice's MikkTSpace** (`bake::computeMikkTangents`, merged into m4 as ADR-016): a
-  `TangentGenerator` in `src/app` (which may link `cre_bake`) that calls `bake::fanTriangles`
-  and `computeMikkTangents` and copies each triangle corner's tangent and sign to its mesh
-  corner, registered with `setTangentGenerator` in `main`. Tangents are written by full
+  normalize(t.x vT + t.y vB + t.z vN). Wired (M4 paint slice): `bake::MikkTangentGenerator`
+  calls `bake::fanTriangles` and `computeMikkTangents` and gives each mesh corner its first
+  triangle corner's tangent and sign; `main` registers it with `setTangentGenerator`. It
+  lives in `cre_bake` rather than `src/app` so the headless tests prove it equals the
+  bake's frames corner for corner. The built-in approximate generator is gone; without a
+  registered generator meshes get no tangents (normal maps show unperturbed). Tangents are written by full
   uploads (each level shown); a vertex patch does not move them (they would need the faces'
   UV gradients around every moved vertex), so a level being sculpted shows its normal map
   with the frames of its last upload; a map belongs to the level it was baked on.
@@ -1396,8 +1443,10 @@ hard to reverse.
 - **Threads.** The renderer takes the environment maps and the materials as shared
   pointers in `FrameState` and uploads what changed before the frame that shows it (as the
   stencil image, ADR-006): it survives render-thread restarts and never makes the UI wait.
-  Texture files are read on the UI thread when a material changes (with a wait cursor);
-  environments on the lighting controller's worker.
+  Texture files are read on a thread pool when a material changes (an 8 k UDIM set takes
+  seconds); the binding shows the channel's constant until they are in, then is made
+  again (`MaterialController::loading()`); environments on the lighting controller's
+  worker.
 - **Overlays.** The freeze overlay (ADR-014) is applied in the lit shader on the display
   colour exactly as in the matcap shader; wireframe, grid, stencil overlay and brush cursor
   draw after either.
@@ -1417,3 +1466,61 @@ hard to reverse.
   201-204 lit with UVs (37 k seam extras) and four 2048 x 2048 textures over two UDIM tiles;
   GPU p50 3.6, 3.7 and 4.6 ms. Environment prefilter 0.17 s (512 x 256). A 20 M-triangle
   upload with UVs takes 5.5 s instead of 1.9 s (tangents and display vertices on one core).
+- **Amended 2026-10-02 (M4 paint slice).** *Normals:* one definition everywhere, angle
+  weighted (`core/mesh/normals.h` `computeVertexNormals`: each face's unit Newell normal
+  times its corner angle, the weighting of MikkTSpace's reference bakers and Blender),
+  used by the viewport, the vertex patches (`cornerAngle`, so patches stay bit-identical to
+  a full upload) and the bake (`bake::angleWeightedNormals` is core's with its +Z fallback
+  for a vertex without area): a baked normal map previews in the normals and tangents it
+  was baked with. Sculpting is untouched (brushes use their dab region's normals and the
+  levels' tangent frames); the brush goldens moved by at most 0.02 levels on average, no
+  pixel over 24. *Coverage:* the lit shader shows a texture over its channel's constant
+  by its alpha (t x a + constant x (1 - a); the normal map over the unperturbed normal), so
+  a painted channel is transparent where unpainted; an opaque texel replaces the constant
+  exactly, and the PBR golden is unchanged. *Panels:* turning Lit Shading on (by L, the
+  View menu or paint mode) opens the Material and Lights panels in their place, in front,
+  without taking the keyboard focus.
+
+### ADR-022: paint textures change in place on the GPU, 64 x 64 blocks with exact mips
+
+**Status: accepted and implemented (2026-10-02, M4 paint slice).** PRD M4 "8 k paint stroke
+latency <= 32 ms": an 8 k RGBA8 UDIM tile with its mips is 341 MB; re-uploading it per dab
+is out of the question, and the display must show exactly what the composite holds (the
+`.cre` and export write the composite, so the viewport must not differ from it).
+
+- **One image per painted UDIM tile, identity by object** (`render/live_texture.h`): a
+  `LiveTexture` is a shape (side, texel format) shared by the paint side and the material
+  binding (`MaterialTextureTile::live`). The render thread's `LiveTextureStore` makes its
+  image the first time a material uses it, all zero (transparent: nothing painted, which
+  is what an empty composite is), cleared with `vkCmdClearColorImage`, every mip level.
+- **Patches, not uploads.** After a change the writer (the stroke worker per batch, the
+  level worker after a command, undo or redo) recomposites the dirty 64 x 64 tiles and
+  converts each into its block's levels 0-6 (`render::blockLevels`: 64 x 64 down to 1 x 1)
+  and, through `render::BlockPyramid`, one texel of each level above, recomputed from the
+  blocks' 1 x 1 values. Both use the floats, the 2 x 2 order and the encodings
+  `textureFromImage` uses for the whole image, so with power-of-two sizes the image equals
+  a full upload of the composite byte for byte (tested over five paint formats; the paint
+  smoke reads the GPU back). A `TexturePatch` (the texture, its regions) goes to the render
+  thread, which records the copies into the next frame through the slot's own staging
+  buffer after the vertex patches (LESSON-PERF-006): one layout transition per image, a
+  region written twice in the frame only once with its newest bytes, nothing waits.
+- **Order.** A channel's paint changes on one thread at a time (ADR-011's one writer), so
+  its patches reach the render thread in the order of the changes and are applied in that
+  order. A patch whose texture has no image yet waits (with every later patch of that
+  texture) until a material uses it; one whose texture is gone is dropped. A render thread
+  that starts again (a new surface) has empty images: the viewport's `rendererStarted`
+  makes the paint controller queue a job on the stroke worker that sends every painted
+  block again.
+- **Format.** The material channel decides: an 8-bit sRGB colour channel stays
+  `R8G8B8A8_SRGB` (the GPU decodes), 8-bit data `UNORM`, 16-bit and float `RGBA16F`
+  (`texelFormatFor`). Alpha is the paint's coverage; the shader shows the texture over the
+  constant by it (ADR-018 amended). Mip levels encode sRGB through a table of the formula's
+  255 thresholds (no pow per texel; equal to the formula for every float, tested).
+- **Rejected.** Re-uploading a whole UDIM tile per batch (341 MB); generating mips on the
+  GPU with `vkCmdBlitImage` (filtering is the driver's, not averaged in linear light for
+  sRGB, and not bit-exact with what `.cre` and export write); a dense CPU mirror of each
+  texture to copy regions from (another 341 MB per tile; the composite's sparse tiles and a
+  128 x 128 pyramid of block values are enough); reading the composite on the render thread
+  (it would need the mesh lock in the frame loop, which a level job may hold while it waits
+  for the render thread).
+- **Measured:** docs/STATUS.md M4 paint slice (`cre --bench-paint`, `cre_paint_bench --batch`).

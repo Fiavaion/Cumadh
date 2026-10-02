@@ -1,6 +1,6 @@
 # STATUS.md: Cré
 
-Short and current. Updated 2026-10-02 (M4 bake slice merged).
+Short and current. Updated 2026-10-02 (M4 paint slice).
 
 ## Now
 
@@ -8,7 +8,132 @@ Short and current. Updated 2026-10-02 (M4 bake slice merged).
 `m2` → `m1` (none merged to main).** **Started with M3's user decisions still pending
 (user: "start m4", 2026-10-02):** the stamped-stroke cost (B2), whole-level layer toggles
 over 100 ms (F3) and what Lock to camera should do (F9), below; and M2's and M1's user
-checks, as before.
+checks, as before. **New in the paint slice:** PRD M4's 8 k paint latency must is not met at the brief's
+load and needs a user decision (TD-011, the table below).
+
+### M4 paint slice: texture painting in the app (ADR-019 amended, ADR-022; 2026-10-02)
+
+- **Paint mode** (Paint menu, P, remappable; MUDBOX_PARITY §1 Paint Tools tray, §9):
+  a press paints the target object's current channel and layer instead of sculpting, on
+  the one stroke worker (ADR-011 amended: `sculpt::WorkerStroke`), with the same sampler,
+  falloff, stamp and stencil (§4, §5); paint mode turns Lit Shading on, and Lit Shading
+  (L, the View menu or paint mode) opens the Material and Lights panels. **Paint Tools
+  panel**: Paint Mode, Paint Brush, Airbrush, Dry Brush, Clone, Projection (the active
+  stencil's image), Paint Erase; Size, Strength (opacity, the Airbrush's flow), colour
+  picker with sRGB hex, the last eight colours as swatches, the channel and its state, Set
+  Up Channel, Dry Brush depth, Clone UV offset. **Paint Layers panel** (§7, per channel):
+  the layers top first with visibility check boxes and their opacity, blend mode and lock
+  in words; Visible, Locked, opacity 0-100, blend mode (§7's eleven); New, Duplicate,
+  Delete, Merge Down, Move Up/Down, Rename, all undoable commands
+  (`paint/paint_layer_commands.h`, run on the level worker like the sculpt layer
+  commands). **Set Up Channel**: size 1 k-8 k (4 k default), the channel's ADR-019 format
+  or another it can hold, the UDIM tiles of the object's UVs, the memory a full layer
+  takes; one layer to start (not an undo step).
+- **Display**: each channel feeds the material channel of its name (Diffuse, Specular,
+  Gloss, Bump, Normal, Reflection, Emissive) in place of a file texture; Opacity and
+  Incandescence are painted but not shown (no material channel yet). Dirty 64 x 64 tiles
+  reach the GPU as block patches with their mip texels (ADR-022), equal to a full upload
+  byte for byte. The shader shows a texture over its channel's constant by its alpha.
+  Material texture files now load on a thread pool.
+- **Freeze and Mirror** are not applied to paint: §3 lists Mirror among the sculpt tools'
+  properties and §7 the freeze mask among sculpt features; neither says paint follows them
+  (documented in ADR-019; for the side-by-side check).
+- **Unifications** (orchestrator decisions): vertex normals are angle weighted everywhere
+  (core `computeVertexNormals`, the vertex patch, the bake: a display normal equals the
+  bake's, tested); the viewport's tangents are the bake's MikkTSpace
+  (`bake::MikkTangentGenerator`, registered in `main`, equal to `computeMikkTangents`
+  corner for corner, tested; the built-in generator is gone); the UDIM numbering lives in
+  `core/image/udim.h` only (a ctest scans `src`). Brush goldens moved by at most 0.02
+  levels on average (Flatten), no pixel over 24; the PBR golden by 0.01; brush behaviour
+  untouched (vertex counts identical).
+- **One paint owner** for the `.cre` / export branch: `PaintController::document(object)`
+  and `adoptDocument(object, document)`.
+
+**TD-009 resolved** (TECHNICAL_DEBT.md): the "phase outside the timers" was an accounting
+error: a batch of several strokes timed each from the batch's start (`cre --bench-stroke
+40000000`: 14.0 ms "per dab" against 5.0 ms of timed phases, 49 s of worker time in 18 s of
+wall time). Fixed and tested; after the fix, two runs: 4.94 / 5.22 ms per dab = samples 4.84
+/ 5.11 + stroke end 0.10 + lock wait 0.0001. Not paging: resident 5.8 -> 6.1 GB, 275 k soft
+faults in 18 s, 3.9-4.1 GB free. The real 40 M lag is throughput (1.47 dabs per sample x 5
+ms per dab > 5 ms), costed as TD-010 (non-critical).
+
+**PRD M4 must "8 k paint stroke latency <= 32 ms": not met at the brief's load; user
+decision asked (TD-011).** `cre --bench-paint 1000000 --bench-strokes 10` (release, RTX 3080
+Laptop at 165 Hz, viewport 1707 x 883 maximised without panels, 1 M-face plane with four UV
+islands filling the viewport's height, one 8192 x 8192 Diffuse tile, Paint Brush 50 px, 200
+Hz pen, 10 strokes of 120 samples; machine idle, configurations interleaved A B A B; undo of
+every stroke left the layer and the composite empty, 0 validation errors):
+
+| Configuration | Batches | Texels a dab reaches | Worker per painting dab (find / paint) | Flush to GPU per batch | Sample to frame submitted p50 / p95 / max |
+|---|---|---|---|---|---|
+| A: pen 10 px a sample (2000 px/s), spacing 0.1 (default), run 1 | 24 | ~330 k | 1.0 / 1.5 ms (whole-stroke batches) | 32 ms | **519 / 1950 / 2524 ms** |
+| A, run 2 | 21 | | 1.0 / 1.5 ms | 35 ms | **738 / 2335 / 2530 ms** |
+| B: pen 5 px a sample (1000 px/s), spacing 0.25, run 1 | 342 | 306 k | 2.8 / 5.0 ms | 7.5 ms | **42 / 66 / 94 ms** |
+| B, run 2 | 328 | 302 k | 2.8 / 5.1 ms | 7.9 ms | **43 / 63 / 105 ms** |
+
+Before tuning (same harness): pen 5 px at spacing 0.1: p50 60, p95 84 ms; pen 10 px at 0.25:
+113 / 269 ms. The render thread's recording of a batch's copies is 3 ms p95 in B. A is
+backlog: about 2 dabs per pen sample at ~8 ms a dab of CPU work cannot keep up with 5 ms
+samples, so batches grow to whole strokes. In B the worker runs ~19 ms batches of ~3.6
+samples: latency = waiting for the batch (~10 ms) + the batch (~19 ms) + the frame.
+Optimisations made: (1) capped strokes resolved per worker batch (one texel pass with the
+largest weight of the batch's dabs; per-face dab lists; `cre_paint_bench --batch`: per pen
+sample 10.0 ms at batch 1, 7.0 at 2, 5.5 at 4, against 14 ms before at 1080 px); (2) the undo
+record built per batch (pen-up 13 ms in B, was 16-24 ms + the whole stroke's copies); (3)
+only dirty 64 x 64 blocks uploaded, with their mip texels, recorded into the frame, never a
+whole texture; (4) mip sRGB encoding through thresholds instead of pow. The remaining cost
+is CPU texel work: about 15 ns a texel a dab and 2.8 ms a dab to gather faces and build
+triangles at 8 k. Options for the user: accept p95 ~65 ms at 1000 px/s with spacing 0.25
+(and change the default spacing), define the must at a smaller brush or slower pen, or
+fund GPU painting (3-5 d, ADR-002's deferred GPU compute).
+
+**PBR slice evidence** (m4-pbr, merged before this slice; from its report and ADR-018, not
+re-run here): `cre --bench-render --bench-generate 20000000` release, RTX 3080 Laptop, 640 x
+746 viewport, 4x MSAA, interleaved runs:
+
+| 20 M triangles, off screen | fps | GPU p50 |
+|---|---|---|
+| Matcap | 247-257 | 3.6 ms |
+| Lit | 249-253 | 3.7 ms |
+| Lit, UVs (37 k seam extras), four 2048 x 2048 textures over two UDIM tiles | 201-204 | 4.6 ms |
+
+Its ctest counts as reported: 439 and 434 (the split between builds is in that report).
+
+Real-app check (release, scratch profile, no other cre.exe, SendInput with the window in
+front; screenshots in the scratchpad's `paint-ui`, inspected): a UV sphere imported; P
+turned paint mode and lit shading on and opened the Material and Lights panels (Paint
+Tools in front); Paint > Set Up Channel (keyboard: Alt+F, Right x 4, S, Enter) made a 4096
+x 4096 Diffuse channel; a mouse stroke painted an orange band on the sphere and put its
+colour in the swatches; Ctrl+Z took it off ("Undid Paint Brush Stroke"), Ctrl+Y put it
+back. Seen: the Set Up Channel button sits below the Paint Tools panel's fold at that
+window size (it scrolls; the menu command reaches it); the lower hemisphere shows the grid
+through it in lit shading (as before this slice).
+
+Evidence (local, 2026-10-02):
+- Windows debug and release, MSVC warnings as errors: **530/530 ctest** each (506 non-GPU + 24 GPU; the baseline was 517 = 495 + 22: +2 GPU `cre_smoke_paint`, `cre_bench_paint_small`; +11 non-GPU: TD-009 timing, UDIM numbering and agreement, the UDIM home scan, angle-weighted normals, MikkTSpace equality, partial upload equals full, the sRGB encoder, two paint layer command tests, the per-batch undo record, batching inside islands; the old area-weighting and built-in tangent tests were replaced).
+- Linux (Docker `cre-m4-paintui-linux` on volume `cre-m2review-cache`, ubuntu 24.04, gcc
+  13.3 `-Werror`, Qt 6.11.2, xvfb + lavapipe): **523/523 `ctest -LE bench`** (the C-locale
+  JSON case skipped by design), including `cre_smoke_paint` on lavapipe. Its first run found
+  a gcc `-Wshadow` error in the batch path, fixed.
+- clang 18.1.3 + libc++ 18 (`-fsyntax-only -Wall -Wextra -Wshadow -Werror`, Docker
+  `cre-m4-paintui-clang`): all **127** `src/core`, `src/sculpt`, `src/io`, `src/bake`,
+  `src/paint` and `src/render` sources clean (render without its generated SPIR-V file).
+- gcc 13.2 (Strawberry) `-Wpedantic -Wshadow -Werror` syntax check of every changed core,
+  sculpt, bake, paint, render, io, test and app source clean (after the two fixes: a shadow
+  and a brace initialiser missing the new `live` member); clang-format 23.1.1 clean on all
+  545 sources (`tools/check_format.py` now runs in batches); every source under 800 lines;
+  the include scan and the new UDIM home scan pass.
+- Mutants: **19, all killed** (release, executable and .ilk deleted before each build; rig
+  `D:\tmp\cre-m4paint\mutate.py`, logs in `D:\tmp\cre-m4paint\mutants\`): TD-009 timing from
+  the batch start; UDIM last row unbounded, row length 9; normals with equal corner weights;
+  the vertex patch area weighted (3 bit-identity tests); MikkTSpace sign dropped; a pyramid
+  parent from the wrong child; a block level's offset; the sRGB threshold search off by one;
+  an undo-record tile not marked for a new copy; a batch taking its first dab's weight;
+  Delete's undo on top; Merge's undo leaving the lower layer merged; the properties command
+  forgetting the blend (survived first: the test now checks what redo set); Duplicate's redo
+  with a new id; the UDIM numbering defined elsewhere (scan ctest); and three on the GPU path
+  through `cre --smoke-paint`: the shader ignoring coverage, paint flush not sending, the
+  undo job skipping the paint flush.
 
 ### M4 bake slice: map extraction (ADR-016, ADR-017; merged 2026-10-02)
 
@@ -43,9 +168,8 @@ Cré-defined** (Mudbox keeps its relative frame private): R along dP/du, G along
 normal scaled by sqrt(|dP/du x dP/dv|), B along dP/dv, in UV units, for stamps and
 layers, not renderers (ADR-017).
 
-**Open**: TD-009 (TECHNICAL_DEBT.md): at 40 M faces the stroke worker's time per dab is
-2-5x its timed phases (slice 1 numbers below); owner the M4 paint slice, before paint
-strokes, because the PRD requires 8 k paint strokes in 32 ms or less.
+**TD-009** (40 M worker time per dab 2-5x its phases): resolved in the M4 paint slice
+(an accounting error; above).
 
 Evidence (local, 2026-10-02, merge of `m4-bake` into `m4`):
 - Windows debug and release, MSVC warnings as errors: **434/434 ctest** each (403 on
