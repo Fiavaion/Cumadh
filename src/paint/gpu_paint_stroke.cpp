@@ -467,7 +467,7 @@ bool GpuPaintStroke::buildWork(GpuWork& work, bool last) {
     if (!m_started) {
         return true;
     }
-    if (!collect(false)) {
+    if (!collect(std::chrono::milliseconds(0))) {
         return false; // a readback failed: the GPU's copy of the stroke is lost
     }
     ++m_build;
@@ -511,15 +511,15 @@ void GpuPaintStroke::settle(GpuWork& work, bool last) {
     m_readbacks.push_back(std::move(pending));
 }
 
-bool GpuPaintStroke::collect(bool wait) {
+bool GpuPaintStroke::collect(std::chrono::milliseconds wait) {
     const std::size_t tileBytes = m_cache.tileBytes();
     while (!m_readbacks.empty()) {
         Pending& front = m_readbacks.front();
         const GpuReadback::State state =
-            wait ? front.readback->wait(std::chrono::milliseconds(2000)) : front.readback->state();
+            wait.count() > 0 ? front.readback->wait(wait) : front.readback->state();
         if (state == GpuReadback::State::Pending) {
-            m_lost = m_lost || wait;
-            return !wait; // not back yet (waiting: it timed out)
+            m_lost = m_lost || wait.count() > 0;
+            return wait.count() == 0; // not back yet (waiting: it timed out)
         }
         if (state == GpuReadback::State::Failed) {
             m_lost = true;

@@ -88,8 +88,10 @@ class PaintChannelTextures {
     // A job of `work` with this channel's textures, and posting it.
     std::shared_ptr<render::PaintJob> job(paint::GpuWork work) const;
     void post(std::shared_ptr<render::PaintJob> job, uint64_t sourceNs) const;
-    // How long a writer waits for a readback before it gives up (ADR-023 (a)).
-    static constexpr std::chrono::milliseconds kReadbackWait{2000};
+    // How long a writer waits for a readback before it gives up (ADR-023 (a)): far longer than
+    // a job takes on a GPU (lavapipe takes seconds at 8 k), as RenderThread::kDefaultWait. A job
+    // for a render thread that is gone fails at once instead.
+    static constexpr std::chrono::milliseconds kReadbackWait{10'000};
 
   private:
     std::size_t flushGpu(paint::ChannelStack& stack, WorkerPool* pool, uint64_t sourceNs);

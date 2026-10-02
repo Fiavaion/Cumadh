@@ -44,6 +44,7 @@
 #include "sculpt/falloff_curve.h"
 #include "sculpt/stroke_sampler.h"
 
+#include <chrono>
 #include <cstdint>
 #include <deque>
 #include <map>
@@ -77,10 +78,11 @@ class GpuPaintStroke {
     bool build(GpuWork& work);
     // The stroke's last dabs (as build) and the readback of the rest of what it touched.
     bool finish(GpuWork& work);
-    // Takes the bytes of the readbacks that have come back, oldest first; with `wait`, waits
-    // for each (bounded). False if one failed or timed out: the stroke must go to the CPU.
-    bool collect(bool wait);
-    // After finish() and collect(true): the bytes into the document, the undo record (null if
+    // Takes the bytes of the readbacks that have come back, oldest first; with a `wait` above
+    // zero, waits up to that long for each. False if one failed or did not come back in time:
+    // the stroke must go to the CPU.
+    bool collect(std::chrono::milliseconds wait);
+    // After finish() and a collect() that waited: the bytes into the document, the undo record (null if
     // nothing changed). The stroke is over.
     std::unique_ptr<PaintStrokeDelta> apply(std::string label);
     // Forgets the stroke's GPU state (see above). The stroke is over.

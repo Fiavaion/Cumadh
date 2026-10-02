@@ -115,7 +115,7 @@ std::unique_ptr<Command> PaintStrokeJob::finish(std::string label) {
             fallBack(m_gpuStroke->lost() ? PaintFallback::Lost : PaintFallback::Budget);
         } else {
             m_textures->post(m_textures->job(std::move(work)), 0);
-            if (m_gpuStroke->collect(true)) {
+            if (m_gpuStroke->collect(PaintChannelTextures::kReadbackWait)) {
                 std::unique_ptr<Command> delta = m_gpuStroke->apply(std::move(label));
                 m_textures->show(*m_stack, m_gpuStroke->droppedKeys(), 0);
                 return delta;

@@ -428,7 +428,7 @@ GpuRun gpuStroke(const Case& c, const Fixture& f, VulkanViewport& viewport) {
         return run;
     }
     run.textures->post(run.textures->job(std::move(last)), 0);
-    if (!stroke.collect(true)) {
+    if (!stroke.collect(std::chrono::seconds(60))) {
         run.failure = QStringLiteral("a readback did not come back");
         return run;
     }

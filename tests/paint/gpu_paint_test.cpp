@@ -327,7 +327,7 @@ TEST_CASE(
     CHECK_FALSE(last.readbackAsync); // pen-up waits for its last tiles
     fake.run(last);
     CHECK(fake.asyncReadbacks > 0); // some tiles came back while it went on
-    REQUIRE(stroke.collect(true));
+    REQUIRE(stroke.collect(std::chrono::seconds(10)));
     const std::unique_ptr<PaintStrokeDelta> delta = stroke.apply("gpu");
     REQUIRE(delta);
 
