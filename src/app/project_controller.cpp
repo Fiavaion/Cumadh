@@ -150,8 +150,10 @@ void ProjectController::openWithDialog() {
         return;
     }
     const QString start = m_path.isEmpty() ? recentFiles().value(0) : m_path;
-    const QString path = QFileDialog::getOpenFileName(m_window, tr("Open Project"),
-                                                      QFileInfo(start).absolutePath(), fileFilter());
+    const QString folder = start.isEmpty()
+                               ? QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation)
+                               : QFileInfo(start).absolutePath();
+    const QString path = QFileDialog::getOpenFileName(m_window, tr("Open Project"), folder, fileFilter());
     if (!path.isEmpty()) {
         open(path);
     }
@@ -246,9 +248,11 @@ bool ProjectController::save() {
 }
 
 bool ProjectController::saveAs() {
-    const QString start = m_path.isEmpty() ? QFileInfo(recentFiles().value(0)).absolutePath() +
-                                                 QStringLiteral("/") + m_untitledName + QStringLiteral(".cre")
-                                           : m_path;
+    const QString folder = recentFiles().isEmpty()
+                               ? QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation)
+                               : QFileInfo(recentFiles().value(0)).absolutePath();
+    const QString start =
+        m_path.isEmpty() ? folder + QStringLiteral("/") + m_untitledName + QStringLiteral(".cre") : m_path;
     QString path = QFileDialog::getSaveFileName(m_window, tr("Save Project As"), start, fileFilter());
     if (path.isEmpty()) {
         return false;

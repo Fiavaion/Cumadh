@@ -572,6 +572,10 @@ void MainWindow::showPreferences() {
 }
 
 void MainWindow::importMeshWithDialog() {
+    // Import replaces the scene: unsaved changes are offered a save first (ADR-020).
+    if (m_project != nullptr && !m_project->maybeSave([this] { importMeshWithDialog(); })) {
+        return;
+    }
     // "All supported meshes (*.obj *.ply)" followed by one entry per format.
     QStringList allPatterns;
     QStringList filters;
