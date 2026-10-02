@@ -15,6 +15,7 @@
 #include "app/smoke_multires.h"
 #include "app/smoke_nav.h"
 #include "app/smoke_pbr.h"
+#include "app/smoke_project.h"
 #include "app/smoke_render_thread.h"
 #include "app/smoke_stamps.h"
 #include "app/smoke_tablet.h"
@@ -163,6 +164,12 @@ int main(int argc, char* argv[]) {
                                 "Check lit shading: its hotkey, constant-environment and key-light pixels, "
                                 "the freeze and stencil overlays over it, UDIM textures and a golden image "
                                 "(with --golden-dir), then exit. Exit code 0 means pass."));
+    const QCommandLineOption smokeProjectOption(
+        QStringLiteral("smoke-project"),
+        QApplication::translate(
+            "main", "Save and reopen a project bit for bit, check the unsaved-changes state and "
+                    "the refusal while a job runs, extract maps, export FBX and check the dialogs' "
+                    "keyboard order, then exit. Exit code 0 means pass."));
     const QCommandLineOption benchShadingOption(
         QStringLiteral("bench-shading"),
         QApplication::translate("main", "With --bench-render: 'matcap' (default) or 'lit'."),
@@ -287,6 +294,7 @@ int main(int argc, char* argv[]) {
     parser.addOption(smokeFreezeOption);
     parser.addOption(smokeStampsOption);
     parser.addOption(smokePbrOption);
+    parser.addOption(smokeProjectOption);
     parser.addOption(benchShadingOption);
     parser.addOption(benchTexturedOption);
     parser.addOption(smokeOutputOption);
@@ -322,12 +330,13 @@ int main(int argc, char* argv[]) {
     const bool smokeFreeze = parser.isSet(smokeFreezeOption);
     const bool smokeStamps = parser.isSet(smokeStampsOption);
     const bool smokePbr = parser.isSet(smokePbrOption);
+    const bool smokeProject = parser.isSet(smokeProjectOption);
     const bool benchLayers = parser.isSet(benchLayersOption);
     const bool goldenBrushes = parser.isSet(goldenBrushesOption);
     const bool smoke = smokeClear || smokeRender || smokeNav || smokeMultires || smokeTablet ||
                        smokeRenderThread || smokeDirtyUpload || smokeConcurrency || smokeQuitMidStroke ||
                        bench || benchStroke || goldenBrushes || smokeLayers || benchLayers || smokeFreeze ||
-                       smokeStamps || smokePbr;
+                       smokeStamps || smokePbr || smokeProject;
 
     cre::app::BenchOptions benchOptions;
     if (bench) {
@@ -431,7 +440,7 @@ int main(int argc, char* argv[]) {
                              : smokeDirtyUpload ? parser.value(smokeDirtyUploadOption)
                              : bench || benchStroke || goldenBrushes || smokeConcurrency ||
                                      smokeQuitMidStroke || smokeLayers || benchLayers || smokeFreeze ||
-                                     smokeStamps || smokePbr
+                                     smokeStamps || smokePbr || smokeProject
                                  ? QString() // the benchmarks and these tests make their own
                                  : parser.positionalArguments().value(0);
     if (!meshPath.isEmpty()) {
@@ -461,7 +470,11 @@ int main(int argc, char* argv[]) {
     std::unique_ptr<cre::app::LayerBenchmark> layerBenchmark;
     std::unique_ptr<cre::app::StampsSmokeTest> stampsTest;
     std::unique_ptr<cre::app::PbrSmokeTest> pbrTest;
-    if (smokePbr) {
+    std::unique_ptr<cre::app::ProjectSmokeTest> projectTest;
+    if (smokeProject) {
+        projectTest = std::make_unique<cre::app::ProjectSmokeTest>(&window);
+        projectTest->start();
+    } else if (smokePbr) {
         pbrTest = std::make_unique<cre::app::PbrSmokeTest>(&window, parser.value(smokeOutputOption),
                                                            parser.value(goldenDirOption),
                                                            parser.isSet(goldenWriteOption));

@@ -67,6 +67,13 @@ set_tests_properties(cre_golden_brushes PROPERTIES LABELS gpu TIMEOUT 600)
 add_test(NAME cre_smoke_pbr COMMAND cre --smoke-pbr --golden-dir "${PROJECT_SOURCE_DIR}/tests/golden")
 set_tests_properties(cre_smoke_pbr PROPERTIES LABELS gpu TIMEOUT 300)
 
+# Projects, map extraction and export (PRD D11, M4; MUDBOX_PARITY §1, §6, §12; ADR-020,
+# ADR-021): save and reopen bit for bit with the unsaved-changes state, Open refused while
+# a level job runs (M2 B2), Extract Texture Maps to 16-bit PNG with the normal map put on
+# the material, FBX export read back, and the two dialogs' Tab order, names and mnemonics.
+add_test(NAME cre_smoke_project COMMAND cre --smoke-project)
+set_tests_properties(cre_smoke_project PROPERTIES LABELS gpu TIMEOUT 300)
+
 # Tablet input (PRD M1): synthetic pen, eraser and mouse events through Qt's platform
 # input entry point; checks the recorded samples and the Tablet Diagnostics panel.
 add_test(NAME cre_smoke_tablet COMMAND cre --smoke-tablet)

@@ -22,6 +22,8 @@ class AlphaShelf;
 class BrushDock;
 class BrushPresets;
 class CameraDock;
+class ExportController;
+class ExtractMapsController;
 class FalloffDock;
 class FreezeController;
 class HotkeyManager;
@@ -35,6 +37,7 @@ class MaterialDock;
 class ObjectsDock;
 class PointerInputRecorder;
 class PresetDock;
+class ProjectController;
 class StampDock;
 class StencilController;
 class StencilDock;
@@ -100,6 +103,9 @@ class MainWindow final : public QMainWindow {
     MaterialController* materials() const { return m_materials; }
     MaterialDock* materialDock() const { return m_materialDock; }
     LightsDock* lightsDock() const { return m_lightsDock; }
+    ProjectController* project() const { return m_project; }
+    ExtractMapsController* extractMaps() const { return m_extractMaps; }
+    ExportController* exporter() const { return m_export; }
     QLabel* levelIndicator() const { return m_levelIndicator; }
 
     // The tablet API in effect (platform::activeTabletApi()), shown in the Tablet
@@ -143,6 +149,9 @@ class MainWindow final : public QMainWindow {
     // main_window_materials.cpp: View > Lit Shading and the Material and Lights panels
     // (MUDBOX_PARITY §9, §10, PRD M4, ADR-018).
     void createMaterialPanels(QMenu* viewMenu);
+    // main_window_project.cpp: File > New, Open, Open Recent, Save, Save As and Export, and
+    // Mesh > Extract Texture Maps (MUDBOX_PARITY §1, §6, §12, ADR-020, ADR-021).
+    void createProjectCommands(QMenu* fileMenu);
     // View > <panel> (show, bring to the front, focus) and View > Close Panel:
     // dock_panels.h. In main_window_alphas.cpp with the dock arrangement.
     void addPanelCommands(QMenu* viewMenu);
@@ -184,6 +193,10 @@ class MainWindow final : public QMainWindow {
     MaterialController* m_materials = nullptr;
     MaterialDock* m_materialDock = nullptr;
     LightsDock* m_lightsDock = nullptr;
+    ProjectController* m_project = nullptr;
+    ExtractMapsController* m_extractMaps = nullptr;
+    ExportController* m_export = nullptr;
+    QMenu* m_meshMenu = nullptr;
     QAction* m_litAction = nullptr;
     QAction* m_importAction = nullptr;
     QAction* m_undoAction = nullptr;

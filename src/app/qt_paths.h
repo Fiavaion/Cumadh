@@ -18,4 +18,10 @@ inline std::filesystem::path toPath(const QString& text) {
                                                static_cast<std::size_t>(utf8.size())));
 }
 
+// Filesystem path -> QString, through UTF-8 for the same reason.
+inline QString toQString(const std::filesystem::path& path) {
+    const std::u8string text = path.u8string();
+    return QString::fromUtf8(reinterpret_cast<const char*>(text.data()), static_cast<qsizetype>(text.size()));
+}
+
 } // namespace cre::app

@@ -133,6 +133,9 @@ class LevelController final : public QObject {
     QString undoText() const;
     QString redoText() const;
     const UndoStack& history() const { return m_history; }
+    // Marks the history's current state as the saved one (File > Save, ADR-020): the
+    // project is unmodified until the history moves away from it. Call only while idle.
+    void markSaved() { m_history.setClean(); }
 
     // A scripted edit of the active level: the vertices to move and their new positions
     // (parallel), written into the base detail or a sculpt layer of the level.
