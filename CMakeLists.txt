@@ -18,6 +18,9 @@ find_package(Threads REQUIRED) # the BVH build orders large bases on several thr
 find_package(spdlog CONFIG REQUIRED)
 find_package(Catch2 3 CONFIG REQUIRED)
 find_package(FastFloat CONFIG REQUIRED)
+# MikkTSpace (zlib licence), the tangent space every baker and renderer agrees on
+# (src/bake/tangent_space.h). A static C library from vcpkg port `mikktspace`.
+find_package(mikktspace CONFIG REQUIRED)
 # OpenSubdiv (PRD D6), CPU only: vcpkg port without features, so no GPU backends, OpenMP
 # or TBB. Its package names the library osdCPU_static on static triplets (Windows) and
 # osdCPU on dynamic ones (macOS, Linux).
@@ -47,6 +50,6 @@ add_subdirectory(src)
 add_subdirectory(tests)
 
 # PRD D4: everything below the UI layer must stay Qt- and Vulkan-free.
-foreach(headless_target IN ITEMS cre_core cre_sculpt cre_io cre_platform cre_headless cre_multires_bench)
+foreach(headless_target IN ITEMS cre_core cre_sculpt cre_bake cre_io cre_platform cre_headless cre_multires_bench)
   cre_assert_no_qt_or_vulkan(${headless_target})
 endforeach()

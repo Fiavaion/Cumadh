@@ -2,6 +2,15 @@
 # It links only headless targets; the configure step (cre_assert_no_qt_or_vulkan) and
 # the import check below prove it (ARCHITECTURE §1).
 add_executable(cre_headless
+  bake/bake_job_test.cpp
+  bake/bake_maps_test.cpp
+  bake/bake_test_meshes.h
+  bake/bake_test_meshes.cpp
+  bake/tangent_space_test.cpp
+  bake/uv_raster_test.cpp
+  bake/vdm_reference.h
+  bake/vdm_reference.cpp
+  bake/vdm_reference_test.cpp
   core/bvh/bvh_test_meshes.h
   core/bvh/level_bvh_test.cpp
   core/bvh/vertex_patch_test.cpp
@@ -64,7 +73,7 @@ add_executable(cre_headless
   sculpt/symmetry_test.cpp)
 
 target_include_directories(cre_headless PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}") # test_printers.h
-target_link_libraries(cre_headless PRIVATE cre_core cre_sculpt cre_io Catch2::Catch2WithMain)
+target_link_libraries(cre_headless PRIVATE cre_core cre_sculpt cre_bake cre_io Catch2::Catch2WithMain)
 # The golden fixtures (PRD §7), read by the tests and rewritten only by tools/regen_golden.py.
 target_compile_definitions(cre_headless PRIVATE CRE_GOLDEN_DIR="${PROJECT_SOURCE_DIR}/tests/golden")
 # The default stamp and stencil libraries (tools/gen_stamps.py), which the library tests load.
