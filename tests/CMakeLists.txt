@@ -63,6 +63,7 @@ add_executable(cre_headless
   paint/blend_mode_test.cpp
   paint/channel_stack_test.cpp
   paint/dab_texels_test.cpp
+  paint/gpu_paint_test.cpp
   paint/paint_brush_test.cpp
   paint/paint_layer_commands_test.cpp
   paint/paint_persistence_test.cpp

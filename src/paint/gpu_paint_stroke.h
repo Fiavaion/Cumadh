@@ -89,6 +89,8 @@ class GpuPaintStroke {
     const PaintStrokeStats& stats() const { return m_stats; }
     // Between begin() and apply() or abandon().
     bool active() const { return m_started; }
+    // A readback failed or did not come back in time (rather than the budget being full).
+    bool lost() const { return m_lost; }
     // After apply(): the keys whose display must be shown again from the document (above),
     // ascending.
     const std::vector<TileKey>& droppedKeys() const { return m_dropped; }
@@ -149,6 +151,7 @@ class GpuPaintStroke {
     Vec2 m_viewport{1.0f, 1.0f};
     bool m_started = false;
     bool m_seeded = false;
+    bool m_lost = false;
     std::vector<sculpt::Dab> m_pending;
     struct WorldDab {
         Vec3 centre;

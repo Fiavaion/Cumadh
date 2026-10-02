@@ -53,7 +53,13 @@ void GpuPaintSmokeTest::run() {
                                               .arg(QString::fromStdString(viewport->gpuPaintingWhy())));
         return;
     }
-    const std::vector<GpuPaintCaseResult> results = runGpuPaintCases(*viewport);
+    std::vector<GpuPaintCaseResult> results = runGpuPaintCases(*viewport);
+    for (GpuPaintCaseResult& fallback : runGpuPaintFallbacks(*viewport)) {
+        spdlog::info("GPU paint case '{}': {} {}", fallback.name.toStdString(),
+                     fallback.failure.isEmpty() ? "pass" : "FAIL",
+                     (fallback.failure.isEmpty() ? fallback.summary : fallback.failure).toStdString());
+        results.push_back(std::move(fallback));
+    }
     QStringList failures;
     for (const GpuPaintCaseResult& result : results) {
         if (!result.failure.isEmpty()) {

@@ -112,7 +112,7 @@ std::unique_ptr<Command> PaintStrokeJob::finish(std::string label) {
     if (m_gpuStroke) {
         paint::GpuWork work;
         if (!m_gpuStroke->finish(work)) {
-            fallBack(PaintFallback::Budget);
+            fallBack(m_gpuStroke->lost() ? PaintFallback::Lost : PaintFallback::Budget);
         } else {
             m_textures->post(m_textures->job(std::move(work)), 0);
             if (m_gpuStroke->collect(true)) {
@@ -143,7 +143,7 @@ void PaintStrokeJob::flush(uint64_t sourceNs) {
                 std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
             return;
         }
-        fallBack(PaintFallback::Budget);
+        fallBack(m_gpuStroke->lost() ? PaintFallback::Lost : PaintFallback::Budget);
     }
     if (m_stroke) {
         m_stroke->resolve(); // the batch's dabs, in one pass where the brush allows

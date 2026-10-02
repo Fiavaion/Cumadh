@@ -98,19 +98,24 @@ std::unique_ptr<Fixture> makeFixture() {
 }
 
 // The stroke: 24 samples across the plane (over island seams), pressure rising and falling.
+// The stroke: 36 samples across the plane (over island seams) and back over part of the way,
+// so tiles read back while the stroke goes on are painted again; pressure rising and falling.
 std::vector<input::PointerSample> strokeSamples() {
+    constexpr int kSamples = 36;
     std::vector<input::PointerSample> samples;
-    for (int i = 0; i < 24; ++i) {
-        const float t = static_cast<float>(i) / 23.0f;
+    for (int i = 0; i < kSamples; ++i) {
+        const float t = static_cast<float>(i) / static_cast<float>(kSamples - 1);
+        const float along = t < 0.65f ? t / 0.65f : 1.0f - (t - 0.65f) / 0.35f * 0.6f;
         input::PointerSample s;
         s.timeSeconds = 10.0 + 0.005 * i;
-        s.position = {170.0f + 470.0f * t, 400.0f - 220.0f * t + 60.0f * std::sin(6.0f * t)};
+        s.position = {170.0f + 470.0f * along,
+                      400.0f - 220.0f * along + 60.0f * std::sin(6.0f * along) + (t < 0.65f ? 0.0f : 25.0f)};
         s.pressure = 0.45f + 0.5f * std::sin(3.0f * t);
         s.kind = input::PointerKind::Pen;
         s.device = input::PointerDevice::Stylus;
         s.phase = i == 0 ? input::PointerPhase::Press
-                         : (i == 23 ? input::PointerPhase::Release : input::PointerPhase::Move);
-        s.buttons = i == 23 ? 0 : 1;
+                         : (i == kSamples - 1 ? input::PointerPhase::Release : input::PointerPhase::Move);
+        s.buttons = i == kSamples - 1 ? 0 : 1;
         samples.push_back(s);
     }
     return samples;

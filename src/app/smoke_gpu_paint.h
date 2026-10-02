@@ -49,6 +49,10 @@ struct GpuPaintCaseResult {
 
 // Runs every case on `viewport`'s render thread (smoke_gpu_paint_cases.cpp), waiting for it.
 std::vector<GpuPaintCaseResult> runGpuPaintCases(VulkanViewport& viewport);
+// The two fallbacks (smoke_gpu_paint_fallback.cpp): through the app's PaintStrokeJob, a stroke
+// whose tiles do not fit a tiny pool budget, and one whose jobs are all dropped (a render
+// thread that has gone), each painted on the CPU instead, exactly as the CPU path paints it.
+std::vector<GpuPaintCaseResult> runGpuPaintFallbacks(VulkanViewport& viewport);
 
 class GpuPaintSmokeTest final : public QObject {
     Q_OBJECT

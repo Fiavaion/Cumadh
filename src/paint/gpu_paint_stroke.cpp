@@ -518,9 +518,11 @@ bool GpuPaintStroke::collect(bool wait) {
         const GpuReadback::State state =
             wait ? front.readback->wait(std::chrono::milliseconds(2000)) : front.readback->state();
         if (state == GpuReadback::State::Pending) {
+            m_lost = m_lost || wait;
             return !wait; // not back yet (waiting: it timed out)
         }
         if (state == GpuReadback::State::Failed) {
+            m_lost = true;
             return false;
         }
         const std::vector<std::byte>& bytes = front.readback->bytes();
