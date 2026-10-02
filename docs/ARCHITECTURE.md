@@ -247,7 +247,7 @@ or EXR (float) per UDIM tile; `presets/` is not written yet (M6).
 | ADR-020 | 2026-10-02 | `.cre` v1: a zip (minizip-ng, in `cre_io` only; JSON deflated, blobs and images stored) of a versioned manifest, versioned little-endian blobs (base mesh, 64-vertex offset blocks for base detail and sculpt layers, freeze masks), material and light rig JSON and paint layers as PNG/EXR per UDIM tile; levels rebuilt by subdivision on load with their offsets put back (finals bit for bit, a hash to notice otherwise); newer versions refused, damaged files refused by entry; written via a temp file and rename; paint read from and adopted by `PaintController`, its one owner (amended at the m4 merge) |
 | ADR-021 | 2026-10-02 | FBX export through Cré's own binary FBX 7.4 writer (geometry, UVs, Phong material, textures; checked by ufbx and a scripted Blender import), not Assimp; OBJ export with an MTL; export writes the shown or a chosen level, copies textures, paint composites (and layers) per UDIM tile, and sculpt layers flattened or one mesh file per layer |
 | ADR-022 | 2026-10-02 | Paint textures on the GPU change in place: one image per painted UDIM tile, made all zero, then written only by patches of the changed 64 x 64 blocks with their mip texels, computed on the CPU exactly as a full upload computes them, recorded into the next frame through the slot's staging buffer and applied in the order they were made |
-| ADR-023 | 2026-10-02 | GPU texture painting: the stroke worker keeps the CPU front half (sampler, ray cast, faces, binned UV triangles, op and alpha frames) and posts each batch as a job; the render thread runs compute passes over 64 x 64 texel tiles in a per-channel tile pool (a cache of the CPU tiles), composites, writes the display's blocks and mips, and reads back at pen-up; CPU tiles stay authoritative between strokes, undo/save/export unchanged; GPU within 1 LSB of the CPU reference, deterministic per device; CPU path kept for tests and as fallback |
+| ADR-023 | 2026-10-02 | GPU texture painting (amends ADR-002 for paint, ADR-019's display and ADR-022's patches on GPU-mode channels): the stroke worker keeps the CPU front half (sampler, ray cast, faces, binned UV triangles, op and alpha frames) and posts each batch as a job; the render thread runs compute passes over 64 x 64 texel tiles in a per-channel tile pool (a cache of the CPU tiles), composites, writes the display's blocks and mips, and reads back at pen-up; CPU tiles stay authoritative between strokes, undo/save/export unchanged; GPU within 1 LSB of the CPU reference, deterministic per device; CPU path kept for tests and as fallback |
 
 ADR-009 amended 2026-10-02 (M4 slice 1, TD-006): on dense levels BVH leaves are cut below a base face into *cells* (runs of a lower level's face descendants), so a leaf never exceeds 1024 faces.
 
@@ -1697,7 +1697,7 @@ is out of the question, and the display must show exactly what the composite hol
 
 ### ADR-023: GPU texture painting, CPU tiles authoritative between strokes
 
-**Status: accepted (2026-10-02, M4 GPU paint slice); results below once measured.** PRD M4
+**Status: accepted and implemented (2026-10-02, M4 GPU paint slice); the pass rule passed (results at the end).** PRD M4
 must "8 k paint stroke latency <= 32 ms" fails on the CPU path (TD-011): at the brief's load a
 dab reaches about 330-420 k texels at about 8 ms of CPU work, and a 200 Hz pen brings about two
 dabs every 5 ms. User decision (2026-10-02): "GPU painting + recommend NVIDIA". PRD D9 put GPU
@@ -1714,10 +1714,12 @@ compute shaders only, on any 1.3 device (MoltenVK on Apple M2, lavapipe in the L
   tiles nobody is writing may be evicted and uploaded again later. During a stroke the GPU is
   ahead for the painted layer: its tiles change only on the GPU, and the CPU layer keeps the
   stroke's start. At pen-up the worker asks for a readback of every layer tile the stroke
-  touched and every composite tile it recomposited, waits for it (bounded, 2 s), copies the
+  touched and every composite tile it recomposited, waits for it (bounded, 10 s), copies the
   bytes into the CPU document unchanged and builds the `PaintStrokeDelta` from the CPU's
   befores and those afters: undo and redo are bit-exact against what the GPU held, by
-  construction. In GPU mode *every* composite tile and every display write comes from the GPU
+  construction. (As built: tiles the brush has left are read back while the stroke goes on,
+  without waiting; pen-up waits only for the last dabs' tiles, bounded at 10 s, not 2 s:
+  lavapipe takes seconds at 8 k.) In GPU mode *every* composite tile and every display write comes from the GPU
   (strokes, the flush after undo, redo and layer commands, and adopting a loaded document),
   and composites are read back the same way, so the display, the CPU composite and an export
   are the same bytes, and a composite after Save -> Open or after undo is bit-identical to the
@@ -1784,7 +1786,36 @@ compute shaders only, on any 1.3 device (MoltenVK on Apple M2, lavapipe in the L
   a user decision; the measure is not changed.
 - **Memory budget.** A pool grows by doubling, up to the smallest of the device's
   `maxStorageBufferRange`, 2 GiB and half its largest device-local heap; all pools together
-  stay under that half heap. Tiles of other layers and of finished strokes are evicted first
+  stay under that half heap (the RTX 3080 Laptop: 2048 MB a pool, 4008 MB in all). Tiles of other layers and of finished strokes are evicted first
   (least recently used); the tiles a stroke is writing are not. A stroke whose own tiles do
   not fit is painted on the CPU instead, with a message naming the budget. An 8 k RGBA8 UDIM
   tile fully painted is 256 MB per layer (16 KB a tile), float RGBA 1 GB.
+- **As built** (code: `paint/gpu_work.h`, `gpu_tile_cache.h`, `gpu_paint_pass.h`,
+  `gpu_paint_stroke.h`; `render/paint_engine.h`; `shaders/paint_*.comp`, `paint_common.glsl`;
+  `app/paint_textures_gpu.cpp`, `paint_stroke_job.h`, `viewport/render_thread_paint.cpp`;
+  `gpu::createComputePipeline`). The engine needs 8 storage buffers per stage, workgroups of
+  256 and 16 KB of shared memory (every desktop driver, lavapipe and MoltenVK have them), else
+  painting stays on the CPU with "Painting runs on the CPU: <why>". Divisions and square roots
+  in the shaders are refined to the CPU's correctly rounded results (Markstein; the remainder
+  exact by Dekker's product, the correction by `fma()`; LESSON-PERF-014). A tile the stroke
+  touched but never painted keeps its composite from before the stroke (LESSON-ARCH-009).
+  Tiles stay in the pools between strokes until the CPU changes them (undo, redo, layer
+  commands and loading invalidate the cache). Opacity and Incandescence, which no material
+  shows, paint on the CPU.
+- **Equivalence (c), measured.** `cre --smoke-gpu-paint`, 64 cases (every brush, a stamp and
+  a stencil, in 8-bit sRGB, 8-bit two-channel, 16-bit, float and float two-channel; every blend
+  mode in 8-bit sRGB and float; Paint and Airbrush on 64 islands shuffled in UV 1 texel apart;
+  two fallbacks): on the RTX 3080 Laptop every layer and composite sample equals the CPU's bit
+  for bit (largest difference 0), two GPU runs are identical, undo and redo restore the GPU's
+  readback bit for bit (composites included), and the display texture equals `blockLevels` of
+  the composite byte for byte. On lavapipe (Linux, Mesa) it passes the pre-registered
+  tolerance. Before the division refinement the NVIDIA run failed the rule in float stamp,
+  stencil and projection cases (0.05-0.08 % of painted texels beyond 2^-18), and 16-bit
+  composites differed by up to 3 LSB in 0.04 % of texels: the measure was not changed, the
+  arithmetic was.
+- **Pass rule (e), measured** (release, RTX 3080 Laptop at 165 Hz, viewport 1707 x 883, machine
+  idle, runs CPU, GPU, CPU, GPU per spacing; `docs/STATUS.md`): pen sample to frame
+  submitted, p95 **20.8 and 21.6 ms** at spacing 0.1, **21.8 and 18.2 ms** at 0.25 (p50
+  9.7-11.0 ms, max 33-91 ms); the CPU path 2162 / 2800 ms and 305 / 420 ms. GPU time 1.08 ms
+  per dab at spacing 0.1 (jobs p50 1.7 ms, p95 3.7 ms), the worker's CPU 3.6-5.2 ms per batch;
+  undo bit-exact and no validation error in every run. **Passed.**

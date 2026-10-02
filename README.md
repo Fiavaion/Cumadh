@@ -22,6 +22,20 @@ viewport. Current state and open items: `docs/STATUS.md`. Milestone plan: `docs/
 | `docs/RESEARCH.md` | Prior art, technical problem analysis, library survey, licences, open questions |
 | `docs/STATUS.md` | Created by Claude Code at M0; short, current list of what's in progress |
 
+## System requirements
+
+- A GPU with a Vulkan 1.3 driver (Windows, Linux; macOS through MoltenVK).
+- **NVIDIA RTX-class GPU highly recommended** (other Vulkan 1.3 GPUs supported, including
+  Apple Silicon via MoltenVK). Texture painting runs on the GPU (ARCHITECTURE ADR-023): on an
+  RTX 3080 Laptop GPU an 8 k paint stroke (one 8192 x 8192 texture on a 1 M-face mesh, a
+  50-pixel brush, a 200 Hz pen moving 2000 px/s) shows each pen sample within 21-22 ms at the
+  95th percentile (spacing 0.1 and 0.25 of the radius; target 32 ms), where the CPU path
+  needs 2.2-2.8 s at spacing 0.1 and 0.3-0.4 s at 0.25. GPU work is about 1-2 ms per dab.
+  Slower GPUs paint the same pixels (checked against the CPU reference) with more lag; GPUs
+  that cannot run the paint shaders paint on the CPU, and so does `cre --paint-cpu`.
+- A paint channel's GPU tiles use up to half the GPU's memory (an 8 k layer fully painted is
+  256 MB in 8-bit RGBA, 1 GB in float); a stroke that needs more is painted on the CPU.
+
 ## Getting started
 
 Prerequisites: CMake 3.28 or newer, a C++20 compiler (Visual Studio 2022 on Windows,

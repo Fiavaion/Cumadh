@@ -416,3 +416,31 @@ retrospectively.
   heredoc left a console Python whose pyreadline3 failed on every prompt in a loop, writing
   64 MB of tracebacks until killed. Run scripts from files, and check `Get-CimInstance
   Win32_Process` for your own leftover interpreters by start time before finishing.
+- **LESSON-PERF-014:** a GPU's division and square root are not the CPU's: Vulkan allows 2.5
+  ULP for `a / b`, and float paint weights sampled through a high-frequency stamp or stencil
+  differed from the CPU in 0.08 % of texels by more than 2^-18. Refining the hardware's
+  quotient with Markstein's step (remainder `a - q b` computed exactly by Dekker's product,
+  correction added by `fma()`) and the root the same way made 64 GPU paint cases equal the
+  CPU bit for bit on an RTX 3080 (ADR-023). Do not rely on `fma()` alone: Vulkan does not
+  promise it is fused, and lavapipe splits it.
+- **LESSON-BUG-007:** `const std::shared_ptr<const T>& f() const { return m_member; }` with a
+  `std::shared_ptr<T>` member returns a reference to a converted temporary. MSVC `/W4` said
+  nothing; gcc `-Werror=return-local-addr` caught it (LESSON-BUILD-004's gcc pass). Return such
+  a pointer by value.
+- **LESSON-ARCH-009:** a composite tile computed with an allocated but empty layer tile is not
+  bit-equal to one computed without it: `(a x c) / a` moves a float by an ULP. A GPU stroke
+  composites every tile it touches with the painted layer's live tile; tiles it touched but
+  never painted, which the layer did not hold, must keep the composite from before the
+  stroke (as PaintStroke::finish drops them), or undo of a float layer is not bit-exact.
+- **LESSON-PERF-015:** reading a whole 8 k stroke back at pen-up is about 80 MB (layer and
+  composite tiles) and stalled the worker for about 90 ms, which delayed the next stroke's
+  first samples. Read back the tiles the brush has left while the stroke goes on, without
+  waiting (complete them when the GPU's fence has signalled), so pen-up waits only for the
+  last dabs' tiles.
+- **LESSON-TEST-029:** a smoke test that runs cases synchronously on the UI thread for minutes,
+  waiting on the render thread, can make the system treat the window as hung and hold up its
+  presentation, and with it the render thread: readbacks timed out only in the long run. Let
+  the UI thread handle its events between cases.
+- **LESSON-BUILD-021:** Python on Windows writes `\n` as CRLF in text mode: an edit script that
+  read with universal newlines and wrote back in text mode turned LF sources into mixed
+  endings. Read and write bytes (or `newline='\n'`) when editing sources from Python.

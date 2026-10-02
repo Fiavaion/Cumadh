@@ -60,3 +60,12 @@ Bootstrap interview record, 2026-09-27. Read once; do not re-derive by re-interv
   2026-09-28, MUDBOX_PARITY §12).
 - Start M2 while M1's remaining items are hands-on hardware checks only (recorded in
   `docs/STATUS.md`); OpenSubdiv added via vcpkg for multires.
+
+## Decisions made on 2026-10-02 (M4 GPU paint slice)
+
+- PRD M4 "8 k paint stroke latency <= 32 ms" (TD-011): the user chose "GPU painting +
+  recommend NVIDIA". Painting runs on the GPU by default (ADR-023), the CPU path stays as the
+  reference, the fallback and `--paint-cpu`. README's system requirements say "NVIDIA
+  RTX-class GPU highly recommended (other Vulkan 1.3 GPUs supported, including Apple Silicon
+  via MoltenVK)" with the measured numbers; the PRD's targets are unchanged (guidance, not a
+  requirement).

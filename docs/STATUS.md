@@ -1,6 +1,6 @@
 # STATUS.md: Cré
 
-Short and current. Updated 2026-10-02 (M4 export slice merged).
+Short and current. Updated 2026-10-02 (M4 GPU paint slice).
 
 ## Now
 
@@ -9,9 +9,92 @@ Short and current. Updated 2026-10-02 (M4 export slice merged).
 (user: "start m4", 2026-10-02):** the stamped-stroke cost (B2), whole-level layer toggles
 over 100 ms (F3) and what Lock to camera should do (F9), below; and M2's and M1's user
 checks, as before. **New in the paint slice:** PRD M4's 8 k paint latency must is not met at the brief's
-load and needs a user decision (TD-011, the table below). **Merged since:** the export
+load and needed a user decision (TD-011): **resolved by GPU painting (ADR-023, below)**. **Merged since:** the export
 slice (`.cre` v1, OBJ/FBX export, Extract Texture Maps), its paint wired to
 `PaintController` as the one owner.
+
+### M4 GPU paint slice: texture painting on the GPU (ADR-023; 2026-10-02)
+
+User decision for TD-011: "GPU painting + recommend NVIDIA". Painting runs on the GPU by
+default (compute passes over 64 x 64 texel tiles, composite, display blocks and mips; the CPU
+document authoritative between strokes, tiles read back while a stroke goes on and at pen-up);
+the CPU path stays as reference, as fallback (budget full, a lost readback: the stroke is
+replayed on the CPU, with a message) and as `cre --paint-cpu`. README's system requirements
+now say "NVIDIA RTX-class GPU highly recommended (other Vulkan 1.3 GPUs supported, including
+Apple Silicon via MoltenVK)"; the PRD is unchanged.
+
+**PRD M4 must "8 k paint stroke latency <= 32 ms": PASS (ADR-023 (e)).** `cre --bench-paint
+1000000 --bench-strokes 10 --bench-spacing <s> [--paint-cpu]` (release, RTX 3080 Laptop at 165
+Hz, viewport 1707 x 883, 1 M faces, one 8192 x 8192 Diffuse tile, Paint Brush 50 px, 200 Hz pen
+moving 10 px a sample; machine idle, runs in the order CPU, GPU, CPU, GPU per spacing; every run
+undo bit-exact, 0 validation errors):
+
+| Spacing | Path, run | Sample to frame submitted p50 / p95 / max | Worker CPU per batch | GPU per dab (jobs p50 / p95) | Pen-up |
+|---|---|---|---|---|---|
+| 0.1 | CPU 1 | 527 / 2162 / 2749 ms | 383 ms | - | 297 ms |
+| 0.1 | GPU 1 | **11.0 / 20.8 / 90.6 ms** | 5.1 ms | 1.08 ms (1.7 / 3.7) | 58 ms |
+| 0.1 | CPU 2 | 1049 / 2800 / 3285 ms | 552 ms | - | 340 ms |
+| 0.1 | GPU 2 | **10.9 / 21.6 / 36.0 ms** | 5.2 ms | 1.08 ms (1.7 / 3.7) | 60 ms |
+| 0.25 | CPU 1 | 148 / 305 / 412 ms | 80 ms | - | 57 ms |
+| 0.25 | GPU 1 | **10.3 / 21.8 / 33.2 ms** | 3.8 ms | 1.96 ms (1.7 / 3.7) | 54 ms |
+| 0.25 | CPU 2 | 258 / 420 / 510 ms | 119 ms | - | 70 ms |
+| 0.25 | GPU 2 | **9.7 / 18.2 / 37.1 ms** | 3.6 ms | 1.89 ms (1.7 / 2.3) | 56 ms |
+
+GPU "per dab" is the paint jobs' GPU time (timestamps) over their dabs, composite and display
+included (fewer dabs per job at 0.25). The worker's batch is the CPU front half (faces gathered
+per dab on the pool, triangles binned, the pass packed: `cre_paint_bench --gpu-front 1`: 3.3 ms
+p50 per two-sample batch at 1920 x 1080). Optimisations measured on the way: gather and packing
+on the pool (5.6 -> 3.3 ms a batch), tiles read back while the stroke goes on (pen-up wait 40
+-> 18 ms of 77 MB), pen-up copies on the pool (apply 40-50 -> ~10 ms); p95 30.1 -> 20-22 ms.
+
+- **Equivalence with the CPU** (`cre --smoke-gpu-paint`, 64 cases: six brushes, a stamp and
+  a stencil in five formats; eleven blend modes in 8-bit sRGB and float; Paint and Airbrush on
+  64 islands shuffled in UV 1 texel apart; two fallbacks through the app's PaintStrokeJob):
+  bit-identical to the CPU reference on the RTX 3080 (largest difference 0 in every layer and
+  composite sample), two GPU runs identical, undo/redo bit-exact against the GPU's readback
+  (composites remade on the GPU too), display texture = the composite's blocks and mips byte
+  for byte. lavapipe: within the pre-registered tolerance (the gpu-labelled test passes in the
+  Linux job). First measurement (before correctly rounded division and root in the shaders):
+  27 of 62 cases failed, float stamp/stencil/projection beyond the tolerance in 0.05-0.08 % of
+  texels; the arithmetic was fixed, not the rule (LESSON-PERF-014).
+- **Memory budget**: per channel one tile pool and one mask pool, each up to min(device
+  `maxStorageBufferRange`, 2 GiB, half the largest device-local heap), all pools within that
+  half (here 2048 MB a pool, 4008 MB in all); LRU eviction of tiles not in use; a stroke that
+  does not fit is painted on the CPU with "This stroke needed more GPU memory than the paint
+  budget; it was painted on the CPU." (tested by the smoke's budget case).
+- **Tests**: headless `[paint][gpu]` (9: tile cache, pass layout, a GPU stroke's readbacks
+  against the CPU stroke through a stand-in GPU, abandon, budget, lost readback);
+  `cre --smoke-gpu-paint` (gpu); `cre --smoke-paint` now checks the channel paints on the path
+  the app chose with no fallback, and runs twice (`cre_smoke_paint` GPU, `cre_smoke_paint_cpu`):
+  Save -> Open bit-exact on both paths.
+- **Mutants: 20, 19 killed** (release, executable deleted before each build; rig and log in the
+  session scratchpad `mutants/`): gutter ignoring the UV coverage, padding too narrow, no gutter,
+  paintOver ignoring alpha, no stroke mask, falloff index, Multiply as Screen, display not sRGB,
+  division unrefined, stamp fade ignored, stencil never tiled, Clone reading fresh paint, no
+  stroke-start copy, a repainted tile not read again, readbacks applied newest first, flush
+  keeping a stale cache, the channel not put on the GPU (`cre --smoke-paint`), eviction of
+  pinned tiles and an empty work clearing freshness (headless). **Survived**: a tile touched but
+  never painted keeping the GPU's composite (LESSON-ARCH-009): with correctly rounded division
+  `(a x c) / a` gives `c` back on this GPU, so the mutant is equivalent here; before that fix it
+  failed float undo in 22 cases (before the dropped-tile rule and the
+  division fix). Two seam mutants first survived the original plane (no island
+  close enough): the islands fixture was added and kills them.
+- **Verified**: Windows MSVC debug and release, warnings as errors: 557 of 558 each (531
+  non-GPU with -j 8, 26 of 27 GPU serially; +11 since 547: 9 headless, `cre_smoke_paint_cpu`,
+  `cre_smoke_gpu_paint`); the failure, `cre_smoke_freeze` step 'show-overlay' (10.33 % of the
+  frame), fails the same way on the baseline 087ee60 built from a worktree: not this slice
+  (open below). Linux (Docker `cre-m4-gpupaint-linux`, volume `cre-m2review-cache`, ubuntu 24.04,
+  gcc 13 -Werror, Qt 6.11.2, xvfb + lavapipe): `ctest -LE bench` 551/551 (skipped by design: the
+  C-locale JSON case, Blender), `cre_smoke_gpu_paint` and both paint smokes included. clang 18 +
+  libc++ 18 `-fsyntax-only -Wall -Wextra -Wshadow -Werror` of 148 core, sculpt, paint, io, bake,
+  gpu and render sources: 0 failures. gcc 13 (Strawberry) -Wshadow of every new source: clean
+  after one fix (a reference to a temporary, LESSON-BUG-007). clang-format 23 clean; every
+  source under 800 lines; scans pass. Vulkan validation layer on in every debug GPU test: 0
+  errors.
+- **Open**: `cre_smoke_freeze` 'show-overlay' fails on this machine at the baseline too (passes
+  on Linux): needs a look outside this slice. MoltenVK not run here (no Mac): see ADR-023 and
+  the report's concerns (fast math, storage buffer limits). Opacity and Incandescence paint on
+  the CPU (no material shows them).
 
 ### M4 export slice: `.cre` v1, OBJ/FBX export, Extract Texture Maps (ADR-020, ADR-021; merged 2026-10-02)
 
