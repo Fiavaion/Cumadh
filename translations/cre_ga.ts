@@ -32,6 +32,24 @@
     </message>
 </context>
 <context>
+    <name>QObject</name>
+    <message>
+        <source>Cré projects (*.cre)</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>cre::app::BackgroundJob</name>
+    <message>
+        <source>Cancel</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stopping…</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>cre::app::BrushDock</name>
     <message>
         <source>Sculpt Tools</source>
@@ -288,6 +306,554 @@
     </message>
     <message>
         <source>Point %1 of %2: %3 %4, %5 %6</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>cre::app::ExportController</name>
+    <message>
+        <source>export.obj</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>An export is already running.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The scene is empty.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Nothing was exported: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Export</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Exporting %1…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>Exported %1 (%n file(s) written).</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Could not export %1: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>cre::app::ExportDialog</name>
+    <message>
+        <source>Export</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bro&amp;wse…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Browse for the file to export</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;File:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>OBJ with an MTL material library (.obj)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>FBX 7.4 binary (.fbx)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>F&amp;ormat:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Each model&apos;s shown level</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This level:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Level to export</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Level:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Flattened (as shown)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Flattened, and one mesh file per layer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Sculpt layers:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Flattened per channel</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Flattened, and every layer&apos;s images</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Paint layers:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Copy the materials&apos; textures beside the file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Leave &amp;hidden models out</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Why the export cannot start</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Export</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>FBX (*.fbx)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>OBJ (*.obj)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose the file to export to.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The file name must end in .obj or .fbx.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The folder %1 does not exist.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>cre::app::ExtractMapsController</name>
+    <message>
+        <source>Maps are already being extracted.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The target or source model is no longer in the scene.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The chosen level does not exist.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Level %1 waits to be updated after an edit below it: show it (Page Up), then extract again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No maps were extracted: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Extract Texture Maps</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Extracting maps…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 has values outside 0-1, clamped at this bit depth (use 32-bit or Normalise).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: midpoint %2, scale %3.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Map extraction was cancelled.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Map extraction failed: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>Extracted %n file(s) into %1.</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>%1 % of the samples found no source surface; a larger search distance may reach it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The normal map is now the material&apos;s Normal texture.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>cre::app::ExtractMapsDialog</name>
+    <message>
+        <source>Extract Texture Maps</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Target and source (§6)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The low-resolution model whose UVs the maps are written in</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Target model:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Target level:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Smooth target mod&amp;el</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bake against the target subdivided to the source&apos;s level, the surface a renderer displaces</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Smooth target U&amp;Vs</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Same model, higher level</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Another model</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Source:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Source model:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Source level:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Method</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Subdivision</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ray casting</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Subdivision follows the levels exactly; ray casting searches along the normal and works between different models</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Met&amp;hod:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Best &amp;guess</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sea&amp;rch distance:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Closest</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Furthest outside</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Furthest inside</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Hit to &amp;keep:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Maps</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Normal map</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tangent space</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Object space</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Normal map space</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Flip green (Y), DirectX</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Flip red (X)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Displacement map</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Normalise to 0-1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Displacement midpoint:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Displacement scale:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Vector displace&amp;ment map</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Absolute tangent</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tangent (relative)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Object</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>World</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Vector displacement space</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Ambient occlusion</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ambient occlusion rays</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Automatic</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Occlusion distance:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Cavity</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cavity rays</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cavity reach:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Output</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Image si&amp;ze (per UDIM tile):</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>1x (off)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>2x (4 samples)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>4x (16 samples)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Antia&amp;liasing:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source> texels</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Edge padd&amp;ing:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Every tile the UVs use</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>UDIM tile numbers separated by commas, or empty for every tile</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;UDIM tiles:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>8-bit</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>16-bit</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>32-bit float</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bit de&amp;pth:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Format:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bro&amp;wse…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Browse for the output folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Output folder:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Base name:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Files written</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Files:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Appl&amp;y the normal map to the material</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Why the maps cannot be extracted</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>E&amp;xtract</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>(none)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The scene has no model to extract maps from.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose at least one map.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 has no UVs: maps are written in the target&apos;s UV space.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The source level must be above the target level: add a level (Shift+D) or choose another model as the source.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>PNG holds 8 or 16 bits: choose OpenEXR or TIFF for 32-bit maps.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>OpenEXR holds 16-bit or 32-bit floats: choose 16 or 32 bits, or TIFF or PNG for 8 bits.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>UDIM tiles: list numbers from 1001 to 9999, or leave the field empty for every tile.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose an output folder.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Give the files a base name.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Output Folder</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -1519,6 +2085,10 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>A project, export or map extraction job is still running.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Close Cré</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2139,6 +2709,58 @@ Use it for %3 instead, and remove it from %2?</source>
         <source>This object has no UVs, so it cannot be painted.</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>&amp;New Project</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Start an empty project</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Open Project…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open a Cré project (.cre)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open &amp;Recent</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Save Project</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save the project to its file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save Project &amp;As…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save the project to a new file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Export…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Export the models as OBJ or FBX with their maps and layers</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>E&amp;xtract Texture Maps…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bake normal, displacement, vector displacement, ambient occlusion and cavity maps from a higher level or another model</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>cre::app::MaterialController</name>
@@ -2704,15 +3326,7 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>&amp;Duplicate Paint Layer</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Copy the current paint layer above itself</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>D&amp;elete Paint Layer</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2720,7 +3334,15 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>&amp;Merge Paint Layer Down</source>
+        <source>Dup&amp;licate Paint Layer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Dele&amp;te Paint Layer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Mer&amp;ge Paint Layer Down</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3192,6 +3814,128 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
     <message>
         <source>Pressure over the last %1 s: lowest %2, highest %3</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>cre::app::ProjectController</name>
+    <message>
+        <source>Untitled</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1[*] - Cré</source>
+        <extracomment>The window title: %1 the project&apos;s name; [*] marks unsaved changes.</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A project is being opened or saved.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No new project was started: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>New project</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open Project</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 was not opened: %2 Open it again when that has finished.</source>
+        <extracomment>%1 file name, %2 why (a sentence)</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Opening %1…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Opening %1 was cancelled.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not open %1: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not show %1: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 was opened without its paint: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Opened %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Note: %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save Project As</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>There is no scene to save.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 was not saved: %2</source>
+        <extracomment>%1 file name, %2 why (a sentence)</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save Project</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Saving %1…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Saved %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Saving %1 was cancelled; the file is unchanged.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not save %1: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unsaved Changes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save the changes to %1 first?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Don&apos;t Save</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Changes that are not saved are lost.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No Recent Projects</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Clear Recent Projects</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>there is no paint support to give it to.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -4055,6 +4799,10 @@ Press Esc to cancel.</source>
     </message>
     <message>
         <source>Check texture painting: paint mode, an 8 k Diffuse channel, strokes through the pen path, the GPU texture against the composite, undo and redo, a second layer and a blend mode, then exit. Exit code 0 means pass.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save and reopen a project bit for bit, check the unsaved-changes state and the refusal while a job runs, extract maps, export FBX and check the dialogs&apos; keyboard order, then exit. Exit code 0 means pass.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
