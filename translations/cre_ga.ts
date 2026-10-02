@@ -181,6 +181,83 @@
     </message>
 </context>
 <context>
+    <name>cre::app::ChannelSetupDialog</name>
+    <message>
+        <source>RGBA</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>value</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1, 8-bit sRGB</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1, 8-bit linear</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1, 16-bit</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1, 32-bit float</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set Up %1 Channel</source>
+        <extracomment>%1 channel (Diffuse...)</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Texture size</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 x %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Texture format</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 (default)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>UDIM tiles</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Memory</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Object:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Size:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Format:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>UDIM tiles (from the UVs):</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A fully painted layer takes %1 MB (%2 tile(s)); the GPU holds the composite and its mips (about a third more).</source>
+        <extracomment>%1 megabytes per fully painted layer, %2 number of tiles</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>cre::app::ColourButton</name>
     <message>
         <source>Choose the %1</source>
@@ -910,6 +987,58 @@ Use it for %3 instead, and remove it from %2?</source>
 </context>
 <context>
     <name>cre::app::LevelController</name>
+    <message>
+        <source>New Paint Layer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Delete Paint Layer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Duplicate Paint Layer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Merge Paint Layer Down</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move Paint Layer Up</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move Paint Layer Down</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Rename Paint Layer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show Paint Layer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Hide Paint Layer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Lock Paint Layer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unlock Paint Layer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Paint Layer Opacity</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Paint Layer Blend Mode</source>
+        <translation type="unfinished"></translation>
+    </message>
     <message>
         <source>Add Level</source>
         <translation type="unfinished"></translation>
@@ -1847,6 +1976,22 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Paint Tools Panel</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show the paint brushes, colour and channel, and move the keyboard focus to them</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Paint Layers Panel</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show the paint layers of the current channel, and move the keyboard focus to them</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Show the current brush&apos;s falloff and pressure curves, and move the keyboard focus to them</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1914,11 +2059,95 @@ Use it for %3 instead, and remove it from %2?</source>
         <source>Shade with materials, lights and the environment instead of the matcap</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Paint</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Paint &amp;Mode</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Paint the current channel instead of sculpting (choose a sculpt brush to sculpt again)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Paint &amp;Brush</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Airbrush</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Dry Brush</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Clone</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pr&amp;ojection</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Paint &amp;Erase</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Paint the colour, up to the brush&apos;s strength in one stroke</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Spray the colour, building up where dabs overlap</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Paint only the raised parts of the surface under the brush</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copy paint from the set UV offset</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Paint the stencil&apos;s image onto the surface where the stencil lies</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove paint from the current layer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Set Up Channel…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Give the current object&apos;s channel its textures: size, format, UDIM tiles</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set Up Channel</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>There is no object to paint.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This object has no UVs, so it cannot be painted.</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>cre::app::MaterialController</name>
     <message>
         <source>no tile of %1 was found</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>there is no file %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2233,6 +2462,512 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
     <message>
         <source>Subdivision level</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>cre::app::PaintController</name>
+    <message>
+        <source>Paint Brush</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Airbrush</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Dry Brush</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clone</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Projection</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Paint Erase</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Diffuse</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Specular</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Gloss</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bump</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Normal</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reflection</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Emissive</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Opacity</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Incandescence</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>There is no such object to give the paint to.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cré is still working on the last command; try again when it has finished.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>There is no object to paint.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This object has no UVs, so it cannot be painted (Ptex painting is not here yet).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>That texture size or format cannot be used.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The %1 channel is already set up.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Paint Layer 1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The %1 channel is set up: %2 x %2 texels, %3 UDIM tile(s).</source>
+        <extracomment>%1 channel, %2 size in texels, %3 number of UDIM tiles</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set up the %1 channel first (Paint &gt; Set Up Channel).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This channel has no paint layer.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Paint Layer %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Added paint layer “%1”.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Duplicated the paint layer.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Deleted the paint layer.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>There is no paint layer below this one to merge into.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Merged the paint layer down.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Moved the paint layer up.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Moved the paint layer down.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Renamed the paint layer.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Showed the paint layer.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Hid the paint layer.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Locked the paint layer.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unlocked the paint layer.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Paint layer opacity: %1 %</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Changed the paint layer&apos;s blend mode.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Projection paints the stencil&apos;s image: choose a stencil first (Stencils panel).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The stencil&apos;s image could not be read for Projection.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set up the %1 channel of this object first (Paint &gt; Set Up Channel).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The current paint layer is hidden or locked, or there is none.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>cre::app::PaintLayersDock</name>
+    <message>
+        <source>Normal</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Multiply</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Screen</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Overlay</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Subtract</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Darken</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Lighten</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Hard Light</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Soft Light</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Difference</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Paint Layers</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;New Paint Layer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add an empty paint layer on top of the channel&apos;s layers</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Duplicate Paint Layer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copy the current paint layer above itself</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>D&amp;elete Paint Layer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Delete the current paint layer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Merge Paint Layer Down</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Merge the current paint layer into the one below it</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move Paint Layer &amp;Up</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move the current paint layer one place up</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move Paint Layer Do&amp;wn</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move the current paint layer one place down</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Rename Paint Layer…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Give the current paint layer a new name</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Painted channel</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Paint layers, top first:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Paint layers</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The current layer receives paint strokes. Space shows or hides it</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Visible</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Locked</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Opacity:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Paint layer opacity</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source> %</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Blend mode:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Paint layer blend mode</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set Up Channel…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Duplicate</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move Up</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move Down</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Merge Down</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Rename…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No object</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1, %2: not set up. Use Set Up Channel to paint it.</source>
+        <extracomment>%1 object, %2 channel</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1, %2 (%3 x %3)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 %</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>locked</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No layers: the channel is not set up</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No layers</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Rename Paint Layer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Layer name:</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>cre::app::PaintToolsDock</name>
+    <message>
+        <source>Paint Tools</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Paint brush size in screen pixels</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source> px</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Paint brush strength: opacity, or the Airbrush&apos;s flow</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Size:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Strength:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Paint colour</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Colour:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Recent:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Channel to paint</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Channel:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Channel state</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set Up Channel…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Dry Brush depth, a fraction of the brush radius</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Dry Brush depth:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clone offset in U</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clone offset in V</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clone offset (U, V):</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Recent colour %1: %2</source>
+        <extracomment>%1 the swatch&apos;s place (1 newest), %2 its colour as sRGB hex</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Paint with %1 again</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Recent colour %1: none yet</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Colours you paint with appear here</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No object.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is not set up on %2 yet.</source>
+        <extracomment>%1 channel, %2 object</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: %2 x %2 texels, %3 layer(s).</source>
+        <extracomment>%1 object, %2 size in texels, %3 number of layers</extracomment>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -3319,6 +4054,10 @@ Press Esc to cancel.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Check texture painting: paint mode, an 8 k Diffuse channel, strokes through the pen path, the GPU texture against the composite, undo and redo, a second layer and a blend mode, then exit. Exit code 0 means pass.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>With --bench-render: &apos;matcap&apos; (default) or &apos;lit&apos;.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3327,7 +4066,27 @@ Press Esc to cancel.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>With --smoke-nav, --smoke-tablet, --smoke-multires, --smoke-layers, --smoke-freeze, --smoke-stamps or --smoke-pbr: save the checked frames or panels as PNG files in &lt;dir&gt;.</source>
+        <source>With --smoke-nav, --smoke-tablet, --smoke-multires, --smoke-layers, --smoke-freeze, --smoke-stamps, --smoke-pbr or --smoke-paint: save the checked frames or panels as PNG files in &lt;dir&gt;.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Measure paint stroke latency (PRD M4: 8 k paint stroke &lt;= 32 ms) on a plane of at least &lt;faces&gt; quads with an 8 k Diffuse channel, print a JSON report, then exit.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>With --bench-paint: the channel&apos;s texture size (default 8192).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>With --bench-paint: pixels the pen moves per sample (default 10).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>With --bench-paint: dab spacing as a fraction of the radius (default: the brush&apos;s own).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>With --bench-stroke or --bench-paint: strokes to draw (default 20).</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3360,10 +4119,6 @@ Press Esc to cancel.</source>
     </message>
     <message>
         <source>Stroke latency benchmark: generate a torus, subdivide it until the shown level has at least &lt;faces&gt; faces, draw Sculpt strokes with synthetic pen input through the stroke worker, print the latency from pen sample to uploaded patch as JSON, undo every stroke, then exit.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>With --bench-stroke: strokes to draw (default 20).</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
