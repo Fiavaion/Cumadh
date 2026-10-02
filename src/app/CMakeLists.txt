@@ -63,6 +63,7 @@ add_executable(cre
   item_delegate.cpp
   level_controller.h
   level_controller.cpp
+  level_history.cpp
   layer_controller.h
   layer_controller.cpp
   layers_dock.h
@@ -120,6 +121,7 @@ add_executable(cre
   viewport/pointer_input.cpp
   viewport/render_thread.h
   viewport/render_thread.cpp
+  viewport/render_thread_readback.cpp
   viewport/viewport_navigator.h
   viewport/viewport_navigator.cpp
   viewport/vulkan_viewport.h
