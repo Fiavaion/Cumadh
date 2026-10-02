@@ -14,6 +14,8 @@
 # adds, so `#include <OpenImageIO/imageio.h>` would compile in core, and link too inside
 # any executable that also links cre_io. This reads the sources themselves, at test time.
 
+cmake_minimum_required(VERSION 3.28) # script mode: IN_LIST (CMP0057) and cmake_path need it
+
 if(NOT DEFINED DIRS)
   message(FATAL_ERROR "CheckHeadlessIncludes: DIRS is not set")
 endif()
