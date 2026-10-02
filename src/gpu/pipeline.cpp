@@ -172,6 +172,58 @@ Pipeline createGraphicsPipeline(const Device& device, const GraphicsPipelineDesc
     return pipeline;
 }
 
+Pipeline createComputePipeline(const Device& device, const ComputePipelineDesc& desc, std::string& error) {
+    const DeviceFunctions& vk = device.vk();
+    Pipeline pipeline;
+    pipeline.m_device = &device;
+
+    VkPushConstantRange pushRange = {};
+    pushRange.stageFlags = VK_SHADER_STAGE_COMPUTE_BIT;
+    pushRange.size = desc.pushConstantBytes;
+    VkPipelineLayoutCreateInfo layoutInfo = {};
+    layoutInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
+    layoutInfo.setLayoutCount = desc.descriptorSetLayout != VK_NULL_HANDLE ? 1 : 0;
+    layoutInfo.pSetLayouts = &desc.descriptorSetLayout;
+    layoutInfo.pushConstantRangeCount = desc.pushConstantBytes > 0 ? 1 : 0;
+    layoutInfo.pPushConstantRanges = &pushRange;
+    if (vk.vkCreatePipelineLayout(device.handle(), &layoutInfo, nullptr, &pipeline.m_layout) != VK_SUCCESS) {
+        error = "vkCreatePipelineLayout failed";
+        return Pipeline{};
+    }
+    const VkShaderModule module = createShaderModule(device, desc.shader);
+    if (module == VK_NULL_HANDLE) {
+        error = "vkCreateShaderModule failed";
+        return Pipeline{};
+    }
+
+    std::vector<VkSpecializationMapEntry> constantEntries;
+    for (uint32_t i = 0; i < desc.constants.size(); ++i) {
+        constantEntries.push_back({i, i * static_cast<uint32_t>(sizeof(uint32_t)), sizeof(uint32_t)});
+    }
+    VkSpecializationInfo constants = {};
+    constants.mapEntryCount = static_cast<uint32_t>(constantEntries.size());
+    constants.pMapEntries = constantEntries.data();
+    constants.dataSize = desc.constants.size() * sizeof(uint32_t);
+    constants.pData = desc.constants.data();
+
+    VkComputePipelineCreateInfo info = {};
+    info.sType = VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO;
+    info.stage.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
+    info.stage.stage = VK_SHADER_STAGE_COMPUTE_BIT;
+    info.stage.module = module;
+    info.stage.pName = "main";
+    info.stage.pSpecializationInfo = desc.constants.empty() ? nullptr : &constants;
+    info.layout = pipeline.m_layout;
+    const VkResult status =
+        vk.vkCreateComputePipelines(device.handle(), VK_NULL_HANDLE, 1, &info, nullptr, &pipeline.m_pipeline);
+    vk.vkDestroyShaderModule(device.handle(), module, nullptr);
+    if (status != VK_SUCCESS) {
+        error = "vkCreateComputePipelines failed (VkResult " + std::to_string(static_cast<int>(status)) + ")";
+        return Pipeline{};
+    }
+    return pipeline;
+}
+
 Pipeline::Pipeline(Pipeline&& other) noexcept { *this = std::move(other); }
 
 Pipeline& Pipeline::operator=(Pipeline&& other) noexcept {

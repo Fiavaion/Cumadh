@@ -56,6 +56,7 @@ namespace cre::gpu {
     CRE_VK_FN(vkCreatePipelineLayout)                                                                        \
     CRE_VK_FN(vkDestroyPipelineLayout)                                                                       \
     CRE_VK_FN(vkCreateGraphicsPipelines)                                                                     \
+    CRE_VK_FN(vkCreateComputePipelines)                                                                      \
     CRE_VK_FN(vkDestroyPipeline)                                                                             \
     CRE_VK_FN(vkCreateDescriptorSetLayout)                                                                   \
     CRE_VK_FN(vkDestroyDescriptorSetLayout)                                                                  \
@@ -63,6 +64,8 @@ namespace cre::gpu {
     CRE_VK_FN(vkDestroyDescriptorPool)                                                                       \
     CRE_VK_FN(vkAllocateDescriptorSets)                                                                      \
     CRE_VK_FN(vkUpdateDescriptorSets)                                                                        \
+    CRE_VK_FN(vkGetFenceStatus)                                                                              \
+    CRE_VK_FN(vkResetDescriptorPool)                                                                         \
     CRE_VK_FN(vkCmdPipelineBarrier2)                                                                         \
     CRE_VK_FN(vkCmdBeginRendering)                                                                           \
     CRE_VK_FN(vkCmdEndRendering)                                                                             \
@@ -75,6 +78,8 @@ namespace cre::gpu {
     CRE_VK_FN(vkCmdSetScissor)                                                                               \
     CRE_VK_FN(vkCmdDraw)                                                                                     \
     CRE_VK_FN(vkCmdDrawIndexed)                                                                              \
+    CRE_VK_FN(vkCmdDispatch)                                                                                 \
+    CRE_VK_FN(vkCmdFillBuffer)                                                                               \
     CRE_VK_FN(vkCmdCopyBuffer)                                                                               \
     CRE_VK_FN(vkCmdUpdateBuffer)                                                                             \
     CRE_VK_FN(vkCmdCopyBufferToImage)                                                                        \

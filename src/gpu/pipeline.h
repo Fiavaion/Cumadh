@@ -53,6 +53,16 @@ struct GraphicsPipelineDesc {
     uint32_t pushConstantBytes = 0; // one range, visible to vertex and fragment stages
 };
 
+// A compute pipeline (Vulkan 1.0 core): one shader, its specialization constants 0, 1, 2,
+// ... (each a uint32), one optional descriptor set layout (set 0) and one push-constant
+// range visible to the compute stage.
+struct ComputePipelineDesc {
+    std::span<const uint32_t> shader; // SPIR-V words
+    std::vector<uint32_t> constants;
+    VkDescriptorSetLayout descriptorSetLayout = VK_NULL_HANDLE;
+    uint32_t pushConstantBytes = 0;
+};
+
 class Pipeline {
   public:
     Pipeline() = default;
@@ -68,6 +78,7 @@ class Pipeline {
 
   private:
     friend Pipeline createGraphicsPipeline(const Device&, const GraphicsPipelineDesc&, std::string&);
+    friend Pipeline createComputePipeline(const Device&, const ComputePipelineDesc&, std::string&);
     void destroy();
 
     const Device* m_device = nullptr;
@@ -77,5 +88,6 @@ class Pipeline {
 
 // Returns an empty Pipeline and sets `error` on failure.
 Pipeline createGraphicsPipeline(const Device& device, const GraphicsPipelineDesc& desc, std::string& error);
+Pipeline createComputePipeline(const Device& device, const ComputePipelineDesc& desc, std::string& error);
 
 } // namespace cre::gpu
