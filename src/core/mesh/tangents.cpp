@@ -140,8 +140,8 @@ std::vector<Vec4> BasicTangentGenerator::cornerTangents(const Mesh& mesh,
         for (uint32_t i = 0; i < face.cornerCount; ++i) {
             const uint32_t corner = face.firstCorner + i;
             const Vec3 n = normals[mesh.corners[corner]];
-            Vec3 t = sums[cornerGroup[corner]];
-            t = normalize(t - n * dot(n, t));
+            // A sum of vectors in the normal's plane (all of a group share the vertex).
+            Vec3 t = normalize(sums[cornerGroup[corner]]);
             if (length(t) == 0.0f) {
                 t = anyPerpendicular(n);
             }

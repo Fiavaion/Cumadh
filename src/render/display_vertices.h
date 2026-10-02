@@ -17,10 +17,13 @@
 // normals and freeze values (extraPatch). Triangles index display vertices. The
 // wireframe keeps indexing slots: seams do not double its lines.
 //
-// UVs and tangents (core/mesh/tangents.h) depend on topology and the UV layout, not on
-// sculpting, except that a tangent should stay orthogonal to a normal that sculpting
-// turns; the shader re-orthogonalises it per pixel, so tangents are written by full
-// uploads only (each level shown, each scene loaded) and patches leave them alone.
+// UVs depend on topology and the UV layout only. Tangents (core/mesh/tangents.h) also
+// depend on the positions, but they are written by full uploads only (each level shown,
+// each scene loaded): patches leave them alone, so while a level is sculpted its tangents
+// are those of its last upload. The shader decodes normal maps in MikkTSpace's
+// unnormalised frame without re-orthogonalising (what bakers encode against), so a
+// sculpted level shows its map slightly off until it is shown again; a normal map belongs
+// to the level it was baked on, which is not being sculpted (ADR-018).
 
 #include "core/math/mat4.h"
 #include "core/math/vec.h"
