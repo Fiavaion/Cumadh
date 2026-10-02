@@ -320,3 +320,33 @@ retrospectively.
   offset bit-identical, because a zero weight round-trips through `setPositions` exactly
   on these meshes. The filter's observable effect is that frozen vertices are not in the
   undo record (nor re-smoothed); the test now checks that, and kills the mutant.
+- **LESSON-UI-011:** Qt does not hide a dock widget that is behind another in a tab
+  group: it moves it outside the window and keeps `isVisible()` true, so Tab, mnemonics
+  and shortcuts still reached about twenty controls nobody could see, and a dock's
+  `toggleViewAction()` hid a background panel instead of bringing it forward (M3 review
+  B1). Tell "on screen" by `isVisible() && !visibleRegion().isEmpty()`; disable an
+  off-screen panel's content (`app/dock_panels.h`), and make View commands show, raise
+  and focus. `cre --smoke-nav` walks a full Tab round from every panel.
+- **LESSON-TEST-025:** focus that reaches the viewport's `QWindowContainer` comes back to
+  it asynchronously, after the embedded window is activated: a check that moved focus
+  into a panel right after a Tab round landed on the container saw its focus stolen a few
+  events later. Let queued events drain (100 ms) between keyboard steps.
+- **LESSON-TEST-026:** Catch2 assertions are not thread-safe: a `REQUIRE` inside a
+  `parallelFor`/`WorkerPool` chunk runs on a worker thread. Record into plain data in the
+  chunk and assert on the calling thread afterwards.
+- **LESSON-BUILD-015:** Windows PowerShell 5.1 `Get-Content` without `-Encoding` reads a
+  BOM-less UTF-8 file as the ANSI code page; writing it back as UTF-8 double-encodes every
+  non-ASCII character ("0–%3" became "0â€“%3" in a tr() string). MSVC compiled it without
+  a word; Linux `cre_smoke_multires` caught it in the level indicator. Edit sources with
+  the Edit tool or Python (`encoding="utf-8"`), never a PowerShell read-modify-write.
+- **LESSON-PERF-009:** a per-vertex factor that is cheap (0.1 µs) is not cheap per dab at
+  5 M faces: a stamp's 0.5-0.9 ms a dab put the stroke worker behind 200 Hz and tripled
+  p95 latency. `parallelFor` starts threads per call (fine for a layer toggle, too dear
+  200 times a second); a pool whose threads sleep between dabs (`core/math/worker_pool.h`)
+  shares the work with the bits unchanged.
+- **LESSON-PERF-010:** a whole-level layer toggle at 5 M vertices is bound by memory, not
+  arithmetic: the canonical final reads every visible layer's offset per vertex (10
+  layers x 60 MB, plus smoothed, frame and detail), and the patch zeroes 140 MB of fresh
+  pages. Parallel listing, leaf flags and allocation took the apply step from about
+  160 ms to 100 ms; an incremental sum (add or subtract one layer) would read a tenth as
+  much but is not bit-exact with the canonical bottom-first order, which undo relies on.

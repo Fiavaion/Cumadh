@@ -662,6 +662,16 @@ paint (M4) will run inside it.
   while a stroke or an undo writes the meshes (the window re-exposed, a surface lost)
   uploads them under the mesh lock (`RenderThread::Setup::meshLock`), waiting for the
   writer but not past a stop request; before, it read them unlocked.
+- **A pool for a dab's per-vertex factors** (M3 review B2, 2026-10-02). A stamp or a
+  stencil costs about 0.1 µs per vertex (a bilinear lookup, and for the stencil a
+  projection), 0.5-0.9 ms per 5 M-face dab on one thread, and the worker fell behind a
+  200 Hz pen. The worker owns a `WorkerPool` (`core/math/worker_pool.h`): threads that
+  start on the first dab of 2048 vertices or more and then sleep on a condition variable
+  between dabs, so no thread is started per dab (`parallelFor` starts its threads per
+  call, fine for a layer toggle, not 200 times a second). `DabAlpha::modulate` shares a
+  dab's vertices out in chunks; each weight is written from its own vertex alone, so the
+  bits do not depend on the threads (goldens unchanged). The engine without a pool
+  (tests, fixtures) gives the same bits on one thread.
 - **What the worker sees.** The camera is copied at the press (Alt ends a stroke,
   MUDBOX_PARITY §2, so the view cannot change inside one); each sample carries the
   viewport size it was recorded at. Modifiers are read at the press: Ctrl inverts,
@@ -919,16 +929,19 @@ keep-freeze-as-boundary (PRD M5), read it.
   vertex stopped at 0.999998 and would still have moved by two millionths of the brush.
 - **Brushes (`sculpt/frozen_filter.h`).** Every weight is multiplied by `1 − freeze` at
   the gather (both copies of a symmetric dab weigh their own vertices; a Grab or Smear
-  latch takes the factor with the latch). Fully frozen vertices are also removed from the
-  write before `StrokeRecorder::recordBefore` and `setPositions`: a zero weight asks them
-  not to move, but an operator's arithmetic and `setPositions`' re-derivation of offsets
+  latch takes the factor with the latch). Vertices whose final weight is exactly 0 are
+  also removed from the write before `StrokeRecorder::recordBefore` and `setPositions`
+  (`WriteFilter`; M3 review F7 widened it from fully frozen vertices to every zero weight,
+  so a vertex the stamp or stencil masks out is left out too): a zero weight asks them not
+  to move, but an operator's arithmetic and `setPositions`' re-derivation of offsets
   (ADR-010) could change their last bit; removed, they are not written, recorded or
-  re-smoothed, and their base detail and layer offsets keep every bit. (On the test meshes
-  the zero weight alone already kept the bits: the filter's mutant was killed only by
+  re-smoothed, and their base detail and layer offsets keep every bit. A fully frozen
+  vertex always has weight 0 (`x * 0`), so one rule covers both. (On the test meshes the
+  zero weight alone already kept the bits: the filter's mutant was killed only by
   checking that frozen vertices stay out of the undo record, LESSON-TEST-024.) Topological
-  symmetry moves a partner by its source's displacement times its own `1 − freeze`. With
-  no mask the factor is exactly 1 and the filter passes the spans through, so every brush
-  golden is unchanged.
+  symmetry moves a partner by its source's displacement times its own `1 − freeze`, and
+  weighs it by its source's weight times that ratio. When no weight is 0 the filter
+  passes the spans through, so every brush golden is unchanged.
 - **The Freeze brush.** `BrushKind::Freeze` (the 18th, in §3's order); the stroke worker
   runs it through `sculpt::FreezeStroke`, not the `StrokeEngine` (which refuses it). Per
   dab: weight = falloff x strength x pressure; then paint `f + (1 − f) w`, Ctrl erase
@@ -938,7 +951,9 @@ keep-freeze-as-boundary (PRD M5), read it.
   in MUDBOX_PARITY). Symmetry: World and Local gather around the reflected hit; Tangent
   and Topological give each gathered vertex's partner the same weight; a vertex both
   reach takes the larger weight, once. It writes no sculpt layer (a locked layer does not
-  stop it). Stamps and stencils do not modulate it yet (their wiring is a parallel slice).
+  stop it). Stamps and stencils modulate it as any brush (`DabAlpha::factor`, TD-008
+  resolved): the stamp faces the camera, a World/Local mirror gather takes the mirror
+  image of the primary's placement, the stencil is read at each vertex's own pixel.
 - **Whole-level operations (`core/mesh/freeze_mask.h`).** Invert (`1 − f`), Clear,
   Freeze by Curvature and Freeze Border. The last two add to the mask (the larger of old
   and new), so they combine with painting and with each other. *Curvature*: the umbrella
