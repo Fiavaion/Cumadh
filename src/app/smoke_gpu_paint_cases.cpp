@@ -18,6 +18,7 @@
 
 #include <spdlog/spdlog.h>
 
+#include <QCoreApplication>
 #include <QStringList>
 
 #include <algorithm>
@@ -38,7 +39,7 @@ using paint::TextureFormat;
 using paint::TileKey;
 
 constexpr int kSide = 1024;
-constexpr int kUdim = 1001;
+constexpr int kUdim = kFirstUdim;
 constexpr Vec2 kViewport{800.0f, 600.0f};
 
 struct Case {
@@ -628,6 +629,10 @@ std::vector<GpuPaintCaseResult> runGpuPaintCases(VulkanViewport& viewport) {
         if (!only.isEmpty() && !c.name.contains(only)) {
             continue;
         }
+        // The cases run on the UI thread, which waits for each readback: let it handle its
+        // events between them, so the window never looks hung to the system (a window the
+        // system thinks hung can have its presentation, and so the render thread, held up).
+        QCoreApplication::processEvents();
         results.push_back(runCase(c, *fixture, viewport));
         const GpuPaintCaseResult& r = results.back();
         spdlog::info("GPU paint case '{}': {} {}", r.name.toStdString(),

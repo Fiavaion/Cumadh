@@ -669,6 +669,7 @@ PaintController::makeStroke(std::size_t object, const Camera& camera,
         QMetaObject::invokeMethod(
             this,
             [this, why] {
+                ++m_fallbacks;
                 emit message(
                     why == PaintFallback::Budget
                         ? tr("This stroke needed more GPU memory than the paint budget; it was painted "

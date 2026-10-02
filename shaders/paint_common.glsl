@@ -178,30 +178,58 @@ void storeTexel(uint slot, uint texel, vec4 value) {
 //
 // The CPU's `/` and std::sqrt round correctly (IEEE 754); Vulkan only promises 2.5 ULP for a
 // division and less for a square root, and GPUs use their reciprocal and reciprocal-square-
-// root units. Both are refined here by fused multiply-adds (Markstein's method), which gives
-// the correctly rounded result for finite, normal operands, so a weight computed on the GPU
-// is the CPU's to the last bit far more often (ADR-023 (c)). Zero, infinite, NaN and
-// subnormal cases keep the hardware's answer.
+// root units. Both are refined here (Markstein's method): the remainder is computed exactly
+// by Dekker's product (Veltkamp's split, which needs no fused multiply-add: Vulkan does not
+// promise one, and lavapipe computes fma() as a multiply and an add), and the correction is
+// added by fma(), a single rounding where the GPU fuses it (NVIDIA, AMD, Apple, Intel). Then
+// the result is the correctly rounded one for finite, normal operands, so a weight computed
+// on the GPU is the CPU's to the last bit (on the RTX 3080 every case of `cre
+// --smoke-gpu-paint`); without a fused fma it is within an ULP far more often (ADR-023 (c)). Zero, infinite, NaN and subnormal
+// cases, and operands so large the split could overflow, keep the hardware's answer.
+
+// a x b = p + e exactly (p the rounded product).
+void exactProduct(float a, float b, out float p, out float e) {
+    precise float pa = 4097.0 * a; // 2^12 + 1: splits a 24-bit significand in two halves
+    precise float ah = pa - (pa - a);
+    precise float al = a - ah;
+    precise float pb = 4097.0 * b;
+    precise float bh = pb - (pb - b);
+    precise float bl = b - bh;
+    precise float product = a * b;
+    precise float error = ((ah * bh - product) + ah * bl + al * bh) + al * bl;
+    p = product;
+    e = error;
+}
+
+bool refinable(float v) {
+    float m = abs(v);
+    return m >= 1.0e-18 && m <= 1.0e18; // well inside the normal range: the split and the remainder are exact
+}
 
 float divide(float a, float b) {
     precise float q = a / b;
-    if (q == 0.0 || isinf(q) || isnan(q) || isinf(b) || abs(b) < 1.17549435e-38 || abs(q) < 1.17549435e-38) {
+    if (q == 0.0 || !refinable(q) || !refinable(b) || !refinable(a)) {
         return q;
     }
+    float p;
+    float e;
+    exactProduct(q, b, p, e);
+    precise float r = (a - p) - e; // a - q b, exact (a - p by Sterbenz)
     precise float y = 1.0 / b;
-    precise float e = fma(-b, y, 1.0);
-    precise float y2 = fma(e, y, y);
-    precise float r = fma(-q, b, a);
-    precise float result = fma(r, y2, q);
+    precise float y2 = y + y * ((1.0 - b * y)); // one Newton step on the reciprocal
+    precise float result = fma(r, y2, q);      // one rounding where fma is fused (most GPUs)
     return result;
 }
 
 float squareRoot(float x) {
     precise float s = sqrt(x);
-    if (!(x > 0.0) || isinf(x) || x < 1.17549435e-38) {
+    if (!(x > 0.0) || !refinable(x)) {
         return s;
     }
-    precise float r = fma(-s, s, x);
+    float p;
+    float e;
+    exactProduct(s, s, p, e);
+    precise float r = (x - p) - e; // x - s s, exact
     precise float h = 0.5 / s;
     precise float result = fma(r, h, s);
     return result;

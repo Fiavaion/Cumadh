@@ -207,6 +207,8 @@ class PaintController final : public QObject {
     void setGpuPaintingAllowed(bool allowed) { m_gpuAllowed = allowed; }
     // Whether new strokes paint on the GPU.
     bool gpuPainting() const;
+    // GPU strokes that went on on the CPU so far (the paint smoke expects none).
+    int fallbacks() const { return m_fallbacks; }
 
   signals:
     void modeChanged(bool paintMode);
@@ -246,6 +248,7 @@ class PaintController final : public QObject {
 
     bool m_paintMode = false;
     bool m_gpuAllowed = true;
+    int m_fallbacks = 0;
     paint::PaintBrushKind m_brush = paint::PaintBrushKind::Paint;
     std::array<sculpt::BrushPreset, kPaintBrushCount> m_presets;
     Vec3 m_colour{0.8f, 0.2f, 0.1f};

@@ -22,7 +22,7 @@ namespace cre::app {
 namespace {
 
 constexpr int kSide = 1024;
-constexpr int kUdim = 1001;
+constexpr int kUdim = kFirstUdim;
 constexpr Vec2 kViewport{800.0f, 600.0f};
 const paint::TextureFormat kFormat{PixelType::UInt8, 4, ColorSpace::Srgb};
 

@@ -276,7 +276,17 @@ void PaintSmokeTest::buildSteps() {
     m_steps.push_back(
         {QStringLiteral("red-stroke"), [this] { stroke(pixelOf(0.2f, 0.52f), pixelOf(0.8f, 0.52f)); },
          [this] { return idle(); }, Picture::Changes, QStringLiteral("red"), QString(),
-         [this](const ReadbackImage& image) {
+         [this, paint](const ReadbackImage& image) {
+             // The path the app chose (ADR-023: the GPU where the renderer can, the CPU with
+             // --paint-cpu) is the one the channel paints on, and no stroke fell back.
+             const std::shared_ptr<PaintObject> object = paint->paintObject(0);
+             const auto textures = object ? object->textures.find(paint::PaintChannel::Diffuse)
+                                          : decltype(object->textures.end()){};
+             if (!object || textures == object->textures.end() ||
+                 textures->second->gpu() != paint->gpuPainting() || paint->fallbacks() != 0) {
+                 return QStringLiteral("the channel does not paint on the path the app chose (GPU: %1)")
+                     .arg(paint->gpuPainting());
+             }
              // The GPU texture after the frame that recorded the stroke's patches.
              if (const QString wrong = checkTile(kRedBlock[0], kRedBlock[1], 0, false); !wrong.isEmpty()) {
                  return wrong;
