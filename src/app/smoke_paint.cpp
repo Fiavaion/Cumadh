@@ -146,14 +146,14 @@ QPointF PaintSmokeTest::pixelOf(float x, float y) const {
     return {(ndcX + 1.0f) * 0.5f * viewport->width(), (1.0f - ndcY) * 0.5f * viewport->height()};
 }
 
-void PaintSmokeTest::stroke(QPointF from, QPointF to) {
+void PaintSmokeTest::stroke(QPointF from, QPointF to, bool release) {
     VulkanViewport* viewport = m_window->viewport();
     constexpr int kSamples = 40;
     for (int i = 0; i < kSamples; ++i) {
         const double t = static_cast<double>(i) / (kSamples - 1);
         const QPointF at = from + (to - from) * t;
         const bool first = i == 0;
-        const bool last = i == kSamples - 1;
+        const bool last = release && i == kSamples - 1;
         const QEvent::Type type = first  ? QEvent::MouseButtonPress
                                   : last ? QEvent::MouseButtonRelease
                                          : QEvent::MouseMove;
@@ -162,6 +162,14 @@ void PaintSmokeTest::stroke(QPointF from, QPointF to) {
         m_timestamp += 5;
     }
     viewport->hideBrushCursor(); // the ring would differ between frames compared pixel for pixel
+}
+
+void PaintSmokeTest::releaseAt(QPointF at) {
+    VulkanViewport* viewport = m_window->viewport();
+    qt_handleMouseEvent(viewport, at, viewport->mapToGlobal(at), Qt::NoButton, Qt::LeftButton,
+                        QEvent::MouseButtonRelease, Qt::NoModifier, m_timestamp);
+    m_timestamp += 5;
+    viewport->hideBrushCursor();
 }
 
 QString PaintSmokeTest::checkTile(int bx, int by, int level, bool zero) {
@@ -209,6 +217,19 @@ QString PaintSmokeTest::checkTile(int bx, int by, int level, bool zero) {
                     : QStringLiteral("block (%1, %2) holds no paint").arg(bx).arg(by);
     }
     m_log << QStringLiteral("GPU block (%1, %2) level %3 = composite").arg(bx).arg(by).arg(level);
+    return {};
+}
+
+QString PaintSmokeTest::checkPaintedBlocks() {
+    const std::array<std::array<int, 3>, 4> blocks = {{{kRedBlock[0], kRedBlock[1], 0},
+                                                       {kRedBlock[0], kRedBlock[1], 3},
+                                                       {kCrossBlock[0], kCrossBlock[1], 0},
+                                                       {kCrossBlock[0], kCrossBlock[1], 5}}};
+    for (const auto& [bx, by, level] : blocks) {
+        if (const QString wrong = checkTile(bx, by, level, false); !wrong.isEmpty()) {
+            return wrong;
+        }
+    }
     return {};
 }
 
@@ -328,6 +349,7 @@ void PaintSmokeTest::buildSteps() {
                            }
                            return checkTile(kCrossBlock[0], kCrossBlock[1], 5, false);
                        }});
+    buildProjectSteps();
 }
 
 void PaintSmokeTest::onFramePresented() {

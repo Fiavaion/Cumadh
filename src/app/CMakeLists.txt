@@ -143,6 +143,7 @@ add_executable(cre
   smoke_pbr.cpp
   smoke_paint.h
   smoke_paint.cpp
+  smoke_paint_project.cpp
   smoke_project.h
   smoke_project.cpp
   smoke_tablet.h

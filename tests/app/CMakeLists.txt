@@ -71,7 +71,11 @@ set_tests_properties(cre_smoke_pbr PROPERTIES LABELS gpu TIMEOUT 300)
 # MUDBOX_PARITY §7 paint layers and §9, ADR-019): paint mode, an 8 k Diffuse channel, a
 # stroke through the pen path, the GPU texture read back equal to the composite's blocks
 # (levels 0, 3 and 5), undo back to the empty frame pixel for pixel and an all-zero tile,
-# redo, a second layer and a Multiply blend. Fails on any validation error.
+# redo, a second layer and a Multiply blend; then, through PaintController as the one
+# paint owner (ADR-020 "Paint source"): Save, Open, New and Export refused while a paint
+# stroke is held (M2 B2), Save, New (no paint left), Open (layers, texels and composites
+# bit-identical, the frame pixel-identical, GPU blocks equal to the composite) and OBJ/FBX
+# export of the composite. Fails on any validation error.
 add_test(NAME cre_smoke_paint COMMAND cre --smoke-paint)
 set_tests_properties(cre_smoke_paint PROPERTIES LABELS gpu TIMEOUT 300)
 

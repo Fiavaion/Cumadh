@@ -2,6 +2,7 @@
 
 #include "app/background_job.h"
 #include "app/material_controller.h"
+#include "app/paint_controller.h"
 #include "app/qt_paths.h"
 #include "app/viewport/vulkan_viewport.h"
 #include "app/widget_keys.h"
@@ -213,15 +214,18 @@ void ExportController::run(const io::ExportOptions& options) {
     for (std::size_t i = 0; i < scene->objects.size(); ++i) {
         input->materials.emplace_back(m_materials->materialOf(i));
     }
-    if (m_paintSource) {
-        input->paint = m_paintSource();
+    std::shared_ptr<const void> keep; // the paint documents, alive until the export ends
+    if (m_paint != nullptr) {
+        PaintController::SceneDocuments paint = m_paint->sceneDocuments();
+        input->paint = std::move(paint.documents);
+        keep = std::move(paint.owner);
     }
     auto result = std::make_shared<io::ExportResult>();
     const std::shared_ptr<std::timed_mutex> lock = m_viewport->sharedMeshLock();
     const QString fileName = toQString(options.path.filename());
     m_job = BackgroundJob::start(
         m_window, tr("Export"), tr("Exporting %1…").arg(fileName), false,
-        [scene, input, options, result, lock](JobProgress& progress) {
+        [scene, keep, input, options, result, lock](JobProgress& progress) {
             const std::scoped_lock held(*lock);
             *result = io::exportScene(*input, options);
             progress.report(1.0);

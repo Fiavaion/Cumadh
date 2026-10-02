@@ -10,7 +10,6 @@
 #include "app/material_controller.h"
 #include "app/project_controller.h"
 #include "app/viewport/vulkan_viewport.h"
-#include "core/scene/scene.h"
 
 #include <QAction>
 #include <QKeySequence>
@@ -24,16 +23,10 @@ void MainWindow::createProjectCommands(QMenu* fileMenu) {
     m_project = new ProjectController(this, m_viewport, m_levels, m_materials, m_lighting, refusal);
     m_extractMaps = new ExtractMapsController(this, m_viewport, m_objectsDock, m_materials, refusal);
     m_export = new ExportController(this, m_viewport, m_materials, refusal);
-    // Until the paint panels own paint, what a project brought is what export writes.
-    m_export->setPaintSource([this] {
-        std::vector<const paint::PaintDocument*> documents;
-        if (const Scene* scene = m_viewport->scene()) {
-            for (std::size_t i = 0; i < scene->objects.size(); ++i) {
-                documents.push_back(m_project->paint(i).get());
-            }
-        }
-        return documents;
-    });
+    // The one owner of the scene's paint (made with the View menu, before this): Save,
+    // Open and Export use it (ADR-020 "Paint source").
+    m_project->setPaint(m_paint);
+    m_export->setPaint(m_paint);
     const auto status = [this](const QString& text) { statusBar()->showMessage(text, 15'000); };
     connect(m_project, &ProjectController::message, this, status);
     connect(m_extractMaps, &ExtractMapsController::message, this, status);

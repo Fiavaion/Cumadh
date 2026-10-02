@@ -4,6 +4,7 @@
 #include "app/level_controller.h"
 #include "app/lighting_controller.h"
 #include "app/material_controller.h"
+#include "app/paint_controller.h"
 #include "app/qt_paths.h"
 #include "app/viewport/vulkan_viewport.h"
 #include "core/scene/scene.h"
@@ -80,7 +81,6 @@ void ProjectController::sceneReplaced() {
     if (!m_replacing) {
         // Import (or anything else) replaced the scene: an untitled, unsaved project now.
         m_path.clear();
-        m_paint.clear();
         const Scene* scene = m_viewport->scene();
         m_untitledName = scene != nullptr && !scene->objects.empty()
                              ? QString::fromStdString(scene->objects.front().name)
@@ -114,11 +114,11 @@ bool ProjectController::replaceWithEmpty(QString* error) {
         }
         return false;
     }
+    // The new scene also clears the paint: PaintController follows sceneChanged.
     m_replacing = true;
     QString failure;
     const bool ok = m_viewport->setScene(std::make_shared<Scene>(), &failure);
     m_replacing = false;
-    m_paint.clear();
     m_path.clear();
     m_untitledName = tr("Untitled");
     m_lighting->setRig(defaultLightRig());
@@ -219,9 +219,19 @@ void ProjectController::open(const QString& path) {
                 m_viewport->camera() = *project.settings.camera;
                 m_viewport->notifyCameraChanged();
             }
-            m_paint.clear();
-            for (std::unique_ptr<paint::PaintDocument>& document : project.paint) {
-                m_paint.emplace_back(std::move(document));
+            // The scene's paint is PaintController's (cleared by setScene above); it adopts
+            // each object's loaded documents. A project whose paint cannot be shown is not
+            // given its path, so Save cannot overwrite the file without the paint.
+            if (const QString lost = adoptPaint(project.paint); !lost.isEmpty()) {
+                const QString text = tr("%1 was opened without its paint: %2").arg(fileName, lost);
+                m_path.clear();
+                m_untitledName = QFileInfo(path).completeBaseName();
+                m_levels->markSaved();
+                m_saved = snapshot();
+                refresh();
+                emit message(text);
+                emit opened(false, text);
+                return;
             }
             setPath(path);
             m_levels->markSaved(); // the new scene's (empty) history is the file's state
@@ -289,13 +299,12 @@ void ProjectController::saveTo(const QString& path) {
     request->settings.lights = state.lights;
     request->settings.camera = m_viewport->camera();
     request->settings.bookmarks = m_viewport->bookmarks();
-    std::vector<std::shared_ptr<paint::PaintDocument>> keep = m_paint; // alive until the save ends
-    if (m_paintSource) {
-        request->paint = m_paintSource();
-    } else {
-        for (const auto& document : m_paint) {
-            request->paint.push_back(document.get());
-        }
+    // The live paint documents, read on the worker under the mesh lock like the meshes.
+    std::shared_ptr<const void> keep;
+    if (m_paint != nullptr) {
+        PaintController::SceneDocuments paint = m_paint->sceneDocuments();
+        request->paint = std::move(paint.documents);
+        keep = std::move(paint.owner);
     }
     auto result = std::make_shared<io::ProjectSaveResult>();
     const std::shared_ptr<std::timed_mutex> lock = m_viewport->sharedMeshLock();
@@ -403,8 +412,20 @@ void ProjectController::fillRecentMenu(QMenu* menu) {
     connect(clear, &QAction::triggered, this, &ProjectController::clearRecentFiles);
 }
 
-std::shared_ptr<paint::PaintDocument> ProjectController::paint(std::size_t index) const {
-    return index < m_paint.size() ? m_paint[index] : nullptr;
+QString ProjectController::adoptPaint(std::vector<std::unique_ptr<paint::PaintDocument>>& documents) {
+    for (std::size_t i = 0; i < documents.size(); ++i) {
+        if (!documents[i]) {
+            continue;
+        }
+        if (m_paint == nullptr) {
+            return tr("there is no paint support to give it to.");
+        }
+        QString error;
+        if (!m_paint->adoptDocument(i, std::move(*documents[i]), &error)) {
+            return error;
+        }
+    }
+    return {};
 }
 
 void ProjectController::shutDown() {

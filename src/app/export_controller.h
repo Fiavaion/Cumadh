@@ -10,10 +10,10 @@
 // layers (flattened, or also one mesh file per layer), paint layers (flattened, or also
 // each layer), whether to copy the material's textures beside the file, and whether to
 // leave hidden models out. The export runs on a worker with progress (background_job.h),
-// waits for strokes and level jobs (the M2 B2 rule) and holds the mesh lock while it reads
-// the meshes.
-
-#include "paint/channel_stack.h"
+// waits for strokes (sculpt or paint) and level jobs (the M2 B2 rule) and holds the mesh
+// lock while it reads the meshes and the paint. The paint is PaintController's live
+// documents (the one owner, ADR-020 "Paint source"): each painted channel is written as its
+// composite (and each layer when asked) and referenced from the MTL or FBX material.
 
 #include <QDialog>
 #include <QObject>
@@ -39,6 +39,7 @@ namespace cre::app {
 
 class BackgroundJob;
 class MaterialController;
+class PaintController;
 class VulkanViewport;
 
 class ExportDialog final : public QDialog {
@@ -73,10 +74,8 @@ class ExportController final : public QObject {
 
     void showDialog();
     void run(const io::ExportOptions& options);
-    // Where each object's paint comes from (null: none).
-    void setPaintSource(std::function<std::vector<const paint::PaintDocument*>()> source) {
-        m_paintSource = std::move(source);
-    }
+    // The owner of the scene's paint, which is exported (null: no paint is written).
+    void setPaint(PaintController* paint) { m_paint = paint; }
 
     bool busy() const { return m_job != nullptr; }
     void shutDown();
@@ -90,7 +89,7 @@ class ExportController final : public QObject {
     VulkanViewport* m_viewport;
     MaterialController* m_materials;
     std::function<QString()> m_refusal;
-    std::function<std::vector<const paint::PaintDocument*>()> m_paintSource;
+    PaintController* m_paint = nullptr;
     QPointer<BackgroundJob> m_job;
 };
 

@@ -5,10 +5,12 @@
 // bit-exactly"; ADR-020).
 //
 // What a project holds: the scene (objects, levels, sculpt layers, freeze), each object's
-// material, the light rig, the camera and bookmarks, and each object's paint. Until the
-// paint panels own paint documents, this controller keeps the ones a project brought
-// (paint(i)), so saving the project again keeps them; setPaintSource() hands that job to
-// the paint side when it exists.
+// material, the light rig, the camera and bookmarks, and each object's paint. Paint has one
+// owner, PaintController (ADR-020 "Paint source"): Save writes its live documents
+// (PaintController::document), Open hands a project's documents to it
+// (PaintController::adoptDocument), and New, Open and Import clear it by replacing the
+// scene (PaintController follows VulkanViewport::sceneChanged). This controller keeps no
+// paint of its own.
 //
 // Modified: the edit history has moved from its saved state, or a material, the light rig
 // or an object's visibility differs from what was saved or opened. The window title shows
@@ -16,14 +18,14 @@
 // list ask first when there are unsaved changes (Save / Don't Save / Cancel).
 //
 // Scene replacement waits for the jobs that write the scene (the M2 B2 rule, MainWindow::
-// sceneChangeRefused): New and Open are refused while a stroke, a level command, an undo
-// or a redo is in flight, and so is Save (it reads the meshes). Opening and saving run on
+// sceneChangeRefused): New and Open are refused while a stroke (sculpt or paint), a level
+// or paint layer command, an undo or a redo is in flight, and so is Save (it reads the
+// meshes and the paint). Opening and saving run on
 // a worker with a progress dialog (background_job.h); the dialog is window-modal, so no
 // command or stroke starts meanwhile, and the save also holds the viewport's mesh lock.
 
 #include "core/material/light_rig.h"
 #include "core/material/material.h"
-#include "paint/channel_stack.h"
 
 #include <QObject>
 #include <QPointer>
@@ -37,12 +39,17 @@
 class QMenu;
 class QWidget;
 
+namespace cre::paint {
+class PaintDocument;
+}
+
 namespace cre::app {
 
 class BackgroundJob;
 class LevelController;
 class LightingController;
 class MaterialController;
+class PaintController;
 class VulkanViewport;
 
 class ProjectController final : public QObject {
@@ -80,12 +87,9 @@ class ProjectController final : public QObject {
     // and `then` runs once it has succeeded.
     bool maybeSave(std::function<void()> then);
 
-    // The paint of object `index` that a project brought, or null.
-    std::shared_ptr<paint::PaintDocument> paint(std::size_t index) const;
-    // Where Save takes each object's paint from instead (null: the documents above).
-    void setPaintSource(std::function<std::vector<const paint::PaintDocument*>()> source) {
-        m_paintSource = std::move(source);
-    }
+    // The owner of the scene's paint, which Save writes and Open fills (see above). Set
+    // once by the main window; without it projects are saved and opened without paint.
+    void setPaint(PaintController* paint) { m_paint = paint; }
 
     // Fills `menu` with the recent files (keyboard-numbered) and Clear Recent Files.
     void fillRecentMenu(QMenu* menu);
@@ -114,6 +118,8 @@ class ProjectController final : public QObject {
     void addRecent(const QString& path);
     void setPath(const QString& path);
     QString refusedBecause() const;
+    // Gives each loaded object's paint to PaintController; empty, or why it could not.
+    QString adoptPaint(std::vector<std::unique_ptr<paint::PaintDocument>>& documents);
 
     QWidget* m_window;
     VulkanViewport* m_viewport;
@@ -121,14 +127,13 @@ class ProjectController final : public QObject {
     MaterialController* m_materials;
     LightingController* m_lighting;
     std::function<QString()> m_refusal;
-    std::function<std::vector<const paint::PaintDocument*>()> m_paintSource;
+    PaintController* m_paint = nullptr;
 
     QString m_path;
     QString m_untitledName;
     Saved m_saved;
-    std::vector<std::shared_ptr<paint::PaintDocument>> m_paint;
     QPointer<BackgroundJob> m_job;
-    bool m_replacing = false; // our own setScene: keep the path and the paint
+    bool m_replacing = false; // our own setScene: keep the path
 };
 
 } // namespace cre::app

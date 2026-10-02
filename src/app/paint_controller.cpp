@@ -129,6 +129,15 @@ const paint::PaintDocument* PaintController::document(std::size_t object) const 
     return paint ? &paint->document : nullptr;
 }
 
+PaintController::SceneDocuments PaintController::sceneDocuments() const {
+    SceneDocuments result;
+    result.owner = m_scene;
+    for (const std::shared_ptr<PaintObject>& object : m_scene->objects) {
+        result.documents.push_back(object ? &object->document : nullptr);
+    }
+    return result;
+}
+
 std::vector<int> PaintController::udimsOf(std::size_t object) const {
     const cre::Scene* scene = m_viewport->scene();
     if (scene == nullptr || object >= scene->objects.size()) {

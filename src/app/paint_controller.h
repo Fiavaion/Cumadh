@@ -187,6 +187,15 @@ class PaintController final : public QObject {
     // busy or `object` is not in the scene. Not an undo step: a project load clears the
     // history.
     bool adoptDocument(std::size_t object, paint::PaintDocument document, QString* error);
+    // Every scene object's document (null where it has none), in scene order: what a
+    // project save or an export (ProjectController, ExportController) reads on its worker,
+    // under the mesh lock. `owner` keeps them alive until the job ends, even if the scene
+    // is replaced meanwhile (New, Open and Import are refused while such a job runs).
+    struct SceneDocuments {
+        std::vector<const paint::PaintDocument*> documents;
+        std::shared_ptr<const void> owner;
+    };
+    SceneDocuments sceneDocuments() const;
     // A job for the stroke worker: StrokeController::runOnWorker (set by the main window).
     void setWorkerRunner(std::function<void(std::function<void()>)> runner) {
         m_runOnWorker = std::move(runner);
