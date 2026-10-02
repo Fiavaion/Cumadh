@@ -44,9 +44,18 @@ VertexPatch makeVertexPatch(const Mesh& level, const LevelBvh& bvh, std::span<co
         offsetOfLeaf[leaf] = total;
         total += count;
     }
-    patch.positions.resize(total);
-    patch.normals.assign(total, Vec3{});
-    patch.freeze.resize(total);
+    // The three arrays side by side for a large patch: zeroing 140 MB of fresh pages for
+    // a whole-level layer's toggle took 40-50 ms on one thread (M3 review F3).
+    constexpr std::size_t kParallelAllocation = 1u << 18;
+    parallelFor(3, total >= kParallelAllocation ? 1 : 4, [&](std::size_t begin, std::size_t end) {
+        for (std::size_t array = begin; array < end; ++array) {
+            switch (array) {
+            case 0: patch.positions.resize(total); break;
+            case 1: patch.normals.assign(total, Vec3{}); break;
+            default: patch.freeze.resize(total); break;
+            }
+        }
+    });
     const std::span<const uint32_t> slotVertex = bvh.slotVertex();
 
     // The carried leaves split into contiguous groups, one per thread for a large patch (a

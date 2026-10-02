@@ -463,12 +463,35 @@ void LevelBvh::gather(const Mesh& level, Vec3 centre, float radius, std::vector<
 
 std::vector<uint32_t> LevelBvh::leavesOwning(std::span<const uint32_t> vertices) const {
     // A flag per leaf, not a sorted list per vertex: a layer toggle moves a million
-    // vertices of a thousand leaves (ADR-013).
+    // vertices of a thousand leaves (ADR-013), five million for a whole-level layer
+    // (M3 review F3). A large set is flagged by kMostParallelThreads chunks of vertices,
+    // each into its own flags (no two threads write one byte), then OR-ed together.
+    constexpr std::size_t kParallelVertices = 1u << 18;
     std::vector<uint8_t> owns(m_leaves.size(), 0);
-    for (const uint32_t v : vertices) {
-        const uint32_t leaf = leafOfVertex(v);
-        if (leaf != kNoIndex) {
-            owns[leaf] = 1;
+    const auto flag = [this, vertices](std::size_t begin, std::size_t end, std::vector<uint8_t>& into) {
+        for (std::size_t i = begin; i < end; ++i) {
+            const uint32_t leaf = leafOfVertex(vertices[i]);
+            if (leaf != kNoIndex) {
+                into[leaf] = 1;
+            }
+        }
+    };
+    if (vertices.size() < kParallelVertices) {
+        flag(0, vertices.size(), owns);
+    } else {
+        const std::size_t chunks = kMostParallelThreads;
+        const std::size_t perChunk = (vertices.size() + chunks - 1) / chunks;
+        std::vector<std::vector<uint8_t>> partial(chunks, std::vector<uint8_t>(m_leaves.size(), 0));
+        parallelFor(chunks, 1, [&](std::size_t begin, std::size_t end) {
+            for (std::size_t chunk = begin; chunk < end; ++chunk) {
+                flag(std::min(vertices.size(), chunk * perChunk),
+                     std::min(vertices.size(), (chunk + 1) * perChunk), partial[chunk]);
+            }
+        });
+        for (const std::vector<uint8_t>& flags : partial) {
+            for (std::size_t leaf = 0; leaf < owns.size(); ++leaf) {
+                owns[leaf] |= flags[leaf];
+            }
         }
     }
     std::vector<uint32_t> leaves;

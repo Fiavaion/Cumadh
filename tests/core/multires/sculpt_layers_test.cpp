@@ -93,6 +93,27 @@ TEST_CASE("Sparse layer offsets allocate blocks on first write and read zero els
     CHECK(full.byteSize() < std::size_t{100'000} * sizeof(Vec3) * 105 / 100 + 4096 * 64);
 }
 
+TEST_CASE("A large layer lists its non-zero vertices in ascending order, as a small one does",
+          "[core][layers]") {
+    // 3 M vertices: the chunks of blocks are counted and filled on several threads.
+    constexpr uint32_t kCount = 3'000'017; // 46 875 full blocks and a partial one
+    SparseOffsets offsets(kCount);
+    std::vector<uint32_t> expected;
+    for (uint32_t v = 0; v < kCount; v += 1 + (v * 7919u) % 97u) { // uneven gaps, many empty blocks
+        if ((v / 64) % 5 == 3) {
+            offsets.write(v) = Vec3{}; // allocated, zero: not listed
+            continue;
+        }
+        offsets.write(v) = Vec3{0.0f, 1.0f, 0.0f};
+        expected.push_back(v);
+    }
+    offsets.write(kCount - 1) = Vec3{1.0f, 0.0f, 0.0f}; // the last, partial block
+    if (expected.back() != kCount - 1) {
+        expected.push_back(kCount - 1);
+    }
+    CHECK(offsets.nonZeroVertices() == expected);
+}
+
 TEST_CASE("A level's final is smoothed + frame * (detail + visible layers x opacity), in stack order",
           "[core][layers]") {
     MultiresMesh mesh = sphereWithLevels(2);

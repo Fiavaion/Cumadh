@@ -1,5 +1,7 @@
 #include "core/multires/sculpt_layers.h"
 
+#include "core/math/parallel_for.h"
+
 #include <algorithm>
 #include <cmath>
 
@@ -18,21 +20,49 @@ Vec3& SparseOffsets::write(uint32_t v) {
 }
 
 std::vector<uint32_t> SparseOffsets::nonZeroVertices() const {
-    std::vector<uint32_t> vertices;
-    for (std::size_t block = 0; block < m_slotOfBlock.size(); ++block) {
-        const uint32_t slot = m_slotOfBlock[block];
-        if (slot == kNoBlock) {
-            continue;
-        }
-        const std::vector<Vec3>& values = m_blocks[slot];
-        const auto first = static_cast<uint32_t>(block << kBlockShift);
-        const auto end = static_cast<uint32_t>(std::min<std::size_t>(first + kBlockSize, m_count));
-        for (uint32_t v = first; v < end; ++v) {
-            if (isNonZero(values[v - first])) {
-                vertices.push_back(v);
+    // Two passes over chunks of blocks, the chunks on several threads for a large layer
+    // (a whole-level layer's toggle lists 5 M vertices, M3 review F3): count each chunk's
+    // non-zero vertices, then write them from the chunk's prefix sum. Ascending, the same
+    // list one pass would give.
+    constexpr std::size_t kBlocksPerChunk = 2048; // 131 072 vertices
+    constexpr std::size_t kParallelChunks = 8;
+    const std::size_t blocks = m_slotOfBlock.size();
+    const std::size_t chunks = (blocks + kBlocksPerChunk - 1) / kBlocksPerChunk;
+    const auto eachNonZero = [this, blocks](std::size_t chunk, auto&& found) {
+        const std::size_t end = std::min(blocks, (chunk + 1) * kBlocksPerChunk);
+        for (std::size_t block = chunk * kBlocksPerChunk; block < end; ++block) {
+            const uint32_t slot = m_slotOfBlock[block];
+            if (slot == kNoBlock) {
+                continue;
+            }
+            const std::vector<Vec3>& values = m_blocks[slot];
+            const auto first = static_cast<uint32_t>(block << kBlockShift);
+            const auto last = static_cast<uint32_t>(std::min<std::size_t>(first + kBlockSize, m_count));
+            for (uint32_t v = first; v < last; ++v) {
+                if (isNonZero(values[v - first])) {
+                    found(v);
+                }
             }
         }
+    };
+    std::vector<std::size_t> start(chunks + 1, 0);
+    parallelFor(chunks, kParallelChunks, [&](std::size_t begin, std::size_t end) {
+        for (std::size_t chunk = begin; chunk < end; ++chunk) {
+            std::size_t count = 0;
+            eachNonZero(chunk, [&count](uint32_t) { ++count; });
+            start[chunk + 1] = count;
+        }
+    });
+    for (std::size_t chunk = 0; chunk < chunks; ++chunk) {
+        start[chunk + 1] += start[chunk];
     }
+    std::vector<uint32_t> vertices(start[chunks]);
+    parallelFor(chunks, kParallelChunks, [&](std::size_t begin, std::size_t end) {
+        for (std::size_t chunk = begin; chunk < end; ++chunk) {
+            std::size_t next = start[chunk];
+            eachNonZero(chunk, [&](uint32_t v) { vertices[next++] = v; });
+        }
+    });
     return vertices;
 }
 
