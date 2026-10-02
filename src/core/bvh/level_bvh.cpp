@@ -8,6 +8,7 @@
 #include <atomic>
 #include <cmath>
 #include <limits>
+#include <memory>
 #include <thread>
 #include <utility>
 
@@ -162,25 +163,37 @@ std::shared_ptr<LevelBvh> LevelBvh::build(std::shared_ptr<const BaseBvh> base, c
     }
 
     // Owners: the lowest rank among the base faces using each vertex (a minimum, so the
-    // threads may meet vertices in any order).
+    // threads may meet vertices in any order and the result is the same). The minimum is
+    // taken in std::atomic storage, not through std::atomic_ref on the plain vector,
+    // which libc++ before 19 (Xcode 16's and clang 18's) does not provide; joining the
+    // threads orders the atomic writes before the copy out.
     const uint32_t vertexCount = level.vertexCount();
     const unsigned threads = threadCount != 0 ? threadCount : threadsFor(level.faceCount());
     std::vector<uint32_t>& owner = bvh->m_vertexOwner;
-    owner.assign(vertexCount, kNoIndex);
-    inChunks(baseFaces, threads, [&](unsigned, uint32_t rankBegin, uint32_t rankEnd) {
-        for (uint32_t rank = rankBegin; rank < rankEnd; ++rank) {
-            const FaceRun run = bvh->m_runs[rank];
-            for (uint32_t f = run.first; f < run.first + run.count; ++f) {
-                for (const uint32_t v : level.faceVertices(f)) {
-                    std::atomic_ref<uint32_t> slot(owner[v]);
-                    uint32_t current = slot.load(std::memory_order_relaxed);
-                    while (rank < current &&
-                           !slot.compare_exchange_weak(current, rank, std::memory_order_relaxed)) {
+    {
+        const std::unique_ptr<std::atomic<uint32_t>[]> lowest(new std::atomic<uint32_t>[vertexCount]);
+        for (uint32_t v = 0; v < vertexCount; ++v) {
+            lowest[v].store(kNoIndex, std::memory_order_relaxed);
+        }
+        inChunks(baseFaces, threads, [&](unsigned, uint32_t rankBegin, uint32_t rankEnd) {
+            for (uint32_t rank = rankBegin; rank < rankEnd; ++rank) {
+                const FaceRun run = bvh->m_runs[rank];
+                for (uint32_t f = run.first; f < run.first + run.count; ++f) {
+                    for (const uint32_t v : level.faceVertices(f)) {
+                        std::atomic<uint32_t>& slot = lowest[v];
+                        uint32_t current = slot.load(std::memory_order_relaxed);
+                        while (rank < current &&
+                               !slot.compare_exchange_weak(current, rank, std::memory_order_relaxed)) {
+                        }
                     }
                 }
             }
+        });
+        owner.resize(vertexCount);
+        for (uint32_t v = 0; v < vertexCount; ++v) {
+            owner[v] = lowest[v].load(std::memory_order_relaxed);
         }
-    });
+    }
     std::vector<uint32_t> slotStart(uint64_t{baseFaces} + 2, 0); // per rank, then the unowned
     for (const uint32_t rank : owner) {
         if (rank != kNoIndex) {
