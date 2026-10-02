@@ -6,12 +6,12 @@
 // A shelf holds one kind of alpha: the default library shipped in assets/stamps or
 // assets/stencils (with its index.json, sculpt/alpha_library.h), then the images of the
 // user's folder (<config>/stamps or <config>/stencils, read by listing, created on
-// first use). Each image is decoded here, in the app layer, with Qt (the core links no
-// image codec): QImage, converted to 8-bit grey (an alpha channel multiplies the grey,
-// so a transparent pixel is black), becomes a sculpt::AlphaImage shared with the
-// strokes that use it; a thumbnail is kept for the panel. Formats are those Qt reads:
-// PNG always, TIFF with Qt's image format plugin; an image that cannot be read is left
-// out with a warning naming it (a lab machine must still start with the rest).
+// first use). Each image is read by io/image (OpenImageIO; the core and the engines
+// link no image codec, ADR-015): PNG, TIFF and EXR, 8-bit, 16-bit or float, grey or
+// colour, converted to grey (an alpha channel multiplies the grey, so a transparent
+// pixel is black). It becomes a sculpt::AlphaImage shared with the strokes that use
+// it; a thumbnail made from it is kept for the panel. An image that cannot be read is
+// left out with a warning naming it (a lab machine must still start with the rest).
 //
 // Names: the default library's names, then the user's (file name without extension).
 // A user image named like a default one is listed as "Name (user)" so both stay
@@ -36,6 +36,8 @@ QString defaultAssetsDirectory();
 
 // Decodes `path` into an alpha image, or returns null with `error` set.
 std::shared_ptr<const sculpt::AlphaImage> decodeAlphaImage(const QString& path, QString* error);
+// The alpha as an 8-bit grey picture `size` pixels on its longer side, for the panels.
+QImage alphaThumbnail(const sculpt::AlphaImage& image, int size);
 
 class AlphaShelf final : public QObject {
     Q_OBJECT

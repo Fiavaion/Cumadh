@@ -17,9 +17,11 @@
 #include "app/stroke_controller.h"
 #include "app/viewport/vulkan_viewport.h"
 #include "app/vulkan_validation.h"
+#include "core/image/image.h"
 #include "core/mesh/primitives.h"
 #include "core/multires/multires_mesh.h"
 #include "core/scene/scene.h"
+#include "io/image/image_io.h"
 
 #include <QAction>
 #include <QApplication>
@@ -48,6 +50,8 @@
 #include <cstdlib>
 #include <cstring>
 #include <functional>
+#include <optional>
+#include <string>
 
 // Qt Test's input injection, exported by QtGui (as smoke_nav.cpp).
 Q_GUI_EXPORT void qt_handleMouseEvent(QWindow* window, const QPointF& local, const QPointF& global,
@@ -541,18 +545,22 @@ bool StampsSmokeTest::strokeMoves() {
 }
 
 void StampsSmokeTest::checkStrokes() {
-    QImage black(32, 32, QImage::Format_Grayscale8);
-    black.fill(0);
-    const QString stampFile = QDir(m_scratch).filePath(QStringLiteral("smoke_black.png"));
-    const QString stencilFile = QDir(m_scratch).filePath(QStringLiteral("smoke_black_stencil.png"));
-    check(black.save(stampFile) && black.save(stencilFile),
+    // A 16-bit TIFF stamp and a float EXR stencil (io/image, ADR-015), all black: the
+    // formats MUDBOX_PARITY §5 names beside PNG, read end to end.
+    const QString stampFile = QDir(m_scratch).filePath(QStringLiteral("smoke_black.tif"));
+    const QString stencilFile = QDir(m_scratch).filePath(QStringLiteral("smoke_black_stencil.exr"));
+    std::string imageError;
+    const std::optional<Image> words = Image::create(32, 32, 1, PixelType::UInt16, imageError);
+    const std::optional<Image> floats = Image::create(32, 32, 1, PixelType::Float32, imageError);
+    check(words && floats && io::writeImage(toPath(stampFile), *words).empty() &&
+              io::writeImage(toPath(stencilFile), *floats).empty(),
           QStringLiteral("the test images were not written"));
     QString error;
     const QStringList stamps = m_window->stamps()->addUserImages({stampFile}, &error);
     check(stamps == QStringList{QStringLiteral("smoke_black")},
           QStringLiteral("the user stamp was not added: %1").arg(error));
     check(
-        QFileInfo::exists(QDir(m_window->stamps()->userFolder()).filePath(QStringLiteral("smoke_black.png"))),
+        QFileInfo::exists(QDir(m_window->stamps()->userFolder()).filePath(QStringLiteral("smoke_black.tif"))),
         QStringLiteral("the user stamp is not in the user folder"));
     m_window->stencils()->addUserImages({stencilFile}, &error);
 

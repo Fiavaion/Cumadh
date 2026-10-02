@@ -1,6 +1,8 @@
 #include "app/alpha_shelf.h"
 
 #include "app/qt_paths.h"
+#include "core/image/image.h"
+#include "io/image/image_io.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -9,9 +11,12 @@
 
 #include <spdlog/spdlog.h>
 
-#include <span>
+#include <algorithm>
+#include <cmath>
+#include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace cre::app {
 
@@ -25,31 +30,55 @@ QString defaultAssetsDirectory() {
 }
 
 std::shared_ptr<const sculpt::AlphaImage> decodeAlphaImage(const QString& path, QString* error) {
-    QImage image(path);
-    if (image.isNull()) {
+    const io::ImageReadResult read = io::readImage(toPath(path));
+    if (!read.ok()) {
+        spdlog::info("{}", read.error);
         if (error != nullptr) {
             *error = QCoreApplication::translate("AlphaShelf", "%1 is not an image Cré can read")
                          .arg(QFileInfo(path).fileName());
         }
         return nullptr;
     }
-    // Grey from the colour, times the alpha channel (transparent counts as black).
-    const QImage grey = image.convertToFormat(QImage::Format_Grayscale8);
-    const QImage alpha = image.hasAlphaChannel() ? image.convertToFormat(QImage::Format_Alpha8) : QImage();
-    std::vector<uint8_t> samples(static_cast<std::size_t>(grey.width()) *
-                                 static_cast<std::size_t>(grey.height()));
-    for (int y = 0; y < grey.height(); ++y) {
-        const uchar* row = grey.constScanLine(y);
-        const uchar* alphaRow = alpha.isNull() ? nullptr : alpha.constScanLine(y);
-        for (int x = 0; x < grey.width(); ++x) {
-            const int value = alphaRow != nullptr ? (row[x] * alphaRow[x] + 127) / 255 : row[x];
-            samples[static_cast<std::size_t>(y) * static_cast<std::size_t>(grey.width()) +
-                    static_cast<std::size_t>(x)] = static_cast<uint8_t>(value);
-        }
-    }
+    const Image& image = read.image;
+    const int channels = image.channels();
+    const bool hasAlpha = channels == 2 || channels == 4;
+    const std::size_t pixels =
+        static_cast<std::size_t>(image.width()) * static_cast<std::size_t>(image.height());
     std::string message;
-    std::optional<sculpt::AlphaImage> decoded = sculpt::AlphaImage::fromBytes(
-        grey.width(), grey.height(), std::span<const uint8_t>(samples), message);
+    std::optional<sculpt::AlphaImage> decoded;
+    if (const std::vector<uint8_t>* bytes = image.uint8Samples()) {
+        // 8-bit files (the default libraries): integer maths, so a grey PNG's bytes are
+        // the alpha's bytes exactly. Grey from RGB by Rec. 709 luma weights (54, 183, 19
+        // of 256), times the alpha channel (transparent counts as black).
+        std::vector<uint8_t> samples(pixels);
+        for (std::size_t p = 0; p < pixels; ++p) {
+            const uint8_t* s = bytes->data() + p * static_cast<std::size_t>(channels);
+            int grey = channels >= 3 ? (54 * s[0] + 183 * s[1] + 19 * s[2] + 128) >> 8 : s[0];
+            if (hasAlpha) {
+                grey = (grey * s[channels - 1] + 127) / 255;
+            }
+            samples[p] = static_cast<uint8_t>(grey);
+        }
+        decoded = sculpt::AlphaImage::fromBytes(image.width(), image.height(), samples, message);
+    } else {
+        // 16-bit and float files (TIFF, EXR): the same in floats, clamped to [0, 1] (an
+        // EXR may hold anything; NaN counts as black).
+        std::vector<float> samples(pixels);
+        for (int y = 0; y < image.height(); ++y) {
+            for (int x = 0; x < image.width(); ++x) {
+                float grey = channels >= 3
+                                 ? 0.2126f * image.sample(x, y, 0) + 0.7152f * image.sample(x, y, 1) +
+                                       0.0722f * image.sample(x, y, 2)
+                                 : image.sample(x, y, 0);
+                if (hasAlpha) {
+                    grey *= image.sample(x, y, channels - 1);
+                }
+                samples[static_cast<std::size_t>(y) * static_cast<std::size_t>(image.width()) +
+                        static_cast<std::size_t>(x)] = grey > 0.0f ? std::min(grey, 1.0f) : 0.0f;
+            }
+        }
+        decoded = sculpt::AlphaImage::fromFloats(image.width(), image.height(), samples, message);
+    }
     if (!decoded) {
         if (error != nullptr) {
             *error =
@@ -58,6 +87,17 @@ std::shared_ptr<const sculpt::AlphaImage> decodeAlphaImage(const QString& path, 
         return nullptr;
     }
     return std::make_shared<const sculpt::AlphaImage>(std::move(*decoded));
+}
+
+QImage alphaThumbnail(const sculpt::AlphaImage& image, int size) {
+    QImage grey(image.width(), image.height(), QImage::Format_Grayscale8);
+    for (int y = 0; y < image.height(); ++y) {
+        uchar* row = grey.scanLine(y);
+        for (int x = 0; x < image.width(); ++x) {
+            row[x] = static_cast<uchar>(std::lround(std::clamp(image.texel(x, y), 0.0f, 1.0f) * 255.0f));
+        }
+    }
+    return grey.scaled(size, size, Qt::KeepAspectRatio, Qt::SmoothTransformation);
 }
 
 AlphaShelf::AlphaShelf(sculpt::AlphaKind kind, QString builtinFolder, QString userFolder, QObject* parent)
@@ -104,11 +144,8 @@ void AlphaShelf::addFolder(const QString& folder, bool user) {
         item.description = QString::fromStdString(entry.description);
         item.path = path;
         item.user = user;
+        item.thumbnail = alphaThumbnail(*image, kThumbnailSize);
         item.image = std::move(image);
-        item.thumbnail =
-            QImage(path)
-                .convertToFormat(QImage::Format_Grayscale8)
-                .scaled(kThumbnailSize, kThumbnailSize, Qt::KeepAspectRatio, Qt::SmoothTransformation);
         m_items.push_back(std::move(item));
     }
 }
