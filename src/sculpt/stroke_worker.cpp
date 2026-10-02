@@ -162,6 +162,7 @@ void StrokeWorker::process(std::deque<Item>& batch) {
             outcome.batches = std::exchange(m_batches, 0);
             outcome.dabMs = std::exchange(m_dabMs, 0.0);
             outcome.patchMs = std::exchange(m_patchMs, 0.0);
+            outcome.patchedVertices = std::exchange(m_patchedVertices, 0);
             sourceNs = std::numeric_limits<uint64_t>::max();
             m_engine.reset();
             m_freeze.reset();
@@ -200,8 +201,9 @@ void StrokeWorker::flushPatch(uint64_t sourceNs) {
     if (leaves.empty() || !m_sink) {
         return;
     }
-    m_sink(m_object, std::make_shared<const VertexPatch>(makeVertexPatch(m_mesh->level(level), *bvh, leaves)),
-           sourceNs);
+    auto patch = std::make_shared<const VertexPatch>(makeVertexPatch(m_mesh->level(level), *bvh, leaves));
+    m_patchedVertices += patch->positions.size();
+    m_sink(m_object, std::move(patch), sourceNs);
 }
 
 } // namespace cre::sculpt

@@ -145,6 +145,8 @@ class StrokeController final : public QObject {
         uint64_t hits = 0; // dabs that edited the mesh
         double dabMs = 0.0;
         double patchMs = 0.0;
+        uint64_t verticesMoved = 0;   // summed over dabs
+        uint64_t patchedVertices = 0; // summed over patches
         // Per phase of the dabs that edited the mesh (sculpt::StrokeStats).
         double findMs = 0.0;
         double brushMs = 0.0;

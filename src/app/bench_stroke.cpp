@@ -321,6 +321,13 @@ void StrokeBenchmark::report() {
              {"patchMsPerBatch",
               rounded(m_window->strokes()->totals().patchMs /
                       std::max<double>(1.0, double(m_window->strokes()->totals().batches)))},
+             // What a patch carries against what the dabs move (TD-006: whole 4096-face
+             // leaves at level 6 before leaves were split below a base face).
+             {"verticesMovedPerEditingDab", rounded(static_cast<double>(totals.verticesMoved) / hits, 1)},
+             {"verticesPatchedPerBatch",
+              rounded(static_cast<double>(totals.patchedVertices) /
+                          std::max<double>(1.0, double(m_window->strokes()->totals().batches)),
+                      1)},
              {"dabMsPerDab", rounded(m_window->strokes()->totals().dabMs /
                                      std::max<double>(1.0, double(m_window->strokes()->totals().dabs)))},
              // Per phase of an edit (folded in from the retired --bench-dab; StrokeStats).

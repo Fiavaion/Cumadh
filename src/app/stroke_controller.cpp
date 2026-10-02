@@ -501,6 +501,8 @@ void StrokeController::onStrokeFinished(sculpt::StrokeOutcome& outcome) {
     m_totals.hits += outcome.stats.hits;
     m_totals.dabMs += outcome.dabMs;
     m_totals.patchMs += outcome.patchMs;
+    m_totals.verticesMoved += outcome.stats.verticesMoved;
+    m_totals.patchedVertices += outcome.patchedVertices;
     m_totals.findMs += outcome.stats.findMs;
     m_totals.brushMs += outcome.stats.brushMs;
     m_totals.writeMs += outcome.stats.writeMs;

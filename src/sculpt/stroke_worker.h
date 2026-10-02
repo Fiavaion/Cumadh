@@ -88,6 +88,7 @@ struct StrokeOutcome {
     uint32_t batches = 0;
     double dabMs = 0.0;
     double patchMs = 0.0;
+    uint64_t patchedVertices = 0; // vertices carried by the stroke's patches (ADR-009, TD-006)
 };
 
 using PatchSink =
@@ -164,6 +165,7 @@ class StrokeWorker {
     uint32_t m_batches = 0;
     double m_dabMs = 0.0;
     double m_patchMs = 0.0;
+    uint64_t m_patchedVertices = 0;
 
     std::thread m_thread; // last: starts after every member above exists
 };
