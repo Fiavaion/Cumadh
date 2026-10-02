@@ -239,3 +239,32 @@ TEST_CASE("Each UDIM tile the UVs use becomes its own image", "[bake][udim]") {
     REQUIRE(one.maps[0].tiles.size() == 1);
     CHECK(one.maps[0].tiles[0].tile.udim() == 1003);
 }
+
+TEST_CASE("Each texel draws its own AO directions so noise averages out", "[bake][ao]") {
+    // One ray per texel beside the wall: a texel reads 0 or 1, and a column of texels (all
+    // at one distance from the wall) averages towards the analytic value only if every
+    // texel draws its own direction. Directions shared by all texels would give every
+    // texel of a column the same 0 or 1.
+    const Mesh target = testing::uvPlane(1, 1.0f);
+    const Mesh source = floorAndWall();
+    MapRequest ao;
+    ao.kind = MapKind::AmbientOcclusion;
+    ao.rays = 1;
+    ao.distance = 1.0f;
+    BakeSettings settings = raySettings(32, 128, ao);
+    settings.smoothTarget = false;
+    const BakeResult result = bakeMaps({&target, &source}, settings);
+    REQUIRE(result.ok);
+    double error = 0.0;
+    for (uint32_t x = 0; x < 32; ++x) {
+        double sum = 0.0;
+        for (uint32_t y = 0; y < 128; ++y) {
+            sum += result.maps[0].tiles[0].texel(x, y)[0];
+        }
+        const double k = 1.0 - (x + 0.5) / 32.0;
+        const double expected = 1.0 - (std::acos(k) - k * std::sqrt(1.0 - k * k)) / kPi;
+        error += std::fabs(sum / 128.0 - expected);
+    }
+    INFO("mean column error " << error / 32.0);
+    CHECK(error / 32.0 < 0.08);
+}

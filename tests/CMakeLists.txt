@@ -7,6 +7,7 @@ add_executable(cre_headless
   bake/bake_test_meshes.h
   bake/bake_test_meshes.cpp
   bake/tangent_space_test.cpp
+  bake/target_surface_test.cpp
   bake/uv_raster_test.cpp
   bake/vdm_reference.h
   bake/vdm_reference.cpp
@@ -120,6 +121,20 @@ target_link_libraries(cre_multires_bench PRIVATE cre_core cre_platform)
 cre_set_warnings(cre_multires_bench)
 add_test(NAME cre_multires_bench_small COMMAND cre_multires_bench --levels 3)
 set_tests_properties(cre_multires_bench_small PROPERTIES LABELS bench TIMEOUT 300)
+
+# cre_vdm_assets: writes the vector displacement validation assets (PRD M4 must) for
+# tools/vdm_validate.py, which applies them in Blender (Cycles) and Arnold. ctest only
+# checks that a small set is written; the validator runs the full size.
+add_executable(cre_vdm_assets
+  bake/vdm_assets_main.cpp
+  bake/bake_test_meshes.h
+  bake/bake_test_meshes.cpp
+  bake/vdm_reference.h
+  bake/vdm_reference.cpp)
+target_include_directories(cre_vdm_assets PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/bake")
+target_link_libraries(cre_vdm_assets PRIVATE cre_core cre_bake cre_io)
+cre_set_warnings(cre_vdm_assets)
+add_test(NAME cre_vdm_assets_small COMMAND cre_vdm_assets "${CMAKE_CURRENT_BINARY_DIR}/vdm_assets_small" 2 128)
 
 # cre_render_tests: CPU-side tests of the renderer's module. It links Vulkan headers
 # (through cre_render) but never calls Vulkan, so it runs without a GPU.
