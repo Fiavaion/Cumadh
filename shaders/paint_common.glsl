@@ -174,6 +174,39 @@ void storeTexel(uint slot, uint texel, vec4 value) {
     writeSample(base, first + CHANNELS - 1u, encodeAlpha(value.a));
 }
 
+// ---- Correctly rounded division and square root ---------------------------------------
+//
+// The CPU's `/` and std::sqrt round correctly (IEEE 754); Vulkan only promises 2.5 ULP for a
+// division and less for a square root, and GPUs use their reciprocal and reciprocal-square-
+// root units. Both are refined here by fused multiply-adds (Markstein's method), which gives
+// the correctly rounded result for finite, normal operands, so a weight computed on the GPU
+// is the CPU's to the last bit far more often (ADR-023 (c)). Zero, infinite, NaN and
+// subnormal cases keep the hardware's answer.
+
+float divide(float a, float b) {
+    precise float q = a / b;
+    if (q == 0.0 || isinf(q) || isnan(q) || isinf(b) || abs(b) < 1.17549435e-38 || abs(q) < 1.17549435e-38) {
+        return q;
+    }
+    precise float y = 1.0 / b;
+    precise float e = fma(-b, y, 1.0);
+    precise float y2 = fma(e, y, y);
+    precise float r = fma(-q, b, a);
+    precise float result = fma(r, y2, q);
+    return result;
+}
+
+float squareRoot(float x) {
+    precise float s = sqrt(x);
+    if (!(x > 0.0) || isinf(x) || x < 1.17549435e-38) {
+        return s;
+    }
+    precise float r = fma(-s, s, x);
+    precise float h = 0.5 / s;
+    precise float result = fma(r, h, s);
+    return result;
+}
+
 // ---- paint/blend_mode.h ---------------------------------------------------------------
 
 // paintOver: colour `c` laid on texel `t` with coverage `k`.
@@ -183,7 +216,7 @@ vec4 paintOver(vec4 t, vec4 c, float k) {
     if (!(a > 0.0)) {
         return vec4(t.rgb, 0.0);
     }
-    precise float inverse = 1.0 / a;
+    precise float inverse = divide(1.0, a);
     precise float r = (k * c.r + kept * t.r) * inverse;
     precise float g = (k * c.g + kept * t.g) * inverse;
     precise float b = (k * c.b + kept * t.b) * inverse;

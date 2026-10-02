@@ -124,8 +124,8 @@ bool texelInside(vec2 t0, vec2 t1, vec2 t2, float area, int x, int y) {
 
 vec3 insideWeights(vec2 t0, vec2 t1, vec2 t2, float area, int x, int y) {
     vec2 p = vec2(float(x) + 0.5, float(y) + 0.5);
-    precise vec3 w = vec3(edgeFunction(t1, t2, p) / area, edgeFunction(t2, t0, p) / area,
-                          edgeFunction(t0, t1, p) / area);
+    precise vec3 w = vec3(divide(edgeFunction(t1, t2, p), area), divide(edgeFunction(t2, t0, p), area),
+                          divide(edgeFunction(t0, t1, p), area));
     return w;
 }
 
@@ -162,18 +162,18 @@ float nearestOnTriangle(vec2 a, vec2 b, vec2 c, int x, int y, out vec3 w) {
         if (d3 >= 0.0 && d4 <= d3) {
             w = vec3(0.0, 1.0, 0.0);
         } else if (vc <= 0.0 && d1 >= 0.0 && d3 <= 0.0) {
-            precise float v = d1 / (d1 - d3);
+            precise float v = divide(d1, d1 - d3);
             w = vec3(1.0 - v, v, 0.0);
         } else if (d6 >= 0.0 && d5 <= d6) {
             w = vec3(0.0, 0.0, 1.0);
         } else if (vb <= 0.0 && d2 >= 0.0 && d6 <= 0.0) {
-            precise float v = d2 / (d2 - d6);
+            precise float v = divide(d2, d2 - d6);
             w = vec3(1.0 - v, 0.0, v);
         } else if (va <= 0.0 && (d4 - d3) >= 0.0 && (d5 - d6) >= 0.0) {
-            precise float v = (d4 - d3) / ((d4 - d3) + (d5 - d6));
+            precise float v = divide(d4 - d3, (d4 - d3) + (d5 - d6));
             w = vec3(0.0, 1.0 - v, v);
         } else {
-            precise float denominator = 1.0 / (va + vb + vc);
+            precise float denominator = divide(1.0, va + vb + vc);
             precise float v = vb * denominator;
             precise float u = vc * denominator;
             w = vec3(1.0 - v - u, v, u);
@@ -200,7 +200,7 @@ float falloff(float x) {
 }
 
 float vectorLength(vec3 v) {
-    return sqrt(dot3(v, v));
+    return squareRoot(dot3(v, v));
 }
 
 // sculpt/alpha_image.cpp clampedAxis / tiledAxis, as (i0, i1, t).
@@ -296,8 +296,8 @@ vec2 projectToPixel(vec3 point, uint dab, out bool ok) {
     }
     float halfWidth = jobFloat(dab + 25u);
     vec2 size = jobVec2(dab + 26u);
-    precise float nx = dot3(v, jobVec3(H + H_RIGHT)) / (depth * halfWidth);
-    precise float ny = dot3(v, jobVec3(H + H_UP)) / (depth * jobFloat(H + H_HALF_HEIGHT));
+    precise float nx = divide(dot3(v, jobVec3(H + H_RIGHT)), depth * halfWidth);
+    precise float ny = divide(dot3(v, jobVec3(H + H_UP)), depth * jobFloat(H + H_HALF_HEIGHT));
     precise vec2 pixel = vec2((nx + 1.0) * 0.5 * size.x, (1.0 - ny) * 0.5 * size.y);
     ok = true;
     return pixel;
@@ -327,7 +327,7 @@ float stampAt(vec3 p, uint dab) {
     float fade = jobFloat(dab + 23u);
     if (fade > 0.0) {
         precise float toBorder = 1.0 - max(abs(lu), abs(lv));
-        float t = clamp(toBorder / fade, 0.0, 1.0);
+        float t = clamp(divide(toBorder, fade), 0.0, 1.0);
         precise float smooth_ = t * t * (3.0 - 2.0 * t);
         value *= smooth_;
     }
@@ -506,7 +506,8 @@ void paintTexel(uint texel, int x, int y, uint triangle, vec3 w, uint live, uint
         int udim = int(job[r + 7u]);
         int square = udim - 1001;
         float s = float(g_side);
-        precise vec2 uv = vec2(float(square % 10) + (float(x) + 0.5) / s, float(square / 10 + 1) - (float(y) + 0.5) / s);
+        precise vec2 uv =
+            vec2(float(square % 10) + divide(float(x) + 0.5, s), float(square / 10 + 1) - divide(float(y) + 0.5, s));
         source = OP == OP_CLONE ? cloneSource(uv) : projectionSource(p, jobVec3(r + 17u), dab);
     }
     if (OP == OP_AIRBRUSH) {

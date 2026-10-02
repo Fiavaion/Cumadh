@@ -46,7 +46,7 @@ float blendChannel(uint mode, float b, float s) {
         if (s <= 0.5) {
             value = b - (1.0 - 2.0 * s) * b * (1.0 - b);
         } else {
-            precise float d = b <= 0.25 ? ((16.0 * b - 12.0) * b + 4.0) * b : sqrt(b);
+            precise float d = b <= 0.25 ? ((16.0 * b - 12.0) * b + 4.0) * b : squareRoot(b);
             value = b + (2.0 * s - 1.0) * (d - b);
         }
         break;
@@ -67,9 +67,9 @@ vec4 compositeLayer(uint mode, vec4 backdrop, vec4 source, float opacity) {
     precise float both = ab * as_;
     precise float onlyBackdrop = (1.0 - as_) * ab;
     precise vec4 out_;
-    out_.r = (onlySource * source.r + both * blendChannel(mode, backdrop.r, source.r) + onlyBackdrop * backdrop.r) / ao;
-    out_.g = (onlySource * source.g + both * blendChannel(mode, backdrop.g, source.g) + onlyBackdrop * backdrop.g) / ao;
-    out_.b = (onlySource * source.b + both * blendChannel(mode, backdrop.b, source.b) + onlyBackdrop * backdrop.b) / ao;
+    out_.r = divide(onlySource * source.r + both * blendChannel(mode, backdrop.r, source.r) + onlyBackdrop * backdrop.r, ao);
+    out_.g = divide(onlySource * source.g + both * blendChannel(mode, backdrop.g, source.g) + onlyBackdrop * backdrop.g, ao);
+    out_.b = divide(onlySource * source.b + both * blendChannel(mode, backdrop.b, source.b) + onlyBackdrop * backdrop.b, ao);
     out_.a = ao;
     return out_;
 }
