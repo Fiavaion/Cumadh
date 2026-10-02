@@ -350,3 +350,23 @@ retrospectively.
   pages. Parallel listing, leaf flags and allocation took the apply step from about
   160 ms to 100 ms; an incremental sum (add or subtract one layer) would read a tenth as
   much but is not bit-exact with the canonical bottom-first order, which undo relies on.
+- **LESSON-API-005:** OpenImageIO treats alpha as associated by default: its PNG and
+  TIFF readers multiply colour by an unassociated alpha, and the writers divide, so a
+  16-bit RGBA PNG did not round-trip bit for bit. Pass `oiio:UnassociatedAlpha = 1` both
+  in the reader's config spec and in the writer's spec (`io/image/image_io.cpp`).
+- **LESSON-BUILD-016:** in vcpkg manifest mode a transitive port's `default-features:
+  false` (OpenImageIO's on `tiff`) does not turn its defaults off; only the top-level
+  manifest can. To keep LZMA out of libtiff and bzip2/LZMA/zstd/OpenSSL out of
+  minizip-ng, `vcpkg.json` names both with `default-features: false` (and a `$comment`
+  saying why). Check `vcpkg install --dry-run` for what will actually be built. Also: the
+  OpenImageIO port at our baseline lists OpenColorIO as a plain dependency, so it is
+  built whatever the port's features say.
+- **LESSON-BUILD-017:** a link-graph check cannot keep a header out of a target that
+  shares vcpkg's include folder: every vcpkg package installs into one `include/`, which
+  any vcpkg dependency (spdlog) adds, so core could `#include <OpenImageIO/imageio.h>`
+  and even link inside an executable that also links `cre_io`. A source scan
+  (`cmake/CheckHeadlessIncludes.cmake`, a ctest) closes that.
+- **LESSON-TEST-027:** test a numbering's corners: UDIM tiles are 1001 + u + 10 v with
+  u 0..9, but the four-digit range ends at 9999, so the top row stops at u = 8. The first
+  `udimTile` checked u and v separately and returned 10000 for (9, 899); a test at the
+  range's corner found it (and an expectation of 9999 there that was wrong too).

@@ -1,10 +1,102 @@
 # STATUS.md: Cré
 
-Short and current. Updated 2026-10-02 (M3 review fixes).
+Short and current. Updated 2026-10-02 (M4 slice 1).
 
 ## Now
 
-**M3 (sculpt layers, masking, stamps and stencils): in progress on branch `m3`, stacked on
+**M4 (paint, materials, map extraction): in progress on branch `m4`, stacked on `m3` →
+`m2` → `m1` (none merged to main).** **Started with M3's user decisions still pending
+(user: "start m4", 2026-10-02):** the stamped-stroke cost (B2), whole-level layer toggles
+over 100 ms (F3) and what Lock to camera should do (F9), below; and M2's and M1's user
+checks, as before.
+
+### M4 slice 1: image I/O, TD-006, the M3 test gap (2026-10-02)
+
+- **Image files** (ADR-015): OpenImageIO 3.1.14 from vcpkg, no port features
+  (`tiff` pinned to ZIP + JPEG, `minizip-ng` to zlib; licences in RESEARCH §5, none GPL
+  or LGPL), linked privately by `cre_io` alone. `io/image/image_io.h` reads and writes
+  EXR (float or half; ZIP or PIZ), TIFF (8/16-bit, float; ZIP), PNG (8/16-bit), JPEG
+  (8-bit); samples unconverted (alpha left unassociated); a linear/sRGB tag (TIFF has
+  no linear tag: a linear integer TIFF reads back as sRGB, documented). `cre::Image`
+  (`core/image/image.h`) carries images to and from bake and paint. UDIM
+  (`io/image/udim.h`): tile 1001 + u + 10 v, `<UDIM>` patterns, discovery by listing.
+- **Isolation**: `cre_core` and `cre_sculpt` fail the configure step if their link
+  graph reaches an image codec; the ctest `cre_headless_sources_include_no_qt_vulkan_or_codecs`
+  scans `src/core`, `src/sculpt`, `src/bake`, `src/paint` for Qt, Vulkan or codec includes.
+- **Stamps and stencils** are decoded by io/image (`app/alpha_shelf.cpp`); QImage no
+  longer reads image files. 8-bit files keep their exact bytes (stamp goldens unchanged);
+  16-bit and float files go through floats. `cre --smoke-stamps` now adds a 16-bit TIFF
+  stamp and a float EXR stencil and checks both hold strokes back: closes M3's open
+  §5 item (TIFF needed an undeployed Qt plugin, EXR was not read).
+- **TD-006 resolved** (ADR-009 amended): on dense levels a base face is cut into cells
+  of at most 1024 faces (the descendants of one level-1 quad at level 6); ownership,
+  slots and leaves are per cell. Owner base faces (partial re-smoothing) and the face
+  order of every sum are unchanged: every golden passed untouched; patches stay
+  bit-identical to a full upload (tests).
+- **M3 test gap**: `A layer command makes the levels above stale and marks the vertices'
+  BVH leaves dirty` kills the reviewer's survivor `refreshFinals_not_written`.
+- `--bench-stroke` reports moved vertices per editing dab and patched vertices per batch.
+
+TD-006, per dab on level 6 (release, RTX 3080 Laptop, 32 GB with 8.7-11.3 GB
+available; not an idle machine: 14-24 % CPU from other work). A scratch driver (not
+committed, `D:\tmp\cre-m4s1\dab_bench.cpp`) on the `--bench-stroke` torus: 200 dabs of
+radius 2 % of the bounding sphere's diameter along the ring, each `setPositions` plus
+`takeDirtyLeaves` (edit), then `makeVertexPatch` (patch); ms p50 / p95, interleaved pairs:
+
+| 99 x 99 torus, level 6 (40.1 M faces) | Leaves | Moved / patched vertices (p50) | Edit | Patch | Edit + patch |
+|---|---|---|---|---|---|
+| before, run 1 | 9 801 | 55 666 / 200 640 | 7.16 / 8.83 | 15.9 / 22.2 | **23.2 / 30.4** |
+| before, run 2 | | | 7.56 / 9.88 | 17.2 / 23.9 | **25.0 / 34.1** |
+| before, run 3 | | | 6.85 / 8.61 | 15.7 / 20.8 | **22.7 / 29.0** |
+| before, run 4 | | | | | **21.6 / 27.3** |
+| after, run 1 | 39 204 | 55 666 / 119 726 | 5.22 / 6.41 | 3.50 / 4.73 | **8.67 / 11.1** |
+| after, runs 4 and 5 | | | | | **8.00 / 10.7**, **8.27 / 10.4** |
+| after, runs 2 and 3 (disturbed) | | | 7.15 / 64.2, 5.62 / 35.8 | 58.7 / 152, 4.05 / 42.4 | 78.7 / 199, 9.69 / 74.3 |
+
+A 50 x 50 torus at level 6 (10.2 M faces, dab radius scaled so it covers as many level
+faces): patched 212 928 -> 123 951, edit + patch p50 25.3-27.5 -> 8.1-10.5 ms (p95
+36.0-38.1 -> 10.7-11.3 in the undisturbed runs). Level 5 is a control: base faces there
+have 1 024 faces, so nothing is cut; `--bench-stroke 5000000` (3 pairs) patched the same
+~23 k vertices per batch and latency p95 15.4-23.1 before against 20.1-23.8 after, noise
+of the shared machine.
+
+`cre --bench-stroke 40000000` (3 interleaved pairs; 200 Hz pen, 20 strokes): at 40 M the
+worker falls seconds behind the pen in both builds, so the end-to-end latency is
+backlog, not dab cost (p95 12.8-25.7 s before, 6.0-13.6 s after). Per editing dab: find
+3.2-5.2 -> 2.7-3.9 ms, write 4.1-5.6 -> 2.5-3.4 ms; worker time per dab 31-55 -> 15-31 ms;
+patched vertices per batch 1.49-1.82 M -> 0.81-1.15 M; undo restored the level bit for
+bit and no validation error in every run. The worker's time per dab is two to five
+times its timed phases (find + brush + write, 5-11 ms), in both builds: something in the
+stroke path at 40 M outside the measured phases (or paging: the app holds about 8 GB
+here) costs more than the patches did. **Open**, not chased in this slice.
+
+Evidence (local, 2026-10-02):
+- Windows debug and release, MSVC warnings as errors: **403/403 ctest** each (383 before:
+  +4 image type, +10 image files, +3 UDIM, +1 BVH cells, +1 layer command, +1 include
+  scan). Debug was run `-j 4`: `cre_smoke_nav` lost
+  focus to a parallel GUI test once and passed alone; release ran the GPU tests serially.
+- Linux (Docker `cre-m4-s1-linux` on volume `cre-m2review-cache`, ubuntu 24.04, gcc 13.3
+  `-Werror`, Qt 6.11.2, xvfb + lavapipe; OpenImageIO built into the volume's vcpkg cache
+  by `cre-m4-s1-vcpkg`, 15 min): **399/399 `ctest -LE bench`** (the C-locale JSON case
+  skipped by design).
+- clang 18.1.3 + libc++ 18 (`-std=c++20 -stdlib=libc++ -fsyntax-only -Wall -Wextra
+  -Wshadow -Werror`, Docker `cre-m4-s1-clang`, OpenImageIO's Linux headers): all 85
+  `src/core`, `src/sculpt` and `src/io` sources clean.
+- gcc `-Wshadow -Werror` syntax check of every changed core, sculpt, io and test source
+  (Strawberry gcc); clang-format 23.1.1 clean; every file under 800 lines.
+- Mutants: 14, all killed (release, executable deleted before each build; rig
+  `D:\tmp\cre-m4s1\mutate.py`, logs in `D:\tmp\cre-m4s1\mutants\`). UDIM: tile offset 1000,
+  discovery accepting 1000, tiles sorted descending. Image files: float EXR written as
+  half (4 tests fail), 16-bit files read as float (3), associated alpha on read (3) and on
+  write (2), the colour tag ignored, a failed pixel read accepted (truncated files).
+  TD-006: neighbours dropped between cells of one base face (both vertex-patch
+  bit-identity tests, the neighbour invariant test and the cell test fail), no cells at
+  all (the cell test), first-come ownership (the thread-count determinism test). M3 gap:
+  `refreshFinals_not_written` (the new layer test: level 3 still current, no dirty
+  leaves). Isolation: `#include <OpenImageIO/imageio.h>` in `core/image/image.cpp` (the
+  include-scan ctest).
+
+**M3 (sculpt layers, masking, stamps and stencils): on branch `m3`, stacked on
 `m2` → `m1` (none merged to main).** **Started with M2's user checks still pending (user:
 "start m3", 2026-09-30):** M2 criterion 2's reading of the 16 ms, the brush defaults and
 the real-head symmetry check, and M1's hands-on hardware checks (below), are open.
@@ -328,7 +420,7 @@ MUDBOX_PARITY §5 checklist:
 
 | §5 item | Status | Evidence |
 |---|---|---|
-| Stamp library panel of image alphas | pass (PNG) | `cre --smoke-stamps` libraries: every default image listed with a thumbnail. TIFF needs Qt's imageformats plugin (not deployed), EXR is not read by Qt: listed files that cannot be decoded are skipped with a warning (open) |
+| Stamp library panel of image alphas | pass (PNG, TIFF, EXR; M4 slice 1) | `cre --smoke-stamps` libraries: every default image listed with a thumbnail; a 16-bit TIFF user stamp and a float EXR user stencil are listed and hold strokes back (decoded by io/image, ADR-015). A file that cannot be decoded is skipped with a warning |
 | Stamp user folders | pass | smoke: an image added to `<config>/stamps` is listed and used by a stroke |
 | Rotate fixed / follow stroke / random | pass | `stamp_test.cpp` (core); golden `brush_sculpt_stamp.json` (follow stroke); determinism test (random) |
 | Scale | pass | `stamp_test.cpp`; `A stamp multiplies each vertex's weight by the alpha under it` (scale 1.5) |
