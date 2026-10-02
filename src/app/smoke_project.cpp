@@ -1,0 +1,473 @@
+#include "app/smoke_project.h"
+
+#include "app/export_controller.h"
+#include "app/extract_maps_controller.h"
+#include "app/level_controller.h"
+#include "app/lighting_controller.h"
+#include "app/main_window.h"
+#include "app/material_controller.h"
+#include "app/project_controller.h"
+#include "app/qt_paths.h"
+#include "app/viewport/vulkan_viewport.h"
+#include "core/scene/scene.h"
+#include "core/undo/layer_commands.h"
+#include "io/export/export_scene.h"
+#include "io/fbx.h"
+
+#include <QAbstractButton>
+#include <QAbstractSpinBox>
+#include <QApplication>
+#include <QComboBox>
+#include <QDir>
+#include <QFileInfo>
+#include <QGroupBox>
+#include <QLabel>
+#include <QLineEdit>
+#include <QMap>
+#include <QSet>
+
+#include <cmath>
+#include <cstring>
+
+namespace cre::app {
+
+namespace {
+
+constexpr int kTickMs = 50;
+constexpr int kStepTicks = 60'000 / kTickMs;
+const QString kWait = QStringLiteral("wait");
+
+// An n x n grid of quads over [0, 1]^2 at z = 0, UVs (x, y).
+Mesh makeGrid(uint32_t n) {
+    Mesh mesh;
+    for (uint32_t j = 0; j <= n; ++j) {
+        for (uint32_t i = 0; i <= n; ++i) {
+            mesh.positions.push_back({static_cast<float>(i) / static_cast<float>(n),
+                                      static_cast<float>(j) / static_cast<float>(n), 0.0f});
+        }
+    }
+    for (uint32_t j = 0; j < n; ++j) {
+        for (uint32_t i = 0; i < n; ++i) {
+            const uint32_t corners[4] = {j * (n + 1) + i, j * (n + 1) + i + 1, (j + 1) * (n + 1) + i + 1,
+                                         (j + 1) * (n + 1) + i};
+            mesh.addFace({corners[0], corners[1], corners[2], corners[3]});
+            for (const uint32_t v : corners) {
+                mesh.uvs.push_back({mesh.positions[v].x, mesh.positions[v].y});
+            }
+        }
+    }
+    return mesh;
+}
+
+// Raises every third vertex of `level` by a bump into `layer`.
+bool raise(MultiresMesh& mesh, std::size_t level, uint32_t layer, float height) {
+    std::vector<uint32_t> vertices;
+    std::vector<Vec3> positions;
+    const Mesh& m = mesh.level(level);
+    for (uint32_t v = 0; v < m.vertexCount(); v += 3) {
+        const Vec3 p = m.positions[v];
+        vertices.push_back(v);
+        positions.push_back(p + Vec3{0.0f, 0.0f, height * std::sin(6.0f * p.x) * std::cos(5.0f * p.y)});
+    }
+    return mesh.setPositions(level, vertices, positions, layer);
+}
+
+template <typename T>
+bool sameBits(const std::vector<T>& a, const std::vector<T>& b) {
+    return a.size() == b.size() && (a.empty() || std::memcmp(a.data(), b.data(), a.size() * sizeof(T)) == 0);
+}
+
+// Every stored array of every level of two meshes, by bits.
+QString compareMeshes(const MultiresMesh& a, const MultiresMesh& b) {
+    if (a.levelCount() != b.levelCount() || a.activeLevel() != b.activeLevel()) {
+        return QStringLiteral("levels %1/%2, active %3/%4")
+            .arg(a.levelCount())
+            .arg(b.levelCount())
+            .arg(a.activeLevel())
+            .arg(b.activeLevel());
+    }
+    for (std::size_t k = 0; k < a.levelCount(); ++k) {
+        const MultiresLevel& la = a.levelData(k);
+        const MultiresLevel& lb = b.levelData(k);
+        if (!sameBits(la.mesh->positions, lb.mesh->positions) || !sameBits(la.detail, lb.detail) ||
+            !sameBits(la.mesh->freeze, lb.mesh->freeze) || !sameBits(la.mesh->uvs, lb.mesh->uvs) ||
+            la.layers.layers.size() != lb.layers.layers.size()) {
+            return QStringLiteral("level %1 differs").arg(k);
+        }
+        for (std::size_t i = 0; i < la.layers.layers.size(); ++i) {
+            const SculptLayer& x = la.layers.layers[i];
+            const SculptLayer& y = lb.layers.layers[i];
+            for (uint32_t v = 0; v < x.offsets.vertexCount(); ++v) {
+                const Vec3 p = x.offsets.at(v);
+                const Vec3 q = y.offsets.at(v);
+                if (std::memcmp(&p, &q, sizeof(Vec3)) != 0 || x.name != y.name || x.opacity != y.opacity) {
+                    return QStringLiteral("layer %1 of level %2 differs").arg(i).arg(k);
+                }
+            }
+        }
+    }
+    return {};
+}
+
+QString nameOf(QWidget* widget) {
+    return widget->objectName().isEmpty() ? widget->metaObject()->className() : widget->objectName();
+}
+
+QChar mnemonicOf(const QString& text) {
+    for (qsizetype i = 0; i + 1 < text.size(); ++i) {
+        if (text[i] == QLatin1Char('&')) {
+            if (text[i + 1] == QLatin1Char('&')) {
+                ++i;
+                continue;
+            }
+            return text[i + 1].toLower();
+        }
+    }
+    return {};
+}
+
+} // namespace
+
+QString checkDialogKeyboard(QWidget* dialog) {
+    QStringList problems;
+    QSet<QWidget*> chain;
+    QWidget* walk = dialog;
+    for (int i = 0; i < 2000; ++i) {
+        walk = walk->nextInFocusChain();
+        if (walk == dialog) {
+            break;
+        }
+        chain.insert(walk);
+    }
+    QMap<QChar, QStringList> mnemonics;
+    const QList<QLabel*> labels = dialog->findChildren<QLabel*>();
+    for (QWidget* control : dialog->findChildren<QWidget*>()) {
+        const bool input = qobject_cast<QAbstractButton*>(control) != nullptr ||
+                           qobject_cast<QComboBox*>(control) != nullptr ||
+                           qobject_cast<QAbstractSpinBox*>(control) != nullptr ||
+                           qobject_cast<QLineEdit*>(control) != nullptr;
+        QWidget* parent = control->parentWidget();
+        const bool part = parent != nullptr && (qobject_cast<QAbstractSpinBox*>(parent) != nullptr ||
+                                                qobject_cast<QComboBox*>(parent) != nullptr);
+        if (!input || part || !control->isVisibleTo(dialog)) {
+            continue;
+        }
+        if (!(control->focusPolicy() & Qt::TabFocus) || !chain.contains(control)) {
+            problems << QStringLiteral("%1 is not a Tab stop").arg(nameOf(control));
+        }
+        QString name = control->accessibleName();
+        if (auto* button = qobject_cast<QAbstractButton*>(control); name.isEmpty() && button != nullptr) {
+            name = button->text();
+        }
+        for (QLabel* label : labels) {
+            if (label->buddy() == control && name.isEmpty()) {
+                name = label->text();
+            }
+        }
+        if (name.isEmpty()) {
+            problems << QStringLiteral("%1 has no name").arg(nameOf(control));
+        }
+        if (auto* button = qobject_cast<QAbstractButton*>(control); button != nullptr) {
+            if (const QChar key = mnemonicOf(button->text()); !key.isNull()) {
+                mnemonics[key] << button->text();
+            }
+        }
+    }
+    for (QLabel* label : labels) {
+        if (label->buddy() != nullptr) {
+            if (const QChar key = mnemonicOf(label->text()); !key.isNull()) {
+                mnemonics[key] << label->text();
+            }
+        }
+    }
+    for (auto it = mnemonics.cbegin(); it != mnemonics.cend(); ++it) {
+        if (it.value().size() > 1) {
+            problems << QStringLiteral("Alt+%1 is used by %2")
+                            .arg(it.key(), it.value().join(QStringLiteral(", ")));
+        }
+    }
+    return problems.join(QStringLiteral("; "));
+}
+
+ProjectSmokeTest::ProjectSmokeTest(MainWindow* window) : m_window(window) {
+    m_timer.setInterval(kTickMs);
+    connect(&m_timer, &QTimer::timeout, this, &ProjectSmokeTest::tick);
+    connect(window->project(), &ProjectController::saved, this, [this](bool ok, const QString& text) {
+        m_saved = ok ? 1 : 0;
+        m_lastMessage = text;
+    });
+    connect(window->project(), &ProjectController::opened, this, [this](bool ok, const QString& text) {
+        m_opened = ok ? 1 : 0;
+        m_lastMessage = text;
+    });
+    connect(window->extractMaps(), &ExtractMapsController::finished, this,
+            [this](bool ok, const QString& text) {
+                m_extracted = ok ? 1 : 0;
+                m_lastMessage = text;
+            });
+    connect(window->exporter(), &ExportController::finished, this, [this](bool ok, const QString& text) {
+        m_exported = ok ? 1 : 0;
+        m_lastMessage = text;
+    });
+}
+
+void ProjectSmokeTest::start() {
+    if (!m_folder.isValid()) {
+        finish(SmokeResult::BrokenPromise, QStringLiteral("FAIL, no temporary folder"));
+        return;
+    }
+    MultiresMesh mesh(makeGrid(6));
+    for (int i = 0; i < 2; ++i) {
+        if (mesh.addLevel().status != AddLevelStatus::Added) {
+            finish(SmokeResult::BrokenPromise, QStringLiteral("FAIL, cannot add a level"));
+            return;
+        }
+    }
+    AddLayerCommand layer(mesh, 2, "Detail");
+    const std::vector<uint32_t> frozen = {0, 5, 10};
+    const std::vector<float> values = {1.0f, 0.5f, 1.0f};
+    if (!raise(mesh, 2, kBaseDetail, 0.05f) || !layer.redo() || !raise(mesh, 2, layer.id(), 0.02f) ||
+        !mesh.setFreeze(0, frozen, values)) {
+        finish(SmokeResult::BrokenPromise, QStringLiteral("FAIL, cannot sculpt the grid"));
+        return;
+    }
+    auto scene = std::make_shared<Scene>();
+    scene->objects.push_back(SceneObject{"grid", std::move(mesh), true});
+    m_original = std::make_shared<Scene>(*scene);
+    QString error;
+    if (!m_window->viewport()->setScene(scene, &error)) {
+        finish(SmokeResult::ImportFailed, QStringLiteral("FAIL, the grid could not be shown: %1").arg(error));
+        return;
+    }
+    buildSteps();
+    m_timer.start();
+}
+
+void ProjectSmokeTest::buildSteps() {
+    ProjectController* project = m_window->project();
+    MaterialController* materials = m_window->materials();
+    const QString path = m_folder.filePath(QStringLiteral("grid.cre"));
+    Material skin = defaultMaterial();
+    skin.name = "Skin";
+    skin.channel(MaterialChannel::Diffuse).value = Vec3{0.7f, 0.4f, 0.3f};
+    LightRig rig = defaultLightRig();
+    rig.exposure = 0.5f;
+
+    m_steps.push_back({QStringLiteral("save"),
+                       [=, this] {
+                           materials->setMaterialOf(0, skin);
+                           m_window->lighting()->setRig(rig);
+                           m_window->viewport()->camera().yaw = 0.4f;
+                           m_window->viewport()->notifyCameraChanged();
+                           if (!project->isModified() || !m_window->isWindowModified()) {
+                               m_lastMessage = QStringLiteral("a new scene is not marked modified");
+                               m_saved = 0;
+                               return;
+                           }
+                           project->saveTo(path);
+                       },
+                       [=, this]() -> QString {
+                           if (m_saved < 0) {
+                               return kWait;
+                           }
+                           if (m_saved == 0) {
+                               return m_lastMessage;
+                           }
+                           if (project->isModified() || m_window->isWindowModified()) {
+                               return QStringLiteral("still modified after saving");
+                           }
+                           if (project->recentFiles().value(0) != QFileInfo(path).absoluteFilePath()) {
+                               return QStringLiteral("the file is not first in Open Recent");
+                           }
+                           return {};
+                       }});
+    m_steps.push_back({QStringLiteral("a material change marks the project modified"),
+                       [=] {
+                           Material changed = skin;
+                           changed.channel(MaterialChannel::Gloss).value = Vec3{0.9f, 0.9f, 0.9f};
+                           materials->setMaterialOf(0, changed);
+                       },
+                       [=]() -> QString {
+                           return project->isModified() ? QString() : QStringLiteral("not marked modified");
+                       }});
+    m_steps.push_back({QStringLiteral("open is refused while a level job runs (B2)"),
+                       [=, this] {
+                           m_window->levels()->addLevel();
+                           if (!m_window->levels()->busy()) {
+                               m_lastMessage = QStringLiteral("adding a level did not start a job");
+                               m_opened = 2;
+                               return;
+                           }
+                           project->open(path);
+                       },
+                       [=, this]() -> QString {
+                           if (m_opened != 0) {
+                               return m_opened == 2 ? m_lastMessage : QStringLiteral("open was not refused");
+                           }
+                           if (m_window->levels()->busy()) {
+                               return kWait;
+                           }
+                           m_opened = -1;
+                           return {};
+                       }});
+    m_steps.push_back({QStringLiteral("open brings everything back"), [=] { project->open(path); },
+                       [=, this]() -> QString {
+                           if (m_opened < 0) {
+                               return kWait;
+                           }
+                           if (m_opened == 0) {
+                               return m_lastMessage;
+                           }
+                           const Scene* scene = m_window->viewport()->scene();
+                           if (scene == nullptr || scene->objects.size() != 1) {
+                               return QStringLiteral("the scene did not come back");
+                           }
+                           if (const QString diff =
+                                   compareMeshes(m_original->objects[0].mesh, scene->objects[0].mesh);
+                               !diff.isEmpty()) {
+                               return diff;
+                           }
+                           if (!(materials->materialOf(0) == skin)) {
+                               return QStringLiteral("the material is not the saved one");
+                           }
+                           if (!(m_window->lighting()->rig() == rig)) {
+                               return QStringLiteral("the light rig is not the saved one");
+                           }
+                           if (m_window->viewport()->camera().yaw != 0.4f) {
+                               return QStringLiteral("the camera is not the saved one");
+                           }
+                           if (project->isModified()) {
+                               return QStringLiteral("modified right after opening");
+                           }
+                           return {};
+                       }});
+    m_steps.push_back(
+        {QStringLiteral("extract maps"),
+         [=, this] {
+             ExtractRequest request;
+             request.targetObject = 0;
+             request.targetLevel = 0;
+             request.sourceLevel = 2;
+             request.settings.width = request.settings.height = 512;
+             bake::MapRequest normal;
+             normal.kind = bake::MapKind::TangentNormal;
+             bake::MapRequest displacement;
+             displacement.kind = bake::MapKind::Displacement;
+             displacement.normalise = true;
+             request.settings.maps = {normal, displacement};
+             request.depth = MapDepth::Bits16;
+             request.format = MapFormat::Png;
+             request.folder = m_folder.filePath(QStringLiteral("maps"));
+             request.baseName = QStringLiteral("grid");
+             m_window->extractMaps()->run(request);
+         },
+         [=, this]() -> QString {
+             if (m_extracted < 0) {
+                 return kWait;
+             }
+             if (m_extracted == 0) {
+                 return m_lastMessage;
+             }
+             const QDir maps(m_folder.filePath(QStringLiteral("maps")));
+             for (const QString& file : {QStringLiteral("grid_normal_tangent.1001.png"),
+                                         QStringLiteral("grid_displacement.1001.png")}) {
+                 if (!QFileInfo::exists(maps.filePath(file))) {
+                     return QStringLiteral("%1 was not written").arg(file);
+                 }
+             }
+             const std::string texture = materials->materialOf(0).channel(MaterialChannel::Normal).texture;
+             if (!QString::fromStdString(texture).endsWith(QStringLiteral("grid_normal_tangent.1001.png"))) {
+                 return QStringLiteral("the normal map is not on the material");
+             }
+             return {};
+         }});
+    m_steps.push_back({QStringLiteral("export FBX"),
+                       [=, this] {
+                           io::ExportOptions options;
+                           options.path = toPath(m_folder.filePath(QStringLiteral("grid.fbx")));
+                           m_window->exporter()->run(options);
+                       },
+                       [=, this]() -> QString {
+                           if (m_exported < 0) {
+                               return kWait;
+                           }
+                           if (m_exported == 0) {
+                               return m_lastMessage;
+                           }
+                           const io::SceneReadResult read =
+                               io::loadFbxFile(toPath(m_folder.filePath(QStringLiteral("grid.fbx"))));
+                           const Scene* scene = m_window->viewport()->scene();
+                           if (!read.ok() || read.scene.objects.size() != 1 ||
+                               read.scene.objects[0].mesh.base().vertexCount() !=
+                                   scene->objects[0].mesh.active().vertexCount()) {
+                               return QStringLiteral("the FBX does not read back with the shown level");
+                           }
+                           return {};
+                       }});
+    m_steps.push_back({QStringLiteral("dialogs work from the keyboard"), [] {},
+                       [this]() -> QString {
+                           std::vector<ExtractObject> objects = {{QStringLiteral("grid"), 3, 2, true}};
+                           ExtractMapsDialog extract(objects, 0, m_folder.path(), m_window);
+                           extract.show();
+                           QString problems = checkDialogKeyboard(&extract);
+                           extract.reject();
+                           ExportDialog exporter(m_folder.filePath(QStringLiteral("x.obj")), 2, m_window);
+                           exporter.show();
+                           const QString more = checkDialogKeyboard(&exporter);
+                           exporter.reject();
+                           if (!more.isEmpty()) {
+                               problems += (problems.isEmpty() ? QString() : QStringLiteral("; ")) + more;
+                           }
+                           return problems;
+                       }});
+    m_steps.push_back({QStringLiteral("new project"),
+                       [=, this] {
+                           QString error;
+                           if (!project->replaceWithEmpty(&error)) {
+                               m_lastMessage = error;
+                           }
+                       },
+                       [=, this]() -> QString {
+                           const Scene* scene = m_window->viewport()->scene();
+                           if (scene == nullptr || !scene->objects.empty() ||
+                               !project->currentPath().isEmpty() || project->isModified()) {
+                               return QStringLiteral("not an empty, untitled, unmodified project");
+                           }
+                           return {};
+                       }});
+}
+
+void ProjectSmokeTest::tick() {
+    if (m_step >= m_steps.size()) {
+        finish(SmokeResult::Pass, QStringLiteral("PASS, %1 project steps").arg(m_steps.size()));
+        return;
+    }
+    Step& step = m_steps[m_step];
+    if (!m_acted) {
+        m_acted = true;
+        m_ticks = 0;
+        step.act();
+        return;
+    }
+    const QString result = step.check();
+    if (result == kWait) {
+        if (++m_ticks > kStepTicks) {
+            finish(SmokeResult::Timeout, QStringLiteral("FAIL, timed out in step '%1'").arg(step.name));
+        }
+        return;
+    }
+    if (!result.isEmpty()) {
+        finish(SmokeResult::BrokenPromise, QStringLiteral("FAIL, step '%1': %2").arg(step.name, result));
+        return;
+    }
+    ++m_step;
+    m_acted = false;
+}
+
+void ProjectSmokeTest::finish(SmokeResult result, const QString& message) {
+    m_timer.stop();
+    reportSmokeResult(result, message);
+    QCoreApplication::exit(static_cast<int>(result));
+}
+
+} // namespace cre::app

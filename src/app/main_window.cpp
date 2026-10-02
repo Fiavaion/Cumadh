@@ -2,6 +2,8 @@
 
 #include "app/brush_dock.h"
 #include "app/camera_dock.h"
+#include "app/export_controller.h"
+#include "app/extract_maps_controller.h"
 #include "app/falloff_dock.h"
 #include "app/freeze_controller.h"
 #include "app/hotkeys.h"
@@ -11,6 +13,7 @@
 #include "app/level_controller.h"
 #include "app/objects_dock.h"
 #include "app/preferences/preferences_dialog.h"
+#include "app/project_controller.h"
 #include "app/qt_paths.h"
 #include "app/stroke_controller.h"
 #include "app/symmetry_controller.h"
@@ -129,6 +132,11 @@ MainWindow::~MainWindow() {
 }
 
 void MainWindow::closeEvent(QCloseEvent* event) {
+    // Unsaved changes: Save (then close once saved), Don't Save, or Cancel (ADR-020).
+    if (m_project != nullptr && !m_project->maybeSave([this] { close(); })) {
+        event->ignore();
+        return;
+    }
     stopBackgroundWork(); // closing during a long level build waits for it
     QMainWindow::closeEvent(event);
 }
@@ -137,6 +145,11 @@ void MainWindow::stopBackgroundWork() {
     // Strokes first: their undo records go to the level controller's history.
     m_strokes->shutDown();
     m_levels->shutDown();
+    if (m_project != nullptr) {
+        m_project->shutDown();
+        m_extractMaps->shutDown();
+        m_export->shutDown();
+    }
 }
 
 QString MainWindow::sceneChangeRefused() const {
@@ -145,6 +158,9 @@ QString MainWindow::sceneChangeRefused() const {
     }
     if (m_strokes->strokeInProgress()) {
         return tr("A stroke is still being applied.");
+    }
+    if (m_project != nullptr && (m_project->busy() || m_extractMaps->busy() || m_export->busy())) {
+        return tr("A project, export or map extraction job is still running.");
     }
     return {};
 }
@@ -239,6 +255,7 @@ void MainWindow::createMenus() {
     createMeshMenu();
     createSculptMenu();
     createViewMenu();
+    createProjectCommands(fileMenu);
 }
 
 void MainWindow::updateHistoryActions() {
@@ -321,6 +338,7 @@ void MainWindow::createMeshMenu() {
     // MUDBOX_PARITY §11 Mesh menu (add and delete levels) with the §8 default hotkeys:
     // Shift+D adds a level, Page Up/Page Down step between levels.
     QMenu* meshMenu = menuBar()->addMenu(tr("&Mesh"));
+    m_meshMenu = meshMenu;
     struct Command {
         const char* id;
         QString text;
@@ -555,6 +573,10 @@ void MainWindow::showPreferences() {
 }
 
 void MainWindow::importMeshWithDialog() {
+    // Import replaces the scene: unsaved changes are offered a save first (ADR-020).
+    if (m_project != nullptr && !m_project->maybeSave([this] { importMeshWithDialog(); })) {
+        return;
+    }
     // "All supported meshes (*.obj *.ply)" followed by one entry per format.
     QStringList allPatterns;
     QStringList filters;

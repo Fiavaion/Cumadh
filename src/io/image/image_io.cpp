@@ -2,12 +2,14 @@
 
 #include "io/file_util.h"
 
+#include <OpenImageIO/filesystem.h>
 #include <OpenImageIO/imageio.h>
 
 #include <algorithm>
 #include <cctype>
 #include <memory>
 #include <system_error>
+#include <utility>
 
 namespace cre::io {
 namespace {
@@ -109,6 +111,90 @@ std::string failure(const std::filesystem::path& path, const char* what, Stream*
     return std::string(what) + " " + detail::displayPath(path) + ": " + detail;
 }
 
+// Reads the whole first subimage of an opened input; `path` names it in messages.
+ImageReadResult readOpened(OIIO::ImageInput& input, const std::filesystem::path& path) {
+    ImageReadResult result;
+    const OIIO::ImageSpec& spec = input.spec();
+    if (spec.depth > 1) {
+        result.error = detail::displayPath(path) + " is a volume image; Cré reads flat images only";
+        return result;
+    }
+    if (spec.nchannels > Image::kMaxChannels) {
+        result.error = detail::displayPath(path) + " has " + std::to_string(spec.nchannels) +
+                       " channels; Cré reads images of 1 to 4 (grey, grey and alpha, RGB, RGBA)";
+        return result;
+    }
+    const PixelType type = pixelTypeOf(spec);
+    std::string error;
+    std::optional<Image> image =
+        Image::create(spec.width, spec.height, spec.nchannels, type, error, colorSpaceOf(spec, type));
+    if (!image) {
+        result.error = detail::displayPath(path) + ": " + error;
+        return result;
+    }
+    if (!input.read_image(0, 0, 0, spec.nchannels, oiioType(type), image->data())) {
+        result.error = failure(path, "cannot read", &input);
+        return result;
+    }
+    input.close();
+    // A pending error must be taken, or OpenImageIO reports it at exit.
+    (void)input.geterror();
+    result.image = std::move(*image);
+    return result;
+}
+
+// The format and the stored spec for writing `image` as `path` names it, or nothing with
+// `error`.
+std::optional<std::pair<FileFormat, OIIO::ImageSpec>> writeSpec(const std::filesystem::path& path,
+                                                                const Image& image,
+                                                                const ImageWriteOptions& options,
+                                                                std::string& error) {
+    const std::optional<FileFormat> format = formatOf(path);
+    if (!format) {
+        error = "cannot write " + detail::displayPath(path) +
+                ": the file name must end in .exr, .tif, .tiff, .png, .jpg or .jpeg";
+        return std::nullopt;
+    }
+    if (image.empty()) {
+        error = "cannot write " + detail::displayPath(path) + ": the image is empty";
+        return std::nullopt;
+    }
+    OIIO::TypeDesc stored = oiioType(image.type());
+    std::string compression;
+    switch (*format) {
+    case FileFormat::Exr:
+        stored = options.exrPixel == ExrPixel::Half ? OIIO::TypeDesc::HALF : OIIO::TypeDesc::FLOAT;
+        compression = options.exrCompression == ExrCompression::Piz ? "piz" : "zip";
+        break;
+    case FileFormat::Tiff: compression = "zip"; break;
+    case FileFormat::Png:
+        if (image.type() == PixelType::Float32) {
+            error = "cannot write " + detail::displayPath(path) +
+                    ": PNG holds 8-bit or 16-bit samples, and this image holds floats";
+            return std::nullopt;
+        }
+        break;
+    case FileFormat::Jpeg:
+        if (image.type() != PixelType::UInt8 || (image.channels() != 1 && image.channels() != 3)) {
+            error = "cannot write " + detail::displayPath(path) +
+                    ": JPEG holds 8-bit grey or RGB images, and this one is " + pixelTypeName(image.type()) +
+                    " with " + std::to_string(image.channels()) + " channels";
+            return std::nullopt;
+        }
+        compression = "jpeg:95";
+        break;
+    }
+
+    OIIO::ImageSpec spec(image.width(), image.height(), image.channels(), stored);
+    if (!compression.empty()) {
+        spec.attribute("compression", compression);
+    }
+    spec.attribute("oiio:UnassociatedAlpha", 1);
+    spec.attribute("oiio:ColorSpace",
+                   image.colorSpace() == ColorSpace::Srgb ? "srgb_rec709_scene" : "lin_rec709_scene");
+    return std::pair{*format, spec};
+}
+
 } // namespace
 
 bool isImageFileExtension(const std::filesystem::path& path) { return formatOf(path).has_value(); }
@@ -129,84 +215,23 @@ ImageReadResult readImage(const std::filesystem::path& path) {
         result.error = failure<OIIO::ImageInput>(path, "cannot read", nullptr);
         return result;
     }
-    const OIIO::ImageSpec& spec = input->spec();
-    if (spec.depth > 1) {
-        result.error = detail::displayPath(path) + " is a volume image; Cré reads flat images only";
-        return result;
-    }
-    if (spec.nchannels > Image::kMaxChannels) {
-        result.error = detail::displayPath(path) + " has " + std::to_string(spec.nchannels) +
-                       " channels; Cré reads images of 1 to 4 (grey, grey and alpha, RGB, RGBA)";
-        return result;
-    }
-    const PixelType type = pixelTypeOf(spec);
-    std::string error;
-    std::optional<Image> image =
-        Image::create(spec.width, spec.height, spec.nchannels, type, error, colorSpaceOf(spec, type));
-    if (!image) {
-        result.error = detail::displayPath(path) + ": " + error;
-        return result;
-    }
-    if (!input->read_image(0, 0, 0, spec.nchannels, oiioType(type), image->data())) {
-        result.error = failure(path, "cannot read", input.get());
-        return result;
-    }
-    input->close();
-    // A pending error must be taken, or OpenImageIO reports it at exit.
-    (void)input->geterror();
-    result.image = std::move(*image);
-    return result;
+    return readOpened(*input, path);
 }
 
 std::string writeImage(const std::filesystem::path& path, const Image& image,
                        const ImageWriteOptions& options) {
-    const std::optional<FileFormat> format = formatOf(path);
-    if (!format) {
-        return "cannot write " + detail::displayPath(path) +
-               ": the file name must end in .exr, .tif, .tiff, .png, .jpg or .jpeg";
+    std::string error;
+    const auto prepared = writeSpec(path, image, options, error);
+    if (!prepared) {
+        return error;
     }
-    if (image.empty()) {
-        return "cannot write " + detail::displayPath(path) + ": the image is empty";
-    }
-    OIIO::TypeDesc stored = oiioType(image.type());
-    std::string compression;
-    switch (*format) {
-    case FileFormat::Exr:
-        stored = options.exrPixel == ExrPixel::Half ? OIIO::TypeDesc::HALF : OIIO::TypeDesc::FLOAT;
-        compression = options.exrCompression == ExrCompression::Piz ? "piz" : "zip";
-        break;
-    case FileFormat::Tiff: compression = "zip"; break;
-    case FileFormat::Png:
-        if (image.type() == PixelType::Float32) {
-            return "cannot write " + detail::displayPath(path) +
-                   ": PNG holds 8-bit or 16-bit samples, and this image holds floats";
-        }
-        break;
-    case FileFormat::Jpeg:
-        if (image.type() != PixelType::UInt8 || (image.channels() != 1 && image.channels() != 3)) {
-            return "cannot write " + detail::displayPath(path) +
-                   ": JPEG holds 8-bit grey or RGB images, and this one is " + pixelTypeName(image.type()) +
-                   " with " + std::to_string(image.channels()) + " channels";
-        }
-        compression = "jpeg:95";
-        break;
-    }
-
-    OIIO::ImageSpec spec(image.width(), image.height(), image.channels(), stored);
-    if (!compression.empty()) {
-        spec.attribute("compression", compression);
-    }
-    spec.attribute("oiio:UnassociatedAlpha", 1);
-    spec.attribute("oiio:ColorSpace",
-                   image.colorSpace() == ColorSpace::Srgb ? "srgb_rec709_scene" : "lin_rec709_scene");
-
     std::filesystem::path temporary = path;
     temporary += ".tmp";
-    std::unique_ptr<OIIO::ImageOutput> output = OIIO::ImageOutput::create(oiioFormatName(*format));
+    std::unique_ptr<OIIO::ImageOutput> output = OIIO::ImageOutput::create(oiioFormatName(prepared->first));
     if (!output) {
         return failure<OIIO::ImageOutput>(path, "cannot write", nullptr);
     }
-    const bool written = output->open(utf8(temporary), spec) &&
+    const bool written = output->open(utf8(temporary), prepared->second) &&
                          output->write_image(oiioType(image.type()), image.data()) && output->close();
     if (!written) {
         std::string message = failure(path, "cannot write", output.get());
@@ -224,6 +249,51 @@ std::string writeImage(const std::filesystem::path& path, const Image& image,
         return "cannot write " + detail::displayPath(path) + ": " + ec.message();
     }
     return {};
+}
+
+std::string encodeImage(const std::filesystem::path& name, const Image& image, std::vector<uint8_t>& bytes,
+                        const ImageWriteOptions& options) {
+    std::string error;
+    const auto prepared = writeSpec(name, image, options, error);
+    if (!prepared) {
+        return error;
+    }
+    std::unique_ptr<OIIO::ImageOutput> output = OIIO::ImageOutput::create(oiioFormatName(prepared->first));
+    if (!output || !output->supports("ioproxy")) {
+        return failure<OIIO::ImageOutput>(name, "cannot write", output.get());
+    }
+    std::vector<unsigned char> buffer;
+    OIIO::Filesystem::IOVecOutput proxy(buffer);
+    const bool written = output->set_ioproxy(&proxy) && output->open(utf8(name), prepared->second) &&
+                         output->write_image(oiioType(image.type()), image.data()) && output->close();
+    if (!written) {
+        return failure(name, "cannot write", output.get());
+    }
+    bytes.assign(buffer.begin(), buffer.end());
+    return {};
+}
+
+ImageReadResult decodeImage(const std::filesystem::path& name, std::span<const uint8_t> bytes) {
+    ImageReadResult result;
+    const std::optional<FileFormat> format = formatOf(name);
+    if (!format) {
+        result.error = "cannot read " + detail::displayPath(name) + ": unknown image type";
+        return result;
+    }
+    std::unique_ptr<OIIO::ImageInput> input = OIIO::ImageInput::create(oiioFormatName(*format));
+    if (!input || !input->supports("ioproxy")) {
+        result.error = failure<OIIO::ImageInput>(name, "cannot read", input.get());
+        return result;
+    }
+    OIIO::Filesystem::IOMemReader proxy(bytes.data(), bytes.size());
+    OIIO::ImageSpec config;
+    config.attribute("oiio:UnassociatedAlpha", 1);
+    OIIO::ImageSpec opened;
+    if (!input->set_ioproxy(&proxy) || !input->open(utf8(name), opened, config)) {
+        result.error = failure(name, "cannot read", input.get());
+        return result;
+    }
+    return readOpened(*input, name);
 }
 
 } // namespace cre::io

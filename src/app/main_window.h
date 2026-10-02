@@ -22,6 +22,8 @@ class AlphaShelf;
 class BrushDock;
 class BrushPresets;
 class CameraDock;
+class ExportController;
+class ExtractMapsController;
 class FalloffDock;
 class FreezeController;
 class HotkeyManager;
@@ -38,6 +40,7 @@ class PaintLayersDock;
 class PaintToolsDock;
 class PointerInputRecorder;
 class PresetDock;
+class ProjectController;
 class StampDock;
 class StencilController;
 class StencilDock;
@@ -106,6 +109,9 @@ class MainWindow final : public QMainWindow {
     PaintController* paint() const { return m_paint; }
     PaintToolsDock* paintToolsDock() const { return m_paintToolsDock; }
     PaintLayersDock* paintLayersDock() const { return m_paintLayersDock; }
+    ProjectController* project() const { return m_project; }
+    ExtractMapsController* extractMaps() const { return m_extractMaps; }
+    ExportController* exporter() const { return m_export; }
     QLabel* levelIndicator() const { return m_levelIndicator; }
 
     // The tablet API in effect (platform::activeTabletApi()), shown in the Tablet
@@ -152,6 +158,9 @@ class MainWindow final : public QMainWindow {
     // main_window_paint.cpp: the Paint menu, the Paint Tools and Paint Layers panels
     // (MUDBOX_PARITY §7, §9, PRD M4, ADR-019). After the material panels.
     void createPaintPanels(QMenu* viewMenu);
+    // main_window_project.cpp: File > New, Open, Open Recent, Save, Save As and Export, and
+    // Mesh > Extract Texture Maps (MUDBOX_PARITY §1, §6, §12, ADR-020, ADR-021).
+    void createProjectCommands(QMenu* fileMenu);
     // View > <panel> (show, bring to the front, focus) and View > Close Panel:
     // dock_panels.h. In main_window_alphas.cpp with the dock arrangement.
     void addPanelCommands(QMenu* viewMenu);
@@ -197,6 +206,10 @@ class MainWindow final : public QMainWindow {
     PaintToolsDock* m_paintToolsDock = nullptr;
     PaintLayersDock* m_paintLayersDock = nullptr;
     bool m_wasLit = false; // the shading before the lighting's last change
+    ProjectController* m_project = nullptr;
+    ExtractMapsController* m_extractMaps = nullptr;
+    ExportController* m_export = nullptr;
+    QMenu* m_meshMenu = nullptr;
     QAction* m_litAction = nullptr;
     QAction* m_importAction = nullptr;
     QAction* m_undoAction = nullptr;

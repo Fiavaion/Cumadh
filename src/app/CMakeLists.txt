@@ -8,6 +8,18 @@ add_executable(cre
   alpha_list.cpp
   alpha_shelf.h
   alpha_shelf.cpp
+  app_settings.h
+  background_job.h
+  background_job.cpp
+  export_controller.h
+  export_controller.cpp
+  extract_maps_controller.h
+  extract_maps_controller.cpp
+  extract_maps_dialog.h
+  extract_maps_dialog.cpp
+  main_window_project.cpp
+  project_controller.h
+  project_controller.cpp
   brush_presets.h
   brush_presets.cpp
   check_box_checks.h
@@ -131,6 +143,8 @@ add_executable(cre
   smoke_pbr.cpp
   smoke_paint.h
   smoke_paint.cpp
+  smoke_project.h
+  smoke_project.cpp
   smoke_tablet.h
   smoke_tablet.cpp
   smoke_test.h

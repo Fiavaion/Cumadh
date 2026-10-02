@@ -39,9 +39,12 @@
 
 #include "core/image/image.h"
 
+#include <cstdint>
 #include <filesystem>
 #include <optional>
+#include <span>
 #include <string>
+#include <vector>
 
 namespace cre::io {
 
@@ -68,5 +71,12 @@ ImageReadResult readImage(const std::filesystem::path& path);
 // Writes `image` to `path`. Returns an empty string on success, otherwise an error.
 std::string writeImage(const std::filesystem::path& path, const Image& image,
                        const ImageWriteOptions& options = {});
+
+// The same in memory, for images kept inside another file (the .cre project, ADR-020):
+// `name`'s extension chooses the format, as a path's does above, and names it in
+// messages. EXR and PNG support this; the others may refuse.
+std::string encodeImage(const std::filesystem::path& name, const Image& image, std::vector<uint8_t>& bytes,
+                        const ImageWriteOptions& options = {});
+ImageReadResult decodeImage(const std::filesystem::path& name, std::span<const uint8_t> bytes);
 
 } // namespace cre::io

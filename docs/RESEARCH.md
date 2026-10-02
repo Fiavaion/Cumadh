@@ -125,8 +125,9 @@ Pressure → size/strength mapping is per-brush with editable curves, as in Mudb
 - Project: `.cre` — zip container: `manifest.json`, base mesh, per-level/per-layer
   displacement blobs, paint layers (EXR/PNG or Ptex), cameras, brush presets.
   Versioned schema from v1.
-- Import/export: OBJ, FBX (ufbx read; export via Assimp or recommend USD), PLY, STL,
-  USD (M6+).
+- Import/export: OBJ, FBX (ufbx read; export by Cré's own binary FBX 7.4 writer, ADR-021),
+  PLY, STL, USD (M6+). As built (ADR-020): `.cre` v1 is a minizip-ng zip with a JSON
+  manifest, versioned binary blobs and PNG/EXR paint tiles; levels are rebuilt on load.
 - Maps: EXR (32f), TIFF (16/32), PNG (8/16), Ptex.
 
 ## 4. Platform strategy
@@ -150,13 +151,13 @@ the first commit. Rationale in PRD §Decisions D1–D3.
 | OpenImageIO | Apache-2 | Image files: EXR, TIFF, PNG, JPEG (M4, ADR-015). vcpkg port `openimageio` 3.1.14 with `default-features` off, so none of the port's features: no tools, viewer, Python, ffmpeg, libraw, OpenCV, OpenJPEG, WebP, HEIF, JPEG XL, GIF or FreeType. Linked only by `cre_io` (`src/io/image`), privately; dynamic on every platform (DLL on Windows). vcpkg.json also pins two of its transitive ports to fewer features: `tiff` (ZIP and JPEG compression, not LZMA) and `minizip-ng` (zlib only: not bzip2, LZMA, zstd, or OpenSSL for WinZip AES on Linux) |
 | MikkTSpace | zlib | Tangent space of baked normal and vector displacement maps (M4, ADR-016). vcpkg port `mikktspace` (2020-10-06, port version 3: Morten Mikkelsen's reference `mikktspace.c` at commit 3e895b4), a static C library linked privately by `cre_bake`. No transitive dependencies |
 | ufbx | MIT (or public domain, Unlicense) | FBX read (M1). Vendored in `third_party/ufbx` at release v0.23.1 (`ufbx.c`, `ufbx.h`, `LICENSE`): vcpkg has no `ufbx` port at our baseline |
-| Assimp | BSD-3 | Misc import/export |
+| Assimp | BSD-3 | Misc import/export. Not used for FBX export: Cré writes binary FBX 7.4 itself (ADR-021) |
 | GLM | MIT | Maths |
 | Eigen | MPL-2 | Solvers |
 | Catch2 | BSL-1.0 | Tests |
 | spdlog | MIT | Logging |
-| nlohmann/json | MIT | Project files |
-| libzip / miniz | BSD / MIT | .cre container |
+| nlohmann/json | MIT | Not used: the `.cre` manifest and its JSON entries use Cré's own `core/json` (shortest round-trip numbers; ADR-020) |
+| minizip-ng 4.1 (vcpkg `minizip-ng`, feature `zlib` only) | Zlib | The `.cre` zip container (M4, ADR-020). Already built for OpenColorIO (below), so it adds no port; chosen over libzip (BSD-3) and miniz (MIT) for that. Linked privately by `cre_io` and included only by `src/io/project/zip_archive.cpp` (a link-graph check on the engines and a source-scan ctest); static on Windows, shared on macOS and Linux |
 | fast_float (vcpkg `fast-float`) | MIT (tri-licensed Apache-2 / BSL-1.0 / MIT) | Locale-independent, correctly rounded float parsing in OBJ reading (M0) |
 | Vulkan Memory Allocator (vcpkg `vulkan-memory-allocator`) | MIT | GPU buffer and image memory in the RHI, `src/gpu` (M1). Header-only, compiled into `cre_gpu` |
 | shaderc / glslc (vcpkg `shaderc`, host tool) | Apache-2 | GLSL → SPIR-V compiler run at build time (M1). Never linked into Cré; the SPIR-V it emits is Cré's own |
@@ -195,7 +196,7 @@ used directly by Cré code):
 | OpenColorIO 2.5 | BSD-3 | OpenImageIO: the vcpkg port at our baseline requires it whatever its features; Cré calls none of it (colour spaces are only tagged, ADR-015) |
 | yaml-cpp 0.9 | MIT | OpenColorIO |
 | pystring 1.2 | BSD-3 | OpenColorIO |
-| minizip-ng 4.1 | Zlib | OpenColorIO; feature `zlib` only |
+| minizip-ng 4.1 | Zlib | OpenColorIO; feature `zlib` only. Also used directly (the `.cre` container, above) |
 | sse2neon | MIT | OpenColorIO (arm64 only: macOS on Apple Silicon) |
 | SPIRV-Tools | Apache-2 | shaderc (build-time compiler only) |
 | SPIRV-Headers | MIT | glslang, SPIRV-Tools (headers) |

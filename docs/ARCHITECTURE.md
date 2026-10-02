@@ -215,6 +215,11 @@ objects/<id>/paint/<channel>/<layer>.exr | ptex
 presets/brushes/*.json
 ```
 Readers must accept older schema versions (PRD D11).
+As built (ADR-020, format version 1): the manifest names every entry; meshes, offsets and
+masks are versioned binary blobs (`base.bin`, `level<n>/detail.f32`, `level<n>/layer<k>.f32`,
+`freeze<n>.f32`); levels above the base are rebuilt by subdivision on load, not stored;
+material, light rig and paint channel metadata are JSON; paint layers are PNG (8/16-bit)
+or EXR (float) per UDIM tile; `presets/` is not written yet (M6).
 
 ## 9. Architecture Decision Records
 
@@ -239,7 +244,8 @@ Readers must accept older schema versions (PRD D11).
 | ADR-017 | 2026-10-02 | Vector displacement stores S - P (32-bit float, midlevel 0, scale 1); Absolute Tangent (default) in the orthonormalised MikkTSpace frame with red along the tangent, green along the normal, blue along the signed bitangent, as Blender Cycles' Vector Displacement node and Arnold's vector_map (order XZY) read it; Relative Tangent in the scale-relative UV frame (Cré's own, for stamps and layers); Object; World through the object's transform |
 | ADR-018 | 2026-10-02 | Materials keep Mudbox's channels (constant or texture, UDIM) and are shaded as spec/gloss GGX (glTF's spec/gloss formulas; metal/rough by conversion); linear shading, exposure, PBR Neutral tone mapping; three camera-relative lights plus an equirect environment prepared on the CPU (SH9 irradiance, GGX-prefiltered mips, split-sum table); one descriptor set per material with a non-uniformly indexed image array and a UDIM tile table; meshes with UVs drawn with display vertices (slots, then seam extras sorted by source slot, so patches stay ranges); MikkTSpace-convention tangents through a `TangentGenerator` interface |
 | ADR-019 | 2026-10-02 | Paint layers per channel stack, each a sparse texture of 64 x 64 tiles per UDIM tile (format per channel: colour 8-bit sRGB, Bump float, Normal 16-bit, alpha last as coverage); W3C blend modes on linear values with an incremental per-tile composite; dabs rasterise the UV triangles of the faces their world sphere reaches, tile by tile on the stroke worker's pool, with padding into uncovered gutter texels; capped brushes rebuild texels from the stroke's start through a max mask, the Airbrush accumulates; undo keeps whole before/after tiles |
-
+| ADR-020 | 2026-10-02 | `.cre` v1: a zip (minizip-ng, in `cre_io` only; JSON deflated, blobs and images stored) of a versioned manifest, versioned little-endian blobs (base mesh, 64-vertex offset blocks for base detail and sculpt layers, freeze masks), material and light rig JSON and paint layers as PNG/EXR per UDIM tile; levels rebuilt by subdivision on load with their offsets put back (finals bit for bit, a hash to notice otherwise); newer versions refused, damaged files refused by entry; written via a temp file and rename |
+| ADR-021 | 2026-10-02 | FBX export through Cré's own binary FBX 7.4 writer (geometry, UVs, Phong material, textures; checked by ufbx and a scripted Blender import), not Assimp; OBJ export with an MTL; export writes the shown or a chosen level, copies textures, paint composites (and layers) per UDIM tile, and sculpt layers flattened or one mesh file per layer |
 | ADR-022 | 2026-10-02 | Paint textures on the GPU change in place: one image per painted UDIM tile, made all zero, then written only by patches of the changed 64 x 64 blocks with their mip texels, computed on the CPU exactly as a full upload computes them, recorded into the next frame through the slot's staging buffer and applied in the order they were made |
 
 ADR-009 amended 2026-10-02 (M4 slice 1, TD-006): on dense levels BVH leaves are cut below a base face into *cells* (runs of a lower level's face descendants), so a leaf never exceeds 1024 faces.
@@ -1480,6 +1486,157 @@ hard to reverse.
   exactly, and the PBR golden is unchanged. *Panels:* turning Lit Shading on (by L, the
   View menu or paint mode) opens the Material and Lights panels in their place, in front,
   without taking the keyboard focus.
+
+### ADR-020: the .cre project format v1: a zip of a manifest, versioned blobs and images; levels rebuilt on load
+
+**Status: accepted and implemented (2026-10-02, M4 export slice).** PRD D11 ("Versioned
+`.cre` project format from v1; never break backward reads"), PRD M4 must "Paint layers
+survive `.cre` save/load bit-exactly", PRD M6 (the full project format, autosave, the
+migration hook). M4 needs a project file before M6, so this is the minimal v1 that M6
+extends; whatever v1 writes must be readable for as long as Cré exists, which makes the
+layout the hardest thing in this slice to change. Code: `src/io/project/` (in `cre_io`),
+`app/project_controller.h`; tests `tests/io/project_test.cpp`, `cre --smoke-project`.
+
+- **Container: zip through minizip-ng, in `cre_io` only.** §8's choice of a zip. minizip-ng
+  (zlib licence) is already built for OpenColorIO, which OpenImageIO requires, so it costs
+  no new port; libzip (BSD-3) and miniz (MIT) were the alternatives in RESEARCH §5. Only
+  `io/project/zip_archive.cpp` includes it (its low-level `mz_zip` API, no writer helpers:
+  no hash or NTFS-time extra fields), and nothing outside `cre_io` links it: a link-graph
+  check on the engines and a ctest that scans `src/` and `tests/` for its headers. JSON
+  entries are deflated; binary entries and images are stored (§8: "store, not deflate,
+  for large blobs"; PNG and EXR are compressed already). Zip64 is chosen per entry from
+  its size. Reading looks entries up by name only (never extracts to disk, so a hostile
+  name goes nowhere), checks each entry's recorded size and its CRC-32, and caps what one
+  entry may allocate (JSON 64 MiB, blobs 8 GiB). JSON is Cré's own `core/json`
+  (shortest round-trip numbers, so floats come back bit for bit); nlohmann/json was not
+  needed.
+- **Layout v1** (`io/project/project.h`, `project_layout.h`):
+  ```
+  manifest.json                      {"format": "cre-project", "version": 1, "objects": [...],
+                                      "lights": "lights.json", "camera": {...},
+                                      "bookmarks": [{"slot": 3, "camera": {...}}]}
+  lights.json                        the light rig (core/material/light_rig.h, its own version)
+  objects/<n>/base.bin               level 0's mesh (MESH)
+  objects/<n>/freeze<k>.f32          level k's freeze mask, where it has one (MASK)
+  objects/<n>/level<k>/detail.f32    level k's base detail (OFFS)
+  objects/<n>/level<k>/layer<id>.f32 sculpt layer `id` of level k (OFFS)
+  objects/<n>/material.json          the object's material (core/material/material.h, versioned)
+  objects/<n>/paint/<channel>.json   a paint channel's stack (paint_persistence.h, versioned)
+  objects/<n>/paint/<channel>/layer<id>.<udim>.png|exr   its layers' images
+  ```
+  An object's manifest entry: name, visible, activeLevel, base, freeze (level 0), and per
+  level above the base: level, vertices, detail, freeze, nextLayerId, layers (id, name,
+  opacity, visible, locked, file) and finalHash; then material and paint where present.
+  Every entry is named by the manifest, so a reader never guesses names. `<n>` is the
+  object's position. Camera: focus, pivot, distance, yaw, pitch, field of view, clipping,
+  projection.
+- **Blobs** (`project_blobs.h`): a 16-byte header ("CREB", a kind, the kind's own version,
+  zero) and little-endian numbers, floats as their bits. MESH: counts, a flag word (bit 0
+  UVs), positions, faces (first corner, corner count), corners, UVs per corner. OFFS: the
+  vertex count and ADR-013's 64-vertex blocks, each stored when any of its values has a
+  bit set (an all-+0.0 block is left out; -0.0 and subnormals are kept), block indices
+  strictly ascending. MASK: a count and floats in [0, 1]. Each kind is versioned on its
+  own, so a later format can add a kind or a version of one and keep reading v1's.
+- **Levels are rebuilt, not stored.** A level is one Catmull-Clark step of the level below
+  (ADR-008) plus its detail and layers (ADR-013): loading builds each level from the one
+  below exactly as adding it did, puts back the detail, the layers and the level's own
+  freeze mask (dropping the one building carried up, ADR-014), and recomputes the finals
+  with `levelFinal`, the expression every rebuild uses (ADR-010). The finals then come back
+  bit for bit (tested on every array of every level, -0.0 and subnormal offsets included).
+  Storing the levels instead would add 36 bytes a vertex (smoothed, frames, finals: about
+  1.5 GB at 41 M vertices) for nothing a rebuild does not give; the price is the rebuild's
+  time on load (seconds for the densest levels, ADR-008), which runs on a worker with
+  progress. The manifest keeps a hash of each current level's finals; a load that rebuilds
+  other bits (a future subdivision change, a different compiler's arithmetic) still opens
+  and says so in its warnings. A level that was stale when saved (waiting to be re-smoothed
+  after an edit below) is saved as its offsets and loads current: what showing it gives.
+  So v1 files mean ADR-008's subdivision rules forever: a later change to them keeps v1's
+  rules for v1 files.
+- **Paint** (ADR-019): each layer as one image per UDIM tile it has paint in, PNG for 8- and
+  16-bit stacks and float EXR for float ones (the formats ADR-015 keeps bit for bit), encoded
+  in memory through OpenImageIO's IO proxies (`io::encodeImage`, `io::decodeImage`, added to
+  `io/image`), plus the channel's metadata JSON; composites are rebuilt on load. Tested at
+  8 bits sRGB (two layers, blend and opacity, two UDIM tiles), 16 bits (tile 1011) and float
+  (-0.0 and a subnormal kept), every tile compared by bits.
+- **Versions and refusals.** The manifest's `version` is the file's; v1 readers refuse a
+  newer one with "written by a newer version of Cré (project format N; this version reads
+  formats up to 1). Update Cré to open it." A later reader adds its upgrade steps where
+  `loadProject` notes it, oldest first, and keeps reading v1 (D11). Refused with a message
+  naming the file and the entry: not a zip, truncated (anywhere), a checksum mismatch, no
+  manifest, malformed JSON, another program's zip, a missing or mis-sized entry, a level
+  whose rebuilt vertex count differs, duplicate layer ids, an active level the object
+  lacks, a paint image of the wrong size, a newer blob version, NaN positions, masks out
+  of [0, 1]. Nothing reaches the scene until the whole file has been read.
+- **Writes** go to `<path>.tmp`, renamed over the file once the archive is closed; a failed
+  or cancelled save leaves the old file as it was and removes the temporary one.
+- **In the app** (`app/project_controller.h`): File > New Project (Ctrl+N), Open Project
+  (Ctrl+O), Open Recent (ten, numbered mnemonics, Clear), Save Project (Ctrl+S), Save
+  Project As (the platform's Save As key), every one a remappable hotkey command. Modified =
+  the edit history away from its clean marker, or a material, the light rig or an object's
+  visibility unlike what was saved or opened; the title carries Qt's `[*]`; New, Open, a
+  recent file and closing the window ask Save / Don't Save / Cancel (scripted runs never
+  ask). New, Open and Save are refused while a stroke, level command, undo or redo is in
+  flight (the M2 B2 rule); opening and saving run on a worker behind a window-modal,
+  cancellable progress dialog, and the save holds the viewport's mesh lock while it reads
+  the meshes. Until the paint panels own paint documents, the controller keeps the ones a
+  project brought, so saving again keeps them (`setPaintSource` hands that over).
+- **Not in v1:** brush presets and the stamp/stencil libraries (§8's `presets/`, M6),
+  object transforms (Cré has none yet), textures embedded in the file (a material's paths
+  are saved as they are), autosave and crash recovery (M6). Bookmarks a file does not hold
+  are left as they were when it opens.
+
+### ADR-021: FBX export through Cré's own binary FBX 7.4 writer
+
+**Status: accepted and implemented (2026-10-02, M4 export slice).** PRD M4 "Export OBJ/FBX
+with maps"; MUDBOX_PARITY §12 "Export: ... FBX (with materials + map references)". ufbx
+(ADR-007) only reads. Code: `src/io/export/` (`fbx_export.h`, `obj_export.h`,
+`export_scene.h`), `app/export_controller.h`; tests `tests/io/export_test.cpp`, the
+`cre_fbx_export_imports_in_blender` ctest.
+
+- **Own writer, not Assimp.** A hand-off FBX needs meshes with polygons and UVs, a material
+  and texture references; that is about 500 lines (`fbx_export.cpp`) against Assimp (BSD-3,
+  RESEARCH §5) with its whole importer and exporter set, its own scene model to convert to,
+  and FBX export that has varied between releases. The format is documented by the
+  community from files, and the writer was checked against a file Blender 5.1 itself
+  writes (node by node, by a small dump script) for the nodes readers need.
+- **Binary, version 7400.** Blender reads no ASCII FBX, so ASCII would fail the PRD's own
+  check. Written: the header extension, the fixed file id and creation time readers expect
+  together, `GlobalSettings` (Y up, front +Z, right-handed, unit scale 1), `Definitions`,
+  per mesh a `Geometry` (positions as doubles, `PolygonVertexIndex` with the last corner of
+  each polygon as -(index + 1), UVs `ByPolygonVertex`/`IndexToDirect`, one material for all
+  faces), a `Model` under the root, a Phong `Material` (diffuse and specular colours, a
+  shininess exponent from gloss), per map a `Texture` and `Video` (absolute file name and
+  relative name) connected to the material property Maya and Blender read (DiffuseColor,
+  SpecularColor, ShininessExponent, Bump, NormalMap, ReflectionFactor, EmissiveColor,
+  TransparentColor, DisplacementColor), the connections, an empty take and the standard
+  footer. Arrays uncompressed (every reader takes encoding 0). No normals (readers compute
+  them), no animation, no blend shapes. Deterministic output. FBX 7.4's 32-bit offsets
+  limit a file to 4 GiB; a larger export is refused with that reason (7.5's 64-bit offsets
+  are the way past it if needed).
+- **Checked.** ufbx reads the file back (`tests/io/export_test.cpp`): the mesh's positions,
+  UVs and corners bit for bit through `io::loadFbxFile`, the material's name and colour, and
+  each texture's relative and absolute file name. Blender 5.1.2 imports it (ctest
+  `cre_fbx_export_imports_in_blender`, label `blender`, skipped where Blender is absent):
+  one object of the right name, 49 vertices and 36 polygons at level 1 of a 3 x 3 grid,
+  every position and per-corner UV within 1e-6, the material, and the diffuse texture on
+  the Principled BSDF's Base Color, the normal map on Normal through a Normal Map node, the
+  specular map on Specular IOR Level. Maya was not available to check.
+- **OBJ** (`obj_export.h`) writes the same scene: `o` groups, a `vt` per corner, `usemtl`,
+  and an MTL (`Kd`, `Ks`, `Ns` = 1000 x gloss^2, `map_Kd`, `map_Ks`, `map_Ns`, `norm` plus
+  `map_Bump` for the normal map, `bump` only without one, `disp`, `refl`, `map_Ke`,
+  `map_d`); floats in their shortest round-tripping form, so positions and UVs come back
+  bit for bit (tested).
+- **What export writes** (`export_scene.h`): the visible models at each one's shown level or
+  a chosen level (refused, saying which, if that level waits to be re-smoothed); each
+  material's textures copied beside the file (every tile of a `<UDIM>` set) and referenced
+  relative to it; each paint channel's composite per UDIM tile (PNG for 8/16-bit, EXR for
+  float, bit for bit), referenced in place of the material's texture for that slot, and
+  with paint layers "per layer" each layer's images too (MUDBOX_PARITY §9 "export flattened
+  or per layer"); sculpt layers flattened (the level as shown), or "per layer" one more mesh
+  file per layer holding the level's base detail plus that layer alone at its opacity, what
+  Maya and Blender take as blend shape targets. A multi-tile map is referenced by its
+  `<UDIM>` pattern (Maya and Arnold read it; some OBJ readers do not; the export says so).
+  Per-layer displacement maps (each layer baked alone) are not in this slice.
 
 ### ADR-022: paint textures change in place on the GPU, 64 x 64 blocks with exact mips
 

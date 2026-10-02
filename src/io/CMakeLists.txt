@@ -9,6 +9,13 @@ target_include_directories(cre_ufbx SYSTEM PUBLIC "${CRE_UFBX_DIR}")
 
 add_library(cre_io STATIC
   byte_order.h
+  export/export_scene.h
+  export/export_scene.cpp
+  export/export_types.h
+  export/fbx_export.h
+  export/fbx_export.cpp
+  export/obj_export.h
+  export/obj_export.cpp
   fbx.h
   fbx.cpp
   file_util.h
@@ -24,10 +31,23 @@ add_library(cre_io STATIC
   obj.cpp
   ply.h
   ply.cpp
+  project/project.h
+  project/project_blobs.h
+  project/project_blobs.cpp
+  project/project_layout.h
+  project/project_layout.cpp
+  project/project_read.cpp
+  project/project_write.cpp
+  project/zip_archive.h
+  project/zip_archive.cpp
   stl.h
   stl.cpp)
 
 # OpenImageIO is private to cre_io (ADR-015): no cre_io header names it, so nothing that
 # links cre_io sees its headers through this target.
-target_link_libraries(cre_io PUBLIC cre_core PRIVATE FastFloat::fast_float cre_ufbx OpenImageIO::OpenImageIO)
+# minizip-ng (zlib licence) is private to cre_io too (ADR-020): only
+# project/zip_archive.cpp includes it. cre_paint is public: project.h carries paint
+# documents.
+target_link_libraries(cre_io PUBLIC cre_core cre_paint
+  PRIVATE FastFloat::fast_float cre_ufbx OpenImageIO::OpenImageIO MINIZIP::minizip-ng)
 cre_set_warnings(cre_io)

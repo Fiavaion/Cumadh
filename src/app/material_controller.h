@@ -60,6 +60,11 @@ class MaterialController final : public QObject {
     void setMaterial(const Material& material);
     // Object `index`'s material (the smoke test sets several).
     void setMaterialOf(std::size_t index, const Material& material);
+    // Object `index`'s material (the default for an index past the scene's objects): what
+    // a project file saves (ADR-020).
+    Material materialOf(std::size_t index) const {
+        return index < m_materials.size() ? m_materials[index] : defaultMaterial();
+    }
 
     // The channel's texture: a file, or a UDIM tile set. A file named like a tile of a set
     // ("skin.1001.png" beside "skin.1002.png") becomes the set's "<UDIM>" path. False

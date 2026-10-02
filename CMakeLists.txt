@@ -28,6 +28,9 @@ find_package(OpenSubdiv CONFIG REQUIRED)
 # OpenImageIO (RESEARCH §5): EXR, TIFF, PNG and JPEG files, used only inside src/io/image
 # (ADR-015). The vcpkg port without features: no tools, Python, ffmpeg, libraw or OpenCV.
 find_package(OpenImageIO CONFIG REQUIRED)
+# minizip-ng (zlib licence, RESEARCH §5): the .cre project's zip container, used only
+# inside src/io/project (ADR-020). Already built for OpenImageIO's OpenColorIO.
+find_package(minizip-ng CONFIG REQUIRED)
 if(TARGET OpenSubdiv::osdCPU_static)
   set(CRE_OPENSUBDIV_TARGET OpenSubdiv::osdCPU_static)
 else()
@@ -54,10 +57,12 @@ add_subdirectory(tests)
 
 # PRD D4: everything below the UI layer must stay Qt- and Vulkan-free.
 foreach(headless_target IN ITEMS cre_core cre_sculpt cre_bake cre_paint cre_io cre_platform cre_headless
-                                 cre_multires_bench cre_vdm_assets cre_paint_bench)
+                                 cre_multires_bench cre_vdm_assets cre_paint_bench cre_fbx_export_sample)
   cre_assert_no_qt_or_vulkan(${headless_target})
 endforeach()
 # ADR-015: image files are read and written by cre_io alone.
 foreach(engine_target IN ITEMS cre_core cre_sculpt cre_bake cre_paint)
   cre_assert_no_image_codecs(${engine_target})
+  # ADR-020: the zip container is cre_io's.
+  cre_assert_link_graph_excludes(${engine_target} "minizip" "the zip library (ADR-020: only cre_io links minizip-ng)")
 endforeach()
