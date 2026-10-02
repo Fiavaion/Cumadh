@@ -8,6 +8,7 @@
   "dependencies": [
     "catch2",
     "fast-float",
+    "mikktspace",
     {
       "name": "opensubdiv",
       "default-features": false
