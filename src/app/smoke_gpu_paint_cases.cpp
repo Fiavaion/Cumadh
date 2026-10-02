@@ -50,6 +50,7 @@ struct Case {
     bool stamp = false;
     bool stencil = false;
     bool display = false;
+    bool tight = false; // the tightly packed islands' fixture
 };
 
 // ---- The scene ----------------------------------------------------------------------------
@@ -63,7 +64,9 @@ struct Fixture {
     Camera camera;
 };
 
-std::unique_ptr<Fixture> makeFixture() {
+// `tight`: 64 islands of 6 x 6 quads packed closely and shuffled in UV (below), so a dab's seam
+// padding reaches texels another island covers (which it must not paint) and many gutters.
+std::unique_ptr<Fixture> makeFixture(bool tight) {
     auto f = std::make_unique<Fixture>();
     constexpr uint32_t n = 48;
     Mesh& mesh = f->mesh;
@@ -81,9 +84,22 @@ std::unique_ptr<Fixture> makeFixture() {
             mesh.addFace(corners);
             const float qx = i < n / 2 ? 0.0f : 0.5f;
             const float qy = j < n / 2 ? 0.0f : 0.5f;
+            // Island (i / 6, j / 6) of the surface goes to UV cell (3 i / 6 mod 8, 5 j / 6 mod 8):
+            // islands next to each other in UV are far apart on the surface, so a dab near an
+            // island's border meets gutter and other islands' texels it must not reach. Gaps
+            // between cells: 1 texel across, 6 texels up and down.
+            const float gapX = 1.0f / static_cast<float>(kSide);
+            const float gapY = 6.0f / static_cast<float>(kSide);
+            const float wx = static_cast<float>(i / 6) / 8.0f;
+            const float wy = static_cast<float>(j / 6) / 8.0f;
+            const float cx = static_cast<float>((3 * (i / 6)) % 8) / 8.0f;
+            const float cy = static_cast<float>((5 * (j / 6)) % 8) / 8.0f;
             for (const uint32_t v : corners) {
                 const Vec3 p = mesh.positions[v];
-                mesh.uvs.push_back({qx + 0.01f + (p.x - qx) * 0.96f, qy + 0.01f + (p.y - qy) * 0.96f});
+                mesh.uvs.push_back(
+                    tight ? Vec2{cx + 0.5f * gapX + (p.x - wx) * (1.0f - 8.0f * gapX),
+                                 cy + 0.5f * gapY + (p.y - wy) * (1.0f - 8.0f * gapY)}
+                          : Vec2{qx + 0.01f + (p.x - qx) * 0.96f, qy + 0.01f + (p.y - qy) * 0.96f});
             }
         }
     }
@@ -98,7 +114,6 @@ std::unique_ptr<Fixture> makeFixture() {
     return f;
 }
 
-// The stroke: 24 samples across the plane (over island seams), pressure rising and falling.
 // The stroke: 36 samples across the plane (over island seams) and back over part of the way,
 // so tiles read back while the stroke goes on are painted again; pressure rising and falling.
 std::vector<input::PointerSample> strokeSamples() {
@@ -603,6 +618,17 @@ std::vector<Case> cases() {
         stencil.stencil = true;
         out.push_back(stencil);
     }
+    for (const auto& [formatName, format] : {std::pair{"srgb8", srgb8}, std::pair{"float", rgbaF}}) {
+        for (const auto& [brushName, brush] :
+             {std::pair{"paint", PaintBrushKind::Paint}, std::pair{"airbrush", PaintBrushKind::Airbrush}}) {
+            Case c;
+            c.name = QStringLiteral("%1 islands %2").arg(QLatin1String(brushName), QLatin1String(formatName));
+            c.brush = brush;
+            c.format = format;
+            c.tight = true;
+            out.push_back(c);
+        }
+    }
     for (const BlendMode mode : paint::allBlendModes()) {
         for (const auto& [formatName, format] : {std::pair{"srgb8", srgb8}, std::pair{"float", rgbaF}}) {
             Case c;
@@ -621,7 +647,8 @@ std::vector<Case> cases() {
 } // namespace
 
 std::vector<GpuPaintCaseResult> runGpuPaintCases(VulkanViewport& viewport) {
-    const std::unique_ptr<Fixture> fixture = makeFixture();
+    const std::unique_ptr<Fixture> fixture = makeFixture(false);
+    const std::unique_ptr<Fixture> tight = makeFixture(true);
     std::vector<GpuPaintCaseResult> results;
     // CRE_GPU_PAINT_CASES=<text>: only the cases whose name holds it (diagnosis).
     const QString only = qEnvironmentVariable("CRE_GPU_PAINT_CASES");
@@ -633,7 +660,7 @@ std::vector<GpuPaintCaseResult> runGpuPaintCases(VulkanViewport& viewport) {
         // events between them, so the window never looks hung to the system (a window the
         // system thinks hung can have its presentation, and so the render thread, held up).
         QCoreApplication::processEvents();
-        results.push_back(runCase(c, *fixture, viewport));
+        results.push_back(runCase(c, c.tight ? *tight : *fixture, viewport));
         const GpuPaintCaseResult& r = results.back();
         spdlog::info("GPU paint case '{}': {} {}", r.name.toStdString(),
                      r.failure.isEmpty() ? "pass" : "FAIL",
