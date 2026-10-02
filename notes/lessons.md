@@ -370,3 +370,21 @@ retrospectively.
   u 0..9, but the four-digit range ends at 9999, so the top row stops at u = 8. The first
   `udimTile` checked u and v separately and returned 10000 for (9, 899); a test at the
   range's corner found it (and an expectation of 9999 there that was wrong too).
+- **LESSON-PERF-011:** at 8 k a paint dab reaches about 400 k texels, so a few
+  nanoseconds per texel decide the budget. Decoding, blending and re-encoding an 8-bit
+  sRGB texel through out-of-line functions whose tables sat behind a function-local
+  `static` (a thread-safe initialisation check on every call) cost 45 ns; inline
+  functions over a namespace-scope table, an sRGB encoder that starts from a 4096-bin
+  guess instead of a binary search, and one reciprocal instead of three divisions cost
+  16 ns, and a whole dab about a fifth less. Time the inner loop's parts on their own before
+  guessing (the paint slice did it in `cre_paint_bench`), and keep per-texel helpers in
+  headers.
+- **LESSON-BUILD-018:** a class holding `std::map<int, std::vector<std::unique_ptr<T>>>`
+  gets an implicit copy constructor that is declared (the map's copy constructor is not
+  constrained) but cannot be instantiated; a `std::vector` of such objects then fails in
+  MSVC with C2672 "'std::construct_at': no matching overloaded function" when it grows,
+  because the map's move constructor is not `noexcept` and the vector copies instead.
+  Delete the copy operations explicitly (`paint::TiledTexture`); the vector then moves.
+- **LESSON-BUILD-019:** `tools/check_format.py` passes every source on one command line,
+  which passes Windows' 32 k limit from an agent worktree's deeper path (WinError 206).
+  Run `clang-format --dry-run -Werror` on the changed files instead.

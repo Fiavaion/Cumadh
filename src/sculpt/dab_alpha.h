@@ -101,6 +101,9 @@ class DabAlpha {
                   std::span<float> beforeStencil = {}) const;
     // stamp(level.positions[vertex]) x stencil(its pixel), as placed; 1 when inactive.
     float factor(const Mesh& level, uint32_t vertex) const;
+    // The same at world position `p`: what a paint dab asks for each texel (paint/
+    // paint_stroke.h). Thread-safe, like modulate.
+    float factorAt(Vec3 p) const;
     // stencil(the vertex's pixel), as placed; 1 when the stencil is off.
     float stencilFactor(const Mesh& level, uint32_t vertex) const;
 

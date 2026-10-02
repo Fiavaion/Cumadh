@@ -234,6 +234,7 @@ Readers must accept older schema versions (PRD D11).
 | ADR-015 | 2026-10-02 | Image files through OpenImageIO, linked by `cre_io` alone (a link-graph check and a source scan keep it out of core and the engines); images travel as a core `Image` value (1-4 channels of 8-bit, 16-bit or float samples, a linear/sRGB tag); samples pass through unconverted; UDIM tiles 1001 + u + 10 v named by `<UDIM>` |
 | ADR-016 | 2026-10-02 | Map extraction bakes against the smoothed target (Catmull-Clark to the source level, Mudbox's "Smooth Target Model") in MikkTSpace frames; the source point is found by the subdivision correspondence (same triangle, same barycentric weights) whenever the source has the subdivided target's topology, else by ray casting along the interpolated normal within the search distance with Mudbox's Closest / Furthest outside / Furthest inside choices; texels sampled n x n with conservative coverage per UDIM tile; deterministic for any thread count |
 | ADR-017 | 2026-10-02 | Vector displacement stores S - P (32-bit float, midlevel 0, scale 1); Absolute Tangent (default) in the orthonormalised MikkTSpace frame with red along the tangent, green along the normal, blue along the signed bitangent, as Blender Cycles' Vector Displacement node and Arnold's vector_map (order XZY) read it; Relative Tangent in the scale-relative UV frame (Cré's own, for stamps and layers); Object; World through the object's transform |
+| ADR-019 | 2026-10-02 | Paint layers per channel stack, each a sparse texture of 64 x 64 tiles per UDIM tile (format per channel: colour 8-bit sRGB, Bump float, Normal 16-bit, alpha last as coverage); W3C blend modes on linear values with an incremental per-tile composite; dabs rasterise the UV triangles of the faces their world sphere reaches, tile by tile on the stroke worker's pool, with padding into uncovered gutter texels; capped brushes rebuild texels from the stroke's start through a max mask, the Airbrush accumulates; undo keeps whole before/after tiles (number provisional) |
 
 ADR-009 amended 2026-10-02 (M4 slice 1, TD-006): on dense levels BVH leaves are cut below a base face into *cells* (runs of a lower level's face descendants), so a leaf never exceeds 1024 faces.
 
@@ -1174,3 +1175,116 @@ definitions are a file format: maps users export must keep meaning the same thin
   them); a normalised or midlevel-0.5 encoding by default (a 32-bit map needs neither, and
   every renderer's default for float maps is midlevel 0); per-triangle UV frames for
   Absolute Tangent (they jump across edges; MikkTSpace is what renderers use).
+### ADR-019: paint layers as sparse 64 x 64 tiles per UDIM tile, painted per dab on the CPU
+
+**Status: accepted and implemented (2026-10-02, M4 paint engine slice; UI, viewport
+upload and the `.cre` container come later).** PRD M4: texture painting on the Mudbox
+channels, paint layers with blend modes and opacity, projection, clone, dry brush and
+airbrush on the sculpt stroke pipeline and falloff curves, UV painting at 4 k / 8 k, UDIM
+aware, "8 k paint stroke latency <= 32 ms", "paint layers survive `.cre` save/load
+bit-exactly"; MUDBOX_PARITY §7 (paint layers and their blend modes) and §9. Code:
+`src/paint/` (`cre_paint`, Qt-, Vulkan- and codec-free, on the include scan and both link
+checks), tests `tests/paint/`, benchmark `tests/bench/paint_bench.cpp`. The number is
+provisional (the bake merge uses 016/017 and the PBR slice likely 018).
+
+- **Model.** A `PaintDocument` per object holds a `ChannelStack` per channel (Diffuse,
+  Specular, Gloss, Bump, Normal, Reflection, Emissive, Opacity, Incandescence: §9). A
+  stack has one texture format and side for all its layers, layers bottom first (id,
+  name, opacity 0-1, visible, locked, blend mode, texels) and a composite. Ids are unique
+  per stack and never reused, as sculpt layer ids (ADR-013). The channel enum is paint's
+  own; it maps onto the PBR slice's material channel names when the two meet.
+- **Formats.** Every texel has alpha last (the paint's coverage) and 1 or 3 colour
+  samples. Defaults: Diffuse, Specular, Reflection, Incandescence RGBA 8-bit sRGB; Gloss
+  and Opacity value + alpha 8-bit linear; Bump value + alpha float (heights leave 0-1 and
+  8 bits band when lit); Normal RGBA 16-bit linear (8 bits facet under a raking light);
+  Emissive RGBA float (HDR). Any 2- or 4-channel 8/16/float format may be chosen per
+  stack; sRGB only with 8 bits. All arithmetic is on linear floats: 8-bit sRGB decodes
+  through a 256-entry table and encodes to the code whose rounding interval holds the
+  value (a 4096-bin guess and a short walk over 255 thresholds, exactly round(encode(x)
+  x 255)); every code round-trips, so untouched texels keep their bits.
+- **Tiling.** A layer is a `TiledTexture`: per UDIM tile (1001 + u + 10 v, ADR-015) a
+  square of `side` texels (512-8192, power of two; §9), cut into 64 x 64 tiles allocated
+  on first write. 64 x 64 x RGBA8 is 16 KB, the unit of compositing, undo and (later) GPU
+  upload; a dab at 8 k touches about 150 of them. An unallocated tile reads as zero, and
+  equality is by content (a missing tile equals an all-zero one, by bits, so -0.0 counts).
+  Rejected: dense images per layer (an 8 k RGBA8 UDIM tile is 256 MB whether painted or
+  not, 1 GB as float); 32 x 32 tiles (four times the bookkeeping per dab for little
+  saving at brush sizes of hundreds of texels); 128 x 128 (64 KB undo copies for a few
+  texels of brush edge).
+- **Blend modes and compositing.** §7's eleven modes with the W3C Compositing and
+  Blending Level 1 separable formulas on linear values (Add and Subtract unclamped, so a
+  float Bump layer can subtract height), composited bottom first onto a transparent
+  backdrop by W3C source-over with blending (`blend_mode.h` lists every formula). The
+  composite is incremental per dirty tile: paint, undo and every layer property change
+  mark the tiles they can affect, and `updateComposite` recomputes exactly those from
+  all layers at that key, so it equals a full recomposite bit for bit (tested over random
+  edits in three formats). Blending in linear rather than in the stored sRGB codes, as
+  Photoshop does by default, is a parity question for the side-by-side check.
+- **Dab to texels.** A paint dab is the sculpt pipeline's dab (`StrokeSampler`: steady
+  stroke, smoothing, spacing, pressure; ray cast; the radius in world units at the hit)
+  with a different back half: the BVH gives the faces whose boxes meet the dab's sphere
+  (`gatherFaces`, a walk of `LevelBvh`'s nodes; vertices are not enough, a large face
+  holds texels under a small brush), their fan triangles go to texel space with their
+  UVs and are binned to tiles by a counting sort, and each tile is rasterised alone: a
+  texel whose centre is inside a triangle (edge functions, edges inclusive, the first
+  triangle wins) gets its surface point by barycentric interpolation and the weight
+  falloffLUT(d / r) x strength x stamp x stencil (`DabAlpha::factorAt`, §5) x the
+  operator's factor, d measured in world space, so the brush is round on the surface
+  whatever the UV stretch. Tiles go out over the stroke worker's `WorkerPool` (ADR-011),
+  each written by one thread from its own data in a fixed order: the bits do not depend
+  on the thread count (tested with 1, 2 and 7 threads and none).
+- **Seams.** Texels within `padding` (2) texels of a painted triangle but outside every
+  UV triangle of the mesh are painted too, with the nearest point of the nearest such
+  triangle: paint runs past each island's border, so bilinear filtering and the first
+  mip levels do not pull unpainted colour across a seam. Whether a texel is inside any
+  UV triangle comes from a `UvCoverage` bitmap built once per level and side (8 MB per
+  8 k UDIM tile, 0.2 s for 1 M faces on 16 threads), and a covered texel is never painted
+  by padding: it belongs to its own triangle, possibly of another island packed next to
+  this one and far away on the surface. Rejected: a dilation pass over the finished
+  texture (it cannot tell a gutter texel from an unpainted island texel, and repaints
+  the whole tile per dab); a per-texel owner map (32 bits per texel, 256 MB per 8 k UDIM
+  tile). Left open: a gutter texel between two islands within twice the padding takes
+  the nearest gathered triangle even if a nearer one of the other island was not reached.
+- **Operators** (`paint/ops/`, one file each). Capped (Paint Brush, Dry Brush, Clone,
+  Projection, Paint Erase): the stroke keeps a mask per texel, the strongest weight any
+  of its dabs gave, and rebuilds the texel from its state when the stroke began, so a
+  stroke never lays down more than its Strength however its dabs overlap (§9 opacity).
+  Accumulating (Airbrush): each dab lays colour over the texel at its weight (§9 flow),
+  so overlapping dabs build up. Dry Brush paints by height above the dab's area-weighted
+  plane (nothing at or below it, full paint from `dryDepth` x radius up). Clone copies
+  from a UV offset, from the layer as it was when the stroke began, bilinear, a whole
+  texel offset bit for bit. Projection maps each texel's surface point through the
+  stroke's camera to the screen and samples a colour image placed as a stencil is
+  (`makeStencilFrame`, `stencilUv`), facing surface only. Paint Erase scales alpha.
+- **Undo.** A stroke copies each tile before its first write; `finish` keeps the tiles
+  whose content changed as `PaintStrokeDelta` (before and after, whole tiles, a missing
+  tile meaning unallocated) for ADR-010's `UndoStack`. Bit-exact by construction (tested
+  over 100 mixed strokes on three layers, undone and redone), counted by `byteSize()`
+  under the stack's memory cap (an 8 k stroke of the benchmark holds 27 MB), and two
+  strokes on one layer merge into the older's befores and the newer's afters. Tile
+  copies rather than per-texel deltas: a dab rewrites hundreds of thousands of texels.
+- **Persistence.** A layer becomes one `cre::Image` per UDIM tile it has paint in (its
+  format and colour tag, unallocated tiles zero) and reads back allocating only tiles
+  with non-zero bits; the metadata (channel, size, format, layers with id, name, opacity
+  as the shortest round-tripping decimal, visibility, lock, blend, UDIM list, next id) is
+  JSON. File names `paint/<channel>/layer<id>.<UDIM>.png` for 8/16-bit stacks and `.exr`
+  for float ones, the formats ADR-015 keeps bit for bit; tests round-trip layers through
+  images and through real PNG and EXR files at 8, 16 and 32 bits.
+- **Performance** (release, 16 threads on the shared development machine, no GPU upload;
+  `cre_paint_bench`: one 8 k UDIM tile on a 1 M-face plane with four UV islands framed in
+  1920 x 1080, a 50-pixel brush, 200 Hz pen, spacing 0.1, five 216-dab strokes, Paint
+  and Airbrush, two runs): a dab reaches about 420 k texels (the Paint Brush rewrites
+  the 220 k whose mask grows); per dab p50 5.5-6.2 ms, p95 7.0-9.1 ms (Airbrush 6.4-6.8 /
+  8.0-9.0); per pen sample (about two dabs and the composite of the tiles they dirtied,
+  2.4-2.7 ms) p50 13.9-15.8 ms, p95 20.4-24.9 ms (Airbrush 15.8-16.7 / 24.2-24.4), max
+  33-45 ms, against PRD M4's 32 ms, which must also hold the upload and a frame. A dab's
+  time: finding and binning its triangles about 1.9 ms (serial apart from the triangle
+  build), painting 3.7-4.7 ms on the pool (7x the one-thread time on 16 threads); the
+  stroke's undo record at pen-up 16-24 ms. First version: dab p50 8.5 ms, batch p95 32-36
+  ms; the per-texel codec inline (LESSON-PERF-011), a counting sort instead of sorting
+  the bins, and the coverage rows looked up once per tile took it here.
+- **Not yet:** paint symmetry, the GPU upload of dirty composite tiles, Ptex, layer
+  commands on the undo stack (add, delete, reorder, properties: the Layers panel slice),
+  the brush presets' paint fields in their JSON, the colour picker's sRGB conversion,
+  painting through freeze. MUDBOX_PARITY's other §9 tools (Pencil, Dodge, Burn,
+  Contrast, Hue, Saturation, Blur) fit the operator interface but are not in this slice.

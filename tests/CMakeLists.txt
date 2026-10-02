@@ -53,6 +53,13 @@ add_executable(cre_headless
   io/stl_test.cpp
   io/temp_file.h
   io/udim_test.cpp
+  paint/blend_mode_test.cpp
+  paint/channel_stack_test.cpp
+  paint/dab_texels_test.cpp
+  paint/paint_brush_test.cpp
+  paint/paint_persistence_test.cpp
+  paint/paint_test_support.h
+  paint/paint_undo_test.cpp
   sculpt/alpha_library_test.cpp
   sculpt/alpha_stroke_test.cpp
   sculpt/alpha_symmetry_test.cpp
@@ -77,7 +84,7 @@ add_executable(cre_headless
   sculpt/symmetry_test.cpp)
 
 target_include_directories(cre_headless PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}") # test_printers.h
-target_link_libraries(cre_headless PRIVATE cre_core cre_sculpt cre_bake cre_io Catch2::Catch2WithMain)
+target_link_libraries(cre_headless PRIVATE cre_core cre_sculpt cre_bake cre_paint cre_io Catch2::Catch2WithMain)
 # The golden fixtures (PRD §7), read by the tests and rewritten only by tools/regen_golden.py.
 target_compile_definitions(cre_headless PRIVATE CRE_GOLDEN_DIR="${PROJECT_SOURCE_DIR}/tests/golden")
 # The default stamp and stencil libraries (tools/gen_stamps.py), which the library tests load.
@@ -145,6 +152,16 @@ target_include_directories(cre_vdm_assets PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/b
 target_link_libraries(cre_vdm_assets PRIVATE cre_core cre_bake cre_io)
 cre_set_warnings(cre_vdm_assets)
 add_test(NAME cre_vdm_assets_small COMMAND cre_vdm_assets "${CMAKE_CURRENT_BINARY_DIR}/vdm_assets_small" 2 128)
+# cre_paint_bench: the CPU part of PRD M4's "8 k paint stroke latency <= 32 ms" (ADR-019):
+# an 8 k UDIM tile on a 1 M-face UV-mapped plane, 200-dab strokes, per-dab and per-batch
+# milliseconds. The full run is by hand in a release build (docs/STATUS.md); ctest runs a
+# small scene end to end. Label `bench`: excluded from CI.
+add_executable(cre_paint_bench bench/paint_bench.cpp)
+target_link_libraries(cre_paint_bench PRIVATE cre_core cre_sculpt cre_paint)
+cre_set_warnings(cre_paint_bench)
+add_test(NAME cre_paint_bench_small
+  COMMAND cre_paint_bench --side 1024 --quads 100 --strokes 1 --samples 20)
+set_tests_properties(cre_paint_bench_small PROPERTIES LABELS bench TIMEOUT 300)
 
 # cre_render_tests: CPU-side tests of the renderer's module. It links Vulkan headers
 # (through cre_render) but never calls Vulkan, so it runs without a GPU.
