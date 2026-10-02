@@ -59,11 +59,11 @@ PaintLayersDock::PaintLayersDock(PaintController* paint, LevelController* levels
 
     m_new = addCommand(paintMenu, hotkeys, "paintLayer.new", tr("&New Paint Layer"),
                        tr("Add an empty paint layer on top of the channel's layers"));
-    m_duplicate = addCommand(paintMenu, hotkeys, "paintLayer.duplicate", tr("&Duplicate Paint Layer"),
+    m_duplicate = addCommand(paintMenu, hotkeys, "paintLayer.duplicate", tr("Dup&licate Paint Layer"),
                              tr("Copy the current paint layer above itself"));
-    m_delete = addCommand(paintMenu, hotkeys, "paintLayer.delete", tr("D&elete Paint Layer"),
+    m_delete = addCommand(paintMenu, hotkeys, "paintLayer.delete", tr("Dele&te Paint Layer"),
                           tr("Delete the current paint layer"));
-    m_mergeDown = addCommand(paintMenu, hotkeys, "paintLayer.mergeDown", tr("&Merge Paint Layer Down"),
+    m_mergeDown = addCommand(paintMenu, hotkeys, "paintLayer.mergeDown", tr("Mer&ge Paint Layer Down"),
                              tr("Merge the current paint layer into the one below it"));
     m_moveUp = addCommand(paintMenu, hotkeys, "paintLayer.moveUp", tr("Move Paint Layer &Up"),
                           tr("Move the current paint layer one place up"));
