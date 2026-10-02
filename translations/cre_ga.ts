@@ -1453,15 +1453,7 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Show or hide the list of objects and their visibility</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>La&amp;yers Panel</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Show or hide the sculpt layers of the shown level</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1469,27 +1461,11 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Show or hide the brushes and their size and strength</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Show or hide the current brush&apos;s falloff and pressure curves</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>&amp;Camera Panel</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Show or hide the camera properties and bookmarks</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>&amp;Tablet Diagnostics</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Show or hide live pen pressure, tilt and event rate</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1650,11 +1626,51 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Show the list of objects and their visibility, and move the keyboard focus to it</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show the sculpt layers of the shown level, and move the keyboard focus to them</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show the brushes and their size and strength, and move the keyboard focus to them</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show the current brush&apos;s falloff and pressure curves, and move the keyboard focus to them</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Stamps Panel</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Show or hide the stamp library and options</source>
+        <source>Show the stamp library and options, and move the keyboard focus to them</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show the stencil library and options, and move the keyboard focus to them</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show the brush presets, and move the keyboard focus to them</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show the camera properties and bookmarks, and move the keyboard focus to them</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show live pen pressure, tilt and event rate, and move the keyboard focus there</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clos&amp;e Panel</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Close the panel that has the keyboard focus</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1662,15 +1678,7 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Show or hide the stencil library and options</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Brush Presets Panel</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Show or hide the brush presets</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -2205,6 +2213,46 @@ Press Esc to cancel.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Stencil position X</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source> px</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stencil position Y</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stencil angle</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>°</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stencil scale</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Where the stencil&apos;s centre is, in pixels from the viewport&apos;s left edge</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Where the stencil&apos;s centre is, in pixels from the viewport&apos;s top edge</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>How far the stencil is turned, clockwise</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The stencil&apos;s size: 100 % shows one image pixel per screen pixel</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Fit to View</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2214,6 +2262,22 @@ Press Esc to cancel.</source>
     </message>
     <message>
         <source>Opacity:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Position X:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Position Y:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Angle:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Scale:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2836,6 +2900,10 @@ Press Esc to cancel.</source>
     </message>
     <message>
         <source>With --bench-layers: visibility toggles to time (default 40).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>With --bench-layers: each layer&apos;s share of the torus ring, in percent (default 15; 100 covers the whole level).</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
