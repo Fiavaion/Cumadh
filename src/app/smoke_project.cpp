@@ -252,7 +252,6 @@ void ProjectSmokeTest::buildSteps() {
     skin.channel(MaterialChannel::Diffuse).value = Vec3{0.7f, 0.4f, 0.3f};
     LightRig rig = defaultLightRig();
     rig.exposure = 0.5f;
-    Camera camera = m_window->viewport()->camera();
 
     m_steps.push_back({QStringLiteral("save"),
                        [=, this] {
@@ -428,7 +427,7 @@ void ProjectSmokeTest::buildSteps() {
                                m_lastMessage = error;
                            }
                        },
-                       [=]() -> QString {
+                       [=, this]() -> QString {
                            const Scene* scene = m_window->viewport()->scene();
                            if (scene == nullptr || !scene->objects.empty() ||
                                !project->currentPath().isEmpty() || project->isModified()) {

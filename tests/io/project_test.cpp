@@ -351,8 +351,7 @@ TEST_CASE("damaged, truncated and foreign files are refused cleanly", "[io][proj
     }
 }
 
-TEST_CASE("a project from a newer Cré is refused, saying so; an older version number is malformed",
-          "[io][project]") {
+TEST_CASE("a project from a newer version is refused, saying so; version 0 is malformed", "[io][project]") {
     Saved saved;
     TempFile newer("cre_project_newer", ".cre");
     json::Value manifest = manifestOf(saved.file.path());
