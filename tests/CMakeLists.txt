@@ -6,6 +6,7 @@ add_executable(cre_headless
   bake/bake_maps_test.cpp
   bake/bake_test_meshes.h
   bake/bake_test_meshes.cpp
+  bake/mikk_tangents_test.cpp
   bake/tangent_space_test.cpp
   bake/target_surface_test.cpp
   bake/uv_raster_test.cpp
@@ -25,7 +26,6 @@ add_executable(cre_headless
   core/mesh/display_topology_test.cpp
   core/mesh/freeze_mask_test.cpp
   core/mesh/primitives_test.cpp
-  core/mesh/tangents_test.cpp
   core/mesh/topological_mirror_test.cpp
   core/mesh/mirror_test_meshes.h
   core/input/hotkey_map_test.cpp
@@ -179,7 +179,7 @@ add_executable(cre_render_tests
   render/matcap_test.cpp
   render/texture_data_test.cpp)
 target_include_directories(cre_render_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
-target_link_libraries(cre_render_tests PRIVATE cre_render Catch2::Catch2WithMain)
+target_link_libraries(cre_render_tests PRIVATE cre_render cre_bake Catch2::Catch2WithMain)
 cre_set_warnings(cre_render_tests)
 catch_discover_tests(cre_render_tests DISCOVERY_MODE PRE_TEST)
 

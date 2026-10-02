@@ -85,11 +85,13 @@ VertexPatch makeVertexPatch(const Mesh& level, const LevelBvh& bvh, std::span<co
         }
         std::sort(runs.begin(), runs.end(),
                   [](const FaceRun& a, const FaceRun& b) { return a.first < b.first; });
-        std::vector<uint32_t> targets; // per corner of the current face: where its normal goes
+        // Per corner of the current face: where its normal goes (kNoIndex: not carried).
+        std::vector<uint32_t> targets;
         for (const FaceRun& run : runs) {
             for (uint32_t f = run.first; f < run.first + run.count; ++f) {
                 const std::span<const uint32_t> corners = level.faceVertices(f);
                 targets.clear();
+                bool any = false;
                 for (const uint32_t v : corners) {
                     const uint32_t leaf = bvh.leafOfVertex(v);
                     // Carried leaves are ascending, so the group's are those in [first, last].
@@ -97,14 +99,21 @@ VertexPatch makeVertexPatch(const Mesh& level, const LevelBvh& bvh, std::span<co
                         offsetOfLeaf[leaf] != kNoIndex) {
                         targets.push_back(offsetOfLeaf[leaf] +
                                           (bvh.slotOf(v) - bvh.leaves()[leaf].slotBegin));
+                        any = true;
+                    } else {
+                        targets.push_back(kNoIndex);
                     }
                 }
-                if (targets.empty()) {
+                if (!any) {
                     continue;
                 }
-                const Vec3 weighted = polygonNormalTimesTwoArea(level, f);
-                for (const uint32_t target : targets) {
-                    patch.normals[target] += weighted;
+                // As computeVertexNormals: the face's unit normal times its angle there.
+                const Vec3 unit = normalize(polygonNormalTimesTwoArea(level, f));
+                for (std::size_t corner = 0; corner < targets.size(); ++corner) {
+                    if (targets[corner] != kNoIndex) {
+                        patch.normals[targets[corner]] +=
+                            unit * cornerAngle(level, level.positions, f, corner);
+                    }
                 }
             }
         }

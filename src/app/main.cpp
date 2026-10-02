@@ -21,7 +21,9 @@
 #include "app/smoke_test.h"
 #include "app/viewport/vulkan_viewport.h"
 #include "app/vulkan_validation.h"
+#include "bake/tangent_space.h"
 #include "core/log/log.h"
+#include "core/mesh/tangents.h"
 #include "platform/crash_handler.h"
 #include "platform/tablet_api.h"
 
@@ -97,6 +99,9 @@ int main(int argc, char* argv[]) {
     QApplication::setApplicationName(QStringLiteral("Cre")); // ASCII: used in file paths
     QApplication::setApplicationDisplayName(QStringLiteral("Cré"));
     QApplication::setApplicationVersion(QStringLiteral(CRE_VERSION));
+    // The viewport's tangents are the bake's MikkTSpace (ADR-018): baked normal maps show
+    // in the frames they were baked in.
+    cre::setTangentGenerator(std::make_shared<cre::bake::MikkTangentGenerator>());
 
     QCommandLineParser parser;
     parser.setApplicationDescription(

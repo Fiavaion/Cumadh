@@ -157,7 +157,7 @@ add_custom_command(TARGET cre POST_BUILD
 # Qt6::GuiPrivate gives smoke_tablet.cpp QWindowSystemInterface, the entry point Qt's
 # platform plugins use for input: Qt has no public way to inject tablet events.
 target_link_libraries(cre PRIVATE
-  cre_core cre_sculpt cre_io cre_render cre_platform cre_platform_gui
+  cre_core cre_sculpt cre_paint cre_bake cre_io cre_render cre_platform cre_platform_gui
   Qt6::Gui Qt6::GuiPrivate Qt6::Widgets Vulkan::Headers)
 cre_set_warnings(cre)
 

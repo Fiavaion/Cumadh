@@ -14,9 +14,9 @@
 // a face with it. Those vertices are owned by the moved vertex's leaf or a neighbour
 // (level_bvh.h), so a patch carries whole leaves: the ones that own moved vertices and
 // their neighbours. Normals are recomputed exactly as computeVertexNormals computes
-// them (the Newell normals of the faces around the vertex, summed in ascending face
-// order, then normalised), so a patched buffer holds the same bits as a full upload.
-// The faces needed for that are those of the neighbours' neighbours.
+// them (the unit normals of the faces around the vertex weighted by the faces' angles
+// there, summed in ascending face order, then normalised), so a patched buffer holds the same bits as a full
+// upload. The faces needed for that are those of the neighbours' neighbours.
 
 #include "core/math/vec.h"
 

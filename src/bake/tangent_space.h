@@ -37,6 +37,7 @@
 //           encoded to [0, 1]).
 
 #include "core/math/vec.h"
+#include "core/mesh/tangents.h"
 
 #include <cstdint>
 #include <span>
@@ -51,8 +52,9 @@ namespace cre::bake {
 
 enum class GreenChannel : uint8_t { OpenGL, DirectX };
 
-// Per-vertex normals, face normals weighted by the corner angle (Blender's weighting).
-// A vertex of no face, or whose faces cancel, gets +Z.
+// Per-vertex normals: core's (computeVertexNormals, face normals weighted by the corner
+// angle, as Blender weighs them), which the viewport shows too, so a baked normal map
+// previews as baked. A vertex of no face, or whose faces cancel, gets +Z here.
 std::vector<Vec3> angleWeightedNormals(const Mesh& mesh);
 std::vector<Vec3> angleWeightedNormals(const Mesh& mesh, std::span<const Vec3> positions);
 
@@ -92,5 +94,17 @@ Vec3 encodeTangentNormal(const InterpolatedFrame& frame, Vec3 n);
 
 // A unit normal as a colour in [0, 1]: c = n * 0.5 + 0.5, green inverted for DirectX.
 Vec3 normalToColour(Vec3 n, GreenChannel green);
+
+// The viewport's tangents (core/mesh/tangents.h, ADR-018): MikkTSpace through
+// computeMikkTangents on the mesh's fan triangles, so a map baked here shows in the lit
+// viewport in the very frames it was baked in. Each mesh corner takes the tangent and sign
+// of its first triangle corner (MikkTSpace gives every triangle corner of one mesh corner
+// the same frame: they share position, normal and UV). The app registers it with
+// setTangentGenerator at start-up. A mesh without UVs, or one MikkTSpace refuses (out of
+// memory), gets no tangents.
+class MikkTangentGenerator final : public TangentGenerator {
+  public:
+    std::vector<Vec4> cornerTangents(const Mesh& mesh, std::span<const Vec3> normals) const override;
+};
 
 } // namespace cre::bake

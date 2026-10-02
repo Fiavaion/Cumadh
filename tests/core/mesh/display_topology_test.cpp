@@ -73,15 +73,16 @@ TEST_CASE("Normals: cube corners point diagonally outwards", "[mesh][normals]") 
     }
 }
 
-TEST_CASE("Normals: larger faces weigh more (area weighting)", "[mesh][normals]") {
+TEST_CASE("Normals: faces weigh by their angle at the vertex, not their area", "[mesh][normals]") {
     // Vertex 0 is shared by a big triangle facing +Z (area 50) and a small one facing +X
-    // (area 0.5). The normal leans towards +Z by the ratio of the areas.
+    // (area 0.5), both with a right angle there. Angle weighting (MikkTSpace's and
+    // Blender's, ADR-018) gives them equal say: the normal is halfway, whatever the areas.
     Mesh mesh;
     mesh.positions = {{0, 0, 0}, {10, 0, 0}, {0, 10, 0}, {0, 1, 0}, {0, 0, 1}};
     mesh.addFace({0, 1, 2}); // +Z, area 50
     mesh.addFace({0, 3, 4}); // +X, area 0.5
     const Vec3 n = cre::computeVertexNormals(mesh)[0];
-    checkVec(n, cre::normalize(Vec3{0.5f, 0, 50}));
+    checkVec(n, cre::normalize(Vec3{1, 0, 1}));
 }
 
 TEST_CASE("Normals: far from the origin they stay accurate", "[mesh][normals]") {

@@ -1,6 +1,7 @@
 // Display vertices for meshes with UVs (render/display_vertices.h, ADR-018): seams split
 // vertices, extras follow the slots in source order, and patches reach the extras.
 
+#include "bake/tangent_space.h"
 #include "core/bvh/vertex_patch.h"
 #include "core/mesh/mesh.h"
 #include "core/mesh/normals.h"
@@ -59,7 +60,7 @@ TEST_CASE("Display vertices: without UVs the triangles index the vertices", "[re
 TEST_CASE("Display vertices: every corner shows its own vertex and UV", "[render][display]") {
     const Mesh cube = islandCube();
     const std::vector<Vec4> tangents =
-        cre::BasicTangentGenerator().cornerTangents(cube, cre::computeVertexNormals(cube));
+        cre::bake::MikkTangentGenerator().cornerTangents(cube, cre::computeVertexNormals(cube));
     const DisplayVertices display = buildDisplayVertices(cube, nullptr, tangents);
     // 8 vertices, each on three islands: 24 display vertices.
     CHECK(display.baseCount == 8);
@@ -96,7 +97,7 @@ TEST_CASE("Display vertices: mirrored corners with one UV are split by handednes
     mesh.addFace({1, 3, 2});
     mesh.uvs = {{0.0f, 0.0f}, {1.0f, 0.0f}, {0.0f, 1.0f}, {1.0f, 0.0f}, {0.0f, 0.0f}, {0.0f, 1.0f}};
     const std::vector<Vec4> tangents =
-        cre::BasicTangentGenerator().cornerTangents(mesh, cre::computeVertexNormals(mesh));
+        cre::bake::MikkTangentGenerator().cornerTangents(mesh, cre::computeVertexNormals(mesh));
     CHECK(tangents[0].w == 1.0f);
     CHECK(tangents[3].w == -1.0f);
     const DisplayVertices display = buildDisplayVertices(mesh, nullptr, tangents);

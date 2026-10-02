@@ -95,7 +95,10 @@ bool GpuMesh::upload(gpu::Device& device, const Mesh& mesh, const LevelBvh* orde
     std::vector<Vec3> vertexNormals = computeVertexNormals(mesh);
     DisplayVertices display;
     if (!mesh.uvs.empty()) {
-        const std::vector<Vec4> cornerTangents = tangentGenerator()->cornerTangents(mesh, vertexNormals);
+        // No generator registered: no tangents (normal maps show unperturbed).
+        const std::shared_ptr<const TangentGenerator> generator = tangentGenerator();
+        const std::vector<Vec4> cornerTangents =
+            generator ? generator->cornerTangents(mesh, vertexNormals) : std::vector<Vec4>{};
         display = buildDisplayVertices(mesh, order, cornerTangents);
     } else {
         display = buildDisplayVertices(mesh, order, {});

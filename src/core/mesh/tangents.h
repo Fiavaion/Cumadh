@@ -13,15 +13,10 @@
 // per pixel from the interpolated (unnormalised) N and T.
 //
 // The tangents come from a TangentGenerator, so the renderer does not depend on who
-// computes them. The bake engine (src/bake) computes MikkTSpace itself, with the
-// reference implementation; once it is part of the build it registers that generator with
-// setTangentGenerator() and the viewport shows its maps with the very frames they were
-// baked in. Until then the built-in generator below is used. It follows MikkTSpace's
-// rules (per corner; per-triangle tangents from the UV gradient, projected onto the
-// vertex normal's plane and weighted by the corner angle; corners of a vertex that share
-// its UV and handedness share one tangent), but not every one of its special cases
-// (degenerate-UV fallbacks, its welding of identical corners across vertices), so a map
-// baked by a strict MikkTSpace baker can differ from it slightly on degenerate UVs.
+// computes them: the bake engine's MikkTSpace (bake::MikkTangentGenerator, the reference
+// implementation the maps are baked with), which the app registers at start-up with
+// setTangentGenerator(). With none registered (a program that never bakes) meshes get no
+// tangents and normal maps show unperturbed.
 
 #include "core/math/mat4.h"
 #include "core/math/vec.h"
@@ -43,16 +38,10 @@ class TangentGenerator {
     virtual std::vector<Vec4> cornerTangents(const Mesh& mesh, std::span<const Vec3> normals) const = 0;
 };
 
-// The built-in generator (see above).
-class BasicTangentGenerator final : public TangentGenerator {
-  public:
-    std::vector<Vec4> cornerTangents(const Mesh& mesh, std::span<const Vec3> normals) const override;
-};
-
-// The generator the renderer uses: the built-in one unless another was registered. Any
-// thread may call these; the renderer asks for the generator once per upload.
+// The generator the renderer uses, or null if none was registered. Any thread may call
+// these; the renderer asks for the generator once per upload.
 std::shared_ptr<const TangentGenerator> tangentGenerator();
-// Registers `generator` for later uploads; null restores the built-in one.
+// Registers `generator` for later uploads; null unregisters.
 void setTangentGenerator(std::shared_ptr<const TangentGenerator> generator);
 
 } // namespace cre

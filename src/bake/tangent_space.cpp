@@ -15,24 +15,13 @@ std::vector<Vec3> angleWeightedNormals(const Mesh& mesh) {
 }
 
 std::vector<Vec3> angleWeightedNormals(const Mesh& mesh, std::span<const Vec3> positions) {
-    std::vector<Vec3> sums(positions.size());
-    for (uint32_t f = 0; f < mesh.faceCount(); ++f) {
-        const std::span<const uint32_t> v = mesh.faceVertices(f);
-        const Vec3 faceNormal = normalize(polygonNormalTimesTwoArea(mesh, positions, f));
-        const std::size_t n = v.size();
-        for (std::size_t i = 0; i < n; ++i) {
-            const Vec3 p = positions[v[i]];
-            const Vec3 toPrevious = normalize(positions[v[(i + n - 1) % n]] - p);
-            const Vec3 toNext = normalize(positions[v[(i + 1) % n]] - p);
-            const float angle = std::acos(std::clamp(dot(toPrevious, toNext), -1.0f, 1.0f));
-            sums[v[i]] += faceNormal * angle;
+    std::vector<Vec3> normals = computeVertexNormals(mesh, positions);
+    for (Vec3& n : normals) {
+        if (n == Vec3{}) {
+            n = Vec3{0, 0, 1}; // a vertex with no face area: any unit normal will do
         }
     }
-    for (Vec3& n : sums) {
-        const float len = length(n);
-        n = len > 0.0f ? n / len : Vec3{0, 0, 1};
-    }
-    return sums;
+    return normals;
 }
 
 FanTriangles fanTriangles(const Mesh& mesh) {
@@ -127,6 +116,30 @@ bool computeMikkTangents(const Mesh& mesh, std::span<const Vec3> vertexNormals, 
         return false;
     }
     return true;
+}
+
+std::vector<Vec4> MikkTangentGenerator::cornerTangents(const Mesh& mesh,
+                                                       std::span<const Vec3> normals) const {
+    if (mesh.uvs.empty() || mesh.uvs.size() != mesh.corners.size()) {
+        return {};
+    }
+    const FanTriangles triangles = fanTriangles(mesh);
+    CornerTangents frames;
+    std::string error;
+    if (!computeMikkTangents(mesh, normals, triangles, frames, error)) {
+        return {}; // out of memory: no tangents, so normal maps show unperturbed
+    }
+    std::vector<Vec4> result(mesh.corners.size(), Vec4{1.0f, 0.0f, 0.0f, 1.0f});
+    std::vector<uint8_t> taken(mesh.corners.size(), 0);
+    for (std::size_t i = 0; i < triangles.corners.size(); ++i) {
+        const uint32_t corner = triangles.corners[i];
+        if (taken[corner] == 0) {
+            const Vec3 t = frames.tangents[i];
+            result[corner] = Vec4{t.x, t.y, t.z, frames.signs[i]};
+            taken[corner] = 1;
+        }
+    }
+    return result;
 }
 
 Vec3 decodeTangentNormal(const InterpolatedFrame& frame, Vec3 t) {
