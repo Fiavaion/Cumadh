@@ -479,10 +479,11 @@ TEST_CASE("BVH: dense levels cut base faces into cells no larger than a leaf", "
 
     // One vertex moved inside a cell: its leaf and the cells around it, not the base face.
     uint32_t inner = 0;
-    while (bvh->leafOfVertex(inner) == LevelBvh::kNoIndex ||
-           bvh->neighbours(bvh->leafOfVertex(inner)).size() != 8) {
+    while (inner < level.vertexCount() && (bvh->leafOfVertex(inner) == LevelBvh::kNoIndex ||
+                                           bvh->neighbours(bvh->leafOfVertex(inner)).size() != 8)) {
         ++inner;
     }
+    REQUIRE(inner < level.vertexCount());
     const uint32_t leaf = bvh->leafOfVertex(inner);
     uint32_t carried = bvh->leaves()[leaf].slotEnd - bvh->leaves()[leaf].slotBegin;
     for (const uint32_t around : bvh->neighbours(leaf)) {
