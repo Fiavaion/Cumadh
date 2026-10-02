@@ -130,7 +130,7 @@ void PaintStrokeJob::flush(uint64_t sourceNs) {
         return;
     }
     const auto started = std::chrono::steady_clock::now();
-    if (m_gpuStroke) {
+    if (m_gpuStroke && m_gpuStroke->active()) {
         paint::GpuWork work;
         if (m_gpuStroke->build(work)) {
             work.sourceNs = sourceNs;

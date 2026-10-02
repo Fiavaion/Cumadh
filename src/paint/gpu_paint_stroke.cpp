@@ -482,11 +482,20 @@ std::unique_ptr<PaintStrokeDelta> GpuPaintStroke::apply(const std::vector<std::b
         }
     };
     std::size_t index = 0;
+    std::set<TileKey> dropped; // touched, never painted, and unallocated before
     for (const TileKey& key : m_readbackLayer) {
         load(index++, after);
         const Tile* before = m_layer->texels.find(key);
         if (sameContent(before, &after)) {
-            continue; // as PaintStroke::finish: unchanged tiles are not in the record
+            // As PaintStroke::finish: unchanged tiles are not in the record. One the layer
+            // did not hold was composited as an empty tile of the layer (which can move a
+            // float composite by a rounding); the layer still does not hold it, so its
+            // composite is made again without it (by the next flush, dirty).
+            if (before == nullptr) {
+                dropped.insert(key);
+                m_stack.markDirty(key);
+            }
+            continue;
         }
         changes.push_back({key, before != nullptr ? std::make_unique<Tile>(*before) : nullptr,
                            std::make_unique<Tile>(after)});
@@ -494,6 +503,9 @@ std::unique_ptr<PaintStrokeDelta> GpuPaintStroke::apply(const std::vector<std::b
     }
     for (const TileKey& key : m_readbackComposite) {
         load(index++, after);
+        if (dropped.count(key) != 0) {
+            continue;
+        }
         // As ChannelStack::updateComposite: a key no visible layer holds has no composite tile.
         const bool held =
             std::any_of(m_stack.layers().begin(), m_stack.layers().end(),

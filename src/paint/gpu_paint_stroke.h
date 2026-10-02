@@ -17,7 +17,9 @@
 // after: the GPU's), so undo and redo are bit-exact against what the GPU held. A stroke
 // that cannot go on (no room in the budget, a lost readback) is abandoned with abandon():
 // the cache forgets its slots and the document is as at the stroke's start, so the caller
-// can paint the same samples with a PaintStroke instead.
+// can paint the same samples with a PaintStroke instead. apply() marks dirty the tiles the
+// stroke touched but never painted that the layer did not hold (their composite must be made
+// again without them, as PaintStroke::finish does): the caller flushes after it.
 //
 // Threads: the caller is the channel's only writer for the stroke (ADR-011), as for
 // PaintStroke; the mesh, BVH, coverage, stack and cache must outlive the stroke.
@@ -76,6 +78,8 @@ class GpuPaintStroke {
     void abandon();
 
     const PaintStrokeStats& stats() const { return m_stats; }
+    // Between begin() and apply() or abandon().
+    bool active() const { return m_started; }
     // The keys the stroke touched so far, ascending (what a CPU replay must also repaint).
     std::vector<TileKey> touchedKeys() const;
 
