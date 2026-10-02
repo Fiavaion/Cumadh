@@ -67,7 +67,7 @@ struct GpuMesh;
 struct MaterialTextureTile {
     int tile = kFirstUdim;
     std::shared_ptr<const Image> image;
-    std::shared_ptr<const LiveTexture> live;
+    std::shared_ptr<const LiveTexture> live = nullptr;
 };
 
 // A material as the renderer takes it: its settings and, per channel, the images of its

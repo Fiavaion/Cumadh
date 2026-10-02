@@ -189,8 +189,8 @@ void PaintStroke::paintBatch() {
                          [&](int texel, int x, int y, const UvTriangle& tri, const Barycentric& w) {
                              const Vec3 p = interpolate(tri, w);
                              float weight = 0.0f; // the largest of the dabs', the first on a tie
-                             const uint32_t slot = m_faceSlot[tri.face];
-                             for (uint32_t i = m_faceDabStart[slot]; i < m_faceDabStart[slot + 1]; ++i) {
+                             const uint32_t face = m_faceSlot[tri.face];
+                             for (uint32_t i = m_faceDabStart[face]; i < m_faceDabStart[face + 1]; ++i) {
                                  const BatchDab& dab = m_batch[m_faceDabs[i]];
                                  const float d = length(p - dab.centre);
                                  if (!(d <= dab.radius)) {

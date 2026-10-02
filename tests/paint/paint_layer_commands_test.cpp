@@ -110,6 +110,8 @@ TEST_CASE("Paint layer commands undo bit-exactly and redo what they did", "[pain
     struct Case {
         const char* name;
         std::function<std::unique_ptr<Command>(ChannelStack&)> make;
+        // What the applied command must show (empty: nothing more than a changed stack).
+        std::function<bool(const ChannelStack&)> applied = nullptr;
     };
     const auto id = [](const ChannelStack& stack, std::size_t index) { return stack.layers()[index].id; };
     const Case cases[] = {
@@ -132,6 +134,11 @@ TEST_CASE("Paint layer commands undo bit-exactly and redo what they did", "[pain
              p.blend = BlendMode::Difference;
              p.name = "renamed";
              return std::make_unique<SetPaintLayerProperties>(s, id(s, 1), p, "Paint layer properties");
+         },
+         [](const ChannelStack& s) {
+             const PaintLayer& l = s.layers()[1];
+             return l.opacity == 0.2f && !l.visible && l.locked && l.blend == BlendMode::Difference &&
+                    l.name == "renamed";
          }},
     };
     for (const Case& c : cases) {
@@ -143,6 +150,9 @@ TEST_CASE("Paint layer commands undo bit-exactly and redo what they did", "[pain
             REQUIRE(command->redo());
             const Snapshot after = snapshot(stack);
             CHECK(command->byteSize() > 0);
+            if (c.applied) {
+                CHECK(c.applied(stack));
+            }
             command->undo();
             checkSame(stack, before);
             REQUIRE(command->redo());
