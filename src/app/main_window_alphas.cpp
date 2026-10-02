@@ -145,6 +145,11 @@ void MainWindow::arrangeDocks() {
     tabifyDockWidget(m_stampDock, m_materialDock);
     tabifyDockWidget(m_stampDock, m_lightsDock);
     m_stampDock->raise();
+    // Material and Lights start closed: two more tabs would widen the column (and narrow
+    // the viewport) for every sculpting session. View > Material Panel / Lights Panel open
+    // them in their place in this tab group.
+    m_materialDock->hide();
+    m_lightsDock->hide();
     // A panel behind another tab is off screen: its controls leave the Tab order.
     trackPanelFocus(this);
 }

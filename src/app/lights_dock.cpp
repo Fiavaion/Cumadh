@@ -59,6 +59,7 @@ LightsDock::LightsDock(LightingController* lighting, QAction* litAction, QWidget
     m_environment = new QLabel(environment);
     m_environment->setWordWrap(true);
     makeKeyboardReadable(m_environment);
+    m_environment->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred); // wraps: no width of its own
     auto* load = new QPushButton(tr("Load Environment…"), environment);
     load->setToolTip(tr("Light the model with a panorama image (an equirectangular EXR or HDR TIFF)"));
     auto* studio = new QPushButton(tr("Default Studio"), environment);
@@ -67,7 +68,7 @@ LightsDock::LightsDock(LightingController* lighting, QAction* litAction, QWidget
     m_rotation->setWrapping(true);
     m_environmentIntensity =
         numberBox(environment, tr("Environment intensity"), 0.0, 100.0, 2, 0.1, QString());
-    auto* buttons = new QHBoxLayout;
+    auto* buttons = new QVBoxLayout; // stacked: the panel stays as narrow as its neighbours
     buttons->addWidget(load);
     buttons->addWidget(studio);
     auto* environmentForm = new QFormLayout(environment);
@@ -87,7 +88,7 @@ LightsDock::LightsDock(LightingController* lighting, QAction* litAction, QWidget
     layout->addLayout(exposureForm);
     auto* loadRig = new QPushButton(tr("Load Lights…"), contents);
     auto* saveRig = new QPushButton(tr("Save Lights…"), contents);
-    auto* files = new QHBoxLayout;
+    auto* files = new QVBoxLayout; // stacked: the panel stays as narrow as its neighbours
     files->addWidget(loadRig);
     files->addWidget(saveRig);
     layout->addLayout(files);

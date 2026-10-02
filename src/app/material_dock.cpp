@@ -59,6 +59,7 @@ MaterialDock::MaterialDock(MaterialController* materials, LightingController* li
     auto* contents = new QWidget(this);
 
     m_object = new QLabel(contents);
+    m_object->setWordWrap(true);
     makeKeyboardReadable(m_object);
     m_channels = new QListWidget(contents);
     m_channels->setObjectName(QStringLiteral("material.channels"));
@@ -105,7 +106,7 @@ MaterialDock::MaterialDock(MaterialController* materials, LightingController* li
     auto* reload = new QPushButton(tr("Reload Textures"), contents);
     reload->setToolTip(tr("Read every texture file again, after editing them elsewhere"));
 
-    auto* textureButtons = new QHBoxLayout;
+    auto* textureButtons = new QVBoxLayout; // stacked: the panel stays as narrow as its neighbours
     textureButtons->addWidget(m_loadTexture);
     textureButtons->addWidget(m_clearTexture);
     m_form = new QFormLayout;
@@ -120,10 +121,15 @@ MaterialDock::MaterialDock(MaterialController* materials, LightingController* li
     m_form->addRow(textureButtons);
     m_form->addRow(m_amountLabel, m_amount);
     m_form->addRow(m_flipGreen);
-    auto* files = new QHBoxLayout;
+    auto* files = new QVBoxLayout; // stacked: the panel stays as narrow as its neighbours
     files->addWidget(loadMaterial);
     files->addWidget(saveMaterial);
 
+    // Wrapped text asks for no width of its own: the panel stays as narrow as the panels it
+    // shares the column with, and the viewport keeps its width.
+    for (QLabel* label : {m_object, m_texture, m_hint}) {
+        label->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    }
     auto* layout = new QVBoxLayout(contents);
     layout->addWidget(m_object);
     layout->addWidget(m_channels);

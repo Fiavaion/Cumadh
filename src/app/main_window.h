@@ -53,9 +53,9 @@ class VulkanViewport;
 // Dock layout (arrangeDocks): the right column holds Objects, Camera and Layers as one
 // tab group (Layers in front), then Sculpt Tools, then Falloff; the left column holds
 // Stamps, Stencils, Brush Presets, Material and Lights as another tab group (Stamps in
-// front). So each
-// list gets a usable height on a 1366 x 768 screen; every panel stays one View menu
-// command away.
+// front; Material and Lights closed until opened, so the column, and the viewport, keep
+// their width). So each list gets a usable height on a 1366 x 768 screen; every panel
+// stays one View menu command away.
 //
 // Every command is a QAction with a stable object name (e.g. "view.wireframe")
 // registered with the hotkey system (hotkeys.h), which owns its shortcut, so every
