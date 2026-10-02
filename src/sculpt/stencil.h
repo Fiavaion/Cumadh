@@ -108,6 +108,14 @@ struct StencilFrame {
 
 StencilFrame makeStencilFrame(const StencilOptions& options, const StencilPlacement& placement,
                               const AlphaImage& image);
+// The same mapping for a width x height image that is not an AlphaImage (the paint
+// Projection brush's colour image, paint/ops/projection_op.h); `image` stays null, so
+// stencilWeight may not be called with it, only stencilUv.
+StencilFrame makeStencilFrame(const StencilOptions& options, const StencilPlacement& placement, int width,
+                              int height);
+
+// The image uv at screen position `screen` (the mapping at the top of this file).
+Vec2 stencilUv(const StencilFrame& frame, Vec2 screen);
 
 // The stencil's weight at screen position `screen`, in [0, 1]. No allocation.
 float stencilWeight(const StencilFrame& frame, Vec2 screen);

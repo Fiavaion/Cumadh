@@ -85,8 +85,9 @@ void DabAlpha::modulate(const Mesh& level, std::span<const uint32_t> vertices, s
     }
 }
 
-float DabAlpha::factor(const Mesh& level, uint32_t vertex) const {
-    const Vec3 p = level.positions[vertex];
+float DabAlpha::factor(const Mesh& level, uint32_t vertex) const { return factorAt(level.positions[vertex]); }
+
+float DabAlpha::factorAt(Vec3 p) const {
     const float stamp = m_stampOn ? stampWeight(m_frame, p) : 1.0f;
     return m_stencilOn ? stamp * stencilAt(p) : stamp;
 }

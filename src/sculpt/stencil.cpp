@@ -88,21 +88,31 @@ Vec2 stencilImageToScreen(const StencilPlacement& placement, int width, int heig
 
 StencilFrame makeStencilFrame(const StencilOptions& options, const StencilPlacement& placement,
                               const AlphaImage& image) {
+    StencilFrame frame = makeStencilFrame(options, placement, image.width(), image.height());
+    frame.image = &image;
+    return frame;
+}
+
+StencilFrame makeStencilFrame(const StencilOptions& options, const StencilPlacement& placement, int width,
+                              int height) {
     const Axes axes = axesOf(placement.angle);
     StencilFrame frame;
-    frame.image = &image;
     frame.centre = placement.centre;
-    frame.axisU = axes.x / (placement.scale * static_cast<float>(image.width()));
-    frame.axisV = axes.y / (placement.scale * static_cast<float>(image.height()));
+    frame.axisU = axes.x / (placement.scale * static_cast<float>(width));
+    frame.axisV = axes.y / (placement.scale * static_cast<float>(height));
     frame.opacity = options.opacity;
     frame.invert = options.invert;
     frame.tile = options.tile;
     return frame;
 }
 
-float stencilWeight(const StencilFrame& frame, Vec2 screen) {
+Vec2 stencilUv(const StencilFrame& frame, Vec2 screen) {
     const Vec2 d = screen - frame.centre;
-    const Vec2 uv{0.5f + dot(d, frame.axisU), 0.5f + dot(d, frame.axisV)};
+    return {0.5f + dot(d, frame.axisU), 0.5f + dot(d, frame.axisV)};
+}
+
+float stencilWeight(const StencilFrame& frame, Vec2 screen) {
+    const Vec2 uv = stencilUv(frame, screen);
     float value = frame.tile ? frame.image->sampleTiled(uv) : frame.image->sampleClamped(uv);
     if (frame.invert) {
         value = 1.0f - value;
