@@ -236,6 +236,12 @@ int main(int argc, char* argv[]) {
         QStringLiteral("bench-toggles"),
         QApplication::translate("main", "With --bench-layers: visibility toggles to time (default 40)."),
         QStringLiteral("n"), QStringLiteral("40"));
+    const QCommandLineOption benchBandOption(
+        QStringLiteral("bench-band"),
+        QApplication::translate("main",
+                                "With --bench-layers: each layer's share of the torus ring, in percent "
+                                "(default 15; 100 covers the whole level)."),
+        QStringLiteral("percent"), QStringLiteral("15"));
     const QCommandLineOption goldenBrushesOption(
         QStringLiteral("golden-brushes"),
         QApplication::translate("main",
@@ -277,6 +283,7 @@ int main(int argc, char* argv[]) {
     parser.addOption(benchStencilOption);
     parser.addOption(benchLayersOption);
     parser.addOption(benchTogglesOption);
+    parser.addOption(benchBandOption);
     parser.addOption(goldenBrushesOption);
     parser.addOption(goldenDirOption);
     parser.addOption(goldenWriteOption);
@@ -339,10 +346,14 @@ int main(int argc, char* argv[]) {
     if (benchLayers) {
         bool facesOk = true;
         bool togglesOk = true;
+        bool bandOk = true;
         layerOptions.minimumFaces = parser.value(benchLayersOption).toULongLong(&facesOk);
         layerOptions.toggles = parser.value(benchTogglesOption).toInt(&togglesOk);
-        if (!facesOk || !togglesOk || layerOptions.minimumFaces == 0 || layerOptions.toggles < 1) {
-            std::fputs("cre --bench-layers: give the level's face count (> 0) and --bench-toggles >= 1\n",
+        layerOptions.band = parser.value(benchBandOption).toFloat(&bandOk) / 100.0f;
+        if (!facesOk || !togglesOk || !bandOk || layerOptions.minimumFaces == 0 || layerOptions.toggles < 1 ||
+            !(layerOptions.band > 0.0f && layerOptions.band <= 1.0f)) {
+            std::fputs("cre --bench-layers: give the level's face count (> 0), --bench-toggles >= 1 and "
+                       "--bench-band in (0, 100]\n",
                        stderr);
             return 2;
         }

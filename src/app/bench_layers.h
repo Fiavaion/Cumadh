@@ -1,11 +1,13 @@
 #pragma once
 
-// `cre --bench-layers <faces> [--bench-toggles <n>]`: PRD M3 "Layer stack of 10 layers
-// at level 5 on a 5 M mesh: toggling visibility < 100 ms", measured end to end.
+// `cre --bench-layers <faces> [--bench-toggles <n>] [--bench-band <percent>]`: PRD M3
+// "Layer stack of 10 layers at level 5 on a 5 M mesh: toggling visibility < 100 ms",
+// measured end to end.
 //
 // It generates a quad torus whose level 5 has at least <faces> faces, adds 10 sculpt
-// layers at level 5 (AddLayerCommand) and fills each with a band of relief along 15 % of
-// the ring (neighbouring bands overlap), before showing it. Then it toggles the layers'
+// layers at level 5 (AddLayerCommand) and fills each with a band of relief along
+// <percent> of the ring (default 15: neighbouring bands overlap by half; 100: every layer
+// covers the whole level), before showing it. Then it toggles the layers'
 // visibility <n> times (default 40: layer i % 10, off and on in turn) through
 // LayerController::setVisible, the path the Layers panel's check box takes: a command on
 // the level worker that recomputes the layer's vertices and patches their BVH leaves,
@@ -35,6 +37,7 @@ class MainWindow;
 struct LayerBenchOptions {
     uint64_t minimumFaces = 5'000'000;
     int toggles = 40;
+    float band = 0.15f; // each layer's share of the ring, (0, 1]
 };
 
 class LayerBenchmark final : public QObject {

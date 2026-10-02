@@ -38,10 +38,9 @@ using Clock = std::chrono::steady_clock;
 
 constexpr int kWarmupFrames = 10;
 constexpr int kTimeoutMs = 1'800'000;
-constexpr int kSettleMs = 30;        // between toggles, so each is measured on its own
-constexpr int kFrameWaitMs = 2000;   // a patch not shown after this: fail
-constexpr double kBudgetMs = 100.0;  // PRD M3
-constexpr float kBandOfRing = 0.15f; // each layer's share of the ring
+constexpr int kSettleMs = 30;       // between toggles, so each is measured on its own
+constexpr int kFrameWaitMs = 2000;  // a patch not shown after this: fail
+constexpr double kBudgetMs = 100.0; // PRD M3
 constexpr float kReliefHeight = 0.01f;
 
 double rounded(double value, int decimals = 3) {
@@ -144,7 +143,8 @@ void LayerBenchmark::load() {
     m_buildSeconds = std::chrono::duration<double>(Clock::now() - started).count();
     m_faces = mesh.active().faceCount();
 
-    // Ten layers, each a band of relief along 15 % of the ring, bands overlapping by half.
+    // Ten layers, each a band of relief along m_options.band of the ring (15 %: bands
+    // overlapping by half).
     started = Clock::now();
     {
         UndoStack setup; // the commands are the only way to add layers; this history is dropped
@@ -163,7 +163,7 @@ void LayerBenchmark::load() {
             for (uint32_t v = 0; v < level.positions.size(); ++v) {
                 const Vec3 p = level.positions[v];
                 const float along = std::fmod(ringFraction(p) - first + 1.0f, 1.0f);
-                if (along < kBandOfRing) {
+                if (along < m_options.band) {
                     vertices.push_back(v);
                     const float wave =
                         std::sin(200.0f * p.x + 37.0f * static_cast<float>(i)) * std::sin(200.0f * p.z);
@@ -271,6 +271,7 @@ void LayerBenchmark::report() {
                                            {"vertices", static_cast<double>(positions.size())},
                                            {"buildSeconds", rounded(m_buildSeconds, 2)}}},
                      {"layers", json::Object{{"count", static_cast<double>(kLayers)},
+                                             {"bandOfRing", rounded(m_options.band, 2)},
                                              {"verticesPerLayer", perLayer},
                                              {"sculptSeconds", rounded(m_layerSeconds, 2)},
                                              {"bytes", static_cast<double>(mesh.layers(kLevel).byteSize())}}},
