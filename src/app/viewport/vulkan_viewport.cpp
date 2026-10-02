@@ -103,6 +103,8 @@ FrameState VulkanViewport::frameState() const {
             state.visible.push_back(object.visible);
         }
     }
+    state.environment = m_environment;
+    state.materials = m_materials;
     return state;
 }
 
@@ -121,6 +123,24 @@ void VulkanViewport::setStencilOverlay(const render::StencilOverlay& overlay) {
         m_stencil = overlay;
         scheduleFrame();
     }
+}
+
+void VulkanViewport::setEnvironment(std::shared_ptr<const render::EnvironmentMaps> maps) {
+    m_environment = std::move(maps);
+    scheduleFrame();
+}
+
+void VulkanViewport::setMaterial(std::size_t index, std::shared_ptr<const render::MaterialBinding> material) {
+    if (!m_scene || index >= m_scene->objects.size()) {
+        return;
+    }
+    m_materials.resize(m_scene->objects.size());
+    m_materials[index] = std::move(material);
+    scheduleFrame();
+}
+
+std::shared_ptr<const render::MaterialBinding> VulkanViewport::material(std::size_t index) const {
+    return index < m_materials.size() ? m_materials[index] : nullptr;
 }
 
 void VulkanViewport::hideBrushCursor() {
@@ -253,6 +273,7 @@ bool VulkanViewport::setScene(std::shared_ptr<Scene> scene, QString* error) {
     }
     if (failure.isEmpty()) {
         m_scene = std::move(scene);
+        m_materials.clear(); // the new objects start on the default material
     } else {
         spdlog::error("{}", failure.toStdString());
         if (buffersFreed) {

@@ -1,8 +1,13 @@
 #pragma once
 
-// `cre --bench-render [--bench-generate <triangles>] [--bench-frames <n>] [mesh]`: the
-// viewport performance benchmark (PRD §5 and M1: "20 M-poly OBJ renders at >= 30 fps on
-// RTX 4060 / M2 in matcap mode"; PRD §7 benchmark binary).
+// `cre --bench-render [--bench-generate <triangles>] [--bench-frames <n>]
+// [--bench-shading matcap|lit] [--bench-textured] [mesh]`: the viewport performance
+// benchmark (PRD §5 and M1: "20 M-poly OBJ renders at >= 30 fps on RTX 4060 / M2 in
+// matcap mode"; PRD §7 benchmark binary). --bench-shading lit measures the lit mode
+// (PRD M4, ADR-018) with the default lights and studio environment; --bench-textured
+// gives the generated torus UVs over two UDIM tiles and a 2048 x 2048 diffuse texture and
+// normal map per tile, so the textured shaders and the display vertices' seams are
+// measured too.
 //
 // It loads `mesh` or generates a closed quad torus of about `triangles` triangles
 // (core/mesh/primitives.h: nothing large is committed), uploads it, then renders
@@ -36,6 +41,8 @@ struct BenchOptions {
     QString meshPath;               // read this mesh file, or ...
     uint64_t generateTriangles = 0; // ... generate a torus of this many triangles
     int frames = 300;               // measured frames per phase
+    bool lit = false;               // lit shading instead of the matcap
+    bool textured = false;          // generated torus only: UVs and textures
 };
 
 class RenderBenchmark final : public QObject {

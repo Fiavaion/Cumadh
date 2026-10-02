@@ -14,7 +14,18 @@ add_executable(cre
   check_box_checks.cpp
   check_indicator.h
   check_indicator.cpp
+  colour_button.h
+  colour_button.cpp
+  lighting_controller.h
+  lighting_controller.cpp
+  lights_dock.h
+  lights_dock.cpp
   main_window_alphas.cpp
+  main_window_materials.cpp
+  material_controller.h
+  material_controller.cpp
+  material_dock.h
+  material_dock.cpp
   preset_dock.h
   preset_dock.cpp
   smoke_stamps.h
@@ -47,6 +58,8 @@ add_executable(cre
   freeze_controller.cpp
   golden_brushes.h
   golden_brushes.cpp
+  golden_image.h
+  golden_image.cpp
   main_window.h
   main_window.cpp
   objects_dock.h
@@ -99,6 +112,8 @@ add_executable(cre
   smoke_render_thread.h
   smoke_render_thread.cpp
   smoke_nav.cpp
+  smoke_pbr.h
+  smoke_pbr.cpp
   smoke_tablet.h
   smoke_tablet.cpp
   smoke_test.h

@@ -78,6 +78,10 @@ struct FrameState {
     std::vector<bool> visible;      // per uploaded mesh (scene object); missing entries are shown
     render::BrushCursor cursor;     // in physical pixels
     render::StencilOverlay stencil; // MUDBOX_PARITY §5, in physical pixels
+    // The lit mode's environment and per-object materials (render/pbr_pass.h, ADR-018):
+    // shared, so a frame state is cheap to copy; uploaded when a pointer changes.
+    std::shared_ptr<const render::EnvironmentMaps> environment;
+    std::vector<std::shared_ptr<const render::MaterialBinding>> materials;
 };
 
 // A mesh to upload and the BVH whose slot order its buffers take (render::MeshSource);

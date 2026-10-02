@@ -28,6 +28,10 @@ class HotkeyManager;
 class LayerController;
 class LayersDock;
 class LevelController;
+class LightingController;
+class LightsDock;
+class MaterialController;
+class MaterialDock;
 class ObjectsDock;
 class PointerInputRecorder;
 class PresetDock;
@@ -48,7 +52,8 @@ class VulkanViewport;
 //
 // Dock layout (arrangeDocks): the right column holds Objects, Camera and Layers as one
 // tab group (Layers in front), then Sculpt Tools, then Falloff; the left column holds
-// Stamps, Stencils and Brush Presets as another tab group (Stamps in front). So each
+// Stamps, Stencils, Brush Presets, Material and Lights as another tab group (Stamps in
+// front). So each
 // list gets a usable height on a 1366 x 768 screen; every panel stays one View menu
 // command away.
 //
@@ -91,6 +96,10 @@ class MainWindow final : public QMainWindow {
     StampDock* stampDock() const { return m_stampDock; }
     StencilDock* stencilDock() const { return m_stencilDock; }
     PresetDock* presetDock() const { return m_presetDock; }
+    LightingController* lighting() const { return m_lighting; }
+    MaterialController* materials() const { return m_materials; }
+    MaterialDock* materialDock() const { return m_materialDock; }
+    LightsDock* lightsDock() const { return m_lightsDock; }
     QLabel* levelIndicator() const { return m_levelIndicator; }
 
     // The tablet API in effect (platform::activeTabletApi()), shown in the Tablet
@@ -131,6 +140,9 @@ class MainWindow final : public QMainWindow {
     // main_window_alphas.cpp: the stamp and stencil libraries, the stencil, brush presets
     // and their panels and commands (MUDBOX_PARITY §5, PRD M3).
     void createAlphaPanels(QMenu* sculptMenu);
+    // main_window_materials.cpp: View > Lit Shading and the Material and Lights panels
+    // (MUDBOX_PARITY §9, §10, PRD M4, ADR-018).
+    void createMaterialPanels(QMenu* viewMenu);
     // View > <panel> (show, bring to the front, focus) and View > Close Panel:
     // dock_panels.h. In main_window_alphas.cpp with the dock arrangement.
     void addPanelCommands(QMenu* viewMenu);
@@ -168,6 +180,11 @@ class MainWindow final : public QMainWindow {
     StampDock* m_stampDock = nullptr;
     StencilDock* m_stencilDock = nullptr;
     PresetDock* m_presetDock = nullptr;
+    LightingController* m_lighting = nullptr;
+    MaterialController* m_materials = nullptr;
+    MaterialDock* m_materialDock = nullptr;
+    LightsDock* m_lightsDock = nullptr;
+    QAction* m_litAction = nullptr;
     QAction* m_importAction = nullptr;
     QAction* m_undoAction = nullptr;
     QAction* m_redoAction = nullptr;

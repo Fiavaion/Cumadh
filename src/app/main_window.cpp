@@ -419,6 +419,7 @@ void MainWindow::createViewMenu() {
                              tr("Show grid lines on the ground"), defaults.grid);
     m_groundPlaneAction = addToggle(QStringLiteral("view.groundPlane"), tr("Ground &Plane"), QString(),
                                     tr("Show the ground plane"), defaults.groundPlane);
+    createMaterialPanels(viewMenu); // §10 Lit Shading, and the Material and Lights panels
     viewMenu->addSeparator();
 
     createCameraMenus(viewMenu);
@@ -510,7 +511,7 @@ void MainWindow::syncProjectionAction() {
 }
 
 void MainWindow::syncDisplayOptions() {
-    render::DisplayOptions options;
+    render::DisplayOptions options = m_viewport->displayOptions(); // the shading and lights stay
     options.wireframe = m_wireframeAction->isChecked();
     options.grid = m_gridAction->isChecked();
     options.groundPlane = m_groundPlaneAction->isChecked();

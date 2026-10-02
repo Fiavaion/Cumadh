@@ -30,6 +30,8 @@ constexpr PanelCommand kPanels[] = {
     {"window.stampsPanel", "dock.stamps"},
     {"window.stencilsPanel", "dock.stencils"},
     {"window.brushPresetsPanel", "dock.brushPresets"},
+    {"window.materialPanel", "dock.material"},
+    {"window.lightsPanel", "dock.lights"},
     {"window.cameraPanel", "dock.camera"},
     {"window.tabletDiagnostics", "dock.tabletDiagnostics"},
 };
