@@ -1,5 +1,6 @@
 #include "platform/process_memory.h"
 
+#include <sys/resource.h>
 #include <unistd.h>
 
 #include <fstream>
@@ -33,7 +34,10 @@ std::optional<ProcessMemory> processMemory() {
     if (!used || !peak) {
         return std::nullopt;
     }
-    return ProcessMemory{*used, *peak};
+    rusage usage = {};
+    const uint64_t faults =
+        getrusage(RUSAGE_SELF, &usage) == 0 ? static_cast<uint64_t>(usage.ru_minflt + usage.ru_majflt) : 0;
+    return ProcessMemory{*used, *peak, *used, faults};
 }
 
 std::optional<SystemMemory> systemMemory() {

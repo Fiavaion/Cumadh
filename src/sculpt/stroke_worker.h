@@ -89,6 +89,12 @@ struct StrokeOutcome {
     double dabMs = 0.0;
     double patchMs = 0.0;
     uint64_t patchedVertices = 0; // vertices carried by the stroke's patches (ADR-009, TD-006)
+    // Parts of dabMs (TD-009): waiting for the mesh lock, the engine's sample handling (the
+    // sampler and every dab it made final) and the end of the stroke (its last dabs and
+    // the undo record).
+    double lockWaitMs = 0.0;
+    double samplesMs = 0.0;
+    double finishMs = 0.0;
 };
 
 using PatchSink =
@@ -166,6 +172,8 @@ class StrokeWorker {
     double m_dabMs = 0.0;
     double m_patchMs = 0.0;
     uint64_t m_patchedVertices = 0;
+    double m_lockWaitMs = 0.0;
+    double m_samplesMs = 0.0;
 
     std::thread m_thread; // last: starts after every member above exists
 };

@@ -506,6 +506,9 @@ void StrokeController::onStrokeFinished(sculpt::StrokeOutcome& outcome) {
     m_totals.findMs += outcome.stats.findMs;
     m_totals.brushMs += outcome.stats.brushMs;
     m_totals.writeMs += outcome.stats.writeMs;
+    m_totals.lockWaitMs += outcome.lockWaitMs;
+    m_totals.samplesMs += outcome.samplesMs;
+    m_totals.finishMs += outcome.finishMs;
     if (!outcome.started) {
         emit message(tr("The stroke was not applied: the level is not ready yet."));
     }

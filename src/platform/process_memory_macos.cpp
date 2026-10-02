@@ -13,8 +13,15 @@ std::optional<ProcessMemory> processMemory() {
         KERN_SUCCESS) {
         return std::nullopt;
     }
+    task_events_info_data_t events = {};
+    mach_msg_type_number_t eventCount = TASK_EVENTS_INFO_COUNT;
+    const uint64_t faults = task_info(mach_task_self(), TASK_EVENTS_INFO,
+                                      reinterpret_cast<task_info_t>(&events), &eventCount) == KERN_SUCCESS
+                                ? static_cast<uint64_t>(events.faults)
+                                : 0;
     // The peak is a signed ledger value; it is never negative.
-    return ProcessMemory{info.phys_footprint, static_cast<uint64_t>(info.ledger_phys_footprint_peak)};
+    return ProcessMemory{info.phys_footprint, static_cast<uint64_t>(info.ledger_phys_footprint_peak),
+                         info.resident_size, faults};
 }
 
 std::optional<SystemMemory> systemMemory() {

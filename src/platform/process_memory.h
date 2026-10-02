@@ -18,6 +18,11 @@ namespace cre::platform {
 struct ProcessMemory {
     uint64_t usedBytes = 0;
     uint64_t peakBytes = 0;
+    // Physical memory the process has resident now (Windows working set, macOS resident
+    // size, Linux VmRSS), and the page faults it has taken since it started (Windows
+    // counts soft and hard faults together; macOS all faults; Linux minor + major).
+    uint64_t residentBytes = 0;
+    uint64_t pageFaults = 0;
 };
 
 struct SystemMemory {

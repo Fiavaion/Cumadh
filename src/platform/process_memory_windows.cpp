@@ -19,7 +19,8 @@ std::optional<ProcessMemory> processMemory() {
                               sizeof(counters))) {
         return std::nullopt;
     }
-    return ProcessMemory{counters.PrivateUsage, counters.PeakPagefileUsage};
+    return ProcessMemory{counters.PrivateUsage, counters.PeakPagefileUsage, counters.WorkingSetSize,
+                         counters.PageFaultCount};
 }
 
 std::optional<SystemMemory> systemMemory() {

@@ -284,3 +284,39 @@ TEST_CASE("A stroke is in progress until its finished callback has returned",
     CHECK(busyInCallback);
     CHECK_FALSE(worker.strokeInProgress());
 }
+
+TEST_CASE("Strokes that share a batch are timed without overlap", "[sculpt][worker][td009]") {
+    // TD-009: a batch that held several strokes timed each from the batch's start, so
+    // the worker's time per dab came out two to five times what it did. The strokes'
+    // timed shares (dabs, patches) cannot add up to more than the time the worker ran.
+    // Mutant: each stroke is timed from the batch's start again.
+    auto mesh = std::make_shared<MultiresMesh>(goldenSphere(3));
+    auto lock = std::make_shared<std::timed_mutex>();
+    std::mutex resultMutex;
+    std::vector<StrokeOutcome> outcomes;
+    StrokeWorker worker([](std::size_t, std::shared_ptr<const VertexPatch>, uint64_t) {},
+                        [&](StrokeOutcome& outcome) {
+                            const std::lock_guard guard(resultMutex);
+                            outcomes.push_back(std::move(outcome));
+                        });
+    lock->lock(); // the worker blocks in its first batch: the strokes after it share one
+    for (int stroke = 0; stroke < 3; ++stroke) {
+        feed(worker, mesh, settingsFor(BrushKind::Sculpt),
+             curvedStroke(Vec2{340.0f, 280.0f}, Vec2{400.0f, 240.0f}, Vec2{460.0f, 300.0f}, 60), lock);
+    }
+    const auto released = std::chrono::steady_clock::now();
+    lock->unlock();
+    worker.waitUntilIdle();
+    const double wallMs =
+        std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - released).count();
+
+    const std::lock_guard guard(resultMutex);
+    REQUIRE(outcomes.size() == 3);
+    double timedMs = 0.0;
+    for (const StrokeOutcome& outcome : outcomes) {
+        CHECK(outcome.stats.hits > 0);
+        CHECK(outcome.samplesMs <= outcome.dabMs);
+        timedMs += outcome.dabMs + outcome.patchMs - outcome.lockWaitMs;
+    }
+    CHECK(timedMs <= wallMs);
+}

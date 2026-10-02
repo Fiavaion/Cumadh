@@ -151,6 +151,10 @@ class StrokeController final : public QObject {
         double findMs = 0.0;
         double brushMs = 0.0;
         double writeMs = 0.0;
+        // Parts of dabMs (sculpt::StrokeOutcome, TD-009).
+        double lockWaitMs = 0.0;
+        double samplesMs = 0.0;
+        double finishMs = 0.0;
     };
     const Totals& totals() const { return m_totals; }
 

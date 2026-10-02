@@ -13,6 +13,7 @@
 #include "core/mesh/primitives.h"
 #include "core/multires/multires_mesh.h"
 #include "core/scene/scene.h"
+#include "platform/process_memory.h"
 #include "sculpt/stroke_engine.h"
 
 #include <QCoreApplication>
@@ -139,6 +140,14 @@ void StrokeBenchmark::onFramePresented() {
         viewport->takePatchQueueTimes();
         viewport->takePatchComputeTimes();
         m_refreshHz = m_window->screen() != nullptr ? m_window->screen()->refreshRate() : m_refreshHz;
+        if (const auto memory = platform::processMemory()) {
+            m_faultsBefore = memory->pageFaults;
+            m_residentBefore = memory->residentBytes;
+        }
+        if (const auto system = platform::systemMemory()) {
+            m_availableBefore = system->availableBytes;
+        }
+        m_strokingStarted = Clock::now();
         m_stage = Stage::Stroking;
         m_ticker.start();
         return;
@@ -261,6 +270,11 @@ void StrokeBenchmark::strokesDone() {
     VulkanViewport* viewport = m_window->viewport();
     m_window->strokes()->waitForStrokes();
     viewport->finishRenderJobs();
+    m_strokingSeconds = std::chrono::duration<double>(Clock::now() - m_strokingStarted).count();
+    if (const auto memory = platform::processMemory()) {
+        m_faultsAfter = memory->pageFaults;
+        m_residentAfter = memory->residentBytes;
+    }
     m_latencies = viewport->takePatchLatencies();
     m_uploads = viewport->takePatchUploadTimes();
     m_renderWaits = viewport->takePatchQueueTimes();
@@ -330,11 +344,25 @@ void StrokeBenchmark::report() {
                       1)},
              {"dabMsPerDab", rounded(m_window->strokes()->totals().dabMs /
                                      std::max<double>(1.0, double(m_window->strokes()->totals().dabs)))},
+             // Where dabMs goes (TD-009), per dab: waiting for the mesh lock, handling
+             // samples (sampler and dabs), ending strokes (last dabs and undo records).
+             {"msPerDab",
+              json::Object{
+                  {"lockWait", rounded(totals.lockWaitMs / std::max<double>(1.0, double(totals.dabs)), 4)},
+                  {"samples", rounded(totals.samplesMs / std::max<double>(1.0, double(totals.dabs)), 4)},
+                  {"finish", rounded(totals.finishMs / std::max<double>(1.0, double(totals.dabs)), 4)}}},
+             {"finishMsPerStroke", rounded(totals.finishMs / std::max<double>(1.0, double(totals.strokes)))},
              // Per phase of an edit (folded in from the retired --bench-dab; StrokeStats).
              {"msPerEditingDab", json::Object{{"dabs", static_cast<double>(totals.hits)},
                                               {"find", rounded(totals.findMs / hits, 4)},
                                               {"brush", rounded(totals.brushMs / hits, 4)},
                                               {"write", rounded(totals.writeMs / hits, 4)}}}}},
+        {"memory",
+         json::Object{{"pageFaultsWhileStroking", static_cast<double>(m_faultsAfter - m_faultsBefore)},
+                      {"strokingSeconds", rounded(m_strokingSeconds, 2)},
+                      {"residentGbBefore", rounded(static_cast<double>(m_residentBefore) / 1e9, 2)},
+                      {"residentGbAfter", rounded(static_cast<double>(m_residentAfter) / 1e9, 2)},
+                      {"availableGbBefore", rounded(static_cast<double>(m_availableBefore) / 1e9, 2)}}},
         {"displayRefreshHz", rounded(m_refreshHz, 1)},
         {"viewportPixels", json::Array{static_cast<double>(m_window->viewport()->width()),
                                        static_cast<double>(m_window->viewport()->height())}},

@@ -98,7 +98,10 @@ void StrokeWorker::run() {
 
 void StrokeWorker::process(std::deque<Item>& batch) {
     using Clock = std::chrono::steady_clock;
-    const auto started = Clock::now();
+    // Where this stroke's share of the batch began: the batch's start, or the end of the
+    // stroke before it in the same batch. (TD-009: timing every stroke from the batch's
+    // start counted a batch of several strokes several times over.)
+    auto started = Clock::now();
     const auto milliseconds = [](Clock::duration d) {
         return std::chrono::duration<double, std::milli>(d).count();
     };
@@ -107,7 +110,9 @@ void StrokeWorker::process(std::deque<Item>& batch) {
     std::unique_lock<std::timed_mutex> meshLock;
     const auto lockMesh = [&] {
         if (m_meshLock != nullptr && !meshLock.owns_lock()) {
+            const auto waiting = Clock::now();
             meshLock = std::unique_lock<std::timed_mutex>(*m_meshLock);
+            m_lockWaitMs += milliseconds(Clock::now() - waiting);
         }
     };
     for (Item& item : batch) {
@@ -128,11 +133,13 @@ void StrokeWorker::process(std::deque<Item>& batch) {
         case Item::Kind::Sample:
             if ((m_engine || m_freeze) && m_started) {
                 lockMesh();
+                const auto adding = Clock::now();
                 if (m_engine) {
                     m_engine->add(item.sample.sample, item.sample.viewportPixels);
                 } else {
                     m_freeze->add(item.sample.sample, item.sample.viewportPixels);
                 }
+                m_samplesMs += milliseconds(Clock::now() - adding);
                 if (item.sample.receivedNs != 0 && item.sample.receivedNs < sourceNs) {
                     sourceNs = item.sample.receivedNs;
                 }
@@ -146,6 +153,7 @@ void StrokeWorker::process(std::deque<Item>& batch) {
             StrokeOutcome outcome;
             outcome.object = m_object;
             outcome.started = m_started;
+            const auto finishing = Clock::now();
             if (m_engine) {
                 outcome.delta = m_engine->finish(std::move(item.label));
                 outcome.stats = m_engine->stats();
@@ -154,6 +162,7 @@ void StrokeWorker::process(std::deque<Item>& batch) {
                 outcome.stats = m_freeze->stats();
             }
             const auto flushed = Clock::now();
+            outcome.finishMs = milliseconds(flushed - finishing);
             m_dabMs += milliseconds(flushed - started);
             if (m_started) {
                 flushPatch(sourceNs == std::numeric_limits<uint64_t>::max() ? 0 : sourceNs);
@@ -163,6 +172,8 @@ void StrokeWorker::process(std::deque<Item>& batch) {
             outcome.dabMs = std::exchange(m_dabMs, 0.0);
             outcome.patchMs = std::exchange(m_patchMs, 0.0);
             outcome.patchedVertices = std::exchange(m_patchedVertices, 0);
+            outcome.lockWaitMs = std::exchange(m_lockWaitMs, 0.0);
+            outcome.samplesMs = std::exchange(m_samplesMs, 0.0);
             sourceNs = std::numeric_limits<uint64_t>::max();
             m_engine.reset();
             m_freeze.reset();
@@ -179,6 +190,7 @@ void StrokeWorker::process(std::deque<Item>& batch) {
                 --m_strokes;
             }
             m_idle.notify_all();
+            started = Clock::now();
             break;
         }
         }

@@ -36,6 +36,7 @@
 #include <QString>
 #include <QTimer>
 
+#include <chrono>
 #include <cstdint>
 #include <vector>
 
@@ -90,6 +91,15 @@ class StrokeBenchmark final : public QObject {
     std::vector<double> m_renderWaits;
     std::vector<double> m_compute;
     double m_refreshHz = 0.0;
+    // The process's page faults and resident bytes at the first and after the last pen
+    // sample, and the machine's free memory then (TD-009: paging at 40 M faces).
+    uint64_t m_faultsBefore = 0;
+    uint64_t m_faultsAfter = 0;
+    uint64_t m_residentBefore = 0;
+    uint64_t m_residentAfter = 0;
+    uint64_t m_availableBefore = 0;
+    double m_strokingSeconds = 0.0;
+    std::chrono::steady_clock::time_point m_strokingStarted;
     uint64_t m_samplesSent = 0;
     float m_brushPixels = 0.0f;
     int m_undone = 0;
