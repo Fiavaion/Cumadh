@@ -488,6 +488,7 @@ void NavigationSmokeTest::buildObjectSteps() {
     m_steps.push_back(
         {QStringLiteral("hide-object"),
          [this] {
+             m_window->objectsDock()->raise(); // behind the Layers tab its list takes no keys
              QListWidget* list = m_window->objectsDock()->list();
              list->setCurrentRow(1);
              QKeyEvent space(QEvent::KeyPress, Qt::Key_Space, Qt::NoModifier, QStringLiteral(" "));

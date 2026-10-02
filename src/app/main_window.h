@@ -131,7 +131,9 @@ class MainWindow final : public QMainWindow {
     // main_window_alphas.cpp: the stamp and stencil libraries, the stencil, brush presets
     // and their panels and commands (MUDBOX_PARITY §5, PRD M3).
     void createAlphaPanels(QMenu* sculptMenu);
-    void addAlphaPanelToggles(QMenu* viewMenu);
+    // View > <panel> (show, bring to the front, focus) and View > Close Panel:
+    // dock_panels.h. In main_window_alphas.cpp with the dock arrangement.
+    void addPanelCommands(QMenu* viewMenu);
     void arrangeDocks();
     QAction* addCommand(QMenu* menu, const QString& id, const QString& text, const QString& defaultShortcut,
                         const QString& statusTip);

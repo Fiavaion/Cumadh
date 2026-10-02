@@ -12,6 +12,8 @@ add_executable(cre
   brush_presets.cpp
   check_box_checks.h
   check_box_checks.cpp
+  check_indicator.h
+  check_indicator.cpp
   main_window_alphas.cpp
   preset_dock.h
   preset_dock.cpp
@@ -37,6 +39,8 @@ add_executable(cre
   curve_editor_checks.cpp
   dock_checks.h
   dock_checks.cpp
+  dock_panels.h
+  dock_panels.cpp
   falloff_dock.h
   falloff_dock.cpp
   freeze_controller.h
@@ -73,6 +77,8 @@ add_executable(cre
   preferences/preferences_dialog.cpp
   preferences/shortcut_capture_dialog.h
   preferences/shortcut_capture_dialog.cpp
+  panel_checks.h
+  panel_checks.cpp
   pressure_graph.h
   pressure_graph.cpp
   qt_paths.h

@@ -1,11 +1,13 @@
 #include "app/smoke_ui_checks.h"
 
+#include "app/check_box_checks.h"
 #include "app/colour_contrast.h"
 #include "app/curve_editor_checks.h"
 #include "app/dock_checks.h"
 #include "app/hotkeys.h"
 #include "app/item_delegate.h"
 #include "app/main_window.h"
+#include "app/panel_checks.h"
 #include "app/preferences/preferences_dialog.h"
 #include "app/preferences/shortcut_capture_dialog.h"
 #include "app/widget_keys.h"
@@ -487,6 +489,12 @@ QStringList runUiChecks(MainWindow* window, const QString& outputDirectory, QStr
     checkCurveEditorKeyboard(window, outputDirectory, notes, failures);
     checkStrokeSettings(window, notes, failures);
     checkMnemonicFocusInView(window, notes, failures);
+    checkPanelKeyboard(window, notes, failures);
+    QString note;
+    if (const QString failure = checkPlainCheckBox(window, outputDirectory, note); !failure.isEmpty()) {
+        failures << failure;
+    }
+    notes << note;
     return failures;
 }
 

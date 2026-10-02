@@ -20,10 +20,21 @@
 #include <QString>
 
 class QListWidget;
+class QWidget;
 
 namespace cre::app {
 
 QString checkSelectedCheckBoxes(QListWidget* view, const QString& name, const QString& outputDirectory,
                                 QString& note);
+
+// A plain QCheckBox (a child of `parent`, made for the check and deleted after), drawn
+// by the application's style (check_indicator.h), rendered checked and unchecked. The
+// unchecked box's outline must reach 3:1 against the window colour around it (the
+// Windows 11 style's own reaches 2.2:1), and the checked box must hold a tick of
+// enough pixels at 3:1 or more against the box's fill, with the fill itself at 3:1 or
+// more against the window colour. Returns a failure message or an empty string; `note`
+// receives the measurements. With an `outputDirectory` the renderings are saved as
+// check_plain_{checked,unchecked}.png.
+QString checkPlainCheckBox(QWidget* parent, const QString& outputDirectory, QString& note);
 
 } // namespace cre::app

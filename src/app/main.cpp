@@ -3,6 +3,7 @@
 #include "app/bench_layers.h"
 #include "app/bench_render.h"
 #include "app/bench_stroke.h"
+#include "app/check_indicator.h"
 #include "app/golden_brushes.h"
 #include "app/main_window.h"
 #include "app/preferences/app_preferences.h"
@@ -90,6 +91,8 @@ void installTranslation(QTranslator& translator, const QLocale& locale) {
 
 int main(int argc, char* argv[]) {
     QApplication app(argc, argv);
+    // The platform's style (or -style's) with Cré's check box indicators (check_indicator.h).
+    QApplication::setStyle(new cre::app::CheckIndicatorStyle(QApplication::style()->name()));
     QApplication::setApplicationName(QStringLiteral("Cre")); // ASCII: used in file paths
     QApplication::setApplicationDisplayName(QStringLiteral("Cré"));
     QApplication::setApplicationVersion(QStringLiteral(CRE_VERSION));

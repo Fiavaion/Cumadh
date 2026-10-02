@@ -3,8 +3,11 @@
 // arrangement (main_window.h).
 
 #include "app/alpha_shelf.h"
+#include "app/brush_dock.h"
 #include "app/brush_presets.h"
 #include "app/camera_dock.h"
+#include "app/dock_panels.h"
+#include "app/falloff_dock.h"
 #include "app/hotkeys.h"
 #include "app/layers_dock.h"
 #include "app/main_window.h"
@@ -14,6 +17,7 @@
 #include "app/stencil_controller.h"
 #include "app/stencil_dock.h"
 #include "app/stroke_controller.h"
+#include "app/tablet_dock.h"
 
 #include <QAction>
 #include <QDir>
@@ -78,29 +82,46 @@ void MainWindow::createAlphaPanels(QMenu* sculptMenu) {
     }
 }
 
-void MainWindow::addAlphaPanelToggles(QMenu* viewMenu) {
+void MainWindow::addPanelCommands(QMenu* viewMenu) {
     struct Panel {
         QDockWidget* dock;
-        const char* id;
+        const char* id; // unchanged from the toggles these replace: saved hotkeys still apply
         QString text;
         QString tip;
+        const char* shortcut;
     };
     const Panel panels[] = {
+        // MUDBOX_PARITY §11: the objects in the scene, with their visibility.
+        {m_objectsDock, "window.objectsPanel", tr("Object&s Panel"),
+         tr("Show the list of objects and their visibility, and move the keyboard focus to it"), ""},
+        {m_layersDock, "window.layersPanel", tr("La&yers Panel"),
+         tr("Show the sculpt layers of the shown level, and move the keyboard focus to them"), ""},
+        {m_brushDock, "window.sculptToolsPanel", tr("Sculpt Too&ls Panel"),
+         tr("Show the brushes and their size and strength, and move the keyboard focus to them"), ""},
+        {m_falloffDock, "window.falloffPanel", tr("Falloff Pa&nel"),
+         tr("Show the current brush's falloff and pressure curves, and move the keyboard focus to them"), ""},
         {m_stampDock, "window.stampsPanel", tr("Stamps Panel"),
-         tr("Show or hide the stamp library and options")},
+         tr("Show the stamp library and options, and move the keyboard focus to them"), ""},
         {m_stencilDock, "window.stencilsPanel", tr("Stencils Panel"),
-         tr("Show or hide the stencil library and options")},
+         tr("Show the stencil library and options, and move the keyboard focus to them"), ""},
         {m_presetDock, "window.brushPresetsPanel", tr("Brush Presets Panel"),
-         tr("Show or hide the brush presets")},
+         tr("Show the brush presets, and move the keyboard focus to them"), ""},
+        {m_cameraDock, "window.cameraPanel", tr("&Camera Panel"),
+         tr("Show the camera properties and bookmarks, and move the keyboard focus to them"), ""},
+        // PRD M1 tablet input: pressure and tilt shown live.
+        {m_tabletDock, "window.tabletDiagnostics", tr("&Tablet Diagnostics"),
+         tr("Show live pen pressure, tilt and event rate, and move the keyboard focus there"),
+         "Ctrl+Shift+T"},
     };
     for (const Panel& panel : panels) {
-        QAction* action = panel.dock->toggleViewAction();
-        action->setObjectName(QString::fromLatin1(panel.id));
-        action->setText(panel.text);
-        action->setStatusTip(panel.tip);
-        viewMenu->addAction(action);
-        m_hotkeys->registerAction(action, QString());
+        QAction* action = addCommand(viewMenu, QString::fromLatin1(panel.id), panel.text,
+                                     QString::fromLatin1(panel.shortcut), panel.tip);
+        QDockWidget* dock = panel.dock;
+        connect(action, &QAction::triggered, dock, [dock] { showPanel(dock); });
     }
+    QAction* close = addCommand(viewMenu, QStringLiteral("window.closePanel"), tr("Clos&e Panel"), QString(),
+                                tr("Close the panel that has the keyboard focus"));
+    connect(close, &QAction::triggered, this, [this] { closeFocusedPanel(this); });
 }
 
 void MainWindow::arrangeDocks() {
@@ -114,6 +135,8 @@ void MainWindow::arrangeDocks() {
     tabifyDockWidget(m_stampDock, m_stencilDock);
     tabifyDockWidget(m_stampDock, m_presetDock);
     m_stampDock->raise();
+    // A panel behind another tab is off screen: its controls leave the Tab order.
+    trackPanelFocus(this);
 }
 
 } // namespace cre::app

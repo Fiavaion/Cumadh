@@ -3,11 +3,14 @@
 #include "app/colour_contrast.h"
 
 #include <QApplication>
+#include <QCheckBox>
 #include <QDir>
 #include <QImage>
 #include <QListWidget>
 #include <QListWidgetItem>
+#include <QProxyStyle>
 #include <QStyle>
+#include <QStyleOptionButton>
 #include <QStyleOptionViewItem>
 
 #include <cmath>
@@ -27,7 +30,95 @@ QImage renderRow(QListWidget* view) {
     return view->viewport()->grab().toImage().convertToFormat(QImage::Format_RGB32);
 }
 
+// The platform style under Cré's (check_indicator.h), for the notes.
+QString styleName() {
+    const auto* proxy = qobject_cast<const QProxyStyle*>(QApplication::style());
+    return proxy != nullptr ? proxy->baseStyle()->name() : QApplication::style()->name();
+}
+
+// The commonest colour of `rect` in `image`.
+QRgb commonest(const QImage& image, const QRect& rect) {
+    std::map<QRgb, int> counts;
+    for (int y = rect.top(); y <= rect.bottom(); ++y) {
+        for (int x = rect.left(); x <= rect.right(); ++x) {
+            if (image.rect().contains(x, y)) {
+                ++counts[image.pixel(x, y)];
+            }
+        }
+    }
+    QRgb best = 0;
+    int bestCount = -1;
+    for (const auto& [colour, count] : counts) {
+        if (count > bestCount) {
+            best = colour;
+            bestCount = count;
+        }
+    }
+    return best;
+}
+
+// Pixels of `rect` in `image` at `ratio` or more against `colour`.
+int pixelsAgainst(const QImage& image, const QRect& rect, const QColor& colour, double ratio) {
+    int count = 0;
+    for (int y = rect.top(); y <= rect.bottom(); ++y) {
+        for (int x = rect.left(); x <= rect.right(); ++x) {
+            if (image.rect().contains(x, y) && contrastRatio(QColor(image.pixel(x, y)), colour) >= ratio) {
+                ++count;
+            }
+        }
+    }
+    return count;
+}
+
 } // namespace
+
+QString checkPlainCheckBox(QWidget* parent, const QString& outputDirectory, QString& note) {
+    auto* box = new QCheckBox(QStringLiteral("Check"), parent); // not shown to the user: no tr()
+    box->setAutoFillBackground(true);                           // drawn on the window colour, as in a panel
+    box->adjustSize();
+    QStyleOptionButton option;
+    option.initFrom(box);
+    const QRect indicator = box->style()->subElementRect(QStyle::SE_CheckBoxIndicator, &option, box);
+    const QColor window = box->palette().color(QPalette::Active, QPalette::Window);
+    box->setChecked(true);
+    const QImage checked = box->grab().toImage().convertToFormat(QImage::Format_RGB32);
+    box->setChecked(false);
+    const QImage unchecked = box->grab().toImage().convertToFormat(QImage::Format_RGB32);
+    delete box;
+
+    const double scale = checked.devicePixelRatio();
+    const QRect pixels(static_cast<int>(std::floor(indicator.left() * scale)),
+                       static_cast<int>(std::floor(indicator.top() * scale)),
+                       static_cast<int>(std::ceil(indicator.width() * scale)),
+                       static_cast<int>(std::ceil(indicator.height() * scale)));
+    const QRect middle =
+        pixels.adjusted(pixels.width() / 4, pixels.height() / 4, -pixels.width() / 4, -pixels.height() / 4);
+    const QColor fill(commonest(checked, middle));
+    const int tick = pixelsAgainst(checked, middle, fill, kIndicatorRatio);
+    const int outline = pixelsAgainst(unchecked, pixels, window, kIndicatorRatio);
+    const double fillRatio = contrastRatio(fill, window);
+    // A box's outline: at least its four sides' length at 1x; a tick: kMinimumChangedPixels.
+    const int outlineNeeded = static_cast<int>(std::ceil(2.0 * pixels.width()));
+    const int tickNeeded = static_cast<int>(std::ceil(kMinimumChangedPixels * scale * scale));
+    if (!outputDirectory.isEmpty()) {
+        const QString stem = QDir(outputDirectory).filePath(QStringLiteral("check_plain_"));
+        checked.save(stem + QStringLiteral("checked.png"));
+        unchecked.save(stem + QStringLiteral("unchecked.png"));
+    }
+    note = QStringLiteral("plain check box (%1 style, window %2): unchecked outline %3 pixels at 3:1 or more "
+                          "against the window (need %4); checked fill %5 at %6:1 against the window, tick %7 "
+                          "pixels at 3:1 or more on it (need %8)")
+               .arg(styleName(), window.name())
+               .arg(outline)
+               .arg(outlineNeeded)
+               .arg(fill.name())
+               .arg(fillRatio, 0, 'f', 2)
+               .arg(tick)
+               .arg(tickNeeded);
+    return outline >= outlineNeeded && tick >= tickNeeded && fillRatio >= kIndicatorRatio
+               ? QString()
+               : QStringLiteral("the plain check box's indicator is not visible enough: %1").arg(note);
+}
 
 QString checkSelectedCheckBoxes(QListWidget* view, const QString& name, const QString& outputDirectory,
                                 QString& note) {
@@ -114,7 +205,7 @@ QString checkSelectedCheckBoxes(QListWidget* view, const QString& name, const QS
             .arg(needed)
             .arg(changed)
             .arg(strongest, 0, 'f', 2)
-            .arg(QApplication::style()->name());
+            .arg(styleName());
     return mark >= needed && changed >= needed
                ? QString()
                : QStringLiteral("%1: the checked state is not visible").arg(note);

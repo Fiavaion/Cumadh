@@ -423,51 +423,7 @@ void MainWindow::createViewMenu() {
 
     createCameraMenus(viewMenu);
     viewMenu->addSeparator();
-    // MUDBOX_PARITY §11: the objects in the scene, with their visibility.
-    QAction* objectsPanel = m_objectsDock->toggleViewAction();
-    objectsPanel->setObjectName(QStringLiteral("window.objectsPanel"));
-    objectsPanel->setText(tr("Object&s Panel"));
-    objectsPanel->setStatusTip(tr("Show or hide the list of objects and their visibility"));
-    viewMenu->addAction(objectsPanel);
-    m_hotkeys->registerAction(objectsPanel, QString());
-
-    QAction* layersPanel = m_layersDock->toggleViewAction();
-    layersPanel->setObjectName(QStringLiteral("window.layersPanel"));
-    layersPanel->setText(tr("La&yers Panel"));
-    layersPanel->setStatusTip(tr("Show or hide the sculpt layers of the shown level"));
-    viewMenu->addAction(layersPanel);
-    m_hotkeys->registerAction(layersPanel, QString());
-
-    QAction* sculptPanel = m_brushDock->toggleViewAction();
-    sculptPanel->setObjectName(QStringLiteral("window.sculptToolsPanel"));
-    sculptPanel->setText(tr("Sculpt Too&ls Panel"));
-    sculptPanel->setStatusTip(tr("Show or hide the brushes and their size and strength"));
-    viewMenu->addAction(sculptPanel);
-    m_hotkeys->registerAction(sculptPanel, QString());
-
-    QAction* falloffPanel = m_falloffDock->toggleViewAction();
-    falloffPanel->setObjectName(QStringLiteral("window.falloffPanel"));
-    falloffPanel->setText(tr("Falloff Pa&nel"));
-    falloffPanel->setStatusTip(tr("Show or hide the current brush's falloff and pressure curves"));
-    viewMenu->addAction(falloffPanel);
-    m_hotkeys->registerAction(falloffPanel, QString());
-
-    addAlphaPanelToggles(viewMenu);
-
-    QAction* cameraPanel = m_cameraDock->toggleViewAction();
-    cameraPanel->setObjectName(QStringLiteral("window.cameraPanel"));
-    cameraPanel->setText(tr("&Camera Panel"));
-    cameraPanel->setStatusTip(tr("Show or hide the camera properties and bookmarks"));
-    viewMenu->addAction(cameraPanel);
-    m_hotkeys->registerAction(cameraPanel, QString());
-
-    // PRD M1 tablet input: pressure and tilt shown live.
-    QAction* tabletPanel = m_tabletDock->toggleViewAction();
-    tabletPanel->setObjectName(QStringLiteral("window.tabletDiagnostics"));
-    tabletPanel->setText(tr("&Tablet Diagnostics"));
-    tabletPanel->setStatusTip(tr("Show or hide live pen pressure, tilt and event rate"));
-    viewMenu->addAction(tabletPanel);
-    m_hotkeys->registerAction(tabletPanel, QStringLiteral("Ctrl+Shift+T"));
+    addPanelCommands(viewMenu);
 }
 
 void MainWindow::setTabletApiInUse(platform::TabletApi api) {
