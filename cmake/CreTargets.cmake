@@ -35,10 +35,25 @@ endfunction()
 # Fails the configure step if `target` reaches Qt or Vulkan through its link graph.
 #
 # PRD D4 / ARCHITECTURE §1: core, io, platform and the engines must link neither Qt
-# nor Vulkan. This walks LINK_LIBRARIES and INTERFACE_LINK_LIBRARIES breadth-first,
-# so an indirect dependency (core -> some lib -> Qt6::Core) is caught too.
-# Call it after every target has been defined (end of the top-level CMakeLists.txt).
+# nor Vulkan. Call it after every target has been defined (end of the top-level
+# CMakeLists.txt).
 function(cre_assert_no_qt_or_vulkan target)
+  cre_assert_link_graph_excludes(${target} "qt[0-9]*::|qt[0-9]+(core|gui|widgets)|vulkan|moltenvk"
+    "Qt or Vulkan (PRD D4)")
+endfunction()
+
+# Fails the configure step if `target` reaches an image codec library: OpenImageIO
+# and what it links are cre_io's alone (ADR-015); the core and the engines get images
+# as core/image/image.h values.
+function(cre_assert_no_image_codecs target)
+  cre_assert_link_graph_excludes(${target} "openimageio|openexr|imath|tiff|png|jpeg|opencolorio"
+    "an image codec (ADR-015: only cre_io links OpenImageIO)")
+endfunction()
+
+# Walks LINK_LIBRARIES and INTERFACE_LINK_LIBRARIES breadth-first from `target`, so an
+# indirect dependency (core -> some lib -> Qt6::Core) is caught too, and fails if any
+# library's name matches `pattern` (lower case).
+function(cre_assert_link_graph_excludes target pattern what)
   set(pending ${target})
   set(visited "")
   while(pending)
@@ -49,9 +64,9 @@ function(cre_assert_no_qt_or_vulkan target)
     list(APPEND visited "${current}")
 
     string(TOLOWER "${current}" lowered)
-    if(lowered MATCHES "qt[0-9]*::|qt[0-9]+(core|gui|widgets)|vulkan|moltenvk")
+    if(lowered MATCHES "${pattern}")
       message(FATAL_ERROR
-        "${target} must not depend on Qt or Vulkan (PRD D4), but its link graph reaches '${current}'.")
+        "${target} must not depend on ${what}, but its link graph reaches '${current}'.")
     endif()
 
     if(NOT TARGET "${current}")

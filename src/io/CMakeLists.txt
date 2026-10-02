@@ -13,6 +13,10 @@ add_library(cre_io STATIC
   fbx.cpp
   file_util.h
   file_util.cpp
+  image/image_io.h
+  image/image_io.cpp
+  image/udim.h
+  image/udim.cpp
   import.h
   import.cpp
   mesh_read_result.h
@@ -23,5 +27,7 @@ add_library(cre_io STATIC
   stl.h
   stl.cpp)
 
-target_link_libraries(cre_io PUBLIC cre_core PRIVATE FastFloat::fast_float cre_ufbx)
+# OpenImageIO is private to cre_io (ADR-015): no cre_io header names it, so nothing that
+# links cre_io sees its headers through this target.
+target_link_libraries(cre_io PUBLIC cre_core PRIVATE FastFloat::fast_float cre_ufbx OpenImageIO::OpenImageIO)
 cre_set_warnings(cre_io)

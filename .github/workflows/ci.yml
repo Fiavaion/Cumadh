@@ -17,8 +17,10 @@ jobs:
     name: ${{ matrix.preset }}
     runs-on: ${{ matrix.os }}
     # Windows/Linux: vcpkg builds catch2, spdlog/fmt, fast-float, OpenSubdiv (CPU only, no
-    # port features), vulkan-headers, VMA and shaderc (glslang, SPIRV-Tools; the
-    # build-time GLSL compiler), up to about half an hour cold, minutes once cached. macOS: vcpkg also builds Qt (qtbase + the qttools
+    # port features), vulkan-headers, VMA, shaderc (glslang, SPIRV-Tools; the
+    # build-time GLSL compiler) and OpenImageIO (with OpenEXR, Imath, libtiff, libpng,
+    # libjpeg-turbo and OpenColorIO, docs/RESEARCH.md §5), up to about an hour cold,
+    # minutes once cached. macOS: vcpkg also builds Qt (qtbase + the qttools
     # Linguist tools), hours cold, minutes once cached.
     timeout-minutes: ${{ matrix.timeout }}
     strategy:
@@ -46,7 +48,7 @@ jobs:
             qt_version: "6.10.3"
             qt_arch: win64_msvc2022_64
             ctest_args: -LE "gpu|bench"
-            timeout: 90
+            timeout: 150
           - os: macos-15
             preset: macos-clang-debug
             qt_source: vcpkg
@@ -62,7 +64,7 @@ jobs:
             qt_version: "6.11.2"
             qt_arch: linux_gcc_64
             ctest_args: -LE bench
-            timeout: 90
+            timeout: 150
 
     steps:
       - uses: actions/checkout@v4

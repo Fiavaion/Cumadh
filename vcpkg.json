@@ -13,10 +13,32 @@
       "default-features": false
     },
     {
+      "name": "minizip-ng",
+      "$comment": "Pulled in by OpenColorIO, which OpenImageIO requires. Only zlib: the port's defaults add bzip2, lzma, zstd and, on Linux, OpenSSL for WinZip AES, none of which Cre uses.",
+      "default-features": false,
+      "features": [
+        "zlib"
+      ]
+    },
+    {
+      "name": "openimageio",
+      "$comment": "EXR, TIFF, PNG and JPEG reading and writing in src/io/image (ADR-015). No port features: no tools, viewer, Python, ffmpeg, libraw, OpenCV, freetype or other codecs.",
+      "default-features": false
+    },
+    {
       "name": "shaderc",
       "host": true
     },
     "spdlog",
+    {
+      "name": "tiff",
+      "$comment": "Pulled in by OpenImageIO. ZIP (deflate) and JPEG compression only; the port's default also adds LZMA.",
+      "default-features": false,
+      "features": [
+        "jpeg",
+        "zip"
+      ]
+    },
     "vulkan-headers",
     "vulkan-memory-allocator"
   ],

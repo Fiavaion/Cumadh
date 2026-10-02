@@ -22,6 +22,9 @@ find_package(FastFloat CONFIG REQUIRED)
 # or TBB. Its package names the library osdCPU_static on static triplets (Windows) and
 # osdCPU on dynamic ones (macOS, Linux).
 find_package(OpenSubdiv CONFIG REQUIRED)
+# OpenImageIO (RESEARCH §5): EXR, TIFF, PNG and JPEG files, used only inside src/io/image
+# (ADR-015). The vcpkg port without features: no tools, Python, ffmpeg, libraw or OpenCV.
+find_package(OpenImageIO CONFIG REQUIRED)
 if(TARGET OpenSubdiv::osdCPU_static)
   set(CRE_OPENSUBDIV_TARGET OpenSubdiv::osdCPU_static)
 else()
@@ -49,4 +52,8 @@ add_subdirectory(tests)
 # PRD D4: everything below the UI layer must stay Qt- and Vulkan-free.
 foreach(headless_target IN ITEMS cre_core cre_sculpt cre_io cre_platform cre_headless cre_multires_bench)
   cre_assert_no_qt_or_vulkan(${headless_target})
+endforeach()
+# ADR-015: image files are read and written by cre_io alone.
+foreach(engine_target IN ITEMS cre_core cre_sculpt)
+  cre_assert_no_image_codecs(${engine_target})
 endforeach()

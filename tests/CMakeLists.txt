@@ -5,6 +5,7 @@ add_executable(cre_headless
   core/bvh/bvh_test_meshes.h
   core/bvh/level_bvh_test.cpp
   core/bvh/vertex_patch_test.cpp
+  core/image/image_test.cpp
   core/math/stats_test.cpp
   core/math/vec_test.cpp
   core/math/worker_pool_test.cpp
@@ -35,11 +36,13 @@ add_executable(cre_headless
   core/undo/undo_stack_test.cpp
   core/undo/undo_test_support.h
   io/fbx_test.cpp
+  io/image_io_test.cpp
   io/import_test.cpp
   io/obj_test.cpp
   io/ply_test.cpp
   io/stl_test.cpp
   io/temp_file.h
+  io/udim_test.cpp
   sculpt/alpha_library_test.cpp
   sculpt/alpha_stroke_test.cpp
   sculpt/alpha_symmetry_test.cpp
@@ -101,6 +104,13 @@ add_test(NAME cre_headless_imports_no_qt_or_vulkan
     "-DTOOL_ARG=${import_tool_arg}"
     "-DEXPECTED=${expected_import}"
     -P "${PROJECT_SOURCE_DIR}/cmake/CheckNoQtOrVulkanImports.cmake")
+
+# The sources of the core and the engines include no Qt, Vulkan or image codec header
+# (OpenImageIO stays in src/io/image, ADR-015). The link graph above cannot show this.
+add_test(NAME cre_headless_sources_include_no_qt_vulkan_or_codecs
+  COMMAND "${CMAKE_COMMAND}"
+    "-DDIRS=${PROJECT_SOURCE_DIR}/src/core;${PROJECT_SOURCE_DIR}/src/sculpt;${PROJECT_SOURCE_DIR}/src/bake;${PROJECT_SOURCE_DIR}/src/paint"
+    -P "${PROJECT_SOURCE_DIR}/cmake/CheckHeadlessIncludes.cmake")
 
 # cre_multires_bench: the process's real memory against the multires estimate (PRD M2,
 # "subdivide a 10 k-quad base to level 6 ... within 10 %"). The full run is by hand in
