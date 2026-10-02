@@ -24,10 +24,23 @@ add_library(cre_io STATIC
   obj.cpp
   ply.h
   ply.cpp
+  project/project.h
+  project/project_blobs.h
+  project/project_blobs.cpp
+  project/project_layout.h
+  project/project_layout.cpp
+  project/project_read.cpp
+  project/project_write.cpp
+  project/zip_archive.h
+  project/zip_archive.cpp
   stl.h
   stl.cpp)
 
 # OpenImageIO is private to cre_io (ADR-015): no cre_io header names it, so nothing that
 # links cre_io sees its headers through this target.
-target_link_libraries(cre_io PUBLIC cre_core PRIVATE FastFloat::fast_float cre_ufbx OpenImageIO::OpenImageIO)
+# minizip-ng (zlib licence) is private to cre_io too (ADR-020): only
+# project/zip_archive.cpp includes it. cre_paint is public: project.h carries paint
+# documents.
+target_link_libraries(cre_io PUBLIC cre_core cre_paint
+  PRIVATE FastFloat::fast_float cre_ufbx OpenImageIO::OpenImageIO MINIZIP::minizip-ng)
 cre_set_warnings(cre_io)

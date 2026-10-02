@@ -53,6 +53,8 @@ add_executable(cre_headless
   io/import_test.cpp
   io/obj_test.cpp
   io/ply_test.cpp
+  io/project_test.cpp
+  io/project_test_support.h
   io/stl_test.cpp
   io/temp_file.h
   io/udim_test.cpp
@@ -130,6 +132,16 @@ add_test(NAME cre_headless_imports_no_qt_or_vulkan
 add_test(NAME cre_headless_sources_include_no_qt_vulkan_or_codecs
   COMMAND "${CMAKE_COMMAND}"
     "-DDIRS=${PROJECT_SOURCE_DIR}/src/core;${PROJECT_SOURCE_DIR}/src/sculpt;${PROJECT_SOURCE_DIR}/src/bake;${PROJECT_SOURCE_DIR}/src/paint"
+    -P "${PROJECT_SOURCE_DIR}/cmake/CheckHeadlessIncludes.cmake")
+
+# ADR-020: the zip library (minizip-ng) is included by src/io/project/zip_archive.cpp
+# alone, in every layer, the app included.
+add_test(NAME cre_sources_include_zip_library_only_in_zip_archive
+  COMMAND "${CMAKE_COMMAND}"
+    "-DDIRS=${PROJECT_SOURCE_DIR}/src;${PROJECT_SOURCE_DIR}/tests"
+    "-DPATTERN=mz[_.]|minizip|zip[.]h|unzip[.]h"
+    "-DWHAT=the zip library (ADR-020: only src/io/project/zip_archive.cpp)"
+    "-DALLOW=zip_archive.cpp"
     -P "${PROJECT_SOURCE_DIR}/cmake/CheckHeadlessIncludes.cmake")
 
 # cre_multires_bench: the process's real memory against the multires estimate (PRD M2,
