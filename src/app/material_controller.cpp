@@ -4,6 +4,7 @@
 #include "app/qt_paths.h"
 #include "app/viewport/vulkan_viewport.h"
 #include "core/image/image.h"
+#include "core/image/udim.h"
 #include "core/json/json.h"
 #include "core/scene/scene.h"
 #include "io/image/image_io.h"
@@ -73,7 +74,7 @@ QString MaterialController::udimPatternFor(const QString& path) {
     for (QRegularExpressionMatchIterator it = tile.globalMatch(name); it.hasNext();) {
         last = it.next();
     }
-    if (!last.hasMatch() || last.captured(1).toInt() < io::kFirstUdim) {
+    if (!last.hasMatch() || last.captured(1).toInt() < kFirstUdim) {
         return path;
     }
     QString patternName = name;
@@ -101,7 +102,7 @@ std::vector<render::MaterialTextureTile> MaterialController::tilesOf(const QStri
                                                             static_cast<qsizetype>(utf8.size())));
         }
     } else {
-        files.emplace_back(io::kFirstUdim, path);
+        files.emplace_back(kFirstUdim, path);
     }
     std::vector<render::MaterialTextureTile> result;
     for (const auto& [tile, file] : files) {

@@ -1,4 +1,5 @@
-// UDIM tile numbers, names and tile set discovery (io/image/udim.h).
+// UDIM tile names and tile set discovery (io/image/udim.h; the numbering is
+// core/image/udim.h, tests/core/image/udim_test.cpp).
 
 #include "io/image/udim.h"
 #include "temp_file.h"
@@ -7,33 +8,6 @@
 
 #include <filesystem>
 #include <string>
-
-using cre::io::UdimCoordinates;
-
-TEST_CASE("UDIM: tile numbers are 1001 + u + 10 v", "[io][udim]") {
-    CHECK(cre::io::udimTile(0, 0) == 1001);
-    CHECK(cre::io::udimTile(1, 0) == 1002);
-    CHECK(cre::io::udimTile(9, 0) == 1010);
-    CHECK(cre::io::udimTile(0, 1) == 1011);
-    CHECK(cre::io::udimTile(3, 2) == 1024);
-    CHECK(cre::io::udimTile(8, 899) == 9999);
-    CHECK_FALSE(cre::io::udimTile(9, 899)); // 10000: five digits
-    CHECK_FALSE(cre::io::udimTile(10, 0));
-    CHECK_FALSE(cre::io::udimTile(-1, 0));
-    CHECK_FALSE(cre::io::udimTile(0, 900));
-    CHECK_FALSE(cre::io::udimTile(0, -1));
-
-    for (int tile = cre::io::kFirstUdim; tile <= cre::io::kLastUdim; ++tile) {
-        const std::optional<UdimCoordinates> square = cre::io::udimCoordinates(tile);
-        REQUIRE(square);
-        REQUIRE(cre::io::udimTile(square->u, square->v) == tile);
-    }
-    CHECK(cre::io::udimCoordinates(1010) == UdimCoordinates{9, 0});
-    CHECK(cre::io::udimCoordinates(1011) == UdimCoordinates{0, 1});
-    CHECK(cre::io::udimCoordinates(9999) == UdimCoordinates{8, 899});
-    CHECK_FALSE(cre::io::udimCoordinates(1000));
-    CHECK_FALSE(cre::io::udimCoordinates(10000));
-}
 
 TEST_CASE("UDIM: a pattern names its tiles", "[io][udim]") {
     CHECK(cre::io::isUdimPattern("maps/skin.<UDIM>.exr"));

@@ -4,12 +4,13 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
 #include <set>
 
 namespace cre::bake {
 
-std::vector<UdimTile> tilesTouched(const TargetSurface& surface) {
-    std::set<uint32_t> udims;
+std::vector<UdimCoordinates> tilesTouched(const TargetSurface& surface) {
+    std::set<int> udims;
     const Mesh& mesh = surface.mesh;
     for (uint32_t t = 0; t < surface.triangles.count(); ++t) {
         Vec2 centre{};
@@ -19,14 +20,16 @@ std::vector<UdimTile> tilesTouched(const TargetSurface& surface) {
         centre = centre / 3.0f;
         const float u = std::floor(centre.x);
         const float v = std::floor(centre.y);
-        if (u < 0.0f || u >= static_cast<float>(kUdimRowLength) || v < 0.0f) {
+        if (!(u >= 0.0f && u < static_cast<float>(kUdimRowLength) && v >= 0.0f && v < 1000.0f)) {
             continue;
         }
-        udims.insert(UdimTile{static_cast<uint32_t>(u), static_cast<uint32_t>(v)}.udim());
+        if (const std::optional<int> udim = udimTile(static_cast<int>(u), static_cast<int>(v))) {
+            udims.insert(*udim);
+        }
     }
-    std::vector<UdimTile> tiles;
-    for (const uint32_t udim : udims) {
-        tiles.push_back(tileOfUdim(udim));
+    std::vector<UdimCoordinates> tiles;
+    for (const int udim : udims) {
+        tiles.push_back(*udimCoordinates(udim));
     }
     return tiles;
 }
@@ -115,7 +118,7 @@ void nearestPoint(const double x[3], const double y[3], double px, double py, do
 
 } // namespace
 
-TileRaster::TileRaster(const TargetSurface& surface, UdimTile tile, uint32_t width, uint32_t height)
+TileRaster::TileRaster(const TargetSurface& surface, UdimCoordinates tile, uint32_t width, uint32_t height)
     : m_width(width), m_height(height), m_cellsX((width + kCell - 1) / kCell),
       m_cellsY((height + kCell - 1) / kCell) {
     const Mesh& mesh = surface.mesh;

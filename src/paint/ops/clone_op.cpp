@@ -42,7 +42,7 @@ void CloneOp::prepareDab(const PaintDab& /*dab*/, std::span<const TileKey> tiles
         const float v1 = topLeft.y + m_offset.y + margin;
         for (int cv = static_cast<int>(std::floor(v0)); cv <= static_cast<int>(std::floor(v1)); ++cv) {
             for (int cu = static_cast<int>(std::floor(u0)); cu <= static_cast<int>(std::floor(u1)); ++cu) {
-                const int udim = udimOfCell(cu, cv);
+                const int udim = udimTile(cu, cv).value_or(0);
                 if (udim == 0) {
                     continue;
                 }

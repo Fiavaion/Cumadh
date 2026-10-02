@@ -1,16 +1,15 @@
 #pragma once
 
-// UDIM tiles: one image per unit square of UV space (PRD M4 "UDIM aware", "UDIM output";
-// MUDBOX_PARITY §6 "UDIM output").
-//
-// The tile of the square [u, u + 1) x [v, v + 1) is numbered 1001 + u + 10 v, for
-// u = 0 .. 9 and v = 0 .. 899: ten tiles per row, rows upwards, numbers 1001 .. 9999
-// (four digits, so the last row ends at u = 8).
+// UDIM tile files: one image per unit square of UV space (PRD M4 "UDIM aware", "UDIM
+// output"; MUDBOX_PARITY §6 "UDIM output"). The tile numbering is core's
+// (core/image/udim.h).
 // A tile set is named by a pattern with the token "<UDIM>" in its file name, the
 // convention Mari, Maya, Arnold, Blender and Substance read: `skin.<UDIM>.exr` names
 // skin.1001.exr, skin.1002.exr, ...
 //
 // No file is read here beyond listing a folder; images are read by image_io.h.
+
+#include "core/image/udim.h"
 
 #include <filesystem>
 #include <optional>
@@ -21,21 +20,6 @@
 namespace cre::io {
 
 inline constexpr std::string_view kUdimToken = "<UDIM>";
-inline constexpr int kFirstUdim = 1001;
-inline constexpr int kLastUdim = 9999;
-
-struct UdimCoordinates {
-    int u = 0; // 0 .. 9 (0 .. 8 in row 899)
-    int v = 0; // 0 .. 899
-
-    friend bool operator==(const UdimCoordinates&, const UdimCoordinates&) = default;
-};
-
-// The tile number of square (u, v), or nothing if it is not 1001 .. 9999 (u 0 .. 9,
-// v 0 .. 899, and not past 9999).
-std::optional<int> udimTile(int u, int v);
-// The square of tile `tile`, or nothing if it is not 1001 .. 9999.
-std::optional<UdimCoordinates> udimCoordinates(int tile);
 
 // Whether the file name of `pattern` holds the token exactly once.
 bool isUdimPattern(const std::filesystem::path& pattern);

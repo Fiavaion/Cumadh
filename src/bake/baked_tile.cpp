@@ -6,8 +6,8 @@
 
 namespace cre::bake {
 
-std::optional<BakedTile> BakedTile::create(UdimTile tile, uint32_t width, uint32_t height, uint32_t channels,
-                                           std::string& error) {
+std::optional<BakedTile> BakedTile::create(UdimCoordinates tile, uint32_t width, uint32_t height,
+                                           uint32_t channels, std::string& error) {
     std::optional<Image> image = Image::create(static_cast<int>(width), static_cast<int>(height),
                                                static_cast<int>(channels), PixelType::Float32, error);
     if (!image) {

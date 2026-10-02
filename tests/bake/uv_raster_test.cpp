@@ -104,11 +104,11 @@ TEST_CASE("UDIM tiles are found from the UVs and rasterised separately", "[bake]
     mesh.addFace({offset + 0, offset + 1, offset + 3, offset + 2});
     mesh.uvs.insert(mesh.uvs.end(), upper.uvs.begin(), upper.uvs.end());
     const TargetSurface surface = flatSurface(mesh);
-    const std::vector<UdimTile> tiles = tilesTouched(surface);
+    const std::vector<UdimCoordinates> tiles = tilesTouched(surface);
     REQUIRE(tiles.size() == 2);
-    CHECK(tiles[0].udim() == 1002);
-    CHECK(tiles[1].udim() == 1011);
-    CHECK(tileOfUdim(1011) == UdimTile{0, 1});
+    CHECK(tiles[0].number() == 1002);
+    CHECK(tiles[1].number() == 1011);
+    CHECK(udimCoordinates(1011) == UdimCoordinates{0, 1});
     const TileRaster first(surface, tiles[0], 4, 4);
     const TileRaster second(surface, tiles[1], 4, 4);
     std::vector<TexelSample> samples;
@@ -144,7 +144,7 @@ TEST_CASE("A baked tile is a linear float image with its coverage", "[bake][padd
     CHECK(tile->image.height() == 3);
     CHECK(tile->pixels().size() == 5u * 3u * 3u);
     CHECK(tile->coverage.size() == 15u);
-    CHECK(tile->tile.udim() == 1022);
+    CHECK(tile->tile.number() == 1022);
     // The texel accessor and the image agree on the layout.
     BakedTile written = *tile;
     written.texel(4, 2)[1] = 7.0f;

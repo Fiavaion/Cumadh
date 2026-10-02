@@ -138,9 +138,10 @@ bool settingsError(const BakeInput& input, const BakeSettings& settings, std::st
         error = "the image size must be 1 to 16384 texels";
     } else if (settings.supersampling == 0 || settings.supersampling > 8) {
         error = "supersampling must be 1 to 8";
-    } else if (std::any_of(settings.udims.begin(), settings.udims.end(),
-                           [](uint32_t u) { return u < kFirstUdim; })) {
-        error = "UDIM tiles are numbered from 1001";
+    } else if (std::any_of(settings.udims.begin(), settings.udims.end(), [](uint32_t u) {
+                   return u > uint32_t{kLastUdim} || !validUdim(static_cast<int>(u));
+               })) {
+        error = "UDIM tiles are numbered 1001 to 9999";
     }
     return !error.empty();
 }
@@ -187,18 +188,18 @@ BakeResult bakeMaps(const BakeInput& input, const BakeSettings& settings, const 
         valueCount += channelsOf(map.kind);
     }
 
-    std::vector<UdimTile> tiles;
+    std::vector<UdimCoordinates> tiles;
     if (settings.udims.empty()) {
         tiles = tilesTouched(target);
     } else {
         for (const uint32_t udim : settings.udims) {
-            tiles.push_back(tileOfUdim(udim));
+            tiles.push_back(*udimCoordinates(static_cast<int>(udim))); // checked by settingsError
         }
     }
     for (const MapRequest& map : settings.maps) {
         BakedMap baked;
         baked.request = map;
-        for (const UdimTile tile : tiles) {
+        for (const UdimCoordinates tile : tiles) {
             std::optional<BakedTile> image =
                 BakedTile::create(tile, settings.width, settings.height, channelsOf(map.kind), result.error);
             if (!image) {
@@ -217,7 +218,7 @@ BakeResult bakeMaps(const BakeInput& input, const BakeSettings& settings, const 
     const uint32_t batch = std::max(4u * pool.threads(), 8u);
     for (std::size_t t = 0; t < tiles.size(); ++t) {
         const TileRaster raster(target, tiles[t], settings.width, settings.height);
-        const uint32_t udim = tiles[t].udim();
+        const auto udim = static_cast<uint32_t>(tiles[t].number());
         for (uint32_t firstRow = 0; firstRow < settings.height; firstRow += batch) {
             if (control.cancel != nullptr && control.cancel->load()) {
                 result.cancelled = true;

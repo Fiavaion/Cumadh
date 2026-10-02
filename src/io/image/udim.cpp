@@ -29,31 +29,13 @@ std::optional<int> parseTile(std::string_view digits) {
         }
         tile = tile * 10 + (c - '0');
     }
-    if (tile < kFirstUdim || tile > kLastUdim) {
+    if (!validUdim(tile)) {
         return std::nullopt;
     }
     return tile;
 }
 
 } // namespace
-
-std::optional<int> udimTile(int u, int v) {
-    if (u < 0 || u > 9 || v < 0 || v > (kLastUdim - kFirstUdim) / 10) {
-        return std::nullopt;
-    }
-    const int tile = kFirstUdim + u + 10 * v;
-    if (tile > kLastUdim) { // the last row stops at 9999 (u = 8)
-        return std::nullopt;
-    }
-    return tile;
-}
-
-std::optional<UdimCoordinates> udimCoordinates(int tile) {
-    if (tile < kFirstUdim || tile > kLastUdim) {
-        return std::nullopt;
-    }
-    return UdimCoordinates{(tile - kFirstUdim) % 10, (tile - kFirstUdim) / 10};
-}
 
 bool isUdimPattern(const std::filesystem::path& pattern) {
     const std::string name = utf8Name(pattern);

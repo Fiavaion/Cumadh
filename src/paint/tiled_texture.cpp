@@ -5,16 +5,6 @@
 
 namespace cre::paint {
 
-bool validUdim(int udim) { return udim >= kFirstUdim && udim <= kLastUdim; }
-
-int udimOfCell(int u, int v) {
-    if (u < 0 || u > 9 || v < 0) {
-        return 0;
-    }
-    const int udim = kFirstUdim + u + 10 * v;
-    return validUdim(udim) ? udim : 0;
-}
-
 TiledTexture::TiledTexture(const TextureFormat& format, int side) : m_format(format), m_side(side) {
     std::string error;
     if (!validFormat(format, error) || !validSide(side)) {

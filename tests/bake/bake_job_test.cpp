@@ -227,8 +227,8 @@ TEST_CASE("Each UDIM tile the UVs use becomes its own image", "[bake][udim]") {
     const BakeResult result = bakeMaps({&target, &target}, settings);
     REQUIRE(result.ok);
     REQUIRE(result.maps[0].tiles.size() == 2);
-    CHECK(result.maps[0].tiles[0].tile.udim() == 1001);
-    CHECK(result.maps[0].tiles[1].tile.udim() == 1003);
+    CHECK(result.maps[0].tiles[0].tile.number() == 1001);
+    CHECK(result.maps[0].tiles[1].tile.number() == 1003);
     // Each tile holds half the plane: u in [0, 0.5) of 1001 and [2.0, 2.5) of 1003.
     for (const BakedTile& image : result.maps[0].tiles) {
         CHECK(image.coverageAt(1, 4) == Coverage::Surface);
@@ -237,7 +237,7 @@ TEST_CASE("Each UDIM tile the UVs use becomes its own image", "[bake][udim]") {
     settings.udims = {1003};
     const BakeResult one = bakeMaps({&target, &target}, settings);
     REQUIRE(one.maps[0].tiles.size() == 1);
-    CHECK(one.maps[0].tiles[0].tile.udim() == 1003);
+    CHECK(one.maps[0].tiles[0].tile.number() == 1003);
 }
 
 TEST_CASE("Each texel draws its own AO directions so noise averages out", "[bake][ao]") {

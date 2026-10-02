@@ -13,10 +13,11 @@
 // in a viewer, and its centre is at u = uTile + (x + 0.5) / width,
 // v = vTile + 1 - (y + 0.5) / height.
 //
-// UDIM numbering (the Mari convention every renderer reads): tile 1001 is UV [0,1]^2,
-// u tiles 0..9 run along a row, v tiles stack above: udim = 1001 + uTile + 10 * vTile.
+// UDIM numbering: core/image/udim.h (tile 1001 is UV [0,1]^2, udim = 1001 + uTile +
+// 10 * vTile).
 
 #include "core/image/image.h"
+#include "core/image/udim.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -26,9 +27,6 @@
 
 namespace cre::bake {
 
-inline constexpr uint32_t kFirstUdim = 1001;
-inline constexpr uint32_t kUdimRowLength = 10;
-
 // What filled a texel.
 enum class Coverage : uint8_t {
     Empty = 0, // outside every UV triangle and beyond the padding
@@ -36,29 +34,15 @@ enum class Coverage : uint8_t {
     Padding,   // filled from its neighbours by edge padding
 };
 
-struct UdimTile {
-    uint32_t u = 0; // 0..9
-    uint32_t v = 0; // 0..
-
-    uint32_t udim() const { return kFirstUdim + u + kUdimRowLength * v; }
-    friend bool operator==(const UdimTile&, const UdimTile&) = default;
-};
-
-// The tile of a UDIM number (1001 -> (0, 0), 1012 -> (1, 1)). `udim` must be >= 1001.
-inline UdimTile tileOfUdim(uint32_t udim) {
-    const uint32_t index = udim - kFirstUdim;
-    return {index % kUdimRowLength, index / kUdimRowLength};
-}
-
 struct BakedTile {
-    UdimTile tile;
+    UdimCoordinates tile;
     Image image;                    // Float32, linear, every sample 0 until baked
     std::vector<Coverage> coverage; // width * height, all Empty until baked
 
     // A tile of `width` x `height` texels of `channels` floats. Fails (with `error`)
     // where Image::create does: a size or channel count it refuses, or no memory.
-    static std::optional<BakedTile> create(UdimTile tile, uint32_t width, uint32_t height, uint32_t channels,
-                                           std::string& error);
+    static std::optional<BakedTile> create(UdimCoordinates tile, uint32_t width, uint32_t height,
+                                           uint32_t channels, std::string& error);
 
     uint32_t width() const { return static_cast<uint32_t>(image.width()); }
     uint32_t height() const { return static_cast<uint32_t>(image.height()); }

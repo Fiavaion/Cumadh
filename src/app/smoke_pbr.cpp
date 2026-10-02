@@ -14,6 +14,7 @@
 #include "app/viewport/vulkan_viewport.h"
 #include "app/vulkan_validation.h"
 #include "core/image/image.h"
+#include "core/image/udim.h"
 #include "core/math/mat4.h"
 #include "core/mesh/primitives.h"
 #include "core/multires/multires_mesh.h"
@@ -387,7 +388,7 @@ void PbrSmokeTest::buildSteps() {
                          image->setSample(x, y, 2, colours[tile].z);
                      }
                  }
-                 const QString path = m_tiles.filePath(QStringLiteral("tile.%1.png").arg(1001 + tile));
+                 const QString path = m_tiles.filePath(QStringLiteral("tile.%1.png").arg(kFirstUdim + tile));
                  if (!image || !io::writeImage(toPath(path), *image).empty()) {
                      m_log << QStringLiteral("could not write %1").arg(path);
                  }

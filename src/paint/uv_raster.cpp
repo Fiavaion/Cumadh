@@ -19,21 +19,19 @@ int udimOf(Vec2 uv) {
     if (!(uv.x >= 0.0f) || !(uv.y >= 0.0f) || !(uv.x < 10.0f) || !(uv.y < 900.0f)) {
         return 0;
     }
-    return udimOfCell(floorToInt(uv.x), floorToInt(uv.y));
+    return udimTile(floorToInt(uv.x), floorToInt(uv.y)).value_or(0);
 }
 
 Vec2 toTexelSpace(Vec2 uv, int udim, int side) {
-    const int u0 = (udim - kFirstUdim) % 10;
-    const int v0 = (udim - kFirstUdim) / 10;
+    const UdimCoordinates square = udimCoordinates(udim).value_or(UdimCoordinates{});
     const auto s = static_cast<float>(side);
-    return {(uv.x - static_cast<float>(u0)) * s, (static_cast<float>(v0 + 1) - uv.y) * s};
+    return {(uv.x - static_cast<float>(square.u)) * s, (static_cast<float>(square.v + 1) - uv.y) * s};
 }
 
 Vec2 toUv(Vec2 t, int udim, int side) {
-    const int u0 = (udim - kFirstUdim) % 10;
-    const int v0 = (udim - kFirstUdim) / 10;
+    const UdimCoordinates square = udimCoordinates(udim).value_or(UdimCoordinates{});
     const auto s = static_cast<float>(side);
-    return {static_cast<float>(u0) + t.x / s, static_cast<float>(v0 + 1) - t.y / s};
+    return {static_cast<float>(square.u) + t.x / s, static_cast<float>(square.v + 1) - t.y / s};
 }
 
 float signedArea2(const Vec2 t[3]) { return edge(t[0], t[1], t[2]); }

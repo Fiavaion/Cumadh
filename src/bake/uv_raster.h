@@ -32,7 +32,7 @@ struct TargetSurface;
 
 // The tiles any target triangle has its UV centroid in, by UDIM number ascending.
 // Triangles with a centroid at u < 0, u >= 10 or v < 0 belong to no tile.
-std::vector<UdimTile> tilesTouched(const TargetSurface& surface);
+std::vector<UdimCoordinates> tilesTouched(const TargetSurface& surface);
 
 // A sample of a texel: a target triangle and barycentric weights of its three corners.
 struct TexelSample {
@@ -42,7 +42,7 @@ struct TexelSample {
 
 class TileRaster {
   public:
-    TileRaster(const TargetSurface& surface, UdimTile tile, uint32_t width, uint32_t height);
+    TileRaster(const TargetSurface& surface, UdimCoordinates tile, uint32_t width, uint32_t height);
 
     // Appends texel (x, y)'s samples to `out` (up to n * n of them, one with
     // conservative coverage). False, appending nothing, if no triangle touches it.

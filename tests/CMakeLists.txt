@@ -16,6 +16,7 @@ add_executable(cre_headless
   core/bvh/level_bvh_test.cpp
   core/bvh/vertex_patch_test.cpp
   core/image/image_test.cpp
+  core/image/udim_test.cpp
   core/material/material_test.cpp
   core/math/stats_test.cpp
   core/math/vec_test.cpp
@@ -131,6 +132,10 @@ add_test(NAME cre_headless_sources_include_no_qt_vulkan_or_codecs
   COMMAND "${CMAKE_COMMAND}"
     "-DDIRS=${PROJECT_SOURCE_DIR}/src/core;${PROJECT_SOURCE_DIR}/src/sculpt;${PROJECT_SOURCE_DIR}/src/bake;${PROJECT_SOURCE_DIR}/src/paint"
     -P "${PROJECT_SOURCE_DIR}/cmake/CheckHeadlessIncludes.cmake")
+
+# The UDIM numbering has one home, core/image/udim.h, which io, bake, paint and render use.
+add_test(NAME cre_udim_numbering_has_one_home
+  COMMAND "${CMAKE_COMMAND}" "-DSRC=${PROJECT_SOURCE_DIR}/src" -P "${PROJECT_SOURCE_DIR}/cmake/CheckUdimHome.cmake")
 
 # cre_multires_bench: the process's real memory against the multires estimate (PRD M2,
 # "subdivide a 10 k-quad base to level 6 ... within 10 %"). The full run is by hand in

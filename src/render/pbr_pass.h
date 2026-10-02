@@ -32,6 +32,7 @@
 // Meshes with UVs draw with the UV variant of the shaders (their UV and tangent streams);
 // meshes without, with the plain one.
 
+#include "core/image/udim.h"
 #include "core/material/light_rig.h"
 #include "core/material/material.h"
 #include "gpu/pipeline.h"
@@ -61,7 +62,7 @@ struct GpuMesh;
 
 // One image of a channel: the UDIM tile it covers (1001 + u + 10 v) and its texels.
 struct MaterialTextureTile {
-    int tile = 1001;
+    int tile = kFirstUdim;
     std::shared_ptr<const Image> image;
 };
 
@@ -74,7 +75,7 @@ struct MaterialBinding {
 };
 
 // The tiles the viewport shows: 1001..1100, the first ten rows of UDIM space.
-inline constexpr int kFirstShownTile = 1001;
+inline constexpr int kFirstShownTile = kFirstUdim;
 inline constexpr int kShownTiles = 100;
 
 class PbrPass {

@@ -38,7 +38,7 @@ namespace {
 // Writes every tile of `map` to the tile set `pattern` (a "<UDIM>" file name).
 bool writeTiles(const std::filesystem::path& pattern, const BakedMap& map, std::string& error) {
     for (const BakedTile& tile : map.tiles) {
-        error = io::writeImage(io::udimTilePath(pattern, int(tile.tile.udim())), tile.image);
+        error = io::writeImage(io::udimTilePath(pattern, tile.tile.number()), tile.image);
         if (!error.empty()) {
             return false;
         }
@@ -61,7 +61,7 @@ bool writeCoverage(const std::filesystem::path& pattern, const BakedMap& map, st
                         : tile.coverage[i] == Coverage::Padding ? 0.5f
                                                                 : 0.0f;
         }
-        error = io::writeImage(io::udimTilePath(pattern, int(tile.tile.udim())), *coverage);
+        error = io::writeImage(io::udimTilePath(pattern, tile.tile.number()), *coverage);
         if (!error.empty()) {
             return false;
         }

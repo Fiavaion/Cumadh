@@ -7,6 +7,7 @@
 #include "app/viewport/vulkan_viewport.h"
 #include "app/vulkan_validation.h"
 #include "core/image/image.h"
+#include "core/image/udim.h"
 #include "core/json/json.h"
 #include "core/math/stats.h"
 #include "core/mesh/mesh.h"
@@ -250,9 +251,9 @@ void RenderBenchmark::load() {
         binding->material.channel(MaterialChannel::Specular).value = {0.04f, 0.04f, 0.04f};
         for (int tile = 0; tile < 2; ++tile) {
             binding->textures[static_cast<std::size_t>(MaterialChannel::Diffuse)].push_back(
-                {1001 + tile, benchTexture(false, tile)});
+                {kFirstUdim + tile, benchTexture(false, tile)});
             binding->textures[static_cast<std::size_t>(MaterialChannel::Normal)].push_back(
-                {1001 + tile, benchTexture(true, tile)});
+                {kFirstUdim + tile, benchTexture(true, tile)});
         }
         m_window->viewport()->setMaterial(0, std::move(binding));
     }

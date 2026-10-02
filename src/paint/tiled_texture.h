@@ -3,7 +3,7 @@
 // A sparse, tiled, UDIM-aware paint texture (PRD M4 "UV-based painting at 4 k / 8 k;
 // UDIM aware"; ADR-019).
 //
-// UV space is cut into UDIM tiles (ADR-015: tile 1001 + u + 10 v covers
+// UV space is cut into UDIM tiles (core/image/udim.h: tile 1001 + u + 10 v covers
 // [u, u + 1) x [v, v + 1), u in 0..9). Every UDIM tile that holds paint is a square
 // image of `side` x `side` texels (a power of two, 512-8192: MUDBOX_PARITY §9 "texture
 // size on layer creation (512-8192)"), itself cut into 64 x 64 tiles, each allocated on
@@ -21,6 +21,7 @@
 // Not thread-safe for allocation (obtain, put): the stroke allocates the tiles a dab
 // needs before sharing their texels out over threads (paint_stroke.h).
 
+#include "core/image/udim.h"
 #include "paint/tile.h"
 
 #include <cstddef>
@@ -31,20 +32,12 @@
 
 namespace cre::paint {
 
-inline constexpr int kFirstUdim = 1001;
-inline constexpr int kLastUdim = 9999;
-
 struct TileKey {
     int32_t udim = kFirstUdim;
     uint32_t index = 0;
 
     friend auto operator<=>(const TileKey&, const TileKey&) = default;
 };
-
-// Whether `udim` is a UDIM tile number (1001-9999 with u = (udim - 1001) % 10 any).
-bool validUdim(int udim);
-// The UDIM tile holding UV `uv`'s integer cell, or 0 outside 1001-9999.
-int udimOfCell(int u, int v);
 
 class TiledTexture {
   public:
