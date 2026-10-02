@@ -230,6 +230,9 @@ Readers must accept older schema versions (PRD D11).
 | ADR-011 | 2026-09-30 | Strokes run on one Qt-free StrokeWorker thread fed by a queue the UI thread fills; one patch per drained batch goes straight to the render thread; the worker is the meshes' only writer from press until its undo record is back on the UI thread, and a mesh lock guards UI reads meanwhile; undo and redo run as worker jobs on a command the history lends them; workers share ownership of the scene and the lock, and the window joins them before its children die (review fixes 2026-09-30) |
 | ADR-012 | 2026-09-30 | Symmetry: world/local mirrors duplicate the dab across a plane, tangent duplicates it through the surface, topological duplicates its vertex set through a mirror map built from topology alone (flood from a centre-line edge, propagated to levels through the Catmull-Clark child layout); straddling vertices move by the nearer copy (the mean on the mirror); both sides are one write and one undo entry |
 | ADR-013 | 2026-09-30 | Sculpt layers: a stack per level above the base, beside the level's base detail; offsets in the level's tangent frames stored in 64-vertex blocks allocated on write; final = smoothed + frame * (detail + visible layers x opacity, bottom first, zero offsets skipped); brush writes land where aimed (the change divided by the opacity); every layer operation an undo command that recomputes only the vertices its layers touch, run on the level worker with its patch built there |
+| ADR-015 | 2026-10-02 | Image files through OpenImageIO, linked by `cre_io` alone (a link-graph check and a source scan keep it out of core and the engines); images travel as a core `Image` value (1-4 channels of 8-bit, 16-bit or float samples, a linear/sRGB tag); samples pass through unconverted; UDIM tiles 1001 + u + 10 v named by `<UDIM>` |
+
+ADR-009 amended 2026-10-02 (M4 slice 1, TD-006): on dense levels BVH leaves are cut below a base face into *cells* (runs of a lower level's face descendants), so a leaf never exceeds 1024 faces.
 
 Add a row and a short section below it whenever a binding decision changes.
 
@@ -453,16 +456,25 @@ format, the dirty flags and the render thread's upload path all depend on it.
   Sculpting refits boxes; it never reorders.
 - **Per-level cut** (`core/bvh/level_bvh.h`). OpenSubdiv numbers the children of a face
   consecutively, so the level-*k* faces descended from base face *f* are the run
-  `[4^(k-1) f.firstCorner, 4^(k-1) (f.firstCorner + f.cornerCount))`. A node is a leaf of
-  level *k* once its faces there number at most 1024, or it is one base face: large
-  groups of base faces per leaf near the base, one base face per leaf on dense levels
-  (4096 faces at level 6 of a quad base). Faces are never copied or reordered.
+  `[4^(k-1) f.firstCorner, 4^(k-1) (f.firstCorner + f.cornerCount))`, and those of any
+  level-*j* face an aligned run of 4^(k-j). A node is a leaf of level *k* once its faces
+  there number at most 1024: large groups of base faces per leaf near the base. *Amended
+  2026-10-02 (TD-006):* a base face with more than 1024 faces at a level is cut into
+  *cells*, equal runs of the largest power of 4 faces up to 1024 (at level 6 of a quad
+  base: the 1024 descendants of each level-1 quad, four cells per base face); below one
+  base face the tree halves the cell range. Ownership, slots and leaves are per cell
+  (below); the owner's base face, which partial re-smoothing records, is unchanged
+  (the lowest cell around a vertex lies in the lowest-ranked base face around it). Before
+  the amendment a leaf was never smaller than a base face, 4096 faces at level 6, and a
+  dab's patch and normals covered whole such leaves. Faces are never copied or reordered.
 - **Vertices, owners and slots.** Level vertices keep OpenSubdiv's numbering (vertex
   children, then face children, then edge children), which the stored detail, the local
   re-smoothing stencils and the base mesh's own order (what import and export see) all
   rely on. Each vertex is *owned* by the lowest-ranked base face whose faces use it, so a
   vertex on a shared base edge or at a base vertex, on the border between leaves,
-  belongs to exactly one leaf. *Slots* sort vertices by owner rank, then index: every
+  belongs to exactly one leaf. (Since the amendment: owned by the lowest-numbered
+  *cell*, cells numbered by base-face rank and then face order.) *Slots* sort vertices by
+  owner rank, then index (by owner cell since the amendment): every
   node owns one contiguous slot range. The GPU buffers hold vertices in slot order and
   the index buffers refer to slots (`render/gpu_mesh.h`), so a leaf is one range of each
   vertex buffer. Cost: three indices per vertex of the shown level (owner, slot, slot's
@@ -507,15 +519,18 @@ format, the dirty flags and the render thread's upload path all depend on it.
 - **Measured** (release, RTX 3080 Laptop, 32 GB; `docs/STATUS.md`): a dab of 2 % of the
   bounding box's diagonal on a 5 M-face level, CPU edit plus upload, p50 5.6 ms and p95
   6.1-8.3 ms (budget 16 ms); on a 40 M-face level p95 27 ms, where the normals of whole
-  4096-face leaves dominate (TD-006). Re-smoothing levels 2-6 after a level-1 edit takes
+  4096-face leaves dominate (TD-006; leaves since cut to 1024 faces, measured in
+  docs/STATUS.md M4 slice 1). Re-smoothing levels 2-6 after a level-1 edit takes
   0.044 s instead of 17.9 s.
 - **Rejected.** Renumbering each level's vertices into leaf order: it breaks the child
   numbering that stored detail and the stencils rely on, and would need a stored map per
   level anyway. OpenSubdiv stencil tables for the partial path: about 60 bytes per vertex
   to keep, or a refiner per update, which is where the time went. A SAH split: it speeds
   up tracing, which is not the bottleneck; the median split is simple and deterministic.
-  Leaves smaller than a base face: they need ownership below the base face; deferred
-  (TD-006).
+  Leaves smaller than a base face: deferred as TD-006, then adopted by the 2026-10-02
+  amendment (cells). Recomputing normals only one ring around the moved vertices with a
+  normals mirror (TD-006's other option): 12 bytes per vertex more, and the upload would
+  still copy whole leaves.
 
 ### ADR-010: what undo stores, and why it is bit-exact
 
@@ -998,3 +1013,55 @@ keep-freeze-as-boundary (PRD M5), read it.
   Freeze brush's modes, mirror and undo; invert, clear, curvature and border results and
   their undo bit for bit; propagation across two level adds and its undo; patches carrying
   the mask; the overlay's stripes on screen. Mutants in docs/STATUS.md M3.
+
+### ADR-015: image files through OpenImageIO in io only; images in core as a plain value
+
+**Status: accepted and implemented (2026-10-02, M4 slice 1).** PRD M4 reads and writes
+images everywhere: paint layers at 4 k / 8 k, UDIM aware; map extraction to "EXR/TIFF/
+PNG" with UDIM output; IBL from EXR; paint layers that survive `.cre` save/load
+bit-exactly (§8 stores them as EXR). M3's stamps and stencils were decoded with Qt's
+`QImage`, which reads no EXR and TIFF only with a plugin Cré does not deploy. Where the
+codec lives and what type images travel in is hard to reverse: bake and paint (engines,
+no Qt, PRD D4) will be written against that type, and every format choice reaches the
+`.cre` format.
+
+- **One codec library, OpenImageIO, in `cre_io` only.** `io/image/image_io.h` reads and
+  writes EXR (32-bit float or half, ZIP or PIZ), TIFF (8/16-bit, float; ZIP), PNG
+  (8/16-bit) and JPEG (8-bit), choosing the writer by extension and the reader by
+  content. OpenImageIO is linked `PRIVATE` by `cre_io`, and no `cre_io` header names
+  it, so the engines cannot reach it through the link graph (`cre_assert_no_image_codecs`
+  on `cre_core` and `cre_sculpt`) or by an include (`cmake/CheckHeadlessIncludes.cmake`,
+  a ctest over `src/core`, `src/sculpt`, `src/bake` and `src/paint`: vcpkg's shared
+  include folder would otherwise let core include `<OpenImageIO/...>` and link inside
+  any executable that also links `cre_io`). The app decodes stamps and stencils through
+  the same functions (`app/alpha_shelf.cpp`), so TIFF and EXR alphas work (§5) and
+  `QImage` no longer reads image files.
+- **`cre::Image` in core (`core/image/image.h`).** Width, height, 1-4 interleaved
+  channels of one sample type (8-bit, 16-bit, 32-bit float), top row first, and a colour
+  space tag (linear or sRGB). Samples live in a `std::variant` of three vectors rather
+  than raw bytes, so each type is read through its own vector (no aliasing tricks).
+  Half floats are not an in-memory type: a half EXR reads as floats (exact) and "half"
+  is a write option. Limits: 32 768 pixels a side and 4 GiB of samples, so a corrupt
+  header cannot make a reader allocate without bound. Engines get and return `Image`
+  values; io turns them into files.
+- **Bits.** Nothing converts on the way through: integer files read as integers, floats
+  as floats; OpenImageIO's associated-alpha conversion is turned off both ways
+  (`oiio:UnassociatedAlpha`), which a 16-bit RGBA PNG round trip caught (it multiplied
+  colour by alpha on reading). Float EXR and TIFF, and 8/16-bit PNG and TIFF, round-trip
+  bit for bit (tests).
+- **Colour space** is a tag, not a conversion: PNG's sRGB chunk or gamma 1.0, EXR's
+  `colorInteropID`, TIFF's EXIF sRGB flag; untagged files are linear if float, sRGB if
+  integer. TIFF has no linear tag, so a linear integer TIFF reads back as sRGB
+  (documented in `image_io.h`; linear data belongs in EXR or float TIFF). OpenImageIO's
+  port at our vcpkg baseline requires OpenColorIO; Cré calls none of it.
+- **UDIM** (`io/image/udim.h`): tile 1001 + u + 10 v, patterns with `<UDIM>` in the file
+  name, discovery by listing the folder (four digits 1001-9999 in place of the token,
+  byte for byte), ascending by tile.
+- **Writes** go to `<path>.tmp` and are renamed when complete, as the OBJ writer does.
+- **Rejected.** Qt's image I/O for everything: no EXR, TIFF only with a plugin, and Qt
+  may not be linked below the app (PRD D4). Separate libraries per format (OpenEXR,
+  libtiff, libpng) behind our own code: OpenImageIO is in the PRD's stack and RESEARCH
+  §5, and wrapping three C APIs ourselves is the work it already does. An `Image` in
+  `io` instead of core: bake and paint are engines and may not depend on `cre_io`'s
+  link graph. Half as an in-memory type: it needs a half type in core for no gain until
+  memory forces it (an 8 k RGBA float layer is 512 MB; revisit with paint layers).

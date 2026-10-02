@@ -144,7 +144,7 @@ the first commit. Rationale in PRD §Decisions D1–D3.
 | Instant Meshes | BSD-3 | Remesh (orientation fields) |
 | xatlas | MIT | UV |
 | Ptex | BSD-3 | UV-less paint |
-| OpenImageIO | Apache-2 | Images |
+| OpenImageIO | Apache-2 | Image files: EXR, TIFF, PNG, JPEG (M4, ADR-015). vcpkg port `openimageio` 3.1.14 with `default-features` off, so none of the port's features: no tools, viewer, Python, ffmpeg, libraw, OpenCV, OpenJPEG, WebP, HEIF, JPEG XL, GIF or FreeType. Linked only by `cre_io` (`src/io/image`), privately; dynamic on every platform (DLL on Windows). vcpkg.json also pins two of its transitive ports to fewer features: `tiff` (ZIP and JPEG compression, not LZMA) and `minizip-ng` (zlib only: not bzip2, LZMA, zstd, or OpenSSL for WinZip AES on Linux) |
 | MikkTSpace | zlib | Tangents |
 | ufbx | MIT (or public domain, Unlicense) | FBX read (M1). Vendored in `third_party/ufbx` at release v0.23.1 (`ufbx.c`, `ufbx.h`, `LICENSE`): vcpkg has no `ufbx` port at our baseline |
 | Assimp | BSD-3 | Misc import/export |
@@ -164,24 +164,41 @@ used directly by Cré code):
 
 | Library | Licence | Pulled in by |
 |---|---|---|
-| fmt | MIT | spdlog |
+| fmt | MIT | spdlog, OpenImageIO |
 | double-conversion | BSD-3 | Qt |
 | PCRE2 | BSD-3 (with PCRE2 exception) | Qt |
-| zlib | zlib | Qt, libpng, freetype |
+| zlib | zlib | Qt, libpng, freetype, OpenImageIO, libtiff, minizip-ng |
 | md4c | MIT | Qt |
 | libb2 (BLAKE2) | CC0-1.0 | Qt (macOS, Linux) |
 | OpenGL-Registry / EGL-Registry headers | Apache-2 / MIT | Qt (headers only) |
 | FreeType | FTL (BSD-style; chosen over its GPL-2 option) | Qt (Linux) |
 | Fontconfig | MIT-style (HPND) | Qt (Linux) |
-| Expat | MIT | Fontconfig (Linux) |
+| Expat | MIT (vcpkg: MIT AND CC0-1.0) | Fontconfig (Linux), OpenColorIO |
 | brotli | MIT | FreeType (Linux) |
 | bzip2 | bzip2 (BSD-style) | FreeType (Linux) |
 | libpng | libpng-2.0 (zlib-style) | FreeType (Linux) |
 | libuuid (vcpkg port) | BSD-3 | Fontconfig (Linux) |
 | libpng | libpng-2.0 (zlib-style) | Qt's `png` feature, required by `qttools[linguist]` (all platforms where vcpkg builds Qt) |
 | glslang | BSD-3 / BSD-2 / MIT (no Bison-generated code) | shaderc (build-time compiler only) |
+| OpenEXR 3.4 | BSD-3 | OpenImageIO (EXR files) |
+| Imath 3.2 | BSD-3 | OpenImageIO, OpenEXR, OpenColorIO (half floats, vectors) |
+| OpenJPH 0.32 | BSD-2 | OpenEXR (its HTJ2K compression) |
+| libdeflate 1.26 | MIT | OpenEXR |
+| libtiff 4.7 | libtiff (BSD-style) | OpenImageIO; features `jpeg` and `zip` only |
+| libpng 1.6 | libpng-2.0 (zlib-style) | OpenImageIO (PNG files) |
+| libjpeg-turbo 3.2 | BSD-3 AND IJG | OpenImageIO, libtiff |
+| libspng 0.7 | BSD-2 AND libpng-2.0 | libjpeg-turbo (a dependency of the vcpkg port) |
+| robin-map 1.4 | MIT | OpenImageIO (header-only) |
+| OpenColorIO 2.5 | BSD-3 | OpenImageIO: the vcpkg port at our baseline requires it whatever its features; Cré calls none of it (colour spaces are only tagged, ADR-015) |
+| yaml-cpp 0.9 | MIT | OpenColorIO |
+| pystring 1.2 | BSD-3 | OpenColorIO |
+| minizip-ng 4.1 | Zlib | OpenColorIO; feature `zlib` only |
+| sse2neon | MIT | OpenColorIO (arm64 only: macOS on Apple Silicon) |
 | SPIRV-Tools | Apache-2 | shaderc (build-time compiler only) |
 | SPIRV-Headers | MIT | glslang, SPIRV-Tools (headers) |
+
+None of the image libraries is GPL or LGPL: OpenImageIO's optional GPL-capable pieces
+(libraw's demosaic packs, ffmpeg) are port features Cré leaves off.
 
 Build-time host tools that vcpkg runs but that are never linked into Cré: gperf (GPL-3,
 generates Fontconfig source on Linux), Meson, Ninja, CMake, Strawberry Perl (Windows),
