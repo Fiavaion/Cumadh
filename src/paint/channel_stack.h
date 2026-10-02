@@ -105,6 +105,14 @@ class ChannelStack {
     void recompositeAll(WorkerPool* pool = nullptr);
     const TiledTexture& composite() const { return m_composite; }
 
+    // For the GPU painter (ADR-023), which composites on the GPU and reads the result back:
+    // the dirty tiles, ascending, taken (as updateComposite takes them, without computing);
+    // every tile marked as recompositeAll marks them; and a composite tile put as it came
+    // back (a copy of `tile`, or none when null: no visible layer holds the key).
+    std::vector<TileKey> takeDirty();
+    void markAllDirty();
+    void putComposite(TileKey key, const Tile* tile) { m_composite.put(key, tile); }
+
     // The bytes the layers and the composite hold.
     std::size_t byteSize() const;
 

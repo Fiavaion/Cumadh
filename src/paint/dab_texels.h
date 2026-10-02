@@ -98,6 +98,11 @@ class DabTriangles {
     std::vector<uint32_t> m_cursor;
 };
 
+// The dab's area-weighted plane over its triangles (the Dry Brush's plane, the stamp's
+// normal): the normalised sum of the triangles' cross products, and the centroid of their
+// world corners weighted by area (`fallback` when they have none).
+void dabPlane(const DabTriangles& dab, Vec3 fallback, Vec3& normal, Vec3& position);
+
 // Per-thread scratch of forEachTexel (about 100 KB): allocate one per chunk of tiles.
 struct TexelScratch {
     std::array<uint64_t, kTileSide> claimed{};

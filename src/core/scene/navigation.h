@@ -85,6 +85,16 @@ class PixelProjection {
 
     std::optional<Vec2> operator()(Vec3 point) const;
 
+    // The numbers operator() uses, for the GPU painter's port of it (paint/gpu_paint_pass.h).
+    Vec3 eye() const { return m_eye; }
+    Vec3 right() const { return m_right; }
+    Vec3 up() const { return m_up; }
+    Vec3 forward() const { return m_forward; }
+    bool orthographic() const { return m_orthographic; }
+    float halfWidth() const { return m_halfWidth; }
+    float halfHeight() const { return m_halfHeight; }
+    Vec2 size() const { return m_size; }
+
   private:
     Vec3 m_eye;
     Vec3 m_right;

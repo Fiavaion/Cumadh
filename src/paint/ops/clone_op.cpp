@@ -22,24 +22,22 @@ void CloneOp::cache(TileKey key, const StrokeStartTiles& start) {
     m_sources.emplace(key, tile != nullptr ? std::make_shared<const Tile>(*tile) : nullptr);
 }
 
-void CloneOp::prepareDab(const PaintDab& /*dab*/, std::span<const TileKey> tiles,
-                         const StrokeStartTiles& start) {
-    m_tilesPerSide = start.texture().tilesPerSide();
-    const auto side = static_cast<float>(m_side);
-    const float margin = 1.0f / side; // the bilinear neighbours
+void cloneSourceKeys(std::span<const TileKey> tiles, Vec2 offset, int side, std::vector<TileKey>& out) {
+    const int tilesPerSide = side / kTileSide;
+    const float margin = 1.0f / static_cast<float>(side); // the bilinear neighbours
     for (const TileKey& key : tiles) {
-        const int tx = static_cast<int>(key.index) % m_tilesPerSide;
-        const int ty = static_cast<int>(key.index) / m_tilesPerSide;
+        const int tx = static_cast<int>(key.index) % tilesPerSide;
+        const int ty = static_cast<int>(key.index) / tilesPerSide;
         // The tile's UV rectangle moved by the offset (texel space y runs down, v up).
         const Vec2 topLeft =
-            toUv({static_cast<float>(tx * kTileSide), static_cast<float>(ty * kTileSide)}, key.udim, m_side);
+            toUv({static_cast<float>(tx * kTileSide), static_cast<float>(ty * kTileSide)}, key.udim, side);
         const Vec2 bottomRight =
             toUv({static_cast<float>((tx + 1) * kTileSide), static_cast<float>((ty + 1) * kTileSide)},
-                 key.udim, m_side);
-        const float u0 = topLeft.x + m_offset.x - margin;
-        const float u1 = bottomRight.x + m_offset.x + margin;
-        const float v0 = bottomRight.y + m_offset.y - margin;
-        const float v1 = topLeft.y + m_offset.y + margin;
+                 key.udim, side);
+        const float u0 = topLeft.x + offset.x - margin;
+        const float u1 = bottomRight.x + offset.x + margin;
+        const float v0 = bottomRight.y + offset.y - margin;
+        const float v1 = topLeft.y + offset.y + margin;
         for (int cv = static_cast<int>(std::floor(v0)); cv <= static_cast<int>(std::floor(v1)); ++cv) {
             for (int cu = static_cast<int>(std::floor(u0)); cu <= static_cast<int>(std::floor(u1)); ++cu) {
                 const int udim = udimTile(cu, cv).value_or(0);
@@ -48,25 +46,31 @@ void CloneOp::prepareDab(const PaintDab& /*dab*/, std::span<const TileKey> tiles
                 }
                 const Vec2 a = toTexelSpace(
                     {std::max(u0, static_cast<float>(cu)), std::min(v1, static_cast<float>(cv + 1))}, udim,
-                    m_side);
+                    side);
                 const Vec2 b = toTexelSpace(
                     {std::min(u1, static_cast<float>(cu + 1)), std::max(v0, static_cast<float>(cv))}, udim,
-                    m_side);
-                const int x0 =
-                    std::clamp(static_cast<int>(std::floor(a.x)) / kTileSide, 0, m_tilesPerSide - 1);
-                const int x1 =
-                    std::clamp(static_cast<int>(std::floor(b.x)) / kTileSide, 0, m_tilesPerSide - 1);
-                const int y0 =
-                    std::clamp(static_cast<int>(std::floor(a.y)) / kTileSide, 0, m_tilesPerSide - 1);
-                const int y1 =
-                    std::clamp(static_cast<int>(std::floor(b.y)) / kTileSide, 0, m_tilesPerSide - 1);
+                    side);
+                const int x0 = std::clamp(static_cast<int>(std::floor(a.x)) / kTileSide, 0, tilesPerSide - 1);
+                const int x1 = std::clamp(static_cast<int>(std::floor(b.x)) / kTileSide, 0, tilesPerSide - 1);
+                const int y0 = std::clamp(static_cast<int>(std::floor(a.y)) / kTileSide, 0, tilesPerSide - 1);
+                const int y1 = std::clamp(static_cast<int>(std::floor(b.y)) / kTileSide, 0, tilesPerSide - 1);
                 for (int y = y0; y <= y1; ++y) {
                     for (int x = x0; x <= x1; ++x) {
-                        cache({udim, static_cast<uint32_t>(y * m_tilesPerSide + x)}, start);
+                        out.push_back({udim, static_cast<uint32_t>(y * tilesPerSide + x)});
                     }
                 }
             }
         }
+    }
+}
+
+void CloneOp::prepareDab(const PaintDab& /*dab*/, std::span<const TileKey> tiles,
+                         const StrokeStartTiles& start) {
+    m_tilesPerSide = start.texture().tilesPerSide();
+    m_keys.clear();
+    cloneSourceKeys(tiles, m_offset, m_side, m_keys);
+    for (const TileKey& key : m_keys) {
+        cache(key, start);
     }
 }
 

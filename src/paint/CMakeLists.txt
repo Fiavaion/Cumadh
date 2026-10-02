@@ -15,6 +15,14 @@ add_library(cre_paint STATIC
   dab_texels.cpp
   face_gather.h
   face_gather.cpp
+  gpu_paint_pass.h
+  gpu_paint_pass.cpp
+  gpu_paint_stroke.h
+  gpu_paint_stroke.cpp
+  gpu_tile_cache.h
+  gpu_tile_cache.cpp
+  gpu_work.h
+  gpu_work.cpp
   ops/paint_op.h
   ops/paint_op.cpp
   ops/airbrush_op.h

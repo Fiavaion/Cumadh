@@ -302,22 +302,11 @@ void PaintStroke::paintDab(Vec3 centre, float radius, float strength, Vec3 direc
     const auto found = Clock::now();
 
     // The dab's area-weighted plane (Dry Brush, the stamp's frame).
-    Vec3 normalSum;
-    Vec3 centroidSum;
-    float areaSum = 0.0f;
-    for (const UvTriangle& tri : m_triangles.triangles()) {
-        const Vec3 c = cross(tri.p[1] - tri.p[0], tri.p[2] - tri.p[0]);
-        const float area = length(c);
-        normalSum += c;
-        centroidSum += (tri.p[0] + tri.p[1] + tri.p[2]) * (area / 3.0f);
-        areaSum += area;
-    }
     PaintDab dab;
     dab.centre = centre;
     dab.radius = radius;
     dab.strength = strength;
-    dab.averageNormal = normalize(normalSum);
-    dab.averagePosition = areaSum > 0.0f ? centroidSum / areaSum : centre;
+    dabPlane(m_triangles, centre, dab.averageNormal, dab.averagePosition);
     dab.viewportPixels = m_viewport;
     if (m_alpha.active()) {
         const Vec3 n = dab.averageNormal;

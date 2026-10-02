@@ -211,13 +211,23 @@ std::vector<TileKey> ChannelStack::updateComposite(WorkerPool* pool) {
 }
 
 void ChannelStack::recompositeAll(WorkerPool* pool) {
+    markAllDirty();
+    updateComposite(pool);
+}
+
+void ChannelStack::markAllDirty() {
     for (const PaintLayer& l : m_layers) {
         markLayerDirty(l);
     }
     for (const TileKey& key : m_composite.keys()) {
         m_dirty.insert(key);
     }
-    updateComposite(pool);
+}
+
+std::vector<TileKey> ChannelStack::takeDirty() {
+    std::vector<TileKey> keys(m_dirty.begin(), m_dirty.end());
+    m_dirty.clear();
+    return keys;
 }
 
 std::size_t ChannelStack::byteSize() const {

@@ -23,8 +23,15 @@
 
 #include <map>
 #include <memory>
+#include <vector>
 
 namespace cre::paint {
+
+// The tiles a Clone dab over `tiles` may read (with their bilinear neighbours), at `offset`
+// in UV space on a texture of `side` texels per UDIM tile, appended to `out` (repeats
+// possible). CloneOp::prepareDab copies their stroke-start state; the GPU painter
+// (gpu_paint_stroke.h) gives the shader their slots.
+void cloneSourceKeys(std::span<const TileKey> tiles, Vec2 offset, int side, std::vector<TileKey>& out);
 
 class CloneOp final : public PaintOp {
   public:
@@ -43,6 +50,7 @@ class CloneOp final : public PaintOp {
     int m_tilesPerSide = 0;
     // The stroke-start copies read so far; null for a tile that was empty.
     std::map<TileKey, std::shared_ptr<const Tile>> m_sources;
+    std::vector<TileKey> m_keys; // scratch of prepareDab
 };
 
 } // namespace cre::paint

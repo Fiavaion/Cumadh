@@ -13,6 +13,21 @@ constexpr std::size_t kParallelFaces = 512;
 
 } // namespace
 
+void dabPlane(const DabTriangles& dab, Vec3 fallback, Vec3& normal, Vec3& position) {
+    Vec3 normalSum;
+    Vec3 centroidSum;
+    float areaSum = 0.0f;
+    for (const UvTriangle& tri : dab.triangles()) {
+        const Vec3 c = cross(tri.p[1] - tri.p[0], tri.p[2] - tri.p[0]);
+        const float area = length(c);
+        normalSum += c;
+        centroidSum += (tri.p[0] + tri.p[1] + tri.p[2]) * (area / 3.0f);
+        areaSum += area;
+    }
+    normal = normalize(normalSum);
+    position = areaSum > 0.0f ? centroidSum / areaSum : fallback;
+}
+
 void DabTriangles::build(const Mesh& level, std::span<const uint32_t> faces, int side, int padding,
                          WorkerPool* pool) {
     m_side = side;
