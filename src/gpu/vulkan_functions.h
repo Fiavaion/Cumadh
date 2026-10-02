@@ -76,6 +76,7 @@ namespace cre::gpu {
     CRE_VK_FN(vkCmdDraw)                                                                                     \
     CRE_VK_FN(vkCmdDrawIndexed)                                                                              \
     CRE_VK_FN(vkCmdCopyBuffer)                                                                               \
+    CRE_VK_FN(vkCmdUpdateBuffer)                                                                             \
     CRE_VK_FN(vkCmdCopyBufferToImage)                                                                        \
     CRE_VK_FN(vkCmdCopyImageToBuffer)                                                                        \
     CRE_VK_FN(vkCreateQueryPool)                                                                             \

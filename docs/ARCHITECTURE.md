@@ -169,10 +169,13 @@ falloff and its Strength / Size on Pressure curves (the same type) through the
   patch is a few hundred kilobytes).
 - **Renderer (`render/`):** passes: opaque (matcap | PBR), wireframe overlay, freeze
   overlay, stencil overlay (screen-space quad), grid, gizmos, id-buffer for picking.
-  SSAO optional pass. As built: matcap with the freeze overlay (a third vertex stream,
+  SSAO optional pass. As built: matcap or lit (PBR: `render::PbrPass`, materials, three
+  lights and image-based lighting, ADR-018) with the freeze overlay (a third vertex stream,
   blue tint and screen-space stripes, ADR-014), wireframe, grid, and the brush cursor ring
   (`render::BrushCursor`, screen space, no depth test; the UI thread places it through
-  `VulkanViewport::showBrushCursor` and it travels in the `FrameState`).
+  `VulkanViewport::showBrushCursor` and it travels in the `FrameState`). Material textures:
+  one descriptor set per material, a non-uniformly indexed array of sampled images and a
+  UDIM tile table (ADR-018).
 - **Shaders:** GLSL → SPIR-V at build via `glslc`; hot-reload in debug builds.
 - **macOS:** MoltenVK; restrict to features in Vulkan 1.3 core + `VK_KHR_dynamic_rendering`,
   `VK_KHR_timeline_semaphore`, `VK_EXT_descriptor_indexing`. CI validates.
@@ -234,7 +237,8 @@ Readers must accept older schema versions (PRD D11).
 | ADR-015 | 2026-10-02 | Image files through OpenImageIO, linked by `cre_io` alone (a link-graph check and a source scan keep it out of core and the engines); images travel as a core `Image` value (1-4 channels of 8-bit, 16-bit or float samples, a linear/sRGB tag); samples pass through unconverted; UDIM tiles 1001 + u + 10 v named by `<UDIM>` |
 | ADR-016 | 2026-10-02 | Map extraction bakes against the smoothed target (Catmull-Clark to the source level, Mudbox's "Smooth Target Model") in MikkTSpace frames; the source point is found by the subdivision correspondence (same triangle, same barycentric weights) whenever the source has the subdivided target's topology, else by ray casting along the interpolated normal within the search distance with Mudbox's Closest / Furthest outside / Furthest inside choices; texels sampled n x n with conservative coverage per UDIM tile; deterministic for any thread count |
 | ADR-017 | 2026-10-02 | Vector displacement stores S - P (32-bit float, midlevel 0, scale 1); Absolute Tangent (default) in the orthonormalised MikkTSpace frame with red along the tangent, green along the normal, blue along the signed bitangent, as Blender Cycles' Vector Displacement node and Arnold's vector_map (order XZY) read it; Relative Tangent in the scale-relative UV frame (Cré's own, for stamps and layers); Object; World through the object's transform |
-| ADR-019 | 2026-10-02 | Paint layers per channel stack, each a sparse texture of 64 x 64 tiles per UDIM tile (format per channel: colour 8-bit sRGB, Bump float, Normal 16-bit, alpha last as coverage); W3C blend modes on linear values with an incremental per-tile composite; dabs rasterise the UV triangles of the faces their world sphere reaches, tile by tile on the stroke worker's pool, with padding into uncovered gutter texels; capped brushes rebuild texels from the stroke's start through a max mask, the Airbrush accumulates; undo keeps whole before/after tiles (number provisional) |
+| ADR-018 | 2026-10-02 | Materials keep Mudbox's channels (constant or texture, UDIM) and are shaded as spec/gloss GGX (glTF's spec/gloss formulas; metal/rough by conversion); linear shading, exposure, PBR Neutral tone mapping; three camera-relative lights plus an equirect environment prepared on the CPU (SH9 irradiance, GGX-prefiltered mips, split-sum table); one descriptor set per material with a non-uniformly indexed image array and a UDIM tile table; meshes with UVs drawn with display vertices (slots, then seam extras sorted by source slot, so patches stay ranges); MikkTSpace-convention tangents through a `TangentGenerator` interface |
+| ADR-019 | 2026-10-02 | Paint layers per channel stack, each a sparse texture of 64 x 64 tiles per UDIM tile (format per channel: colour 8-bit sRGB, Bump float, Normal 16-bit, alpha last as coverage); W3C blend modes on linear values with an incremental per-tile composite; dabs rasterise the UV triangles of the faces their world sphere reaches, tile by tile on the stroke worker's pool, with padding into uncovered gutter texels; capped brushes rebuild texels from the stroke's start through a max mask, the Airbrush accumulates; undo keeps whole before/after tiles |
 
 ADR-009 amended 2026-10-02 (M4 slice 1, TD-006): on dense levels BVH leaves are cut below a base face into *cells* (runs of a lower level's face descendants), so a leaf never exceeds 1024 faces.
 
@@ -1288,3 +1292,128 @@ provisional (the bake merge uses 016/017 and the PBR slice likely 018).
   the brush presets' paint fields in their JSON, the colour picker's sRGB conversion,
   painting through freeze. MUDBOX_PARITY's other §9 tools (Pencil, Dodge, Burn,
   Contrast, Hue, Saturation, Blur) fit the operator interface but are not in this slice.
+### ADR-018: the material model, lit shading and how textures are bound
+
+**Status: accepted and implemented (2026-10-02, M4 PBR slice).** PRD M4: "Materials:
+Mudbox-style material panel; PBR lit viewport mode; lights (3 point + IBL); image-based
+lighting from EXR". MUDBOX_PARITY §9 (channels Diffuse, Specular, Gloss, Bump, Normal,
+Reflection, Emissive; UDIM tiles) and §10 (shading Matcap | Lit (PBR); Tone Mapping;
+"Lighting: 3-point default, IBL from EXR, light presets panel"). The paint slice displays
+its channels through these materials and the bake slice's maps are previewed with them, so
+the channel model, the colour spaces, the tangent convention and the texture binding are
+hard to reverse.
+
+- **Material model: Mudbox's channels, shaded as spec/gloss GGX** (`core/material/material.h`).
+  A `Material` keeps the §9 channels by Mudbox's names, each a constant (linear) or a
+  texture path (a file, or a `<UDIM>` tile set), with an on/off and an amount (bump height
+  in scene units for white, normal strength, emissive intensity) and a flip-green flag for
+  DirectX normal maps. The viewport shades them with glTF's
+  KHR_materials_pbrSpecularGlossiness formulas: F0 = specular, diffuse albedo = diffuse x
+  (1 - max F0), roughness = 1 - gloss (GGX alpha = roughness^2), Smith height-correlated
+  visibility, Schlick Fresnel, Lambert diffuse; Reflection scales the environment's
+  specular light; Emissive adds colour x intensity. `toMetalRough` / `toSpecGloss` convert
+  to and from metal/roughness (glTF's diffuse albedo = base x 0.96 x (1 - m), F0 =
+  mix(0.04, base, m); the inverse solves the converter's quadratic for metallic), exact for
+  grey materials and for pure dielectrics and metals, close otherwise. Rejected: storing
+  metal/rough and naming the channels Mudbox's way (Mudbox paints specular colour and gloss;
+  a painted specular map has no metal/rough equivalent per texel, and §9 lists those
+  channels); a Blinn-Phong viewport (not energy conserving, and the PRD asks for PBR).
+  A channel switched off shows the default material's value there, untextured.
+- **Colour spaces.** Constants are linear. Textures of the colour channels (diffuse,
+  specular, emissive) follow the image's tag (ADR-015: 8-bit files are usually sRGB) and
+  are decoded by the GPU (R8G8B8A8_SRGB) or before upload (16-bit and float as half
+  floats); the data channels (gloss, bump, normal, reflection) are read as stored. Mip
+  levels average linear light. Shading is linear; exposure (2^EV), then Khronos PBR
+  Neutral tone mapping (base colours below 0.8 pass almost unchanged) or a clamp, then sRGB
+  encoding (in the shader for a UNORM swapchain, by the hardware for an sRGB one). The
+  material panel's colour buttons show and pick sRGB and store linear.
+- **Lights** (`core/material/light_rig.h`): key, fill and rim directional lights given by
+  azimuth and elevation, relative to the camera by default (the model stays lit while it
+  is tumbled) or to the world; an intensity of 1 on a white diffuse surface facing the light
+  shows 1. One environment image, turned about +Y and scaled. The rig and the material are
+  JSON files with a format name and a version (light and material presets, §1).
+- **Image-based lighting, prepared on the CPU** (`render/ibl.h`). Split sum (Karis 2013):
+  diffuse irradiance as nine SH coefficients convolved with the cosine lobe (irradiance /
+  pi, so a constant environment gives the constant); specular as an equirect RGBA16F mip
+  chain, 512 x 256 at the mirror level, one level per roughness step of 0.2, prefiltered
+  by GGX importance sampling with filtered importance sampling (128 samples a texel); the
+  BRDF table (64 x 64 RG16F, 512 samples a texel) once per renderer. CPU rather than GPU
+  compute: the RHI has no compute pipelines yet, the results are deterministic and
+  unit-tested against brute-force integration, and the cost is a background thread's
+  0.1-0.3 s per environment in release (about 2 s in debug), never the UI's
+  (`app/lighting_controller.h`). Equirect rather than a cube map: one 2D texture with
+  explicit-LOD lookups (no seams at cube faces; the u-wrap needs no derivatives), and
+  every image loader already speaks 2D.
+- **Default environment.** No third-party HDRI: `tools/gen_environment.py` paints a studio
+  (cyclorama, a warm key softbox, a cool fill strip, two rim strips, an overhead panel)
+  and writes it as a 512 x 256 half-float EXR with its own writer (ZIPS); a ctest reads it
+  through io/image. Users load any equirect EXR (or HDR TIFF, PNG, JPEG) through io/image.
+- **Texture binding: one descriptor set per material, a descriptor-indexed image array, UDIM
+  by table** (`render/pbr_pass.h`). Set 0 holds the lighting uniforms, the environment,
+  the BRDF table, the material's uniforms, one sampler and an array of up to 32 sampled
+  images: every tile of every channel of that material. The material's uniform block maps
+  (channel, tile 1001..1100) to an array index or -1, so the fragment shader finds its tile
+  from floor(uv), and indexes the array with `nonuniformEXT` (the tile changes from pixel to
+  pixel). Unused entries hold a 1 x 1 white image, so `descriptorBindingPartiallyBound` is
+  not needed; the only feature is Vulkan 1.2's `shaderSampledImageArrayNonUniformIndexing`,
+  enabled when present (NVIDIA, AMD, Intel, lavapipe, MoltenVK); without it lit meshes draw
+  untextured and the log says so. The array size is min(32, the device's sampled images
+  per stage - 2): Vulkan guarantees 16, MoltenVK reports 128 on Apple GPUs. Tiles of one
+  material may have different sizes (separate 2D images). Uniforms are written each frame
+  by `vkCmdUpdateBuffer` before rendering, between barriers, so frames in flight never see
+  a half-written block. Rejected: a texture array per channel (every tile the same size and
+  format, and re-uploading all tiles when one changes); bindless across materials
+  (`UPDATE_AFTER_BIND` and partially bound descriptors, more MoltenVK risk for no gain at a
+  handful of materials). Viewport limits: tiles 1001-1100 (ten rows), 32 images per material.
+- **UVs and tangents on the GPU: display vertices** (`render/display_vertices.h`). UVs are
+  per face corner, the GPU's attributes per vertex, and ADR-009 keeps vertex buffers in BVH
+  slot order so a dab patches one range per leaf. A mesh with UVs is drawn with its slots
+  first and then one *extra* display vertex per further (vertex, UV, handedness) its corners
+  have, sorted by the slot they copy: a patch of slots [a, b) also writes the extras whose
+  sources lie there, one more copy range per buffer, bit for bit what a full upload gives
+  (unit test of `GpuMesh::patchWrites`). Matcap and wireframe are unchanged (the wireframe
+  keeps indexing slots). Rejected: per-corner attribute buffers indexed by `gl_PrimitiveID`
+  (24 bytes a triangle corner: 1.4 GB at 20 M triangles) and splitting vertices without
+  keeping slot order (breaks partial updates).
+- **Tangents: MikkTSpace's convention, per corner, through an interface**
+  (`core/mesh/tangents.h`). `TangentGenerator::cornerTangents` returns a unit tangent and a
+  sign per corner; display vertices average the corners that share one. The shader decodes
+  normal maps as the MikkTSpace reference recommends and Blender's baker encodes them:
+  B = sign x cross(vN, vT) from the interpolated, unnormalised normal and tangent, n =
+  normalize(t.x vT + t.y vB + t.z vN). Until it is wired, a built-in generator follows
+  MikkTSpace's rules (UV-gradient tangents projected onto the vertex normal's plane,
+  weighted by corner angle) but not all its degenerate-case handling. **To wire the bake
+  slice's MikkTSpace** (`bake::computeMikkTangents`, merged into m4 as ADR-016): a
+  `TangentGenerator` in `src/app` (which may link `cre_bake`) that calls `bake::fanTriangles`
+  and `computeMikkTangents` and copies each triangle corner's tangent and sign to its mesh
+  corner, registered with `setTangentGenerator` in `main`. Tangents are written by full
+  uploads (each level shown); a vertex patch does not move them (they would need the faces'
+  UV gradients around every moved vertex), so a level being sculpted shows its normal map
+  with the frames of its last upload; a map belongs to the level it was baked on.
+- **Bump** perturbs the normal by the surface gradient of the height (Mikkelsen 2010), from
+  screen-space derivatives of position and three explicit-gradient height samples: no
+  tangents needed, any UV layout.
+- **Threads.** The renderer takes the environment maps and the materials as shared
+  pointers in `FrameState` and uploads what changed before the frame that shows it (as the
+  stencil image, ADR-006): it survives render-thread restarts and never makes the UI wait.
+  Texture files are read on the UI thread when a material changes (with a wait cursor);
+  environments on the lighting controller's worker.
+- **Overlays.** The freeze overlay (ADR-014) is applied in the lit shader on the display
+  colour exactly as in the matcap shader; wireframe, grid, stencil overlay and brush cursor
+  draw after either.
+- **Tested.** Core: material and light-rig files (round trip, refusals), the spec/gloss
+  energy rule, both conversions; tangents (plane, mirror, sphere orthogonality, sharing,
+  registry). Render (CPU): half floats, SH of a constant and a linear sky, prefilter of a
+  constant at every level and of a spot, the BRDF table against brute-force hemisphere
+  integration (within 0.01), energy and mirror limits, texture data and mips, display
+  vertices (islands, mirrored corners, patches to extras, `GpuMesh::patchWrites`). GPU:
+  `cre --smoke-pbr` (hotkey both ways with the matcap back pixel for pixel, constant-
+  environment diffuse and split-sum pixels within 3 levels, a key light, freeze and stencil
+  overlays over lit shading, two UDIM tiles sampled per pixel, the golden
+  `tests/golden/pbr_sphere.png`); `cre --bench-render --bench-shading lit
+  [--bench-textured]`.
+- **Measured** (release, RTX 3080 Laptop, 20 M triangles, 640 x 746 viewport with 4x MSAA,
+  interleaved runs, other work on the machine): off-screen 247-257 fps matcap, 249-253 lit,
+  201-204 lit with UVs (37 k seam extras) and four 2048 x 2048 textures over two UDIM tiles;
+  GPU p50 3.6, 3.7 and 4.6 ms. Environment prefilter 0.17 s (512 x 256). A 20 M-triangle
+  upload with UVs takes 5.5 s instead of 1.9 s (tangents and display vertices on one core).

@@ -10,7 +10,9 @@
 #include "app/falloff_dock.h"
 #include "app/hotkeys.h"
 #include "app/layers_dock.h"
+#include "app/lights_dock.h"
 #include "app/main_window.h"
+#include "app/material_dock.h"
 #include "app/objects_dock.h"
 #include "app/preset_dock.h"
 #include "app/stamp_dock.h"
@@ -106,6 +108,11 @@ void MainWindow::addPanelCommands(QMenu* viewMenu) {
          tr("Show the stencil library and options, and move the keyboard focus to them"), ""},
         {m_presetDock, "window.brushPresetsPanel", tr("Brush Presets Panel"),
          tr("Show the brush presets, and move the keyboard focus to them"), ""},
+        // PRD M4, MUDBOX_PARITY §9 and §10: the current object's material, the lights.
+        {m_materialDock, "window.materialPanel", tr("&Material Panel"),
+         tr("Show the current object's material channels, and move the keyboard focus to them"), ""},
+        {m_lightsDock, "window.lightsPanel", tr("Lig&hts Panel"),
+         tr("Show the lights, the environment and the exposure, and move the keyboard focus to them"), ""},
         {m_cameraDock, "window.cameraPanel", tr("&Camera Panel"),
          tr("Show the camera properties and bookmarks, and move the keyboard focus to them"), ""},
         // PRD M1 tablet input: pressure and tilt shown live.
@@ -131,10 +138,18 @@ void MainWindow::arrangeDocks() {
     tabifyDockWidget(m_objectsDock, m_layersDock);
     tabifyDockWidget(m_objectsDock, m_cameraDock);
     m_layersDock->raise();
-    // Left: Stamps, Stencils and Brush Presets share the column's full height.
+    // Left: Stamps, Stencils, Brush Presets, Material and Lights share the column's full
+    // height.
     tabifyDockWidget(m_stampDock, m_stencilDock);
     tabifyDockWidget(m_stampDock, m_presetDock);
+    tabifyDockWidget(m_stampDock, m_materialDock);
+    tabifyDockWidget(m_stampDock, m_lightsDock);
     m_stampDock->raise();
+    // Material and Lights start closed: two more tabs would widen the column (and narrow
+    // the viewport) for every sculpting session. View > Material Panel / Lights Panel open
+    // them in their place in this tab group.
+    m_materialDock->hide();
+    m_lightsDock->hide();
     // A panel behind another tab is off screen: its controls leave the Tab order.
     trackPanelFocus(this);
 }

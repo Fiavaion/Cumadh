@@ -100,6 +100,16 @@ class Device {
     // Fills a whole sampled image (tightly packed texels) and leaves it in
     // SHADER_READ_ONLY_OPTIMAL. The pixels must fit in the staging buffer.
     bool uploadImage(const Image& destination, std::span<const std::byte> texels);
+    // Fills every mip level of a sampled image (levels[i] holds level i's tightly packed
+    // texels of `texelBytes` each) in chunks of rows through the staging buffer, so an
+    // image may be larger than it, and leaves it in SHADER_READ_ONLY_OPTIMAL. Waits.
+    bool uploadImageLevels(const Image& destination, uint32_t texelBytes,
+                           std::span<const std::span<const std::byte>> levels);
+
+    // Whether shaders may index arrays of sampled images with values that differ between
+    // invocations (Vulkan 1.2 shaderSampledImageArrayNonUniformIndexing, enabled by
+    // createForSurface when the GPU has it): what UDIM material textures need (ADR-018).
+    bool nonUniformTextureIndexing() const { return m_nonUniformTextureIndexing; }
 
     // Records commands with `record` into a one-off command buffer, submits it and
     // waits for it to finish. Used by the uploads and by readbacks.
@@ -134,6 +144,7 @@ class Device {
     VkFence m_fence = VK_NULL_HANDLE;
     Buffer m_staging;
     bool m_ownsDevice = false; // createForSurface(): destroy the VkDevice last
+    bool m_nonUniformTextureIndexing = false;
 };
 
 } // namespace cre::gpu

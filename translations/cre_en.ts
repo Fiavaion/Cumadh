@@ -181,6 +181,17 @@
     </message>
 </context>
 <context>
+    <name>cre::app::ColourButton</name>
+    <message>
+        <source>Choose the %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1, sRGB %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>cre::app::CurveEditor</name>
     <message>
         <source>Curve</source>
@@ -1105,6 +1116,204 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
 </context>
 <context>
+    <name>cre::app::LightingController</name>
+    <message>
+        <source>Default studio</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The environment %1 could not be used: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>There is not enough memory to prepare the environment %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 could not be written.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is not a light rig Cré can read: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>cre::app::LightsDock</name>
+    <message>
+        <source>Lights</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Lit shading (PBR)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Shade with materials, these lights and the environment instead of the matcap</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Key light</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fill light</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Rim light</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Lights follow the camera</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>On: directions are relative to the view, so the model stays lit as you tumble. Off: they are fixed in the scene.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Environment</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Load Environment…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Light the model with a panorama image (an equirectangular EXR or HDR TIFF)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Default Studio</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Use the studio environment that comes with Cré</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Environment rotation</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>°</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Environment intensity</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Rotation:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Intensity:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Exposure</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source> EV</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Brightens (positive) or darkens (negative) everything, in stops</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tone mapping</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Roll bright highlights off softly instead of clipping them</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Exposure:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Load Lights…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save Lights…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 colour</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 intensity</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 azimuth</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Around the view: 0 from the camera, 90 from the right, 180 from behind</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 elevation</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Up from the horizon: 90 straight above, -90 straight below</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Colour:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Azimuth:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Elevation:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Preparing the environment…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No environment</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Shown: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Load Environment</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Panoramas (*.exr *.tif *.tiff *.hdr *.png *.jpg)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Load Lights</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cré lights (*.json)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save Lights</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>cre::app::MainWindow</name>
     <message>
         <source>3D viewport</source>
@@ -1652,6 +1861,22 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>&amp;Material Panel</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show the current object&apos;s material channels, and move the keyboard focus to them</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Lig&amp;hts Panel</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show the lights, the environment and the exposure, and move the keyboard focus to them</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Show the camera properties and bookmarks, and move the keyboard focus to them</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1673,6 +1898,249 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
     <message>
         <source>Brush Presets Panel</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>L&amp;it Shading (PBR)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Shade with materials, lights and the environment instead of the matcap</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>cre::app::MaterialController</name>
+    <message>
+        <source>no tile of %1 was found</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A %1 texture could not be read: %2</source>
+        <extracomment>%1 channel name (diffuse, gloss...), %2 why</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>There is no object to give the texture to.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 could not be read: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 could not be written.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is not a material Cré can read: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>cre::app::MaterialDock</name>
+    <message>
+        <source>Diffuse</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Specular</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Gloss</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bump</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Normal</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reflection</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Emissive</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The surface&apos;s own colour</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The colour and strength of the shine (0.04 for most non-metals)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>How sharp the shine is: 0 rough, 1 mirror-like</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A height image whose slopes shade the surface</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A tangent-space normal map</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>How much the environment is reflected</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Light the surface gives off</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Material</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Material channels</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Check a channel to use it; the current one is edited below</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Channel colour</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Channel value</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Load Texture…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Use an image (or a UDIM tile set) for this channel</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clear Texture</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Use the channel&apos;s value instead of its texture</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Flip green (Y down)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>For normal maps made for DirectX, whose green channel points down</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Load Material…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save Material…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reload Textures</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Read every texture file again, after editing them elsewhere</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Colour:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Value:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Texture:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Object: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Object: none (import a mesh)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 colour</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 value</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Height:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Strength:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Intensity:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The height, in scene units, of white in the bump image</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>How strongly the normal map tilts the surface</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>How bright the emitted light is</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>None (the value above)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Shown in the viewport&apos;s lit shading.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Materials show in lit shading: View &gt; Lit Shading.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Load %1 Texture</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Images (*.exr *.tif *.tiff *.png *.jpg *.jpeg)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Load Texture</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Load Material</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cré materials (*.json)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save Material</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -2841,7 +3309,19 @@ Press Esc to cancel.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>With --smoke-nav, --smoke-tablet, --smoke-multires, --smoke-layers, --smoke-freeze or --smoke-stamps: save the checked frames or panels as PNG files in &lt;dir&gt;.</source>
+        <source>Check lit shading: its hotkey, constant-environment and key-light pixels, the freeze and stencil overlays over it, UDIM textures and a golden image (with --golden-dir), then exit. Exit code 0 means pass.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>With --bench-render: &apos;matcap&apos; (default) or &apos;lit&apos;.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>With --bench-render --bench-generate: give the torus UVs and textures.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>With --smoke-nav, --smoke-tablet, --smoke-multires, --smoke-layers, --smoke-freeze, --smoke-stamps or --smoke-pbr: save the checked frames or panels as PNG files in &lt;dir&gt;.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2905,11 +3385,11 @@ Press Esc to cancel.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>With --golden-brushes: the tests/golden directory.</source>
+        <source>With --golden-brushes or --smoke-pbr: the tests/golden directory.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>With --golden-brushes: rewrite the reference images instead of comparing (tools/regen_golden.py brushes --images).</source>
+        <source>With --golden-brushes or --smoke-pbr: rewrite the reference images instead of comparing (tools/regen_golden.py brushes --images, pbr).</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

@@ -3,8 +3,9 @@
 // The viewport renderer (ARCHITECTURE §6): draws the scene into a frame target.
 //
 // Passes, in order, inside one dynamic-rendering scope:
-//   1. mesh surfaces, matcap shaded, one draw per object  (MUDBOX_PARITY §10, §11), with
-//      the freeze overlay: blue tint and stripes where frozen (§7, ADR-014)
+//   1. mesh surfaces, one draw per object (MUDBOX_PARITY §10, §11), matcap shaded or lit
+//      (PBR: materials, three lights and the environment, render/pbr_pass.h, ADR-018),
+//      with the freeze overlay: blue tint and stripes where frozen (§7, ADR-014)
 //   2. wireframe overlay of the polygon edges, optional  (§10, hotkey W in §8)
 //   3. ground plane and grid on y = 0, each optional     (§10)
 //   4. the stencil, semi-transparent in screen space, optional (§5; stencil_overlay.h)
@@ -15,14 +16,18 @@
 // The renderer does not know about windows or Qt. The caller owns the camera and the
 // display options and passes them to record() every frame.
 
+#include "core/material/light_rig.h"
 #include "core/math/bounds.h"
 #include "gpu/pipeline.h"
 #include "gpu/resources.h"
 #include "render/gpu_mesh.h"
+#include "render/ibl.h"
+#include "render/pbr_pass.h"
 #include "render/stencil_overlay.h"
 
 #include <cstddef>
 #include <cstdint>
+#include <deque>
 #include <functional>
 #include <memory>
 #include <span>
@@ -55,7 +60,16 @@ struct Rgb8 {
 // pixels hold exactly these bytes where nothing is drawn.
 inline constexpr Rgb8 kBackgroundColor{38, 44, 56}; // dark slate
 
+// How surfaces are shaded (MUDBOX_PARITY §10 "Shading: Matcap (with library), Lit (PBR)").
+enum class ShadingMode { Matcap, Lit };
+
 struct DisplayOptions {
+    ShadingMode shading = ShadingMode::Matcap;
+    // The lights of the lit mode (§10 "Lighting: 3-point default, IBL from EXR"): directions,
+    // colours, the environment's rotation and intensity, exposure and tone mapping. The
+    // environment's maps and the materials are set apart (Renderer::setEnvironment,
+    // setMaterials): they are large and change rarely.
+    LightRig lights = defaultLightRig();
     bool wireframe = false;
     bool grid = true;
     bool groundPlane = true;
@@ -124,8 +138,8 @@ class Renderer {
     // (GpuMesh::patchWrites), for gpu::Device::recordRegionCopies into the frame that
     // shows it. False, with nothing appended, if there is no such mesh or the patch is
     // in another vertex order.
-    bool vertexPatchWrites(std::size_t index, const VertexPatch& patch,
-                           std::vector<gpu::BufferWrite>& writes) const;
+    bool vertexPatchWrites(std::size_t index, const VertexPatch& patch, std::vector<gpu::BufferWrite>& writes,
+                           std::deque<ExtraPatch>& extras) const;
     void clearMeshes();
     const std::vector<std::unique_ptr<GpuMesh>>& meshes() const { return m_meshes; }
 
@@ -143,6 +157,12 @@ class Renderer {
     // The stencil overlay's image (StencilOverlayPass::setImage): call before recording
     // a frame that shows it; the same pointer again does nothing.
     bool setStencilImage(const std::shared_ptr<const OverlayImage>& image, std::string& error);
+    // The lit mode's environment maps and per-mesh materials (PbrPass::setEnvironment,
+    // setMaterials): call before recording a frame; the same pointers again do nothing.
+    bool setEnvironment(const std::shared_ptr<const EnvironmentMaps>& maps, std::string& error);
+    bool setMaterials(std::span<const std::shared_ptr<const MaterialBinding>> materials, std::string& error);
+    // Whether lit meshes with UVs can show textures (PbrPass::texturesSupported).
+    bool materialTexturesSupported() const { return m_pbr->texturesSupported(); }
 
     VkSampleCountFlagBits sampleCount() const { return m_samples; }
     VkFormat targetFormat() const { return m_targetFormat; }
@@ -154,6 +174,8 @@ class Renderer {
     bool createPipelines(std::string& error);
     void recordMeshes(VkCommandBuffer commands, const Camera& camera, float aspect,
                       const DisplayOptions& options, const std::vector<bool>& visible) const;
+    void recordMatcapMeshes(VkCommandBuffer commands, const Camera& camera, float aspect, float freezeOpacity,
+                            float freezeStripePixels, const std::vector<bool>& visible) const;
     void recordGrid(VkCommandBuffer commands, const Camera& camera, float aspect,
                     const DisplayOptions& options) const;
     void recordCursor(VkCommandBuffer commands, VkExtent2D extent, const BrushCursor& cursor) const;
@@ -179,6 +201,7 @@ class Renderer {
     gpu::Pipeline m_gridPipeline;
     gpu::Pipeline m_cursorPipeline;
     std::unique_ptr<StencilOverlayPass> m_stencil;
+    std::unique_ptr<PbrPass> m_pbr;
 
     std::vector<std::unique_ptr<GpuMesh>> m_meshes;
 };

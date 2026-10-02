@@ -59,9 +59,10 @@ struct ImageDesc {
     VkImageUsageFlags usage = 0;
     VkSampleCountFlagBits samples = VK_SAMPLE_COUNT_1_BIT;
     VkImageAspectFlags aspect = VK_IMAGE_ASPECT_COLOR_BIT;
+    uint32_t mipLevels = 1; // level i is max(1, extent >> i)
 };
 
-// A 2D image with one mip level and one layer, plus a view of the whole of it.
+// A 2D image with one layer and `desc.mipLevels` mip levels, plus a view of all of them.
 class Image {
   public:
     Image() = default;

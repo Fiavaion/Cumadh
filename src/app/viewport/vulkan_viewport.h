@@ -179,6 +179,15 @@ class VulkanViewport final : public QWindow {
     // logical pixels of this window. Drawn by the render thread until replaced.
     void setStencilOverlay(const render::StencilOverlay& overlay);
 
+    // The lit mode's environment maps (render/ibl.h; null: lights only) and object
+    // `index`'s material (render/pbr_pass.h; null: the default), handed to the render
+    // thread with the next frame, which uploads what changed (ADR-018). A new scene
+    // starts every object on the default material.
+    void setEnvironment(std::shared_ptr<const render::EnvironmentMaps> maps);
+    const std::shared_ptr<const render::EnvironmentMaps>& environment() const { return m_environment; }
+    void setMaterial(std::size_t index, std::shared_ptr<const render::MaterialBinding> material);
+    std::shared_ptr<const render::MaterialBinding> material(std::size_t index) const;
+
     int framesPresented() const { return m_framesPresented; }
 
     // True once the render thread has a device and renderer (until it stops).
@@ -254,6 +263,8 @@ class VulkanViewport final : public QWindow {
     QPointF m_cursorCentre; // logical pixels
     float m_cursorRadius = 0.0f;
     render::StencilOverlay m_stencil; // logical pixels
+    std::shared_ptr<const render::EnvironmentMaps> m_environment;
+    std::vector<std::shared_ptr<const render::MaterialBinding>> m_materials; // per scene object
     RenderInfo m_info;
     bool m_rendererRunning = false;
     bool m_renderFailed = false; // do not restart a renderer that could not start

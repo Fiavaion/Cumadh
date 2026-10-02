@@ -6,6 +6,7 @@
     python tools/regen_golden.py brushes                         # the brushes' positions
     python tools/regen_golden.py brushes --images                # ... and their reference images
     python tools/regen_golden.py stamp                           # the stamp weight grid
+    python tools/regen_golden.py pbr                             # the lit-shading image
 
 Golden outputs change only through this script, and only on purpose: after running it,
 review `git diff tests/golden` line by line and explain the change in the commit
@@ -30,6 +31,10 @@ Targets:
           frame gives on a grid of points (tests/sculpt/stamp_golden_test.cpp holds the
           inputs; the file holds only the weights). Runs the hidden test
           "[regen-golden-stamp]" in cre_headless.
+  pbr     tests/golden/pbr_sphere.png: the sphere in lit shading under the default studio
+          environment and lights (ADR-018). Runs `cre --smoke-pbr --golden-write` (needs a
+          GPU and the cre build); the smoke test's other checks must pass too. Look at the
+          image: it encodes the whole lighting model.
 """
 
 import argparse
@@ -42,6 +47,8 @@ TARGETS = {
     "stroke": {"executable": "cre_headless", "tag": "[regen-golden]", "fixture": "tests/golden/stroke_sampler.json"},
     "brushes": {"executable": "cre_headless", "tag": "[regen-golden-brushes]", "fixture": "tests/golden/brush_*"},
     "stamp": {"executable": "cre_headless", "tag": "[regen-golden-stamp]", "fixture": "tests/golden/stamp_weights.json"},
+    "pbr": {"executable": "cre", "args": ["--smoke-pbr", "--golden-write", "--golden-dir", "tests/golden"],
+            "fixture": "tests/golden/pbr_sphere.png"},
 }
 
 
@@ -70,8 +77,9 @@ def main():
         print(f"{target['executable']} not found under {build_dir}; build it first", file=sys.stderr)
         return 2
 
-    print(f"running {executable} {target['tag']}")
-    result = subprocess.run([str(executable), target["tag"]], cwd=REPO_ROOT)
+    command = [str(executable)] + target.get("args", [target.get("tag")])
+    print("running " + " ".join(command))
+    result = subprocess.run(command, cwd=REPO_ROOT)
     if result.returncode != 0:
         print("regeneration failed; the fixture may be partly written, restore it with git", file=sys.stderr)
         return result.returncode

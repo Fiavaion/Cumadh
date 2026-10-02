@@ -59,6 +59,14 @@ add_test(NAME cre_golden_brushes
   COMMAND cre --golden-brushes --golden-dir "${PROJECT_SOURCE_DIR}/tests/golden")
 set_tests_properties(cre_golden_brushes PROPERTIES LABELS gpu TIMEOUT 600)
 
+# Lit shading (PRD M4 "PBR lit viewport mode; lights (3 point + IBL); image-based lighting
+# from EXR", MUDBOX_PARITY §9 and §10, ADR-018): the L hotkey both ways (matcap back pixel
+# for pixel), diffuse and split-sum specular pixels under a constant environment, a key
+# light, the freeze and stencil overlays over lit shading, UDIM tiles sampled per pixel,
+# and tests/golden/pbr_sphere.png (tools/regen_golden.py pbr). Fails on any validation error.
+add_test(NAME cre_smoke_pbr COMMAND cre --smoke-pbr --golden-dir "${PROJECT_SOURCE_DIR}/tests/golden")
+set_tests_properties(cre_smoke_pbr PROPERTIES LABELS gpu TIMEOUT 300)
+
 # Tablet input (PRD M1): synthetic pen, eraser and mouse events through Qt's platform
 # input entry point; checks the recorded samples and the Tablet Diagnostics panel.
 add_test(NAME cre_smoke_tablet COMMAND cre --smoke-tablet)
@@ -91,6 +99,10 @@ set_tests_properties(cre_smoke_render_thread PROPERTIES LABELS gpu TIMEOUT 300)
 add_test(NAME cre_bench_render_small
   COMMAND cre --bench-render --bench-generate 200000 --bench-frames 30)
 set_tests_properties(cre_bench_render_small PROPERTIES LABELS "gpu;bench" TIMEOUT 300)
+# The same in lit shading with UVs and textures (PRD M4, ADR-018).
+add_test(NAME cre_bench_render_lit_small
+  COMMAND cre --bench-render --bench-generate 200000 --bench-frames 30 --bench-shading lit --bench-textured)
+set_tests_properties(cre_bench_render_lit_small PROPERTIES LABELS "gpu;bench" TIMEOUT 300)
 
 # Brush latency benchmark (PRD M2 "brush latency <= 16 ms at 5 M polys") through the whole
 # stroke pipeline (pen sample to uploaded patch, the stroke worker in between), at a

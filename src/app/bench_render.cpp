@@ -1,10 +1,12 @@
 #include "app/bench_render.h"
 
+#include "app/lighting_controller.h"
 #include "app/main_window.h"
 #include "app/qt_paths.h"
 #include "app/smoke_test.h"
 #include "app/viewport/vulkan_viewport.h"
 #include "app/vulkan_validation.h"
+#include "core/image/image.h"
 #include "core/json/json.h"
 #include "core/math/stats.h"
 #include "core/mesh/mesh.h"
@@ -14,6 +16,7 @@
 #include "gpu/device.h"
 #include "io/import.h"
 #include "render/offscreen_frames.h"
+#include "render/pbr_pass.h"
 
 #include <QCoreApplication>
 #include <QFileInfo>
@@ -57,6 +60,66 @@ double fpsOf(const std::vector<double>& ms) {
     return s.mean > 0.0 ? rounded(1000.0 / s.mean, 1) : 0.0;
 }
 
+// Per-corner UVs for the benchmark torus: u around the ring over two UDIM tiles (0..2),
+// v around the tube; each face's corners unwrapped next to its first, so the seams where
+// the angles wrap are real UV seams (extra display vertices).
+void addTorusUvs(Mesh& torus) {
+    constexpr double kPi = 3.141592653589793;
+    std::vector<Vec2> vertexUv(torus.positions.size());
+    for (std::size_t v = 0; v < torus.positions.size(); ++v) {
+        const Vec3 p = torus.positions[v];
+        const double ring = std::atan2(static_cast<double>(p.z), static_cast<double>(p.x));
+        const double centreX = std::cos(ring);
+        const double centreZ = std::sin(ring);
+        const double outward = p.x * centreX + p.z * centreZ - 1.0; // ring radius 1
+        const double tube = std::atan2(static_cast<double>(p.y), outward);
+        vertexUv[v] = {static_cast<float>((ring / (2.0 * kPi) + 0.5) * 2.0),
+                       static_cast<float>(tube / (2.0 * kPi) + 0.5)};
+    }
+    torus.uvs.clear();
+    torus.uvs.reserve(torus.corners.size());
+    for (const Face& face : torus.faces) {
+        const Vec2 first = vertexUv[torus.corners[face.firstCorner]];
+        for (uint32_t i = 0; i < face.cornerCount; ++i) {
+            Vec2 uv = vertexUv[torus.corners[face.firstCorner + i]];
+            uv.x += uv.x - first.x > 1.0f ? -2.0f : first.x - uv.x > 1.0f ? 2.0f : 0.0f;
+            uv.y += uv.y - first.y > 0.5f ? -1.0f : first.y - uv.y > 0.5f ? 1.0f : 0.0f;
+            torus.uvs.push_back(uv);
+        }
+    }
+}
+
+// A 2048 x 2048 test texture: a checker (diffuse, sRGB) or gentle bumps (normal map).
+std::shared_ptr<const Image> benchTexture(bool normalMap, int tile) {
+    constexpr int kSize = 2048;
+    std::string error;
+    std::optional<Image> image = Image::create(kSize, kSize, 3, PixelType::UInt8, error,
+                                               normalMap ? ColorSpace::Linear : ColorSpace::Srgb);
+    if (!image) {
+        return nullptr;
+    }
+    std::vector<uint8_t>& texels = *image->uint8Samples();
+    for (int y = 0; y < kSize; ++y) {
+        for (int x = 0; x < kSize; ++x) {
+            uint8_t* t = &texels[(static_cast<std::size_t>(y) * kSize + x) * 3];
+            if (normalMap) {
+                const float nx = 0.3f * std::sin(x * 0.05f);
+                const float ny = 0.3f * std::sin(y * 0.05f);
+                const float nz = std::sqrt(std::max(0.0f, 1.0f - nx * nx - ny * ny));
+                t[0] = static_cast<uint8_t>(std::lround((nx * 0.5f + 0.5f) * 255.0f));
+                t[1] = static_cast<uint8_t>(std::lround((ny * 0.5f + 0.5f) * 255.0f));
+                t[2] = static_cast<uint8_t>(std::lround((nz * 0.5f + 0.5f) * 255.0f));
+            } else {
+                const bool dark = ((x / 128) + (y / 128) + tile) % 2 == 0;
+                t[0] = dark ? 90 : 220;
+                t[1] = dark ? 60 : 180;
+                t[2] = dark ? 40 : 150;
+            }
+        }
+    }
+    return std::make_shared<const Image>(std::move(*image));
+}
+
 } // namespace
 
 RenderBenchmark::RenderBenchmark(MainWindow* window, const BenchOptions& options)
@@ -93,7 +156,8 @@ void RenderBenchmark::onFramePresented() {
         }
         return;
     case Stage::WarmingUp:
-        if (++m_frame < kWarmupFrames) {
+        // The lit mode measures with its environment in place (prepared on a worker).
+        if (m_window->lighting()->environmentBusy() || ++m_frame < kWarmupFrames) {
             viewport->requestUpdate();
             return;
         }
@@ -156,8 +220,13 @@ void RenderBenchmark::load() {
         *scene = std::move(result.scene);
         m_source = QFileInfo(m_options.meshPath).fileName();
     } else {
-        scene->objects.push_back(SceneObject{"torus", makeBenchmarkTorus(m_options.generateTriangles), true});
-        m_source = QStringLiteral("generated torus");
+        Mesh torus = makeBenchmarkTorus(m_options.generateTriangles);
+        if (m_options.textured) {
+            addTorusUvs(torus);
+        }
+        scene->objects.push_back(SceneObject{"torus", MultiresMesh(std::move(torus)), true});
+        m_source = m_options.textured ? QStringLiteral("generated torus with UVs")
+                                      : QStringLiteral("generated torus");
     }
     const auto loaded = Clock::now();
     m_loadSeconds = std::chrono::duration<double>(loaded - start).count();
@@ -171,8 +240,22 @@ void RenderBenchmark::load() {
     spdlog::info("Benchmark mesh loaded in {:.2f} s, uploaded in {:.2f} s", m_loadSeconds, m_uploadSeconds);
 
     render::DisplayOptions options = m_window->viewport()->displayOptions();
-    options.wireframe = false; // PRD M1: matcap mode
+    options.wireframe = false; // PRD M1: matcap mode (lit with --bench-shading lit)
     m_window->viewport()->setDisplayOptions(options);
+    if (m_options.lit) {
+        m_window->lighting()->setShading(render::ShadingMode::Lit);
+    }
+    if (m_options.textured) {
+        auto binding = std::make_shared<render::MaterialBinding>();
+        binding->material.channel(MaterialChannel::Specular).value = {0.04f, 0.04f, 0.04f};
+        for (int tile = 0; tile < 2; ++tile) {
+            binding->textures[static_cast<std::size_t>(MaterialChannel::Diffuse)].push_back(
+                {1001 + tile, benchTexture(false, tile)});
+            binding->textures[static_cast<std::size_t>(MaterialChannel::Normal)].push_back(
+                {1001 + tile, benchTexture(true, tile)});
+        }
+        m_window->viewport()->setMaterial(0, std::move(binding));
+    }
     m_stage = Stage::WarmingUp;
     m_frame = 0;
     m_window->viewport()->requestUpdate();
@@ -268,7 +351,9 @@ void RenderBenchmark::report(const OffscreenRun& run, const std::vector<double>&
         {"viewport", json::Object{{"width", static_cast<double>(run.extent.width)},
                                   {"height", static_cast<double>(run.extent.height)},
                                   {"msaaSamples", static_cast<double>(run.samples)},
-                                  {"display", "matcap, grid and ground plane, no wireframe"}}},
+                                  {"display", m_options.lit ? "lit (PBR), grid and ground plane, no wireframe"
+                                                            : "matcap, grid and ground plane, no wireframe"},
+                                  {"textured", m_options.textured}}},
         {"onScreen", json::Object{{"presentMode", "FIFO (vsync), render thread"},
                                   {"frames", static_cast<double>(m_presentIntervalsMs.size())},
                                   {"presentToPresentMs", summaryJson(m_presentIntervalsMs)},

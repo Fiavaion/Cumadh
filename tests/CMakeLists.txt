@@ -16,6 +16,7 @@ add_executable(cre_headless
   core/bvh/level_bvh_test.cpp
   core/bvh/vertex_patch_test.cpp
   core/image/image_test.cpp
+  core/material/material_test.cpp
   core/math/stats_test.cpp
   core/math/vec_test.cpp
   core/math/worker_pool_test.cpp
@@ -23,6 +24,7 @@ add_executable(cre_headless
   core/mesh/display_topology_test.cpp
   core/mesh/freeze_mask_test.cpp
   core/mesh/primitives_test.cpp
+  core/mesh/tangents_test.cpp
   core/mesh/topological_mirror_test.cpp
   core/mesh/mirror_test_meshes.h
   core/input/hotkey_map_test.cpp
@@ -45,6 +47,7 @@ add_executable(cre_headless
   core/undo/undo_bit_exact_test.cpp
   core/undo/undo_stack_test.cpp
   core/undo/undo_test_support.h
+  io/environment_asset_test.cpp
   io/fbx_test.cpp
   io/image_io_test.cpp
   io/import_test.cpp
@@ -166,7 +169,10 @@ set_tests_properties(cre_paint_bench_small PROPERTIES LABELS bench TIMEOUT 300)
 # cre_render_tests: CPU-side tests of the renderer's module. It links Vulkan headers
 # (through cre_render) but never calls Vulkan, so it runs without a GPU.
 add_executable(cre_render_tests
-  render/matcap_test.cpp)
+  render/display_vertices_test.cpp
+  render/ibl_test.cpp
+  render/matcap_test.cpp
+  render/texture_data_test.cpp)
 target_include_directories(cre_render_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(cre_render_tests PRIVATE cre_render Catch2::Catch2WithMain)
 cre_set_warnings(cre_render_tests)

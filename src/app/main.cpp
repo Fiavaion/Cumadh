@@ -14,6 +14,7 @@
 #include "app/smoke_layers.h"
 #include "app/smoke_multires.h"
 #include "app/smoke_nav.h"
+#include "app/smoke_pbr.h"
 #include "app/smoke_render_thread.h"
 #include "app/smoke_stamps.h"
 #include "app/smoke_tablet.h"
@@ -156,12 +157,26 @@ int main(int argc, char* argv[]) {
             "main", "Check the Stamps, Stencils and Brush Presets panels, the stencil's hotkeys and "
                     "overlay, stamped and stencilled strokes, and the panels' layout, then exit. "
                     "Exit code 0 means pass."));
+    const QCommandLineOption smokePbrOption(
+        QStringLiteral("smoke-pbr"),
+        QApplication::translate("main",
+                                "Check lit shading: its hotkey, constant-environment and key-light pixels, "
+                                "the freeze and stencil overlays over it, UDIM textures and a golden image "
+                                "(with --golden-dir), then exit. Exit code 0 means pass."));
+    const QCommandLineOption benchShadingOption(
+        QStringLiteral("bench-shading"),
+        QApplication::translate("main", "With --bench-render: 'matcap' (default) or 'lit'."),
+        QStringLiteral("mode"), QStringLiteral("matcap"));
+    const QCommandLineOption benchTexturedOption(
+        QStringLiteral("bench-textured"),
+        QApplication::translate("main",
+                                "With --bench-render --bench-generate: give the torus UVs and textures."));
     const QCommandLineOption smokeOutputOption(
         QStringLiteral("smoke-output"),
         QApplication::translate("main",
                                 "With --smoke-nav, --smoke-tablet, --smoke-multires, --smoke-layers, "
-                                "--smoke-freeze or --smoke-stamps: save the checked frames or panels as "
-                                "PNG files in <dir>."),
+                                "--smoke-freeze, --smoke-stamps or --smoke-pbr: save the checked frames or "
+                                "panels as PNG files in <dir>."),
         QStringLiteral("dir"));
     const QCommandLineOption languageOption(
         QStringLiteral("language"),
@@ -250,13 +265,13 @@ int main(int argc, char* argv[]) {
                                 "means pass."));
     const QCommandLineOption goldenDirOption(
         QStringLiteral("golden-dir"),
-        QApplication::translate("main", "With --golden-brushes: the tests/golden directory."),
+        QApplication::translate("main", "With --golden-brushes or --smoke-pbr: the tests/golden directory."),
         QStringLiteral("dir"));
     const QCommandLineOption goldenWriteOption(
         QStringLiteral("golden-write"),
         QApplication::translate("main",
-                                "With --golden-brushes: rewrite the reference images instead of comparing "
-                                "(tools/regen_golden.py brushes --images)."));
+                                "With --golden-brushes or --smoke-pbr: rewrite the reference images instead "
+                                "of comparing (tools/regen_golden.py brushes --images, pbr)."));
     const QCommandLineOption benchFramesOption(
         QStringLiteral("bench-frames"),
         QApplication::translate("main", "With --bench-render: frames to measure per phase (default 300)."),
@@ -271,6 +286,9 @@ int main(int argc, char* argv[]) {
     parser.addOption(smokeLayersOption);
     parser.addOption(smokeFreezeOption);
     parser.addOption(smokeStampsOption);
+    parser.addOption(smokePbrOption);
+    parser.addOption(benchShadingOption);
+    parser.addOption(benchTexturedOption);
     parser.addOption(smokeOutputOption);
     parser.addOption(benchOption);
     parser.addOption(benchGenerateOption);
@@ -303,12 +321,13 @@ int main(int argc, char* argv[]) {
     const bool smokeLayers = parser.isSet(smokeLayersOption);
     const bool smokeFreeze = parser.isSet(smokeFreezeOption);
     const bool smokeStamps = parser.isSet(smokeStampsOption);
+    const bool smokePbr = parser.isSet(smokePbrOption);
     const bool benchLayers = parser.isSet(benchLayersOption);
     const bool goldenBrushes = parser.isSet(goldenBrushesOption);
     const bool smoke = smokeClear || smokeRender || smokeNav || smokeMultires || smokeTablet ||
                        smokeRenderThread || smokeDirtyUpload || smokeConcurrency || smokeQuitMidStroke ||
                        bench || benchStroke || goldenBrushes || smokeLayers || benchLayers || smokeFreeze ||
-                       smokeStamps;
+                       smokeStamps || smokePbr;
 
     cre::app::BenchOptions benchOptions;
     if (bench) {
@@ -319,10 +338,16 @@ int main(int argc, char* argv[]) {
             benchOptions.generateTriangles = parser.value(benchGenerateOption).toULongLong(&triangleCountOk);
         }
         benchOptions.frames = parser.value(benchFramesOption).toInt(&framesOk);
+        const QString shading = parser.value(benchShadingOption);
+        benchOptions.lit = shading == QStringLiteral("lit");
+        benchOptions.textured = parser.isSet(benchTexturedOption);
         if (!triangleCountOk || !framesOk || benchOptions.frames < 1 ||
-            (benchOptions.meshPath.isEmpty() == (benchOptions.generateTriangles == 0))) {
-            std::fputs("cre --bench-render: give either a mesh file or --bench-generate <triangles>, and "
-                       "--bench-frames >= 1\n",
+            (benchOptions.meshPath.isEmpty() == (benchOptions.generateTriangles == 0)) ||
+            (!benchOptions.lit && shading != QStringLiteral("matcap")) ||
+            (benchOptions.textured && benchOptions.generateTriangles == 0)) {
+            std::fputs("cre --bench-render: give either a mesh file or --bench-generate <triangles>, "
+                       "--bench-frames >= 1, --bench-shading matcap or lit, and --bench-textured only with "
+                       "--bench-generate\n",
                        stderr);
             return 2;
         }
@@ -406,7 +431,7 @@ int main(int argc, char* argv[]) {
                              : smokeDirtyUpload ? parser.value(smokeDirtyUploadOption)
                              : bench || benchStroke || goldenBrushes || smokeConcurrency ||
                                      smokeQuitMidStroke || smokeLayers || benchLayers || smokeFreeze ||
-                                     smokeStamps
+                                     smokeStamps || smokePbr
                                  ? QString() // the benchmarks and these tests make their own
                                  : parser.positionalArguments().value(0);
     if (!meshPath.isEmpty()) {
@@ -435,7 +460,13 @@ int main(int argc, char* argv[]) {
     std::unique_ptr<cre::app::FreezeSmokeTest> freezeTest;
     std::unique_ptr<cre::app::LayerBenchmark> layerBenchmark;
     std::unique_ptr<cre::app::StampsSmokeTest> stampsTest;
-    if (smokeStamps) {
+    std::unique_ptr<cre::app::PbrSmokeTest> pbrTest;
+    if (smokePbr) {
+        pbrTest = std::make_unique<cre::app::PbrSmokeTest>(&window, parser.value(smokeOutputOption),
+                                                           parser.value(goldenDirOption),
+                                                           parser.isSet(goldenWriteOption));
+        pbrTest->start();
+    } else if (smokeStamps) {
         stampsTest = std::make_unique<cre::app::StampsSmokeTest>(&window, parser.value(smokeOutputOption));
         stampsTest->start();
     } else if (smokeFreeze) {

@@ -151,7 +151,7 @@ Image Device::createImage(const ImageDesc& desc) const {
     imageInfo.imageType = VK_IMAGE_TYPE_2D;
     imageInfo.format = desc.format;
     imageInfo.extent = {desc.extent.width, desc.extent.height, 1};
-    imageInfo.mipLevels = 1;
+    imageInfo.mipLevels = std::max(1u, desc.mipLevels);
     imageInfo.arrayLayers = 1;
     imageInfo.samples = desc.samples;
     imageInfo.tiling = VK_IMAGE_TILING_OPTIMAL;
@@ -179,7 +179,7 @@ Image Device::createImage(const ImageDesc& desc) const {
     viewInfo.image = image.m_image;
     viewInfo.viewType = VK_IMAGE_VIEW_TYPE_2D;
     viewInfo.format = desc.format;
-    viewInfo.subresourceRange = {desc.aspect, 0, 1, 0, 1};
+    viewInfo.subresourceRange = {desc.aspect, 0, std::max(1u, desc.mipLevels), 0, 1};
     status = m_vk.vkCreateImageView(m_info.device, &viewInfo, nullptr, &image.m_view);
     if (status != VK_SUCCESS) {
         spdlog::error("GPU image view could not be created (VkResult {})", static_cast<int>(status));
@@ -317,6 +317,72 @@ bool Device::uploadImage(const Image& destination, std::span<const std::byte> te
                          VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VK_PIPELINE_STAGE_2_COPY_BIT,
                          VK_ACCESS_2_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT,
                          VK_ACCESS_2_SHADER_SAMPLED_READ_BIT});
+    });
+}
+
+bool Device::uploadImageLevels(const Image& destination, uint32_t texelBytes,
+                               std::span<const std::span<const std::byte>> levels) {
+    if (!destination || levels.size() != destination.desc().mipLevels || texelBytes == 0) {
+        spdlog::error("uploadImageLevels: {} levels for an image of {}", levels.size(),
+                      destination ? destination.desc().mipLevels : 0);
+        return false;
+    }
+    const VkImage image = destination.handle();
+    const uint32_t levelCount = destination.desc().mipLevels;
+    const VkExtent2D extent = destination.desc().extent;
+    bool ok = submitAndWait([&](VkCommandBuffer commands) {
+        ImageTransition toTransfer{image,
+                                   VK_IMAGE_ASPECT_COLOR_BIT,
+                                   VK_IMAGE_LAYOUT_UNDEFINED,
+                                   VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                                   VK_PIPELINE_STAGE_2_NONE,
+                                   VK_ACCESS_2_NONE,
+                                   VK_PIPELINE_STAGE_2_COPY_BIT,
+                                   VK_ACCESS_2_TRANSFER_WRITE_BIT};
+        toTransfer.levelCount = levelCount;
+        transitionImage(m_vk, commands, toTransfer);
+    });
+    for (uint32_t level = 0; ok && level < levelCount; ++level) {
+        const uint32_t width = std::max(1u, extent.width >> level);
+        const uint32_t height = std::max(1u, extent.height >> level);
+        const VkDeviceSize rowBytes = VkDeviceSize{width} * texelBytes;
+        if (levels[level].size() != rowBytes * height || rowBytes > m_staging.size()) {
+            spdlog::error("uploadImageLevels: level {} has {} bytes, not {}", level, levels[level].size(),
+                          rowBytes * height);
+            return false;
+        }
+        const uint32_t rowsPerChunk =
+            static_cast<uint32_t>(std::min<VkDeviceSize>(height, m_staging.size() / rowBytes));
+        for (uint32_t row = 0; ok && row < height; row += rowsPerChunk) {
+            const uint32_t rows = std::min(rowsPerChunk, height - row);
+            std::memcpy(m_staging.mapped(), levels[level].data() + row * rowBytes, rows * rowBytes);
+            m_staging.flush();
+            ok = submitAndWait([&](VkCommandBuffer commands) {
+                VkBufferImageCopy region = {};
+                region.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, level, 0, 1};
+                region.imageOffset = {0, static_cast<int32_t>(row), 0};
+                region.imageExtent = {width, rows, 1};
+                m_vk.vkCmdCopyBufferToImage(commands, m_staging.handle(), image,
+                                            VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
+            });
+        }
+    }
+    if (!ok) {
+        spdlog::error("uploadImageLevels: a copy submission failed");
+        return false;
+    }
+    return submitAndWait([&](VkCommandBuffer commands) {
+        ImageTransition toShader{image,
+                                 VK_IMAGE_ASPECT_COLOR_BIT,
+                                 VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                                 VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+                                 VK_PIPELINE_STAGE_2_COPY_BIT,
+                                 VK_ACCESS_2_TRANSFER_WRITE_BIT,
+                                 VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT |
+                                     VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT,
+                                 VK_ACCESS_2_SHADER_SAMPLED_READ_BIT};
+        toShader.levelCount = levelCount;
+        transitionImage(m_vk, commands, toShader);
     });
 }
 
