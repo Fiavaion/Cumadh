@@ -58,7 +58,6 @@ class StencilController final : public QObject {
     void setOpacity(float opacity); // 0..1
     void setInvert(bool invert);
     void setTile(bool tile);
-    void setLockToCamera(bool lock);
 
     const sculpt::StencilPlacement& placement() const { return m_placement; }
     void setPlacement(const sculpt::StencilPlacement& placement);

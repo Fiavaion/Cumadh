@@ -178,7 +178,6 @@ class VulkanViewport final : public QWindow {
     // The stencil overlay (render/stencil_overlay.h, MUDBOX_PARITY §5), its placement in
     // logical pixels of this window. Drawn by the render thread until replaced.
     void setStencilOverlay(const render::StencilOverlay& overlay);
-    const render::StencilOverlay& stencilOverlay() const { return m_stencil; }
 
     int framesPresented() const { return m_framesPresented; }
 

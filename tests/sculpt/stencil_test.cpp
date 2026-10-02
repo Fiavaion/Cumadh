@@ -157,7 +157,6 @@ TEST_CASE("Stencil options JSON: round-trip and rejections", "[stencil][json]") 
     edited.opacity = 0.35f;
     edited.invert = true;
     edited.tile = true;
-    edited.lockToCamera = true;
     std::string error;
     for (const StencilOptions& options : {StencilOptions{}, edited}) {
         StencilOptions back;
@@ -166,6 +165,10 @@ TEST_CASE("Stencil options JSON: round-trip and rejections", "[stencil][json]") 
         CHECK(back == options);
     }
     StencilOptions options;
+    // A preset written while "Lock to camera" was stored (M3 slice 2) still loads.
+    REQUIRE(
+        readStencilOptions(*json::parse(R"({"tile": true, "lockToCamera": true})", error), options, error));
+    CHECK(options.tile);
     CHECK_FALSE(readStencilOptions(*json::parse(R"({"opacity": 1.5})", error), options, error));
     CHECK_THAT(error, ContainsSubstring("\"opacity\" must be from 0 to 1"));
     CHECK_FALSE(readStencilOptions(*json::parse(R"({"tile": 1})", error), options, error));

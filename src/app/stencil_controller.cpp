@@ -108,13 +108,6 @@ void StencilController::setTile(bool tile) {
     }
 }
 
-void StencilController::setLockToCamera(bool lock) {
-    if (lock != m_options.lockToCamera) {
-        m_options.lockToCamera = lock;
-        update();
-    }
-}
-
 void StencilController::setPlacement(const sculpt::StencilPlacement& placement) {
     if (!(placement == m_placement)) {
         m_placement = placement;

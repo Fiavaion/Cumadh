@@ -44,11 +44,6 @@ class LayersDock final : public QDockWidget {
                QWidget* parent);
 
     QListWidget* list() const { return m_list; }
-    QSlider* opacitySlider() const { return m_opacitySlider; }
-    QSpinBox* opacitySpin() const { return m_opacitySpin; }
-    QCheckBox* visibleBox() const { return m_visible; }
-    QCheckBox* lockedBox() const { return m_locked; }
-    QLabel* targetLabel() const { return m_target; }
 
     // Rebuilds the list from the layers (not while a command runs).
     void rebuild();

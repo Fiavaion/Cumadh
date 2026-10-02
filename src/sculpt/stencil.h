@@ -61,9 +61,10 @@ struct StencilOptions {
     bool invert = false;
     // §5 Tile: repeat the image across the whole viewport.
     bool tile = false;
-    // §5 "Lock to camera option". Stored here; what it changes (whether the stencil
-    // follows the view as the camera moves) belongs to the viewport integration.
-    bool lockToCamera = false;
+    // §5's "Lock to camera option" is not here: the spec names it without saying what
+    // it does, so it is left for the user to define (docs/STATUS.md, M3 §5). Preset files
+    // written while it was stored keep loading: readStencilOptions ignores
+    // "lockToCamera" like any member it does not know.
 
     friend bool operator==(const StencilOptions&, const StencilOptions&) = default;
 };

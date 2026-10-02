@@ -40,7 +40,7 @@ float wrapAngle(float degrees) {
 json::Value toJson(const StencilOptions& options) {
     return json::Object{
         {"enabled", options.enabled}, {"image", options.image}, {"opacity", shortestDecimal(options.opacity)},
-        {"invert", options.invert},   {"tile", options.tile},   {"lockToCamera", options.lockToCamera},
+        {"invert", options.invert},   {"tile", options.tile},
     };
 }
 
@@ -52,9 +52,7 @@ bool readStencilOptions(const json::Value& object, StencilOptions& options, std:
     return readBool(object, "enabled", options.enabled, error) &&
            readString(object, "image", options.image, error) &&
            readNumber(object, "opacity", 0.0f, 1.0f, false, options.opacity, error) &&
-           readBool(object, "invert", options.invert, error) &&
-           readBool(object, "tile", options.tile, error) &&
-           readBool(object, "lockToCamera", options.lockToCamera, error);
+           readBool(object, "invert", options.invert, error) && readBool(object, "tile", options.tile, error);
 }
 
 StencilPlacement dragStencil(const StencilPlacement& placement, StencilDrag mode, Vec2 delta) {
