@@ -343,3 +343,36 @@ TEST_CASE("Strokes into different layers are never merged by the history's memor
     CHECK(first.coalescedWith(second) == nullptr);
     CHECK(first.coalescedWith(third) != nullptr);
 }
+
+// MultiresUndoAccess::refreshFinals (what every layer command ends with) must treat the
+// recomputed finals as written: the levels above re-smooth from them, and the BVH
+// leaves owning them are re-uploaded. Without that the level above kept the hidden
+// layer's shape and the viewport the old positions (M3 review's surviving mutant
+// "refreshFinals_not_written").
+TEST_CASE("A layer command makes the levels above stale and marks the vertices' BVH leaves dirty",
+          "[undo][layers]") {
+    MultiresMesh mesh = makeMesh(3);
+    REQUIRE(mesh.setActiveLevel(2));
+    UndoStack stack;
+    const uint32_t id = addLayer(mesh, stack);
+    const std::vector<uint32_t> vertices = firstVertices(30, 40);
+    fillLayer(mesh, id, vertices, Vec3{0.0f, 0.03f, 0.0f});
+    REQUIRE(mesh.updateThrough(3));
+    REQUIRE(mesh.isCurrent(3));
+    LevelBvh* bvh = mesh.levelBvh(2);
+    REQUIRE(bvh != nullptr);
+    bvh->takeDirtyLeaves();
+    const std::vector<Vec3> above = mesh.level(3).positions;
+
+    REQUIRE(stack.execute(LayerPropertyCommand::visible(mesh, 2, id, false)));
+    CHECK_FALSE(mesh.isCurrent(3));
+    CHECK(bvh->takeDirtyLeaves() == bvh->leavesOwning(vertices));
+
+    // Level 3 re-smooths from the new finals, exactly as a full re-smoothing does.
+    MultiresMesh full = mesh;
+    full.setPartialResmoothing(false);
+    REQUIRE(mesh.updateThrough(3));
+    REQUIRE(full.updateThrough(3));
+    CHECK(sameBits(mesh.level(3).positions, full.level(3).positions));
+    CHECK_FALSE(sameBits(mesh.level(3).positions, above));
+}
