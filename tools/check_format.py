@@ -28,6 +28,22 @@ def source_files():
                 yield path
 
 
+def batches(files, prefix, limit=24000):
+    """Split `files` into runs whose command line (after `prefix`) stays under `limit`
+    characters, well below Windows' 32 767."""
+    run = []
+    length = sum(len(part) + 1 for part in prefix)
+    for path in files:
+        if run and length + len(path) + 1 > limit:
+            yield run
+            run = []
+            length = sum(len(part) + 1 for part in prefix)
+        run.append(path)
+        length += len(path) + 1
+    if run:
+        yield run
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--fix", action="store_true", help="format files in place")
@@ -44,10 +60,15 @@ def main():
     print(f"{version}\n{len(files)} files")
 
     mode = ["-i"] if args.fix else ["--dry-run", "--Werror"]
-    result = subprocess.run([executable, *mode, *files])
-    if result.returncode != 0 and not args.fix:
+    # In batches: one command line with every file passes Windows' 32 k limit from a deep
+    # checkout path (WinError 206, LESSON-BUILD-019).
+    returncode = 0
+    for batch in batches(files, [executable, *mode]):
+        result = subprocess.run([executable, *mode, *batch])
+        returncode = returncode or result.returncode
+    if returncode != 0 and not args.fix:
         print("Formatting check failed. Run: python tools/check_format.py --fix", file=sys.stderr)
-    return result.returncode
+    return returncode
 
 
 if __name__ == "__main__":
