@@ -25,6 +25,7 @@
 #include <QApplication>
 #include <QDir>
 #include <QDockWidget>
+#include <QDoubleSpinBox>
 #include <QElapsedTimer>
 #include <QEventLoop>
 #include <QFileInfo>
@@ -46,6 +47,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
+#include <functional>
 
 // Qt Test's input injection, exported by QtGui (as smoke_nav.cpp).
 Q_GUI_EXPORT void qt_handleMouseEvent(QWindow* window, const QPointF& local, const QPointF& global,
@@ -439,7 +441,60 @@ void StampsSmokeTest::checkStencilDrag() {
     m_notes << QStringLiteral("stencil drag: moved (40, 20), turned %1 degrees, scaled x%2")
                    .arg(turned.angle - moved.angle)
                    .arg(scaled.scale / turned.scale, 0, 'f', 3);
+    checkStencilKeyboard(scaled);
     stencil->fitToView();
+}
+
+// WCAG 2.5.7 and PRD §5 (all commands by keyboard): the Stencils panel's Position X/Y,
+// Angle and Scale boxes show the placement the drags left, and the arrow keys in them
+// move, turn and scale the stencil by their steps.
+void StampsSmokeTest::checkStencilKeyboard(const sculpt::StencilPlacement& dragged) {
+    StencilController* stencil = m_window->stencil();
+    StencilDock* dock = m_window->stencilDock();
+    dock->raise(); // behind the Stamps tab its boxes take no keys
+    pump(50);
+    struct Field {
+        QDoubleSpinBox* box;
+        double shown;     // what the box must show now
+        double tolerance; // its rounding
+        double step;      // one Up arrow
+        std::function<double(const sculpt::StencilPlacement&)> read;
+    };
+    const Field fields[] = {
+        {dock->xBox(), dragged.centre.x, 0.5, 10.0, [](const auto& p) { return double(p.centre.x); }},
+        {dock->yBox(), dragged.centre.y, 0.5, 10.0, [](const auto& p) { return double(p.centre.y); }},
+        {dock->angleBox(), dragged.angle, 0.05, 5.0, [](const auto& p) { return double(p.angle); }},
+        {dock->scaleBox(), dragged.scale * 100.0, 0.05, 5.0, [](const auto& p) { return p.scale * 100.0; }},
+    };
+    QStringList moved;
+    for (const Field& field : fields) {
+        const QString name = field.box->accessibleName();
+        check(std::fabs(field.box->value() - field.shown) <= field.tolerance,
+              QStringLiteral("%1 shows %2 after the drags, not %3")
+                  .arg(name)
+                  .arg(field.box->value())
+                  .arg(field.shown));
+        field.box->setFocus(Qt::TabFocusReason);
+        const double before = field.box->value();
+        QKeyEvent press(QEvent::KeyPress, Qt::Key_Up, Qt::NoModifier);
+        QCoreApplication::sendEvent(field.box, &press);
+        QKeyEvent release(QEvent::KeyRelease, Qt::Key_Up, Qt::NoModifier);
+        QCoreApplication::sendEvent(field.box, &release);
+        pump(10);
+        const double now = field.read(stencil->placement());
+        check(field.box->isEnabled() && std::fabs(now - (before + field.step)) <= 1e-3,
+              QStringLiteral("Up in %1 left the stencil at %2, not %3")
+                  .arg(name)
+                  .arg(now)
+                  .arg(before + field.step));
+        moved << QStringLiteral("%1 %2 -> %3").arg(name).arg(before).arg(now);
+    }
+    m_notes << QStringLiteral("stencil keyboard: %1").arg(moved.join(QStringLiteral(", ")));
+    // The keys of the next steps go to the viewport again, with Stamps in front as before.
+    m_window->stampDock()->raise();
+    m_window->activateWindow();
+    m_window->viewport()->requestActivate();
+    pump(100);
 }
 
 void StampsSmokeTest::checkOverlay() {

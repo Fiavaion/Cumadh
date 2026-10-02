@@ -32,6 +32,7 @@
 #include "app/smoke_test.h"
 #include "core/math/vec.h"
 #include "render/renderer.h"
+#include "sculpt/stencil.h"
 
 #include <QObject>
 #include <QString>
@@ -59,6 +60,7 @@ class StampsSmokeTest final : public QObject {
     void checkLibraries();
     void checkKeyboardSelection();
     void checkStencilDrag();
+    void checkStencilKeyboard(const sculpt::StencilPlacement& dragged);
     void checkOverlay();
     void checkStrokes();
     void checkPresets();

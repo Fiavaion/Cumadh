@@ -8,6 +8,7 @@
 
 #include <QAction>
 #include <QCheckBox>
+#include <QDoubleSpinBox>
 #include <QFileDialog>
 #include <QFormLayout>
 #include <QHBoxLayout>
@@ -48,6 +49,29 @@ StencilDock::StencilDock(StencilController* stencil, AlphaShelf* stencils, QActi
     m_invert = new QCheckBox(tr("Invert stencil"), contents);
     m_tile = new QCheckBox(tr("Tile stencil"), contents);
     m_tile->setToolTip(tr("Repeat the stencil across the whole viewport"));
+    // The placement as numbers (WCAG 2.5.7: what the S+drags do, without dragging).
+    const auto placementBox = [contents](const QString& name, double minimum, double maximum, int decimals,
+                                         double step, const QString& suffix) {
+        auto* box = new QDoubleSpinBox(contents);
+        box->setRange(minimum, maximum);
+        box->setDecimals(decimals);
+        box->setSingleStep(step);
+        box->setSuffix(suffix);
+        box->setAccessibleName(name);
+        box->setKeyboardTracking(false); // typed digits apply on Enter or leaving the box
+        return box;
+    };
+    constexpr double kFarthest = 100'000.0; // pixels: the stencil may lie off screen
+    m_x = placementBox(tr("Stencil position X"), -kFarthest, kFarthest, 0, 10.0, tr(" px"));
+    m_y = placementBox(tr("Stencil position Y"), -kFarthest, kFarthest, 0, 10.0, tr(" px"));
+    m_angle = placementBox(tr("Stencil angle"), -180.0, 180.0, 1, 5.0, tr("°"));
+    m_angle->setWrapping(true); // turning past 180° comes round to -180°
+    m_scale = placementBox(tr("Stencil scale"), sculpt::StencilPlacement::kMinScale * 100.0,
+                           sculpt::StencilPlacement::kMaxScale * 100.0, 1, 5.0, tr(" %"));
+    m_x->setToolTip(tr("Where the stencil's centre is, in pixels from the viewport's left edge"));
+    m_y->setToolTip(tr("Where the stencil's centre is, in pixels from the viewport's top edge"));
+    m_angle->setToolTip(tr("How far the stencil is turned, clockwise"));
+    m_scale->setToolTip(tr("The stencil's size: 100 % shows one image pixel per screen pixel"));
     m_fit = new QPushButton(tr("Fit to View"), contents);
     m_fit->setToolTip(tr("Show the whole stencil, centred and unrotated"));
     m_hint = new QLabel(contents);
@@ -64,6 +88,11 @@ StencilDock::StencilDock(StencilController* stencil, AlphaShelf* stencils, QActi
     form->addRow(opacityLabel, opacityRow);
     form->addRow(m_invert);
     form->addRow(m_tile);
+    // No mnemonics: every letter of these labels is one elsewhere in the window (Tab reaches them).
+    form->addRow(tr("Position X:"), m_x);
+    form->addRow(tr("Position Y:"), m_y);
+    form->addRow(tr("Angle:"), m_angle);
+    form->addRow(tr("Scale:"), m_scale);
     form->addRow(m_fit);
 
     auto* layout = new QVBoxLayout(contents);
@@ -91,6 +120,27 @@ StencilDock::StencilDock(StencilController* stencil, AlphaShelf* stencils, QActi
     connect(m_invert, &QCheckBox::toggled, m_stencil, &StencilController::setInvert);
     connect(m_tile, &QCheckBox::toggled, m_stencil, &StencilController::setTile);
     connect(m_fit, &QPushButton::clicked, m_stencil, &StencilController::fitToView);
+    // Each box changes its own field only: the others keep their unrounded values.
+    connect(m_x, &QDoubleSpinBox::valueChanged, this, [this](double x) {
+        sculpt::StencilPlacement placement = m_stencil->placement();
+        placement.centre.x = static_cast<float>(x);
+        m_stencil->setPlacement(placement);
+    });
+    connect(m_y, &QDoubleSpinBox::valueChanged, this, [this](double y) {
+        sculpt::StencilPlacement placement = m_stencil->placement();
+        placement.centre.y = static_cast<float>(y);
+        m_stencil->setPlacement(placement);
+    });
+    connect(m_angle, &QDoubleSpinBox::valueChanged, this, [this](double degrees) {
+        sculpt::StencilPlacement placement = m_stencil->placement();
+        placement.angle = static_cast<float>(degrees);
+        m_stencil->setPlacement(placement);
+    });
+    connect(m_scale, &QDoubleSpinBox::valueChanged, this, [this](double percent) {
+        sculpt::StencilPlacement placement = m_stencil->placement();
+        placement.scale = static_cast<float>(percent / 100.0);
+        m_stencil->setPlacement(placement);
+    });
     connect(m_stencil, &StencilController::changed, this, &StencilDock::sync);
     connect(m_stencils, &AlphaShelf::changed, this, &StencilDock::fillList);
     connect(m_transformAction, &QAction::changed, this, &StencilDock::updateHint); // remapped key
@@ -111,6 +161,10 @@ void StencilDock::sync() {
     const QSignalBlocker d(m_opacityBox);
     const QSignalBlocker e(m_invert);
     const QSignalBlocker f(m_tile);
+    const QSignalBlocker g(m_x);
+    const QSignalBlocker h(m_y);
+    const QSignalBlocker i(m_angle);
+    const QSignalBlocker j(m_scale);
     selectAlphaRow(m_list, m_stencil->name());
     const sculpt::StencilOptions& options = m_stencil->options();
     const int opacity = static_cast<int>(std::lround(options.opacity * 100.0f));
@@ -120,6 +174,14 @@ void StencilDock::sync() {
     m_invert->setChecked(options.invert);
     m_tile->setChecked(options.tile);
     m_fit->setEnabled(m_stencil->hasStencil());
+    const sculpt::StencilPlacement& placement = m_stencil->placement();
+    m_x->setValue(placement.centre.x);
+    m_y->setValue(placement.centre.y);
+    m_angle->setValue(placement.angle);
+    m_scale->setValue(placement.scale * 100.0);
+    for (QDoubleSpinBox* box : {m_x, m_y, m_angle, m_scale}) {
+        box->setEnabled(m_stencil->hasStencil());
+    }
 }
 
 void StencilDock::updateHint() {

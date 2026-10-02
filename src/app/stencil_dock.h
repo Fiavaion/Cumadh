@@ -9,6 +9,10 @@
 //   Add Images…   copies images into the user's stencil folder
 //   Show stencil  the "Show Stencil" command (§8 Q): a hidden stencil does not act
 //   Opacity, Invert stencil, Tile stencil   the stencil's options
+//   Position X, Position Y, Angle, Scale     the stencil's placement as numbers: the
+//                 keyboard's way to move, turn and scale it (WCAG 2.5.7 Dragging
+//                 Movements; PRD §5 "all commands reachable by keyboard"), kept in step
+//                 with the S+drags (§8) both ways
 //   Fit to View   puts the stencil back whole and centred
 //   a line saying how to move, turn and scale it (§8 S and the mouse buttons), with
 //   the key the hotkey table has now
@@ -20,6 +24,7 @@
 
 class QAction;
 class QCheckBox;
+class QDoubleSpinBox;
 class QLabel;
 class QListWidget;
 class QPushButton;
@@ -41,6 +46,12 @@ class StencilDock final : public QDockWidget {
                 QAction* transformAction, QWidget* parent);
 
     QListWidget* list() const { return m_list; }
+    // The placement's fields (stencil.h StencilPlacement): x and y in viewport pixels,
+    // the angle in degrees clockwise, the scale in percent (screen pixels per image pixel).
+    QDoubleSpinBox* xBox() const { return m_x; }
+    QDoubleSpinBox* yBox() const { return m_y; }
+    QDoubleSpinBox* angleBox() const { return m_angle; }
+    QDoubleSpinBox* scaleBox() const { return m_scale; }
 
   private:
     void fillList();
@@ -57,6 +68,10 @@ class StencilDock final : public QDockWidget {
     QSpinBox* m_opacityBox = nullptr;
     QCheckBox* m_invert = nullptr;
     QCheckBox* m_tile = nullptr;
+    QDoubleSpinBox* m_x = nullptr;
+    QDoubleSpinBox* m_y = nullptr;
+    QDoubleSpinBox* m_angle = nullptr;
+    QDoubleSpinBox* m_scale = nullptr;
     QPushButton* m_fit = nullptr;
     QPushButton* m_add = nullptr;
     QLabel* m_hint = nullptr;
