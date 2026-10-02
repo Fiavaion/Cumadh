@@ -6,6 +6,7 @@
 
 #include "app/level_controller.h"
 
+#include "app/paint_controller.h"
 #include "app/stroke_controller.h"
 #include "app/viewport/vulkan_viewport.h"
 #include "core/bvh/level_bvh.h"
@@ -15,6 +16,7 @@
 #include "core/undo/level_commands.h"
 #include "core/undo/stroke_delta.h"
 #include "core/undo/undo_stack.h"
+#include "paint/paint_settings.h"
 #include "sculpt/stroke_fixture.h"
 #include "sculpt/stroke_worker.h"
 
@@ -50,6 +52,30 @@ QString commandText(const Command& command) {
     const std::string& label = command.label();
     if (const std::optional<sculpt::BrushKind> brush = sculpt::brushKindFromId(label)) {
         return LevelController::tr("%1 Stroke").arg(brushName(*brush)); // strokes: the brush id
+    }
+    if (const std::optional<paint::PaintBrushKind> brush = paint::paintBrushFromId(label)) {
+        return LevelController::tr("%1 Stroke").arg(paintBrushTitle(*brush)); // paint strokes too
+    }
+    // Paint layer commands (paint/paint_layer_commands.h).
+    static const std::pair<const char*, const char*> kPaint[] = {
+        {"Add paint layer", QT_TRANSLATE_NOOP("cre::app::LevelController", "New Paint Layer")},
+        {"Delete paint layer", QT_TRANSLATE_NOOP("cre::app::LevelController", "Delete Paint Layer")},
+        {"Duplicate paint layer", QT_TRANSLATE_NOOP("cre::app::LevelController", "Duplicate Paint Layer")},
+        {"Merge paint layer down", QT_TRANSLATE_NOOP("cre::app::LevelController", "Merge Paint Layer Down")},
+        {"Move paint layer up", QT_TRANSLATE_NOOP("cre::app::LevelController", "Move Paint Layer Up")},
+        {"Move paint layer down", QT_TRANSLATE_NOOP("cre::app::LevelController", "Move Paint Layer Down")},
+        {"Rename paint layer", QT_TRANSLATE_NOOP("cre::app::LevelController", "Rename Paint Layer")},
+        {"Show paint layer", QT_TRANSLATE_NOOP("cre::app::LevelController", "Show Paint Layer")},
+        {"Hide paint layer", QT_TRANSLATE_NOOP("cre::app::LevelController", "Hide Paint Layer")},
+        {"Lock paint layer", QT_TRANSLATE_NOOP("cre::app::LevelController", "Lock Paint Layer")},
+        {"Unlock paint layer", QT_TRANSLATE_NOOP("cre::app::LevelController", "Unlock Paint Layer")},
+        {"Paint layer opacity", QT_TRANSLATE_NOOP("cre::app::LevelController", "Paint Layer Opacity")},
+        {"Paint layer blend mode", QT_TRANSLATE_NOOP("cre::app::LevelController", "Paint Layer Blend Mode")},
+    };
+    for (const auto& [id, text] : kPaint) {
+        if (label == id) {
+            return LevelController::tr(text);
+        }
     }
     if (label == "Add level") {
         return LevelController::tr("Add Level");
@@ -131,13 +157,16 @@ void LevelController::runLayerCommand(std::size_t object, std::unique_ptr<Comman
     // hundreds of thousands of vertices a layer can cover.
     runInBackground(
         [held, applied, scene, object, requestedNs, lock = m_viewport->sharedMeshLock(),
-         sink = m_viewport->patchSink()] {
+         sink = m_viewport->patchSink(), paintFlush = m_paintFlush ? m_paintFlush() : nullptr] {
             const std::lock_guard guard(*lock);
             const uint64_t lockedNs = sculpt::steadyNowNs();
             if (!(*held)->redo()) {
                 return QString(); // nothing changed
             }
             *applied = true;
+            if (paintFlush) { // a paint layer command: its tiles to the GPU (none for sculpt)
+                paintFlush(requestedNs);
+            }
             const uint64_t appliedNs = sculpt::steadyNowNs();
             MultiresMesh& mesh = scene->objects[object].mesh;
             std::size_t leafCount = 0;
@@ -239,7 +268,8 @@ void LevelController::stepHistory(bool back) {
     // Shared, not borrowed: the job keeps the scene the command points into and the
     // lock alive whatever is destroyed meanwhile.
     runInBackground(
-        [command, back, changes, applied, scene, lock = m_viewport->sharedMeshLock()] {
+        [command, back, changes, applied, scene, lock = m_viewport->sharedMeshLock(),
+         paintFlush = m_paintFlush ? m_paintFlush() : nullptr] {
             const std::lock_guard guard(*lock);
             if (back) {
                 command->undo();
@@ -247,6 +277,9 @@ void LevelController::stepHistory(bool back) {
                 return tr("The history could not be changed.");
             }
             *applied = true;
+            if (paintFlush) { // a paint stroke or layer command: its tiles to the GPU
+                paintFlush(0);
+            }
             command->collectChanges(*changes);
             return QString();
         },

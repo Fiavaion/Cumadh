@@ -144,6 +144,13 @@ PbrSmokeTest::PbrSmokeTest(MainWindow* window, QString outputDirectory, QString 
 
 void PbrSmokeTest::start() {
     m_watchdog.start(kTimeoutMs);
+    // Lit shading opens the Material and Lights panels (main_window_paint.cpp): close them
+    // again at once, so the viewport keeps the goldens' size (LESSON-UI-009).
+    connect(m_window->lighting(), &LightingController::changed, this, [this] {
+        for (QDockWidget* dock : m_window->findChildren<QDockWidget*>()) {
+            dock->hide();
+        }
+    });
     // The goldens' viewport size, whatever the screen's scale factor (golden_brushes.h).
     for (QDockWidget* dock : m_window->findChildren<QDockWidget*>()) {
         dock->hide();
@@ -406,6 +413,9 @@ void PbrSmokeTest::buildSteps() {
              if (texture.find("<UDIM>") == std::string::npos) {
                  return QStringLiteral("the tile file did not become a UDIM set (%1; %2)")
                      .arg(QString::fromStdString(texture), m_log.join(QStringLiteral(", ")));
+             }
+             if (m_window->materials()->loading()) {
+                 return QStringLiteral("wait"); // the tiles are read on a worker thread
              }
              return waitForLighting();
          },

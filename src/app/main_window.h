@@ -33,6 +33,9 @@ class LightsDock;
 class MaterialController;
 class MaterialDock;
 class ObjectsDock;
+class PaintController;
+class PaintLayersDock;
+class PaintToolsDock;
 class PointerInputRecorder;
 class PresetDock;
 class StampDock;
@@ -100,6 +103,9 @@ class MainWindow final : public QMainWindow {
     MaterialController* materials() const { return m_materials; }
     MaterialDock* materialDock() const { return m_materialDock; }
     LightsDock* lightsDock() const { return m_lightsDock; }
+    PaintController* paint() const { return m_paint; }
+    PaintToolsDock* paintToolsDock() const { return m_paintToolsDock; }
+    PaintLayersDock* paintLayersDock() const { return m_paintLayersDock; }
     QLabel* levelIndicator() const { return m_levelIndicator; }
 
     // The tablet API in effect (platform::activeTabletApi()), shown in the Tablet
@@ -143,6 +149,9 @@ class MainWindow final : public QMainWindow {
     // main_window_materials.cpp: View > Lit Shading and the Material and Lights panels
     // (MUDBOX_PARITY §9, §10, PRD M4, ADR-018).
     void createMaterialPanels(QMenu* viewMenu);
+    // main_window_paint.cpp: the Paint menu, the Paint Tools and Paint Layers panels
+    // (MUDBOX_PARITY §7, §9, PRD M4, ADR-019). After the material panels.
+    void createPaintPanels(QMenu* viewMenu);
     // View > <panel> (show, bring to the front, focus) and View > Close Panel:
     // dock_panels.h. In main_window_alphas.cpp with the dock arrangement.
     void addPanelCommands(QMenu* viewMenu);
@@ -184,6 +193,10 @@ class MainWindow final : public QMainWindow {
     MaterialController* m_materials = nullptr;
     MaterialDock* m_materialDock = nullptr;
     LightsDock* m_lightsDock = nullptr;
+    PaintController* m_paint = nullptr;
+    PaintToolsDock* m_paintToolsDock = nullptr;
+    PaintLayersDock* m_paintLayersDock = nullptr;
+    bool m_wasLit = false; // the shading before the lighting's last change
     QAction* m_litAction = nullptr;
     QAction* m_importAction = nullptr;
     QAction* m_undoAction = nullptr;

@@ -61,6 +61,7 @@ add_executable(cre_headless
   paint/channel_stack_test.cpp
   paint/dab_texels_test.cpp
   paint/paint_brush_test.cpp
+  paint/paint_layer_commands_test.cpp
   paint/paint_persistence_test.cpp
   paint/paint_test_support.h
   paint/paint_undo_test.cpp

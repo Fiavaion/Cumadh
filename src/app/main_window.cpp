@@ -420,6 +420,7 @@ void MainWindow::createViewMenu() {
     m_groundPlaneAction = addToggle(QStringLiteral("view.groundPlane"), tr("Ground &Plane"), QString(),
                                     tr("Show the ground plane"), defaults.groundPlane);
     createMaterialPanels(viewMenu); // §10 Lit Shading, and the Material and Lights panels
+    createPaintPanels(viewMenu);    // §7 paint layers, §9 painting (before the panel commands)
     viewMenu->addSeparator();
 
     createCameraMenus(viewMenu);

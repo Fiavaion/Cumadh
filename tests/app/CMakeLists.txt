@@ -67,6 +67,14 @@ set_tests_properties(cre_golden_brushes PROPERTIES LABELS gpu TIMEOUT 600)
 add_test(NAME cre_smoke_pbr COMMAND cre --smoke-pbr --golden-dir "${PROJECT_SOURCE_DIR}/tests/golden")
 set_tests_properties(cre_smoke_pbr PROPERTIES LABELS gpu TIMEOUT 300)
 
+# Texture painting (PRD M4 "Texture painting", "UV-based painting at 4 k / 8 k",
+# MUDBOX_PARITY §7 paint layers and §9, ADR-019): paint mode, an 8 k Diffuse channel, a
+# stroke through the pen path, the GPU texture read back equal to the composite's blocks
+# (levels 0, 3 and 5), undo back to the empty frame pixel for pixel and an all-zero tile,
+# redo, a second layer and a Multiply blend. Fails on any validation error.
+add_test(NAME cre_smoke_paint COMMAND cre --smoke-paint)
+set_tests_properties(cre_smoke_paint PROPERTIES LABELS gpu TIMEOUT 300)
+
 # Tablet input (PRD M1): synthetic pen, eraser and mouse events through Qt's platform
 # input entry point; checks the recorded samples and the Tablet Diagnostics panel.
 add_test(NAME cre_smoke_tablet COMMAND cre --smoke-tablet)
@@ -110,6 +118,12 @@ set_tests_properties(cre_bench_render_lit_small PROPERTIES LABELS "gpu;bench" TI
 # 5 M is run by hand in release (docs/STATUS.md). Label `bench`: not run in CI.
 add_test(NAME cre_bench_stroke_small COMMAND cre --bench-stroke 20000 --bench-strokes 4)
 set_tests_properties(cre_bench_stroke_small PROPERTIES LABELS "gpu;bench" TIMEOUT 300)
+
+# Paint latency benchmark (PRD M4 "8 k paint stroke latency <= 32 ms") at a small size:
+# runs end to end, undoes every stroke and checks the layer is empty again. The 1 M-face,
+# 8 k measurement is run by hand in release (docs/STATUS.md). Label `bench`: not in CI.
+add_test(NAME cre_bench_paint_small COMMAND cre --bench-paint 10000 --bench-strokes 2 --bench-side 1024)
+set_tests_properties(cre_bench_paint_small PROPERTIES LABELS "gpu;bench" TIMEOUT 300)
 
 # Layer visibility benchmark (PRD M3 "10 layers at level 5 on a 5 M mesh: toggling
 # visibility < 100 ms") at a small size; 5 M is run by hand in release (docs/STATUS.md).

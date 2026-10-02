@@ -1,6 +1,7 @@
 // Cré application entry point.
 
 #include "app/bench_layers.h"
+#include "app/bench_paint.h"
 #include "app/bench_render.h"
 #include "app/bench_stroke.h"
 #include "app/check_indicator.h"
@@ -14,6 +15,7 @@
 #include "app/smoke_layers.h"
 #include "app/smoke_multires.h"
 #include "app/smoke_nav.h"
+#include "app/smoke_paint.h"
 #include "app/smoke_pbr.h"
 #include "app/smoke_render_thread.h"
 #include "app/smoke_stamps.h"
@@ -24,6 +26,7 @@
 #include "bake/tangent_space.h"
 #include "core/log/log.h"
 #include "core/mesh/tangents.h"
+#include "paint/tiled_texture.h"
 #include "platform/crash_handler.h"
 #include "platform/tablet_api.h"
 
@@ -168,6 +171,12 @@ int main(int argc, char* argv[]) {
                                 "Check lit shading: its hotkey, constant-environment and key-light pixels, "
                                 "the freeze and stencil overlays over it, UDIM textures and a golden image "
                                 "(with --golden-dir), then exit. Exit code 0 means pass."));
+    const QCommandLineOption smokePaintOption(
+        QStringLiteral("smoke-paint"),
+        QApplication::translate(
+            "main", "Check texture painting: paint mode, an 8 k Diffuse channel, strokes through the "
+                    "pen path, the GPU texture against the composite, undo and redo, a second layer "
+                    "and a blend mode, then exit. Exit code 0 means pass."));
     const QCommandLineOption benchShadingOption(
         QStringLiteral("bench-shading"),
         QApplication::translate("main", "With --bench-render: 'matcap' (default) or 'lit'."),
@@ -178,10 +187,11 @@ int main(int argc, char* argv[]) {
                                 "With --bench-render --bench-generate: give the torus UVs and textures."));
     const QCommandLineOption smokeOutputOption(
         QStringLiteral("smoke-output"),
-        QApplication::translate("main",
-                                "With --smoke-nav, --smoke-tablet, --smoke-multires, --smoke-layers, "
-                                "--smoke-freeze, --smoke-stamps or --smoke-pbr: save the checked frames or "
-                                "panels as PNG files in <dir>."),
+        QApplication::translate(
+            "main",
+            "With --smoke-nav, --smoke-tablet, --smoke-multires, --smoke-layers, "
+            "--smoke-freeze, --smoke-stamps, --smoke-pbr or --smoke-paint: save the checked frames or "
+            "panels as PNG files in <dir>."),
         QStringLiteral("dir"));
     const QCommandLineOption languageOption(
         QStringLiteral("language"),
@@ -231,9 +241,21 @@ int main(int argc, char* argv[]) {
                                 "input through the stroke worker, print the latency from pen sample to "
                                 "uploaded patch as JSON, undo every stroke, then exit."),
         QStringLiteral("faces"));
+    const QCommandLineOption benchPaintOption(
+        QStringLiteral("bench-paint"),
+        QApplication::translate(
+            "main", "Measure paint stroke latency (PRD M4: 8 k paint stroke <= 32 ms) on a plane of "
+                    "at least <faces> quads with an 8 k Diffuse channel, print a JSON report, "
+                    "then exit."),
+        QStringLiteral("faces"));
+    const QCommandLineOption benchSideOption(
+        QStringLiteral("bench-side"),
+        QApplication::translate("main", "With --bench-paint: the channel's texture size (default 8192)."),
+        QStringLiteral("texels"), QStringLiteral("8192"));
     const QCommandLineOption benchStrokesOption(
         QStringLiteral("bench-strokes"),
-        QApplication::translate("main", "With --bench-stroke: strokes to draw (default 20)."),
+        QApplication::translate("main",
+                                "With --bench-stroke or --bench-paint: strokes to draw (default 20)."),
         QStringLiteral("n"), QStringLiteral("20"));
     const QCommandLineOption benchStampOption(
         QStringLiteral("bench-stamp"),
@@ -292,6 +314,7 @@ int main(int argc, char* argv[]) {
     parser.addOption(smokeFreezeOption);
     parser.addOption(smokeStampsOption);
     parser.addOption(smokePbrOption);
+    parser.addOption(smokePaintOption);
     parser.addOption(benchShadingOption);
     parser.addOption(benchTexturedOption);
     parser.addOption(smokeOutputOption);
@@ -302,6 +325,8 @@ int main(int argc, char* argv[]) {
     parser.addOption(smokeQuitMidStrokeOption);
     parser.addOption(benchStrokeOption);
     parser.addOption(benchStrokesOption);
+    parser.addOption(benchPaintOption);
+    parser.addOption(benchSideOption);
     parser.addOption(benchStampOption);
     parser.addOption(benchStencilOption);
     parser.addOption(benchLayersOption);
@@ -323,16 +348,18 @@ int main(int argc, char* argv[]) {
     const bool smokeQuitMidStroke = parser.isSet(smokeQuitMidStrokeOption);
     const bool bench = parser.isSet(benchOption);
     const bool benchStroke = parser.isSet(benchStrokeOption);
+    const bool benchPaint = parser.isSet(benchPaintOption);
     const bool smokeLayers = parser.isSet(smokeLayersOption);
     const bool smokeFreeze = parser.isSet(smokeFreezeOption);
     const bool smokeStamps = parser.isSet(smokeStampsOption);
     const bool smokePbr = parser.isSet(smokePbrOption);
+    const bool smokePaint = parser.isSet(smokePaintOption);
     const bool benchLayers = parser.isSet(benchLayersOption);
     const bool goldenBrushes = parser.isSet(goldenBrushesOption);
     const bool smoke = smokeClear || smokeRender || smokeNav || smokeMultires || smokeTablet ||
                        smokeRenderThread || smokeDirtyUpload || smokeConcurrency || smokeQuitMidStroke ||
                        bench || benchStroke || goldenBrushes || smokeLayers || benchLayers || smokeFreeze ||
-                       smokeStamps || smokePbr;
+                       smokeStamps || smokePbr || smokePaint || benchPaint;
 
     cre::app::BenchOptions benchOptions;
     if (bench) {
@@ -368,6 +395,22 @@ int main(int argc, char* argv[]) {
         strokeOptions.stencil = parser.value(benchStencilOption);
         if (!facesOk || !strokesOk || strokeOptions.minimumFaces == 0 || strokeOptions.strokes < 1) {
             std::fputs("cre --bench-stroke: give the level's face count (> 0) and --bench-strokes >= 1\n",
+                       stderr);
+            return 2;
+        }
+    }
+    cre::app::PaintBenchOptions paintOptions;
+    if (benchPaint) {
+        bool facesOk = true;
+        bool strokesOk = true;
+        bool sideOk = true;
+        paintOptions.faces = parser.value(benchPaintOption).toULongLong(&facesOk);
+        paintOptions.strokes = parser.value(benchStrokesOption).toInt(&strokesOk);
+        paintOptions.side = parser.value(benchSideOption).toInt(&sideOk);
+        if (!facesOk || !strokesOk || !sideOk || paintOptions.faces == 0 || paintOptions.strokes < 1 ||
+            !cre::paint::TiledTexture::validSide(paintOptions.side)) {
+            std::fputs("cre --bench-paint: give the plane's quad count (> 0), --bench-strokes >= 1 and "
+                       "--bench-side a power of two from 512 to 8192\n",
                        stderr);
             return 2;
         }
@@ -436,7 +479,7 @@ int main(int argc, char* argv[]) {
                              : smokeDirtyUpload ? parser.value(smokeDirtyUploadOption)
                              : bench || benchStroke || goldenBrushes || smokeConcurrency ||
                                      smokeQuitMidStroke || smokeLayers || benchLayers || smokeFreeze ||
-                                     smokeStamps || smokePbr
+                                     smokeStamps || smokePbr || smokePaint || benchPaint
                                  ? QString() // the benchmarks and these tests make their own
                                  : parser.positionalArguments().value(0);
     if (!meshPath.isEmpty()) {
@@ -466,7 +509,15 @@ int main(int argc, char* argv[]) {
     std::unique_ptr<cre::app::LayerBenchmark> layerBenchmark;
     std::unique_ptr<cre::app::StampsSmokeTest> stampsTest;
     std::unique_ptr<cre::app::PbrSmokeTest> pbrTest;
-    if (smokePbr) {
+    std::unique_ptr<cre::app::PaintSmokeTest> paintTest;
+    std::unique_ptr<cre::app::PaintBenchmark> paintBenchmark;
+    if (benchPaint) {
+        paintBenchmark = std::make_unique<cre::app::PaintBenchmark>(&window, paintOptions);
+        paintBenchmark->start();
+    } else if (smokePaint) {
+        paintTest = std::make_unique<cre::app::PaintSmokeTest>(&window, parser.value(smokeOutputOption));
+        paintTest->start();
+    } else if (smokePbr) {
         pbrTest = std::make_unique<cre::app::PbrSmokeTest>(&window, parser.value(smokeOutputOption),
                                                            parser.value(goldenDirOption),
                                                            parser.isSet(goldenWriteOption));

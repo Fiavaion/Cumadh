@@ -16,8 +16,11 @@
 //             with d the distance from the dab's centre to the texel's surface point
 //   paint     the brush's operator per texel (ops/paint_op.h): accumulating (Airbrush)
 //             or capped by the stroke mask (every other brush)
-//   record    each tile the stroke touches is copied before its first write; finish()
-//             turns befores and afters into the undo record (paint_delta.h)
+//   record    each tile the stroke touches is copied before its first write, and again
+//             (its "after") by recordAfters() once a batch has written it, so the undo
+//             record (paint_delta.h) grows with the stroke: finish() only copies the
+//             tiles of its last dabs and keeps the changed ones, instead of copying every
+//             touched tile at pen-up (16-24 ms for an 8 k stroke, ADR-019)
 //
 // A dab's tiles are shared out over the pool (one tile per task, each written by one
 // thread from its own data, in a fixed order), so the bits do not depend on the thread
@@ -90,6 +93,10 @@ class PaintStroke : private StrokeStartTiles {
     // One dab placed straight on the surface: centre, radius in world units, strength
     // 0..1 (tests, and symmetry's mirrored dabs later).
     void applyWorldDab(Vec3 centre, float radius, float strength, Vec2 viewportPixels = {1.0f, 1.0f});
+    // Copies the tiles written since the last call as the undo record's afters (on the
+    // pool). The stroke worker calls it after each batch; calling it never changes the
+    // record finish() returns, only when its copies are made.
+    void recordAfters();
     // Paints the remaining dabs and ends the stroke: the undo record of the tiles it
     // changed, or null if it changed none.
     std::unique_ptr<PaintStrokeDelta> finish(std::string label);
@@ -99,6 +106,8 @@ class PaintStroke : private StrokeStartTiles {
   private:
     struct Touched {
         std::unique_ptr<Tile> before; // null: unallocated when the stroke began
+        std::unique_ptr<Tile> after;  // the tile as recordAfters() last copied it
+        bool afterStale = false;      // written since that copy
         std::vector<float> mask;      // capped ops: the stroke mask, per texel
     };
     // The tile being written in one dab, prepared on the stroke's thread.
@@ -135,6 +144,7 @@ class PaintStroke : private StrokeStartTiles {
     PaintStrokeStats m_stats;
 
     std::map<TileKey, Touched> m_touched;
+    std::vector<TileKey> m_stale; // keys whose afterStale is set, in the order they became so
 
     // Scratch, reused between dabs.
     std::vector<sculpt::Dab> m_dabs;

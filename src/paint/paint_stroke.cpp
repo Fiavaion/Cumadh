@@ -174,6 +174,11 @@ void PaintStroke::paintDab(Vec3 centre, float radius, float strength, Vec3 direc
     for (std::size_t slot = 0; slot < tiles.size(); ++slot) {
         painted += m_work[slot].painted;
         m_stack.markDirty(tiles[slot]);
+        Touched& touched = m_touched[tiles[slot]];
+        if (!touched.afterStale) {
+            touched.afterStale = true;
+            m_stale.push_back(tiles[slot]);
+        }
     }
     if (painted > 0) {
         ++m_stats.hits;
@@ -235,6 +240,42 @@ void PaintStroke::paintTile(Work& work, std::size_t slot, const PaintDab& dab, T
                  });
 }
 
+void PaintStroke::recordAfters() {
+    if (m_stale.empty()) {
+        return;
+    }
+    // Each tile's copy is its own (the map does not change meanwhile), so the copies may
+    // run in parallel.
+    std::vector<Touched*> stale;
+    stale.reserve(m_stale.size());
+    for (const TileKey& key : m_stale) {
+        Touched& touched = m_touched.find(key)->second;
+        touched.afterStale = false;
+        stale.push_back(&touched);
+    }
+    std::vector<const Tile*> current(m_stale.size());
+    for (std::size_t i = 0; i < m_stale.size(); ++i) {
+        current[i] = m_layer->texels.find(m_stale[i]); // allocated by the dab that wrote it
+    }
+    const auto copy = [&](std::size_t begin, std::size_t end) {
+        for (std::size_t i = begin; i < end; ++i) {
+            if (current[i] == nullptr) {
+                stale[i]->after.reset();
+            } else if (stale[i]->after) {
+                *stale[i]->after = *current[i]; // same format and size: no allocation
+            } else {
+                stale[i]->after = std::make_unique<Tile>(*current[i]);
+            }
+        }
+    };
+    if (m_pool != nullptr) {
+        m_pool->parallelFor(stale.size(), 8, copy);
+    } else {
+        copy(0, stale.size());
+    }
+    m_stale.clear();
+}
+
 std::unique_ptr<PaintStrokeDelta> PaintStroke::finish(std::string label) {
     if (!m_started) {
         return nullptr;
@@ -245,19 +286,18 @@ std::unique_ptr<PaintStrokeDelta> PaintStroke::finish(std::string label) {
     }
     m_dabs.clear();
     m_started = false;
+    recordAfters(); // the last dabs' tiles; every other after is already copied
 
     std::vector<TileChange> changes;
     for (auto& [key, touched] : m_touched) {
-        const Tile* after = m_layer->texels.find(key);
-        if (sameContent(touched.before.get(), after)) {
+        if (sameContent(touched.before.get(), touched.after.get())) {
             if (touched.before == nullptr) {
                 m_layer->texels.put(key, nullptr); // allocated for the dab, never painted
                 m_stack.markDirty(key);
             }
             continue;
         }
-        changes.push_back(
-            {key, std::move(touched.before), after != nullptr ? std::make_unique<Tile>(*after) : nullptr});
+        changes.push_back({key, std::move(touched.before), std::move(touched.after)});
     }
     m_touched.clear();
     if (changes.empty()) {

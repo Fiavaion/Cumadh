@@ -14,7 +14,9 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QPointer>
 #include <QRegularExpression>
+#include <QThreadPool>
 
 #include <spdlog/spdlog.h>
 
@@ -46,8 +48,16 @@ Material MaterialController::material() const {
 void MaterialController::onSceneChanged() {
     const Scene* scene = m_viewport->scene();
     m_materials.assign(scene != nullptr ? scene->objects.size() : 0, defaultMaterial());
+    m_requests.assign(m_materials.size(), 0);
     m_images.clear();
+    m_failed.clear();
     emit changed();
+}
+
+void MaterialController::refresh(std::size_t index) {
+    if (index < m_materials.size()) {
+        show(index);
+    }
 }
 
 void MaterialController::setMaterial(const Material& material) {
@@ -86,7 +96,8 @@ QString MaterialController::udimPatternFor(const QString& path) {
     return tiles && tiles->size() > 1 ? pattern : path;
 }
 
-std::vector<render::MaterialTextureTile> MaterialController::tilesOf(const QString& path, QString& error) {
+std::vector<std::pair<int, QString>> MaterialController::tileFilesOf(const QString& path,
+                                                                     QString& error) const {
     std::vector<std::pair<int, QString>> files; // tile, file
     if (io::isUdimPattern(toPath(path))) {
         std::string why;
@@ -101,47 +112,94 @@ std::vector<render::MaterialTextureTile> MaterialController::tilesOf(const QStri
             files.emplace_back(tile.tile, QString::fromUtf8(reinterpret_cast<const char*>(utf8.data()),
                                                             static_cast<qsizetype>(utf8.size())));
         }
-    } else {
+    } else if (QFileInfo(path).isFile()) {
         files.emplace_back(kFirstUdim, path);
+    } else {
+        error = tr("there is no file %1").arg(QFileInfo(path).fileName());
     }
-    std::vector<render::MaterialTextureTile> result;
-    for (const auto& [tile, file] : files) {
-        std::shared_ptr<const Image>& image = m_images[file];
-        if (!image) {
+    return files;
+}
+
+void MaterialController::load(std::size_t index, QStringList files) {
+    const uint64_t request = ++m_requests[index];
+    ++m_loading;
+    // Read off the UI thread (TD-001's lesson for meshes, here for 8 k UDIM sets); the
+    // results come back on the UI thread through the application object, which outlives
+    // this controller, and are dropped if the controller is gone.
+    QThreadPool::globalInstance()->start([self = QPointer<MaterialController>(this), index, request, files] {
+        auto images = std::make_shared<std::vector<std::pair<QString, std::shared_ptr<const Image>>>>();
+        auto failures = std::make_shared<std::vector<std::pair<QString, QString>>>();
+        for (const QString& file : files) {
             io::ImageReadResult read = io::readImage(toPath(file));
-            if (!read.ok()) {
-                error = QString::fromStdString(read.error);
-                m_images.remove(file);
-                continue;
+            if (read.ok()) {
+                images->emplace_back(file, std::make_shared<const Image>(std::move(read.image)));
+            } else {
+                failures->emplace_back(file, QString::fromStdString(read.error));
             }
-            image = std::make_shared<const Image>(std::move(read.image));
         }
-        result.push_back({tile, image});
-    }
-    return result;
+        QMetaObject::invokeMethod(
+            qApp,
+            [self, index, request, images, failures] {
+                if (self.isNull()) {
+                    return;
+                }
+                --self->m_loading;
+                for (const auto& [file, image] : *images) {
+                    self->m_images.insert(file, image);
+                    self->m_failed.remove(file);
+                }
+                for (const auto& [file, why] : *failures) {
+                    self->m_failed.insert(file, why);
+                }
+                // A newer request for this object (a later change) shows it when it is in.
+                if (index < self->m_requests.size() && self->m_requests[index] == request) {
+                    self->show(index);
+                }
+                if (self->m_loading == 0) {
+                    emit self->texturesLoaded();
+                }
+            },
+            Qt::QueuedConnection);
+    });
 }
 
 void MaterialController::show(std::size_t index) {
     auto binding = std::make_shared<render::MaterialBinding>();
     binding->material = m_materials[index];
-    QApplication::setOverrideCursor(Qt::WaitCursor);
+    QStringList missing;
     for (std::size_t c = 0; c < kMaterialChannelCount; ++c) {
+        const auto channel = static_cast<MaterialChannel>(c);
+        if (m_paintTiles) {
+            if (std::vector<render::MaterialTextureTile> painted = m_paintTiles(index, channel);
+                !painted.empty()) {
+                binding->textures[c] = std::move(painted); // the paint replaces the file
+                continue;
+            }
+        }
         const MaterialChannelSlot& slot = binding->material.channels[c];
         if (slot.texture.empty()) {
             continue;
         }
         QString error;
-        const QString path = QString::fromStdString(slot.texture);
-        binding->textures[c] = tilesOf(path, error);
+        for (const auto& [tile, file] : tileFilesOf(QString::fromStdString(slot.texture), error)) {
+            if (const auto image = m_images.constFind(file); image != m_images.constEnd()) {
+                binding->textures[c].push_back({tile, *image, nullptr});
+            } else if (const auto failed = m_failed.constFind(file); failed != m_failed.constEnd()) {
+                error = *failed;
+            } else if (!missing.contains(file)) {
+                missing << file;
+            }
+        }
         if (!error.isEmpty()) {
             //: %1 channel name (diffuse, gloss...), %2 why
-            emit message(
-                tr("A %1 texture could not be read: %2")
-                    .arg(QString::fromLatin1(materialChannelId(static_cast<MaterialChannel>(c))), error));
+            emit message(tr("A %1 texture could not be read: %2")
+                             .arg(QString::fromLatin1(materialChannelId(channel)), error));
         }
     }
-    QApplication::restoreOverrideCursor();
-    m_viewport->setMaterial(index, std::move(binding));
+    m_viewport->setMaterial(index, std::move(binding)); // what is in now; the rest follows
+    if (!missing.isEmpty()) {
+        load(index, missing);
+    }
 }
 
 bool MaterialController::setChannelTexture(MaterialChannel channel, const QString& path, QString* error) {
@@ -154,7 +212,7 @@ bool MaterialController::setChannelTexture(MaterialChannel channel, const QStrin
     }
     const QString texture = udimPatternFor(path);
     QString why;
-    if (tilesOf(texture, why).empty()) {
+    if (tileFilesOf(texture, why).empty()) { // the files are read in the background
         if (error != nullptr) {
             *error = tr("%1 could not be read: %2").arg(QFileInfo(path).fileName(), why);
         }
@@ -177,6 +235,7 @@ void MaterialController::clearChannelTexture(MaterialChannel channel) {
 
 void MaterialController::reloadTextures() {
     m_images.clear();
+    m_failed.clear();
     for (std::size_t i = 0; i < m_materials.size(); ++i) {
         show(i);
     }

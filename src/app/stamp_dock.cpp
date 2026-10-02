@@ -117,7 +117,7 @@ void StampDock::fillList() {
 }
 
 void StampDock::sync() {
-    const sculpt::BrushPreset& preset = m_strokes->preset(m_strokes->brush());
+    const sculpt::BrushPreset& preset = m_strokes->activePreset();
     const sculpt::StampOptions& stamp = preset.stamp;
     {
         const QSignalBlocker blocker(m_list);
@@ -154,7 +154,7 @@ void StampDock::sync() {
 }
 
 void StampDock::chooseRow(int row) {
-    sculpt::StampOptions stamp = m_strokes->preset(m_strokes->brush()).stamp;
+    sculpt::StampOptions stamp = m_strokes->activePreset().stamp;
     const QString name = alphaNameAt(m_list, row);
     stamp.enabled = !name.isEmpty(); // §3 Use Stamp
     if (stamp.enabled) {
@@ -165,7 +165,7 @@ void StampDock::chooseRow(int row) {
 }
 
 void StampDock::applyOptions() {
-    sculpt::StampOptions stamp = m_strokes->preset(m_strokes->brush()).stamp;
+    sculpt::StampOptions stamp = m_strokes->activePreset().stamp;
     stamp.rotation = static_cast<sculpt::StampRotation>(m_rotation->currentIndex());
     stamp.angle = static_cast<float>(m_angle->value());
     stamp.scale = static_cast<float>(m_scale->value()) / 100.0f;

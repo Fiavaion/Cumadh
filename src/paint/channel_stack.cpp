@@ -56,14 +56,17 @@ bool ChannelStack::insertLayer(PaintLayer layer, std::size_t index) {
     return true;
 }
 
-bool ChannelStack::removeLayer(uint32_t id) {
+bool ChannelStack::removeLayer(uint32_t id) { return takeLayer(id).has_value(); }
+
+std::optional<PaintLayer> ChannelStack::takeLayer(uint32_t id) {
     const std::optional<std::size_t> index = indexOf(id);
     if (!index) {
-        return false;
+        return std::nullopt;
     }
     markLayerDirty(m_layers[*index]);
+    PaintLayer taken = std::move(m_layers[*index]);
     m_layers.erase(m_layers.begin() + static_cast<std::ptrdiff_t>(*index));
-    return true;
+    return taken;
 }
 
 bool ChannelStack::moveLayer(uint32_t id, std::size_t index) {

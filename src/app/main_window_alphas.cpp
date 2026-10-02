@@ -14,6 +14,8 @@
 #include "app/main_window.h"
 #include "app/material_dock.h"
 #include "app/objects_dock.h"
+#include "app/paint_layers_dock.h"
+#include "app/paint_tools_dock.h"
 #include "app/preset_dock.h"
 #include "app/stamp_dock.h"
 #include "app/stencil_controller.h"
@@ -100,6 +102,11 @@ void MainWindow::addPanelCommands(QMenu* viewMenu) {
          tr("Show the sculpt layers of the shown level, and move the keyboard focus to them"), ""},
         {m_brushDock, "window.sculptToolsPanel", tr("Sculpt Too&ls Panel"),
          tr("Show the brushes and their size and strength, and move the keyboard focus to them"), ""},
+        // PRD M4, MUDBOX_PARITY §1 Paint Tools tray, §7 and §9: painting and paint layers.
+        {m_paintToolsDock, "window.paintToolsPanel", tr("Paint Tools Panel"),
+         tr("Show the paint brushes, colour and channel, and move the keyboard focus to them"), ""},
+        {m_paintLayersDock, "window.paintLayersPanel", tr("Paint Layers Panel"),
+         tr("Show the paint layers of the current channel, and move the keyboard focus to them"), ""},
         {m_falloffDock, "window.falloffPanel", tr("Falloff Pa&nel"),
          tr("Show the current brush's falloff and pressure curves, and move the keyboard focus to them"), ""},
         {m_stampDock, "window.stampsPanel", tr("Stamps Panel"),
@@ -137,7 +144,12 @@ void MainWindow::arrangeDocks() {
     // Layers about one row at 1366 x 768.
     tabifyDockWidget(m_objectsDock, m_layersDock);
     tabifyDockWidget(m_objectsDock, m_cameraDock);
+    tabifyDockWidget(m_objectsDock, m_paintLayersDock); // per channel, beside the sculpt layers
     m_layersDock->raise();
+    // Paint Tools shares Sculpt Tools' place (the tool trays, §1); paint mode brings it
+    // to the front (main_window_paint.cpp).
+    tabifyDockWidget(m_brushDock, m_paintToolsDock);
+    m_brushDock->raise();
     // Left: Stamps, Stencils, Brush Presets, Material and Lights share the column's full
     // height.
     tabifyDockWidget(m_stampDock, m_stencilDock);

@@ -8,10 +8,15 @@
 // (the Objects panel's current row). Each change becomes a render::MaterialBinding for the
 // viewport: the material with the images of its channels' textures, read with io/image
 // (a "<UDIM>" path reads every tile of the set, io/image/udim.h; a plain file is tile
-// 1001). Images are kept by path, so a second material, or the same one changed, does not
-// read a file again; reloadTextures() reads them all again (after they were edited
-// elsewhere). A texture that cannot be read leaves its channel on its constant, and says
-// so through message().
+// 1001). Files are read on a worker thread (an 8 k UDIM set takes seconds): until they are
+// in, the channel shows its constant, then the binding is made again with them; loading()
+// is true meanwhile. Images are kept by path, so a second material, or the same one
+// changed, does not read a file again; reloadTextures() reads them all again (after they
+// were edited elsewhere). A texture that cannot be read leaves its channel on its
+// constant, and says so through message().
+//
+// A channel the object paints (paint_controller.h) shows the paint's live textures
+// instead of its file texture (setPaintTiles).
 //
 // Materials are display settings, not mesh edits: changing one is not an undo step.
 
@@ -21,10 +26,14 @@
 #include <QHash>
 #include <QObject>
 #include <QString>
+#include <QStringList>
 
 #include <cstddef>
+#include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
+#include <utility>
 #include <vector>
 
 namespace cre {
@@ -59,6 +68,14 @@ class MaterialController final : public QObject {
     void clearChannelTexture(MaterialChannel channel);
     // Reads every texture of every object's material again.
     void reloadTextures();
+    // Whether texture files are still being read for a binding.
+    bool loading() const { return m_loading > 0; }
+    // Where painted channels' textures come from (paint_controller.h), and showing object
+    // `index` again after its paint channels changed.
+    using PaintTiles =
+        std::function<std::vector<render::MaterialTextureTile>(std::size_t object, MaterialChannel)>;
+    void setPaintTiles(PaintTiles tiles) { m_paintTiles = std::move(tiles); }
+    void refresh(std::size_t index);
 
     // Material presets (MUDBOX_PARITY §1 "Material Presets"): JSON files. Texture paths are
     // saved as they are; relative paths in a loaded file are relative to it.
@@ -71,17 +88,25 @@ class MaterialController final : public QObject {
   signals:
     void changed(); // the current object, or its material
     void message(const QString& text);
+    // Texture files asked for by a binding have been read (or failed); it is shown.
+    void texturesLoaded();
 
   private:
     void onSceneChanged();
     void show(std::size_t index);
-    // The tiles of `path` (read now or kept from before); empty with `error` if none reads.
-    std::vector<render::MaterialTextureTile> tilesOf(const QString& path, QString& error);
+    // The tile files of `path`: (tile, file) pairs, or empty with `error` if there are none.
+    std::vector<std::pair<int, QString>> tileFilesOf(const QString& path, QString& error) const;
+    // Reads `files` on a worker thread into m_images, then shows object `index` again.
+    void load(std::size_t index, QStringList files);
 
     VulkanViewport* m_viewport;
     ObjectsDock* m_objects;
     std::vector<Material> m_materials; // per scene object
     QHash<QString, std::shared_ptr<const Image>> m_images;
+    QHash<QString, QString> m_failed; // file -> why it could not be read
+    std::vector<uint64_t> m_requests; // per object: the latest show() whose files are loading
+    int m_loading = 0;
+    PaintTiles m_paintTiles;
 };
 
 } // namespace cre::app

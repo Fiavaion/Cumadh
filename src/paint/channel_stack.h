@@ -77,6 +77,8 @@ class ChannelStack {
     bool insertLayer(PaintLayer layer, std::size_t index);
     // Removes the layer; false if there is none.
     bool removeLayer(uint32_t id);
+    // Removes the layer and returns it (for undo), or nothing if there is none.
+    std::optional<PaintLayer> takeLayer(uint32_t id);
     // Moves the layer to `index` (bottom 0).
     bool moveLayer(uint32_t id, std::size_t index);
     bool setOpacity(uint32_t id, float opacity); // clamped to [0, 1]

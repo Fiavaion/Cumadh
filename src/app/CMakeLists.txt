@@ -22,6 +22,19 @@ add_executable(cre
   lights_dock.cpp
   main_window_alphas.cpp
   main_window_materials.cpp
+  main_window_paint.cpp
+  paint_controller.h
+  paint_controller.cpp
+  paint_layers_dock.h
+  paint_layers_dock.cpp
+  paint_stroke_job.h
+  paint_stroke_job.cpp
+  paint_textures.h
+  paint_textures.cpp
+  paint_tools_dock.h
+  paint_tools_dock.cpp
+  channel_setup_dialog.h
+  channel_setup_dialog.cpp
   material_controller.h
   material_controller.cpp
   material_dock.h
@@ -38,6 +51,8 @@ add_executable(cre
   stencil_dock.cpp
   bench_layers.h
   bench_layers.cpp
+  bench_paint.h
+  bench_paint.cpp
   bench_render.h
   bench_render.cpp
   bench_stroke.h
@@ -114,6 +129,8 @@ add_executable(cre
   smoke_nav.cpp
   smoke_pbr.h
   smoke_pbr.cpp
+  smoke_paint.h
+  smoke_paint.cpp
   smoke_tablet.h
   smoke_tablet.cpp
   smoke_test.h

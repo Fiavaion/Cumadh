@@ -41,6 +41,13 @@
 // stamp from the stamp library (alpha_shelf.h) and the viewport's stencil
 // (stencil_controller.h), decoded on the UI thread and shared with the worker.
 //
+// Paint mode (paint_controller.h): a press starts a paint stroke instead, a
+// sculpt::WorkerStroke the PaintController makes, on the same worker; the brush settings
+// these setters change, and the cursor's Size, are then the current paint brush's
+// (activePreset), so the Falloff, Stamps and Sculpt Tools panels and B / M edit the brush
+// that will paint (MUDBOX_PARITY §4 "Falloff applies identically to sculpt and paint
+// tools").
+//
 // The brush cursor (render::BrushCursor): a ring of the current brush's Size follows the
 // pen or mouse over the viewport, while hovering and while sculpting. It is hidden while
 // the pointer is outside the viewport, while Alt (the navigation modifier, §2) is held
@@ -58,13 +65,16 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
+#include <string>
 
 namespace cre::app {
 
 class AlphaShelf;
 class LayerController;
+class PaintController;
 class LevelController;
 class StencilController;
 class PointerInputRecorder;
@@ -93,6 +103,11 @@ class StrokeController final : public QObject {
     // stay null (strokes then write the base detail). A stroke onto a locked, hidden or
     // transparent layer is refused at the press with a status message.
     void setLayers(LayerController* layers) { m_layers = layers; }
+    // Paint mode's strokes and brushes (paint_controller.h); may stay null (no painting).
+    void setPaint(PaintController* paint);
+    // Runs `job` on the stroke worker after everything queued (sculpt::StrokeWorker::run),
+    // under the mesh lock: the paint controller's resend.
+    void runOnWorker(std::function<void()> job);
     // Where strokes find their stamp image and stencil (MUDBOX_PARITY §5); either may
     // stay null (no stamp image, no stencil).
     void setAlphaSources(AlphaShelf* stamps, StencilController* stencil) {
@@ -105,6 +120,9 @@ class StrokeController final : public QObject {
     const sculpt::BrushPreset& preset(sculpt::BrushKind brush) const {
         return m_presets[static_cast<std::size_t>(brush)];
     }
+    // The brush the next stroke uses: the current sculpt brush's, or in paint mode the
+    // current paint brush's (see above). The setters below change this one.
+    const sculpt::BrushPreset& activePreset() const;
     // The current brush's Size (screen pixels, 1 to BrushPreset::kMaxSize) and Strength
     // (0-100), clamped.
     void setSize(float pixels);
@@ -181,6 +199,9 @@ class StrokeController final : public QObject {
     void endStroke();
     void joinWorker();
     void onStrokeFinished(sculpt::StrokeOutcome& outcome);
+    sculpt::BrushPreset& currentPreset();
+    // A paint stroke on `object` (paint mode); false if it was refused.
+    bool beginPaintStroke(std::size_t object, const sculpt::StrokeSettings& sculptSettings);
     std::optional<std::size_t> objectUnder(QPointF pixel) const;
     void adjustTo(float x);
     // The brush cursor after `sample`: where it is, and whether navigation hides it.
@@ -196,6 +217,7 @@ class StrokeController final : public QObject {
     LayerController* m_layers = nullptr;
     AlphaShelf* m_stamps = nullptr;
     StencilController* m_stencil = nullptr;
+    PaintController* m_paint = nullptr;
     std::unique_ptr<sculpt::StrokeWorker> m_worker;
 
     sculpt::BrushKind m_brush = sculpt::BrushKind::Sculpt;
@@ -204,6 +226,7 @@ class StrokeController final : public QObject {
     uint64_t m_seen = 0;                                         // samples of the recorder handled
     bool m_pressed = false;                                      // between a stroke's press and its end
     sculpt::BrushKind m_strokeBrush = sculpt::BrushKind::Sculpt; // the brush of that stroke
+    std::string m_strokeLabel;                                   // its undo entry's label (the brush id)
     int m_inFlight = 0;                                          // strokes the worker has not finished
     Totals m_totals;
 

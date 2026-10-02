@@ -3,6 +3,7 @@
 #include "app/alpha_shelf.h"
 #include "app/layer_controller.h"
 #include "app/level_controller.h"
+#include "app/paint_controller.h"
 #include "app/stencil_controller.h"
 #include "app/symmetry_controller.h"
 #include "app/viewport/pointer_input.h"
@@ -116,7 +117,43 @@ void StrokeController::joinWorker() {
     }
 }
 
+void StrokeController::setPaint(PaintController* paint) {
+    m_paint = paint;
+    // The active brush changes with the mode and the paint brush: the panels and the
+    // cursor show the new one's settings.
+    const auto refresh = [this] {
+        emit settingsChanged();
+        updateCursor();
+    };
+    connect(m_paint, &PaintController::modeChanged, this, refresh);
+    connect(m_paint, &PaintController::brushChanged, this, refresh);
+    connect(m_paint, &PaintController::settingsChanged, this, refresh);
+}
+
+void StrokeController::runOnWorker(std::function<void()> job) {
+    if (m_worker) {
+        m_worker->run(std::move(job), m_viewport->sharedMeshLock(), m_viewport->sharedScene());
+    }
+}
+
+sculpt::BrushPreset& StrokeController::currentPreset() {
+    if (m_paint != nullptr && m_paint->paintMode()) {
+        return m_paint->currentPreset();
+    }
+    return m_presets[static_cast<std::size_t>(m_brush)];
+}
+
+const sculpt::BrushPreset& StrokeController::activePreset() const {
+    if (m_paint != nullptr && m_paint->paintMode()) {
+        return m_paint->currentPreset();
+    }
+    return m_presets[static_cast<std::size_t>(m_brush)];
+}
+
 void StrokeController::setBrush(sculpt::BrushKind brush) {
+    if (m_paint != nullptr) {
+        m_paint->setPaintMode(false); // a sculpt brush sculpts
+    }
     if (brush != m_brush) {
         m_brush = brush;
         emit brushChanged(brush);
@@ -126,7 +163,7 @@ void StrokeController::setBrush(sculpt::BrushKind brush) {
 }
 
 void StrokeController::setSpacing(float fraction) {
-    sculpt::BrushPreset& preset = m_presets[static_cast<std::size_t>(m_brush)];
+    sculpt::BrushPreset& preset = currentPreset();
     const float value =
         std::clamp(fraction, sculpt::BrushPreset::kMinSpacing, sculpt::BrushPreset::kMaxSpacing);
     if (value != preset.spacing) {
@@ -136,7 +173,7 @@ void StrokeController::setSpacing(float fraction) {
 }
 
 void StrokeController::setSteadyStroke(bool on) {
-    sculpt::BrushPreset& preset = m_presets[static_cast<std::size_t>(m_brush)];
+    sculpt::BrushPreset& preset = currentPreset();
     if (on != preset.steadyStroke) {
         preset.steadyStroke = on;
         emit settingsChanged();
@@ -144,7 +181,7 @@ void StrokeController::setSteadyStroke(bool on) {
 }
 
 void StrokeController::setSteadyStrokeDistance(float pixels) {
-    sculpt::BrushPreset& preset = m_presets[static_cast<std::size_t>(m_brush)];
+    sculpt::BrushPreset& preset = currentPreset();
     const float value = std::clamp(std::round(pixels), 0.0f, sculpt::BrushPreset::kMaxSteadyStrokeDistance);
     if (value != preset.steadyStrokeDistance) {
         preset.steadyStrokeDistance = value;
@@ -153,7 +190,7 @@ void StrokeController::setSteadyStrokeDistance(float pixels) {
 }
 
 void StrokeController::setSmoothing(float pixels) {
-    sculpt::BrushPreset& preset = m_presets[static_cast<std::size_t>(m_brush)];
+    sculpt::BrushPreset& preset = currentPreset();
     const float value = std::clamp(std::round(pixels), 0.0f, sculpt::BrushPreset::kMaxSmoothing);
     if (value != preset.smoothing) {
         preset.smoothing = value;
@@ -162,7 +199,7 @@ void StrokeController::setSmoothing(float pixels) {
 }
 
 void StrokeController::setFalloff(const sculpt::FalloffCurve& curve) {
-    sculpt::BrushPreset& preset = m_presets[static_cast<std::size_t>(m_brush)];
+    sculpt::BrushPreset& preset = currentPreset();
     if (!(curve == preset.falloff)) {
         preset.falloff = curve;
         emit settingsChanged();
@@ -170,7 +207,7 @@ void StrokeController::setFalloff(const sculpt::FalloffCurve& curve) {
 }
 
 void StrokeController::setSizeOnPressure(const sculpt::PressureMapping& mapping) {
-    sculpt::BrushPreset& preset = m_presets[static_cast<std::size_t>(m_brush)];
+    sculpt::BrushPreset& preset = currentPreset();
     if (!(mapping == preset.sizeOnPressure)) {
         preset.sizeOnPressure = mapping;
         emit settingsChanged();
@@ -178,7 +215,7 @@ void StrokeController::setSizeOnPressure(const sculpt::PressureMapping& mapping)
 }
 
 void StrokeController::setStrengthOnPressure(const sculpt::PressureMapping& mapping) {
-    sculpt::BrushPreset& preset = m_presets[static_cast<std::size_t>(m_brush)];
+    sculpt::BrushPreset& preset = currentPreset();
     if (!(mapping == preset.strengthOnPressure)) {
         preset.strengthOnPressure = mapping;
         emit settingsChanged();
@@ -196,7 +233,7 @@ void StrokeController::setStamp(const sculpt::StampOptions& stamp) {
     value.fade = std::clamp(value.fade, 0.0f, 1.0f);
     value.spacing =
         std::clamp(value.spacing, sculpt::BrushPreset::kMinSpacing, sculpt::BrushPreset::kMaxSpacing);
-    sculpt::BrushPreset& preset = m_presets[static_cast<std::size_t>(m_brush)];
+    sculpt::BrushPreset& preset = currentPreset();
     if (!(value == preset.stamp)) {
         preset.stamp = value;
         emit settingsChanged();
@@ -219,7 +256,7 @@ bool StrokeController::applyPreset(const sculpt::BrushPreset& preset) {
 }
 
 void StrokeController::setSize(float pixels) {
-    sculpt::BrushPreset& preset = m_presets[static_cast<std::size_t>(m_brush)];
+    sculpt::BrushPreset& preset = currentPreset();
     const float size = std::clamp(std::round(pixels), 1.0f, sculpt::BrushPreset::kMaxSize);
     if (size != preset.size) {
         preset.size = size;
@@ -229,7 +266,7 @@ void StrokeController::setSize(float pixels) {
 }
 
 void StrokeController::setStrength(float strength) {
-    sculpt::BrushPreset& preset = m_presets[static_cast<std::size_t>(m_brush)];
+    sculpt::BrushPreset& preset = currentPreset();
     const float value = std::clamp(std::round(strength), 0.0f, 100.0f);
     if (value != preset.strength) {
         preset.strength = value;
@@ -324,7 +361,7 @@ void StrokeController::trackCursor(const input::PointerSample& sample, Qt::Keybo
 
 void StrokeController::updateCursor() {
     if (m_cursorInside && !m_cursorHidden) {
-        m_viewport->showBrushCursor(m_cursorAt, preset(m_brush).size);
+        m_viewport->showBrushCursor(m_cursorAt, activePreset().size);
     } else {
         m_viewport->hideBrushCursor();
     }
@@ -357,7 +394,7 @@ void StrokeController::handleSample(const input::PointerSample& sample, Qt::Keyb
             m_armed = Adjust::None;
             m_adjusting = adjust;
             m_adjustStartX = sample.position.x;
-            m_adjustStartValue = adjust == Adjust::Size ? preset(m_brush).size : preset(m_brush).strength;
+            m_adjustStartValue = adjust == Adjust::Size ? activePreset().size : activePreset().strength;
             return;
         }
         if (!tip || sample.kind == input::PointerKind::Eraser || navigationClaims(kLeft, modifiers)) {
@@ -434,6 +471,21 @@ void StrokeController::beginStroke(const input::PointerSample& sample, Qt::Keybo
         }
     }
 
+    if (m_paint != nullptr && m_paint->paintMode()) {
+        sculpt::StrokeSettings paintAlphas; // the stamp and stencil a paint stroke takes too (§5)
+        paintAlphas.preset = activePreset();
+        if (m_stamps != nullptr && paintAlphas.preset.stamp.enabled) {
+            paintAlphas.stampImage = m_stamps->image(QString::fromStdString(paintAlphas.preset.stamp.image));
+        }
+        if (m_stencil != nullptr) {
+            paintAlphas.stencil = m_stencil->strokeStencil();
+        }
+        if (beginPaintStroke(*object, paintAlphas)) {
+            enqueue(sample);
+            emit strokeStateChanged();
+        }
+        return;
+    }
     // §3 Smooth on Shift: the Smooth brush at the current brush's size. The Freeze brush
     // keeps painting the mask: Shift smooths it, Ctrl erases, Ctrl+Shift inverts (§3
     // Freeze row; freeze_stroke.h).
@@ -443,7 +495,7 @@ void StrokeController::beginStroke(const input::PointerSample& sample, Qt::Keybo
     settings.brush = shift && !freeze ? sculpt::BrushKind::Smooth : m_brush;
     settings.preset = preset(settings.brush);
     if (shift && !freeze) {
-        settings.preset.size = preset(m_brush).size;
+        settings.preset.size = activePreset().size;
     }
     settings.smooth = shift && freeze;
     settings.invert = (modifiers & Qt::ControlModifier) != 0; // §3 Invert (Ctrl)
@@ -466,6 +518,7 @@ void StrokeController::beginStroke(const input::PointerSample& sample, Qt::Keybo
         settings.stencil = m_stencil->strokeStencil();
     }
     m_strokeBrush = settings.brush;
+    m_strokeLabel = std::string(sculpt::brushId(m_strokeBrush));
     // The worker shares ownership of the scene (through the mesh) and of the lock
     // (ADR-011), so neither can be freed under it.
     m_worker->beginStroke(m_viewport->sharedMesh(*object), *object, settings, m_viewport->camera(),
@@ -474,6 +527,22 @@ void StrokeController::beginStroke(const input::PointerSample& sample, Qt::Keybo
     ++m_inFlight;
     enqueue(sample);
     emit strokeStateChanged();
+}
+
+bool StrokeController::beginPaintStroke(std::size_t object, const sculpt::StrokeSettings& sculptSettings) {
+    QString refusal;
+    std::unique_ptr<sculpt::WorkerStroke> stroke = m_paint->makeStroke(
+        object, m_viewport->camera(), sculptSettings.stampImage, sculptSettings.stencil, &refusal);
+    if (!stroke) {
+        emit message(refusal);
+        return false;
+    }
+    m_strokeLabel = std::string(paint::paintBrushId(m_paint->brush())); // names its undo entry
+    m_worker->beginStroke(std::move(stroke), m_viewport->sharedMesh(object), object,
+                          m_viewport->sharedMeshLock());
+    m_pressed = true;
+    ++m_inFlight;
+    return true;
 }
 
 void StrokeController::enqueue(const input::PointerSample& sample) {
@@ -490,7 +559,7 @@ void StrokeController::endStroke() {
         return;
     }
     m_pressed = false;
-    m_worker->endStroke(std::string(sculpt::brushId(m_strokeBrush)));
+    m_worker->endStroke(m_strokeLabel);
 }
 
 void StrokeController::onStrokeFinished(sculpt::StrokeOutcome& outcome) {
@@ -529,10 +598,10 @@ void StrokeController::adjustTo(float x) {
     const float dx = x - m_adjustStartX;
     if (m_adjusting == Adjust::Size) {
         setSize(m_adjustStartValue + dx);
-        emit message(tr("Brush size: %1 px").arg(QLocale().toString(preset(m_brush).size, 'f', 0)));
+        emit message(tr("Brush size: %1 px").arg(QLocale().toString(activePreset().size, 'f', 0)));
     } else if (m_adjusting == Adjust::Strength) {
         setStrength(m_adjustStartValue + dx * kStrengthPerPixel);
-        emit message(tr("Brush strength: %1").arg(QLocale().toString(preset(m_brush).strength, 'f', 0)));
+        emit message(tr("Brush strength: %1").arg(QLocale().toString(activePreset().strength, 'f', 0)));
     }
 }
 

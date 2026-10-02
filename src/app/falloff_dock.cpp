@@ -110,12 +110,12 @@ FalloffDock::FalloffDock(StrokeController* strokes, QWidget* parent)
     connect(m_preset, &QComboBox::activated, this, &FalloffDock::applyPreset);
     connect(m_reset, &QPushButton::clicked, this, &FalloffDock::reset);
     connect(m_strengthOnPressure, &QCheckBox::toggled, this, [this](bool on) {
-        sculpt::PressureMapping mapping = m_strokes->preset(m_strokes->brush()).strengthOnPressure;
+        sculpt::PressureMapping mapping = m_strokes->activePreset().strengthOnPressure;
         mapping.enabled = on;
         m_strokes->setStrengthOnPressure(mapping);
     });
     connect(m_sizeOnPressure, &QCheckBox::toggled, this, [this](bool on) {
-        sculpt::PressureMapping mapping = m_strokes->preset(m_strokes->brush()).sizeOnPressure;
+        sculpt::PressureMapping mapping = m_strokes->activePreset().sizeOnPressure;
         mapping.enabled = on;
         m_strokes->setSizeOnPressure(mapping);
     });
@@ -127,7 +127,7 @@ FalloffDock::FalloffDock(StrokeController* strokes, QWidget* parent)
 FalloffDock::Curve FalloffDock::shownCurve() const { return static_cast<Curve>(m_curve->currentIndex()); }
 
 void FalloffDock::sync() {
-    const sculpt::BrushPreset& preset = m_strokes->preset(m_strokes->brush());
+    const sculpt::BrushPreset& preset = m_strokes->activePreset();
     const QString brush = brushName(m_strokes->brush());
     const sculpt::FalloffCurve* shown = &preset.falloff;
     switch (shownCurve()) {
@@ -169,7 +169,7 @@ void FalloffDock::sync() {
 
 void FalloffDock::applyEdit() {
     const sculpt::FalloffCurve curve = m_editor->curve();
-    const sculpt::BrushPreset& preset = m_strokes->preset(m_strokes->brush());
+    const sculpt::BrushPreset& preset = m_strokes->activePreset();
     switch (shownCurve()) {
     case Curve::Falloff: m_strokes->setFalloff(curve); break;
     case Curve::StrengthOnPressure: {
@@ -197,7 +197,7 @@ void FalloffDock::applyPreset(int index) {
 void FalloffDock::reset() {
     // §4 "reset": the brush's own default falloff, or the straight pressure mapping.
     const sculpt::BrushPreset defaults = sculpt::defaultBrushPreset(m_strokes->brush());
-    const sculpt::BrushPreset& preset = m_strokes->preset(m_strokes->brush());
+    const sculpt::BrushPreset& preset = m_strokes->activePreset();
     switch (shownCurve()) {
     case Curve::Falloff: m_strokes->setFalloff(defaults.falloff); break;
     case Curve::StrengthOnPressure: {

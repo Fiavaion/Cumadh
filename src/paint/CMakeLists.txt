@@ -28,6 +28,8 @@ add_library(cre_paint STATIC
   ops/projection_op.cpp
   paint_delta.h
   paint_delta.cpp
+  paint_layer_commands.h
+  paint_layer_commands.cpp
   paint_persistence.h
   paint_persistence.cpp
   paint_settings.h

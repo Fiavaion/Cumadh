@@ -15,6 +15,13 @@
 // A Freeze brush stroke runs through a FreezeStroke (freeze_stroke.h) instead of the
 // StrokeEngine: it writes the freeze mask, and its patches carry the overlay.
 //
+// Any other kind of stroke (a paint stroke, app/paint_stroke_job.h) comes as a
+// WorkerStroke: the worker runs its samples in the same batches, under the same mesh lock,
+// and calls its flush() where it would build a sculpt patch. Jobs (run()) are queued
+// between strokes and run in order with them, under the worker's ownership of the scene
+// (they count as strokes for strokeInProgress()): what must change paint data on the
+// one thread that paints it.
+//
 // The UI thread only appends to the queue (a mutex and a condition variable; a copy per
 // sample). The worker drains everything queued so far as one batch: it applies the
 // batch's dabs, then turns the BVH leaves they dirtied into one patch (positions and
@@ -99,6 +106,24 @@ struct StrokeOutcome {
 
 using PatchSink =
     std::function<void(std::size_t object, std::shared_ptr<const VertexPatch> patch, uint64_t sourceNs)>;
+
+// A stroke the worker runs through this interface instead of the sculpt engine (a paint
+// stroke). Every call is on the worker thread, with the mesh lock held.
+class WorkerStroke {
+  public:
+    virtual ~WorkerStroke() = default;
+    // Starts the stroke, with the worker's pool for its per-dab work. False: refused,
+    // nothing will be done (the outcome reports started = false).
+    virtual bool begin(WorkerPool& pool) = 0;
+    virtual void add(const input::PointerSample& sample, Vec2 viewportPixels) = 0;
+    // The last dabs, and the undo record (null if nothing changed).
+    virtual std::unique_ptr<Command> finish(std::string label) = 0;
+    // After each batch and after finish(): hands what the batch changed to the renderer.
+    // `sourceNs`: the earliest pen sample behind it (0 if unknown).
+    virtual void flush(uint64_t sourceNs) = 0;
+    // Dabs and hits so far (StrokeStats::dabs, hits; the rest as the stroke fills it).
+    virtual StrokeStats stats() const = 0;
+};
 using StrokeFinished = std::function<void(StrokeOutcome& outcome)>;
 
 class StrokeWorker {
@@ -119,6 +144,15 @@ class StrokeWorker {
     // behind each other.
     void beginStroke(std::shared_ptr<MultiresMesh> mesh, std::size_t object, const StrokeSettings& settings,
                      const Camera& camera, std::shared_ptr<std::timed_mutex> meshLock);
+    // Starts a WorkerStroke (see above) on `mesh`, scene object `object`; the samples and
+    // the end come through addSample and endStroke as for any stroke.
+    void beginStroke(std::unique_ptr<WorkerStroke> stroke, std::shared_ptr<MultiresMesh> mesh,
+                     std::size_t object, std::shared_ptr<std::timed_mutex> meshLock);
+    // Runs `job` on the worker thread after everything queued so far, holding `meshLock`
+    // (may be null) and sharing ownership of `keepAlive` (the scene it works on) until it
+    // has run. strokeInProgress() is true from here until it has.
+    void run(std::function<void()> job, std::shared_ptr<std::timed_mutex> meshLock,
+             std::shared_ptr<const void> keepAlive);
     void addSample(const StrokeSample& sample);
     // Ends the stroke; `label` names its undo entry.
     void endStroke(std::string label);
@@ -131,7 +165,7 @@ class StrokeWorker {
 
   private:
     struct Item {
-        enum class Kind { Begin, Sample, End } kind = Kind::Sample;
+        enum class Kind { Begin, Sample, End, Job } kind = Kind::Sample;
         StrokeSample sample;
         std::shared_ptr<MultiresMesh> mesh;
         std::size_t object = 0;
@@ -139,6 +173,9 @@ class StrokeWorker {
         Camera camera;
         std::shared_ptr<std::timed_mutex> meshLock;
         std::string label;
+        std::unique_ptr<WorkerStroke> custom; // Begin of a WorkerStroke
+        std::function<void()> job;            // Job
+        std::shared_ptr<const void> keepAlive;
     };
 
     void run();
@@ -161,9 +198,10 @@ class StrokeWorker {
     // work with (dab_alpha.h), kept for the worker's lifetime: started by the first
     // stamped or stencilled dab large enough to share.
     WorkerPool m_pool;
-    // The open stroke: m_engine, or m_freeze for the Freeze brush.
+    // The open stroke: m_engine, m_freeze for the Freeze brush, or m_custom.
     std::unique_ptr<StrokeEngine> m_engine;
     std::unique_ptr<FreezeStroke> m_freeze;
+    std::unique_ptr<WorkerStroke> m_custom;
     std::shared_ptr<MultiresMesh> m_mesh;
     std::size_t m_object = 0;
     std::shared_ptr<std::timed_mutex> m_meshLock;

@@ -159,7 +159,7 @@ void BrushDock::addSection(QWidget* section) {
 }
 
 void BrushDock::sync() {
-    const sculpt::BrushPreset& preset = m_strokes->preset(m_strokes->brush());
+    const sculpt::BrushPreset& preset = m_strokes->activePreset();
     const int size = static_cast<int>(preset.size);
     const int strength = static_cast<int>(preset.strength);
     const QSignalBlocker a(m_sizeSlider);

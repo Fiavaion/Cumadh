@@ -121,6 +121,16 @@ class LevelController final : public QObject {
     void runLayerCommand(std::size_t object, std::unique_ptr<Command> command, QString done,
                          std::function<void(bool applied)> then = nullptr);
 
+    // ---- Paint (ADR-019, the M4 paint slice) ----
+    // Paint commands and paint strokes run here like the others; afterwards the paint
+    // they changed must reach the GPU. `flush` is asked on the UI thread for each job and
+    // returns what that job runs on the worker, under the mesh lock, after its command
+    // (redo, undo or a layer command): the paint controller's flush of every object's
+    // dirty paint tiles (paint_controller.h). May stay unset.
+    void setPaintFlush(std::function<std::function<void(uint64_t sourceNs)>()> flush) {
+        m_paintFlush = std::move(flush);
+    }
+
     // ---- History ----
     // Records a stroke the stroke worker applied (UI thread, after it finished).
     void recordStroke(std::unique_ptr<Command> stroke);
@@ -189,6 +199,7 @@ class LevelController final : public QObject {
     bool m_shutDown = false;
     bool m_clearWhenIdle = false; // a new scene arrived while a command was lent
     std::function<bool()> m_strokeBusy;
+    std::function<std::function<void(uint64_t)>()> m_paintFlush;
     std::optional<MemoryBudget> m_budgetOverride;
     UndoStack m_history;
 };
