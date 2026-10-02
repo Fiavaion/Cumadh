@@ -247,6 +247,7 @@ or EXR (float) per UDIM tile; `presets/` is not written yet (M6).
 | ADR-020 | 2026-10-02 | `.cre` v1: a zip (minizip-ng, in `cre_io` only; JSON deflated, blobs and images stored) of a versioned manifest, versioned little-endian blobs (base mesh, 64-vertex offset blocks for base detail and sculpt layers, freeze masks), material and light rig JSON and paint layers as PNG/EXR per UDIM tile; levels rebuilt by subdivision on load with their offsets put back (finals bit for bit, a hash to notice otherwise); newer versions refused, damaged files refused by entry; written via a temp file and rename; paint read from and adopted by `PaintController`, its one owner (amended at the m4 merge) |
 | ADR-021 | 2026-10-02 | FBX export through Cré's own binary FBX 7.4 writer (geometry, UVs, Phong material, textures; checked by ufbx and a scripted Blender import), not Assimp; OBJ export with an MTL; export writes the shown or a chosen level, copies textures, paint composites (and layers) per UDIM tile, and sculpt layers flattened or one mesh file per layer |
 | ADR-022 | 2026-10-02 | Paint textures on the GPU change in place: one image per painted UDIM tile, made all zero, then written only by patches of the changed 64 x 64 blocks with their mip texels, computed on the CPU exactly as a full upload computes them, recorded into the next frame through the slot's staging buffer and applied in the order they were made |
+| ADR-023 | 2026-10-02 | GPU texture painting: the stroke worker keeps the CPU front half (sampler, ray cast, faces, binned UV triangles, op and alpha frames) and posts each batch as a job; the render thread runs compute passes over 64 x 64 texel tiles in a per-channel tile pool (a cache of the CPU tiles), composites, writes the display's blocks and mips, and reads back at pen-up; CPU tiles stay authoritative between strokes, undo/save/export unchanged; GPU within 1 LSB of the CPU reference, deterministic per device; CPU path kept for tests and as fallback |
 
 ADR-009 amended 2026-10-02 (M4 slice 1, TD-006): on dense levels BVH leaves are cut below a base face into *cells* (runs of a lower level's face descendants), so a leaf never exceeds 1024 faces.
 
@@ -1693,3 +1694,97 @@ is out of the question, and the display must show exactly what the composite hol
   (it would need the mesh lock in the frame loop, which a level job may hold while it waits
   for the render thread).
 - **Measured:** docs/STATUS.md M4 paint slice (`cre --bench-paint`, `cre_paint_bench --batch`).
+
+### ADR-023: GPU texture painting, CPU tiles authoritative between strokes
+
+**Status: accepted (2026-10-02, M4 GPU paint slice); results below once measured.** PRD M4
+must "8 k paint stroke latency <= 32 ms" fails on the CPU path (TD-011): at the brief's load a
+dab reaches about 330-420 k texels at about 8 ms of CPU work, and a 200 Hz pen brings about two
+dabs every 5 ms. User decision (2026-10-02): "GPU painting + recommend NVIDIA". PRD D9 put GPU
+brush work after CPU evaluation ("CPU first; GPU compute later"); the CPU path (ADR-019) stays
+the deterministic reference and the fallback. PRD D3 holds: Vulkan 1.3 core through the RHI,
+compute shaders only, on any 1.3 device (MoltenVK on Apple M2, lavapipe in the Linux tests).
+
+- **(a) Where the paint lives.** The CPU `PaintDocument` (ADR-019) stays the authority
+  between strokes: undo records, `.cre` save (ADR-020), export (ADR-021) and bake read it as
+  before. The GPU holds, per painted channel, a *tile pool*: one storage buffer of 64 x 64
+  tiles in exactly the CPU tile's bytes (the stack's format: 8-bit sRGB or linear, 16-bit,
+  float; 2 or 4 channels), used as a cache. The stroke worker (one writer, ADR-011) decides
+  which (layer, tile) lives in which slot and uploads a CPU tile the first time a job needs it;
+  tiles nobody is writing may be evicted and uploaded again later. During a stroke the GPU is
+  ahead for the painted layer: its tiles change only on the GPU, and the CPU layer keeps the
+  stroke's start. At pen-up the worker asks for a readback of every layer tile the stroke
+  touched and every composite tile it recomposited, waits for it (bounded, 2 s), copies the
+  bytes into the CPU document unchanged and builds the `PaintStrokeDelta` from the CPU's
+  befores and those afters: undo and redo are bit-exact against what the GPU held, by
+  construction. In GPU mode *every* composite tile and every display write comes from the GPU
+  (strokes, the flush after undo, redo and layer commands, and adopting a loaded document),
+  and composites are read back the same way, so the display, the CPU composite and an export
+  are the same bytes, and a composite after Save -> Open or after undo is bit-identical to the
+  one before (the GPU is deterministic). A render thread that starts again re-displays the CPU
+  composite as it is. If a job cannot finish (the render thread stopped or restarted, a
+  readback times out, the tile budget is exceeded), the stroke is replayed on the CPU from its
+  recorded samples (the CPU layer still holds its start), with a status message; the replayed
+  composite is the CPU's and is displayed through the GPU engine.
+- **(b) The algorithm: compute over texel tiles, a port of `dab_texels.h`.** The worker keeps
+  the CPU front half unchanged (`StrokeSampler`, BVH ray cast, `gatherFaces`,
+  `DabTriangles::build` and its tile bins, the falloff LUT, `DabAlpha`'s stamp and stencil
+  frames, each op's per-dab state: the Dry Brush plane, Clone's source tiles, Projection's
+  image frame and camera). A job carries the triangles (texel-space corners, area, UDIM, world
+  corners, normal), the bins, the dabs, the tiles' coverage rows and per tile its pool slots
+  (layer, stroke start, stroke mask). The paint shader runs one workgroup per tile: every
+  texel finds its triangle as `forEachTexel` does (the first triangle of the bin whose edge
+  functions all have the area's sign or are 0, computed with `precise` so the inside decision
+  and the edge values round as on the CPU; then, for an uncovered texel, the nearest triangle
+  within the padding, the earlier on a tie), its surface point, its weight (falloff LUT lerp x
+  strength x stamp x stencil x the op's factor) and the op: capped ops (Paint, Dry, Clone,
+  Projection, Erase) through a float stroke mask per texel and the stroke-start copy of the
+  tile, the Airbrush accumulating; then `paintOver` and the format's encoding (sRGB by the same
+  255 thresholds as `texture_format.h`, integer rounding as `unitToUInt8/16`, decoding through
+  the CPU's own tables, uploaded once). Batches follow ADR-019: Paint Brush and Paint Erase
+  without a stamp resolve all the dabs of a worker batch in one pass (largest weight), every
+  other stroke one pass per dab, in order. The composite shader composites every visible layer
+  bottom first at each dirty key (`compositeLayer`, the eleven W3C modes), and the display
+  shader writes the composite block's levels 0-6 and, from a per-UDIM buffer of block values,
+  one texel of each level above, encoded as `textureFromImage` does (the same 2 x 2 order,
+  `precise`, sRGB by the display thresholds, halves rounded to nearest even in integer code),
+  then copies them into the `LiveTexture`'s image (ADR-022). Rejected: rasterising the UV
+  triangles with the graphics pipeline (its top-left fill rule and its own barycentrics do not
+  reproduce the CPU's edge-inclusive first-triangle rule, so island borders and the seam
+  padding would differ from the reference by whole texels, and a render target per region
+  adds layout traffic); dense per-layer images (an 8 k RGBA8 UDIM tile is 256 MB per layer,
+  1 GB as float); mips by blits (ADR-022: not linear-light, not bit-exact).
+- **(c) Equivalence with the CPU reference** (pre-registered). Fixed strokes with every brush
+  (Paint, Airbrush, Dry, Clone, Projection, Erase; a stamp and a stencil) and every blend
+  mode, in 8-bit sRGB, 8-bit linear, 16-bit and float stacks, painted once by the CPU path and
+  once by the GPU, compared texel by texel over every touched layer tile and composite tile.
+  Pass: for integer formats every sample within 1 LSB, for float |d| <= 2^-18 x max(1, |v|);
+  except that texels whose owning triangle differs (a texel centre on an edge to within float
+  rounding, or at the padding's limit) may differ more, and there must be at most 0.05 % of the
+  painted texels of those. GPU results must be bit-identical when the same strokes are painted
+  twice on the same device (determinism), and the display image must equal the CPU's
+  `blockLevels` of the read-back composite byte for byte.
+- **(d) Threads.** The stroke worker builds a job per batch and posts it to the render thread
+  (`RenderThread::postPaintJob`, like the patches of ADR-011/022); the render thread records it
+  into a command buffer of its own and submits it at once on the one queue, before the next
+  frame, whose first commands are ordered after it by a barrier; it never reads the CPU
+  document and never waits for a worker (ADR-006). The UI thread never waits. The worker waits
+  only at pen-up, and the level worker after a flush, for a readback (bounded; the render
+  thread signals it after the submission's fence). A job for a render thread that has gone, or
+  that does not know the channel's pool (it restarted), is refused and its readback reported
+  failed at once, so nothing waits out its timeout for a lost job.
+- **(e) Pass rule** (pre-registered, before any measurement). On the RTX 3080 Laptop here,
+  release, machine idle, `cre --bench-paint 1000000` (1 M faces, one 8192 x 8192 Diffuse
+  tile, Paint Brush 50 px, 200 Hz pen moving 10 px a sample, 10 strokes of 120 samples) at
+  spacing 0.1 and at spacing 0.25, each run on the CPU path and on the GPU path interleaved
+  (CPU, GPU, CPU, GPU per spacing): the GPU path **passes** if every GPU run's pen-sample to
+  frame-submitted latency has p95 <= 32 ms at both spacings, with undo bit-exact and no
+  validation error. Reported beside it: p50, p95, max, and GPU milliseconds per dab
+  (timestamps around the paint submissions). If a GPU run misses, the numbers are recorded for
+  a user decision; the measure is not changed.
+- **Memory budget.** A pool grows by doubling, up to the smallest of the device's
+  `maxStorageBufferRange`, 2 GiB and half its largest device-local heap; all pools together
+  stay under that half heap. Tiles of other layers and of finished strokes are evicted first
+  (least recently used); the tiles a stroke is writing are not. A stroke whose own tiles do
+  not fit is painted on the CPU instead, with a message naming the budget. An 8 k RGBA8 UDIM
+  tile fully painted is 256 MB per layer (16 KB a tile), float RGBA 1 GB.
