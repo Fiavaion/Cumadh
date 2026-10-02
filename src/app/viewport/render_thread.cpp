@@ -242,8 +242,10 @@ void RenderThread::run() {
             return m_frameRequested && m_state.exposed && m_state.pixelSize.width > 0 &&
                    m_state.pixelSize.height > 0;
         };
-        m_wake.wait(lock,
-                    [&] { return m_stopRequested || !m_jobs.empty() || !m_patches.empty() || canDraw(); });
+        m_wake.wait(lock, [&] {
+            return m_stopRequested || !m_jobs.empty() || !m_patches.empty() || !m_paintJobs.empty() ||
+                   canDraw();
+        });
         if (m_stopRequested) {
             break;
         }
@@ -251,6 +253,8 @@ void RenderThread::run() {
         jobs.swap(m_jobs);
         PatchQueue patches;
         patches.swap(m_patches);
+        std::vector<QueuedPaintJob> paintJobs;
+        paintJobs.swap(m_paintJobs);
         const bool frame = canDraw();
         FrameState state = m_state;
         const bool readback = frame && m_readbackRequested;
@@ -260,11 +264,12 @@ void RenderThread::run() {
         }
         lock.unlock();
 
-        if (!jobs.empty() || !patches.empty()) {
+        if (!jobs.empty() || !patches.empty() || !paintJobs.empty()) {
             RenderContext context{*m_device, *m_renderer};
             for (const Job& job : jobs) {
                 runJob(job, &context); // uploads land before the frame that shows them
             }
+            runPaintJobs(paintJobs); // submitted now, before the frame that shows them
             // Copied by the next frame, after the jobs: a level just uploaded refuses older
             // patches then.
             m_pendingPatches.insert(m_pendingPatches.end(), std::make_move_iterator(patches.begin()),
@@ -354,6 +359,13 @@ bool RenderThread::start() {
     }
 
     RenderInfo started;
+    m_paintEngine = render::PaintEngine::create(*m_device, m_renderer->liveTextures(), started.paintWhy);
+    if (m_paintEngine) {
+        started.gpuPainting = true;
+        started.paintBudget = m_paintEngine->info();
+    } else {
+        spdlog::warn("Painting runs on the CPU: {}", started.paintWhy);
+    }
     started.properties = m_device->properties();
     started.colorFormat = m_swapchain->format();
     started.readbackSupported = m_swapchain->transferSource();
@@ -521,6 +533,7 @@ RenderThread::FrameResult RenderThread::drawFrame(const FrameState& state, bool 
     beginInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
     beginInfo.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
     vk.vkBeginCommandBuffer(slot.commands, &beginInfo);
+    std::vector<QueuedPaintJob> lateJobs;
     {
         // Patches that arrived while this thread waited for the slot's fence and the
         // image (up to a display frame) go into this frame, not the next one.
@@ -532,7 +545,9 @@ RenderThread::FrameResult RenderThread::drawFrame(const FrameState& state, bool 
                                        std::make_move_iterator(m_texturePatches.begin()),
                                        std::make_move_iterator(m_texturePatches.end()));
         m_texturePatches.clear();
+        lateJobs.swap(m_paintJobs);
     }
+    runPaintJobs(lateJobs); // paint that arrived meanwhile is submitted before this frame
     // Both before the draws that show them; latency from the earliest sample behind either.
     uint64_t patchPosted = 0;
     uint64_t patchSource = recordPatches(slot, patchPosted);
@@ -544,6 +559,14 @@ RenderThread::FrameResult RenderThread::drawFrame(const FrameState& state, bool 
     if (texturePosted != 0 && (patchPosted == 0 || texturePosted < patchPosted)) {
         patchPosted = texturePosted;
     }
+    if (m_paintSourceNs != 0 && (patchSource == 0 || m_paintSourceNs < patchSource)) {
+        patchSource = m_paintSourceNs;
+    }
+    if (m_paintPostedNs != 0 && (patchPosted == 0 || m_paintPostedNs < patchPosted)) {
+        patchPosted = m_paintPostedNs;
+    }
+    m_paintSourceNs = 0;
+    m_paintPostedNs = 0;
     render::FrameTarget target;
     target.image = m_swapchain->image(imageIndex);
     target.view = m_swapchain->view(imageIndex);
@@ -650,6 +673,7 @@ void RenderThread::shutDown() {
         m_device->waitIdle();
         m_readbackBuffer = gpu::Buffer{};
         m_frameTimer.reset();
+        m_paintEngine.reset(); // before the renderer: it draws into the renderer's paint textures
         const gpu::DeviceFunctions& vk = m_device->vk();
         for (const FrameSlot& slot : m_slots) {
             if (slot.imageReady != VK_NULL_HANDLE) {
@@ -676,6 +700,7 @@ void RenderThread::shutDown() {
         leftovers.swap(m_jobs);
         m_patches.clear(); // nothing left to patch
         m_texturePatches.clear();
+        m_paintJobs.clear(); // their readbacks report failure
     }
     m_pendingTexturePatches.clear();
     for (const Job& job : leftovers) {

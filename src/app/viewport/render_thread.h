@@ -38,6 +38,7 @@
 
 #include "core/scene/camera.h"
 #include "gpu/resources.h"
+#include "render/paint_engine.h"
 #include "render/renderer.h"
 
 #include <vulkan/vulkan.h>
@@ -102,6 +103,11 @@ struct RenderInfo {
     VkFormat colorFormat = VK_FORMAT_UNDEFINED;
     bool readbackSupported = false;
     VkDeviceSize deviceLocalBytes = 0; // the largest device-local heap (gpu::Device)
+    // GPU painting (ADR-023): whether the device runs the paint shaders (else `paintWhy`
+    // says why not) and the paint pools' budget (render::PaintEngineInfo).
+    bool gpuPainting = false;
+    std::string paintWhy;
+    render::PaintEngineInfo paintBudget;
 };
 
 // A presented frame copied back to the CPU, decoded to RGB.
@@ -173,6 +179,14 @@ class RenderThread {
     // thread may call this (the stroke worker and the level worker do); `sourceNs` as for
     // postVertexPatch: the frame that shows the patch reports its latency with them.
     void postTexturePatch(std::shared_ptr<const render::TexturePatch> patch, uint64_t sourceNs = 0);
+    // Queues a GPU paint job (render/paint_engine.h, ADR-023): it runs on this thread before
+    // the next frame, in a submission of its own, and asks for a frame to show it. Any
+    // thread may call this (the stroke worker and the level worker do); a job that cannot
+    // run (no renderer, no paint engine) is dropped, which fails its readback. `sourceNs`
+    // as for postVertexPatch.
+    void postPaintJob(std::shared_ptr<render::PaintJob> job, uint64_t sourceNs = 0);
+    // GPU milliseconds and dabs of the paint jobs run so far (benchmark), oldest first.
+    std::vector<render::PaintEngine::Timing> takePaintGpuTimes();
     // Milliseconds each batch of patches took to merge and record into its frame
     // (benchmark), oldest first.
     std::vector<double> takePatchUploadTimes();
@@ -243,6 +257,13 @@ class RenderThread {
     // The same for the pending texture patches whose textures are on the GPU, after the
     // frame's materials are set (render_thread_textures.cpp); the others keep waiting.
     uint64_t recordTexturePatches(FrameSlot& slot, uint64_t& earliestPosted);
+    struct QueuedPaintJob {
+        std::shared_ptr<render::PaintJob> job;
+        uint64_t sourceNs = 0;
+        uint64_t postedNs = 0;
+    };
+    // Runs queued paint jobs (render_thread_paint.cpp); the next frame reports their latency.
+    void runPaintJobs(std::vector<QueuedPaintJob>& jobs);
     void decodeReadback();
     void shutDown();
 
@@ -268,6 +289,7 @@ class RenderThread {
     std::vector<double> m_patchQueueMs;
     std::vector<double> m_patchComputeMs;                    // under m_mutex
     std::vector<QueuedTexturePatch> m_texturePatches;        // under m_mutex, oldest first
+    std::vector<QueuedPaintJob> m_paintJobs;                 // under m_mutex, oldest first
     PatchQueue m_pendingPatches;                             // render thread only: waiting for the next frame
     std::vector<QueuedTexturePatch> m_pendingTexturePatches; // render thread only
     FrameReadback m_readback;
@@ -277,6 +299,9 @@ class RenderThread {
     std::unique_ptr<gpu::Device> m_device;
     std::unique_ptr<gpu::Swapchain> m_swapchain;
     std::unique_ptr<render::Renderer> m_renderer;
+    std::unique_ptr<render::PaintEngine> m_paintEngine; // null: the device cannot paint
+    uint64_t m_paintSourceNs = 0; // the earliest pen sample behind paint jobs run since the last frame
+    uint64_t m_paintPostedNs = 0;
     std::unique_ptr<gpu::TimestampQueries> m_frameTimer;
     std::vector<FrameSlot> m_slots;
     uint64_t m_frameNumber = 0;

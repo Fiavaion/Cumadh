@@ -7,6 +7,7 @@
 #include "app/check_indicator.h"
 #include "app/golden_brushes.h"
 #include "app/main_window.h"
+#include "app/paint_controller.h"
 #include "app/preferences/app_preferences.h"
 #include "app/qt_paths.h"
 #include "app/smoke_concurrency.h"
@@ -178,6 +179,11 @@ int main(int argc, char* argv[]) {
             "main", "Check texture painting: paint mode, an 8 k Diffuse channel, strokes through the "
                     "pen path, the GPU texture against the composite, undo and redo, a second layer "
                     "and a blend mode, then exit. Exit code 0 means pass."));
+    const QCommandLineOption paintCpuOption(
+        QStringLiteral("paint-cpu"),
+        QApplication::translate(
+            "main", "Paint on the CPU even where the GPU could (ADR-023): the reference path, for "
+                    "benchmarks and comparisons."));
     const QCommandLineOption smokeProjectOption(
         QStringLiteral("smoke-project"),
         QApplication::translate(
@@ -321,6 +327,7 @@ int main(int argc, char* argv[]) {
         QApplication::translate("main", "With --bench-render: frames to measure per phase (default 300)."),
         QStringLiteral("n"), QStringLiteral("300"));
     parser.addOption(smokeOption);
+    parser.addOption(paintCpuOption);
     parser.addOption(smokeRenderOption);
     parser.addOption(smokeNavOption);
     parser.addOption(smokeMultiresOption);
@@ -497,6 +504,7 @@ int main(int argc, char* argv[]) {
         cre::platform::setTabletApi(cre::app::loadTabletApi());
     }
     cre::app::MainWindow window(&vulkan);
+    window.paint()->setGpuPaintingAllowed(!parser.isSet(paintCpuOption));
     window.setTabletApiInUse(cre::platform::activeTabletApi());
     window.show();
 

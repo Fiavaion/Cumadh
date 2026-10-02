@@ -15,11 +15,21 @@
 // active level. The worker gives it the samples in batches; after each batch flush()
 // recomposites the tiles the batch dirtied and sends their regions to the render thread
 // (render/live_texture.h), the paint counterpart of a sculpt patch.
+//
+// GPU mode (ADR-023), when the channel's textures are in GPU mode: a paint::GpuPaintStroke
+// instead, whose work per batch goes to the render thread as a paint job (paint, composite,
+// display on the GPU); finish() posts the last batch with the readback, waits for it
+// (PaintChannelTextures::kReadbackWait) and writes it into the document. The job keeps every
+// sample: if the GPU cannot go on (the tile budget is full, the readback does not come back),
+// the GPU stroke is abandoned and the samples are painted again by a PaintStroke (the
+// document still holds the stroke's start), which then finishes the stroke on the CPU; the
+// `notice` callback says why.
 
 #include "app/paint_textures.h"
 #include "app/viewport/vulkan_viewport.h"
 #include "core/scene/camera.h"
 #include "paint/channel_stack.h"
+#include "paint/gpu_paint_stroke.h"
 #include "paint/paint_settings.h"
 #include "paint/paint_stroke.h"
 #include "paint/uv_coverage.h"
@@ -27,12 +37,14 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <memory>
 #include <string>
 #include <vector>
 
 namespace cre {
+class LevelBvh;
 class MultiresMesh;
 class WorkerPool;
 } // namespace cre
@@ -63,11 +75,15 @@ struct PaintObject {
     std::vector<Coverage> m_coverage;
 };
 
+// Why a GPU stroke went on on the CPU (PaintStrokeJob's notice).
+enum class PaintFallback { Budget, Lost };
+
 class PaintStrokeJob final : public sculpt::WorkerStroke {
   public:
     PaintStrokeJob(std::shared_ptr<PaintObject> object, paint::PaintChannel channel, uint32_t layer,
                    std::shared_ptr<MultiresMesh> mesh, paint::PaintSettings settings, const Camera& camera,
-                   VulkanViewport::TexturePatchSink sink);
+                   VulkanViewport::TexturePatchSink sink,
+                   std::function<void(PaintFallback)> notice = nullptr);
     ~PaintStrokeJob() override;
 
     bool begin(WorkerPool& pool) override;
@@ -80,8 +96,13 @@ class PaintStrokeJob final : public sculpt::WorkerStroke {
     // compositing and converting them.
     std::size_t tilesSent() const { return m_tilesSent; }
     double flushMs() const { return m_flushMs; }
+    // Whether the stroke is (still) painted by the GPU.
+    bool onGpu() const { return m_gpuStroke != nullptr; }
 
   private:
+    // Abandons the GPU stroke and paints every sample so far with a PaintStroke instead.
+    void fallBack(PaintFallback why);
+
     std::shared_ptr<PaintObject> m_object;
     paint::PaintChannel m_channel;
     uint32_t m_layer;
@@ -93,6 +114,15 @@ class PaintStrokeJob final : public sculpt::WorkerStroke {
     paint::ChannelStack* m_stack = nullptr;
     std::shared_ptr<const paint::UvCoverage> m_coverage;
     std::unique_ptr<paint::PaintStroke> m_stroke;
+    std::unique_ptr<paint::GpuPaintStroke> m_gpuStroke;
+    PaintChannelTextures* m_textures = nullptr; // null: the channel is not shown
+    const LevelBvh* m_bvh = nullptr;
+    std::function<void(PaintFallback)> m_notice;
+    struct Sample {
+        input::PointerSample sample;
+        Vec2 viewport;
+    };
+    std::vector<Sample> m_samples; // every sample, for a CPU replay
     std::size_t m_tilesSent = 0;
     double m_flushMs = 0.0;
 };

@@ -432,6 +432,19 @@ VulkanViewport::TexturePatchSink VulkanViewport::texturePatchSink() const {
     };
 }
 
+VulkanViewport::PaintJobSink VulkanViewport::paintJobSink() const {
+    return [gate = m_patchGate](std::shared_ptr<render::PaintJob> job, uint64_t sourceNs) {
+        const std::lock_guard lock(gate->mutex); // the thread cannot be stopped meanwhile
+        if (gate->thread != nullptr) {
+            gate->thread->postPaintJob(std::move(job), sourceNs);
+        }
+    };
+}
+
+std::vector<render::PaintEngine::Timing> VulkanViewport::takePaintGpuTimes() {
+    return m_renderThread ? m_renderThread->takePaintGpuTimes() : std::vector<render::PaintEngine::Timing>{};
+}
+
 bool VulkanViewport::readLiveTexture(const std::shared_ptr<const render::LiveTexture>& texture, int level,
                                      int x, int y, int width, int height, std::vector<std::byte>& out,
                                      QString* error) {

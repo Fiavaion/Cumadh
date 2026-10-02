@@ -84,6 +84,7 @@ namespace cre::app {
 
 class AlphaShelf;
 class LevelController;
+class PaintChannelTextures;
 class MaterialController;
 class StencilController;
 class VulkanViewport;
@@ -200,6 +201,12 @@ class PaintController final : public QObject {
     void setWorkerRunner(std::function<void(std::function<void()>)> runner) {
         m_runOnWorker = std::move(runner);
     }
+    // GPU painting (ADR-023): on by default where the renderer can; `--paint-cpu` (main) turns
+    // it off for the session, which keeps the CPU path for benchmarks and comparisons. Takes
+    // effect for channels set up or loaded afterwards and when a renderer (re)starts.
+    void setGpuPaintingAllowed(bool allowed) { m_gpuAllowed = allowed; }
+    // Whether new strokes paint on the GPU.
+    bool gpuPainting() const;
 
   signals:
     void modeChanged(bool paintMode);
@@ -216,6 +223,8 @@ class PaintController final : public QObject {
     struct Scene;
     void onSceneChanged();
     void resendAll();
+    // Puts `textures` in GPU mode if the renderer paints on the GPU.
+    void useGpu(PaintChannelTextures& textures) const;
     std::shared_ptr<PaintObject> objectFor(std::size_t object) const;
     // The UDIM tiles object `object`'s UVs use.
     std::vector<int> udimsOf(std::size_t object) const;
@@ -236,6 +245,7 @@ class PaintController final : public QObject {
     std::function<void(std::function<void()>)> m_runOnWorker;
 
     bool m_paintMode = false;
+    bool m_gpuAllowed = true;
     paint::PaintBrushKind m_brush = paint::PaintBrushKind::Paint;
     std::array<sculpt::BrushPreset, kPaintBrushCount> m_presets;
     Vec3 m_colour{0.8f, 0.2f, 0.1f};

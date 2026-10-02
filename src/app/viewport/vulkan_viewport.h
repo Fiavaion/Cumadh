@@ -128,6 +128,12 @@ class VulkanViewport final : public QWindow {
     using TexturePatchSink =
         std::function<void(std::shared_ptr<const render::TexturePatch> patch, uint64_t sourceNs)>;
     TexturePatchSink texturePatchSink() const;
+    // The same for GPU paint jobs (RenderThread::postPaintJob, ADR-023); a job posted while
+    // no render thread runs is dropped, which fails its readback.
+    using PaintJobSink = std::function<void(std::shared_ptr<render::PaintJob> job, uint64_t sourceNs)>;
+    PaintJobSink paintJobSink() const;
+    // GPU milliseconds and dabs of the paint jobs run so far (benchmark; RenderThread).
+    std::vector<render::PaintEngine::Timing> takePaintGpuTimes();
     // Copies a rectangle of a mip level of a paint texture's GPU image back (the paint
     // smoke): waits for the render thread. False, with `error`, if the texture is not on
     // the GPU or the renderer is not running.
@@ -209,6 +215,10 @@ class VulkanViewport final : public QWindow {
     bool supportsGrab() const { return m_info.readbackSupported; }
     // The largest device-local memory heap (0 before the renderer started).
     VkDeviceSize deviceLocalBytes() const { return m_info.deviceLocalBytes; }
+    // Whether the running renderer paints on the GPU (ADR-023), why not, and its budget.
+    bool gpuPainting() const { return m_info.gpuPainting; }
+    const std::string& gpuPaintingWhy() const { return m_info.paintWhy; }
+    const render::PaintEngineInfo& paintBudget() const { return m_info.paintBudget; }
 
     // Pixel readback, used by the smoke tests. Request it, wait for framePresented
     // until readbackRecorded(), then take it.

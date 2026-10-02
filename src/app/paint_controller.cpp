@@ -31,6 +31,7 @@ namespace cre::app {
 struct PaintController::Scene {
     std::vector<std::shared_ptr<PaintObject>> objects;
     VulkanViewport::TexturePatchSink sink;
+    VulkanViewport::PaintJobSink jobSink;
     std::shared_ptr<WorkerPool> pool = std::make_shared<WorkerPool>();
 };
 
@@ -85,21 +86,40 @@ void PaintController::onSceneChanged() {
     const cre::Scene* shown = m_viewport->scene();
     scene->objects.resize(shown != nullptr ? shown->objects.size() : 0);
     scene->sink = m_viewport->texturePatchSink();
+    scene->jobSink = m_viewport->paintJobSink();
     m_scene = std::move(scene); // a job still running keeps the old one
     m_current.clear();
     emit layersChanged();
 }
 
+bool PaintController::gpuPainting() const { return m_gpuAllowed && m_viewport->gpuPainting(); }
+
+void PaintController::useGpu(PaintChannelTextures& textures) const {
+    if (gpuPainting()) {
+        textures.setGpu(m_scene->jobSink, m_viewport->paintBudget());
+    }
+}
+
 void PaintController::resendAll() {
     // A render thread (re)started with empty paint textures: the stroke worker sends every
-    // painted tile again, after whatever it is doing (paint_textures.h).
+    // painted tile again, after whatever it is doing (paint_textures.h), on the GPU path if
+    // the new renderer paints on the GPU (ADR-023).
+    const bool gpu = gpuPainting();
+    if (m_gpuAllowed && !m_viewport->gpuPainting()) {
+        //: %1 is the reason, in English
+        emit message(
+            tr("Painting runs on the CPU: %1").arg(QString::fromStdString(m_viewport->gpuPaintingWhy())));
+    }
     if (!m_runOnWorker || std::none_of(m_scene->objects.begin(), m_scene->objects.end(),
                                        [](const auto& object) { return object != nullptr; })) {
         return;
     }
-    m_runOnWorker([scene = m_scene] {
+    m_runOnWorker([scene = m_scene, gpu, budget = m_viewport->paintBudget()] {
         for (const std::shared_ptr<PaintObject>& object : scene->objects) {
             if (object) {
+                for (auto& [channel, textures] : object->textures) {
+                    textures->setGpu(gpu ? scene->jobSink : nullptr, budget);
+                }
                 object->resend(scene->pool.get(), scene->sink);
             }
         }
@@ -182,17 +202,30 @@ bool PaintController::adoptDocument(std::size_t object, paint::PaintDocument doc
     for (const auto& [channel, stack] : paint->document.channels()) {
         if (const std::optional<MaterialChannel> shown = materialChannelOf(channel)) {
             paint->textures[channel] = std::make_unique<PaintChannelTextures>(stack, udims, *shown);
+            useGpu(*paint->textures[channel]);
         }
     }
     m_scene->objects[object] = paint;
     m_materials->refresh(object);
     if (m_runOnWorker) {
-        // The composites as the layers give them, then every painted tile to the GPU.
+        // The composites as the layers give them, then every painted tile to the GPU. On the
+        // GPU path the GPU composites them (and they are read back), as every composite there
+        // (ADR-023 (a)), so a composite after Open is the one that was saved.
         m_runOnWorker([paint, scene = m_scene] {
             for (auto& [channel, stack] : paint->document.channels()) {
-                stack.recompositeAll(scene->pool.get());
+                const auto shown = paint->textures.find(channel);
+                if (shown != paint->textures.end() && shown->second->gpu()) {
+                    stack.markAllDirty();
+                } else {
+                    stack.recompositeAll(scene->pool.get());
+                }
             }
-            paint->resend(scene->pool.get(), scene->sink);
+            paint->flush(scene->pool.get(), scene->sink, 0); // the GPU channels: composited and shown
+            for (auto& [channel, textures] : paint->textures) {
+                if (!textures->gpu()) {
+                    textures->resend(*paint->document.channel(channel), scene->pool.get(), scene->sink);
+                }
+            }
         });
     }
     emit layersChanged();
@@ -322,6 +355,7 @@ bool PaintController::setupChannel(int side, const paint::TextureFormat& format,
     const uint32_t first = stack->addLayer(tr("Paint Layer 1").toStdString());
     if (const std::optional<MaterialChannel> shown = materialChannelOf(m_channel)) {
         paint->textures[m_channel] = std::make_unique<PaintChannelTextures>(*stack, udims, *shown);
+        useGpu(*paint->textures[m_channel]);
     }
     m_current[{*object, m_channel}] = first;
     m_materials->refresh(*object); // the material now shows the channel's textures
@@ -629,8 +663,22 @@ PaintController::makeStroke(std::size_t object, const Camera& camera,
         pushSwatch(m_colour);
     }
     const std::shared_ptr<Scene> scene = m_scene;
+    // A GPU stroke that had to go on on the CPU says so (from the stroke worker; the window
+    // joins the worker before this controller goes, ADR-011 "Lifetime").
+    auto notice = [this](PaintFallback why) {
+        QMetaObject::invokeMethod(
+            this,
+            [this, why] {
+                emit message(
+                    why == PaintFallback::Budget
+                        ? tr("This stroke needed more GPU memory than the paint budget; it was painted "
+                             "on the CPU.")
+                        : tr("The GPU did not return the stroke's paint; it was painted on the CPU."));
+            },
+            Qt::QueuedConnection);
+    };
     return std::make_unique<PaintStrokeJob>(paint, m_channel, layer, m_viewport->sharedMesh(object),
-                                            std::move(settings), camera, scene->sink);
+                                            std::move(settings), camera, scene->sink, std::move(notice));
 }
 
 } // namespace cre::app

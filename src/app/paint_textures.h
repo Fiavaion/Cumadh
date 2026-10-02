@@ -13,6 +13,15 @@
 // bytes a full upload of the composite would put there. resend() sends every painted
 // block, for a render thread that started again with empty images.
 //
+// GPU mode (ADR-023; paint_textures_gpu.cpp), when the renderer paints on the GPU: the
+// channel keeps a GpuTileCache (its slots in the GPU tile pool), and every display write
+// goes through the GPU paint engine instead of CPU patches: flush() composites the dirty
+// tiles on the GPU, shows them and reads them back into the stack's composite (waiting for
+// it), so the composite is the GPU's everywhere; resend() shows the CPU composite as it is.
+// A GPU stroke (paint_stroke_job.h) posts its own jobs through job() and post(). If a GPU
+// flush fails (the render thread is gone), the CPU composites those tiles and they are shown
+// once a renderer runs again (resend).
+//
 // Threads: flush() and resend() run on the one thread that changes the channel's paint
 // at that moment (the stroke worker, or the level worker during undo, redo and layer
 // commands; never both, ADR-011), under the mesh lock. tiles() may be called from the UI
@@ -22,10 +31,14 @@
 #include "core/image/image.h"
 #include "core/material/material.h"
 #include "paint/channel_stack.h"
+#include "paint/gpu_tile_cache.h"
+#include "paint/gpu_work.h"
 #include "render/live_texture.h"
+#include "render/paint_engine.h"
 #include "render/pbr_pass.h"
 #include "render/texture_data.h"
 
+#include <chrono>
 #include <cstdint>
 #include <map>
 #include <memory>
@@ -59,7 +72,23 @@ class PaintChannelTextures {
     void resend(const paint::ChannelStack& stack, WorkerPool* pool,
                 const VulkanViewport::TexturePatchSink& sink);
 
+    // ---- GPU mode ----
+    // On with the renderer's paint job sink and pool budget; off with a null sink (CPU
+    // patches again, from the CPU's block pyramid, which resend() rebuilds whole). The cache
+    // forgets what it had either way. Writer thread only.
+    void setGpu(VulkanViewport::PaintJobSink sink, const render::PaintEngineInfo& budget);
+    bool gpu() const { return static_cast<bool>(m_jobSink); }
+    paint::GpuTileCache* cache() { return m_cache.get(); }
+    // A job of `work` with this channel's textures, and posting it.
+    std::shared_ptr<render::PaintJob> job(paint::GpuWork work) const;
+    void post(std::shared_ptr<render::PaintJob> job, uint64_t sourceNs) const;
+    // How long a writer waits for a readback before it gives up (ADR-023 (a)).
+    static constexpr std::chrono::milliseconds kReadbackWait{2000};
+
   private:
+    std::size_t flushGpu(paint::ChannelStack& stack, WorkerPool* pool, uint64_t sourceNs);
+    void showGpu(const paint::ChannelStack& stack, std::span<const paint::TileKey> keys, uint64_t sourceNs);
+
     struct Udim {
         std::shared_ptr<render::LiveTexture> texture;
         std::unique_ptr<render::BlockPyramid> pyramid;
@@ -70,6 +99,9 @@ class PaintChannelTextures {
     MaterialChannel m_channel;
     bool m_colour = false; // a colour channel: an sRGB-tagged composite is decoded
     std::map<int, Udim> m_udims;
+    paint::TextureFormat m_format;
+    VulkanViewport::PaintJobSink m_jobSink;
+    std::unique_ptr<paint::GpuTileCache> m_cache;
 };
 
 // The composite's tile `key` as a kTextureBlock-square image of the stack's format (zero

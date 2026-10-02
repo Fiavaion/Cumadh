@@ -46,7 +46,7 @@ std::optional<MaterialChannel> materialChannelOf(paint::PaintChannel channel) {
 
 PaintChannelTextures::PaintChannelTextures(const paint::ChannelStack& stack, std::span<const int> udims,
                                            MaterialChannel channel)
-    : m_channel(channel), m_colour(isColourChannel(channel)) {
+    : m_channel(channel), m_colour(isColourChannel(channel)), m_format(stack.format()) {
     const paint::TextureFormat& format = stack.format();
     const render::TexelFormat texel = render::texelFormatFor(format.type, format.colorSpace, m_colour);
     for (const int udim : udims) {
@@ -75,6 +75,9 @@ std::size_t PaintChannelTextures::flush(paint::ChannelStack& stack, WorkerPool* 
     if (!stack.hasDirtyTiles()) {
         return 0;
     }
+    if (gpu()) {
+        return flushGpu(stack, pool, sourceNs);
+    }
     const std::vector<paint::TileKey> keys = stack.updateComposite(pool);
     send(stack, keys, pool, sink, sourceNs);
     return keys.size();
@@ -83,6 +86,11 @@ std::size_t PaintChannelTextures::flush(paint::ChannelStack& stack, WorkerPool* 
 void PaintChannelTextures::resend(const paint::ChannelStack& stack, WorkerPool* pool,
                                   const VulkanViewport::TexturePatchSink& sink) {
     const std::vector<paint::TileKey> keys = stack.composite().keys();
+    if (gpu()) {
+        m_cache->invalidate(); // the engine that held its pools is gone
+        showGpu(stack, keys, 0);
+        return;
+    }
     send(stack, keys, pool, sink, 0);
 }
 

@@ -43,6 +43,7 @@ add_executable(cre
   paint_stroke_job.cpp
   paint_textures.h
   paint_textures.cpp
+  paint_textures_gpu.cpp
   paint_tools_dock.h
   paint_tools_dock.cpp
   channel_setup_dialog.h
@@ -168,6 +169,7 @@ add_executable(cre
   viewport/pointer_input.cpp
   viewport/render_thread.h
   viewport/render_thread.cpp
+  viewport/render_thread_paint.cpp
   viewport/render_thread_readback.cpp
   viewport/render_thread_textures.cpp
   viewport/viewport_navigator.h
