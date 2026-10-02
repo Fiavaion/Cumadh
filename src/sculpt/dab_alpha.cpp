@@ -1,5 +1,6 @@
 #include "sculpt/dab_alpha.h"
 
+#include "core/math/worker_pool.h"
 #include "core/mesh/mesh.h"
 #include "sculpt/stroke_sampler.h"
 
@@ -13,6 +14,10 @@ namespace {
 // Keeps the stamp's sequence apart from Spray's scatter, which starts from the same seed.
 constexpr uint64_t kStampStream = 0x5354414d50ull; // "STAMP"
 
+// Dabs with fewer vertices are modulated on the calling thread: waking the pool costs
+// more than it saves (a vertex takes about 0.1 us).
+constexpr std::size_t kParallelVertices = 2048;
+
 } // namespace
 
 uint64_t strokeSeed(const Dab& first) {
@@ -23,7 +28,8 @@ uint64_t strokeSeed(const Dab& first) {
 DabAlpha::DabAlpha(const StampOptions& stamp, std::shared_ptr<const AlphaImage> stampImage,
                    StrokeStencil stencil, const Camera& camera)
     : m_stamp(stamp), m_stampImage(std::move(stampImage)), m_stencil(std::move(stencil)), m_camera(camera),
-      m_stampOn(stamp.enabled && m_stampImage != nullptr), m_stencilOn(m_stencil.active()),
+      m_stampOn(stamp.enabled && m_stampImage != nullptr),
+      m_stencilOn(m_stencil.active() && m_stencil.options.opacity > 0.0f),
       m_projection(camera, Vec2{1.0f, 1.0f}) {
     if (m_stencilOn) {
         m_stencilFrame = makeStencilFrame(m_stencil.options, m_stencil.placement, *m_stencil.image);
@@ -52,26 +58,48 @@ void DabAlpha::placeMirror(Vec3 centre, Vec3 axisU, Vec3 axisV) {
     m_frame.axisV = axisV;
 }
 
-void DabAlpha::modulate(const Mesh& level, std::span<const uint32_t> vertices,
-                        std::span<float> weights) const {
-    for (std::size_t i = 0; i < vertices.size(); ++i) {
-        weights[i] *= factor(level, vertices[i]);
+void DabAlpha::modulate(const Mesh& level, std::span<const uint32_t> vertices, std::span<float> weights,
+                        std::span<float> beforeStencil) const {
+    const bool keepBeforeStencil = !beforeStencil.empty();
+    const auto chunk = [&](std::size_t begin, std::size_t end) {
+        for (std::size_t i = begin; i < end; ++i) {
+            if (weights[i] == 0.0f) { // stays 0: every factor is in [0, 1]
+                if (keepBeforeStencil) {
+                    beforeStencil[i] = weights[i];
+                }
+                continue;
+            }
+            const Vec3 p = level.positions[vertices[i]];
+            const float stamp = m_stampOn ? stampWeight(m_frame, p) : 1.0f;
+            if (keepBeforeStencil) {
+                beforeStencil[i] = weights[i] * stamp;
+            }
+            // The product of the factors first, as factor(): the same bits.
+            weights[i] *= m_stencilOn ? stamp * stencilAt(p) : stamp;
+        }
+    };
+    if (m_pool != nullptr) {
+        m_pool->parallelFor(vertices.size(), kParallelVertices, chunk);
+    } else {
+        chunk(0, vertices.size());
     }
 }
 
 float DabAlpha::factor(const Mesh& level, uint32_t vertex) const {
+    const Vec3 p = level.positions[vertex];
+    const float stamp = m_stampOn ? stampWeight(m_frame, p) : 1.0f;
+    return m_stencilOn ? stamp * stencilAt(p) : stamp;
+}
+
+float DabAlpha::stencilFactor(const Mesh& level, uint32_t vertex) const {
+    return m_stencilOn ? stencilAt(level.positions[vertex]) : 1.0f;
+}
+
+float DabAlpha::stencilAt(Vec3 p) const {
     // Outside the view (behind the eye): as outside the image, which samples 0.
     constexpr float kNaN = std::numeric_limits<float>::quiet_NaN();
-    const Vec3 p = level.positions[vertex];
-    float factor = 1.0f;
-    if (m_stampOn) {
-        factor *= stampWeight(m_frame, p);
-    }
-    if (m_stencilOn) {
-        const std::optional<Vec2> pixel = m_projection(p);
-        factor *= stencilWeight(m_stencilFrame, pixel ? *pixel : Vec2{kNaN, kNaN});
-    }
-    return factor;
+    const std::optional<Vec2> pixel = m_projection(p);
+    return stencilWeight(m_stencilFrame, pixel ? *pixel : Vec2{kNaN, kNaN});
 }
 
 } // namespace cre::sculpt

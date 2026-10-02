@@ -14,6 +14,8 @@ add_library(cre_core STATIC
   math/parallel_for.h
   math/stats.h
   math/stats.cpp
+  math/worker_pool.h
+  math/worker_pool.cpp
   mesh/mesh.h
   mesh/mesh.cpp
   mesh/adjacency.h

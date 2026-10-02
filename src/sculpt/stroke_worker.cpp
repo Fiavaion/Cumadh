@@ -121,7 +121,7 @@ void StrokeWorker::process(std::deque<Item>& batch) {
                 m_freeze = std::make_unique<FreezeStroke>(*m_mesh, item.settings, item.camera);
                 m_started = m_freeze->begin();
             } else {
-                m_engine = std::make_unique<StrokeEngine>(*m_mesh, item.settings, item.camera);
+                m_engine = std::make_unique<StrokeEngine>(*m_mesh, item.settings, item.camera, &m_pool);
                 m_started = m_engine->begin();
             }
             break;

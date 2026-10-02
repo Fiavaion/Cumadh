@@ -7,6 +7,7 @@ add_executable(cre_headless
   core/bvh/vertex_patch_test.cpp
   core/math/stats_test.cpp
   core/math/vec_test.cpp
+  core/math/worker_pool_test.cpp
   core/mesh/adjacency_test.cpp
   core/mesh/display_topology_test.cpp
   core/mesh/freeze_mask_test.cpp
@@ -41,6 +42,7 @@ add_executable(cre_headless
   io/temp_file.h
   sculpt/alpha_library_test.cpp
   sculpt/alpha_stroke_test.cpp
+  sculpt/alpha_symmetry_test.cpp
   sculpt/alpha_test_support.h
   sculpt/brush_golden_test.cpp
   sculpt/brush_library_test.cpp

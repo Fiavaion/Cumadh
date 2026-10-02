@@ -55,6 +55,11 @@ bool SymmetricDabs::begin(const MultiresMesh& mesh, std::size_t level, std::stri
     return m_map != nullptr;
 }
 
+bool SymmetricDabs::carriesStencil(const DabContext& context) const {
+    return m_symmetry.mode == SymmetryMode::Topological && context.alpha != nullptr &&
+           context.alpha->stencilOn();
+}
+
 bool SymmetricDabs::mirrorsDabs() const {
     return m_symmetry.mode == SymmetryMode::World || m_symmetry.mode == SymmetryMode::Local ||
            m_symmetry.mode == SymmetryMode::Tangent;
@@ -128,7 +133,13 @@ void SymmetricDabs::applyAlpha(DabContext& context, Copy& copy, Vec3 normal, Vec
                                               context.camera.right(), context.camera.up()},
                              context.viewport);
     }
-    context.alpha->modulate(context.mesh.level(context.level), copy.vertices, copy.weights);
+    if (&copy == &m_primary && carriesStencil(context)) {
+        copy.beforeStencil.resize(copy.weights.size());
+        context.alpha->modulate(context.mesh.level(context.level), copy.vertices, copy.weights,
+                                copy.beforeStencil);
+    } else {
+        context.alpha->modulate(context.mesh.level(context.level), copy.vertices, copy.weights);
+    }
 }
 
 void SymmetricDabs::runBrush(DabContext& context, Copy& copy, Vec3 travel) {
@@ -167,15 +178,23 @@ void SymmetricDabs::runBrush(DabContext& context, Copy& copy, Vec3 travel) {
     const BrushInput input{level,         copy.vertices, copy.weights, copy.latched,
                            neighbourMean, copy.world,    vertexNormal};
     op.apply(input, copy.proposed);
+    if (&copy == &m_primary && carriesStencil(context)) { // what the partners carry
+        copy.proposedBeforeStencil.resize(copy.vertices.size());
+        const BrushInput unstencilled{level,         copy.vertices, copy.beforeStencil, copy.latched,
+                                      neighbourMean, copy.world,    vertexNormal};
+        op.apply(unstencilled, copy.proposedBeforeStencil);
+    }
 }
 
 void SymmetricDabs::mirrorVertexSet(DabContext& context, bool latchNow) {
     const Mesh& level = context.mesh.level(context.level);
     const bool latching = context.op.latchesVertices();
+    const bool ownStencil = carriesStencil(context);
     if (!latching || latchNow) {
         m_mirror.vertices.clear();
         m_mirror.source.clear();
         m_mirror.latched.clear();
+        m_mirror.stencil.clear();
         for (std::size_t i = 0; i < m_primary.vertices.size(); ++i) {
             const uint32_t partner = m_map->mirrorOf(m_primary.vertices[i]);
             if (partner != MirrorMap::kNone) {
@@ -184,12 +203,16 @@ void SymmetricDabs::mirrorVertexSet(DabContext& context, bool latchNow) {
                 if (latching) {
                     m_mirror.latched.push_back(level.positions[partner]);
                 }
+                if (ownStencil) { // latching brushes: the stencil of the latch
+                    m_mirror.stencil.push_back(context.alpha->stencilFactor(level, partner));
+                }
             }
         }
     }
     // Each partner moves by the primary vertex's displacement, carried into the mirror
     // frame; latching brushes measure it from the latched positions.
     m_mirror.proposed.resize(m_mirror.vertices.size());
+    m_mirror.weights.resize(m_mirror.vertices.size());
     for (std::size_t i = 0; i < m_mirror.vertices.size(); ++i) {
         const uint32_t s = m_mirror.source[i];
         const Vec3 from = latching ? m_primary.latched[s] : level.positions[m_primary.vertices[s]];
@@ -199,7 +222,14 @@ void SymmetricDabs::mirrorVertexSet(DabContext& context, bool latchNow) {
         // 1, and a fully frozen source moves nothing to carry over.
         const float source = unfrozen(level, m_primary.vertices[s]);
         const float scale = source > 0.0f ? unfrozen(level, m_mirror.vertices[i]) / source : 0.0f;
-        m_mirror.proposed[i] = to + mirrorVector(m_primary.proposed[s] - from) * scale;
+        if (ownStencil) { // the displacement before the stencil, times the partner's own
+            const float own = scale * m_mirror.stencil[i];
+            m_mirror.proposed[i] = to + mirrorVector(m_primary.proposedBeforeStencil[s] - from) * own;
+            m_mirror.weights[i] = m_primary.beforeStencil[s] * own;
+        } else {
+            m_mirror.proposed[i] = to + mirrorVector(m_primary.proposed[s] - from) * scale;
+            m_mirror.weights[i] = m_primary.weights[s] * scale;
+        }
     }
 }
 
@@ -304,9 +334,14 @@ std::size_t SymmetricDabs::combineAndWrite(DabContext& context, bool& mirrored) 
     const Mesh& level = context.mesh.level(context.level);
     m_vertices.clear();
     m_positions.clear();
+    m_weights.clear();
     const auto proposal = [this](uint64_t entry) {
         const auto index = static_cast<std::size_t>(entry & (kMirrorBit - 1));
         return (entry & kMirrorBit) != 0 ? m_mirror.proposed[index] : m_primary.proposed[index];
+    };
+    const auto weightOf = [this](uint64_t entry) {
+        const auto index = static_cast<std::size_t>(entry & (kMirrorBit - 1));
+        return (entry & kMirrorBit) != 0 ? m_mirror.weights[index] : m_primary.weights[index];
     };
     for (std::size_t i = 0; i < m_order.size();) {
         const auto vertex = static_cast<uint32_t>(m_order[i] >> 32);
@@ -315,40 +350,48 @@ std::size_t SymmetricDabs::combineAndWrite(DabContext& context, bool& mirrored) 
             ++end;
         }
         Vec3 position = proposal(m_order[i]);
+        float weight = weightOf(m_order[i]);
         bool fromMirror = (m_order[i] & kMirrorBit) != 0;
         if (end - i == 2) { // both copies reach it: the straddle rule (symmetry.h)
             const Vec3 fromPrimary = proposal(m_order[i]); // the primary sorts first
             const Vec3 fromCopy = proposal(m_order[i + 1]);
             const Vec3 now = level.positions[vertex];
+            const float primaryWeight = weightOf(m_order[i]);
+            const float copyWeight = weightOf(m_order[i + 1]);
             if (onMirror(vertex, now)) {
                 position = (fromPrimary + fromCopy) * 0.5f;
+                weight = std::fmax(std::fabs(primaryWeight), std::fabs(copyWeight)); // 0: neither moves it
                 fromMirror = true;
             } else if (squaredDistance(now, m_mirror.world.centre) <
                        squaredDistance(now, m_primary.world.centre)) {
                 position = fromCopy;
+                weight = copyWeight;
                 fromMirror = true;
             } else {
                 position = fromPrimary;
+                weight = primaryWeight;
                 fromMirror = false;
             }
         }
-        mirrored = mirrored || fromMirror;
+        mirrored = mirrored || (fromMirror && weight != 0.0f);
         m_vertices.push_back(vertex);
         m_positions.push_back(position);
+        m_weights.push_back(weight);
         i = end;
     }
     if (m_vertices.empty()) {
         return 0;
     }
-    // Fully frozen vertices are not written at all (frozen_filter.h): they move 0.0.
-    m_unfrozen.keepUnfrozen(level, m_vertices, m_positions);
-    if (m_unfrozen.vertices().empty()) {
+    // Vertices of weight 0 (fully frozen, or masked by the stamp or the stencil) are not
+    // written or recorded at all (frozen_filter.h): they move 0.0.
+    m_written.keepWeighted(m_vertices, m_positions, m_weights);
+    if (m_written.vertices().empty()) {
         return 0;
     }
-    context.recorder.recordBefore(m_unfrozen.vertices());
-    return context.mesh.setPositions(context.level, m_unfrozen.vertices(), m_unfrozen.positions(),
+    context.recorder.recordBefore(m_written.vertices());
+    return context.mesh.setPositions(context.level, m_written.vertices(), m_written.positions(),
                                      context.layer)
-               ? m_unfrozen.vertices().size()
+               ? m_written.vertices().size()
                : 0;
 }
 

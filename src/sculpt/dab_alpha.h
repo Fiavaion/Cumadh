@@ -25,7 +25,12 @@
 // cross product of the first two, which a reflection turns the other way.)
 //
 // No allocation: placing a dab fills a StampDabFrame and a PixelProjection, and modulate
-// is a loop over the vertices it is given.
+// is a loop over the vertices it is given. The loop shares a large dab's vertices out
+// over the stroke worker's pool (setPool, core/math/worker_pool.h): each weight is
+// written by one thread from its own vertex alone, so the result is the same bits on any
+// number of threads. A weight that is already 0 (outside the falloff, fully frozen) is
+// left as it is: 0 x a factor in [0, 1] is 0. A stencil of opacity 0 multiplies by
+// exactly 1 (stencil.h), so it is not looked up at all.
 
 #include "core/math/vec.h"
 #include "core/scene/camera.h"
@@ -40,7 +45,8 @@
 
 namespace cre {
 struct Mesh;
-}
+class WorkerPool;
+} // namespace cre
 
 namespace cre::sculpt {
 
@@ -69,8 +75,12 @@ class DabAlpha {
 
     // Whether there is anything to multiply by.
     bool active() const { return m_stampOn || m_stencilOn; }
-    bool stampOn() const { return m_stampOn; }
+    // Whether the stencil multiplies (active with an opacity above 0).
     bool stencilOn() const { return m_stencilOn; }
+
+    // The threads modulate shares large dabs with (not owned; null: the calling thread
+    // alone). The results are the same either way.
+    void setPool(WorkerPool* pool) { m_pool = pool; }
 
     // Seeds the stamp's generator from the stroke's first dab (once; later calls do nothing).
     void seed(const Dab& first);
@@ -83,12 +93,20 @@ class DabAlpha {
     void placeMirror(Vec3 centre, Vec3 axisU, Vec3 axisV);
     const StampDabFrame& stampFrame() const { return m_frame; }
 
-    // weights[i] *= factor(level, vertices[i]).
-    void modulate(const Mesh& level, std::span<const uint32_t> vertices, std::span<float> weights) const;
+    // weights[i] *= factor(level, vertices[i]). With `beforeStencil` (as long as
+    // `weights`), also beforeStencil[i] = the weight times the stamp alone: topological
+    // symmetry carries that to each partner, which takes its own pixel's stencil value
+    // (symmetric_dabs.h).
+    void modulate(const Mesh& level, std::span<const uint32_t> vertices, std::span<float> weights,
+                  std::span<float> beforeStencil = {}) const;
     // stamp(level.positions[vertex]) x stencil(its pixel), as placed; 1 when inactive.
     float factor(const Mesh& level, uint32_t vertex) const;
+    // stencil(the vertex's pixel), as placed; 1 when the stencil is off.
+    float stencilFactor(const Mesh& level, uint32_t vertex) const;
 
   private:
+    float stencilAt(Vec3 p) const;
+
     StampOptions m_stamp;
     std::shared_ptr<const AlphaImage> m_stampImage;
     StrokeStencil m_stencil;
@@ -100,6 +118,7 @@ class DabAlpha {
     StampDabFrame m_frame;
     StencilFrame m_stencilFrame;
     PixelProjection m_projection;
+    WorkerPool* m_pool = nullptr;
 };
 
 } // namespace cre::sculpt

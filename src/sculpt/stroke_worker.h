@@ -41,6 +41,7 @@
 
 #include "core/input/pointer_sample.h"
 #include "core/math/vec.h"
+#include "core/math/worker_pool.h"
 #include "core/scene/camera.h"
 #include "core/undo/command.h"
 #include "sculpt/freeze_stroke.h"
@@ -149,7 +150,11 @@ class StrokeWorker {
     int m_strokes = 0; // begun and not yet finished
     bool m_stop = false;
 
-    // Worker thread only. The open stroke: m_engine, or m_freeze for the Freeze brush.
+    // Worker thread only. The threads a stroke's stamp and stencil share their per-vertex
+    // work with (dab_alpha.h), kept for the worker's lifetime: started by the first
+    // stamped or stencilled dab large enough to share.
+    WorkerPool m_pool;
+    // The open stroke: m_engine, or m_freeze for the Freeze brush.
     std::unique_ptr<StrokeEngine> m_engine;
     std::unique_ptr<FreezeStroke> m_freeze;
     std::shared_ptr<MultiresMesh> m_mesh;

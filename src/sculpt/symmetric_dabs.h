@@ -73,7 +73,12 @@ struct DabContext {
     uint32_t layer; // the offsets the stroke writes (kBaseDetail or a layer id)
     // The stamp and stencil factors (dab_alpha.h), or null when neither is in use. The
     // mirror copy takes the primary's stamp carried across with mirrorVector (the mirror
-    // image, the same random draws); the stencil is looked up at each vertex's own pixel.
+    // image, the same random draws); the stencil is looked up at each vertex's own pixel
+    // in every mode. World, Local and Tangent copies weigh their own vertices. A
+    // topological partner moves by its source's displacement before the stencil (the
+    // brush run a second time on the weights without it) times the stencil at the
+    // partner's own pixel, so a partner under white moves even where its source lies
+    // under black, as a World copy would.
     DabAlpha* alpha = nullptr;
 };
 
@@ -106,6 +111,12 @@ class SymmetricDabs {
         Vec3 lockedNormal;
         // Topological: the primary's index of each vertex's partner.
         std::vector<uint32_t> source;
+        // Topological with a stencil (carriesStencil): on the primary, each weight before
+        // the stencil and the brush's positions from those weights; on the mirror copy,
+        // the stencil at each partner's own pixel.
+        std::vector<float> beforeStencil;
+        std::vector<Vec3> proposedBeforeStencil;
+        std::vector<float> stencil;
     };
     // The hit triangle's tangent frame and its mirror (Tangent, Topological): carries a
     // vector from one side to the other, flipping the side axis.
@@ -116,6 +127,8 @@ class SymmetricDabs {
     };
 
     bool mirrorsDabs() const;
+    // Topological partners take their own pixel's stencil value (DabContext::alpha).
+    bool carriesStencil(const DabContext& context) const;
     Vec3 mirrorVector(Vec3 v) const;
     FramePair framesFor(const MultiresMesh& mesh, std::size_t level, const RayHit& hit,
                         Vec3* mirrorCentre) const;
@@ -144,7 +157,8 @@ class SymmetricDabs {
     std::vector<uint64_t> m_order; // (vertex << 32) | (copy << 31) | index, sorted
     std::vector<uint32_t> m_vertices;
     std::vector<Vec3> m_positions;
-    FrozenFilter m_unfrozen; // the part of the combined write that may move
+    std::vector<float> m_weights; // of the copy each combined position came from
+    WriteFilter m_written;        // the part of the combined write that may move
 };
 
 } // namespace cre::sculpt

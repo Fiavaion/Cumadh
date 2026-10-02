@@ -15,7 +15,8 @@
 //   alpha     x the stamp under each vertex (the brush's, MUDBOX_PARITY §5) x the
 //             stencil at its projected pixel (the viewport's, every brush): dab_alpha.h
 //   apply     the brush operator's new positions (sculpt/ops/)
-//   record    without the fully frozen vertices (FrozenFilter: they move exactly 0.0),
+//   record    without the vertices of weight 0 (WriteFilter: fully frozen, or masked
+//             by the stamp or the stencil; they move exactly 0.0),
 //             StrokeRecorder::recordBefore, then MultiresMesh::setPositions, which stores
 //             offsets (in the base detail or the stroke's sculpt layer), records the edit
 //             for re-smoothing, marks the BVH leaves dirty and refits their boxes
@@ -57,7 +58,8 @@
 
 namespace cre {
 class MultiresMesh;
-}
+class WorkerPool;
+} // namespace cre
 
 namespace cre::sculpt {
 
@@ -107,8 +109,11 @@ float worldUnitsPerPixelAt(const Camera& camera, Vec3 point, float viewportHeigh
 class StrokeEngine {
   public:
     // A stroke on `mesh`'s active level as seen through `camera` (a snapshot: moving the
-    // camera during a stroke does not bend it). The mesh must outlive the engine.
-    StrokeEngine(MultiresMesh& mesh, const StrokeSettings& settings, const Camera& camera);
+    // camera during a stroke does not bend it). The mesh must outlive the engine, and so
+    // must `pool` (may be null): the threads the stamp and stencil share large dabs with
+    // (dab_alpha.h; the same result without).
+    StrokeEngine(MultiresMesh& mesh, const StrokeSettings& settings, const Camera& camera,
+                 WorkerPool* pool = nullptr);
     ~StrokeEngine();
 
     // Starts recording. False, and nothing will be written, if the active level is
@@ -160,7 +165,7 @@ class StrokeEngine {
     std::vector<uint32_t> m_vertices;
     std::vector<float> m_weights;
     std::vector<Vec3> m_positions;
-    FrozenFilter m_unfrozen; // the part of a dab's write that may move
+    WriteFilter m_written; // the part of a dab's write that may move
 
     // Latching brushes: the set taken at the first hit, and its average normal.
     bool m_latched = false;

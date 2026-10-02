@@ -28,10 +28,13 @@ float worldUnitsPerPixelAt(const Camera& camera, Vec3 point, float viewportHeigh
     return height / std::fmax(viewportHeightPixels, 1.0f);
 }
 
-StrokeEngine::StrokeEngine(MultiresMesh& mesh, const StrokeSettings& settings, const Camera& camera)
+StrokeEngine::StrokeEngine(MultiresMesh& mesh, const StrokeSettings& settings, const Camera& camera,
+                           WorkerPool* pool)
     : m_mesh(mesh), m_settings(settings), m_camera(camera), m_op(makeBrushOp(settings.brush)),
       m_falloff(settings.preset.falloff), m_sampler(settings.preset), m_recorder(mesh),
-      m_alpha(settings.preset.stamp, settings.stampImage, settings.stencil, camera) {}
+      m_alpha(settings.preset.stamp, settings.stampImage, settings.stencil, camera) {
+    m_alpha.setPool(pool);
+}
 
 StrokeEngine::~StrokeEngine() = default;
 
@@ -248,15 +251,16 @@ void StrokeEngine::applyDab(const Dab& dab) {
     m_op->apply(input, m_positions);
     const auto brushed = Clock::now();
 
-    // Fully frozen vertices are not written at all (frozen_filter.h): they move 0.0.
-    m_unfrozen.keepUnfrozen(level, m_vertices, m_positions);
-    if (m_unfrozen.vertices().empty()) {
+    // Vertices of weight 0 (fully frozen, or masked by the stamp or the stencil) are not
+    // written or recorded at all (frozen_filter.h): they move 0.0.
+    m_written.keepWeighted(m_vertices, m_positions, m_weights);
+    if (m_written.vertices().empty()) {
         return;
     }
-    m_recorder.recordBefore(m_unfrozen.vertices());
-    if (m_mesh.setPositions(m_level, m_unfrozen.vertices(), m_unfrozen.positions(), m_settings.layer)) {
+    m_recorder.recordBefore(m_written.vertices());
+    if (m_mesh.setPositions(m_level, m_written.vertices(), m_written.positions(), m_settings.layer)) {
         ++m_stats.hits;
-        m_stats.verticesMoved += m_unfrozen.vertices().size();
+        m_stats.verticesMoved += m_written.vertices().size();
         m_stats.findMs += milliseconds(found - started);
         m_stats.brushMs += milliseconds(brushed - found);
         m_stats.writeMs += milliseconds(Clock::now() - brushed);
