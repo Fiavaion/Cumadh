@@ -15,7 +15,7 @@
     },
     {
       "name": "minizip-ng",
-      "$comment": "Pulled in by OpenColorIO, which OpenImageIO requires. Only zlib: the port's defaults add bzip2, lzma, zstd and, on Linux, OpenSSL for WinZip AES, none of which Cre uses.",
+      "$comment": "The .cre project's zip container (src/io/project, ADR-020); also pulled in by OpenColorIO, which OpenImageIO requires. Only zlib: the port's defaults add bzip2, lzma, zstd and, on Linux, OpenSSL for WinZip AES, none of which Cre uses.",
       "default-features": false,
       "features": [
         "zlib"
