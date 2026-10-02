@@ -63,10 +63,10 @@ Vec3 texelPoint(uint32_t x, uint32_t y, uint32_t size) {
 
 // The largest difference between every texel of a 3-channel map and expected(x, y).
 template <typename Expected>
-float worstTexel(const BakeImage& image, Expected expected) {
+float worstTexel(const BakedTile& image, Expected expected) {
     float worst = 0.0f;
-    for (uint32_t y = 0; y < image.height; ++y) {
-        for (uint32_t x = 0; x < image.width; ++x) {
+    for (uint32_t y = 0; y < image.height(); ++y) {
+        for (uint32_t x = 0; x < image.width(); ++x) {
             const float* t = image.texel(x, y);
             const Vec3 e = expected(x, y);
             worst = std::max(worst, length(Vec3{t[0], t[1], t[2]} - e));
@@ -222,8 +222,8 @@ TEST_CASE("A sphere baked from a perfectly round sphere has a flat normal map", 
     CHECK(rays.misses == 0);
 
     for (const BakeResult* result : {&subdivision, &rays}) {
-        const BakeImage& tangent = result->maps[0].tiles[0];
-        const BakeImage& object = result->maps[1].tiles[0];
+        const BakedTile& tangent = result->maps[0].tiles[0];
+        const BakedTile& object = result->maps[1].tiles[0];
         float worst = 0.0f;
         double sum = 0.0;
         uint32_t count = 0;
@@ -298,7 +298,7 @@ TEST_CASE("Ray casting picks the closest or the furthest hit within the search d
           Case{&nearBelow, SampleChoice::FurthestOutside, 0.1f}}) {
         const BakeResult result = bake(*c.source, c.choice, 0.5f);
         CHECK(result.misses == 0);
-        for (const float value : result.maps[0].tiles[0].pixels) {
+        for (const float value : result.maps[0].tiles[0].pixels()) {
             CHECK(std::fabs(value - c.expected) < 1e-5f);
         }
     }
@@ -306,7 +306,7 @@ TEST_CASE("Ray casting picks the closest or the furthest hit within the search d
     const BakeResult missed = bake(nearAbove, SampleChoice::Closest, 0.01f);
     CHECK(missed.misses == missed.samples);
     CHECK(missed.samples == 16);
-    for (const float value : missed.maps[0].tiles[0].pixels) {
+    for (const float value : missed.maps[0].tiles[0].pixels()) {
         CHECK(value == 0.0f);
     }
     // Best guess when no distance is given: enough to reach both sheets.

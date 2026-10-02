@@ -4,8 +4,8 @@
 # vector displacement, AO, cavity) and the job that bakes them into float buffers. Must
 # never link Qt or Vulkan (PRD D4); the top-level CMakeLists.txt checks it.
 add_library(cre_bake STATIC
-  bake_image.h
-  bake_image.cpp
+  baked_tile.h
+  baked_tile.cpp
   bake_maps.h
   bake_maps.cpp
   correspondence.h

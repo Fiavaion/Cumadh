@@ -87,16 +87,16 @@ MultiresMesh vdmAsset(uint32_t levels) {
     return mesh;
 }
 
-Vec3 sampleBilinear(const BakeImage& image, Vec2 uv) {
-    const float x = (uv.x - float(image.tile.u)) * float(image.width) - 0.5f;
-    const float y = (float(image.tile.v) + 1.0f - uv.y) * float(image.height) - 0.5f;
+Vec3 sampleBilinear(const BakedTile& image, Vec2 uv) {
+    const float x = (uv.x - float(image.tile.u)) * float(image.width()) - 0.5f;
+    const float y = (float(image.tile.v) + 1.0f - uv.y) * float(image.height()) - 0.5f;
     const float fx = std::floor(x);
     const float fy = std::floor(y);
     const float tx = x - fx;
     const float ty = y - fy;
     const auto texel = [&image](float px, float py) {
-        const uint32_t ix = uint32_t(std::clamp(px, 0.0f, float(image.width - 1)));
-        const uint32_t iy = uint32_t(std::clamp(py, 0.0f, float(image.height - 1)));
+        const uint32_t ix = uint32_t(std::clamp(px, 0.0f, float(image.width() - 1)));
+        const uint32_t iy = uint32_t(std::clamp(py, 0.0f, float(image.height() - 1)));
         const float* t = image.texel(ix, iy);
         return Vec3{t[0], t[1], t[2]};
     };

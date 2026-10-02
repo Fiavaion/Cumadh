@@ -5,16 +5,18 @@ MUDBOX_PARITY §6; ADR-017).
     python tools/vdm_validate.py [--build build/windows-msvc-release] [--assets DIR]
 
 1. Writes the validation assets with cre_vdm_assets (tests/bake/vdm_assets_main.cpp):
-   low.obj (the target), high.obj (the sculpted reference), vdm.pfm (absolute tangent
-   VDM), normal.pfm (tangent space normal map), assets.json (levels, size, cage, and the
-   in-house reference applier's result, which follows Cycles' formula).
+   low.obj (the target), high.obj (the sculpted reference), vdm.1001.exr (absolute
+   tangent VDM), normal.1001.exr (tangent space normal map), all 32-bit float EXR tiles
+   of "<UDIM>" sets written through io/image, and assets.json (levels, size, cage, and
+   the in-house reference applier's result, which follows Cycles' formula).
 2. Blender (Cycles), if installed: tools/vdm_blender.py displaces low.obj with the VDM
    (Subdivision Surface + Vector Displacement node, tangent space) and measures the
    rendered surface against high.obj; then bakes a reference normal map (selected to
-   active) and compares it with normal.pfm in 8-bit steps.
+   active) and compares it with normal.1001.exr in 8-bit steps.
 3. Arnold, if installed (kick, from MtoA or the SDK): renders low.obj subdivided
-   (catclark) and displaced through vector_map (tangent space, order XZY), the P and Z
-   AOVs from the same 14 views, and Blender measures them against high.obj.
+   (catclark) and displaced through vector_map (tangent space, order XZY) reading
+   vdm.<udim>.exr (Arnold's UDIM token), the P and Z AOVs from the same 14 views, and
+   Blender measures them against high.obj.
 Must: the displaced surface's largest distance to high.obj under 0.5 % of high.obj's
 bounding-box diagonal, in each renderer found; a check whose renderer is missing is
 PENDING, with what to install.
@@ -116,7 +118,7 @@ def arnold_scene(folder, assets, view, shift, index, tag, scale):
     up = (0, 0, 1) if abs(view[2]) < 0.99 * norm else (0, 1, 0)
     flat = lambda values: " ".join(str(v) for v in values)
     exr = os.path.join(folder, f"{tag}_view{index}.exr").replace("\\", "/")
-    vdm = os.path.join(folder, "vdm.exr").replace("\\", "/")
+    vdm = os.path.join(folder, "vdm.<udim>.exr").replace("\\", "/")  # Arnold's UDIM token
     return f"""options
 {{
  AA_samples 1
@@ -262,7 +264,7 @@ def main():
         report["arnold"] = arnold
         checks["VDM in Arnold"] = verdict(arnold)
     elif kick:
-        checks["VDM in Arnold"] = "PENDING: Blender is needed to convert the map and measure Arnold's renders"
+        checks["VDM in Arnold"] = "PENDING: Blender is needed to measure Arnold's renders"
     else:
         checks["VDM in Arnold"] = "PENDING: install Maya with MtoA, or the Arnold SDK (kick)"
 

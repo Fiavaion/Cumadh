@@ -5,13 +5,14 @@
 // "Extract Texture Maps", every map type addable in one job; ARCHITECTURE §7 "Job pool:
 // ... baking ... cancellable jobs with progress"; ADR-016, ADR-017).
 //
-// Pipeline, per UDIM tile (bake_image.h), per texel row, per texel:
+// Pipeline, per UDIM tile (baked_tile.h), per texel row, per texel:
 //   1. rasterise: the texel's samples on the target surface (uv_raster.h);
 //   2. for each sample, the target point and its frame (target_surface.h), and the
 //      corresponding source point (correspondence.h);
 //   3. every requested map's value for that sample; a texel is the mean of its samples;
 //   then, per map image, displacement scaling and edge padding.
-// Maps are float buffers in memory; writing EXR/TIFF/PNG is the io layer's.
+// Maps are core Images in memory (32-bit float, baked_tile.h); writing EXR/TIFF/PNG is
+// the io layer's (io/image, ADR-015).
 //
 // Map values (channels):
 //   TangentNormal (3)  the source's normal in the target's MikkTSpace frame, as a
@@ -34,7 +35,7 @@
 // for any thread count. Cancellation and progress are checked between batches of rows,
 // on the calling thread.
 
-#include "bake/bake_image.h"
+#include "bake/baked_tile.h"
 #include "bake/correspondence.h"
 #include "bake/tangent_space.h"
 #include "bake/vector_displacement.h"
@@ -107,7 +108,7 @@ bool levelsInput(const MultiresMesh& mesh, std::size_t targetLevel, std::size_t 
 
 struct BakedMap {
     MapRequest request;
-    std::vector<BakeImage> tiles; // one per baked tile, ascending UDIM
+    std::vector<BakedTile> tiles; // one per baked tile, ascending UDIM
     float midpoint = 0.0f;        // Displacement: as written (after Normalise)
     float scale = 1.0f;
 };

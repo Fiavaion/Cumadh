@@ -9,7 +9,7 @@
 
 namespace cre::bake::testing {
 
-std::vector<Vec3> displaceLikeCycles(const TargetSurface& surface, const BakeImage& vdm, float scale) {
+std::vector<Vec3> displaceLikeCycles(const TargetSurface& surface, const BakedTile& vdm, float scale) {
     const Mesh& mesh = surface.mesh;
     std::vector<Vec3> displaced = mesh.positions;
     std::vector<bool> done(mesh.vertexCount(), false);

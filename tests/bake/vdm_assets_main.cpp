@@ -3,54 +3,70 @@
 //
 //   low.obj             the target: tests/bake's UV quad sphere (level 0), with UVs
 //   high.obj            the reference: the asset's top level (vdmAsset)
-//   vdm.pfm             absolute tangent vector displacement, Subdivision method
-//   normal.pfm          tangent space normal map, ray cast like Blender's
+//   vdm.<UDIM>.exr      absolute tangent vector displacement, Subdivision method
+//   normal.<UDIM>.exr   tangent space normal map, ray cast like Blender's
 //                       selected-to-active bake (FurthestOutside from the cage)
-//   normal_coverage.pfm the normal map's coverage: 1 surface, 0.5 padding, 0 empty
+//   normal_coverage.<UDIM>.exr  the normal map's coverage: 1 surface, 0.5 padding, 0 empty
 //   assets.json         the settings the validator must use, and the in-house reference
 //                       applier's result (vdm_reference.h)
 //
-// Images are PFM (32-bit float, little endian, rows bottom to top), because writing EXR
-// belongs to the io layer (OpenImageIO), which this slice does not have yet.
+// Images are 32-bit float EXR, one file per UDIM tile named by io/image/udim.h (the UV
+// sphere uses tile 1001 only), written by io/image (ADR-015) as the bake holds them.
 //
 // Usage: cre_vdm_assets <folder> [levels=4] [size=1024]
 
 #include "bake/bake_maps.h"
 #include "bake_test_meshes.h"
+#include "io/image/image_io.h"
+#include "io/image/udim.h"
 #include "io/obj.h"
 #include "vdm_reference.h"
 
-#include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <optional>
 #include <string>
+#include <vector>
 
 using namespace cre;
 using namespace cre::bake;
 
 namespace {
 
-bool writePfm(const std::filesystem::path& path, const BakeImage& image) {
-    std::ofstream out(path, std::ios::binary);
-    out << (image.channels == 3 ? "PF" : "Pf") << "\n" << image.width << " " << image.height << "\n-1.0\n";
-    for (uint32_t row = 0; row < image.height; ++row) {
-        const float* first = image.texel(0, image.height - 1 - row); // PFM stores the bottom row first
-        out.write(reinterpret_cast<const char*>(first),
-                  std::streamsize(sizeof(float)) * image.width * image.channels);
+// Writes every tile of `map` to the tile set `pattern` (a "<UDIM>" file name).
+bool writeTiles(const std::filesystem::path& pattern, const BakedMap& map, std::string& error) {
+    for (const BakedTile& tile : map.tiles) {
+        error = io::writeImage(io::udimTilePath(pattern, int(tile.tile.udim())), tile.image);
+        if (!error.empty()) {
+            return false;
+        }
     }
-    return bool(out);
+    return true;
 }
 
-bool writeCoverage(const std::filesystem::path& path, const BakeImage& image) {
-    BakeImage coverage(image.tile, image.width, image.height, 1);
-    for (std::size_t i = 0; i < image.coverage.size(); ++i) {
-        coverage.pixels[i] = image.coverage[i] == Coverage::Surface   ? 1.0f
-                             : image.coverage[i] == Coverage::Padding ? 0.5f
-                                                                      : 0.0f;
+// The coverage of every tile of `map` as one-channel float images: 1 surface, 0.5
+// padding, 0 empty.
+bool writeCoverage(const std::filesystem::path& pattern, const BakedMap& map, std::string& error) {
+    for (const BakedTile& tile : map.tiles) {
+        std::optional<Image> coverage =
+            Image::create(int(tile.width()), int(tile.height()), 1, PixelType::Float32, error);
+        if (!coverage) {
+            return false;
+        }
+        std::vector<float>& values = *coverage->floatSamples();
+        for (std::size_t i = 0; i < tile.coverage.size(); ++i) {
+            values[i] = tile.coverage[i] == Coverage::Surface   ? 1.0f
+                        : tile.coverage[i] == Coverage::Padding ? 0.5f
+                                                                : 0.0f;
+        }
+        error = io::writeImage(io::udimTilePath(pattern, int(tile.tile.udim())), *coverage);
+        if (!error.empty()) {
+            return false;
+        }
     }
-    return writePfm(path, coverage);
+    return true;
 }
 
 } // namespace
@@ -99,10 +115,10 @@ int main(int argc, char** argv) {
         std::cerr << vdmResult.error << normalResult.error << "\n";
         return 1;
     }
-    if (!writePfm(folder / "vdm.pfm", vdmResult.maps[0].tiles[0]) ||
-        !writePfm(folder / "normal.pfm", normalResult.maps[0].tiles[0]) ||
-        !writeCoverage(folder / "normal_coverage.pfm", normalResult.maps[0].tiles[0])) {
-        std::cerr << "could not write the images\n";
+    if (!writeTiles(folder / "vdm.<UDIM>.exr", vdmResult.maps[0], error) ||
+        !writeTiles(folder / "normal.<UDIM>.exr", normalResult.maps[0], error) ||
+        !writeCoverage(folder / "normal_coverage.<UDIM>.exr", normalResult.maps[0], error)) {
+        std::cerr << error << "\n";
         return 1;
     }
 

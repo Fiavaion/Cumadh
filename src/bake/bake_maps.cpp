@@ -9,6 +9,8 @@
 #include <algorithm>
 #include <cmath>
 #include <memory>
+#include <optional>
+#include <utility>
 
 namespace cre::bake {
 
@@ -102,10 +104,11 @@ void evaluateSample(const SampleContext& context, const TargetSample& target, co
 void scaleDisplacement(BakedMap& map) {
     if (map.request.normalise) {
         float largest = 0.0f;
-        for (const BakeImage& tile : map.tiles) {
+        for (const BakedTile& tile : map.tiles) {
+            const std::vector<float>& pixels = tile.pixels();
             for (std::size_t i = 0; i < tile.coverage.size(); ++i) {
                 if (tile.coverage[i] == Coverage::Surface) {
-                    largest = std::max(largest, std::fabs(tile.pixels[i]));
+                    largest = std::max(largest, std::fabs(pixels[i]));
                 }
             }
         }
@@ -115,10 +118,11 @@ void scaleDisplacement(BakedMap& map) {
         map.midpoint = map.request.midpoint;
         map.scale = map.request.scale;
     }
-    for (BakeImage& tile : map.tiles) {
+    for (BakedTile& tile : map.tiles) {
+        std::vector<float>& pixels = tile.pixels();
         for (std::size_t i = 0; i < tile.coverage.size(); ++i) {
             if (tile.coverage[i] == Coverage::Surface) {
-                tile.pixels[i] = map.midpoint + map.scale * tile.pixels[i];
+                pixels[i] = map.midpoint + map.scale * pixels[i];
             }
         }
     }
@@ -195,7 +199,12 @@ BakeResult bakeMaps(const BakeInput& input, const BakeSettings& settings, const 
         BakedMap baked;
         baked.request = map;
         for (const UdimTile tile : tiles) {
-            baked.tiles.emplace_back(tile, settings.width, settings.height, channelsOf(map.kind));
+            std::optional<BakedTile> image =
+                BakedTile::create(tile, settings.width, settings.height, channelsOf(map.kind), result.error);
+            if (!image) {
+                return result;
+            }
+            baked.tiles.push_back(std::move(*image));
         }
         result.maps.push_back(std::move(baked));
     }
@@ -248,12 +257,13 @@ BakeResult bakeMaps(const BakeInput& input, const BakeSettings& settings, const 
                         const float inverse = 1.0f / static_cast<float>(texelSamples.size());
                         uint32_t offset = 0;
                         for (BakedMap& map : result.maps) {
-                            BakeImage& image = map.tiles[t];
+                            BakedTile& image = map.tiles[t];
                             float* texel = image.texel(x, y);
-                            for (uint32_t c = 0; c < image.channels; ++c) {
+                            const uint32_t channels = image.channels();
+                            for (uint32_t c = 0; c < channels; ++c) {
                                 texel[c] = sum[offset + c] * inverse;
                             }
-                            offset += image.channels;
+                            offset += channels;
                             image.coverage[image.texelIndex(x, y)] = Coverage::Surface;
                         }
                     }
@@ -272,8 +282,8 @@ BakeResult bakeMaps(const BakeInput& input, const BakeSettings& settings, const 
         if (map.request.kind == MapKind::Displacement) {
             scaleDisplacement(map);
         }
-        for (BakeImage& image : map.tiles) {
-            padImage(image, settings.padding);
+        for (BakedTile& image : map.tiles) {
+            padTile(image, settings.padding);
         }
     }
     result.samples = samples.load();

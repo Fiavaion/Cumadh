@@ -11,7 +11,7 @@
 // The image texture is read with linear interpolation. The Vector Displacement node then
 // adds tangent * x + normal * y + bitangent * z (decodeCyclesTangent).
 
-#include "bake/bake_image.h"
+#include "bake/baked_tile.h"
 #include "bake/target_surface.h"
 #include "core/math/vec.h"
 
@@ -31,7 +31,7 @@ struct VdmError {
 
 // The target surface's vertices displaced by `vdm` (tile 1001, absolute tangent) as
 // Cycles displaces them; `scale` multiplies the map (0 gives the undisplaced surface).
-std::vector<Vec3> displaceLikeCycles(const TargetSurface& surface, const BakeImage& vdm, float scale = 1.0f);
+std::vector<Vec3> displaceLikeCycles(const TargetSurface& surface, const BakedTile& vdm, float scale = 1.0f);
 
 // Distances between `displaced` and `reference`, vertex by vertex.
 VdmError compareVertices(std::span<const Vec3> displaced, std::span<const Vec3> reference);

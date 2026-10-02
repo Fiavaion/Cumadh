@@ -92,7 +92,7 @@ TEST_CASE("Cavity is one half on flat ground and brighter on a convex sphere", "
         settings.smoothTarget = false;
         const BakeResult result = bakeMaps({&target, &ground}, settings);
         REQUIRE(result.ok);
-        for (const float value : result.maps[0].tiles[0].pixels) {
+        for (const float value : result.maps[0].tiles[0].pixels()) {
             CHECK(value == 0.5f);
         }
     }
@@ -104,12 +104,12 @@ TEST_CASE("Cavity is one half on flat ground and brighter on a convex sphere", "
         settings.smoothSteps = 2;
         const BakeResult result = bakeMaps({&target, &source}, settings);
         REQUIRE(result.ok);
-        const BakeImage& image = result.maps[0].tiles[0];
+        const BakedTile& image = result.maps[0].tiles[0];
         double sum = 0.0;
         uint32_t count = 0;
         for (std::size_t i = 0; i < image.coverage.size(); ++i) {
             if (image.coverage[i] == Coverage::Surface) {
-                sum += image.pixels[i];
+                sum += image.pixels()[i];
                 ++count;
             }
         }
@@ -139,7 +139,7 @@ TEST_CASE("Baked maps are bit-identical for any thread count", "[bake][determini
         REQUIRE(result.ok);
         std::vector<std::vector<float>> pixels;
         for (const BakedMap& map : result.maps) {
-            pixels.push_back(map.tiles[0].pixels);
+            pixels.push_back(map.tiles[0].pixels());
         }
         if (reference.empty()) {
             reference = pixels;
@@ -192,8 +192,8 @@ TEST_CASE("Supersampling a linear field changes nothing and bad settings are ref
     REQUIRE(sixteen.ok);
     CHECK(once.method == Method::Subdivision);
     CHECK(sixteen.samples == 16 * once.samples);
-    for (std::size_t i = 0; i < once.maps[0].tiles[0].pixels.size(); ++i) {
-        CHECK(std::fabs(once.maps[0].tiles[0].pixels[i] - sixteen.maps[0].tiles[0].pixels[i]) < 1e-5f);
+    for (std::size_t i = 0; i < once.maps[0].tiles[0].pixels().size(); ++i) {
+        CHECK(std::fabs(once.maps[0].tiles[0].pixels()[i] - sixteen.maps[0].tiles[0].pixels()[i]) < 1e-5f);
     }
     settings.supersampling = 0;
     CHECK_FALSE(bakeMaps({&target, &source}, settings).ok);
@@ -230,7 +230,7 @@ TEST_CASE("Each UDIM tile the UVs use becomes its own image", "[bake][udim]") {
     CHECK(result.maps[0].tiles[0].tile.udim() == 1001);
     CHECK(result.maps[0].tiles[1].tile.udim() == 1003);
     // Each tile holds half the plane: u in [0, 0.5) of 1001 and [2.0, 2.5) of 1003.
-    for (const BakeImage& image : result.maps[0].tiles) {
+    for (const BakedTile& image : result.maps[0].tiles) {
         CHECK(image.coverageAt(1, 4) == Coverage::Surface);
         CHECK(image.coverageAt(6, 4) == Coverage::Empty);
     }

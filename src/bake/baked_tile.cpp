@@ -1,23 +1,40 @@
-#include "bake/bake_image.h"
+#include "bake/baked_tile.h"
 
 #include <algorithm>
+#include <new>
+#include <utility>
 
 namespace cre::bake {
 
-BakeImage::BakeImage(UdimTile tileIn, uint32_t widthIn, uint32_t heightIn, uint32_t channelsIn)
-    : tile(tileIn), width(widthIn), height(heightIn), channels(channelsIn),
-      pixels(std::size_t{widthIn} * heightIn * channelsIn, 0.0f),
-      coverage(std::size_t{widthIn} * heightIn, Coverage::Empty) {}
+std::optional<BakedTile> BakedTile::create(UdimTile tile, uint32_t width, uint32_t height, uint32_t channels,
+                                           std::string& error) {
+    std::optional<Image> image = Image::create(static_cast<int>(width), static_cast<int>(height),
+                                               static_cast<int>(channels), PixelType::Float32, error);
+    if (!image) {
+        return std::nullopt;
+    }
+    BakedTile baked;
+    baked.tile = tile;
+    baked.image = std::move(*image);
+    try {
+        baked.coverage.assign(std::size_t{width} * height, Coverage::Empty);
+    } catch (const std::bad_alloc&) {
+        error = "not enough memory for a " + std::to_string(width) + " x " + std::to_string(height) + " tile";
+        return std::nullopt;
+    }
+    return baked;
+}
 
-void padImage(BakeImage& image, uint32_t texels) {
-    const int width = static_cast<int>(image.width);
-    const int height = static_cast<int>(image.height);
-    const uint32_t channels = image.channels;
+void padTile(BakedTile& tile, uint32_t texels) {
+    const int width = static_cast<int>(tile.width());
+    const int height = static_cast<int>(tile.height());
+    const uint32_t channels = tile.channels();
+    std::vector<float>& pixels = tile.pixels();
     std::vector<float> sum(channels);
     for (uint32_t pass = 0; pass < texels; ++pass) {
         // The state before this pass: what every texel of the pass reads.
-        const std::vector<Coverage> before = image.coverage;
-        const std::vector<float> values = image.pixels;
+        const std::vector<Coverage> before = tile.coverage;
+        const std::vector<float> values = tile.pixels();
         bool changed = false;
         for (int y = 0; y < height; ++y) {
             for (int x = 0; x < width; ++x) {
@@ -48,9 +65,9 @@ void padImage(BakeImage& image, uint32_t texels) {
                     continue;
                 }
                 for (uint32_t c = 0; c < channels; ++c) {
-                    image.pixels[index * channels + c] = sum[c] / static_cast<float>(count);
+                    pixels[index * channels + c] = sum[c] / static_cast<float>(count);
                 }
-                image.coverage[index] = Coverage::Padding;
+                tile.coverage[index] = Coverage::Padding;
                 changed = true;
             }
         }

@@ -6,7 +6,7 @@
 //
 // Each texel is sampled at n x n points of its square (supersampling; Mudbox's
 // antialiasing 1x / 2x / 4x is n = 1, 2, 4), at (x + (i + 0.5) / n, y + (j + 0.5) / n)
-// in texel units, where (x, y) is its top-left corner (bake_image.h for the axes). A
+// in texel units, where (x, y) is its top-left corner (baked_tile.h for the axes). A
 // sample belongs to the first triangle, in triangle order, whose UV triangle contains it
 // (edges included), so overlapping UVs resolve the same way every time.
 //
@@ -20,7 +20,7 @@
 // triangles near it. Rasterising reads nothing but the UVs, so every texel can be
 // sampled on any thread.
 
-#include "bake/bake_image.h"
+#include "bake/baked_tile.h"
 #include "core/math/vec.h"
 
 #include <cstdint>

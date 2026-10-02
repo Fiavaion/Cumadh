@@ -1,7 +1,7 @@
 // Texel rasterisation of the target's UV layout (src/bake/uv_raster.h), UDIM tiles and
-// edge padding (src/bake/bake_image.h).
+// edge padding (src/bake/baked_tile.h).
 
-#include "bake/bake_image.h"
+#include "bake/baked_tile.h"
 #include "bake/target_surface.h"
 #include "bake/uv_raster.h"
 #include "bake_test_meshes.h"
@@ -9,7 +9,9 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <cmath>
+#include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace cre;
@@ -121,12 +123,43 @@ TEST_CASE("UDIM tiles are found from the UVs and rasterised separately", "[bake]
     CHECK_FALSE(empty.texelSamples(2, 2, 1, samples));
 }
 
+namespace {
+
+BakedTile blankTile(uint32_t width, uint32_t height) {
+    std::string error;
+    std::optional<BakedTile> tile = BakedTile::create({0, 0}, width, height, 1, error);
+    REQUIRE(tile);
+    return std::move(*tile);
+}
+
+} // namespace
+
+TEST_CASE("A baked tile is a linear float image with its coverage", "[bake][padding]") {
+    std::string error;
+    const std::optional<BakedTile> tile = BakedTile::create({1, 2}, 5, 3, 3, error);
+    REQUIRE(tile);
+    CHECK(tile->image.type() == PixelType::Float32);
+    CHECK(tile->image.colorSpace() == ColorSpace::Linear);
+    CHECK(tile->image.width() == 5);
+    CHECK(tile->image.height() == 3);
+    CHECK(tile->pixels().size() == 5u * 3u * 3u);
+    CHECK(tile->coverage.size() == 15u);
+    CHECK(tile->tile.udim() == 1022);
+    // The texel accessor and the image agree on the layout.
+    BakedTile written = *tile;
+    written.texel(4, 2)[1] = 7.0f;
+    CHECK(written.image.sample(4, 2, 1) == 7.0f);
+    // What Image refuses, a tile refuses, with the reason.
+    CHECK_FALSE(BakedTile::create({0, 0}, 4, 4, 5, error));
+    CHECK_FALSE(error.empty());
+}
+
 TEST_CASE("Edge padding fills n texels around the surface with its neighbours' mean", "[bake][padding]") {
     for (const uint32_t passes : {0u, 1u, 2u}) {
-        BakeImage image({0, 0}, 9, 9, 1);
+        BakedTile image = blankTile(9, 9);
         image.texel(4, 4)[0] = 3.0f;
         image.coverage[image.texelIndex(4, 4)] = Coverage::Surface;
-        padImage(image, passes);
+        padTile(image, passes);
         for (uint32_t y = 0; y < 9; ++y) {
             for (uint32_t x = 0; x < 9; ++x) {
                 const uint32_t distance = std::max(x > 4 ? x - 4 : 4 - x, y > 4 ? y - 4 : 4 - y);
@@ -137,11 +170,11 @@ TEST_CASE("Edge padding fills n texels around the surface with its neighbours' m
         }
     }
     // Two values: a padded texel between them takes their mean.
-    BakeImage image({0, 0}, 3, 1, 1);
+    BakedTile image = blankTile(3, 1);
     image.texel(0, 0)[0] = 1.0f;
     image.texel(2, 0)[0] = 2.0f;
     image.coverage[0] = image.coverage[2] = Coverage::Surface;
-    padImage(image, 1);
+    padTile(image, 1);
     CHECK(image.texel(1, 0)[0] == 1.5f);
     CHECK(image.coverageAt(1, 0) == Coverage::Padding);
 }

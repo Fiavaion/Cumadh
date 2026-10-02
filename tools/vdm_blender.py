@@ -4,15 +4,15 @@ validation). Runs inside Blender:
     blender -b --factory-startup --python tools/vdm_blender.py -- --assets DIR --mode MODE
 
 Modes:
-  cycles   convert vdm.pfm to vdm.exr; displace low.obj (Subdivision Surface modifier,
+  cycles   displace low.obj (Subdivision Surface modifier,
            Catmull-Clark, the asset's levels, "Keep Corners" UVs, limit surface off) with
            Cycles true displacement through the Vector Displacement node (space Tangent,
-           midlevel 0, scale 1); render the Position pass from 14 orthographic views and
+           midlevel 0, scale 1) reading vdm.<UDIM>.exr as a tiled (UDIM) image; render the Position pass from 14 orthographic views and
            measure every rendered point's distance to high.obj, in % of high.obj's
            bounding-box diagonal. A control render at scale 0 shows the undisplaced error.
   normal   bake a tangent space normal map of high.obj onto the subdivided low.obj with
            Cycles (selected to active, cage extrusion = the asset's cage), and compare it
-           with normal.pfm in 8-bit steps (LSB).
+           with normal.1001.exr in 8-bit steps (LSB).
   measure  measure Arnold's renders (arnold_view*.exr, P and Z AOVs) the same way.
 Each mode writes <mode>_result.json into the assets folder.
 """
@@ -43,23 +43,19 @@ def arguments():
     return os.path.abspath(options["--assets"]), options["--mode"]
 
 
-def read_pfm(path):
-    with open(path, "rb") as f:
-        kind = f.readline().strip()
-        width, height = (int(v) for v in f.readline().split())
-        scale = float(f.readline())
-        channels = 3 if kind == b"PF" else 1
-        data = np.frombuffer(f.read(), dtype="<f4" if scale < 0 else ">f4")
-    # PFM rows run bottom to top: flip so row 0 is the top, as in EXR.
-    return data.reshape(height, width, channels)[::-1].copy()
+def tile_path(folder, pattern, tile=1001):
+    """The file of one UDIM tile of a tile set cre_vdm_assets wrote (io/image/udim.h)."""
+    return os.path.join(folder, pattern.replace("<UDIM>", str(tile)))
 
 
-def write_exr(path, pixels):
-    height, width, channels = pixels.shape
-    out = oiio.ImageOutput.create(path)
-    out.open(path, oiio.ImageSpec(width, height, channels, oiio.FLOAT))
-    out.write_image(np.ascontiguousarray(pixels, dtype=np.float32))
-    out.close()
+def read_exr(path):
+    """A single-part EXR as height x width x channels floats, row 0 at the top."""
+    image = oiio.ImageInput.open(path)
+    if image is None:
+        raise RuntimeError(f"cannot read {path}: {oiio.geterror()}")
+    pixels = image.read_image(oiio.FLOAT)
+    image.close()
+    return pixels
 
 
 def read_exr_channels(path):
@@ -150,6 +146,7 @@ def vdm_material(image_path):
     output = nodes["Material Output"]
     texture = nodes.new("ShaderNodeTexImage")
     texture.image = bpy.data.images.load(image_path)
+    texture.image.source = "TILED"  # a UDIM tile set: Blender finds the tiles from the name
     texture.image.colorspace_settings.name = "Non-Color"
     texture.interpolation = "Linear"
     texture.extension = "EXTEND"
@@ -198,13 +195,12 @@ def render_positions(scene, folder, tag):
 def mode_cycles(folder, assets):
     clear_scene()
     scene = bpy.context.scene
-    write_exr(os.path.join(folder, "vdm.exr"), read_pfm(os.path.join(folder, "vdm.pfm")))
     high = import_obj(os.path.join(folder, "high.obj"), "high")
     tree, diagonal = reference_tree(high)
     high.hide_render = True
     low = import_obj(os.path.join(folder, "low.obj"), "low")
     subdivide(low, assets["levels"])
-    material, displacement = vdm_material(os.path.join(folder, "vdm.exr"))
+    material, displacement = vdm_material(tile_path(folder, "vdm.<UDIM>.exr"))
     low.data.materials.clear()
     low.data.materials.append(material)
     setup_cycles(scene)
@@ -247,8 +243,8 @@ def mode_normal(folder, assets):
     bake.target = "IMAGE_TEXTURES"
     bpy.ops.object.bake(type="NORMAL")
     reference = np.array(image.pixels[:], dtype=np.float32).reshape(size, size, 4)[::-1]
-    ours = read_pfm(os.path.join(folder, "normal.pfm"))
-    coverage = read_pfm(os.path.join(folder, "normal_coverage.pfm"))[:, :, 0]
+    ours = read_exr(tile_path(folder, "normal.<UDIM>.exr"))
+    coverage = read_exr(tile_path(folder, "normal_coverage.<UDIM>.exr"))[:, :, 0]
     both = (coverage == 1.0) & (reference[:, :, 3] > 0.5)
     # Interior: the texel and its 8 neighbours are surface in both (no island rims).
     interior = both.copy()

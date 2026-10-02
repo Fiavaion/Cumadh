@@ -3,7 +3,7 @@
 // Procedural meshes with UVs for the map extraction tests (src/bake) and the vector
 // displacement validation assets (tools/vdm_validate.py, PRD M4).
 
-#include "bake/bake_image.h"
+#include "bake/baked_tile.h"
 #include "core/math/vec.h"
 #include "core/mesh/mesh.h"
 #include "core/multires/multires_mesh.h"
@@ -29,6 +29,6 @@ MultiresMesh vdmAsset(uint32_t levels);
 
 // Bilinear lookup of a 3-channel tile at `uv` (texel centres at (i + 0.5) / size,
 // clamped at the borders): how a renderer's linear image texture reads the map.
-Vec3 sampleBilinear(const BakeImage& image, Vec2 uv);
+Vec3 sampleBilinear(const BakedTile& image, Vec2 uv);
 
 } // namespace cre::bake::testing

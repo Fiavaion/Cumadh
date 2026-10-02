@@ -1079,8 +1079,10 @@ written against, in which frame, and how a texel finds the high-resolution surfa
 whether those can pass; all three are hard to change once maps exist in users' files.
 
 - **Module** (`src/bake`, target `cre_bake`, Qt- and Vulkan-free and in the isolation
-  checks). Float buffers in memory (`bake_image.h`); writing EXR/TIFF/PNG is the io
-  layer's. Entry point `bakeMaps(BakeInput, BakeSettings, BakeControl)` (`bake_maps.h`);
+  checks). A map is one `BakedTile` per UDIM tile (`baked_tile.h`): a core `Image`
+  (ADR-015; 32-bit float, linear) with the tile and a per-texel coverage. `cre_bake`
+  never links OpenImageIO: the app or a tool writes the `Image` with `io::writeImage`
+  (EXR) to the tile's file named by `io/image/udim.h`. Entry point `bakeMaps(BakeInput, BakeSettings, BakeControl)` (`bake_maps.h`);
   `levelsInput` takes a target and a source level of one `MultiresMesh`.
 - **The target surface** (`target_surface.h`). With "Smooth Target Model" (Mudbox's
   default, on) the target is subdivided by Cré's own Catmull-Clark (`subdivide()`,
@@ -1122,14 +1124,15 @@ whether those can pass; all three are hard to change once maps exist in users' f
   = 1 - occluded fraction within the max distance (default 25 % of the source diagonal);
   cavity = 0.5 + 0.5 (inner occluded - outer occluded) within a short reach (default 2 %):
   flat 0.5, concave darker, convex lighter.
-- **Measured** (`tools/vdm_validate.py`, debug build, 2026-10-02, validation asset: a
-  54-quad UV sphere to level 4, 1024 x 1024): normal map against Blender 5.1's Cycles
-  bake (selected to active, same cage): 99.98 % of interior texels within 1 LSB, max
-  4 LSB at three island corners; 99.3 % of all texels including island rims.
+- **Measured** (`tools/vdm_validate.py`, 2026-10-02, validation asset: a 54-quad UV
+  sphere to level 4, 1024 x 1024; re-run on the release build after the merge with
+  io/image, maps read as EXR tiles): normal map against Blender 5.1's Cycles bake
+  (selected to active, same cage): 99.98 % of interior texels within 1 LSB, max 4 LSB
+  at three island corners; 99.3 % of all texels including island rims.
 - **Tested** (`tests/bake`): analytic planes for every map and space, tangent identities
   and mirrored/rotated UVs, the sample choices, the fallback, AO beside a wall against the
   disk-segment formula, cavity on flat ground and a sphere, supersampling, UDIM tiles,
-  padding, determinism, cancellation and progress; 21 mutants (docs/STATUS.md when merged).
+  padding, determinism, cancellation and progress; 21 mutants, all killed (bake slice).
 
 ### ADR-017: vector displacement spaces
 
@@ -1159,7 +1162,8 @@ definitions are a file format: maps users export must keep meaning the same thin
   stamps, stencils and Displacement Map -> Sculpt Layer, not for renderers.
 - **Object**: d as is (Cycles space Object). **World**: the object's linear transform
   applied to d (`BakeSettings::objectToWorld`; meshes are in object space).
-- **Validated** (`tools/vdm_validate.py`, 2026-10-02, the ADR-016 asset; the displaced
+- **Validated** (`tools/vdm_validate.py`, 2026-10-02, the ADR-016 asset read by both
+  renderers as a `<UDIM>` EXR tile set written through io/image; the displaced
   surface rendered from 14 orthographic views, every hit point's distance to the
   high-resolution mesh): Blender 5.1.2 Cycles max 0.016 %, RMS 0.002 % of the diagonal
   (undisplaced control 2.83 %); Arnold 7.4.3.2 (MtoA for Maya 2026, `kick`, catclark 4
