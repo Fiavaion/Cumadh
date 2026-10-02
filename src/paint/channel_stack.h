@@ -136,6 +136,7 @@ class PaintDocument {
     const ChannelStack* channel(PaintChannel channel) const;
     bool removeChannel(PaintChannel channel);
     const std::map<PaintChannel, ChannelStack>& channels() const { return m_channels; }
+    std::map<PaintChannel, ChannelStack>& channels() { return m_channels; }
 
   private:
     std::map<PaintChannel, ChannelStack> m_channels;

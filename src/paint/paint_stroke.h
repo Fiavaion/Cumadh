@@ -24,7 +24,23 @@
 //
 // A dab's tiles are shared out over the pool (one tile per task, each written by one
 // thread from its own data, in a fixed order), so the bits do not depend on the thread
-// count (tested). The stroke marks the tiles it writes dirty in the stack; its owner
+// count (tested).
+//
+// Batches (PRD M4 "8 k paint stroke latency <= 32 ms"; ADR-019 as amended by the M4 paint
+// slice). A capped op whose texels depend on no dab state (Paint Brush, Paint Erase:
+// PaintOp::resolvesPerBatch) without a stamp resolves the dabs it has been given since
+// the last resolve() in one pass: the faces every dab's sphere reaches (each once), their
+// triangles built and binned once, and each texel of their tiles visited once, its weight
+// the largest of the dabs' (the first on a tie, as one dab after another would leave it),
+// its texel rebuilt once from the stroke's start. Since a capped texel is rebuilt from the
+// stroke's start through the largest weight, this gives the bits dab-by-dab painting gives,
+// except where the texel's triangle is chosen from another set: on an edge two triangles
+// share, and in the seam padding, where the nearest triangle of all the batch's faces is
+// taken, which may be nearer than any one dab's (a gutter texel's value within the
+// padding then depends on how samples were batched). The stroke worker resolves once per
+// batch (setDeferred), so a batch of k pen samples costs about one dab plus the strip the
+// pen moved, instead of 2k dabs, and the worker keeps up with a fast pen. Every other
+// stroke paints each dab as it comes. The stroke marks the tiles it writes dirty in the stack; its owner
 // calls ChannelStack::updateComposite between batches (as the sculpt worker builds its
 // patches) and uploads what it returns.
 //
@@ -51,6 +67,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace cre {
@@ -88,8 +105,12 @@ class PaintStroke : private StrokeStartTiles {
     // locked), the level has no UVs, or the coverage was built at another side.
     bool begin();
     // The next pointer sample, with the viewport's size in pixels when it was recorded;
-    // paints the dabs that became final.
+    // paints the dabs that became final (deferred: keeps them for resolve()).
     void add(const input::PointerSample& sample, Vec2 viewportPixels);
+    // Deferred: add() only collects dabs, and resolve() paints them, in one pass where the
+    // op allows it (see "Batches" above). The stroke worker defers and resolves per batch.
+    void setDeferred(bool deferred) { m_deferred = deferred; }
+    void resolve();
     // One dab placed straight on the surface: centre, radius in world units, strength
     // 0..1 (tests, and symmetry's mirrored dabs later).
     void applyWorldDab(Vec3 centre, float radius, float strength, Vec2 viewportPixels = {1.0f, 1.0f});
@@ -123,6 +144,16 @@ class PaintStroke : private StrokeStartTiles {
 
     void applyScreenDab(const sculpt::Dab& dab);
     void paintDab(Vec3 centre, float radius, float strength, Vec3 direction);
+    // One pass for the dabs in m_batch (see "Batches" above).
+    struct BatchDab {
+        Vec3 centre;
+        float radius = 0.0f;
+        float inverseRadius = 0.0f;
+        float strength = 0.0f;
+    };
+    void paintBatch();
+    // Records the stroke-start state of `tiles`, allocates them and fills m_work.
+    void touchTiles(std::span<const TileKey> tiles, bool capped);
     void paintTile(Work& work, std::size_t slot, const PaintDab& dab, TexelScratch& scratch) const;
 
     ChannelStack& m_stack;
@@ -140,6 +171,8 @@ class PaintStroke : private StrokeStartTiles {
     sculpt::DabAlpha m_alpha;
     Vec2 m_viewport{1.0f, 1.0f};
     bool m_started = false;
+    bool m_deferred = false;
+    std::vector<sculpt::Dab> m_pending; // deferred dabs, painted by resolve()
     bool m_seeded = false;
     PaintStrokeStats m_stats;
 
@@ -148,7 +181,15 @@ class PaintStroke : private StrokeStartTiles {
 
     // Scratch, reused between dabs.
     std::vector<sculpt::Dab> m_dabs;
+    std::vector<BatchDab> m_batch;
+    std::vector<uint32_t> m_faceBatch; // per face of the level: the last batch that listed it
+    std::vector<uint32_t> m_faceSlot;  // per face of the level: its index in m_faces then
+    std::vector<std::pair<uint32_t, uint32_t>> m_faceDabPairs;
+    std::vector<uint32_t> m_faceDabStart; // per face slot, into m_faceDabs; one more than faces
+    std::vector<uint32_t> m_faceDabs;
+    uint32_t m_batchNumber = 0;
     std::vector<uint32_t> m_faces;
+    std::vector<uint32_t> m_scratchFaces; // one dab's faces in a batch
     DabTriangles m_triangles;
     std::vector<Work> m_work;
 };

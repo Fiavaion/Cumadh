@@ -15,6 +15,7 @@
 #include "paint/channel_stack.h"
 
 #include <QCoreApplication>
+#include <QDockWidget>
 #include <QGuiApplication>
 #include <QScreen>
 #include <QWindow>
@@ -40,7 +41,6 @@ using Clock = std::chrono::steady_clock;
 
 constexpr int kWarmupFrames = 10;
 constexpr int kTimeoutMs = 900'000;
-constexpr float kPixelsPerSample = 10.0f;
 
 double rounded(double value, int decimals = 3) {
     const double scale = std::pow(10.0, decimals);
@@ -127,6 +127,12 @@ PaintBenchmark::PaintBenchmark(MainWindow* window, const PaintBenchOptions& opti
 
 void PaintBenchmark::start() {
     m_watchdog.start(kTimeoutMs);
+    // The brush's 50 px are a share of the viewport's height: measure in a viewport near
+    // cre_paint_bench's 1920 x 1080 (the window maximised, no panels), where a dab reaches
+    // about as many texels as there.
+    for (QDockWidget* dock : m_window->findChildren<QDockWidget*>()) {
+        dock->hide();
+    }
     QScreen* fastest = nullptr; // FIFO presentation: measure on the fastest screen (as --bench-stroke)
     for (QScreen* screen : QGuiApplication::screens()) {
         if (fastest == nullptr || screen->refreshRate() > fastest->refreshRate()) {
@@ -136,6 +142,7 @@ void PaintBenchmark::start() {
     if (fastest != nullptr && fastest != m_window->screen()) {
         m_window->move(fastest->availableGeometry().topLeft() + QPoint(40, 40));
     }
+    m_window->showMaximized();
     m_window->viewport()->requestUpdate();
 }
 
@@ -198,7 +205,19 @@ void PaintBenchmark::load() {
         return;
     }
     paint->setSize(kBrushPixels);
+    if (m_options.spacing > 0.0f) {
+        paint->currentPreset().spacing = m_options.spacing;
+    }
     paint->setColour({0.8f, 0.2f, 0.1f});
+    for (QDockWidget* dock : m_window->findChildren<QDockWidget*>()) {
+        dock->hide(); // paint mode opened the material panels
+    }
+    // As cre_paint_bench: the plane fills the viewport's height, looked at square on.
+    Camera& camera = viewport->camera();
+    camera.focus = {0.5f, 0.5f, 0.0f};
+    camera.pivot = camera.focus;
+    camera.distance = 1.0f / (2.0f * std::tan(camera.fieldOfViewY * 0.5f));
+    viewport->notifyCameraChanged();
     m_setupSeconds = std::chrono::duration<double>(Clock::now() - setUp).count();
     spdlog::info("Paint benchmark: {} quads, {} x {} Diffuse channel, brush {} px", m_quads, m_options.side,
                  m_options.side, kBrushPixels);
@@ -221,7 +240,7 @@ void PaintBenchmark::tick() {
     const QPointF centre(w * (0.45f + 0.02f * static_cast<float>(index % 5)),
                          h * (0.45f + 0.02f * static_cast<float>(index % 3)));
     const float angle =
-        static_cast<float>(m_sample) * kPixelsPerSample / radius + 0.7f * static_cast<float>(index);
+        static_cast<float>(m_sample) * m_options.pixelsPerSample / radius + 0.7f * static_cast<float>(index);
     const QPointF at = centre + QPointF(radius * std::cos(angle), 0.7f * radius * std::sin(angle));
     const bool first = m_sample == 0;
     const bool last = m_sample == kSamplesPerStroke - 1;
@@ -302,7 +321,8 @@ void PaintBenchmark::report() {
         {"strokes", json::Object{{"count", static_cast<double>(m_options.strokes)},
                                  {"samplesPerStroke", static_cast<double>(kSamplesPerStroke)},
                                  {"sampleRateHz", static_cast<double>(kSampleRateHz)},
-                                 {"pixelsPerSample", static_cast<double>(kPixelsPerSample)},
+                                 {"pixelsPerSample", static_cast<double>(m_options.pixelsPerSample)},
+                                 {"spacing", static_cast<double>(m_window->paint()->currentPreset().spacing)},
                                  {"brush", "Paint Brush"},
                                  {"brushPixels", static_cast<double>(kBrushPixels)}}},
         {"worker",

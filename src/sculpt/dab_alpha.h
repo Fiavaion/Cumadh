@@ -77,6 +77,8 @@ class DabAlpha {
     bool active() const { return m_stampOn || m_stencilOn; }
     // Whether the stencil multiplies (active with an opacity above 0).
     bool stencilOn() const { return m_stencilOn; }
+    // Whether the stamp multiplies (enabled, with an image).
+    bool stampOn() const { return m_stampOn; }
 
     // The threads modulate shares large dabs with (not owned; null: the calling thread
     // alone). The results are the same either way.

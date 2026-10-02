@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cmath>
 #include <cstring>
 
@@ -29,9 +30,51 @@ const std::array<float, 256>& srgbDecodeTable() {
     return table;
 }
 
-uint8_t encodeSrgbByte(float linear) {
+} // namespace
+
+uint8_t referenceSrgbByte(float linear) {
     return static_cast<uint8_t>(std::lround(linearToSrgb(linear) * 255.0f));
 }
+
+namespace {
+
+// thresholds[k]: the smallest non-negative float that referenceSrgbByte takes to k + 1 or
+// above, found by bisecting the floats' bit patterns (which order like the values for
+// non-negative floats). The reference is non-decreasing, so counting the thresholds at or
+// below a value gives its byte without a pow per texel: mip levels of an 8 k paint texture
+// encode about 1.4 k texels per changed 64 x 64 block, three channels each.
+const std::array<float, 255>& srgbThresholds() {
+    static const std::array<float, 255> thresholds = [] {
+        std::array<float, 255> t{};
+        for (int k = 0; k < 255; ++k) {
+            uint32_t low = 0;                              // 0.0f: below
+            uint32_t high = std::bit_cast<uint32_t>(1.0f); // 1.0f encodes to 255: at or above
+            while (high - low > 1) {
+                const uint32_t middle = low + (high - low) / 2;
+                if (referenceSrgbByte(std::bit_cast<float>(middle)) >= k + 1) {
+                    high = middle;
+                } else {
+                    low = middle;
+                }
+            }
+            t[static_cast<std::size_t>(k)] = std::bit_cast<float>(high);
+        }
+        return t;
+    }();
+    return thresholds;
+}
+
+} // namespace
+
+uint8_t linearToSrgbByte(float linear) {
+    if (!(linear >= 0.0f)) { // negative or NaN: as the formula has it
+        return referenceSrgbByte(linear);
+    }
+    const std::array<float, 255>& t = srgbThresholds();
+    return static_cast<uint8_t>(std::upper_bound(t.begin(), t.end(), linear) - t.begin());
+}
+
+namespace {
 
 // RGBA floats of rows [rowBegin, rowEnd) of `image` into `rgba` (the whole image's
 // array), sRGB decoded if asked (8-bit samples through a table). The one per-texel
@@ -123,7 +166,7 @@ std::vector<std::byte> unorm8Bytes(const std::vector<float>& rgba, bool srgb) {
     for (std::size_t i = 0; i < rgba.size(); ++i) {
         const bool alpha = i % 4 == 3;
         const uint8_t value =
-            srgb && !alpha ? encodeSrgbByte(rgba[i])
+            srgb && !alpha ? linearToSrgbByte(rgba[i])
                            : static_cast<uint8_t>(std::lround(std::clamp(rgba[i], 0.0f, 1.0f) * 255.0f));
         bytes[i] = static_cast<std::byte>(value);
     }

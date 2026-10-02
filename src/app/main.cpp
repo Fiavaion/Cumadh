@@ -252,6 +252,16 @@ int main(int argc, char* argv[]) {
         QStringLiteral("bench-side"),
         QApplication::translate("main", "With --bench-paint: the channel's texture size (default 8192)."),
         QStringLiteral("texels"), QStringLiteral("8192"));
+    const QCommandLineOption benchPenSpeedOption(
+        QStringLiteral("bench-pen-speed"),
+        QApplication::translate("main", "With --bench-paint: pixels the pen moves per sample (default 10)."),
+        QStringLiteral("pixels"), QStringLiteral("10"));
+    const QCommandLineOption benchSpacingOption(
+        QStringLiteral("bench-spacing"),
+        QApplication::translate("main",
+                                "With --bench-paint: dab spacing as a fraction of the radius (default: the "
+                                "brush's own)."),
+        QStringLiteral("fraction"), QStringLiteral("0"));
     const QCommandLineOption benchStrokesOption(
         QStringLiteral("bench-strokes"),
         QApplication::translate("main",
@@ -327,6 +337,8 @@ int main(int argc, char* argv[]) {
     parser.addOption(benchStrokesOption);
     parser.addOption(benchPaintOption);
     parser.addOption(benchSideOption);
+    parser.addOption(benchPenSpeedOption);
+    parser.addOption(benchSpacingOption);
     parser.addOption(benchStampOption);
     parser.addOption(benchStencilOption);
     parser.addOption(benchLayersOption);
@@ -407,6 +419,12 @@ int main(int argc, char* argv[]) {
         paintOptions.faces = parser.value(benchPaintOption).toULongLong(&facesOk);
         paintOptions.strokes = parser.value(benchStrokesOption).toInt(&strokesOk);
         paintOptions.side = parser.value(benchSideOption).toInt(&sideOk);
+        bool speedOk = true;
+        bool spacingOk = true;
+        paintOptions.pixelsPerSample = parser.value(benchPenSpeedOption).toFloat(&speedOk);
+        paintOptions.spacing = parser.value(benchSpacingOption).toFloat(&spacingOk);
+        sideOk = sideOk && speedOk && spacingOk && paintOptions.pixelsPerSample > 0.0f &&
+                 paintOptions.spacing >= 0.0f;
         if (!facesOk || !strokesOk || !sideOk || paintOptions.faces == 0 || paintOptions.strokes < 1 ||
             !cre::paint::TiledTexture::validSide(paintOptions.side)) {
             std::fputs("cre --bench-paint: give the plane's quad count (> 0), --bench-strokes >= 1 and "

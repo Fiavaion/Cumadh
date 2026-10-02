@@ -7,6 +7,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
+#include <bit>
 #include <cstring>
 
 using Catch::Matchers::WithinAbs;
@@ -221,4 +222,31 @@ TEST_CASE("Textures: block updates give the bytes of a full upload at every leve
             CHECK(partial.levels[level] == again.levels[level]);
         }
     }
+}
+
+TEST_CASE("Textures: the sRGB mip encoder gives the formula's byte for every float", "[render][texture]") {
+    // The table-driven encoder (texture_data.cpp) against the formula: at every threshold
+    // and its float neighbours, and across [0, 1] in small steps. Mutant: a threshold one
+    // float high.
+    uint32_t mismatches = 0;
+    for (uint32_t i = 0; i <= (1u << 24); i += 7) {
+        const float x = static_cast<float>(i) / static_cast<float>(1u << 24);
+        mismatches += linearToSrgbByte(x) == referenceSrgbByte(x) ? 0 : 1;
+    }
+    for (int code = 1; code < 256; ++code) {
+        // The first float at or above the code's threshold, and the float below it.
+        uint32_t low = 0;
+        uint32_t high = std::bit_cast<uint32_t>(1.0f);
+        while (high - low > 1) {
+            const uint32_t middle = low + (high - low) / 2;
+            (referenceSrgbByte(std::bit_cast<float>(middle)) >= code ? high : low) = middle;
+        }
+        for (const uint32_t bits : {high - 1, high, high + 1}) {
+            const float x = std::bit_cast<float>(bits);
+            mismatches += linearToSrgbByte(x) == referenceSrgbByte(x) ? 0 : 1;
+        }
+    }
+    CHECK(mismatches == 0);
+    CHECK(linearToSrgbByte(-1.0f) == 0);
+    CHECK(linearToSrgbByte(2.0f) == 255);
 }

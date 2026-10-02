@@ -62,6 +62,10 @@ class PaintOp {
     virtual bool erases() const { return false; }
     // Whether weightFactor is anything but 1 (so the stroke can skip calling it).
     virtual bool weighs() const { return false; }
+    // Whether the op's colour and weight at a texel depend on nothing a dab sets (no
+    // prepareDab state, no weightFactor): then a capped stroke may resolve all the dabs of
+    // a batch in one pass per texel (paint_stroke.h "Batches").
+    virtual bool resolvesPerBatch() const { return false; }
 
     // Before a dab's texels are shared out: `tiles` are the tiles the dab may write.
     virtual void prepareDab(const PaintDab& /*dab*/, std::span<const TileKey> /*tiles*/,

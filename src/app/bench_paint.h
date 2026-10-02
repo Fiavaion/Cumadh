@@ -1,6 +1,7 @@
 #pragma once
 
-// `cre --bench-paint <faces> [--bench-strokes <n>] [--bench-side <texels>]`: paint stroke
+// `cre --bench-paint <faces> [--bench-strokes <n>] [--bench-side <texels>]
+//  [--bench-pen-speed <px per sample>] [--bench-spacing <fraction of the radius>]`: paint stroke
 // latency through the whole pipeline (PRD M4 must: "8 k paint stroke latency <= 32 ms";
 // ADR-019 as amended by the M4 paint slice).
 //
@@ -40,6 +41,8 @@ struct PaintBenchOptions {
     uint64_t faces = 1'000'000;
     int strokes = 10;
     int side = 8192;
+    float pixelsPerSample = 10.0f; // pen speed: 10 px at 200 Hz is 2000 px/s
+    float spacing = 0.0f;          // dab spacing, a fraction of the radius; 0: the brush's default
 };
 
 class PaintBenchmark final : public QObject {

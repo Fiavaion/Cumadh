@@ -165,5 +165,105 @@ TEST_CASE("Paint undo: the history's memory cap counts every tile a record holds
     CHECK(history.count() == 1); // the older record merged or dropped to fit
 }
 
+// A stroke of 30 pen samples across the plane through `stroke` (its sampler, its dabs),
+// resolving every `batch` samples (0: as each sample comes), and calling recordAfters
+// after each resolve when `incremental`.
+std::unique_ptr<PaintStrokeDelta> sampled(ChannelStack& stack, uint32_t layer,
+                                          const test::PaintFixture& fixture, PaintBrushKind brush, int batch,
+                                          bool incremental) {
+    PaintSettings settings;
+    settings.brush = brush;
+    settings.preset = defaultPaintPreset(brush);
+    settings.preset.size = 30.0f;
+    settings.colour = {0.9f, 0.3f, 0.1f, 1.0f};
+    PaintStroke stroke(stack, layer, fixture.mesh, *fixture.bvh, fixture.coverage, settings,
+                       test::planeCamera());
+    stroke.setDeferred(batch > 0);
+    REQUIRE(stroke.begin());
+    for (int i = 0; i < 30; ++i) {
+        input::PointerSample sample;
+        sample.timeSeconds = 0.005 * i;
+        sample.position = {250.0f + 10.0f * static_cast<float>(i), 300.0f + 3.0f * static_cast<float>(i % 7)};
+        sample.pressure = 0.8f;
+        stroke.add(sample, {800.0f, 600.0f});
+        if (batch > 0 && (i + 1) % batch == 0) {
+            stroke.resolve();
+        }
+        if (incremental) {
+            stroke.recordAfters();
+        }
+    }
+    return stroke.finish("sampled");
+}
+
+TEST_CASE("Paint undo: a record built batch by batch equals one built at pen-up", "[paint][undo]") {
+    // The stroke worker copies a stroke's touched tiles after every batch
+    // (PaintStroke::recordAfters), so pen-up copies only the last ones (PRD M4 32 ms). The
+    // record must not depend on it: the same befores and afters, tile for tile. Mutant: a
+    // tile written again after its copy is not marked for another copy.
+    const auto fixture = makeFixture(makePlane(16), kSide);
+    for (const PaintBrushKind brush : {PaintBrushKind::Paint, PaintBrushKind::Airbrush}) {
+        ChannelStack once(PaintChannel::Diffuse, kSide);
+        ChannelStack batched(PaintChannel::Diffuse, kSide);
+        const uint32_t a = once.addLayer("a");
+        const uint32_t b = batched.addLayer("b");
+        const std::unique_ptr<PaintStrokeDelta> atEnd = sampled(once, a, *fixture, brush, 0, false);
+        const std::unique_ptr<PaintStrokeDelta> perBatch = sampled(batched, b, *fixture, brush, 0, true);
+        REQUIRE(atEnd);
+        REQUIRE(perBatch);
+        REQUIRE(atEnd->changes().size() == perBatch->changes().size());
+        for (std::size_t i = 0; i < atEnd->changes().size(); ++i) {
+            const TileChange& x = atEnd->changes()[i];
+            const TileChange& y = perBatch->changes()[i];
+            CHECK(x.key == y.key);
+            CHECK(sameContent(x.before.get(), y.before.get()));
+            CHECK(sameContent(x.after.get(), y.after.get()));
+        }
+        CHECK(sameContent(once.layer(a)->texels, batched.layer(b)->texels));
+    }
+}
+
+TEST_CASE("Paint stroke: batching the dabs leaves every texel inside the islands as it was",
+          "[paint][undo]") {
+    // A capped brush resolved per batch (paint_stroke.h "Batches") takes each texel's largest
+    // weight over the batch's dabs: whatever the batching, the texels the UV layout covers
+    // come out the same (the seam padding may not). Mutant: a batch takes its first dab's
+    // weight instead of the largest.
+    const auto fixture = makeFixture(makePlane(16,
+                                               [](uint32_t column, Vec3 p) {
+                                                   // Two islands: the left half and the right half, apart in
+                                                   // UV.
+                                                   const float shift = column < 8 ? 0.0f : 0.02f;
+                                                   return Vec2{p.x * 0.97f + shift, p.y};
+                                               }),
+                                     kSide);
+    ChannelStack single(PaintChannel::Diffuse, kSide);
+    ChannelStack five(PaintChannel::Diffuse, kSide);
+    const uint32_t a = single.addLayer("a");
+    const uint32_t b = five.addLayer("b");
+    REQUIRE(sampled(single, a, *fixture, PaintBrushKind::Paint, 1, false));
+    REQUIRE(sampled(five, b, *fixture, PaintBrushKind::Paint, 5, false));
+    std::size_t covered = 0;
+    std::size_t differing = 0;
+    for (const TileKey& key : single.layer(a)->texels.keys()) {
+        const Tile* x = single.layer(a)->texels.find(key);
+        const Tile* y = five.layer(b)->texels.find(key);
+        const int perSide = kSide / kTileSide;
+        for (int texel = 0; texel < kTileTexels; ++texel) {
+            const int tx = static_cast<int>(key.index) % perSide * kTileSide + texel % kTileSide;
+            const int ty = static_cast<int>(key.index) / perSide * kTileSide + texel / kTileSide;
+            if (!fixture->coverage.covered(key.udim, tx, ty)) {
+                continue;
+            }
+            ++covered;
+            const Rgba p = x->load(texel);
+            const Rgba q = y != nullptr ? y->load(texel) : Rgba{};
+            differing += p == q ? 0 : 1;
+        }
+    }
+    CHECK(covered > 1000);
+    CHECK(differing == 0);
+}
+
 } // namespace
 } // namespace cre::paint

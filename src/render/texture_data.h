@@ -45,6 +45,12 @@ TextureData textureFromImage(const Image& image, bool decodeSrgb);
 
 int mipLevelCount(int width, int height);
 
+// The sRGB byte of a linear value as the mip levels encode it: round(encode(clamp(x)) x
+// 255) with the IEC 61966-2-1 curve in float (referenceSrgbByte, the formula itself),
+// evaluated through a table of its 255 thresholds (linearToSrgbByte, no pow per texel).
+uint8_t referenceSrgbByte(float linear);
+uint8_t linearToSrgbByte(float linear);
+
 // The format textureFromImage gives an image of this sample type and colour space.
 TexelFormat texelFormatFor(PixelType type, ColorSpace colorSpace, bool decodeSrgb);
 

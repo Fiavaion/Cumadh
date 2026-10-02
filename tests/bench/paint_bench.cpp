@@ -15,7 +15,11 @@
 // tiles a stroke touched and its undo record's size, per brush.
 //
 //   cre_paint_bench [--side 8192] [--quads 1000] [--strokes 5] [--samples 100]
-//                   [--size 50] [--threads 0] [--brush paint|airbrush|all]
+//                   [--size 50] [--threads 0] [--brush paint|airbrush|all] [--batch 0]
+//
+// --batch k > 0 resolves the dabs of k pen samples together, as the stroke worker does per
+// batch (PaintStroke::setDeferred, "Batches" in paint/paint_stroke.h): batchMs is then
+// the time of k samples.
 
 #include "core/bvh/base_bvh.h"
 #include "core/bvh/level_bvh.h"
@@ -51,6 +55,7 @@ struct Options {
     float size = 50.0f;
     unsigned threads = 0;
     std::string brush = "all";
+    int batch = 0;
 };
 
 Options parse(int argc, char** argv) {
@@ -72,6 +77,8 @@ Options parse(int argc, char** argv) {
             o.threads = static_cast<unsigned>(std::atoi(value));
         } else if (key == "--brush") {
             o.brush = value;
+        } else if (key == "--batch") {
+            o.batch = std::atoi(value);
         }
     }
     return o;
@@ -167,6 +174,7 @@ int main(int argc, char** argv) {
                 mesh.faceCount(), pool.threads(), static_cast<double>(options.size));
     std::printf("  \"setupMs\": {\"mesh\": %.1f, \"bvh\": %.1f, \"uvCoverage\": %.1f},\n", meshMs, bvhMs,
                 coverageMs);
+    std::printf("  \"samplesPerBatch\": %d,\n", std::max(1, options.batch));
     std::printf("  \"coverageMB\": %.1f,\n  \"brushes\": [\n",
                 static_cast<double>(coverage.byteSize()) / 1048576.0);
 
@@ -198,6 +206,7 @@ int main(int argc, char** argv) {
         std::size_t undoBytes = 0;
         for (int s = 0; s < options.strokes; ++s) {
             PaintStroke stroke(stack, layer, mesh, *bvh, coverage, settings, camera, &pool);
+            stroke.setDeferred(options.batch > 0);
             if (!stroke.begin()) {
                 std::fprintf(stderr, "stroke refused\n");
                 return 1;
@@ -210,8 +219,13 @@ int main(int argc, char** argv) {
                 const float t = static_cast<float>(i) * 10.0f;
                 sample.position = {460.0f + t, y0 + 60.0f * std::sin(t * 0.01f)};
                 sample.pressure = 0.8f;
+                if (options.batch > 0 && (i + 1) % options.batch != 0) {
+                    stroke.add(sample, viewport); // collected; resolved with the batch's last sample
+                    continue;
+                }
                 const auto batchStart = Clock::now();
                 stroke.add(sample, viewport);
+                stroke.resolve();
                 const auto compositeStart = Clock::now();
                 stack.updateComposite(&pool);
                 compositeMs.push_back(msSince(compositeStart));

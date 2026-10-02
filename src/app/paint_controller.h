@@ -48,6 +48,7 @@
 #include "core/math/vec.h"
 #include "paint/blend_mode.h"
 #include "paint/channel.h"
+#include "paint/channel_stack.h"
 #include "paint/paint_settings.h"
 #include "paint/texture_format.h"
 #include "render/pbr_pass.h"
@@ -72,10 +73,6 @@ struct Camera;
 class Command;
 class WorkerPool;
 } // namespace cre
-
-namespace cre::paint {
-class ChannelStack;
-}
 
 namespace cre::sculpt {
 class WorkerStroke;
@@ -178,6 +175,18 @@ class PaintController final : public QObject {
     std::function<void(uint64_t sourceNs)> flushForJob() const;
     // Object `object`'s paint, or null (the smoke and the benchmark).
     std::shared_ptr<PaintObject> paintObject(std::size_t object) const;
+
+    // ---- The one owner of the scene's paint, for saving, export and loading ----
+    // Object `object`'s paint document, or null if it has none: what a project save or an
+    // export writes (the .cre format's "paint source"). Read it while no stroke or
+    // command runs (LevelController::idle()); it is the live document, not a copy.
+    const paint::PaintDocument* document(std::size_t object) const;
+    // Makes `document` (a loaded project's) object `object`'s paint, replacing what it had,
+    // gives its painted channels their GPU textures and sends their composites (on the
+    // stroke worker, which recomposites every channel first). False, with `error`, when
+    // busy or `object` is not in the scene. Not an undo step: a project load clears the
+    // history.
+    bool adoptDocument(std::size_t object, paint::PaintDocument document, QString* error);
     // A job for the stroke worker: StrokeController::runOnWorker (set by the main window).
     void setWorkerRunner(std::function<void(std::function<void()>)> runner) {
         m_runOnWorker = std::move(runner);
@@ -199,6 +208,8 @@ class PaintController final : public QObject {
     void onSceneChanged();
     void resendAll();
     std::shared_ptr<PaintObject> objectFor(std::size_t object) const;
+    // The UDIM tiles object `object`'s UVs use.
+    std::vector<int> udimsOf(std::size_t object) const;
     // The target's stack of the current channel and its index, or null with a message.
     paint::ChannelStack* targetStack(std::size_t* object);
     // The layer `id` (the current one when 0) of the target's stack, or 0 with a message.

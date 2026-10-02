@@ -61,6 +61,7 @@ bool PaintStrokeJob::begin(WorkerPool& pool) {
     m_coverage = m_object->coverageFor(*m_mesh, level, m_stack->side(), &pool);
     m_stroke = std::make_unique<paint::PaintStroke>(*m_stack, m_layer, m_mesh->level(level), *bvh,
                                                     *m_coverage, m_settings, m_camera, &pool);
+    m_stroke->setDeferred(true); // a batch's dabs are resolved together in flush()
     return m_stroke->begin();
 }
 
@@ -77,6 +78,9 @@ std::unique_ptr<Command> PaintStrokeJob::finish(std::string label) {
 void PaintStrokeJob::flush(uint64_t sourceNs) {
     if (m_stack == nullptr) {
         return;
+    }
+    if (m_stroke) {
+        m_stroke->resolve(); // the batch's dabs, in one pass where the brush allows
     }
     const auto started = std::chrono::steady_clock::now();
     if (const auto it = m_object->textures.find(m_channel); it != m_object->textures.end()) {

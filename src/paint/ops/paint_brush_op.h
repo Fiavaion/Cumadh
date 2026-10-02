@@ -13,6 +13,7 @@ class PaintBrushOp final : public PaintOp {
   public:
     explicit PaintBrushOp(const Rgba& colour) : m_colour{colour.r, colour.g, colour.b, 1.0f} {}
     PaintBrushKind kind() const override { return PaintBrushKind::Paint; }
+    bool resolvesPerBatch() const override { return true; }
     Rgba source(const TexelPoint& /*texel*/) const override { return m_colour; }
 
   private:

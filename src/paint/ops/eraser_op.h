@@ -13,6 +13,7 @@ class EraserOp final : public PaintOp {
   public:
     PaintBrushKind kind() const override { return PaintBrushKind::Eraser; }
     bool erases() const override { return true; }
+    bool resolvesPerBatch() const override { return true; }
     Rgba source(const TexelPoint& /*texel*/) const override { return {}; }
 };
 

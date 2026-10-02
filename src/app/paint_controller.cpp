@@ -124,6 +124,72 @@ std::shared_ptr<PaintObject> PaintController::paintObject(std::size_t object) co
     return objectFor(object);
 }
 
+const paint::PaintDocument* PaintController::document(std::size_t object) const {
+    const std::shared_ptr<PaintObject> paint = objectFor(object);
+    return paint ? &paint->document : nullptr;
+}
+
+std::vector<int> PaintController::udimsOf(std::size_t object) const {
+    const cre::Scene* scene = m_viewport->scene();
+    if (scene == nullptr || object >= scene->objects.size()) {
+        return {};
+    }
+    // The base mesh's UVs: every level's UVs are subdivided inside the same tiles.
+    const Mesh& base = scene->objects[object].mesh.level(0);
+    std::set<int> udims;
+    for (uint32_t f = 0; f < base.faceCount() && !base.uvs.empty(); ++f) {
+        const Face& face = base.faces[f];
+        Vec2 centre;
+        for (uint32_t c = 0; c < face.cornerCount; ++c) {
+            centre = centre + base.uvs[face.firstCorner + c];
+        }
+        if (const int udim = paint::udimOf(centre / static_cast<float>(face.cornerCount)); udim != 0) {
+            udims.insert(udim);
+        }
+    }
+    return {udims.begin(), udims.end()};
+}
+
+bool PaintController::adoptDocument(std::size_t object, paint::PaintDocument document, QString* error) {
+    const auto fail = [error](const QString& why) {
+        if (error != nullptr) {
+            *error = why;
+        }
+        return false;
+    };
+    if (object >= m_scene->objects.size()) {
+        return fail(tr("There is no such object to give the paint to."));
+    }
+    if (!m_levels->idle()) {
+        return fail(tr("Cré is still working on the last command; try again when it has finished."));
+    }
+    const std::unique_lock<std::timed_mutex> lock = m_viewport->tryLockMeshes();
+    if (!lock.owns_lock()) {
+        return fail(tr("Cré is still working on the last command; try again when it has finished."));
+    }
+    const std::vector<int> udims = udimsOf(object);
+    auto paint = std::make_shared<PaintObject>();
+    paint->document = std::move(document);
+    for (const auto& [channel, stack] : paint->document.channels()) {
+        if (const std::optional<MaterialChannel> shown = materialChannelOf(channel)) {
+            paint->textures[channel] = std::make_unique<PaintChannelTextures>(stack, udims, *shown);
+        }
+    }
+    m_scene->objects[object] = paint;
+    m_materials->refresh(object);
+    if (m_runOnWorker) {
+        // The composites as the layers give them, then every painted tile to the GPU.
+        m_runOnWorker([paint, scene = m_scene] {
+            for (auto& [channel, stack] : paint->document.channels()) {
+                stack.recompositeAll(scene->pool.get());
+            }
+            paint->resend(scene->pool.get(), scene->sink);
+        });
+    }
+    emit layersChanged();
+    return true;
+}
+
 // ---- Mode, brushes, colour ------------------------------------------------------------
 
 void PaintController::setPaintMode(bool on) {
@@ -204,24 +270,7 @@ const paint::ChannelStack* PaintController::stack() const {
 
 std::vector<int> PaintController::targetUdims() const {
     const std::optional<std::size_t> object = targetObject();
-    const cre::Scene* scene = m_viewport->scene();
-    if (!object || scene == nullptr) {
-        return {};
-    }
-    // The base mesh's UVs: every level's UVs are subdivided inside the same tiles.
-    const Mesh& base = scene->objects[*object].mesh.level(0);
-    std::set<int> udims;
-    for (uint32_t f = 0; f < base.faceCount() && !base.uvs.empty(); ++f) {
-        const Face& face = base.faces[f];
-        Vec2 centre;
-        for (uint32_t c = 0; c < face.cornerCount; ++c) {
-            centre = centre + base.uvs[face.firstCorner + c];
-        }
-        if (const int udim = paint::udimOf(centre / static_cast<float>(face.cornerCount)); udim != 0) {
-            udims.insert(udim);
-        }
-    }
-    return {udims.begin(), udims.end()};
+    return object ? udimsOf(*object) : std::vector<int>{};
 }
 
 bool PaintController::setupChannel(int side, const paint::TextureFormat& format, QString* error) {
