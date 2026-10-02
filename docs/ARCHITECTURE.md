@@ -244,7 +244,7 @@ or EXR (float) per UDIM tile; `presets/` is not written yet (M6).
 | ADR-017 | 2026-10-02 | Vector displacement stores S - P (32-bit float, midlevel 0, scale 1); Absolute Tangent (default) in the orthonormalised MikkTSpace frame with red along the tangent, green along the normal, blue along the signed bitangent, as Blender Cycles' Vector Displacement node and Arnold's vector_map (order XZY) read it; Relative Tangent in the scale-relative UV frame (Cré's own, for stamps and layers); Object; World through the object's transform |
 | ADR-018 | 2026-10-02 | Materials keep Mudbox's channels (constant or texture, UDIM) and are shaded as spec/gloss GGX (glTF's spec/gloss formulas; metal/rough by conversion); linear shading, exposure, PBR Neutral tone mapping; three camera-relative lights plus an equirect environment prepared on the CPU (SH9 irradiance, GGX-prefiltered mips, split-sum table); one descriptor set per material with a non-uniformly indexed image array and a UDIM tile table; meshes with UVs drawn with display vertices (slots, then seam extras sorted by source slot, so patches stay ranges); MikkTSpace-convention tangents through a `TangentGenerator` interface |
 | ADR-019 | 2026-10-02 | Paint layers per channel stack, each a sparse texture of 64 x 64 tiles per UDIM tile (format per channel: colour 8-bit sRGB, Bump float, Normal 16-bit, alpha last as coverage); W3C blend modes on linear values with an incremental per-tile composite; dabs rasterise the UV triangles of the faces their world sphere reaches, tile by tile on the stroke worker's pool, with padding into uncovered gutter texels; capped brushes rebuild texels from the stroke's start through a max mask, the Airbrush accumulates; undo keeps whole before/after tiles |
-| ADR-020 | 2026-10-02 | `.cre` v1: a zip (minizip-ng, in `cre_io` only; JSON deflated, blobs and images stored) of a versioned manifest, versioned little-endian blobs (base mesh, 64-vertex offset blocks for base detail and sculpt layers, freeze masks), material and light rig JSON and paint layers as PNG/EXR per UDIM tile; levels rebuilt by subdivision on load with their offsets put back (finals bit for bit, a hash to notice otherwise); newer versions refused, damaged files refused by entry; written via a temp file and rename |
+| ADR-020 | 2026-10-02 | `.cre` v1: a zip (minizip-ng, in `cre_io` only; JSON deflated, blobs and images stored) of a versioned manifest, versioned little-endian blobs (base mesh, 64-vertex offset blocks for base detail and sculpt layers, freeze masks), material and light rig JSON and paint layers as PNG/EXR per UDIM tile; levels rebuilt by subdivision on load with their offsets put back (finals bit for bit, a hash to notice otherwise); newer versions refused, damaged files refused by entry; written via a temp file and rename; paint read from and adopted by `PaintController`, its one owner (amended at the m4 merge) |
 | ADR-021 | 2026-10-02 | FBX export through Cré's own binary FBX 7.4 writer (geometry, UVs, Phong material, textures; checked by ufbx and a scripted Blender import), not Assimp; OBJ export with an MTL; export writes the shown or a chosen level, copies textures, paint composites (and layers) per UDIM tile, and sculpt layers flattened or one mesh file per layer |
 | ADR-022 | 2026-10-02 | Paint textures on the GPU change in place: one image per painted UDIM tile, made all zero, then written only by patches of the changed 64 x 64 blocks with their mip texels, computed on the CPU exactly as a full upload computes them, recorded into the next frame through the slot's staging buffer and applied in the order they were made |
 
@@ -1575,11 +1575,23 @@ layout the hardest thing in this slice to change. Code: `src/io/project/` (in `c
   the edit history away from its clean marker, or a material, the light rig or an object's
   visibility unlike what was saved or opened; the title carries Qt's `[*]`; New, Open, a
   recent file and closing the window ask Save / Don't Save / Cancel (scripted runs never
-  ask). New, Open and Save are refused while a stroke, level command, undo or redo is in
-  flight (the M2 B2 rule); opening and saving run on a worker behind a window-modal,
-  cancellable progress dialog, and the save holds the viewport's mesh lock while it reads
-  the meshes. Until the paint panels own paint documents, the controller keeps the ones a
-  project brought, so saving again keeps them (`setPaintSource` hands that over).
+  ask). New, Open and Save are refused while a stroke (sculpt or paint), level or paint
+  layer command, undo or redo is in flight (the M2 B2 rule); opening and saving run on a
+  worker behind a window-modal, cancellable progress dialog, and the save holds the
+  viewport's mesh lock while it reads the meshes and the paint.
+- **Paint source** (amended 2026-10-02, the m4 merge of this slice with the paint slice):
+  the scene's paint has one owner, `PaintController` (ADR-019 amended). Save and Export
+  read its live documents (`PaintController::sceneDocuments()`: one per scene object, null
+  where none, with a shared owner that keeps them alive until the worker is done) under the
+  mesh lock, after the B2 refusal has ruled out a stroke or command; Open replaces the scene
+  (which drops the old paint: `PaintController` follows `sceneChanged`) and hands each
+  object's loaded document to `PaintController::adoptDocument`, which gives its channels
+  their GPU textures and sends the composites (ADR-022). If a document cannot be adopted
+  the open is reported as failed and the file is not made the current project, so Save
+  cannot overwrite it without its paint. New and Import clear paint the same way. The
+  temporary holder this slice had (`ProjectController::paint(i)`, `setPaintSource`) is
+  gone: no copy of a document exists outside `PaintController`. Tested in the real app by
+  `cre --smoke-paint` steps 8-14 (smoke_paint.h) and 15 mutants (docs/STATUS.md).
 - **Not in v1:** brush presets and the stamp/stencil libraries (§8's `presets/`, M6),
   object transforms (Cré has none yet), textures embedded in the file (a material's paths
   are saved as they are), autosave and crash recovery (M6). Bookmarks a file does not hold

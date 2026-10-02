@@ -1,6 +1,6 @@
 # STATUS.md: Cré
 
-Short and current. Updated 2026-10-02 (M4 paint slice).
+Short and current. Updated 2026-10-02 (M4 export slice merged).
 
 ## Now
 
@@ -9,7 +9,86 @@ Short and current. Updated 2026-10-02 (M4 paint slice).
 (user: "start m4", 2026-10-02):** the stamped-stroke cost (B2), whole-level layer toggles
 over 100 ms (F3) and what Lock to camera should do (F9), below; and M2's and M1's user
 checks, as before. **New in the paint slice:** PRD M4's 8 k paint latency must is not met at the brief's
-load and needs a user decision (TD-011, the table below).
+load and needs a user decision (TD-011, the table below). **Merged since:** the export
+slice (`.cre` v1, OBJ/FBX export, Extract Texture Maps), its paint wired to
+`PaintController` as the one owner.
+
+### M4 export slice: `.cre` v1, OBJ/FBX export, Extract Texture Maps (ADR-020, ADR-021; merged 2026-10-02)
+
+- **`.cre` v1** (ADR-020, `src/io/project`; minizip-ng linked by `cre_io` alone and
+  included by `zip_archive.cpp` alone, both checked): a zip of a versioned manifest,
+  versioned little-endian blobs (base mesh, 64-vertex offset blocks for base detail and
+  sculpt layers, freeze masks), material and light rig JSON, camera and bookmarks, and each
+  paint layer as PNG/EXR per UDIM tile (`io::encodeImage`/`decodeImage`, in memory).
+  Levels are rebuilt by subdivision on load with their offsets put back; newer versions and
+  damaged, truncated or foreign files are refused; written via a temp file and rename.
+- **Export** (ADR-021): OBJ + MTL and Cré's own binary FBX 7.4 writer: the shown or a
+  chosen level, UVs, a material per object with its textures copied beside the file, paint
+  channels as their composite (and each layer when asked) per UDIM tile, sculpt layers
+  flattened or one mesh file per layer.
+- **App**: File > New Project (Ctrl+N), Open Project (Ctrl+O), Open Recent, Save Project
+  (Ctrl+S), Save Project As, Export (Ctrl+E), all remappable; the unsaved-changes prompt
+  (also before Import and on closing); Mesh > Extract Texture Maps with every
+  MUDBOX_PARITY §6 option, baking on a worker with progress and cancel.
+- **PRD M4 "Paint layers survive `.cre` save/load bit-exactly": PASS.** Headless: `a
+  project round-trips every level, layer, mask, material and paint layer bit for bit`
+  (`[io][project]`; 8-bit, 16-bit and float channels, two UDIM tiles). In the app:
+  `cre_smoke_paint` steps 9-12 (strokes painted through Qt's input path, Save, New, Open:
+  every layer's properties and texels and every composite tile bit-identical, the frame
+  pixel-identical to the one before saving, GPU blocks equal to the composite).
+- **FBX re-import in Blender**: `cre_fbx_export_imports_in_blender` (label `blender`)
+  passes with Blender 5.1.2 in Windows debug and release (counts, positions and UVs within
+  1e-6, the material, each texture on its Principled BSDF input); skipped on Linux (no
+  Blender), as CI.
+- **Mutants: 14** in the export worktree (`[project]`, `[export]`): 13 killed (opacity not
+  saved, inherited freeze kept, newer version accepted, CRC error ignored, -0.0 blocks
+  dropped, corner range unchecked, finals not recomputed, duplicate layer ids accepted,
+  paint tiles past 1001 dropped, FBX UV index all zero, MTL map_Bump missing, layer opacity
+  ignored per layer, FBX last corner not negated). The 14th, "paint composite not
+  exported", did not compile there (C4100) and proved nothing; at the merge it was re-run
+  in a compiling form and is killed by `[export]` (2 of 6 cases fail) and by `cre
+  --smoke-paint` (step 13).
+
+### m4 merge of the export slice (2026-10-02)
+
+- **Conflicts** (six files, all "both added"): `docs/ARCHITECTURE.md` (ADR-018's paint
+  amendment, then ADR-020 and ADR-021 from export, then ADR-022 from paint; numbering
+  kept), `src/app/CMakeLists.txt` (both smokes; `cre_paint` linked), `src/app/main.cpp`
+  (`--smoke-paint`, `--bench-paint` and `--smoke-project` side by side),
+  `src/app/main_window.h` (both sets of accessors and members), `tests/CMakeLists.txt` (the
+  UDIM home scan and the zip include scan with the Blender check), `tests/app/CMakeLists.txt`
+  (both smokes). Bake's tiles are `UdimCoordinates` now: Extract Texture Maps uses
+  `number()`, `kFirstUdim` and `validUdim` (`core/image/udim.h`); the UDIM home scan passes.
+- **One paint owner** (ADR-020 "Paint source"): `ProjectController` and `ExportController`
+  read `PaintController::sceneDocuments()` (the live documents, kept alive until the worker
+  ends); Open hands each loaded document to `PaintController::adoptDocument` and is
+  reported failed, without taking the file's path, if one cannot be adopted; New, Open and
+  Import clear paint by replacing the scene. The temporary `project()->paint(i)` holder and
+  `setPaintSource` are gone. Save, Open, New and Export are refused while a paint stroke is
+  held (B2).
+- **Tests**: `cre --smoke-paint` steps 8-14 (smoke_paint.h): refusals during a held paint
+  stroke, Save, New (no paint left), a fresh plane without paint, Open (bit-identical
+  paint, pixel-identical frame, GPU = composite), OBJ export (`map_Kd` is the composite,
+  read back bit for bit) and FBX export (names it).
+- **Mutants: 16, all killed** by `cre --smoke-paint` (debug; `cre.exe` deleted before each
+  build; rig and log in the session scratchpad `m4merge2/`): save ignores the live document;
+  open does not adopt; adopts onto the wrong object; export ignores the live document; the
+  project or the exporter not given the paint owner (2); `sceneDocuments` hands out no
+  documents (first form did not compile, re-run); adopt sends no composites to the GPU;
+  adopt makes no GPU textures; New keeps the old paint; the scene-change refusal ignores
+  strokes; Export, Save, Open and New each ignoring the refusal (4); the export material not
+  naming the composite.
+- **Verified**: Windows MSVC debug and release, warnings as errors: **547/547 each** (522
+  non-GPU with `-j 8`, then 25 GPU serially; m4's 530 plus the export branch's 17). Linux
+  (Docker ubuntu 24.04, gcc 13, `-Wall -Wextra -Wpedantic -Wshadow -Werror`, Qt 6.11.2,
+  lavapipe): `ctest -LE bench` **540/540** (skipped: the C-locale JSON test, Blender).
+  clang 18 + libc++ 18 `-fsyntax-only -Wall -Wextra -Wshadow -Werror` of the 125 core,
+  sculpt, paint, io and bake sources: 0 failures. clang-format 23.1.2 (`tools/check_format.py`):
+  580 files clean. Every source under 800 lines. Scans pass: UDIM home, headless includes,
+  headless imports, the Qt import control, the zip include. `.ts` files refreshed (1182
+  source texts, 182 new).
+- **Found, not fixed**: setting up a paint channel is not an undo step, so it alone does
+  not mark the project modified (closing then does not ask); painting does.
 
 ### M4 paint slice: texture painting in the app (ADR-019 amended, ADR-022; 2026-10-02)
 
