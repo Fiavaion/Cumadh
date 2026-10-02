@@ -9,6 +9,10 @@ add_library(cre_core STATIC
   bvh/vertex_patch.cpp
   image/image.h
   image/image.cpp
+  material/light_rig.h
+  material/light_rig.cpp
+  material/material.h
+  material/material.cpp
   math/vec.h
   math/mat4.h
   math/bounds.h
@@ -33,6 +37,8 @@ add_library(cre_core STATIC
   mesh/primitives.cpp
   mesh/raycast.h
   mesh/raycast.cpp
+  mesh/tangents.h
+  mesh/tangents.cpp
   mesh/triangulate.h
   mesh/topological_mirror.h
   mesh/topological_mirror.cpp
