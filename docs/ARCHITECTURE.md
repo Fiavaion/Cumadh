@@ -230,6 +230,8 @@ Readers must accept older schema versions (PRD D11).
 | ADR-011 | 2026-09-30 | Strokes run on one Qt-free StrokeWorker thread fed by a queue the UI thread fills; one patch per drained batch goes straight to the render thread; the worker is the meshes' only writer from press until its undo record is back on the UI thread, and a mesh lock guards UI reads meanwhile; undo and redo run as worker jobs on a command the history lends them; workers share ownership of the scene and the lock, and the window joins them before its children die (review fixes 2026-09-30) |
 | ADR-012 | 2026-09-30 | Symmetry: world/local mirrors duplicate the dab across a plane, tangent duplicates it through the surface, topological duplicates its vertex set through a mirror map built from topology alone (flood from a centre-line edge, propagated to levels through the Catmull-Clark child layout); straddling vertices move by the nearer copy (the mean on the mirror); both sides are one write and one undo entry |
 | ADR-013 | 2026-09-30 | Sculpt layers: a stack per level above the base, beside the level's base detail; offsets in the level's tangent frames stored in 64-vertex blocks allocated on write; final = smoothed + frame * (detail + visible layers x opacity, bottom first, zero offsets skipped); brush writes land where aimed (the change divided by the opacity); every layer operation an undo command that recomputes only the vertices its layers touch, run on the level worker with its patch built there |
+| ADR-015 | 2026-10-02 | Map extraction bakes against the smoothed target (Catmull-Clark to the source level, Mudbox's "Smooth Target Model") in MikkTSpace frames; the source point is found by the subdivision correspondence (same triangle, same barycentric weights) whenever the source has the subdivided target's topology, else by ray casting along the interpolated normal within the search distance with Mudbox's Closest / Furthest outside / Furthest inside choices; texels sampled n x n with conservative coverage per UDIM tile; deterministic for any thread count |
+| ADR-016 | 2026-10-02 | Vector displacement stores S - P (32-bit float, midlevel 0, scale 1); Absolute Tangent (default) in the orthonormalised MikkTSpace frame with red along the tangent, green along the normal, blue along the signed bitangent, as Blender Cycles' Vector Displacement node and Arnold's vector_map (order XZY) read it; Relative Tangent in the scale-relative UV frame (Cré's own, for stamps and layers); Object; World through the object's transform |
 
 Add a row and a short section below it whenever a binding decision changes.
 
@@ -998,3 +1000,105 @@ keep-freeze-as-boundary (PRD M5), read it.
   Freeze brush's modes, mirror and undo; invert, clear, curvature and border results and
   their undo bit for bit; propagation across two level adds and its undo; patches carrying
   the mask; the overlay's stripes on screen. Mutants in docs/STATUS.md M3.
+
+### ADR-015: map extraction: the smoothed target, MikkTSpace, and two ways to find the source
+
+**Status: accepted and implemented (2026-10-02, M4 bake slice).** PRD M4 extracts normal,
+displacement, vector displacement, AO and cavity maps (MUDBOX_PARITY §6), and two of its
+musts measure them against other applications: a vector displacement map applied in
+Blender and Arnold, and a normal map against a reference bake. What surface the map is
+written against, in which frame, and how a texel finds the high-resolution surface decide
+whether those can pass; all three are hard to change once maps exist in users' files.
+
+- **Module** (`src/bake`, target `cre_bake`, Qt- and Vulkan-free and in the isolation
+  checks). Float buffers in memory (`bake_image.h`); writing EXR/TIFF/PNG is the io
+  layer's. Entry point `bakeMaps(BakeInput, BakeSettings, BakeControl)` (`bake_maps.h`);
+  `levelsInput` takes a target and a source level of one `MultiresMesh`.
+- **The target surface** (`target_surface.h`). With "Smooth Target Model" (Mudbox's
+  default, on) the target is subdivided by Cré's own Catmull-Clark (`subdivide()`,
+  ADR-008's rules) as many steps as the source level is above it, positions without any
+  sculpted detail: the surface a renderer displaces when it subdivides the low mesh
+  (Blender's Subdivision Surface modifier with Keep Corners UVs and the limit surface
+  off is the same OpenSubdiv refinement; Arnold's catclark comes within 0.03 % of the
+  diagonal on the validation asset). "Smooth Target UVs" off refines UVs linearly inside
+  each original face instead. Off, the target is baked as its own polygons, smooth shaded.
+- **Frames** (`tangent_space.h`). MikkTSpace (vcpkg port `mikktspace`, zlib) on the
+  target surface's fan triangles with angle-weighted vertex normals and its UVs: Blender's
+  and Maya's inputs. Inside a triangle the frame is the reference's unnormalised,
+  bitangent-in-the-pixel-shader convention; normal maps are encoded with its exact
+  inverse. OpenGL (+Y) green by default, DirectX as an option. Rejected: ADR-008's
+  edge-anchored frames (no renderer knows them), per-triangle UV derivatives (seams and
+  facets in every map).
+- **Correspondence** (`correspondence.h`). *Subdivision*: when the source has the
+  subdivided target's faces and corners (a level of the same multires mesh, or an
+  object with that topology), a point at weights w in fan triangle t of the target
+  corresponds to the point at w in the same triangle of the source: exact, with no
+  search distance, no misses and no artefacts where the surface folds, as Mudbox's
+  "Subdivision" method and its vector displacement rule ("the same model, or two models
+  that share an identical topology") describe. *Ray casting* otherwise (or on request):
+  along the interpolated normal within the search distance on both sides, on a level-0
+  `LevelBvh` of the source with 8-face leaves; Closest (nearest to the target), Furthest
+  outside (first hit from p + d n, Blender's cage extrusion), Furthest inside; a ray that
+  slips between triangles at a source vertex is retried once, tilted by 1e-4 radians. A
+  miss means "no detail". Best guess: 1.5 x the largest box-face difference, at least 2 %
+  of the target's diagonal. A Subdivision request that does not apply falls back to ray
+  casting and says so in the result.
+- **Texels** (`uv_raster.h`). Per UDIM tile (1001 + u + 10 v; the tiles the UV centroids
+  fall in, or a given list), triangles binned in 8 x 8 texel cells; n x n samples per
+  texel (Mudbox antialiasing 1x/2x/4x), the first triangle in order wins a sample; a
+  texel a triangle touches but no sample hits gets that triangle's point nearest its
+  centre (conservative coverage); a texel is the mean of its samples; then `padding`
+  passes of 8-neighbour dilation. Rows run on a `WorkerPool`; AO and cavity directions
+  are seeded per texel sample, so maps are bit-identical for 1, 3 or 8 threads.
+- **AO and cavity** (`occlusion.h`): cosine-weighted (Malley) Hammersley directions; AO
+  = 1 - occluded fraction within the max distance (default 25 % of the source diagonal);
+  cavity = 0.5 + 0.5 (inner occluded - outer occluded) within a short reach (default 2 %):
+  flat 0.5, concave darker, convex lighter.
+- **Measured** (`tools/vdm_validate.py`, debug build, 2026-10-02, validation asset: a
+  54-quad UV sphere to level 4, 1024 x 1024): normal map against Blender 5.1's Cycles
+  bake (selected to active, same cage): 99.98 % of interior texels within 1 LSB, max
+  4 LSB at three island corners; 99.3 % of all texels including island rims.
+- **Tested** (`tests/bake`): analytic planes for every map and space, tangent identities
+  and mirrored/rotated UVs, the sample choices, the fallback, AO beside a wall against the
+  disk-segment formula, cavity on flat ground and a sphere, supersampling, UDIM tiles,
+  padding, determinism, cancellation and progress; 21 mutants (docs/STATUS.md when merged).
+
+### ADR-016: vector displacement spaces
+
+**Status: accepted and implemented (2026-10-02, M4 bake slice).** PRD §9 names vector
+displacement correctness the top risk and a release blocker; the PRD M4 must applies a
+Cré map in Blender (Cycles) and Maya (Arnold) with absolute-tangent settings and wants the
+high-resolution surface back within 0.5 % of its bounding-box diagonal. The space
+definitions are a file format: maps users export must keep meaning the same thing.
+
+- **What is stored.** d = S - P, the source point minus the target point (ADR-015), in
+  object units, 32-bit float, so renderers use midlevel 0 and scale 1.
+- **Absolute Tangent (default).** Mudbox: "normal, tangent and binormal, orthogonalized
+  and normalized". N = normalize(vN), T = normalize(vT - N (N . vT)), B = sign N x T from
+  the MikkTSpace frame at the texel; R = d . T, G = d . N, B = d . B. Green along the
+  normal is Mudbox's layout and what readers expect: Cycles' Vector Displacement node,
+  space Tangent, adds `tangent * x + normal * y + bitangent * z`
+  (intern/cycles/kernel/svm/displace.h, `svm_node_vector_displacement`; tangent = the
+  UV map's interpolated MikkTSpace tangent, normal = the shading normal, bitangent =
+  sign * normalize(normal x tangent)); Arnold's `vector_map` with `order XZY`,
+  `tangent_space on`, `color_to_signed off`, tangent and normal unconnected. Cycles
+  uses the interpolated tangent as is; the difference from the orthonormalised one is
+  second order and bounded by the tests and by the measurements below.
+- **Tangent (relative).** Mudbox keeps its relative frame private and says not to use it
+  outside Mudbox ("apply the image at any scale to any random surface"). Cré's: d = R U
+  + G s N + B V, with U, V the target triangle's dP/du, dP/dv and s = sqrt(|U x V|), so
+  the stored numbers are in UV units and the same map scales with the surface: for
+  stamps, stencils and Displacement Map -> Sculpt Layer, not for renderers.
+- **Object**: d as is (Cycles space Object). **World**: the object's linear transform
+  applied to d (`BakeSettings::objectToWorld`; meshes are in object space).
+- **Validated** (`tools/vdm_validate.py`, 2026-10-02, the ADR-015 asset; the displaced
+  surface rendered from 14 orthographic views, every hit point's distance to the
+  high-resolution mesh): Blender 5.1.2 Cycles max 0.016 %, RMS 0.002 % of the diagonal
+  (undisplaced control 2.83 %); Arnold 7.4.3.2 (MtoA for Maya 2026, `kick`, catclark 4
+  iterations, pin_corners) max 0.031 %, RMS 0.011 % (control 2.84 %); the in-house
+  reference applier (`tests/bake/vdm_reference.h`, Cycles' vertex-displacement path in
+  C++) max 0.010 %. The PRD tolerance is 0.5 %.
+- **Rejected.** Writing the vector in the ADR-008 edge frames (no renderer can rebuild
+  them); a normalised or midlevel-0.5 encoding by default (a 32-bit map needs neither, and
+  every renderer's default for float maps is midlevel 0); per-triangle UV frames for
+  Absolute Tangent (they jump across edges; MikkTSpace is what renderers use).

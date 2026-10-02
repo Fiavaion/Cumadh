@@ -72,6 +72,9 @@ spline over [0,1], baked into a 256-entry LUT per stroke. See `MUDBOX_PARITY.md`
   the one free tools most often get wrong. Golden-image test suite is mandatory.
 - **AO / cavity:** hemisphere sampling per texel.
 - UV-space rasterisation with conservative coverage; UDIM tile support.
+- As built: `src/bake`, ARCHITECTURE ADR-015 (target, frames, correspondence) and
+  ADR-016 (vector displacement spaces); validated in Blender and Arnold by
+  `tools/vdm_validate.py`.
 
 ### 3.4 Quad remeshing
 - **QuadriFlow** (Apache-2): robust, all-quad output, sharp-feature preservation,
@@ -145,7 +148,7 @@ the first commit. Rationale in PRD §Decisions D1–D3.
 | xatlas | MIT | UV |
 | Ptex | BSD-3 | UV-less paint |
 | OpenImageIO | Apache-2 | Images |
-| MikkTSpace | zlib | Tangents |
+| MikkTSpace | zlib | Tangent space of baked normal and vector displacement maps (M4, ADR-015). vcpkg port `mikktspace` (2020-10-06, port version 3: Morten Mikkelsen's reference `mikktspace.c` at commit 3e895b4), a static C library linked privately by `cre_bake`. No transitive dependencies |
 | ufbx | MIT (or public domain, Unlicense) | FBX read (M1). Vendored in `third_party/ufbx` at release v0.23.1 (`ufbx.c`, `ufbx.h`, `LICENSE`): vcpkg has no `ufbx` port at our baseline |
 | Assimp | BSD-3 | Misc import/export |
 | GLM | MIT | Maths |
