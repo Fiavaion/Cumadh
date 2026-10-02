@@ -1,6 +1,6 @@
 # STATUS.md: Cré
 
-Short and current. Updated 2026-10-02 (M4 slice 1).
+Short and current. Updated 2026-10-02 (M4 bake slice merged).
 
 ## Now
 
@@ -9,6 +9,59 @@ Short and current. Updated 2026-10-02 (M4 slice 1).
 (user: "start m4", 2026-10-02):** the stamped-stroke cost (B2), whole-level layer toggles
 over 100 ms (F3) and what Lock to camera should do (F9), below; and M2's and M1's user
 checks, as before.
+
+### M4 bake slice: map extraction (ADR-016, ADR-017; merged 2026-10-02)
+
+- **`src/bake` (`cre_bake`)**, Qt-, Vulkan- and codec-free (in both isolation checks and
+  the include scan): normal (tangent, object), displacement, vector displacement
+  (Absolute Tangent, Relative Tangent, Object, World), AO and cavity, per UDIM tile,
+  against the smoothed target in MikkTSpace frames (vcpkg `mikktspace`, zlib); source
+  found by the subdivision correspondence or by ray casting (Closest / Furthest outside
+  / Furthest inside); supersampling, conservative coverage, edge padding, progress,
+  cancellation; bit-identical for any thread count (a deterministic `WorkerPool`).
+- **One image type.** A baked tile is a `BakedTile` (`bake/baked_tile.h`): a core
+  `cre::Image` (32-bit float, linear) plus its UDIM tile and per-texel coverage; the
+  bake's own float buffer is gone. Files are io's: `cre_vdm_assets` writes each tile with
+  `io::writeImage` as a float EXR named by `io::udimTilePath` (`vdm.<UDIM>.exr` ->
+  `vdm.1001.exr`); the PFM files and Blender's PFM-to-EXR conversion step are gone.
+  Blender reads the VDM as a tiled (UDIM) image, Arnold through `vdm.<udim>.exr`.
+- **ADR numbers**: the bake slice's ADR-015/016 are ADR-016 (map extraction) and ADR-017
+  (VDM spaces), after slice 1's ADR-015 (image I/O). The ADR index gained ADR-014.
+
+PRD M4 musts, `python tools/vdm_validate.py --build build/windows-msvc-release`
+(2026-10-02, after the merge; asset: 54-quad UV sphere, level 4, 1024 x 1024):
+
+| Must | Result | Evidence |
+|---|---|---|
+| 1. VDM from a known asset reproduces the high-res surface in Blender (Cycles) and Maya (Arnold), absolute tangent, within 0.5 % of the bbox diagonal | **pass** | Blender 5.1.2 Cycles (Vector Displacement node, Tangent, midlevel 0, scale 1; Subdivision Surface 4 levels, Keep Corners): max **0.0159 %**, RMS 0.0022 % (705 964 rendered points from 14 views; undisplaced control 2.83 %). Arnold 7.4.3.2 (`kick` from MtoA for Maya 2026; catclark 4, pin_corners, vector_map tangent XZY): max **0.0306 %**, RMS 0.0111 % (1 263 848 points; control 2.84 %). In-house applier 0.0103 %. Same as before the merge (0.016 %, 0.031 %) |
+| 2. Normal map matches a reference bake within LSB tolerance after MikkTSpace alignment | **pass** (interior) | Against Blender 5.1.2's Cycles selected-to-active bake, same cage: **99.983 %** of interior texels (844 560) within 1 LSB, max 4 LSB at three island corners; all texels including island rims 99.33 % within 1 LSB (max 34). Same as before the merge |
+
+**Open defaults** (Cré's choice, for the user to confirm or to check against Mudbox): cavity reach 2 % and AO distance 25 % of the source's
+bounding-box diagonal; displacement written raw (midpoint 0, scale 1: object units,
+what renderers read with midlevel 0; Normalise is an option). **Relative Tangent is
+Cré-defined** (Mudbox keeps its relative frame private): R along dP/du, G along the
+normal scaled by sqrt(|dP/du x dP/dv|), B along dP/dv, in UV units, for stamps and
+layers, not renderers (ADR-017).
+
+**Open**: TD-009 (TECHNICAL_DEBT.md): at 40 M faces the stroke worker's time per dab is
+2-5x its timed phases (slice 1 numbers below); owner the M4 paint slice, before paint
+strokes, because the PRD requires 8 k paint strokes in 32 ms or less.
+
+Evidence (local, 2026-10-02, merge of `m4-bake` into `m4`):
+- Windows debug and release, MSVC warnings as errors: **434/434 ctest** each (403 on
+  `m4` + 413 on `m4-bake` - 383 shared + 1 new: `A baked tile is a linear float image
+  with its coverage`). `mikktspace` installed by the manifest (`VCPKG_ROOT=D:cpkg`;
+  the build folders had `VCPKG_MANIFEST_INSTALL=OFF` cached, so the configure was re-run
+  with it on).
+- Linux (Docker `cre-m4-merge-linux` on volume `cre-m2review-cache`, ubuntu 24.04, gcc
+  13.3 `-Werror`, Qt 6.11.2, xvfb + lavapipe): **430/430 `ctest -LE bench`**.
+- clang 18.1.3 + libc++ 18 (`-fsyntax-only -Wall -Wextra -Wshadow -Werror`, Docker
+  `cre-m4-merge-clang`): all **93** `src/core`, `src/sculpt`, `src/io` and `src/bake`
+  sources clean.
+- gcc 13.2 `-Wpedantic -Wshadow -Werror` syntax check of every `src/bake` and `tests/bake`
+  source (17) clean; clang-format 23.1.1 clean; every source under 800 lines; the
+  isolation checks (`cre_bake` and `cre_vdm_assets` Qt/Vulkan-free, `cre_bake` codec-free
+  at configure) and the include scan pass.
 
 ### M4 slice 1: image I/O, TD-006, the M3 test gap (2026-10-02)
 
@@ -68,7 +121,7 @@ patched vertices per batch 1.49-1.82 M -> 0.81-1.15 M; undo restored the level b
 bit and no validation error in every run. The worker's time per dab is two to five
 times its timed phases (find + brush + write, 5-11 ms), in both builds: something in the
 stroke path at 40 M outside the measured phases (or paging: the app holds about 8 GB
-here) costs more than the patches did. **Open**, not chased in this slice.
+here) costs more than the patches did. **Open**, not chased in this slice: TD-009.
 
 Evidence (local, 2026-10-02):
 - Windows debug and release, MSVC warnings as errors: **403/403 ctest** each (383 before:
