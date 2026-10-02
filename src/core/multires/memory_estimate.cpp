@@ -63,11 +63,11 @@ uint64_t levelGpuBytes(const LevelCounts& counts) {
 }
 
 uint64_t levelBvhBytes(const LevelCounts& counts) {
-    // Per vertex: its owner rank, its slot and the slot's vertex. Per leaf (at most
+    // Per vertex: its owner cell, its slot and the slot's vertex. Per leaf (at most
     // about two per LevelBvh::kDefaultLeafFaces faces): two nodes, the leaf, its
     // neighbour list and flag, a few hundred bytes, folded into half a byte per face.
-    // The per-base-face arrays are added by MultiresMesh::estimateNextLevel, which knows
-    // the base; multires_mesh_test.cpp checks the sum against the real BVH.
+    // The per-cell arrays (level_bvh.h) are added by MultiresMesh::estimateNextLevel,
+    // which knows the base; multires_mesh_test.cpp checks the sum against the real BVH.
     return counts.vertices * 3 * kIndex + counts.faces / 2;
 }
 

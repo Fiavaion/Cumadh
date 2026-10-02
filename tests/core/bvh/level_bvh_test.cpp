@@ -264,8 +264,8 @@ TEST_CASE("BVH: every vertex has one owner, leaves own slot ranges, neighbours c
                 const auto isNeighbour = [&around](uint32_t other) {
                     return std::find(around.begin(), around.end(), other) != around.end();
                 };
-                for (uint32_t rank = leaf.rankBegin; rank < leaf.rankEnd; ++rank) {
-                    const cre::FaceRun run = bvh.faceRun(rank);
+                for (uint32_t cell = leaf.cellBegin; cell < leaf.cellEnd; ++cell) {
+                    const cre::FaceRun run = bvh.faceRun(cell);
                     for (uint32_t f = run.first; f < run.first + run.count; ++f) {
                         ++faceSeen[f];
                         for (const uint32_t v : mesh.faceVertices(f)) {
@@ -387,7 +387,7 @@ TEST_CASE("BVH: any number of threads builds the same BVH", "[core][bvh]") {
         REQUIRE(a->leaves().size() == b->leaves().size());
         for (uint32_t l = 0; l < a->leaves().size(); ++l) {
             CHECK(a->leaves()[l].slotBegin == b->leaves()[l].slotBegin);
-            CHECK(a->leaves()[l].rankEnd == b->leaves()[l].rankEnd);
+            CHECK(a->leaves()[l].cellEnd == b->leaves()[l].cellEnd);
             const std::span<const uint32_t> na = a->neighbours(l);
             const std::span<const uint32_t> nb = b->neighbours(l);
             CHECK(std::equal(na.begin(), na.end(), nb.begin(), nb.end()));
@@ -445,4 +445,51 @@ TEST_CASE("BVH: the base order is a median split along the longest axis", "[core
         pending.emplace_back(split, end);
     }
     CHECK(checked == 63);
+}
+
+// TD-006 (ADR-009 amended): on a dense level a base face's faces are cut into cells, so
+// no leaf holds more than maxLeafFaces faces, and a small edit's patch carries a few
+// cells, not every face of its base face.
+TEST_CASE("BVH: dense levels cut base faces into cells no larger than a leaf", "[core][bvh]") {
+    MultiresMesh multires(cre::makeQuadSphere(2)); // 24 quads
+    for (int k = 0; k < 4; ++k) {
+        REQUIRE(multires.addLevel().status == cre::AddLevelStatus::Added);
+    }
+    const auto base = std::make_shared<const BaseBvh>(multires.base());
+    const Mesh& level = multires.level(4); // 64 x 4 = 256 faces per base face
+    CHECK(LevelBvh::cellFaces(256, 4, 16) == 16);
+    CHECK(LevelBvh::cellFaces(256, 4, 20) == 16);    // a power of 4
+    CHECK(LevelBvh::cellFaces(256, 4, 1024) == 256); // whole base faces
+    CHECK(LevelBvh::cellFaces(4, 1, 1) == 1);
+    CHECK(LevelBvh::cellCount(multires.base(), 4, 16) == 24 * 16);
+
+    const std::shared_ptr<LevelBvh> bvh = LevelBvh::build(base, multires.base(), level, 4, 16);
+    REQUIRE(bvh);
+    CHECK(bvh->cellCount() == 24 * 16);
+    CHECK(bvh->leaves().size() == 24 * 16);
+    uint32_t largest = 0;
+    for (const LevelBvh::Leaf& leaf : bvh->leaves()) {
+        uint32_t faces = 0;
+        for (uint32_t cell = leaf.cellBegin; cell < leaf.cellEnd; ++cell) {
+            faces += bvh->faceRun(cell).count;
+        }
+        largest = std::max(largest, faces);
+    }
+    CHECK(largest == 16);
+
+    // One vertex moved inside a cell: its leaf and the cells around it, not the base face.
+    uint32_t inner = 0;
+    while (bvh->leafOfVertex(inner) == LevelBvh::kNoIndex ||
+           bvh->neighbours(bvh->leafOfVertex(inner)).size() != 8) {
+        ++inner;
+    }
+    const uint32_t leaf = bvh->leafOfVertex(inner);
+    uint32_t carried = bvh->leaves()[leaf].slotEnd - bvh->leaves()[leaf].slotBegin;
+    for (const uint32_t around : bvh->neighbours(leaf)) {
+        carried += bvh->leaves()[around].slotEnd - bvh->leaves()[around].slotBegin;
+    }
+    const uint32_t perBaseFace = level.vertexCount() / 24;
+    INFO("vertex " << inner << ": " << carried << " vertices carried, about " << perBaseFace
+                   << " per base face");
+    CHECK(carried < perBaseFace);
 }

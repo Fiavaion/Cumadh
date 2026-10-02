@@ -128,8 +128,10 @@ LevelCounts MultiresMesh::counts(std::size_t index) const {
 
 MemoryEstimate MultiresMesh::estimateNextLevel() const {
     MemoryEstimate estimate = cre::estimateNextLevel(counts(highestLevel()));
-    // The BVH keeps, per base face, its face run (8 bytes) and its leaf (4).
-    estimate.bvhBytes += uint64_t{base().faceCount()} * (sizeof(FaceRun) + sizeof(uint32_t));
+    // The BVH keeps, per cell (a base face, or part of one on a dense level), its face
+    // run (8 bytes), its base face's rank (4) and its leaf (4).
+    estimate.bvhBytes +=
+        LevelBvh::cellCount(base(), m_levels.size()) * (sizeof(FaceRun) + 2 * sizeof(uint32_t));
     return estimate;
 }
 

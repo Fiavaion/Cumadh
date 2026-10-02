@@ -79,8 +79,8 @@ VertexPatch makeVertexPatch(const Mesh& level, const LevelBvh& bvh, std::span<co
         std::vector<FaceRun> runs;
         for (const uint32_t leaf : withNeighbours(bvh, group)) {
             const LevelBvh::Leaf& info = bvh.leaves()[leaf];
-            for (uint32_t rank = info.rankBegin; rank < info.rankEnd; ++rank) {
-                runs.push_back(bvh.faceRun(rank));
+            for (uint32_t cell = info.cellBegin; cell < info.cellEnd; ++cell) {
+                runs.push_back(bvh.faceRun(cell));
             }
         }
         std::sort(runs.begin(), runs.end(),

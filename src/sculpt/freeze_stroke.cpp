@@ -205,8 +205,8 @@ void FreezeStroke::neighbourMeans(const Mesh& level, const LevelBvh& bvh) {
     };
     for (const uint32_t leaf : m_leaves) {
         const LevelBvh::Leaf& range = bvh.leaves()[leaf];
-        for (uint32_t rank = range.rankBegin; rank < range.rankEnd; ++rank) {
-            const FaceRun run = bvh.faceRun(rank);
+        for (uint32_t cell = range.cellBegin; cell < range.cellEnd; ++cell) {
+            const FaceRun run = bvh.faceRun(cell);
             for (uint32_t face = run.first; face < run.first + run.count; ++face) {
                 const std::span<const uint32_t> corners = level.faceVertices(face);
                 const std::size_t n = corners.size();

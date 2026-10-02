@@ -121,6 +121,32 @@ struct Nearest {
 
 } // namespace
 
+uint32_t LevelBvh::cellFaces(uint32_t runFaces, std::size_t levelIndex, uint32_t maxLeafFaces) {
+    if (runFaces <= maxLeafFaces || levelIndex == 0) {
+        return runFaces;
+    }
+    // The largest power of 4 not above maxLeafFaces, and not above the descendants of
+    // one level-1 face (4^(k-1)), so that it divides the run (cornerCount x 4^(k-1)).
+    uint64_t faces = 1;
+    while (faces * 4 <= maxLeafFaces && faces * 4 <= (uint64_t{1} << (2 * (levelIndex - 1)))) {
+        faces *= 4;
+    }
+    return static_cast<uint32_t>(faces);
+}
+
+uint64_t LevelBvh::cellCount(const Mesh& baseMesh, std::size_t levelIndex, uint32_t maxLeafFaces) {
+    if (levelIndex == 0) {
+        return baseMesh.faceCount();
+    }
+    const unsigned shift = static_cast<unsigned>(2 * (levelIndex - 1));
+    uint64_t cells = 0;
+    for (const Face& face : baseMesh.faces) {
+        const auto run = static_cast<uint32_t>(uint64_t{face.cornerCount} << shift);
+        cells += run / cellFaces(run, levelIndex, std::max(maxLeafFaces, 1u));
+    }
+    return cells;
+}
+
 std::shared_ptr<LevelBvh> LevelBvh::build(std::shared_ptr<const BaseBvh> base, const Mesh& baseMesh,
                                           const Mesh& level, std::size_t levelIndex, uint32_t maxLeafFaces,
                                           unsigned threadCount) {
@@ -128,15 +154,16 @@ std::shared_ptr<LevelBvh> LevelBvh::build(std::shared_ptr<const BaseBvh> base, c
     if (baseFaces != baseMesh.faceCount()) {
         return nullptr;
     }
+    maxLeafFaces = std::max(maxLeafFaces, 1u);
     std::shared_ptr<LevelBvh> bvh(new LevelBvh());
     bvh->m_base = base;
     bvh->m_levelIndex = levelIndex;
     bvh->m_orderId = g_nextOrderId.fetch_add(1);
 
     // Each base face's faces at this level (the header's formula), checked against the
-    // level's own face count.
+    // level's own face count, and cut into cells.
     const unsigned shift = levelIndex == 0 ? 0u : static_cast<unsigned>(2 * (levelIndex - 1));
-    bvh->m_runs.resize(baseFaces);
+    std::vector<uint32_t> cellStart(uint64_t{baseFaces} + 1, 0); // per rank, its first cell
     uint64_t total = 0;
     for (uint32_t rank = 0; rank < baseFaces; ++rank) {
         const Face& face = baseMesh.faces[base->faceOfRank(rank)];
@@ -145,7 +172,12 @@ std::shared_ptr<LevelBvh> LevelBvh::build(std::shared_ptr<const BaseBvh> base, c
         if (first + count > level.faceCount()) {
             return nullptr;
         }
-        bvh->m_runs[rank] = {static_cast<uint32_t>(first), static_cast<uint32_t>(count)};
+        const uint32_t perCell = cellFaces(static_cast<uint32_t>(count), levelIndex, maxLeafFaces);
+        for (uint64_t cell = first; cell < first + count; cell += perCell) {
+            bvh->m_runs.push_back({static_cast<uint32_t>(cell), perCell});
+            bvh->m_cellRank.push_back(rank);
+        }
+        cellStart[rank + 1] = static_cast<uint32_t>(bvh->m_runs.size());
         total += count;
     }
     if (total != level.faceCount()) {
@@ -161,8 +193,9 @@ std::shared_ptr<LevelBvh> LevelBvh::build(std::shared_ptr<const BaseBvh> base, c
             return nullptr;
         }
     }
+    const auto cells = static_cast<uint32_t>(bvh->m_runs.size());
 
-    // Owners: the lowest rank among the base faces using each vertex (a minimum, so the
+    // Owners: the lowest cell among the cells using each vertex (a minimum, so the
     // threads may meet vertices in any order and the result is the same). The minimum is
     // taken in std::atomic storage, not through std::atomic_ref on the plain vector,
     // which libc++ before 19 (Xcode 16's and clang 18's) does not provide; joining the
@@ -175,15 +208,15 @@ std::shared_ptr<LevelBvh> LevelBvh::build(std::shared_ptr<const BaseBvh> base, c
         for (uint32_t v = 0; v < vertexCount; ++v) {
             lowest[v].store(kNoIndex, std::memory_order_relaxed);
         }
-        inChunks(baseFaces, threads, [&](unsigned, uint32_t rankBegin, uint32_t rankEnd) {
-            for (uint32_t rank = rankBegin; rank < rankEnd; ++rank) {
-                const FaceRun run = bvh->m_runs[rank];
+        inChunks(cells, threads, [&](unsigned, uint32_t cellBegin, uint32_t cellEnd) {
+            for (uint32_t cell = cellBegin; cell < cellEnd; ++cell) {
+                const FaceRun run = bvh->m_runs[cell];
                 for (uint32_t f = run.first; f < run.first + run.count; ++f) {
                     for (const uint32_t v : level.faceVertices(f)) {
                         std::atomic<uint32_t>& slot = lowest[v];
                         uint32_t current = slot.load(std::memory_order_relaxed);
-                        while (rank < current &&
-                               !slot.compare_exchange_weak(current, rank, std::memory_order_relaxed)) {
+                        while (cell < current &&
+                               !slot.compare_exchange_weak(current, cell, std::memory_order_relaxed)) {
                         }
                     }
                 }
@@ -194,37 +227,38 @@ std::shared_ptr<LevelBvh> LevelBvh::build(std::shared_ptr<const BaseBvh> base, c
             owner[v] = lowest[v].load(std::memory_order_relaxed);
         }
     }
-    std::vector<uint32_t> slotStart(uint64_t{baseFaces} + 2, 0); // per rank, then the unowned
-    for (const uint32_t rank : owner) {
-        if (rank != kNoIndex) {
-            ++slotStart[rank + 1];
+    std::vector<uint32_t> slotStart(uint64_t{cells} + 2, 0); // per cell, then the unowned
+    for (const uint32_t cell : owner) {
+        if (cell != kNoIndex) {
+            ++slotStart[cell + 1];
         }
     }
     uint32_t owned = 0;
-    for (uint32_t rank = 0; rank < baseFaces; ++rank) {
-        owned += slotStart[rank + 1];
-        slotStart[rank + 1] = owned;
+    for (uint32_t cell = 0; cell < cells; ++cell) {
+        owned += slotStart[cell + 1];
+        slotStart[cell + 1] = owned;
     }
     bvh->m_ownedSlots = owned;
-    slotStart[baseFaces + 1] = vertexCount;
+    slotStart[cells + 1] = vertexCount;
 
-    // Slots: a counting sort by owner rank, stable in vertex index.
+    // Slots: a counting sort by owner cell, stable in vertex index.
     bvh->m_slotVertex.resize(vertexCount);
     bvh->m_vertexSlot.resize(vertexCount);
     {
-        std::vector<uint32_t> next(slotStart.begin(), slotStart.begin() + baseFaces + 1);
-        next[baseFaces] = owned; // unowned vertices go last
+        std::vector<uint32_t> next(slotStart.begin(), slotStart.begin() + cells + 1);
+        next[cells] = owned; // unowned vertices go last
         for (uint32_t v = 0; v < vertexCount; ++v) {
-            const uint32_t slot = next[owner[v] == kNoIndex ? baseFaces : owner[v]]++;
+            const uint32_t slot = next[owner[v] == kNoIndex ? cells : owner[v]]++;
             bvh->m_slotVertex[slot] = v;
             bvh->m_vertexSlot[v] = slot;
         }
     }
 
-    // The cut: depth-first down the base tree until a node is small enough.
-    std::vector<uint64_t> facesBefore(uint64_t{baseFaces} + 1, 0); // per rank, prefix sums
-    for (uint32_t rank = 0; rank < baseFaces; ++rank) {
-        facesBefore[rank + 1] = facesBefore[rank] + bvh->m_runs[rank].count;
+    // The cut: depth-first down the base tree, then down the cells of one base face,
+    // until a node is small enough.
+    std::vector<uint64_t> facesBefore(uint64_t{cells} + 1, 0); // per cell, prefix sums
+    for (uint32_t cell = 0; cell < cells; ++cell) {
+        facesBefore[cell + 1] = facesBefore[cell] + bvh->m_runs[cell].count;
     }
     struct Pending {
         uint32_t begin;
@@ -233,17 +267,17 @@ std::shared_ptr<LevelBvh> LevelBvh::build(std::shared_ptr<const BaseBvh> base, c
         bool isRight;
     };
     std::vector<Pending> pending;
-    if (baseFaces > 0) {
-        pending.push_back({0, baseFaces, kNoIndex, false});
+    if (cells > 0) {
+        pending.push_back({0, cells, kNoIndex, false});
     }
-    bvh->m_leafOfRank.assign(baseFaces, kNoIndex);
+    bvh->m_leafOfCell.assign(cells, kNoIndex);
     while (!pending.empty()) {
         const Pending item = pending.back();
         pending.pop_back();
         const auto index = static_cast<uint32_t>(bvh->m_nodes.size());
         Node node;
-        node.rankBegin = item.begin;
-        node.rankEnd = item.end;
+        node.cellBegin = item.begin;
+        node.cellEnd = item.end;
         node.parent = item.parent;
         if (item.isRight) {
             bvh->m_nodes[item.parent].right = index;
@@ -254,11 +288,17 @@ std::shared_ptr<LevelBvh> LevelBvh::build(std::shared_ptr<const BaseBvh> base, c
             node.leaf = static_cast<uint32_t>(bvh->m_leaves.size());
             bvh->m_leaves.push_back(
                 {index, item.begin, item.end, slotStart[item.begin], slotStart[item.end]});
-            for (uint32_t rank = item.begin; rank < item.end; ++rank) {
-                bvh->m_leafOfRank[rank] = node.leaf;
+            for (uint32_t cell = item.begin; cell < item.end; ++cell) {
+                bvh->m_leafOfCell[cell] = node.leaf;
             }
         } else {
-            const uint32_t split = BaseBvh::splitPoint(item.begin, item.end);
+            // Several base faces: the base tree's split (such a node always starts and
+            // ends on a base face's cells). One base face: its cells in half.
+            const uint32_t firstRank = bvh->m_cellRank[item.begin];
+            const uint32_t lastRank = bvh->m_cellRank[item.end - 1];
+            const uint32_t split = firstRank != lastRank
+                                       ? cellStart[BaseBvh::splitPoint(firstRank, lastRank + 1)]
+                                       : item.begin + (item.end - item.begin) / 2;
             pending.push_back({split, item.end, index, true});    // visited second
             pending.push_back({item.begin, split, index, false}); // visited next: index + 1
         }
@@ -278,14 +318,14 @@ std::shared_ptr<LevelBvh> LevelBvh::build(std::shared_ptr<const BaseBvh> base, c
             const Leaf& leaf = bvh->m_leaves[l];
             bvh->m_nodes[leaf.node].bounds = bvh->leafBounds(level, leaf);
             leafPairs.clear();
-            for (uint32_t rank = leaf.rankBegin; rank < leaf.rankEnd; ++rank) {
-                const FaceRun run = bvh->m_runs[rank];
+            for (uint32_t cell = leaf.cellBegin; cell < leaf.cellEnd; ++cell) {
+                const FaceRun run = bvh->m_runs[cell];
                 for (uint32_t f = run.first; f < run.first + run.count; ++f) {
                     users.assign(1, l);
                     for (const uint32_t v : level.faceVertices(f)) {
                         const uint32_t o = owner[v];
                         const uint32_t user =
-                            o >= leaf.rankBegin && o < leaf.rankEnd ? l : bvh->m_leafOfRank[o];
+                            o >= leaf.cellBegin && o < leaf.cellEnd ? l : bvh->m_leafOfCell[o];
                         if (std::find(users.begin(), users.end(), user) == users.end()) {
                             users.push_back(user);
                         }
@@ -335,13 +375,13 @@ std::shared_ptr<LevelBvh> LevelBvh::build(std::shared_ptr<const BaseBvh> base, c
 }
 
 uint32_t LevelBvh::ownerFace(uint32_t vertex) const {
-    const uint32_t rank = m_vertexOwner[vertex];
-    return rank == kNoIndex ? kNoIndex : m_base->faceOfRank(rank);
+    const uint32_t cell = m_vertexOwner[vertex];
+    return cell == kNoIndex ? kNoIndex : m_base->faceOfRank(m_cellRank[cell]);
 }
 
 uint32_t LevelBvh::leafOfVertex(uint32_t vertex) const {
-    const uint32_t rank = m_vertexOwner[vertex];
-    return rank == kNoIndex ? kNoIndex : m_leafOfRank[rank];
+    const uint32_t cell = m_vertexOwner[vertex];
+    return cell == kNoIndex ? kNoIndex : m_leafOfCell[cell];
 }
 
 uint32_t LevelBvh::baseFaceOfRank(uint32_t rank) const { return m_base->faceOfRank(rank); }
@@ -352,8 +392,8 @@ std::span<const uint32_t> LevelBvh::neighbours(uint32_t leaf) const {
 
 Aabb LevelBvh::leafBounds(const Mesh& level, const Leaf& leaf) const {
     Aabb box;
-    for (uint32_t rank = leaf.rankBegin; rank < leaf.rankEnd; ++rank) {
-        const FaceRun run = m_runs[rank];
+    for (uint32_t cell = leaf.cellBegin; cell < leaf.cellEnd; ++cell) {
+        const FaceRun run = m_runs[cell];
         for (uint32_t f = run.first; f < run.first + run.count; ++f) {
             for (const uint32_t v : level.faceVertices(f)) {
                 box.extend(level.positions[v]);
@@ -390,8 +430,8 @@ std::optional<RayHit> LevelBvh::raycast(const Mesh& level, const Ray& ray) const
         }
         const Node& node = m_nodes[visit.node];
         if (node.leaf != kNoIndex) {
-            for (uint32_t rank = node.rankBegin; rank < node.rankEnd; ++rank) {
-                const FaceRun run = m_runs[rank];
+            for (uint32_t cell = node.cellBegin; cell < node.cellEnd; ++cell) {
+                const FaceRun run = m_runs[cell];
                 for (uint32_t f = run.first; f < run.first + run.count; ++f) {
                     const std::span<const uint32_t> v = level.faceVertices(f);
                     for (uint32_t i = 1; i + 1 < v.size(); ++i) { // fan from corner 0
@@ -570,9 +610,9 @@ uint64_t LevelBvh::allocatedBytes() const {
     const auto bytes = [](const auto& values) {
         return static_cast<uint64_t>(values.capacity()) * sizeof(values[0]);
     };
-    return bytes(m_runs) + bytes(m_vertexOwner) + bytes(m_vertexSlot) + bytes(m_slotVertex) + bytes(m_nodes) +
-           bytes(m_leaves) + bytes(m_leafOfRank) + bytes(m_neighbourStarts) + bytes(m_neighbours) +
-           bytes(m_dirty);
+    return bytes(m_runs) + bytes(m_cellRank) + bytes(m_vertexOwner) + bytes(m_vertexSlot) +
+           bytes(m_slotVertex) + bytes(m_nodes) + bytes(m_leaves) + bytes(m_leafOfCell) +
+           bytes(m_neighbourStarts) + bytes(m_neighbours) + bytes(m_dirty);
 }
 
 } // namespace cre
