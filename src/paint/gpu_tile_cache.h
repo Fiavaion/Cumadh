@@ -47,7 +47,7 @@ class GpuTileCache {
 
     GpuTileCache(const TextureFormat& format, uint32_t maxSlots);
 
-    const std::shared_ptr<const GpuChannel>& channel() const { return m_channel; }
+    std::shared_ptr<const GpuChannel> channel() const { return m_channel; }
     const TextureFormat& format() const { return m_format; }
     std::size_t tileBytes() const { return m_tileBytes; }
     uint32_t maxSlots() const { return m_maxSlots; }
