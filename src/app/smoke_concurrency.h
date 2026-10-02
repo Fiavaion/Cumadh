@@ -30,6 +30,7 @@
 #include <QString>
 #include <QStringList>
 
+#include <cstdint>
 #include <memory>
 
 namespace cre::app {
@@ -56,6 +57,7 @@ class ConcurrencySmokeTest final : public QObject {
     void checkRefusedDuringStroke();
     void checkRefusedDuringUndo();
     void checkLayerCommands();
+    void checkCommandsRefusedDuringJob(uint32_t id);
     void checkRenderRestartWaits();
     void quitMidStroke();
     // Press, drag and release across the object in the viewport's centre.

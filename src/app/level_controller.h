@@ -96,6 +96,9 @@ class LevelController final : public QObject {
     bool idle() const { return !m_busy && !m_shutDown && !(m_strokeBusy && m_strokeBusy()); }
     // Tells the controller whether a stroke owns a mesh now (the stroke controller).
     void setStrokeBusy(std::function<bool()> strokeBusy) { m_strokeBusy = std::move(strokeBusy); }
+    // True, with a status message saying why, when a job or a stroke runs (or the window
+    // is closing): a command must not even read the mesh then (a job may be writing it).
+    bool refuseWhileBusy();
 
     // "Mesh: level 2 of 0-4" for the target object, for the status bar and panel.
     QString indicatorText() const;
@@ -173,8 +176,6 @@ class LevelController final : public QObject {
     void upload(std::size_t index, std::size_t level, std::function<void()> then);
     // Undo (back) or redo, on the worker; then refreshes the GPU.
     void stepHistory(bool back);
-    // Refused while a job or a stroke runs, with a status message.
-    bool refuseWhileBusy();
     MultiresMesh* targetMesh(std::size_t* index) const;
     QString objectName(std::size_t index) const;
     void setBusy(bool busy);

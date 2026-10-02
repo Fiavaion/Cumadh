@@ -1,5 +1,6 @@
 #include "app/smoke_concurrency.h"
 
+#include "app/freeze_controller.h"
 #include "app/layer_controller.h"
 #include "app/level_controller.h"
 #include "app/main_window.h"
@@ -27,6 +28,8 @@
 #include <condition_variable>
 #include <cstdlib>
 #include <cstring>
+#include <functional>
+#include <iterator>
 #include <mutex>
 #include <thread>
 #include <utility>
@@ -340,6 +343,7 @@ void ConcurrencySmokeTest::checkLayerCommands() {
     check(!m_window->importMeshFile(m_meshPath, &error),
           QStringLiteral("Import went ahead during a layer command"));
     check(viewport->sharedScene() == scene, QStringLiteral("the scene was replaced during a layer command"));
+    checkCommandsRefusedDuringJob(id);
     m_holder.reset();
     check(waitIdle(30000), QStringLiteral("the held-back layer command did not finish"));
     check(!mesh.layers(1).layers.front().visible,
@@ -347,6 +351,59 @@ void ConcurrencySmokeTest::checkLayerCommands() {
     check(levels->history().count() == recorded + 1 &&
               levels->history().command(levels->history().index() - 1).label() == "Hide layer",
           QStringLiteral("the layer command is not on the history"));
+}
+
+// While a layer job runs (the worker may be changing the layer stack), every layer and
+// freeze command is refused before it reads the stack: each says only that Cré is busy.
+// Moving the only layer up or down would otherwise say "already the top/bottom layer",
+// read from the stack under the job. The Layers panel's commands are disabled meanwhile.
+void ConcurrencySmokeTest::checkCommandsRefusedDuringJob(uint32_t id) {
+    LevelController* levels = m_window->levels();
+    LayerController* layers = m_window->layers();
+    FreezeController* freeze = m_window->freeze();
+    QStringList said;
+    const auto record = [&said](const QString& text) { said << text; };
+    const QMetaObject::Connection fromLevels = QObject::connect(levels, &LevelController::message, record);
+    const QMetaObject::Connection fromLayers = QObject::connect(layers, &LayerController::message, record);
+    const QMetaObject::Connection fromFreeze = QObject::connect(freeze, &FreezeController::message, record);
+    const std::size_t layerCount =
+        m_window->viewport()->sharedScene()->objects.front().mesh.layers(1).layers.size();
+    const std::function<void()> commands[] = {
+        [&] { layers->newLayer(); },
+        [&] { layers->duplicateLayer(); },
+        [&] { layers->deleteLayer(); },
+        [&] { layers->mergeDown(); },
+        [&] { layers->moveUp(); },
+        [&] { layers->moveDown(); },
+        [&] { layers->rename(id, QStringLiteral("Renamed")); },
+        [&] { layers->setLocked(id, true); },
+        [&] { layers->setOpacity(id, 50); },
+        [&] { layers->toggleVisible(); },
+        [&] { layers->toggleLocked(); },
+        [&] { freeze->invert(); },
+        [&] { freeze->clear(); },
+        [&] { freeze->freezeBorder(); },
+    };
+    for (const std::function<void()>& command : commands) {
+        command();
+    }
+    QObject::disconnect(fromLevels);
+    QObject::disconnect(fromLayers);
+    QObject::disconnect(fromFreeze);
+    const QString busy = said.isEmpty() ? QString() : said.front();
+    check(said.size() == static_cast<qsizetype>(std::size(commands)) &&
+              busy.contains(QStringLiteral("still working")) && said.count(busy) == said.size(),
+          QStringLiteral("layer and freeze commands during a layer job did not all just refuse: %1")
+              .arg(said.join(QStringLiteral(" | "))));
+    check(m_window->viewport()->sharedScene()->objects.front().mesh.layers(1).layers.size() == layerCount,
+          QStringLiteral("a layer command changed the stack during a layer job"));
+    for (const char* name :
+         {"layer.new", "layer.duplicate", "layer.delete", "layer.mergeDown", "layer.moveUp", "layer.moveDown",
+          "layer.rename", "layer.toggleVisible", "layer.toggleLocked"}) {
+        const QAction* action = m_window->findChild<QAction*>(QString::fromLatin1(name));
+        check(action != nullptr && !action->isEnabled(),
+              QStringLiteral("%1 is enabled during a layer job").arg(QString::fromLatin1(name)));
+    }
 }
 
 // 4. A render thread that (re)starts uploads the shown meshes under the mesh lock: it

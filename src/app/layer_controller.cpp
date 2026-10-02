@@ -116,6 +116,9 @@ bool LayerController::layerTarget(std::size_t* object, MultiresMesh** mesh, uint
 }
 
 void LayerController::newLayer() {
+    if (m_levels->refuseWhileBusy()) {
+        return;
+    }
     std::size_t object = 0;
     MultiresMesh* mesh = nullptr;
     uint32_t id = kBaseDetail;
@@ -131,6 +134,9 @@ void LayerController::newLayer() {
 }
 
 void LayerController::duplicateLayer() {
+    if (m_levels->refuseWhileBusy()) {
+        return;
+    }
     std::size_t object = 0;
     MultiresMesh* mesh = nullptr;
     uint32_t id = kBaseDetail;
@@ -145,6 +151,9 @@ void LayerController::duplicateLayer() {
 }
 
 void LayerController::deleteLayer() {
+    if (m_levels->refuseWhileBusy()) {
+        return;
+    }
     std::size_t object = 0;
     MultiresMesh* mesh = nullptr;
     uint32_t id = kBaseDetail;
@@ -160,6 +169,9 @@ void LayerController::deleteLayer() {
 }
 
 void LayerController::mergeDown() {
+    if (m_levels->refuseWhileBusy()) {
+        return;
+    }
     std::size_t object = 0;
     MultiresMesh* mesh = nullptr;
     uint32_t id = kBaseDetail;
@@ -188,6 +200,9 @@ void LayerController::mergeDown() {
 }
 
 void LayerController::moveUp() {
+    if (m_levels->refuseWhileBusy()) {
+        return;
+    }
     std::size_t object = 0;
     MultiresMesh* mesh = nullptr;
     uint32_t id = kBaseDetail;
@@ -204,6 +219,9 @@ void LayerController::moveUp() {
 }
 
 void LayerController::moveDown() {
+    if (m_levels->refuseWhileBusy()) {
+        return;
+    }
     std::size_t object = 0;
     MultiresMesh* mesh = nullptr;
     uint32_t id = kBaseDetail;
@@ -220,6 +238,9 @@ void LayerController::moveDown() {
 }
 
 void LayerController::rename(uint32_t id, const QString& name) {
+    if (m_levels->refuseWhileBusy()) {
+        return;
+    }
     std::size_t object = 0;
     MultiresMesh* mesh = nullptr;
     const QString trimmed = name.trimmed();
@@ -232,6 +253,10 @@ void LayerController::rename(uint32_t id, const QString& name) {
 }
 
 void LayerController::setVisible(uint32_t id, bool visible) {
+    if (m_levels->refuseWhileBusy()) {
+        emit layersChanged(); // puts the panel's control back, once the job is done
+        return;
+    }
     std::size_t object = 0;
     MultiresMesh* mesh = nullptr;
     if (!layerTarget(&object, &mesh, &id)) {
@@ -245,6 +270,10 @@ void LayerController::setVisible(uint32_t id, bool visible) {
 }
 
 void LayerController::setLocked(uint32_t id, bool locked) {
+    if (m_levels->refuseWhileBusy()) {
+        emit layersChanged(); // puts the panel's control back, once the job is done
+        return;
+    }
     std::size_t object = 0;
     MultiresMesh* mesh = nullptr;
     if (!layerTarget(&object, &mesh, &id)) {
@@ -258,6 +287,10 @@ void LayerController::setLocked(uint32_t id, bool locked) {
 }
 
 void LayerController::setOpacity(uint32_t id, int percent) {
+    if (m_levels->refuseWhileBusy()) {
+        emit layersChanged(); // puts the panel's control back, once the job is done
+        return;
+    }
     std::size_t object = 0;
     MultiresMesh* mesh = nullptr;
     if (!layerTarget(&object, &mesh, &id)) {
@@ -271,20 +304,30 @@ void LayerController::setOpacity(uint32_t id, int percent) {
 }
 
 void LayerController::toggleVisible() {
+    if (m_levels->refuseWhileBusy()) {
+        return;
+    }
     std::size_t object = 0;
     MultiresMesh* mesh = nullptr;
     uint32_t id = kBaseDetail;
     if (layerTarget(&object, &mesh, &id)) {
-        setVisible(id, !mesh->layers(mesh->activeLevel()).find(id)->visible);
+        if (const SculptLayer* layer = mesh->layers(mesh->activeLevel()).find(id)) {
+            setVisible(id, !layer->visible);
+        }
     }
 }
 
 void LayerController::toggleLocked() {
+    if (m_levels->refuseWhileBusy()) {
+        return;
+    }
     std::size_t object = 0;
     MultiresMesh* mesh = nullptr;
     uint32_t id = kBaseDetail;
     if (layerTarget(&object, &mesh, &id)) {
-        setLocked(id, !mesh->layers(mesh->activeLevel()).find(id)->locked);
+        if (const SculptLayer* layer = mesh->layers(mesh->activeLevel()).find(id)) {
+            setLocked(id, !layer->locked);
+        }
     }
 }
 

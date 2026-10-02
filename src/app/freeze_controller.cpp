@@ -84,6 +84,9 @@ void FreezeController::askOpacity() {
 }
 
 void FreezeController::run(FreezeOperation operation, double threshold, const QString& done) {
+    if (m_levels->refuseWhileBusy()) {
+        return; // a job may be writing the mesh: not even its level is read
+    }
     const std::optional<std::size_t> object = m_levels->targetObject();
     const std::shared_ptr<Scene> scene = m_viewport->sharedScene();
     if (!object || !scene || *object >= scene->objects.size()) {
@@ -93,11 +96,10 @@ void FreezeController::run(FreezeOperation operation, double threshold, const QS
     MultiresMesh& mesh = scene->objects[*object].mesh;
     const std::size_t level = mesh.activeLevel();
     const QString name = QString::fromStdString(scene->objects[*object].name);
-    const bool idle = m_levels->idle(); // else the refusal says why nothing happened
     m_levels->runLayerCommand(
         *object, std::make_unique<FreezeLevelCommand>(mesh, level, operation, static_cast<float>(threshold)),
-        done.arg(name).arg(level), [this, idle](bool applied) {
-            if (!applied && idle) {
+        done.arg(name).arg(level), [this](bool applied) {
+            if (!applied) {
                 emit message(tr("Nothing to change: the freeze of the shown level is already like that."));
             }
         });

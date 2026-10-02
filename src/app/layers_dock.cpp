@@ -222,6 +222,22 @@ LayersDock::LayersDock(LayerController* layers, LevelController* levels, QMenu* 
     keepFocusInView(scroll); // the buttons may be below the fold in a short window
 
     connect(m_layers, &LayerController::layersChanged, this, &LayersDock::rebuild);
+    // While a job runs the stack may be changing: every command and control waits (the
+    // controller refuses them too). When it ends, layersChanged rebuilds and re-enables.
+    connect(m_levels, &LevelController::busyChanged, this, [this](bool busy) {
+        if (!busy) {
+            return;
+        }
+        for (QAction* action : {m_new, m_duplicate, m_delete, m_mergeDown, m_moveUp, m_moveDown, m_rename,
+                                m_toggleVisible, m_toggleLocked}) {
+            action->setEnabled(false);
+        }
+        for (QWidget* control :
+             {static_cast<QWidget*>(m_visible), static_cast<QWidget*>(m_locked),
+              static_cast<QWidget*>(m_opacitySlider), static_cast<QWidget*>(m_opacitySpin)}) {
+            control->setEnabled(false);
+        }
+    });
     connect(m_layers, &LayerController::currentLayerChanged, this, [this] {
         if (!m_levels->busy()) {
             updateControls();
