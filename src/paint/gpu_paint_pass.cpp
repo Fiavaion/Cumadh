@@ -1,5 +1,7 @@
 #include "paint/gpu_paint_pass.h"
 
+#include "core/math/worker_pool.h"
+
 #include <algorithm>
 #include <bit>
 
@@ -31,7 +33,7 @@ void pushVec3(std::vector<uint32_t>& words, Vec3 v) {
 
 void packPaintPass(const GpuPassSetup& setup, std::span<const GpuPassDab> dabs, const DabTriangles& triangles,
                    std::span<const GpuPassTile> tiles, const UvCoverage& coverage,
-                   std::span<const GpuCloneSource> clone, GpuPaintPass& out) {
+                   std::span<const GpuCloneSource> clone, GpuPaintPass& out, WorkerPool* pool) {
     using namespace gpu_pass;
     out.op = setup.op;
     out.batch = setup.batch;
@@ -115,17 +117,36 @@ void packPaintPass(const GpuPassSetup& setup, std::span<const GpuPassDab> dabs, 
     }
 
     w[kTriangles] = static_cast<uint32_t>(w.size());
-    for (const UvTriangle& tri : triangles.triangles()) {
-        for (int i = 0; i < 3; ++i) {
-            w.push_back(bits(tri.t[i].x));
-            w.push_back(bits(tri.t[i].y));
+    {
+        // Each triangle's words at a place fixed by its index: the pool may fill them.
+        const std::vector<UvTriangle>& all = triangles.triangles();
+        const std::size_t first = w.size();
+        w.resize(first + all.size() * kTriangleWords);
+        const auto fill = [&](std::size_t begin, std::size_t end) {
+            for (std::size_t t = begin; t < end; ++t) {
+                const UvTriangle& tri = all[t];
+                uint32_t* o = w.data() + first + t * kTriangleWords;
+                for (int i = 0; i < 3; ++i) {
+                    *o++ = bits(tri.t[i].x);
+                    *o++ = bits(tri.t[i].y);
+                }
+                *o++ = bits(tri.area);
+                *o++ = static_cast<uint32_t>(tri.udim);
+                for (int i = 0; i < 3; ++i) {
+                    *o++ = bits(tri.p[i].x);
+                    *o++ = bits(tri.p[i].y);
+                    *o++ = bits(tri.p[i].z);
+                }
+                *o++ = bits(tri.normal.x);
+                *o++ = bits(tri.normal.y);
+                *o++ = bits(tri.normal.z);
+            }
+        };
+        if (pool != nullptr) {
+            pool->parallelFor(all.size(), 2048, fill);
+        } else {
+            fill(0, all.size());
         }
-        w.push_back(bits(tri.area));
-        w.push_back(static_cast<uint32_t>(tri.udim));
-        for (int i = 0; i < 3; ++i) {
-            pushVec3(w, tri.p[i]);
-        }
-        pushVec3(w, tri.normal);
     }
 
     w[kBins] = static_cast<uint32_t>(w.size());

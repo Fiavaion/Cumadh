@@ -34,6 +34,9 @@ struct PaintEngine::Slot {
     std::vector<gpu::Buffer> garbage; // replaced buffers, freed once the fence has signalled
     bool timed = false;
     uint32_t dabs = 0;
+    uint64_t submission = 0;                     // when its job was submitted
+    std::shared_ptr<paint::GpuReadback> pending; // its job's readback, completed when it finishes
+    std::size_t pendingBytes = 0;
 };
 
 // A channel's buffers on the GPU.

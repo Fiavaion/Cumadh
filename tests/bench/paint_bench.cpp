@@ -20,12 +20,19 @@
 // --batch k > 0 resolves the dabs of k pen samples together, as the stroke worker does per
 // batch (PaintStroke::setDeferred, "Batches" in paint/paint_stroke.h): batchMs is then
 // the time of k samples.
+//
+// --gpu-front 1 times the GPU painter's CPU half instead (paint/gpu_paint_stroke.h, ADR-023):
+// per batch the GpuWork it builds (faces, triangles, tile slots, the packed pass, the
+// composite and display lists), with no GPU: what the stroke worker spends per batch on the
+// GPU path. Phases: find (faces), prepare (triangles and slots), pack; and the job's size.
 
 #include "core/bvh/base_bvh.h"
 #include "core/bvh/level_bvh.h"
 #include "core/math/worker_pool.h"
 #include "core/mesh/mesh.h"
 #include "core/scene/camera.h"
+#include "paint/gpu_paint_stroke.h"
+#include "paint/gpu_tile_cache.h"
 #include "paint/paint_stroke.h"
 
 #include <algorithm>
@@ -56,6 +63,7 @@ struct Options {
     unsigned threads = 0;
     std::string brush = "all";
     int batch = 0;
+    bool gpuFront = false;
 };
 
 Options parse(int argc, char** argv) {
@@ -79,6 +87,8 @@ Options parse(int argc, char** argv) {
             o.brush = value;
         } else if (key == "--batch") {
             o.batch = std::atoi(value);
+        } else if (key == "--gpu-front") {
+            o.gpuFront = std::atoi(value) != 0;
         }
     }
     return o;
@@ -204,6 +214,61 @@ int main(int argc, char** argv) {
         uint64_t texels = 0;
         std::size_t tiles = 0;
         std::size_t undoBytes = 0;
+        if (options.gpuFront) {
+            // The GPU path's CPU half: build each batch's work and drop it.
+            GpuTileCache cache(stack.format(), 1u << 20);
+            double words = 0.0;
+            double uploads = 0.0;
+            for (int s = 0; s < options.strokes; ++s) {
+                GpuPaintStroke stroke(stack, layer, mesh, *bvh, coverage, settings, camera, cache, &pool);
+                if (!stroke.begin()) {
+                    std::fprintf(stderr, "stroke refused\n");
+                    return 1;
+                }
+                const float y0 =
+                    540.0f +
+                    (static_cast<float>(s) - static_cast<float>(options.strokes - 1) * 0.5f) * 120.0f;
+                for (int i = 0; i < options.samples; ++i) {
+                    input::PointerSample sample;
+                    sample.timeSeconds = 0.005 * i;
+                    const float t = static_cast<float>(i) * 10.0f;
+                    sample.position = {460.0f + t, y0 + 60.0f * std::sin(t * 0.01f)};
+                    sample.pressure = 0.8f;
+                    const auto batchStart = Clock::now();
+                    stroke.add(sample, viewport);
+                    if (options.batch > 0 && (i + 1) % options.batch != 0) {
+                        continue;
+                    }
+                    GpuWork work;
+                    stroke.build(work);
+                    batchMs.push_back(msSince(batchStart));
+                    for (const GpuPaintPass& pass : work.passes) {
+                        words += static_cast<double>(pass.words.size());
+                    }
+                    uploads += static_cast<double>(work.uploadBytes.size());
+                }
+                for (const float ms : stroke.stats().dabMilliseconds) {
+                    dabMs.push_back(ms);
+                }
+                findMs += stroke.stats().findMs;
+                prepareMs += stroke.stats().prepareMs;
+                paintMs += stroke.stats().paintMs;
+                dabs += stroke.stats().hits;
+                stroke.abandon();
+            }
+            const double perDab = dabs > 0 ? 1.0 / static_cast<double>(dabs) : 0.0;
+            const double batches = std::max<double>(1.0, static_cast<double>(batchMs.size()));
+            std::printf("    {\"brush\": \"%s\", \"gpuFront\": true, \"dabs\": %llu,\n",
+                        std::string(paintBrushId(brushes[b])).c_str(), static_cast<unsigned long long>(dabs));
+            std::printf("     \"batchMs\": %s,\n     \"dabPhaseMeanMs\": {\"find\": %.3f, \"prepare\": %.3f, "
+                        "\"pack\": %.3f},\n",
+                        jsonOf(percentiles(batchMs)).c_str(), findMs * perDab, prepareMs * perDab,
+                        paintMs * perDab);
+            std::printf("     \"passKBPerBatch\": %.1f, \"uploadKBPerBatch\": %.1f}%s\n",
+                        words * 4.0 / 1024.0 / batches, uploads / 1024.0 / batches,
+                        b + 1 < brushes.size() ? "," : "");
+            continue;
+        }
         for (int s = 0; s < options.strokes; ++s) {
             PaintStroke stroke(stack, layer, mesh, *bvh, coverage, settings, camera, &pool);
             stroke.setDeferred(options.batch > 0);

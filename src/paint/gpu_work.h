@@ -165,6 +165,10 @@ struct GpuWork {
 
     std::vector<uint32_t> readbackSlots; // their bytes, in this order, into `readback`
     std::shared_ptr<GpuReadback> readback;
+    // False: the render thread waits for the readback right after submitting the work (pen-up,
+    // a flush). True: it completes it once the GPU is done, when it next looks (a stroke's
+    // tiles read back while it goes on, so pen-up waits only for its last ones).
+    bool readbackAsync = false;
 
     std::shared_ptr<const GpuImage> stampImage;
     std::shared_ptr<const GpuImage> stencilImage;

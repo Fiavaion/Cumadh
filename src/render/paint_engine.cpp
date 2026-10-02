@@ -207,16 +207,54 @@ const gpu::Pipeline* PaintEngine::pipeline(int shader, const std::vector<uint32_
 bool PaintEngine::waitForSlot(Slot& slot) {
     const gpu::DeviceFunctions& vk = m_device.vk();
     if (vk.vkWaitForFences(m_device.handle(), 1, &slot.fence, VK_TRUE, kFenceTimeoutNs) != VK_SUCCESS) {
+        if (slot.pending) {
+            slot.pending->fail("the GPU did not finish a paint job");
+            slot.pending.reset();
+        }
         return false;
     }
+    finished(slot);
+    return true;
+}
+
+void PaintEngine::finished(Slot& slot) {
+    double ms = -1.0;
     if (slot.timed && m_timer) {
-        if (const std::optional<double> ms = m_timer->read(slot.index)) {
-            m_timings.push_back({*ms, slot.dabs});
+        if (const std::optional<double> read = m_timer->read(slot.index)) {
+            ms = *read;
+            m_timings.push_back({*read, slot.dabs});
         }
     }
     slot.timed = false;
     slot.garbage.clear(); // buffers replaced by the slot's last job, which has finished
-    return true;
+    if (slot.pending) {
+        slot.readback.invalidate();
+        std::vector<std::byte> out(slot.pendingBytes);
+        if (slot.pendingBytes > 0) {
+            std::memcpy(out.data(), slot.readback.mapped(), slot.pendingBytes);
+        }
+        slot.pending->setGpuMs(ms);
+        slot.pending->complete(std::move(out));
+        slot.pending.reset();
+    }
+}
+
+void PaintEngine::poll() {
+    // Oldest submission first, so readbacks complete in the order they were asked for.
+    std::vector<Slot*> waiting;
+    for (const std::unique_ptr<Slot>& slot : m_slots) {
+        if (slot->pending || slot->timed) {
+            waiting.push_back(slot.get());
+        }
+    }
+    std::sort(waiting.begin(), waiting.end(),
+              [](const Slot* a, const Slot* b) { return a->submission < b->submission; });
+    for (Slot* slot : waiting) {
+        if (m_device.vk().vkGetFenceStatus(m_device.handle(), slot->fence) != VK_SUCCESS) {
+            break;
+        }
+        finished(*slot);
+    }
 }
 
 void PaintEngine::waitIdle() {
@@ -226,11 +264,7 @@ void PaintEngine::waitIdle() {
 }
 
 std::vector<PaintEngine::Timing> PaintEngine::takeTimings() {
-    for (const std::unique_ptr<Slot>& slot : m_slots) {
-        if (slot->timed && m_device.vk().vkGetFenceStatus(m_device.handle(), slot->fence) == VK_SUCCESS) {
-            waitForSlot(*slot);
-        }
-    }
+    poll();
     return std::exchange(m_timings, {});
 }
 
@@ -293,6 +327,7 @@ bool PaintEngine::run(PaintJob& job, std::string& error) {
         found = m_channels.emplace(work.channel.get(), std::move(channel)).first;
     }
     Channel& channel = *found->second;
+    poll(); // earlier jobs' readbacks, as soon as they are back
     Slot& slot = *m_slots[m_nextSlot];
     m_nextSlot = (m_nextSlot + 1) % m_slots.size();
     if (!waitForSlot(slot)) {
@@ -318,22 +353,23 @@ bool PaintEngine::run(PaintJob& job, std::string& error) {
     if (vk.vkQueueSubmit(m_device.queue(), 1, &submit, slot.fence) != VK_SUCCESS) {
         return refuse("a paint job could not be submitted");
     }
+    slot.submission = ++m_submissions;
     if (!work.readback) {
         return true;
     }
+    slot.pending = std::move(work.readback);
+    slot.pendingBytes = work.readbackSlots.size() * channel.tileBytes;
+    if (work.readbackAsync) {
+        return true; // completed by a later poll(), once the GPU is done
+    }
+    // Waited for: this one and every earlier one, oldest first.
     if (vk.vkWaitForFences(m_device.handle(), 1, &slot.fence, VK_TRUE, kFenceTimeoutNs) != VK_SUCCESS) {
-        return refuse("the GPU did not finish a paint job");
+        slot.pending->fail("the GPU did not finish a paint job");
+        slot.pending.reset();
+        error = "the GPU did not finish a paint job";
+        return false;
     }
-    if (slot.timed && m_timer) {
-        work.readback->setGpuMs(m_timer->read(slot.index).value_or(-1.0));
-    }
-    const std::size_t bytes = work.readbackSlots.size() * channel.tileBytes;
-    slot.readback.invalidate();
-    std::vector<std::byte> out(bytes);
-    if (bytes > 0) {
-        std::memcpy(out.data(), slot.readback.mapped(), bytes);
-    }
-    work.readback->complete(std::move(out));
+    poll();
     return true;
 }
 

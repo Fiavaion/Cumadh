@@ -1,6 +1,7 @@
 #include "paint/gpu_paint_stroke.h"
 
 #include "core/bvh/level_bvh.h"
+#include "core/math/worker_pool.h"
 #include "core/mesh/mesh.h"
 #include "core/scene/navigation.h"
 #include "paint/face_gather.h"
@@ -207,6 +208,8 @@ bool GpuPaintStroke::touchTiles(GpuWork& work, std::vector<GpuPassTile>& tileSlo
             }
         }
         tileSlots[i] = {touched.live, touched.start, touched.mask};
+        touched.lastBuild = m_build;
+        touched.stale = true;
         m_dirty.insert(key);
     }
     return true;
@@ -221,16 +224,29 @@ bool GpuPaintStroke::paintBatch(const std::vector<PaintDab>& batch, GpuWork& wor
     }
     ++m_batchNumber;
     m_faces.clear();
-    for (const PaintDab& dab : batch) {
-        m_gathered.clear();
-        gatherFaces(m_bvh, m_level, dab.centre, dab.radius, m_gathered);
-        for (const uint32_t face : m_gathered) {
+    // Each dab's faces on the pool (each into its own list), then merged in dab order: the
+    // order one dab after another gives.
+    m_dabFaces.resize(std::max(m_dabFaces.size(), batch.size()));
+    const auto gather = [&](std::size_t begin, std::size_t end) {
+        for (std::size_t d = begin; d < end; ++d) {
+            m_dabFaces[d].clear();
+            gatherFaces(m_bvh, m_level, batch[d].centre, batch[d].radius, m_dabFaces[d]);
+        }
+    };
+    if (m_pool != nullptr) {
+        m_pool->parallelFor(batch.size(), 2, gather);
+    } else {
+        gather(0, batch.size());
+    }
+    for (std::size_t d = 0; d < batch.size(); ++d) {
+        for (const uint32_t face : m_dabFaces[d]) {
             if (m_faceBatch[face] != m_batchNumber) {
                 m_faceBatch[face] = m_batchNumber;
                 m_faces.push_back(face);
             }
         }
     }
+    const auto gathered = Clock::now();
     m_triangles.build(m_level, m_faces, m_stack.side(), m_settings.padding, m_pool);
     if (m_triangles.tiles().empty()) {
         return true;
@@ -244,16 +260,22 @@ bool GpuPaintStroke::paintBatch(const std::vector<PaintDab>& batch, GpuWork& wor
     if (!touchTiles(work, slots)) {
         return false;
     }
+    const auto prepared = Clock::now();
     std::vector<GpuPassDab> dabs;
     dabs.reserve(batch.size());
     for (const PaintDab& dab : batch) {
         dabs.push_back(passDab(dab));
     }
     work.passes.emplace_back();
-    packPaintPass(setup(true), dabs, m_triangles, slots, m_coverage, {}, work.passes.back());
+    packPaintPass(setup(true), dabs, m_triangles, slots, m_coverage, {}, work.passes.back(), m_pool);
     m_stats.hits += static_cast<uint32_t>(batch.size());
-    const double ms = milliseconds(Clock::now() - started);
-    m_stats.findMs += ms;
+    const auto packed = Clock::now();
+    const double ms = milliseconds(packed - started);
+    // As PaintStroke's phases: finding faces, preparing (triangles and tile slots), and here
+    // packing the pass instead of painting texels.
+    m_stats.findMs += milliseconds(gathered - started);
+    m_stats.prepareMs += milliseconds(prepared - gathered);
+    m_stats.paintMs += milliseconds(packed - prepared);
     for (std::size_t i = 0; i < batch.size(); ++i) {
         m_stats.dabMilliseconds.push_back(static_cast<float>(ms / static_cast<double>(batch.size())));
     }
@@ -329,7 +351,7 @@ bool GpuPaintStroke::paintWorldDab(Vec3 centre, float radius, float strength, Ve
     const GpuPassDab passed = passDab(dab);
     work.passes.emplace_back();
     packPaintPass(setup(false), std::span<const GpuPassDab>(&passed, 1), m_triangles, slots, m_coverage,
-                  clone, work.passes.back());
+                  clone, work.passes.back(), m_pool);
     ++m_stats.hits;
     const double ms = milliseconds(Clock::now() - started);
     m_stats.findMs += ms;
@@ -421,26 +443,15 @@ bool GpuPaintStroke::compositeAndDisplay(GpuWork& work) {
         work.composites.push_back(tile);
         work.displays.push_back({key.udim, static_cast<int>(key.index) % tilesPerSide,
                                  static_cast<int>(key.index) / tilesPerSide, tile.outSlot});
-        m_composited.insert(key);
+        Composited& composited = m_composited[key];
+        composited.lastBuild = m_build;
+        composited.stale = true;
     }
     m_dirty.clear();
     return true;
 }
 
-bool GpuPaintStroke::build(GpuWork& work) {
-    if (!m_started) {
-        return true;
-    }
-    m_cache.beginWork(work);
-    const uint32_t dabsBefore = m_stats.dabs;
-    const bool ok = resolve(work) && compositeAndDisplay(work);
-    work.dabs += m_stats.dabs - dabsBefore;
-    work.stampImage = m_stampImage;
-    work.stencilImage = m_stencilImage;
-    work.projectionImage = m_projectionImage;
-    m_cache.endWork(work);
-    return ok;
-}
+bool GpuPaintStroke::build(GpuWork& work) { return buildWork(work, false); }
 
 bool GpuPaintStroke::finish(GpuWork& work) {
     if (!m_started) {
@@ -449,69 +460,186 @@ bool GpuPaintStroke::finish(GpuWork& work) {
     m_sampler.finish(m_dabs);
     m_pending.insert(m_pending.end(), m_dabs.begin(), m_dabs.end());
     m_dabs.clear();
-    if (!build(work)) {
-        return false;
+    return buildWork(work, true);
+}
+
+bool GpuPaintStroke::buildWork(GpuWork& work, bool last) {
+    if (!m_started) {
+        return true;
     }
-    m_readbackLayer.clear();
-    m_readbackComposite.clear();
-    for (const auto& [key, touched] : m_touched) {
-        m_readbackLayer.push_back(key);
-        work.readbackSlots.push_back(touched.live);
+    if (!collect(false)) {
+        return false; // a readback failed: the GPU's copy of the stroke is lost
     }
-    for (const TileKey& key : m_composited) {
-        m_readbackComposite.push_back(key);
-        work.readbackSlots.push_back(m_cache.compositeSlot(key, work));
+    ++m_build;
+    m_cache.beginWork(work);
+    const uint32_t dabsBefore = m_stats.dabs;
+    const bool ok = resolve(work) && compositeAndDisplay(work);
+    if (ok) {
+        settle(work, last);
     }
-    work.readback = std::make_shared<GpuReadback>();
+    work.dabs += m_stats.dabs - dabsBefore;
+    work.stampImage = m_stampImage;
+    work.stencilImage = m_stencilImage;
+    work.projectionImage = m_projectionImage;
+    m_cache.endWork(work);
+    return ok;
+}
+
+void GpuPaintStroke::settle(GpuWork& work, bool last) {
+    Pending pending;
+    const auto settled = [&](uint32_t lastBuild) { return last || lastBuild + kSettleBuilds <= m_build; };
+    for (auto& [key, touched] : m_touched) {
+        if (touched.stale && settled(touched.lastBuild)) {
+            touched.stale = false;
+            pending.layer.push_back(key);
+            work.readbackSlots.push_back(touched.live);
+        }
+    }
+    for (auto& [key, composited] : m_composited) {
+        if (composited.stale && settled(composited.lastBuild)) {
+            composited.stale = false;
+            pending.composite.push_back(key);
+            work.readbackSlots.push_back(m_cache.compositeSlot(key, work));
+        }
+    }
+    if (!last && work.readbackSlots.empty()) {
+        return;
+    }
+    pending.readback = std::make_shared<GpuReadback>();
+    work.readback = pending.readback;
+    work.readbackAsync = !last;
+    m_readbacks.push_back(std::move(pending));
+}
+
+bool GpuPaintStroke::collect(bool wait) {
+    const std::size_t tileBytes = m_cache.tileBytes();
+    while (!m_readbacks.empty()) {
+        Pending& front = m_readbacks.front();
+        const GpuReadback::State state =
+            wait ? front.readback->wait(std::chrono::milliseconds(2000)) : front.readback->state();
+        if (state == GpuReadback::State::Pending) {
+            return !wait; // not back yet (waiting: it timed out)
+        }
+        if (state == GpuReadback::State::Failed) {
+            return false;
+        }
+        const std::vector<std::byte>& bytes = front.readback->bytes();
+        // Each tile's copy is its own: on the pool, after allocating here.
+        std::vector<Tile*> targets;
+        const auto target = [&](std::unique_ptr<Tile>& tile) {
+            if (!tile) {
+                tile = std::make_unique<Tile>(m_stack.format());
+            }
+            targets.push_back(tile.get());
+        };
+        for (const TileKey& key : front.layer) {
+            target(m_touched.at(key).after);
+        }
+        for (const TileKey& key : front.composite) {
+            target(m_composited.at(key).after);
+        }
+        const auto copy = [&](std::size_t begin, std::size_t end) {
+            for (std::size_t i = begin; i < end; ++i) {
+                void* out = nullptr;
+                if (auto* u8 = targets[i]->uint8Samples()) {
+                    out = u8->data();
+                } else if (auto* u16 = targets[i]->uint16Samples()) {
+                    out = u16->data();
+                } else if (auto* f32 = targets[i]->floatSamples()) {
+                    out = f32->data();
+                }
+                std::memcpy(out, bytes.data() + i * tileBytes, tileBytes);
+            }
+        };
+        if (m_pool != nullptr) {
+            m_pool->parallelFor(targets.size(), 16, copy);
+        } else {
+            copy(0, targets.size());
+        }
+        m_readbacks.pop_front();
+    }
     return true;
 }
 
-std::unique_ptr<PaintStrokeDelta> GpuPaintStroke::apply(const std::vector<std::byte>& bytes,
-                                                        std::string label) {
-    const std::size_t tileBytes = m_cache.tileBytes();
-    std::vector<TileChange> changes;
-    Tile after(m_stack.format());
-    const auto load = [&](std::size_t index, Tile& tile) {
-        const std::byte* source = bytes.data() + index * tileBytes;
-        if (auto* u8 = tile.uint8Samples()) {
-            std::memcpy(u8->data(), source, tileBytes);
-        } else if (auto* u16 = tile.uint16Samples()) {
-            std::memcpy(u16->data(), source, tileBytes);
-        } else if (auto* f32 = tile.floatSamples()) {
-            std::memcpy(f32->data(), source, tileBytes);
+std::unique_ptr<PaintStrokeDelta> GpuPaintStroke::apply(std::string label) {
+    // Which tiles changed (on the pool), then the record and the document here.
+    std::vector<const TileKey*> keys;
+    std::vector<Touched*> touchedTiles;
+    for (auto& [key, touched] : m_touched) {
+        keys.push_back(&key);
+        touchedTiles.push_back(&touched);
+    }
+    std::vector<uint8_t> same(keys.size(), 0);
+    const auto compare = [&](std::size_t begin, std::size_t end) {
+        for (std::size_t i = begin; i < end; ++i) {
+            same[i] = sameContent(m_layer->texels.find(*keys[i]), touchedTiles[i]->after.get()) ? 1 : 0;
         }
     };
-    std::size_t index = 0;
-    std::set<TileKey> dropped; // touched, never painted, and unallocated before
-    for (const TileKey& key : m_readbackLayer) {
-        load(index++, after);
+    if (m_pool != nullptr) {
+        m_pool->parallelFor(keys.size(), 16, compare);
+    } else {
+        compare(0, keys.size());
+    }
+    // The record and the document: tiles allocated here, their bytes copied on the pool (each
+    // key's copies by one thread: the before first, then the layer's tile overwritten).
+    std::vector<TileChange> changes;
+    struct Copy {
+        const Tile* from;
+        Tile* to;
+    };
+    std::vector<Copy> befores;
+    std::vector<Copy> afters;
+    m_dropped.clear();
+    for (std::size_t i = 0; i < keys.size(); ++i) {
+        const TileKey& key = *keys[i];
         const Tile* before = m_layer->texels.find(key);
-        if (sameContent(before, &after)) {
+        if (same[i] != 0) {
             // As PaintStroke::finish: unchanged tiles are not in the record. One the layer
-            // did not hold was composited as an empty tile of the layer (which can move a
+            // did not hold was composited with an empty tile of the layer (which can move a
             // float composite by a rounding); the layer still does not hold it, so its
-            // composite is made again without it (by the next flush, dirty).
+            // composite is the one from before the stroke, which the document still has.
             if (before == nullptr) {
-                dropped.insert(key);
-                m_stack.markDirty(key);
+                m_dropped.push_back(key);
             }
             continue;
         }
-        changes.push_back({key, before != nullptr ? std::make_unique<Tile>(*before) : nullptr,
-                           std::make_unique<Tile>(after)});
-        m_layer->texels.put(key, &after);
+        auto beforeCopy = before != nullptr ? std::make_unique<Tile>(m_stack.format()) : nullptr;
+        changes.push_back({key, std::move(beforeCopy), std::move(touchedTiles[i]->after)});
+        if (before != nullptr) {
+            befores.push_back({before, changes.back().before.get()});
+        }
+        afters.push_back({changes.back().after.get(), &m_layer->texels.obtain(key)});
     }
-    for (const TileKey& key : m_readbackComposite) {
-        load(index++, after);
-        if (dropped.count(key) != 0) {
+    std::vector<Copy> composites;
+    for (auto& [key, composited] : m_composited) {
+        if (std::binary_search(m_dropped.begin(), m_dropped.end(), key) || !composited.after) {
             continue;
         }
         // As ChannelStack::updateComposite: a key no visible layer holds has no composite tile.
         const bool held =
             std::any_of(m_stack.layers().begin(), m_stack.layers().end(),
                         [&](const PaintLayer& l) { return l.visible && l.texels.find(key) != nullptr; });
-        m_stack.putComposite(key, held ? &after : nullptr);
+        if (held) {
+            composites.push_back({composited.after.get(), &m_stack.obtainComposite(key)});
+        } else {
+            m_stack.putComposite(key, nullptr);
+        }
     }
+    const auto copyAll = [&](std::vector<Copy>& copies) {
+        const auto chunk = [&](std::size_t begin, std::size_t end) {
+            for (std::size_t i = begin; i < end; ++i) {
+                *copies[i].to = *copies[i].from;
+            }
+        };
+        if (m_pool != nullptr) {
+            m_pool->parallelFor(copies.size(), 16, chunk);
+        } else {
+            chunk(0, copies.size());
+        }
+    };
+    copyAll(befores); // before the layer's tiles are overwritten
+    copyAll(afters);
+    copyAll(composites);
     release(); // the GPU state is the document's now; the slots go back to the cache
     if (changes.empty()) {
         return nullptr;
@@ -535,6 +663,7 @@ void GpuPaintStroke::release() {
     m_touched.clear();
     m_dirty.clear();
     m_composited.clear();
+    m_readbacks.clear();
     m_started = false;
 }
 

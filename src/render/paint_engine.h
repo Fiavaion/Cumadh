@@ -101,6 +101,10 @@ class PaintEngine {
     bool init(std::string& why);
     const gpu::Pipeline* pipeline(int shader, const std::vector<uint32_t>& constants);
     bool waitForSlot(Slot& slot);
+    // A slot's job has finished: its timing and readback.
+    void finished(Slot& slot);
+    // Finishes the slots whose jobs are done, oldest first, stopping at the first that is not.
+    void poll();
     bool ensureBuffer(gpu::Buffer& buffer, VkDeviceSize bytes, VkBufferUsageFlags usage,
                       gpu::MemoryUsage memory, Slot& slot, bool keepContents, VkCommandBuffer commands);
     bool record(PaintJob& job, Slot& slot, Channel& channel, std::string& error);
@@ -115,6 +119,7 @@ class PaintEngine {
     gpu::Buffer m_dummy;                                        // bound where a job has nothing
     std::vector<std::unique_ptr<Slot>> m_slots;
     std::size_t m_nextSlot = 0;
+    uint64_t m_submissions = 0;
     std::unique_ptr<gpu::TimestampQueries> m_timer;
     std::map<const paint::GpuChannel*, std::unique_ptr<Channel>> m_channels;
     std::map<const paint::GpuImage*, ImageBuffer> m_images;

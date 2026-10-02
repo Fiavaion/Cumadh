@@ -406,18 +406,18 @@ GpuRun gpuStroke(const Case& c, const Fixture& f, VulkanViewport& viewport) {
         run.failure = QStringLiteral("the last batch did not fit the GPU budget");
         return run;
     }
-    const std::shared_ptr<paint::GpuReadback> readback = last.readback;
     run.textures->post(run.textures->job(std::move(last)), 0);
-    if (readback->wait(std::chrono::seconds(20)) != paint::GpuReadback::State::Done) {
-        run.failure = QStringLiteral("the readback did not come back: %1")
-                          .arg(QString::fromStdString(readback->error()));
+    if (!stroke.collect(true)) {
+        run.failure = QStringLiteral("a readback did not come back");
         return run;
     }
-    run.delta = stroke.apply(readback->bytes(), "gpu");
+    run.delta = stroke.apply("gpu");
     if (!run.delta) {
         run.failure = QStringLiteral("the GPU stroke changed nothing");
     }
-    run.textures->flush(*run.stack, nullptr, {}, 0); // as the stroke worker does after a stroke
+    // As the stroke job does: the dropped tiles shown again, then the worker's flush.
+    run.textures->show(*run.stack, stroke.droppedKeys(), 0);
+    run.textures->flush(*run.stack, nullptr, {}, 0);
     return run;
 }
 

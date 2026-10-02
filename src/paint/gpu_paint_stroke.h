@@ -11,15 +11,20 @@
 // display of those composite tiles: one GpuWork per call of build().
 //
 // The CPU document is not touched until apply(): the layer keeps the stroke's start, the
-// GPU holds the stroke's paint (pinned in the cache). finish() asks for a readback of every
-// tile the stroke touched and every composite tile it made; apply() writes those bytes into
-// the layer and the composite unchanged and returns the undo record (before: the CPU's tile,
-// after: the GPU's), so undo and redo are bit-exact against what the GPU held. A stroke
+// GPU holds the stroke's paint (pinned in the cache). Every tile the stroke paints and every
+// composite tile it makes is read back: while the stroke goes on, those the brush has left
+// (not painted for kSettleBuilds works), each in the work of a later batch, without anyone
+// waiting (GpuWork::readbackAsync; collect() keeps their bytes); at the end (finish) the rest,
+// waited for. apply() writes the newest bytes of each into the layer and the composite
+// unchanged and returns the undo record (before: the CPU's tile, after: the GPU's), so undo
+// and redo are bit-exact against what the GPU held. Pen-up then waits only for the tiles
+// under the last dabs (TD-011: it waited for all of them, 80 MB for an 8 k stroke). A stroke
 // that cannot go on (no room in the budget, a lost readback) is abandoned with abandon():
 // the cache forgets its slots and the document is as at the stroke's start, so the caller
-// can paint the same samples with a PaintStroke instead. apply() marks dirty the tiles the
-// stroke touched but never painted that the layer did not hold (their composite must be made
-// again without them, as PaintStroke::finish does): the caller flushes after it.
+// can paint the same samples with a PaintStroke instead. The tiles the stroke touched but
+// never painted that the layer did not hold keep their composite from before the stroke
+// (PaintStroke::finish drops them the same way), but the GPU showed them composited with an
+// empty tile of the layer: droppedKeys() lists them for the caller to show again.
 //
 // Threads: the caller is the channel's only writer for the stroke (ADR-011), as for
 // PaintStroke; the mesh, BVH, coverage, stack and cache must outlive the stroke.
@@ -40,6 +45,7 @@
 #include "sculpt/stroke_sampler.h"
 
 #include <cstdint>
+#include <deque>
 #include <map>
 #include <memory>
 #include <set>
@@ -69,26 +75,49 @@ class GpuPaintStroke {
     // The work for the dabs collected since the last call. False: the tile budget is full
     // (the work is unusable; abandon() and paint on the CPU).
     bool build(GpuWork& work);
-    // The stroke's last dabs (as build) and the readback of what it touched.
+    // The stroke's last dabs (as build) and the readback of the rest of what it touched.
     bool finish(GpuWork& work);
-    // After finish()'s readback came back: the bytes into the document, the undo record (null
-    // if nothing changed). The stroke is over.
-    std::unique_ptr<PaintStrokeDelta> apply(const std::vector<std::byte>& bytes, std::string label);
+    // Takes the bytes of the readbacks that have come back, oldest first; with `wait`, waits
+    // for each (bounded). False if one failed or timed out: the stroke must go to the CPU.
+    bool collect(bool wait);
+    // After finish() and collect(true): the bytes into the document, the undo record (null if
+    // nothing changed). The stroke is over.
+    std::unique_ptr<PaintStrokeDelta> apply(std::string label);
     // Forgets the stroke's GPU state (see above). The stroke is over.
     void abandon();
 
     const PaintStrokeStats& stats() const { return m_stats; }
     // Between begin() and apply() or abandon().
     bool active() const { return m_started; }
+    // After apply(): the keys whose display must be shown again from the document (above),
+    // ascending.
+    const std::vector<TileKey>& droppedKeys() const { return m_dropped; }
     // The keys the stroke touched so far, ascending (what a CPU replay must also repaint).
     std::vector<TileKey> touchedKeys() const;
 
   private:
+    static constexpr uint32_t kSettleBuilds = 3;
     struct Touched {
-        uint32_t live = kGpuNone;  // the layer's tile, painted on the GPU
-        uint32_t start = kGpuNone; // the tile at the stroke's start (capped ops; none: empty)
-        uint32_t mask = kGpuNone;  // the stroke mask (capped ops)
+        uint32_t live = kGpuNone;    // the layer's tile, painted on the GPU
+        uint32_t start = kGpuNone;   // the tile at the stroke's start (capped ops; none: empty)
+        uint32_t mask = kGpuNone;    // the stroke mask (capped ops)
+        uint32_t lastBuild = 0;      // the work that last painted it
+        bool stale = true;           // painted since its last readback was asked for
+        std::unique_ptr<Tile> after; // its newest bytes read back
     };
+    struct Composited {
+        uint32_t lastBuild = 0;
+        bool stale = true;
+        std::unique_ptr<Tile> after;
+    };
+    struct Pending {
+        std::shared_ptr<GpuReadback> readback;
+        std::vector<TileKey> layer;     // its first tiles
+        std::vector<TileKey> composite; // then these
+    };
+    bool buildWork(GpuWork& work, bool last);
+    // Asks for the readback of the stale tiles the brush has left (all of them when `last`).
+    void settle(GpuWork& work, bool last);
 
     bool resolve(GpuWork& work);
     bool paintBatch(const std::vector<PaintDab>& batch, GpuWork& work);
@@ -137,15 +166,16 @@ class GpuPaintStroke {
     sculpt::StencilFrame m_projectionFrame;
 
     std::map<TileKey, Touched> m_touched;
-    std::set<TileKey> m_dirty;      // touched since the last composite
-    std::set<TileKey> m_composited; // composite tiles the stroke made
-    std::vector<TileKey> m_readbackLayer;
-    std::vector<TileKey> m_readbackComposite;
+    std::set<TileKey> m_dirty;                  // touched since the last composite
+    std::map<TileKey, Composited> m_composited; // composite tiles the stroke made
+    std::deque<Pending> m_readbacks;            // asked for, oldest first
+    uint32_t m_build = 0;                       // works built so far
+    std::vector<TileKey> m_dropped;
 
     // Scratch.
     std::vector<sculpt::Dab> m_dabs;
     std::vector<uint32_t> m_faces;
-    std::vector<uint32_t> m_gathered;
+    std::vector<std::vector<uint32_t>> m_dabFaces; // per dab of a batch
     std::vector<uint32_t> m_faceBatch;
     uint32_t m_batchNumber = 0;
     DabTriangles m_triangles;

@@ -79,6 +79,12 @@ class PaintChannelTextures {
     void setGpu(VulkanViewport::PaintJobSink sink, const render::PaintEngineInfo& budget);
     bool gpu() const { return static_cast<bool>(m_jobSink); }
     paint::GpuTileCache* cache() { return m_cache.get(); }
+    // Shows composite tiles `keys` as the stack has them, without waiting (GPU mode).
+    void show(const paint::ChannelStack& stack, std::span<const paint::TileKey> keys, uint64_t sourceNs) {
+        if (gpu()) {
+            showGpu(stack, keys, sourceNs);
+        }
+    }
     // A job of `work` with this channel's textures, and posting it.
     std::shared_ptr<render::PaintJob> job(paint::GpuWork work) const;
     void post(std::shared_ptr<render::PaintJob> job, uint64_t sourceNs) const;

@@ -31,6 +31,10 @@
 #include <cstdint>
 #include <span>
 
+namespace cre {
+class WorkerPool;
+}
+
 namespace cre::paint {
 
 namespace gpu_pass {
@@ -135,9 +139,10 @@ struct GpuPassSetup {
 };
 
 // Packs a pass over `triangles`' tiles (each with `tiles[i]`'s slots); `clone` must be sorted
-// by key and unique. The op, flags and counts go into `out` too.
+// by key and unique. The op, flags and counts go into `out` too. `pool` (may be null) packs
+// the triangles; the words are the same without it.
 void packPaintPass(const GpuPassSetup& setup, std::span<const GpuPassDab> dabs, const DabTriangles& triangles,
                    std::span<const GpuPassTile> tiles, const UvCoverage& coverage,
-                   std::span<const GpuCloneSource> clone, GpuPaintPass& out);
+                   std::span<const GpuCloneSource> clone, GpuPaintPass& out, WorkerPool* pool = nullptr);
 
 } // namespace cre::paint

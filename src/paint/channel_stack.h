@@ -112,6 +112,7 @@ class ChannelStack {
     std::vector<TileKey> takeDirty();
     void markAllDirty();
     void putComposite(TileKey key, const Tile* tile) { m_composite.put(key, tile); }
+    Tile& obtainComposite(TileKey key) { return m_composite.obtain(key); }
 
     // The bytes the layers and the composite hold.
     std::size_t byteSize() const;

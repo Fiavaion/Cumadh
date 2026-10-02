@@ -114,10 +114,11 @@ std::unique_ptr<Command> PaintStrokeJob::finish(std::string label) {
         if (!m_gpuStroke->finish(work)) {
             fallBack(PaintFallback::Budget);
         } else {
-            const std::shared_ptr<paint::GpuReadback> readback = work.readback;
             m_textures->post(m_textures->job(std::move(work)), 0);
-            if (readback->wait(PaintChannelTextures::kReadbackWait) == paint::GpuReadback::State::Done) {
-                return m_gpuStroke->apply(readback->bytes(), std::move(label));
+            if (m_gpuStroke->collect(true)) {
+                std::unique_ptr<Command> delta = m_gpuStroke->apply(std::move(label));
+                m_textures->show(*m_stack, m_gpuStroke->droppedKeys(), 0);
+                return delta;
             }
             fallBack(PaintFallback::Lost);
         }
