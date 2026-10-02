@@ -150,14 +150,22 @@ int textureIndex(int channel, vec2 at) {
 
 // The channel at `at`: its texture with explicit gradients (the branch is not uniform),
 // or its constant. Image rows run down while V runs up, so V is negated (repeat
-// addressing turns -v into 1 - fract(v) inside the tile).
-vec4 channelAt(int channel, vec2 at, vec2 dx, vec2 dy) {
+// addressing turns -v into 1 - fract(v) inside the tile). A texel's alpha is its
+// coverage: a painted channel (ADR-019) is transparent where nothing was painted and
+// shows `under` there (the channel's constant, or the unperturbed normal); an opaque
+// texel replaces it exactly (t * 1 + under * 0).
+vec3 channelAt(int channel, vec2 at, vec2 dx, vec2 dy, vec3 under) {
     int index = textureIndex(channel, at);
     if (index < 0) {
-        return vec4(material.channelValue[channel].rgb, 1.0);
+        return material.channelValue[channel].rgb;
     }
-    return textureGrad(sampler2D(materialTextures[nonuniformEXT(index)], materialSampler), vec2(at.x, -at.y),
-                       vec2(dx.x, -dx.y), vec2(dy.x, -dy.y));
+    vec4 t = textureGrad(sampler2D(materialTextures[nonuniformEXT(index)], materialSampler), vec2(at.x, -at.y),
+                         vec2(dx.x, -dx.y), vec2(dy.x, -dy.y));
+    return t.rgb * t.a + under * (1.0 - t.a);
+}
+
+vec3 channelAt(int channel, vec2 at, vec2 dx, vec2 dy) {
+    return channelAt(channel, at, dx, dy, material.channelValue[channel].rgb);
 }
 #endif
 
@@ -179,16 +187,16 @@ void main() {
     vec2 dy = dFdy(uv);
     vec3 dpdx = dFdx(worldPosition);
     vec3 dpdy = dFdy(worldPosition);
-    diffuse = channelAt(kDiffuse, uv, dx, dy).rgb;
-    specular = channelAt(kSpecular, uv, dx, dy).rgb;
+    diffuse = channelAt(kDiffuse, uv, dx, dy);
+    specular = channelAt(kSpecular, uv, dx, dy);
     gloss = channelAt(kGloss, uv, dx, dy).r;
     reflection = channelAt(kReflection, uv, dx, dy).r;
-    emissive = channelAt(kEmissive, uv, dx, dy).rgb;
+    emissive = channelAt(kEmissive, uv, dx, dy);
 
     if (textureIndex(kNormal, uv) >= 0) {
         // MikkTSpace: B = sign x cross(N, T) from the interpolated, unnormalised N and T,
         // and the map's normal in that frame, normalised once.
-        vec3 tn = channelAt(kNormal, uv, dx, dy).xyz * 2.0 - 1.0;
+        vec3 tn = channelAt(kNormal, uv, dx, dy, vec3(0.5, 0.5, 1.0)) * 2.0 - 1.0;
         tn.y *= material.amounts.w > 0.5 ? -1.0 : 1.0;
         tn.xy *= material.amounts.y;
         vec3 t = tangent.xyz * backFacing;

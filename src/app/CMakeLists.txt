@@ -137,6 +137,7 @@ add_executable(cre
   viewport/render_thread.h
   viewport/render_thread.cpp
   viewport/render_thread_readback.cpp
+  viewport/render_thread_textures.cpp
   viewport/viewport_navigator.h
   viewport/viewport_navigator.cpp
   viewport/vulkan_viewport.h

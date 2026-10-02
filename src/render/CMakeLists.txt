@@ -48,6 +48,8 @@ add_library(cre_render STATIC
   half.h
   ibl.h
   ibl.cpp
+  live_texture.h
+  live_texture.cpp
   matcap.h
   matcap.cpp
   pbr_pass.h

@@ -123,6 +123,16 @@ class VulkanViewport final : public QWindow {
     using PatchSink =
         std::function<void(std::size_t object, std::shared_ptr<const VertexPatch> patch, uint64_t sourceNs)>;
     PatchSink patchSink() const;
+    // The same for paint texture patches (RenderThread::postTexturePatch): the paint
+    // strokes' and paint layer commands' sink.
+    using TexturePatchSink =
+        std::function<void(std::shared_ptr<const render::TexturePatch> patch, uint64_t sourceNs)>;
+    TexturePatchSink texturePatchSink() const;
+    // Copies a rectangle of a mip level of a paint texture's GPU image back (the paint
+    // smoke): waits for the render thread. False, with `error`, if the texture is not on
+    // the GPU or the renderer is not running.
+    bool readLiveTexture(const std::shared_ptr<const render::LiveTexture>& texture, int level, int x, int y,
+                         int width, int height, std::vector<std::byte>& out, QString* error);
     // Milliseconds each batch of patches took on the render thread (RenderThread).
     std::vector<double> takePatchUploadTimes();
     // Milliseconds from pen sample to uploaded patch, per batch (RenderThread).
@@ -225,6 +235,9 @@ class VulkanViewport final : public QWindow {
     // The renderer could not start or stopped, or a mesh could not be uploaded
     // (user-readable).
     void renderError(const QString& message);
+    // A render thread started (the first, or one after the window's surface was made
+    // again): GPU state that only patches built, the paint textures, must be sent again.
+    void rendererStarted();
 
   protected:
     bool event(QEvent* event) override;

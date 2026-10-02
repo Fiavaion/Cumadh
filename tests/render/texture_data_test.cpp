@@ -88,3 +88,137 @@ TEST_CASE("Textures: 16-bit and float images become half floats", "[render][text
     CHECK_THAT(halfAt(textureFromImage(sixteen, true), 0, 0), WithinAbs(1.0f, 1e-3f));
     CHECK(textureFromImage(sixteen, true).format == TexelFormat::Rgba16Float);
 }
+
+namespace {
+
+// Block (bx, by) of `image`, kTextureBlock square, its samples copied bit for bit.
+Image blockOf(const Image& image, int bx, int by) {
+    Image block = makeImage(kTextureBlock, kTextureBlock, image.channels(), image.type(), image.colorSpace());
+    for (int y = 0; y < kTextureBlock; ++y) {
+        for (int x = 0; x < kTextureBlock; ++x) {
+            for (int c = 0; c < image.channels(); ++c) {
+                const std::size_t from = image.index(bx * kTextureBlock + x, by * kTextureBlock + y, c);
+                const std::size_t to = block.index(x, y, c);
+                if (image.type() == PixelType::UInt8) {
+                    (*block.uint8Samples())[to] = (*image.uint8Samples())[from];
+                } else if (image.type() == PixelType::UInt16) {
+                    (*block.uint16Samples())[to] = (*image.uint16Samples())[from];
+                } else {
+                    (*block.floatSamples())[to] = (*image.floatSamples())[from];
+                }
+            }
+        }
+    }
+    return block;
+}
+
+// Writes `region` into `data` as a GPU copy of it would.
+void applyRegion(TextureData& data, const TextureRegion& region) {
+    const std::size_t texel = texelBytes(data.format);
+    const int width = std::max(1, data.width >> region.level);
+    std::vector<std::byte>& level = data.levels[static_cast<std::size_t>(region.level)];
+    REQUIRE(region.bytes.size() == static_cast<std::size_t>(region.width) * region.height * texel);
+    for (int row = 0; row < region.height; ++row) {
+        std::memcpy(level.data() + (static_cast<std::size_t>(region.y + row) * width + region.x) * texel,
+                    region.bytes.data() + static_cast<std::size_t>(row) * region.width * texel,
+                    static_cast<std::size_t>(region.width) * texel);
+    }
+}
+
+// Random samples in every block whose index is in `painted` (others zero), as paint
+// leaves a composite: colour anywhere, alpha 0 where nothing was painted.
+void paintBlocks(Image& image, const std::vector<int>& painted, uint32_t seed) {
+    uint32_t state = seed;
+    const auto next = [&state] {
+        state = state * 1664525u + 1013904223u;
+        return static_cast<float>(state >> 8) / 16777216.0f;
+    };
+    const int blocks = image.width() / kTextureBlock;
+    for (const int b : painted) {
+        const int bx = b % blocks;
+        const int by = b / blocks;
+        for (int y = 0; y < kTextureBlock; ++y) {
+            for (int x = 0; x < kTextureBlock; ++x) {
+                for (int c = 0; c < image.channels(); ++c) {
+                    const float v = image.type() == PixelType::Float32 ? next() * 3.0f - 1.0f : next();
+                    image.setSample(bx * kTextureBlock + x, by * kTextureBlock + y, c, v);
+                }
+            }
+        }
+    }
+}
+
+// Blocks `blocks` of `image` sent as partial updates into `data`.
+void sendBlocks(TextureData& data, BlockPyramid& pyramid, const Image& image, const std::vector<int>& blocks,
+                bool colour) {
+    const int perSide = image.width() / kTextureBlock;
+    std::vector<TextureRegion> regions;
+    for (const int b : blocks) {
+        std::array<float, 4> top{};
+        blockLevels(blockOf(image, b % perSide, b / perSide), b % perSide, b / perSide, colour, regions, top);
+        pyramid.setTop(b % perSide, b / perSide, top);
+    }
+    pyramid.takeRegions(regions);
+    for (const TextureRegion& region : regions) {
+        applyRegion(data, region);
+    }
+}
+
+} // namespace
+
+TEST_CASE("Textures: block updates give the bytes of a full upload at every level",
+          "[render][texture][paint]") {
+    // The M4 paint slice uploads only the 64 x 64 tiles a dab changed, with their mip
+    // texels: starting from an all-zero texture they must give exactly what uploading
+    // the whole composite gives, at every level, and so again after more blocks change.
+    // Mutants: a block's mips from quantised bytes instead of floats; the pyramid's
+    // parents averaged in another order; a block's level offsets wrong.
+    struct Case {
+        int channels;
+        PixelType type;
+        cre::ColorSpace space;
+        bool colour;
+    };
+    const Case cases[] = {
+        {4, PixelType::UInt8, cre::ColorSpace::Srgb, true},      // Diffuse
+        {2, PixelType::UInt8, cre::ColorSpace::Linear, false},   // Gloss
+        {2, PixelType::Float32, cre::ColorSpace::Linear, false}, // Bump
+        {4, PixelType::UInt16, cre::ColorSpace::Linear, false},  // Normal
+        {4, PixelType::Float32, cre::ColorSpace::Linear, true},  // Emissive
+    };
+    constexpr int kSide = 512;
+    for (const Case& c : cases) {
+        Image image = makeImage(kSide, kSide, c.channels, c.type, c.space);
+        paintBlocks(image, {0, 9, 10, 27, 63}, 7u);
+        const TextureData full = textureFromImage(image, c.colour);
+        TextureData partial;
+        partial.width = kSide;
+        partial.height = kSide;
+        partial.format = texelFormatFor(c.type, c.space, c.colour);
+        REQUIRE(partial.format == full.format);
+        for (int level = 0; level < mipLevelCount(kSide, kSide); ++level) {
+            const auto size = static_cast<std::size_t>(std::max(1, kSide >> level));
+            partial.levels.emplace_back(size * size * texelBytes(partial.format), std::byte{0});
+        }
+        BlockPyramid pyramid(kSide, partial.format);
+        sendBlocks(partial, pyramid, image, {0, 9, 10, 27, 63}, c.colour);
+        REQUIRE(partial.levels.size() == full.levels.size());
+        for (std::size_t level = 0; level < full.levels.size(); ++level) {
+            CHECK(partial.levels[level] == full.levels[level]);
+        }
+        // Some blocks change (one goes back to zero), the others stay.
+        paintBlocks(image, {9, 40}, 99u);
+        for (int y = 0; y < kTextureBlock; ++y) {
+            for (int x = 0; x < kTextureBlock; ++x) {
+                for (int ch = 0; ch < c.channels; ++ch) {
+                    image.setSample(27 % 8 * kTextureBlock + x, 27 / 8 * kTextureBlock + y, ch, 0.0f);
+                }
+            }
+        }
+        sendBlocks(partial, pyramid, image, {9, 27, 40}, c.colour);
+        const TextureData again = textureFromImage(image, c.colour);
+        for (std::size_t level = 0; level < again.levels.size(); ++level) {
+            CHECK(partial.levels[level] == again.levels[level]);
+        }
+    }
+}

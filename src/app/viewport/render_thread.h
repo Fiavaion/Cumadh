@@ -19,6 +19,11 @@
 //     the start of the next frame's own command buffer, through that frame slot's
 //     staging buffer (gpu::Device::recordRegionCopies): nothing waits for the frames
 //     still in flight, the GPU orders the copies after their reads.
+//   - postTexturePatch(): regions of a paint channel's textures (render/live_texture.h,
+//     ADR-019), recorded into the next frame the same way, after the vertex patches. A
+//     patch whose texture no material uses yet waits for one (the paint side makes the
+//     channel's material before or right after its first patch); one whose texture is
+//     gone is dropped.
 // Results come back through Callbacks, invoked on this thread; the viewport forwards
 // them to the UI thread as queued calls. Nothing here ever waits for the UI thread, so
 // the UI thread may wait for this one (call(), stop()) without deadlock.
@@ -164,6 +169,10 @@ class RenderThread {
     // worker does). `sourceNs`: the steady-clock time (ns) of the earliest pen sample
     // behind the patch, or 0; the batch it lands in then reports its latency.
     void postVertexPatch(std::size_t object, std::shared_ptr<const VertexPatch> patch, uint64_t sourceNs = 0);
+    // Queues regions of a paint texture (see above) and asks for a frame to show them. Any
+    // thread may call this (the stroke worker and the level worker do); `sourceNs` as for
+    // postVertexPatch: the frame that shows the patch reports its latency with them.
+    void postTexturePatch(std::shared_ptr<const render::TexturePatch> patch, uint64_t sourceNs = 0);
     // Milliseconds each batch of patches took to merge and record into its frame
     // (benchmark), oldest first.
     std::vector<double> takePatchUploadTimes();
@@ -196,7 +205,15 @@ class RenderThread {
     std::vector<double> takeGpuFrameTimes(); // milliseconds, oldest first
 
   private:
-    struct FrameSlot;
+    struct FrameSlot {
+        VkCommandPool pool = VK_NULL_HANDLE;
+        VkCommandBuffer commands = VK_NULL_HANDLE;
+        VkFence fence = VK_NULL_HANDLE;          // signalled when the slot's last frame has finished
+        gpu::Buffer staging;                     // the vertex patches its frame copies (recordPatches)
+        gpu::Buffer textureStaging;              // the texture patches (recordTexturePatches)
+        VkSemaphore imageReady = VK_NULL_HANDLE; // signalled when the acquired image may be written
+        bool timed = false;                      // its last frame wrote GPU timestamps
+    };
     enum class FrameResult { Presented, Retry, Skipped, Stop };
 
     void run();
@@ -215,9 +232,17 @@ class RenderThread {
         uint64_t postedNs = 0; // when postVertexPatch queued it
     };
     using PatchQueue = std::vector<QueuedPatch>;
+    struct QueuedTexturePatch {
+        std::shared_ptr<const render::TexturePatch> patch;
+        uint64_t sourceNs = 0;
+        uint64_t postedNs = 0;
+    };
     // Records the pending patches' copies at the start of `slot`'s command buffer.
     // Returns the earliest source time among them (0 if none is known).
     uint64_t recordPatches(FrameSlot& slot, uint64_t& earliestPosted);
+    // The same for the pending texture patches whose textures are on the GPU, after the
+    // frame's materials are set (render_thread_textures.cpp); the others keep waiting.
+    uint64_t recordTexturePatches(FrameSlot& slot, uint64_t& earliestPosted);
     void decodeReadback();
     void shutDown();
 
@@ -241,8 +266,10 @@ class RenderThread {
     std::vector<double> m_patchUploadMs;
     std::vector<double> m_patchLatencyMs;
     std::vector<double> m_patchQueueMs;
-    std::vector<double> m_patchComputeMs; // under m_mutex
-    PatchQueue m_pendingPatches;          // render thread only: waiting for the next frame
+    std::vector<double> m_patchComputeMs;                    // under m_mutex
+    std::vector<QueuedTexturePatch> m_texturePatches;        // under m_mutex, oldest first
+    PatchQueue m_pendingPatches;                             // render thread only: waiting for the next frame
+    std::vector<QueuedTexturePatch> m_pendingTexturePatches; // render thread only
     FrameReadback m_readback;
     bool m_readbackReady = false;
 

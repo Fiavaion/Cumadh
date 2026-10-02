@@ -78,6 +78,7 @@ namespace cre::gpu {
     CRE_VK_FN(vkCmdCopyBuffer)                                                                               \
     CRE_VK_FN(vkCmdUpdateBuffer)                                                                             \
     CRE_VK_FN(vkCmdCopyBufferToImage)                                                                        \
+    CRE_VK_FN(vkCmdClearColorImage)                                                                          \
     CRE_VK_FN(vkCmdCopyImageToBuffer)                                                                        \
     CRE_VK_FN(vkCreateQueryPool)                                                                             \
     CRE_VK_FN(vkDestroyQueryPool)                                                                            \

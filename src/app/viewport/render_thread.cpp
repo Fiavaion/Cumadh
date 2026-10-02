@@ -35,15 +35,6 @@ void runJob(const RenderThread::Job& job, RenderContext* context) {
 } // namespace
 
 // The objects one frame in flight uses; kFramesInFlight of them take turns.
-struct RenderThread::FrameSlot {
-    VkCommandPool pool = VK_NULL_HANDLE;
-    VkCommandBuffer commands = VK_NULL_HANDLE;
-    VkFence fence = VK_NULL_HANDLE;          // signalled when the slot's last frame has finished
-    gpu::Buffer staging;                     // the vertex patches its frame copies (recordPatches)
-    VkSemaphore imageReady = VK_NULL_HANDLE; // signalled when the acquired image may be written
-    bool timed = false;                      // its last frame wrote GPU timestamps
-};
-
 RenderThread::RenderThread(Setup setup, Callbacks callbacks)
     : m_setup(std::move(setup)), m_callbacks(std::move(callbacks)), m_state(m_setup.state),
       m_frameRequested(true) {
@@ -537,9 +528,22 @@ RenderThread::FrameResult RenderThread::drawFrame(const FrameState& state, bool 
         m_pendingPatches.insert(m_pendingPatches.end(), std::make_move_iterator(m_patches.begin()),
                                 std::make_move_iterator(m_patches.end()));
         m_patches.clear();
+        m_pendingTexturePatches.insert(m_pendingTexturePatches.end(),
+                                       std::make_move_iterator(m_texturePatches.begin()),
+                                       std::make_move_iterator(m_texturePatches.end()));
+        m_texturePatches.clear();
     }
+    // Both before the draws that show them; latency from the earliest sample behind either.
     uint64_t patchPosted = 0;
-    const uint64_t patchSource = recordPatches(slot, patchPosted); // before the draws that show them
+    uint64_t patchSource = recordPatches(slot, patchPosted);
+    uint64_t texturePosted = 0;
+    const uint64_t textureSource = recordTexturePatches(slot, texturePosted);
+    if (textureSource != 0 && (patchSource == 0 || textureSource < patchSource)) {
+        patchSource = textureSource;
+    }
+    if (texturePosted != 0 && (patchPosted == 0 || texturePosted < patchPosted)) {
+        patchPosted = texturePosted;
+    }
     render::FrameTarget target;
     target.image = m_swapchain->image(imageIndex);
     target.view = m_swapchain->view(imageIndex);
@@ -671,7 +675,9 @@ void RenderThread::shutDown() {
         m_finished = true;
         leftovers.swap(m_jobs);
         m_patches.clear(); // nothing left to patch
+        m_texturePatches.clear();
     }
+    m_pendingTexturePatches.clear();
     for (const Job& job : leftovers) {
         runJob(job, nullptr);
     }

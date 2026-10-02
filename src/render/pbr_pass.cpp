@@ -104,7 +104,7 @@ struct PbrPass::GpuMaterial {
     gpu::Buffer buffer;
     VkDescriptorPool pool = VK_NULL_HANDLE;
     VkDescriptorSet set = VK_NULL_HANDLE;
-    std::vector<std::shared_ptr<GpuTexture>> textures; // by texture slot
+    std::vector<std::shared_ptr<const gpu::Image>> textures; // by texture slot (kept alive here)
 
     GpuMaterial() = default;
     GpuMaterial(const GpuMaterial&) = delete;
@@ -116,7 +116,7 @@ struct PbrPass::GpuMaterial {
     }
 };
 
-PbrPass::PbrPass(gpu::Device& device) : m_device(device) {}
+PbrPass::PbrPass(gpu::Device& device) : m_device(device), m_live(device) {}
 
 std::unique_ptr<PbrPass> PbrPass::create(gpu::Device& device, VkFormat colorFormat, bool srgbTarget,
                                          VkFormat depthFormat, VkSampleCountFlagBits samples,
@@ -289,7 +289,8 @@ PbrPass::buildMaterial(const std::shared_ptr<const MaterialBinding>& binding, st
         }
         for (const MaterialTextureTile& tile : source.textures[c]) {
             const int index = tile.tile - kFirstShownTile;
-            if (!tile.image || tile.image->empty() || index < 0 || index >= kShownTiles) {
+            const bool hasTexels = tile.live || (tile.image && !tile.image->empty());
+            if (!hasTexels || index < 0 || index >= kShownTiles) {
                 spdlog::warn("Material {}: the {} texture of tile {} is not shown (tiles 1001-1100 are)",
                              source.material.name, materialChannelId(channel), tile.tile);
                 continue;
@@ -299,7 +300,13 @@ PbrPass::buildMaterial(const std::shared_ptr<const MaterialBinding>& binding, st
                              source.material.name, m_maxTextures, tile.tile, materialChannelId(channel));
                 continue;
             }
-            std::shared_ptr<GpuTexture> texture = textureFor(tile.image, isColourChannel(channel), error);
+            std::shared_ptr<const gpu::Image> texture;
+            if (tile.live) {
+                texture = m_live.image(tile.live, error);
+            } else if (std::shared_ptr<GpuTexture> fromFile =
+                           textureFor(tile.image, isColourChannel(channel), error)) {
+                texture = std::shared_ptr<const gpu::Image>(fromFile, &fromFile->image);
+            }
             if (!texture) {
                 spdlog::error("Material {}: {}", source.material.name, error);
                 continue;
@@ -358,7 +365,7 @@ void PbrPass::writeSet(const GpuMaterial& material) const {
     std::vector<VkDescriptorImageInfo> textures(
         m_maxTextures, {VK_NULL_HANDLE, m_white.view(), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL});
     for (std::size_t i = 0; i < material.textures.size(); ++i) {
-        textures[i].imageView = material.textures[i]->image.view();
+        textures[i].imageView = material.textures[i]->view();
     }
     const auto write = [&material](uint32_t binding, VkDescriptorType type, uint32_t count) {
         VkWriteDescriptorSet w = {};
@@ -447,6 +454,7 @@ bool PbrPass::setMaterials(std::span<const std::shared_ptr<const MaterialBinding
     }
     m_materials = std::move(built);
     m_bindings.assign(materials.begin(), materials.end());
+    m_live.collect(); // the GPU idles: a paint texture no material holds and paint let go of
     return ok;
 }
 

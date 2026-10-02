@@ -38,6 +38,7 @@
 #include "gpu/pipeline.h"
 #include "gpu/resources.h"
 #include "render/ibl.h"
+#include "render/live_texture.h"
 
 #include <array>
 #include <cstddef>
@@ -60,15 +61,18 @@ namespace cre::render {
 
 struct GpuMesh;
 
-// One image of a channel: the UDIM tile it covers (1001 + u + 10 v) and its texels.
+// One image of a channel: the UDIM tile it covers (1001 + u + 10 v) and its texels, a
+// file's (`image`) or a paint channel's composite, changed in place (`live`,
+// render/live_texture.h). One of the two is set.
 struct MaterialTextureTile {
     int tile = kFirstUdim;
     std::shared_ptr<const Image> image;
+    std::shared_ptr<const LiveTexture> live;
 };
 
 // A material as the renderer takes it: its settings and, per channel, the images of its
 // tiles (empty: the channel's constant). Built by the app from Material::channels[].texture
-// (io/image), or by paint from its layers.
+// (io/image) and, for painted channels, the paint channel's live textures (ADR-019).
 struct MaterialBinding {
     Material material = defaultMaterial();
     std::array<std::vector<MaterialTextureTile>, kMaterialChannelCount> textures{};
@@ -106,6 +110,8 @@ class PbrPass {
 
     uint32_t maxTextures() const { return m_maxTextures; }
     bool texturesSupported() const { return m_uvPipeline.operator bool(); }
+    // The paint textures' images (render/live_texture.h).
+    LiveTextureStore& liveTextures() { return m_live; }
 
   private:
     struct GpuTexture;
@@ -140,6 +146,7 @@ class PbrPass {
     std::vector<std::unique_ptr<GpuMaterial>> m_materials; // per mesh
     std::unique_ptr<GpuMaterial> m_defaultMaterial;
     std::vector<std::weak_ptr<GpuTexture>> m_textureCache;
+    LiveTextureStore m_live;
 };
 
 } // namespace cre::render

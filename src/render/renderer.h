@@ -163,6 +163,8 @@ class Renderer {
     bool setMaterials(std::span<const std::shared_ptr<const MaterialBinding>> materials, std::string& error);
     // Whether lit meshes with UVs can show textures (PbrPass::texturesSupported).
     bool materialTexturesSupported() const { return m_pbr->texturesSupported(); }
+    // The paint textures' images (PbrPass::liveTextures).
+    LiveTextureStore& liveTextures() { return m_pbr->liveTextures(); }
 
     VkSampleCountFlagBits sampleCount() const { return m_samples; }
     VkFormat targetFormat() const { return m_targetFormat; }

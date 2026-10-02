@@ -188,6 +188,7 @@ void VulkanViewport::startRendering() {
                 if (generation == m_threadGeneration) {
                     m_info = info;
                     m_rendererRunning = true;
+                    emit rendererStarted();
                 }
             },
             Qt::QueuedConnection);
@@ -420,6 +421,34 @@ VulkanViewport::PatchSink VulkanViewport::patchSink() const {
             gate->thread->postVertexPatch(object, std::move(patch), sourceNs);
         }
     };
+}
+
+VulkanViewport::TexturePatchSink VulkanViewport::texturePatchSink() const {
+    return [gate = m_patchGate](std::shared_ptr<const render::TexturePatch> patch, uint64_t sourceNs) {
+        const std::lock_guard lock(gate->mutex); // the thread cannot be stopped meanwhile
+        if (gate->thread != nullptr) {
+            gate->thread->postTexturePatch(std::move(patch), sourceNs);
+        }
+    };
+}
+
+bool VulkanViewport::readLiveTexture(const std::shared_ptr<const render::LiveTexture>& texture, int level,
+                                     int x, int y, int width, int height, std::vector<std::byte>& out,
+                                     QString* error) {
+    std::string why = "the renderer is not running";
+    bool ok = false;
+    if (m_renderThread && texture) {
+        m_renderThread->call([&](RenderContext* context) {
+            if (context != nullptr) {
+                ok = context->renderer.liveTextures().read(texture.get(), level, x, y, width, height, out,
+                                                           why);
+            }
+        });
+    }
+    if (!ok && error != nullptr) {
+        *error = QString::fromStdString(why);
+    }
+    return ok;
 }
 
 std::shared_ptr<MultiresMesh> VulkanViewport::sharedMesh(std::size_t index) const {
