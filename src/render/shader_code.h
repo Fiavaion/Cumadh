@@ -23,5 +23,11 @@ std::span<const uint32_t> pbrVert(); // lit shading, meshes without UVs
 std::span<const uint32_t> pbrFrag();
 std::span<const uint32_t> pbrUvVert(); // lit shading, meshes with UVs (CRE_UV)
 std::span<const uint32_t> pbrUvFrag();
+// GPU texture painting (ADR-023): a paint pass, composite tiles, display blocks and the
+// display's levels above the blocks.
+std::span<const uint32_t> paintDabComp();
+std::span<const uint32_t> paintCompositeComp();
+std::span<const uint32_t> paintDisplayComp();
+std::span<const uint32_t> paintPyramidComp();
 
 } // namespace cre::render::shaders

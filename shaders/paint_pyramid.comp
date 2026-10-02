@@ -1,0 +1,47 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+
+// One level of the display texture above its blocks (ARCHITECTURE ADR-023 (b)):
+// render::BlockPyramid::takeRegions on the GPU. One invocation per changed texel: the 2 x 2
+// average of the level below (in the UDIM tile's pyramid buffer, linear floats) in
+// halveRows' order, stored for the next level and encoded into the display scratch.
+// Records, 7 words: the level below's first word and width, this level's first word and
+// width, the texel's x and y, its scratch word.
+
+#include "paint_common.glsl"
+#include "paint_display_common.glsl"
+
+layout(local_size_x = 64) in;
+
+layout(push_constant) uniform Push {
+    uint header;
+    uint count;
+} pc;
+
+vec4 below(uint base, uint width, uint x, uint y) {
+    uint i = base + (y * width + x) * 4u;
+    return vec4(pyramid[i], pyramid[i + 1u], pyramid[i + 2u], pyramid[i + 3u]);
+}
+
+void main() {
+    uint entry = gl_GlobalInvocationID.x;
+    if (entry >= pc.count) {
+        return;
+    }
+    uint record = pc.header + entry * 7u;
+    uint source = job[record];
+    uint sourceWidth = job[record + 1u];
+    uint target = job[record + 2u];
+    uint targetWidth = job[record + 3u];
+    uint x = job[record + 4u];
+    uint y = job[record + 5u];
+    vec4 value = average4(below(source, sourceWidth, 2u * x, 2u * y), below(source, sourceWidth, 2u * x + 1u, 2u * y),
+                          below(source, sourceWidth, 2u * x, 2u * y + 1u),
+                          below(source, sourceWidth, 2u * x + 1u, 2u * y + 1u));
+    uint i = target + (y * targetWidth + x) * 4u;
+    pyramid[i] = value.r;
+    pyramid[i + 1u] = value.g;
+    pyramid[i + 2u] = value.b;
+    pyramid[i + 3u] = value.a;
+    writeLevelTexel(job[record + 6u], value);
+}

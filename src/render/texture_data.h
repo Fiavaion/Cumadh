@@ -50,6 +50,10 @@ int mipLevelCount(int width, int height);
 // evaluated through a table of its 255 thresholds (linearToSrgbByte, no pow per texel).
 uint8_t referenceSrgbByte(float linear);
 uint8_t linearToSrgbByte(float linear);
+// The tables behind them, for the GPU painter's port (ADR-023): the linear value of each 8-bit
+// sRGB code as the levels decode it, and the 255 thresholds linearToSrgbByte counts.
+const std::array<float, 256>& displaySrgbDecodeTable();
+const std::array<float, 255>& displaySrgbThresholds();
 
 // The format textureFromImage gives an image of this sample type and colour space.
 TexelFormat texelFormatFor(PixelType type, ColorSpace colorSpace, bool decodeSrgb);

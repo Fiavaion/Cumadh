@@ -1,0 +1,655 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+
+// One GPU paint pass (ARCHITECTURE ADR-023 (b); paint/gpu_paint_pass.h packs it): a port of
+// paint/dab_texels.h forEachTexel and paint/paint_stroke.cpp paintTile / paintBatch. One
+// workgroup per 64 x 64 tile; each thread owns eight pairs of neighbouring texels (so the
+// words it rewrites hold no other thread's samples) and decides for each texel, exactly as
+// the CPU does:
+//   1. its triangle: the first of the tile's bin whose clipped bounding rectangle holds the
+//      texel and whose edge functions all have the area's sign or are 0;
+//   2. else, for a texel the UV layout does not cover, the nearest triangle within the seam
+//      padding (the earlier on a tie);
+//   3. its surface point, its weight (falloff x strength x stamp x stencil x the op's factor;
+//      a batch pass: the largest of its dabs') and the op's paint.
+
+#include "paint_common.glsl"
+
+layout(local_size_x = 256) in;
+
+layout(constant_id = 3) const uint OP = 0; // paint::GpuOp: 0 Paint, 1 Airbrush, 2 Dry, 3 Clone, 4 Projection, 5 Erase
+layout(constant_id = 4) const uint BATCH = 0;
+layout(constant_id = 5) const uint STAMP = 0;
+layout(constant_id = 6) const uint STENCIL = 0;
+
+layout(std430, set = 0, binding = 2) buffer Masks {
+    float masks[];
+};
+layout(std430, set = 0, binding = 5) readonly buffer StampImage {
+    float stampTexels[];
+};
+layout(std430, set = 0, binding = 6) readonly buffer StencilImage {
+    float stencilTexels[];
+};
+layout(std430, set = 0, binding = 7) readonly buffer ProjectionImage {
+    float projectionTexels[];
+};
+
+layout(push_constant) uniform Push {
+    uint header;
+} pc;
+
+// paint/gpu_paint_pass.h gpu_pass.
+const uint H_TILE_COUNT = 0u;
+const uint H_TILES = 1u;
+const uint H_TRIANGLES = 2u;
+const uint H_BINS = 3u;
+const uint H_COVERAGE = 4u;
+const uint H_DAB_COUNT = 5u;
+const uint H_DABS = 6u;
+const uint H_FALLOFF = 7u;
+const uint H_SIDE = 8u;
+const uint H_PADDING = 9u;
+const uint H_COLOUR = 10u;
+const uint H_TILES_PER_SIDE = 14u;
+const uint H_CLONE_TABLE = 15u;
+const uint H_CLONE_COUNT = 16u;
+const uint H_CLONE_OFFSET = 17u;
+const uint H_STENCIL_OPACITY = 19u;
+const uint H_STENCIL_INVERT = 20u;
+const uint H_STENCIL_TILE = 21u;
+const uint H_STENCIL_CENTRE = 22u;
+const uint H_STENCIL_AXIS_U = 24u;
+const uint H_STENCIL_AXIS_V = 26u;
+const uint H_STENCIL_SIZE = 28u;
+const uint H_EYE = 30u;
+const uint H_FORWARD = 33u;
+const uint H_RIGHT = 36u;
+const uint H_UP = 39u;
+const uint H_ORTHOGRAPHIC = 42u;
+const uint H_HALF_HEIGHT = 43u;
+const uint H_PROJECTION_CENTRE = 44u;
+const uint H_PROJECTION_AXIS_U = 46u;
+const uint H_PROJECTION_AXIS_V = 48u;
+const uint H_PROJECTION_SIZE = 50u;
+const uint H_STAMP_SIZE = 52u;
+
+const uint TILE_WORDS = 12u;
+const uint TRIANGLE_WORDS = 20u;
+const uint DAB_WORDS = 32u;
+const uint COVERAGE_WORDS = 128u;
+const uint CHUNK = 64u;
+
+const uint OP_PAINT = 0u;
+const uint OP_AIRBRUSH = 1u;
+const uint OP_DRY = 2u;
+const uint OP_CLONE = 3u;
+const uint OP_PROJECTION = 4u;
+const uint OP_ERASE = 5u;
+
+uint H;           // the pass header's first word
+uint g_dabs;      // the first dab's first word
+uint g_side;
+uint g_triangles; // the first triangle's first word
+
+shared float sTriangles[CHUNK * 7u]; // per cached triangle: texel corners (6), area
+
+// ---- paint/uv_raster.cpp --------------------------------------------------------------
+
+float edgeFunction(vec2 a, vec2 b, vec2 p) {
+    precise float e = (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
+    return e;
+}
+
+// texelBounds(t, padding, side) contains (x, y).
+bool inBounds(vec2 t0, vec2 t1, vec2 t2, float pad, int x, int y) {
+    float minX = min(t0.x, min(t1.x, t2.x));
+    float maxX = max(t0.x, max(t1.x, t2.x));
+    float minY = min(t0.y, min(t1.y, t2.y));
+    float maxY = max(t0.y, max(t1.y, t2.y));
+    int x0 = max(0, int(ceil(minX - pad - 0.5)));
+    int y0 = max(0, int(ceil(minY - pad - 0.5)));
+    int x1 = min(int(g_side), int(floor(maxX + pad - 0.5)) + 1);
+    int y1 = min(int(g_side), int(floor(maxY + pad - 0.5)) + 1);
+    return x >= x0 && x < x1 && y >= y0 && y < y1;
+}
+
+bool texelInside(vec2 t0, vec2 t1, vec2 t2, float area, int x, int y) {
+    vec2 p = vec2(float(x) + 0.5, float(y) + 0.5);
+    float e0 = edgeFunction(t1, t2, p);
+    float e1 = edgeFunction(t2, t0, p);
+    float e2 = edgeFunction(t0, t1, p);
+    return area > 0.0 ? (e0 >= 0.0 && e1 >= 0.0 && e2 >= 0.0) : (e0 <= 0.0 && e1 <= 0.0 && e2 <= 0.0);
+}
+
+vec3 insideWeights(vec2 t0, vec2 t1, vec2 t2, float area, int x, int y) {
+    vec2 p = vec2(float(x) + 0.5, float(y) + 0.5);
+    precise vec3 w = vec3(edgeFunction(t1, t2, p) / area, edgeFunction(t2, t0, p) / area,
+                          edgeFunction(t0, t1, p) / area);
+    return w;
+}
+
+float dot2(vec2 a, vec2 b) {
+    precise float d = a.x * b.x + a.y * b.y;
+    return d;
+}
+
+float dot3(vec3 a, vec3 b) {
+    precise float d = a.x * b.x + a.y * b.y + a.z * b.z;
+    return d;
+}
+
+// nearestOnTriangle: squared distance in texels from texel (x, y)'s centre, and weights.
+float nearestOnTriangle(vec2 a, vec2 b, vec2 c, int x, int y, out vec3 w) {
+    vec2 p = vec2(float(x) + 0.5, float(y) + 0.5);
+    vec2 ab = b - a;
+    vec2 ac = c - a;
+    vec2 ap = p - a;
+    float d1 = dot2(ab, ap);
+    float d2 = dot2(ac, ap);
+    if (d1 <= 0.0 && d2 <= 0.0) {
+        w = vec3(1.0, 0.0, 0.0);
+    } else {
+        vec2 bp = p - b;
+        float d3 = dot2(ab, bp);
+        float d4 = dot2(ac, bp);
+        precise float vc = d1 * d4 - d3 * d2;
+        vec2 cp = p - c;
+        float d5 = dot2(ab, cp);
+        float d6 = dot2(ac, cp);
+        precise float vb = d5 * d2 - d1 * d6;
+        precise float va = d3 * d6 - d5 * d4;
+        if (d3 >= 0.0 && d4 <= d3) {
+            w = vec3(0.0, 1.0, 0.0);
+        } else if (vc <= 0.0 && d1 >= 0.0 && d3 <= 0.0) {
+            precise float v = d1 / (d1 - d3);
+            w = vec3(1.0 - v, v, 0.0);
+        } else if (d6 >= 0.0 && d5 <= d6) {
+            w = vec3(0.0, 0.0, 1.0);
+        } else if (vb <= 0.0 && d2 >= 0.0 && d6 <= 0.0) {
+            precise float v = d2 / (d2 - d6);
+            w = vec3(1.0 - v, 0.0, v);
+        } else if (va <= 0.0 && (d4 - d3) >= 0.0 && (d5 - d6) >= 0.0) {
+            precise float v = (d4 - d3) / ((d4 - d3) + (d5 - d6));
+            w = vec3(0.0, 1.0 - v, v);
+        } else {
+            precise float denominator = 1.0 / (va + vb + vc);
+            precise float v = vb * denominator;
+            precise float u = vc * denominator;
+            w = vec3(1.0 - v - u, v, u);
+        }
+    }
+    precise vec2 q = a * w.x + b * w.y + c * w.z;
+    precise vec2 d = p - q;
+    return dot2(d, d);
+}
+
+// ---- Weights ------------------------------------------------------------------------
+
+// sculpt::FalloffLut::sample.
+float falloff(float x) {
+    float clamped = isnan(x) ? 1.0 : clamp(x, 0.0, 1.0);
+    precise float position = clamped * 255.0;
+    uint i = min(uint(position), 254u);
+    precise float fraction = position - float(i);
+    uint table = H + job[H + H_FALLOFF];
+    float v0 = jobFloat(table + i);
+    float v1 = jobFloat(table + i + 1u);
+    precise float value = v0 + (v1 - v0) * fraction;
+    return value;
+}
+
+float vectorLength(vec3 v) {
+    return sqrt(dot3(v, v));
+}
+
+// sculpt/alpha_image.cpp clampedAxis / tiledAxis, as (i0, i1, t).
+vec3 clampedAxis(float u, int size) {
+    precise float c = u * float(size) - 0.5;
+    if (c <= 0.0) {
+        return vec3(0.0, 0.0, 0.0);
+    }
+    float last = float(size - 1);
+    if (c >= last) {
+        return vec3(last, last, 0.0);
+    }
+    float base = floor(c);
+    precise float t = c - base;
+    return vec3(base, base + 1.0, t);
+}
+
+vec3 tiledAxis(float u, int size) {
+    precise float wrapped = u - floor(u);
+    precise float c = wrapped * float(size) - 0.5;
+    float base = floor(c);
+    int i0 = int(base);
+    i0 = i0 < 0 ? i0 + size : i0 % size;
+    precise float t = c - base;
+    return vec3(float(i0), float((i0 + 1) % size), t);
+}
+
+float bilinear(float a, float b, float c, float d, float tx, float ty) {
+    precise float top = a + (b - a) * tx;
+    precise float bottom = c + (d - c) * tx;
+    precise float value = top + (bottom - top) * ty;
+    return value;
+}
+
+float stampTexel(int x, int y, int width) {
+    return stampTexels[uint(y * width + x)];
+}
+float stencilTexel(int x, int y, int width) {
+    return stencilTexels[uint(y * width + x)];
+}
+
+// AlphaImage::sampleClamped of the stamp.
+float sampleStamp(vec2 uv) {
+    if (!(uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0)) {
+        return 0.0;
+    }
+    int width = int(job[H + H_STAMP_SIZE]);
+    int height = int(job[H + H_STAMP_SIZE + 1u]);
+    vec3 ax = clampedAxis(uv.x, width);
+    vec3 ay = clampedAxis(uv.y, height);
+    int x0 = int(ax.x), x1 = int(ax.y), y0 = int(ay.x), y1 = int(ay.y);
+    return bilinear(stampTexel(x0, y0, width), stampTexel(x1, y0, width), stampTexel(x0, y1, width),
+                    stampTexel(x1, y1, width), ax.z, ay.z);
+}
+
+// AlphaImage::sampleClamped / sampleTiled of the stencil; `ok` false: no pixel (0).
+float sampleStencil(vec2 uv, bool ok) {
+    if (!ok) {
+        return 0.0;
+    }
+    int width = int(job[H + H_STENCIL_SIZE]);
+    int height = int(job[H + H_STENCIL_SIZE + 1u]);
+    vec3 ax;
+    vec3 ay;
+    if (job[H + H_STENCIL_TILE] != 0u) {
+        if (isinf(uv.x) || isinf(uv.y) || isnan(uv.x) || isnan(uv.y)) {
+            return 0.0;
+        }
+        ax = tiledAxis(uv.x, width);
+        ay = tiledAxis(uv.y, height);
+    } else {
+        if (!(uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0)) {
+            return 0.0;
+        }
+        ax = clampedAxis(uv.x, width);
+        ay = clampedAxis(uv.y, height);
+    }
+    int x0 = int(ax.x), x1 = int(ax.y), y0 = int(ay.x), y1 = int(ay.y);
+    return bilinear(stencilTexel(x0, y0, width), stencilTexel(x1, y0, width), stencilTexel(x0, y1, width),
+                    stencilTexel(x1, y1, width), ax.z, ay.z);
+}
+
+// core/scene/navigation.cpp PixelProjection with dab `dab`'s viewport numbers.
+vec2 projectToPixel(vec3 point, uint dab, out bool ok) {
+    vec3 v = point - jobVec3(H + H_EYE);
+    float depth = 1.0;
+    if (job[H + H_ORTHOGRAPHIC] == 0u) {
+        depth = dot3(v, jobVec3(H + H_FORWARD));
+        if (!(depth > 0.0)) {
+            ok = false;
+            return vec2(0.0);
+        }
+    }
+    float halfWidth = jobFloat(dab + 25u);
+    vec2 size = jobVec2(dab + 26u);
+    precise float nx = dot3(v, jobVec3(H + H_RIGHT)) / (depth * halfWidth);
+    precise float ny = dot3(v, jobVec3(H + H_UP)) / (depth * jobFloat(H + H_HALF_HEIGHT));
+    precise vec2 pixel = vec2((nx + 1.0) * 0.5 * size.x, (1.0 - ny) * 0.5 * size.y);
+    ok = true;
+    return pixel;
+}
+
+// sculpt::DabAlpha::stencilAt -> stencilWeight.
+float stencilAt(vec3 p, uint dab) {
+    bool ok;
+    vec2 pixel = projectToPixel(p, dab, ok);
+    vec2 d = pixel - jobVec2(H + H_STENCIL_CENTRE);
+    precise vec2 uv = vec2(0.5 + dot2(d, jobVec2(H + H_STENCIL_AXIS_U)), 0.5 + dot2(d, jobVec2(H + H_STENCIL_AXIS_V)));
+    float value = sampleStencil(uv, ok);
+    if (job[H + H_STENCIL_INVERT] != 0u) {
+        value = 1.0 - value;
+    }
+    precise float weight = 1.0 - jobFloat(H + H_STENCIL_OPACITY) * (1.0 - value);
+    return weight;
+}
+
+// sculpt::stampWeight with dab `dab`'s placement.
+float stampAt(vec3 p, uint dab) {
+    vec3 d = p - jobVec3(dab + 13u);
+    float lu = dot3(d, jobVec3(dab + 16u));
+    float lv = dot3(d, jobVec3(dab + 19u));
+    precise vec2 uv = vec2(0.5 + 0.5 * lu, 0.5 - 0.5 * lv);
+    float value = sampleStamp(uv);
+    float fade = jobFloat(dab + 23u);
+    if (fade > 0.0) {
+        precise float toBorder = 1.0 - max(abs(lu), abs(lv));
+        float t = clamp(toBorder / fade, 0.0, 1.0);
+        precise float smooth_ = t * t * (3.0 - 2.0 * t);
+        value *= smooth_;
+    }
+    if (job[dab + 24u] != 0u) {
+        value = 1.0 - value;
+    }
+    return value * jobFloat(dab + 22u);
+}
+
+// ---- Op sources ---------------------------------------------------------------------
+
+int udimOf(vec2 uv) {
+    if (!(uv.x >= 0.0) || !(uv.y >= 0.0) || !(uv.x < 10.0) || !(uv.y < 900.0)) {
+        return 0;
+    }
+    int u = int(floor(uv.x));
+    int v = int(floor(uv.y));
+    if (u < 0 || u >= 10 || v < 0 || v > 899) {
+        return 0;
+    }
+    int tile = 1001 + u + 10 * v;
+    return tile > 9999 ? 0 : tile;
+}
+
+vec4 cloneFetch(int udim, int x, int y) {
+    uint tilesPerSide = job[H + H_TILES_PER_SIDE];
+    uint index = uint(y / 64) * tilesPerSide + uint(x / 64);
+    uint table = H + job[H + H_CLONE_TABLE];
+    int low = 0;
+    int high = int(job[H + H_CLONE_COUNT]) - 1;
+    while (low <= high) {
+        int middle = (low + high) / 2;
+        uint entry = table + uint(middle) * 3u;
+        int entryUdim = int(job[entry]);
+        uint entryIndex = job[entry + 1u];
+        if (entryUdim == udim && entryIndex == index) {
+            uint slot = job[entry + 2u];
+            if (slot == kNone) {
+                return vec4(0.0);
+            }
+            return loadTexel(slot, uint((y % 64) * 64 + (x % 64)));
+        }
+        if (entryUdim < udim || (entryUdim == udim && entryIndex < index)) {
+            low = middle + 1;
+        } else {
+            high = middle - 1;
+        }
+    }
+    return vec4(0.0);
+}
+
+float snapToCentre(float f) {
+    float nearest = f >= 0.0 ? floor(f + 0.5) : ceil(f - 0.5);
+    return abs(f - nearest) < 1e-3 ? nearest : f;
+}
+
+vec4 lerp4(vec4 a, vec4 b, float t) {
+    precise vec4 value = a + (b - a) * t;
+    return value;
+}
+
+// paint::CloneOp::source.
+vec4 cloneSource(vec2 texelUv) {
+    precise vec2 uv = texelUv + jobVec2(H + H_CLONE_OFFSET);
+    int udim = udimOf(uv);
+    if (udim == 0) {
+        return vec4(0.0);
+    }
+    int square = udim - 1001;
+    float s = float(g_side);
+    precise vec2 t = vec2((uv.x - float(square % 10)) * s, (float(square / 10 + 1) - uv.y) * s);
+    float limit = float(int(g_side) - 1);
+    float fx = clamp(snapToCentre(t.x - 0.5), 0.0, limit);
+    float fy = clamp(snapToCentre(t.y - 0.5), 0.0, limit);
+    int x0 = int(fx);
+    int y0 = int(fy);
+    int x1 = min(x0 + 1, int(g_side) - 1);
+    int y1 = min(y0 + 1, int(g_side) - 1);
+    precise float wx = fx - float(x0);
+    precise float wy = fy - float(y0);
+    if (wx == 0.0 && wy == 0.0) {
+        return cloneFetch(udim, x0, y0);
+    }
+    return lerp4(lerp4(cloneFetch(udim, x0, y0), cloneFetch(udim, x1, y0), wx),
+                 lerp4(cloneFetch(udim, x0, y1), cloneFetch(udim, x1, y1), wx), wy);
+}
+
+vec4 projectionTexel(int x, int y, int width) {
+    uint i = uint(y * width + x) * 4u;
+    return vec4(projectionTexels[i], projectionTexels[i + 1u], projectionTexels[i + 2u], projectionTexels[i + 3u]);
+}
+
+// paint::ProjectionOp::source.
+vec4 projectionSource(vec3 world, vec3 normal, uint dab) {
+    vec3 towardsEye = job[H + H_ORTHOGRAPHIC] != 0u ? -jobVec3(H + H_FORWARD) : jobVec3(H + H_EYE) - world;
+    if (!(dot3(normal, towardsEye) > 0.0)) {
+        return vec4(0.0);
+    }
+    bool ok;
+    vec2 pixel = projectToPixel(world, dab, ok);
+    if (!ok) {
+        return vec4(0.0);
+    }
+    vec2 d = pixel - jobVec2(H + H_PROJECTION_CENTRE);
+    precise vec2 uv =
+        vec2(0.5 + dot2(d, jobVec2(H + H_PROJECTION_AXIS_U)), 0.5 + dot2(d, jobVec2(H + H_PROJECTION_AXIS_V)));
+    if (!(uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0)) {
+        return vec4(0.0);
+    }
+    int width = int(job[H + H_PROJECTION_SIZE]);
+    int height = int(job[H + H_PROJECTION_SIZE + 1u]);
+    precise float fx = clamp(uv.x * float(width) - 0.5, 0.0, float(width - 1));
+    precise float fy = clamp(uv.y * float(height) - 0.5, 0.0, float(height - 1));
+    int x0 = int(fx);
+    int y0 = int(fy);
+    int x1 = min(x0 + 1, width - 1);
+    int y1 = min(y0 + 1, height - 1);
+    precise float tx = fx - float(x0);
+    precise float ty = fy - float(y0);
+    return lerp4(lerp4(projectionTexel(x0, y0, width), projectionTexel(x1, y0, width), tx),
+                 lerp4(projectionTexel(x0, y1, width), projectionTexel(x1, y1, width), tx), ty);
+}
+
+// ---- The texel ------------------------------------------------------------------------
+
+void paintTexel(uint texel, int x, int y, uint triangle, vec3 w, uint live, uint start, uint mask) {
+    uint r = g_triangles + triangle * TRIANGLE_WORDS;
+    vec3 p0 = jobVec3(r + 8u);
+    vec3 p1 = jobVec3(r + 11u);
+    vec3 p2 = jobVec3(r + 14u);
+    precise vec3 p = p0 * w.x + p1 * w.y + p2 * w.z;
+    uint dab = g_dabs;
+    float weight = 0.0;
+    if (BATCH != 0u) {
+        uint count = job[H + H_DAB_COUNT];
+        for (uint i = 0u; i < count; ++i) {
+            uint d = g_dabs + i * DAB_WORDS;
+            float distance = vectorLength(p - jobVec3(d));
+            if (!(distance <= jobFloat(d + 3u))) {
+                continue;
+            }
+            precise float wd = falloff(distance * jobFloat(d + 4u)) * jobFloat(d + 5u);
+            weight = wd > weight ? wd : weight;
+        }
+        if (STENCIL != 0u && weight > 0.0) {
+            weight *= stencilAt(p, g_dabs);
+        }
+    } else {
+        float distance = vectorLength(p - jobVec3(dab));
+        if (!(distance <= jobFloat(dab + 3u))) {
+            return;
+        }
+        precise float wd = falloff(distance * jobFloat(dab + 4u)) * jobFloat(dab + 5u);
+        weight = wd;
+        if ((STAMP != 0u || STENCIL != 0u) && weight > 0.0) {
+            float stamp = STAMP != 0u ? stampAt(p, dab) : 1.0;
+            precise float factor = STENCIL != 0u ? stamp * stencilAt(p, dab) : stamp;
+            weight *= factor;
+        }
+        if (OP == OP_DRY && weight > 0.0) {
+            float scale = jobFloat(dab + 12u);
+            float factor = 0.0;
+            if (scale != 0.0) {
+                precise float height = dot3(p - jobVec3(dab + 6u), jobVec3(dab + 9u));
+                factor = clamp(height * scale, 0.0, 1.0);
+            }
+            weight *= factor;
+        }
+    }
+    if (!(weight > 0.0)) {
+        return;
+    }
+    vec4 source = vec4(jobFloat(H + H_COLOUR), jobFloat(H + H_COLOUR + 1u), jobFloat(H + H_COLOUR + 2u),
+                       jobFloat(H + H_COLOUR + 3u));
+    if (OP == OP_CLONE || OP == OP_PROJECTION) {
+        int udim = int(job[r + 7u]);
+        int square = udim - 1001;
+        float s = float(g_side);
+        precise vec2 uv = vec2(float(square % 10) + (float(x) + 0.5) / s, float(square / 10 + 1) - (float(y) + 0.5) / s);
+        source = OP == OP_CLONE ? cloneSource(uv) : projectionSource(p, jobVec3(r + 17u), dab);
+    }
+    if (OP == OP_AIRBRUSH) {
+        vec4 current = loadTexel(live, texel);
+        precise float k = source.a * weight;
+        storeTexel(live, texel, paintOver(current, source, k));
+        return;
+    }
+    uint m = mask * kTileTexels + texel;
+    if (!(weight > masks[m])) {
+        return; // the stroke already put down at least this much here
+    }
+    masks[m] = weight;
+    vec4 base = start == kNone ? vec4(0.0) : loadTexel(start, texel);
+    if (OP == OP_ERASE) {
+        precise float alpha = base.a * (1.0 - weight);
+        storeTexel(live, texel, vec4(base.rgb, alpha));
+    } else {
+        precise float k = source.a * weight;
+        storeTexel(live, texel, paintOver(base, source, k));
+    }
+}
+
+void main() {
+    H = pc.header;
+    g_side = job[H + H_SIDE];
+    g_dabs = H + job[H + H_DABS];
+    g_triangles = H + job[H + H_TRIANGLES];
+    uint tile = H + job[H + H_TILES] + gl_WorkGroupID.x * TILE_WORDS;
+    int originX = int(job[tile + 2u]);
+    int originY = int(job[tile + 3u]);
+    uint live = job[tile + 4u];
+    uint start = job[tile + 5u];
+    uint mask = job[tile + 6u];
+    uint bins = H + job[H + H_BINS] + job[tile + 7u];
+    uint binCount = job[tile + 8u];
+    uint coverageBlock = job[tile + 9u];
+    bool allCovered = job[tile + 10u] != 0u;
+    uint coverage = H + job[H + H_COVERAGE] + coverageBlock * COVERAGE_WORDS;
+    float padding = float(job[H + H_PADDING]);
+    uint lid = gl_LocalInvocationID.x;
+
+    // My texels: pairs lid, lid + 256, ... (texels 2p and 2p + 1, one row).
+    uint owner[16];
+    for (uint i = 0u; i < 16u; ++i) {
+        owner[i] = kNone;
+    }
+
+    // 1. Interior texels, first triangle wins.
+    for (uint chunk = 0u; chunk < binCount; chunk += CHUNK) {
+        barrier();
+        if (lid < CHUNK && chunk + lid < binCount) {
+            uint r = g_triangles + job[bins + chunk + lid] * TRIANGLE_WORDS;
+            for (uint k = 0u; k < 7u; ++k) {
+                sTriangles[lid * 7u + k] = jobFloat(r + k);
+            }
+        }
+        barrier();
+        uint n = min(CHUNK, binCount - chunk);
+        for (uint i = 0u; i < 16u; ++i) {
+            if (owner[i] != kNone) {
+                continue;
+            }
+            uint texel = 2u * (lid + 256u * (i / 2u)) + (i % 2u);
+            int x = originX + int(texel % kTileSide);
+            int y = originY + int(texel / kTileSide);
+            for (uint j = 0u; j < n; ++j) {
+                vec2 t0 = vec2(sTriangles[j * 7u], sTriangles[j * 7u + 1u]);
+                vec2 t1 = vec2(sTriangles[j * 7u + 2u], sTriangles[j * 7u + 3u]);
+                vec2 t2 = vec2(sTriangles[j * 7u + 4u], sTriangles[j * 7u + 5u]);
+                if (inBounds(t0, t1, t2, 0.0, x, y) && texelInside(t0, t1, t2, sTriangles[j * 7u + 6u], x, y)) {
+                    owner[i] = chunk + j;
+                    break;
+                }
+            }
+        }
+    }
+
+    // 2. Gutter texels within the padding, nearest triangle wins.
+    uint gutter[16];
+    float nearest[16];
+    for (uint i = 0u; i < 16u; ++i) {
+        gutter[i] = kNone;
+        nearest[i] = uintBitsToFloat(0x7F800000u); // +infinity
+    }
+    if (padding > 0.0 && !allCovered) {
+        float limit = padding * padding;
+        for (uint chunk = 0u; chunk < binCount; chunk += CHUNK) {
+            barrier();
+            if (lid < CHUNK && chunk + lid < binCount) {
+                uint r = g_triangles + job[bins + chunk + lid] * TRIANGLE_WORDS;
+                for (uint k = 0u; k < 7u; ++k) {
+                    sTriangles[lid * 7u + k] = jobFloat(r + k);
+                }
+            }
+            barrier();
+            uint n = min(CHUNK, binCount - chunk);
+            for (uint i = 0u; i < 16u; ++i) {
+                if (owner[i] != kNone) {
+                    continue;
+                }
+                uint texel = 2u * (lid + 256u * (i / 2u)) + (i % 2u);
+                uint tx = texel % kTileSide;
+                uint ty = texel / kTileSide;
+                if (coverageBlock != kNone && ((job[coverage + ty * 2u + tx / 32u] >> (tx % 32u)) & 1u) != 0u) {
+                    continue; // covered: it belongs to its own triangle
+                }
+                int x = originX + int(tx);
+                int y = originY + int(ty);
+                for (uint j = 0u; j < n; ++j) {
+                    vec2 t0 = vec2(sTriangles[j * 7u], sTriangles[j * 7u + 1u]);
+                    vec2 t1 = vec2(sTriangles[j * 7u + 2u], sTriangles[j * 7u + 3u]);
+                    vec2 t2 = vec2(sTriangles[j * 7u + 4u], sTriangles[j * 7u + 5u]);
+                    if (!inBounds(t0, t1, t2, padding, x, y)) {
+                        continue;
+                    }
+                    vec3 w;
+                    float d2 = nearestOnTriangle(t0, t1, t2, x, y, w);
+                    if (d2 <= limit && d2 < nearest[i]) {
+                        nearest[i] = d2;
+                        gutter[i] = chunk + j;
+                    }
+                }
+            }
+        }
+    }
+
+    // 3. Paint.
+    for (uint i = 0u; i < 16u; ++i) {
+        uint texel = 2u * (lid + 256u * (i / 2u)) + (i % 2u);
+        int x = originX + int(texel % kTileSide);
+        int y = originY + int(texel / kTileSide);
+        if (owner[i] != kNone) {
+            uint triangle = job[bins + owner[i]];
+            uint r = g_triangles + triangle * TRIANGLE_WORDS;
+            vec3 w = insideWeights(jobVec2(r), jobVec2(r + 2u), jobVec2(r + 4u), jobFloat(r + 6u), x, y);
+            paintTexel(texel, x, y, triangle, w, live, start, mask);
+        } else if (gutter[i] != kNone) {
+            uint triangle = job[bins + gutter[i]];
+            uint r = g_triangles + triangle * TRIANGLE_WORDS;
+            vec3 w;
+            nearestOnTriangle(jobVec2(r), jobVec2(r + 2u), jobVec2(r + 4u), x, y, w);
+            paintTexel(texel, x, y, triangle, w, live, start, mask);
+        }
+    }
+}

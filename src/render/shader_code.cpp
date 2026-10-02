@@ -49,6 +49,18 @@ constexpr uint32_t kPbrUvVert[] =
 constexpr uint32_t kPbrUvFrag[] =
 #include "uv_pbr.frag.spv.inc"
 ;
+constexpr uint32_t kPaintDabComp[] =
+#include "paint_dab.comp.spv.inc"
+;
+constexpr uint32_t kPaintCompositeComp[] =
+#include "paint_composite.comp.spv.inc"
+;
+constexpr uint32_t kPaintDisplayComp[] =
+#include "paint_display.comp.spv.inc"
+;
+constexpr uint32_t kPaintPyramidComp[] =
+#include "paint_pyramid.comp.spv.inc"
+;
 // clang-format on
 
 } // namespace
@@ -67,5 +79,9 @@ std::span<const uint32_t> pbrVert() { return kPbrVert; }
 std::span<const uint32_t> pbrFrag() { return kPbrFrag; }
 std::span<const uint32_t> pbrUvVert() { return kPbrUvVert; }
 std::span<const uint32_t> pbrUvFrag() { return kPbrUvFrag; }
+std::span<const uint32_t> paintDabComp() { return kPaintDabComp; }
+std::span<const uint32_t> paintCompositeComp() { return kPaintCompositeComp; }
+std::span<const uint32_t> paintDisplayComp() { return kPaintDisplayComp; }
+std::span<const uint32_t> paintPyramidComp() { return kPaintPyramidComp; }
 
 } // namespace cre::render::shaders

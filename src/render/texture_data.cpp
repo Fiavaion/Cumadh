@@ -66,6 +66,10 @@ const std::array<float, 255>& srgbThresholds() {
 
 } // namespace
 
+const std::array<float, 256>& displaySrgbDecodeTable() { return srgbDecodeTable(); }
+
+const std::array<float, 255>& displaySrgbThresholds() { return srgbThresholds(); }
+
 uint8_t linearToSrgbByte(float linear) {
     if (!(linear >= 0.0f)) { // negative or NaN: as the formula has it
         return referenceSrgbByte(linear);

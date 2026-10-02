@@ -12,15 +12,21 @@ find_program(CRE_GLSLC glslc
 set(shader_dir "${PROJECT_SOURCE_DIR}/shaders")
 set(shader_output_dir "${CMAKE_CURRENT_BINARY_DIR}/shaders")
 set(shader_outputs "")
+# Shared GLSL included by the GPU paint shaders (ADR-023); every shader is rebuilt when one
+# changes.
+set(shader_includes "${shader_dir}/paint_common.glsl" "${shader_dir}/paint_display_common.glsl")
 foreach(shader IN ITEMS mesh.vert mesh.frag wireframe.vert wireframe.frag grid.vert grid.frag
                         brush_cursor.vert brush_cursor.frag stencil_overlay.vert stencil_overlay.frag
-                        pbr.vert pbr.frag)
+                        pbr.vert pbr.frag paint_dab.comp paint_composite.comp paint_display.comp
+                        paint_pyramid.comp)
   set(output "${shader_output_dir}/${shader}.spv.inc")
   add_custom_command(
     OUTPUT "${output}"
     COMMAND "${CMAKE_COMMAND}" -E make_directory "${shader_output_dir}"
-    COMMAND "${CRE_GLSLC}" --target-env=vulkan1.3 -O -Werror -mfmt=c -o "${output}" "${shader_dir}/${shader}"
+    COMMAND "${CRE_GLSLC}" --target-env=vulkan1.3 -O -Werror -I "${shader_dir}" -mfmt=c -o "${output}"
+            "${shader_dir}/${shader}"
     MAIN_DEPENDENCY "${shader_dir}/${shader}"
+    DEPENDS ${shader_includes}
     COMMENT "glslc ${shader}"
     VERBATIM)
   list(APPEND shader_outputs "${output}")
@@ -60,6 +66,10 @@ add_library(cre_render STATIC
   renderer.cpp
   offscreen_frames.h
   offscreen_frames.cpp
+  paint_engine.h
+  paint_engine.cpp
+  paint_engine_internal.h
+  paint_engine_record.cpp
   shader_code.h
   shader_code.cpp
   stencil_overlay.h
@@ -67,6 +77,6 @@ add_library(cre_render STATIC
   ${shader_outputs})
 
 target_include_directories(cre_render PRIVATE "${shader_output_dir}")
-target_link_libraries(cre_render PUBLIC cre_core cre_gpu)
+target_link_libraries(cre_render PUBLIC cre_core cre_gpu cre_paint)
 target_compile_definitions(cre_render PRIVATE VK_NO_PROTOTYPES)
 cre_set_warnings(cre_render)
