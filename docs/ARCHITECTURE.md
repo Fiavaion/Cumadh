@@ -867,7 +867,11 @@ bake, "Displacement Map → Sculpt Layer", export per layer) reads this represen
   leaves over that group's neighbourhood in ascending face order, exactly as a full
   upload sums them), owner leaves found by flags, and a single queued patch no longer
   copied by the render thread. Remaining cost: about 25 ms recomputing the finals and
-  boxes, 30 ms building the patch (1 M vertices with normals), a frame to upload it.
+  boxes, 30 ms building the patch (1 M vertices with normals), a frame to upload it. A layer covering
+  the whole level (`--bench-band 100`, 5 M vertices) takes p95 291-313 ms after the M3
+  review's parallel listing, leaf flags and patch allocation (359 ms before): the finals
+  read every visible layer's offsets (about 900 MB) and cannot be updated incrementally
+  without losing the canonical order's bits (docs/STATUS.md, user decision).
 - **History memory.** Each layer command keeps the vertices it recomputed (4 bytes each:
   a toggle of a 750 k-vertex layer holds 3 MB); a delete holds the layer, a merge the
   lower layer's former state. All of it is counted by `byteSize()` under ADR-010's cap.

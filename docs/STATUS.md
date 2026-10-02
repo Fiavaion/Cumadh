@@ -1,6 +1,6 @@
 # STATUS.md: Cré
 
-Short and current. Updated 2026-10-01 (M3 slice 3, freeze).
+Short and current. Updated 2026-10-02 (M3 review fixes).
 
 ## Now
 
@@ -8,6 +8,148 @@ Short and current. Updated 2026-10-01 (M3 slice 3, freeze).
 `m2` → `m1` (none merged to main).** **Started with M2's user checks still pending (user:
 "start m3", 2026-09-30):** M2 criterion 2's reading of the 16 ms, the brush defaults and
 the real-head symmetry check, and M1's hands-on hardware checks (below), are open.
+
+### M3 review fixes (2026-10-02)
+
+The independent M3 review found the branch not mergeable (two blockers, eleven
+follow-ups). What changed:
+
+- **B1 keyboard focus in hidden tabs** (`app/dock_panels.h`): Qt moves a panel that is
+  behind another tab off screen but keeps it "visible", so Tab went through about twenty
+  hidden controls. A panel's content is now disabled while it is off screen. View >
+  <panel> shows the panel, brings its tab to the front and focuses its first control
+  (same command ids, so saved hotkeys still apply); View > Close Panel closes the focused
+  one. `cre --smoke-nav` triggers every panel command and walks a full Tab round from each
+  panel: every stop must be shown, have a visible region and be the topmost widget there
+  (54-64 stops per round).
+- **B2 stamped-stroke latency** (`core/math/worker_pool.h`, `sculpt/dab_alpha.h`): the
+  stamp and stencil factors of a dab of 2048 vertices or more are shared over a pool the
+  stroke worker keeps (threads sleep between dabs); zero weights skip the lookup and a
+  stencil of opacity 0 is not read. Bits unchanged: no golden moved. Measured below; the
+  target is met in some rounds, not reliably: **user decision**.
+- **F1 check boxes** (`app/check_indicator.h`): `CheckIndicatorStyle`, a proxy over the
+  platform style, draws every check box indicator with the item delegate's code: a
+  1.5-pixel text-coloured outline (84 pixels at 3:1 or more against the #f3f3f3 window;
+  the Windows 11 style's own box reached 1) and a black or white tick on the selection
+  fill (#0067c0, 5.11:1 on the window; 18 tick pixels). `cre --smoke-nav` measures a plain
+  QCheckBox.
+- **F2 stencil from the keyboard**: Position X/Y, Angle and Scale spin boxes in the
+  Stencils panel, in step with the S+drags both ways. `cre --smoke-stamps` checks they show
+  the dragged placement and that Up in each moves, turns and scales the stencil.
+- **F3 whole-level layer toggle**: listing a layer's vertices, flagging their BVH leaves
+  and allocating the patch now run in parallel; `cre --bench-layers --bench-band <percent>`
+  measures any coverage. Still over 100 ms at full coverage: **user decision** (below).
+- **F4 commands during a job**: every layer command and Freeze's whole-level commands
+  refuse before reading the stack when a job or stroke runs (`refuseWhileBusy`, now
+  public); the Layers panel disables its commands and controls on `busyChanged`;
+  `toggleVisible`/`toggleLocked` null-check the layer. `cre --smoke-concurrency` fires all
+  14 during a layer job: each only says Cré is busy, the stack is unchanged, every panel
+  command is disabled.
+- **F5 docs**: this block; ADR-014's stale "stamps and stencils do not modulate it yet"
+  replaced; ADR-011 gains the pool; TD-001/004/005/006 re-owned (TECHNICAL_DEBT.md).
+- **F6 tests for surviving mutants**: `A stamped Freeze stroke with World symmetry freezes
+  the mirror image of its primary`, `Symmetric Grab and Smear latch their weights with the
+  stamp and the stencil`.
+- **F7 zero-weight vertices** (`sculpt/frozen_filter.h` `WriteFilter`): a vertex whose
+  final weight is exactly 0 (fully frozen, or masked by the stamp or stencil) is neither
+  written nor recorded. A 40-pixel press half under a stencil on the level-3 sphere
+  records 100 vertices (2 936 bytes) instead of 210 (6 016 bytes); undo and redo stay
+  bit-exact (`A vertex the stencil masks out is neither written nor recorded, and undo
+  stays bit-exact`).
+- **F8 topological symmetry and the stencil**: decided for the own pixel, as World and
+  Local copies do: the primary's brush runs a second time on its weights before the
+  stencil, and each partner moves by that displacement times the stencil at its own
+  pixel. Code and comment (`symmetric_dabs.h` `DabContext::alpha`) agree; `A topological
+  partner takes the stencil at its own pixel, as a World copy does` (Sculpt and Grab: 0
+  vertices move under black, 68 under white on the mirror side, within 1e-5 of World).
+- **F9 dead code**: five LayersDock accessors, `DabAlpha::stampOn`,
+  `VulkanViewport::stencilOverlay` and `StencilController::setLockToCamera` removed.
+  "Lock to camera": the stored flag and its JSON field are removed, not implemented: §5
+  names the option without saying what it does, and any behaviour would be invented.
+  Presets that still carry `"lockToCamera"` load (tested). **User decision**: what Lock
+  to camera should do.
+- **F10 file sizes**: `level_controller.cpp` 721 -> 419 lines (`level_history.cpp` 335:
+  command names, layer command plumbing, history); `render_thread.cpp` 756 -> 674
+  (`render_thread_readback.cpp` 102). Largest file now `smoke_stamps.cpp`, 732 lines.
+- **F11 macOS**: the BVH build's owner minimum uses `std::atomic` storage instead of
+  `std::atomic_ref`, which libc++ before 19 lacks.
+- Also: `.ts` refreshed (26 new strings, Irish untranslated); `level_controller.cpp`'s
+  non-ASCII strings had been double-encoded by a PowerShell edit during the split and
+  were repaired (LESSON-BUILD-015; Linux `cre_smoke_multires` caught it).
+
+Evidence (local, 2026-10-02, HEAD after the fixes):
+- Windows debug and release, MSVC warnings as errors: **383/383 ctest** each (375 before:
+  +3 worker pool, +4 alpha symmetry, +1 large-layer listing).
+- Linux (Docker `cre-m3-fix-linux2` on volume `cre-m2review-cache`, ubuntu 24.04, gcc 13.3
+  `-Werror`, Qt 6.11.2, xvfb + lavapipe): **379/379 `ctest -LE bench`** (the C-locale JSON
+  case skipped by design).
+- clang 18.1.3 + libc++ 18 (`-std=c++20 -stdlib=libc++ -fsyntax-only -Wall -Wextra
+  -Wshadow -Werror`, Docker `cre-m3-fix-clang`): all 76 `src/core` and `src/sculpt`
+  sources clean; the same check on the old `level_bvh.cpp` fails ("no member named
+  'atomic_ref' in namespace 'std'").
+- gcc `-Wshadow -Werror` syntax check of the 36 changed `.cpp` files (Strawberry gcc);
+  clang-format 23 clean; every file under 800 lines.
+- Mutants (11, release, executable deleted before each build; rig and results: session
+  scratchpad `m3fix/mutate.py`, `m3fix/mutants/`), all killed: panels not tracked (Tab
+  reached the hidden Camera panel's controls), View commands toggling as before (panels
+  left off screen), the check box style not installed (outline 1 pixel, tick 0); zero
+  weights kept and, separately, frozen vertices kept by the write filter; the Freeze
+  mirror stamp not mirrored and the symmetric latch ignoring the alpha (the reviewer's two
+  survivors); a topological partner taking its source's stencil; moveUp reading the stack
+  during a job ("Layer 1 is already the top layer" instead of the busy message) and the
+  panel's commands left enabled; the pool dropping an index.
+- Not done: real-app SendInput (other agents' apps were running on the shared desktop,
+  LESSON-TEST-017); the reviewer's `refreshFinals_not_written` survivor was not in this
+  list and is still open.
+
+Stamped strokes (B2; `cre --bench-stroke 5000000`, release, RTX 3080 Laptop, 165 Hz,
+200 Hz synthetic pen, Scales stamp following the stroke, Noise stencil tiled; worker ms
+per editing dab and end-to-end latency p95 in ms; the five rounds whose plain run was not
+disturbed by other load, each round all configurations back to back):
+
+| Round | M2 plain | plain | stamp | stamp + stencil | before fix: stamp | before fix: stamp + stencil |
+|---|---|---|---|---|---|---|
+| 0 | 1.81 / 30.3 | 1.51 / 18.8 | 2.25 (+49 %) / 46.3 | 3.64 (+142 %) / 479.8 | 2.99 / 101.8 | 3.30 / 162.2 |
+| 2 | 1.64 / 19.5 | 1.68 / 21.8 | 1.96 (+17 %) / 23.6 | 1.94 (+15 %) / 20.7 | 2.11 / 27.6 | 2.25 / 30.1 |
+| 3 | 1.40 / 17.1 | 1.38 / 15.4 | 1.85 (+34 %) / 24.7 | 1.90 (+38 %) / 23.9 | 1.91 / 19.8 | 2.24 / 28.2 |
+| 6 | | 1.33 / 12.9 | 1.75 (+32 %) / 21.8 | 2.23 (+68 %) / 37.8 | | |
+| 7 | | 1.75 / 29.6 | 2.12 (+21 %) / 29.5 | 2.40 (+37 %) / 54.9 | | |
+
+M2 and M3 plain are equal. Against the build before the fix, a stamped dab's worker
+cost fell 3-7 % (find 0.84 and 0.80 ms against 1.03 and 0.92) and a stamp + stencil dab's
+14-15 %, with its p95 down from 30.1 to 20.7 and 28.2 to 23.9 ms; the stamp-only p95 was
+lower in round 2 (23.6 against 27.6) and higher in round 3 (24.7 against 19.8). Stamped
+dabs still cost 17-49 % more than plain (median 32 %), stamp + stencil 15-68 % (median
+38 %), against a target of about 20 %; the p95 is close to plain only in round 2. Pools
+of 4 threads and of 1 were tried against 16 (three rounds): no better. About a third of
+the remaining cost is in the write phase (+0.1-0.2 ms a dab, also with one thread), not
+in the factors. **User decision**: accept this, or plan a deeper change (an 8-bit image
+read through a 256-entry table, which keeps the bits, and one matrix multiply for the
+stencil's projection, which changes its rounding and the stencil golden).
+
+Whole-level layer toggle (F3): `cre --bench-layers 5000000 [--bench-band
+100]`, release, 165 Hz, 40 toggles a run, toggle request to submission of the frame showing
+it (and to the command back on the history), p50 / p95 / max ms, rounds back to back:
+
+| Round | 15 % layers (753 k vertices), before fix | 15 %, after | 100 % layers (5.01 M vertices), after |
+|---|---|---|---|
+| 0 | 89.6 / 129.0 / 154.7 | 60.3 / 74.3 / 77.2 | 249.1 / 291.2 / 409.3 (job p95 266.4) |
+| 1 | 63.6 / 72.8 / 84.4 | 76.4 / 84.3 / 97.5 | 265.4 / 305.4 / 354.9 (job p95 280.7) |
+| 2 | 74.4 / 83.8 / 85.0 | 53.5 / 60.9 / 68.7 | 275.2 / 312.8 / 325.8 (job p95 288.0) |
+
+Every run restored the level bit-exactly. The reviewer measured 359 ms p95 at full
+coverage; now 291-313 ms. Where a full toggle's time goes (one probe run under load, before
+the change -> after): listing the layer's vertices 36-42 -> a few ms, finding their leaves
+26-30 -> a few ms, recomputing the finals 45-53 ms (unchanged), refitting the leaf boxes
+about 35 ms, allocating the patch 37-50 ms (now three arrays side by side), filling it
+(positions and normals of 5 M vertices) 74-93 ms, then the upload. The finals cannot be
+updated incrementally (subtract or add the toggled layer's share) and stay bit-exact: the
+canonical final sums the visible layers bottom first, and floating-point addition does not
+reassociate, so undo and re-smoothing would no longer reproduce the same bits; at full
+coverage the step is bound by reading every layer's offsets (about 900 MB). Uploading the
+whole buffer instead of 4 900 regions was not tried: the upload is the smallest part.
+**User decision**: criterion 1 passes as the PRD states it (10 layers, the 15 % bands);
+whole-level layers miss 100 ms by about a factor of three.
 
 ### M3 slice 3: freeze (ADR-014, 2026-10-01)
 
@@ -105,10 +247,10 @@ M3 acceptance (PRD §6):
 
 | # | Criterion | Status |
 |---|---|---|
-| 1 | 10 layers at level 5 on a 5 M mesh: toggling visibility < 100 ms | **pass** (release, RTX 3080 Laptop, 165 Hz, `cre --bench-layers 5000000`): toggle request to submission of the frame showing it, 40 toggles of layers of ~750 k vertices each on a 5 017 600-face level: p50 66.4 / p95 87.2 / max 91.1 ms and p50 64.9 / p95 69.2 / max 71.6 ms (two runs); after every layer is shown again the level is bit-identical to before. The first version took p50 241 / p95 1036 ms (ADR-013 "Performance"). Layers: 99 MB (dense would be 602 MB) |
+| 1 | 10 layers at level 5 on a 5 M mesh: toggling visibility < 100 ms | **pass** (release, RTX 3080 Laptop, 165 Hz, `cre --bench-layers 5000000`): toggle request to submission of the frame showing it, 40 toggles of layers of ~750 k vertices each on a 5 017 600-face level: p50 66.4 / p95 87.2 / max 91.1 ms and p50 64.9 / p95 69.2 / max 71.6 ms (two runs); after every layer is shown again the level is bit-identical to before. The first version took p50 241 / p95 1036 ms (ADR-013 "Performance"). Layers: 99 MB (dense would be 602 MB). Re-measured after the review fixes (2026-10-02): p95 60.9-84.3 ms; whole-level layers (`--bench-band 100`) p95 291-313 ms, over budget (**user decision**, M3 review fixes above) |
 | 2 | Editing level 1 with a layer at level 5 preserves the layer's detail (visual + numeric) | **pass**: numeric, `Editing level 1 with a layer at level 5 preserves the layer's detail (numeric)` (partial and full re-smoothing: every layer offset bit-identical, every level-5 final exactly the new smoothed surface plus the same layered offsets); in the app, `cre --smoke-layers` checks the same and saves frames (`layers_15_level5-after-level1-edit.png`: the level-1 bulge on the right with the level-5 ripples running across it unchanged; looked at) |
 | 3 | Frozen vertices move 0.0 under any brush | **pass**: `Frozen vertices move exactly 0.0 under every brush with and without symmetry and layers` (18 brushes x 3 symmetry modes x base/layer, positions, base detail and layer offsets bit-identical, frozen vertices absent from the undo record; Windows debug and release, Linux); real app: a Sculpt drag over an inverted (fully frozen) sphere moved nothing (M3 slice 3) |
-| 4 | Stamp/stencil behaviours (§5) | **pass except one item** (branch `m3-integrate`): 14 of §5's 15 items automated (checklist below); "Lock to camera" is stored but not acted on (open); the Mudbox feel of the drags, overlay and default stamps needs the user's check |
+| 4 | Stamp/stencil behaviours (§5) | **pass except one item** (branch `m3-integrate`): 14 of §5's 15 items automated (checklist below); "Lock to camera" is not implemented and no longer stored (§5 does not say what it does: **user decision**, M3 review fixes); the Mudbox feel of the drags, overlay and default stamps needs the user's check |
 | deliverable | create, delete, duplicate, merge, opacity, mute, lock, per-level stacks, offsets per D7 | **in**; §7's Merge Visible, Flatten, solo, drag reordering and per-level tabs are not (open) |
 
 Evidence (local, 2026-10-01):
@@ -199,7 +341,7 @@ MUDBOX_PARITY §5 checklist:
 | Show/hide Q | pass | smoke: Q hides the overlay (frame equal to no stencil) and a hidden stencil does not act |
 | Move S+LMB, rotate S+MMB, scale S+RMB | pass | smoke: drag amounts exact, no sculpting, camera unchanged, release disarms; `stencil_test.cpp` |
 | Opacity, Invert, Tile | pass | `stencil_test.cpp`; engine test (opacity 0 = off); smoke (tiled black stencil holds a stroke back) |
-| Lock to camera | **open** | stored in the options, not acted on: the stencil stays put on screen as the camera moves |
+| Lock to camera | **open (user decision)** | not implemented; the unused stored flag was removed (M3 review F9): §5 names it without its behaviour. The stencil stays put on screen as the camera moves |
 | Stencil modulates any tool at the projected point | pass (sculpt) | `A stencil modulates every brush ...` (Sculpt, Bulge, Grab; perspective and orthographic); `A stencil and a stamp shape a Freeze stroke`; golden stencilled stroke; paint tools are M4 |
 | Feel (drag rates, overlay look, default stamps) | needs the user's check | |
 
