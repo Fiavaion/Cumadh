@@ -78,6 +78,13 @@ set_tests_properties(cre_smoke_pbr PROPERTIES LABELS gpu TIMEOUT 300)
 # export of the composite. Fails on any validation error.
 add_test(NAME cre_smoke_paint COMMAND cre --smoke-paint)
 set_tests_properties(cre_smoke_paint PROPERTIES LABELS gpu TIMEOUT 300)
+# The same on the CPU paint path (ADR-023: the reference, and the fallback).
+add_test(NAME cre_smoke_paint_cpu COMMAND cre --smoke-paint --paint-cpu)
+set_tests_properties(cre_smoke_paint_cpu PROPERTIES LABELS gpu TIMEOUT 300)
+# GPU texture painting against the CPU reference (ADR-023 (c)): every brush, format and blend
+# mode within the tolerance, determinism, undo and redo bit for bit, the display texture.
+add_test(NAME cre_smoke_gpu_paint COMMAND cre --smoke-gpu-paint)
+set_tests_properties(cre_smoke_gpu_paint PROPERTIES LABELS gpu TIMEOUT 1500)
 
 # Projects, map extraction and export (PRD D11, M4; MUDBOX_PARITY §1, §6, §12; ADR-020,
 # ADR-021): save and reopen bit for bit with the unsaved-changes state, Open refused while

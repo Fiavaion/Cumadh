@@ -265,6 +265,7 @@ void PaintBenchmark::tick() {
         viewport->takePatchUploadTimes();
         viewport->takePatchQueueTimes();
         viewport->takePatchComputeTimes();
+        viewport->takePaintGpuTimes();
         m_stroke = 0;
         m_ticker.start();
         return;
@@ -285,6 +286,7 @@ void PaintBenchmark::strokesDone() {
         m_latencies = viewport->takePatchLatencies();
         m_uploads = viewport->takePatchUploadTimes();
         m_compute = viewport->takePatchComputeTimes();
+        m_gpuTimes = viewport->takePaintGpuTimes();
         m_stage = Stage::Undoing;
         undoNext();
     });
@@ -311,6 +313,15 @@ void PaintBenchmark::report() {
     const double batches = std::max<double>(1.0, static_cast<double>(t.batches));
     const double hits = std::max<double>(1.0, static_cast<double>(t.hits));
     const Summary latency = summarize(m_latencies);
+    // GPU time of the paint jobs (ADR-023): per job, and per dab over all jobs.
+    std::vector<double> jobMs;
+    double gpuMs = 0.0;
+    double gpuDabs = 0.0;
+    for (const render::PaintEngine::Timing& timing : m_gpuTimes) {
+        jobMs.push_back(timing.ms);
+        gpuMs += timing.ms;
+        gpuDabs += static_cast<double>(timing.dabs);
+    }
     const json::Value result = json::Object{
         {"benchmark", "cre --bench-paint"},
         {"version", CRE_VERSION},
@@ -318,6 +329,11 @@ void PaintBenchmark::report() {
                               {"buildSeconds", rounded(m_buildSeconds, 2)},
                               {"channelSetUpSeconds", rounded(m_setupSeconds, 2)}}},
         {"channel", json::Object{{"name", "diffuse"}, {"side", static_cast<double>(m_options.side)}}},
+        {"paintPath", m_window->paint()->gpuPainting() ? "gpu" : "cpu"},
+        {"gpu",
+         json::Object{{"device", std::string(m_window->viewport()->physicalDeviceProperties()->deviceName)},
+                      {"jobMs", summaryJson(jobMs)},
+                      {"msPerDab", rounded(gpuDabs > 0.0 ? gpuMs / gpuDabs : 0.0, 4)}}},
         {"strokes", json::Object{{"count", static_cast<double>(m_options.strokes)},
                                  {"samplesPerStroke", static_cast<double>(kSamplesPerStroke)},
                                  {"sampleRateHz", static_cast<double>(kSampleRateHz)},

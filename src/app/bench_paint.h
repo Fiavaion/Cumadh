@@ -17,7 +17,9 @@
 //
 // Latency, per batch: from the time the UI thread received the earliest pen sample behind
 // it to the submission of the frame that copies it to the GPU and shows it
-// (RenderThread::takePatchLatencies, as --bench-stroke). Beside it the worker's milliseconds
+// (RenderThread::takePatchLatencies, as --bench-stroke). Painting runs on the GPU where the
+// renderer can (ADR-023) and on the CPU with --paint-cpu; the report names the path and, on
+// the GPU, the paint jobs' GPU time (timestamps) per job and per dab. Beside it the worker's milliseconds
 // per batch and per dab by phase (find: triangles; paint: texels; flush: composite and GPU
 // blocks), the pen-up undo record per stroke, the render thread's recording time, and the
 // 64 x 64 tiles sent. Every stroke lands on the history; the benchmark then undoes them
@@ -25,6 +27,7 @@
 // JSON document and exits 0, or non-zero with a message.
 
 #include "app/stroke_controller.h"
+#include "render/paint_engine.h"
 
 #include <QObject>
 #include <QString>
@@ -83,6 +86,7 @@ class PaintBenchmark final : public QObject {
     std::vector<double> m_latencies;
     std::vector<double> m_uploads;
     std::vector<double> m_compute;
+    std::vector<render::PaintEngine::Timing> m_gpuTimes; // GPU paint jobs (ADR-023)
     double m_refreshHz = 0.0;
     int m_undone = 0;
     StrokeController::Totals m_afterWarmup; // the worker's totals before the measured strokes

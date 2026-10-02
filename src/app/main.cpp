@@ -13,6 +13,7 @@
 #include "app/smoke_concurrency.h"
 #include "app/smoke_dirty_upload.h"
 #include "app/smoke_freeze.h"
+#include "app/smoke_gpu_paint.h"
 #include "app/smoke_layers.h"
 #include "app/smoke_multires.h"
 #include "app/smoke_nav.h"
@@ -179,6 +180,12 @@ int main(int argc, char* argv[]) {
             "main", "Check texture painting: paint mode, an 8 k Diffuse channel, strokes through the "
                     "pen path, the GPU texture against the composite, undo and redo, a second layer "
                     "and a blend mode, then exit. Exit code 0 means pass."));
+    const QCommandLineOption smokeGpuPaintOption(
+        QStringLiteral("smoke-gpu-paint"),
+        QApplication::translate("main",
+                                "Check GPU texture painting against the CPU reference: every brush, format "
+                                "and blend mode, determinism, undo and redo, the display texture, then exit. "
+                                "Exit code 0 means pass."));
     const QCommandLineOption paintCpuOption(
         QStringLiteral("paint-cpu"),
         QApplication::translate(
@@ -328,6 +335,7 @@ int main(int argc, char* argv[]) {
         QStringLiteral("n"), QStringLiteral("300"));
     parser.addOption(smokeOption);
     parser.addOption(paintCpuOption);
+    parser.addOption(smokeGpuPaintOption);
     parser.addOption(smokeRenderOption);
     parser.addOption(smokeNavOption);
     parser.addOption(smokeMultiresOption);
@@ -381,13 +389,14 @@ int main(int argc, char* argv[]) {
     const bool smokeStamps = parser.isSet(smokeStampsOption);
     const bool smokePbr = parser.isSet(smokePbrOption);
     const bool smokePaint = parser.isSet(smokePaintOption);
+    const bool smokeGpuPaint = parser.isSet(smokeGpuPaintOption);
     const bool smokeProject = parser.isSet(smokeProjectOption);
     const bool benchLayers = parser.isSet(benchLayersOption);
     const bool goldenBrushes = parser.isSet(goldenBrushesOption);
     const bool smoke = smokeClear || smokeRender || smokeNav || smokeMultires || smokeTablet ||
                        smokeRenderThread || smokeDirtyUpload || smokeConcurrency || smokeQuitMidStroke ||
                        bench || benchStroke || goldenBrushes || smokeLayers || benchLayers || smokeFreeze ||
-                       smokeStamps || smokePbr || smokePaint || benchPaint || smokeProject;
+                       smokeStamps || smokePbr || smokePaint || benchPaint || smokeProject || smokeGpuPaint;
 
     cre::app::BenchOptions benchOptions;
     if (bench) {
@@ -514,7 +523,8 @@ int main(int argc, char* argv[]) {
                              : smokeDirtyUpload ? parser.value(smokeDirtyUploadOption)
                              : bench || benchStroke || goldenBrushes || smokeConcurrency ||
                                      smokeQuitMidStroke || smokeLayers || benchLayers || smokeFreeze ||
-                                     smokeStamps || smokePbr || smokePaint || benchPaint || smokeProject
+                                     smokeStamps || smokePbr || smokePaint || benchPaint || smokeProject ||
+                                     smokeGpuPaint
                                  ? QString() // the benchmarks and these tests make their own
                                  : parser.positionalArguments().value(0);
     if (!meshPath.isEmpty()) {
@@ -545,11 +555,15 @@ int main(int argc, char* argv[]) {
     std::unique_ptr<cre::app::StampsSmokeTest> stampsTest;
     std::unique_ptr<cre::app::PbrSmokeTest> pbrTest;
     std::unique_ptr<cre::app::PaintSmokeTest> paintTest;
+    std::unique_ptr<cre::app::GpuPaintSmokeTest> gpuPaintTest;
     std::unique_ptr<cre::app::PaintBenchmark> paintBenchmark;
     std::unique_ptr<cre::app::ProjectSmokeTest> projectTest;
     if (benchPaint) {
         paintBenchmark = std::make_unique<cre::app::PaintBenchmark>(&window, paintOptions);
         paintBenchmark->start();
+    } else if (smokeGpuPaint) {
+        gpuPaintTest = std::make_unique<cre::app::GpuPaintSmokeTest>(&window);
+        gpuPaintTest->start();
     } else if (smokePaint) {
         paintTest = std::make_unique<cre::app::PaintSmokeTest>(&window, parser.value(smokeOutputOption));
         paintTest->start();

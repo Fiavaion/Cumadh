@@ -144,6 +144,9 @@ add_executable(cre
   smoke_pbr.cpp
   smoke_paint.h
   smoke_paint.cpp
+  smoke_gpu_paint.h
+  smoke_gpu_paint.cpp
+  smoke_gpu_paint_cases.cpp
   smoke_paint_project.cpp
   smoke_project.h
   smoke_project.cpp
