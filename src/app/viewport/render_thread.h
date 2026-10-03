@@ -136,6 +136,7 @@ class RenderThread {
         // lock, ADR-011). May be null.
         std::shared_ptr<std::timed_mutex> meshLock;
         FrameState state;
+        render::PaintBudgetOverride paintBudget; // smaller paint limits (tests, benchmarks)
     };
     struct Callbacks {
         std::function<void(const RenderInfo&)> started;

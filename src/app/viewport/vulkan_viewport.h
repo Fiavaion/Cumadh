@@ -219,6 +219,9 @@ class VulkanViewport final : public QWindow {
     bool gpuPainting() const { return m_info.gpuPainting; }
     const std::string& gpuPaintingWhy() const { return m_info.paintWhy; }
     const render::PaintEngineInfo& paintBudget() const { return m_info.paintBudget; }
+    // Smaller GPU paint limits than the device's (`cre --paint-gpu-budget`, tests); used by
+    // the next render thread that starts.
+    void setPaintBudgetOverride(render::PaintBudgetOverride budget) { m_paintBudgetOverride = budget; }
 
     // Pixel readback, used by the smoke tests. Request it, wait for framePresented
     // until readbackRecorded(), then take it.
@@ -248,6 +251,10 @@ class VulkanViewport final : public QWindow {
     // A render thread started (the first, or one after the window's surface was made
     // again): GPU state that only patches built, the paint textures, must be sent again.
     void rendererStarted();
+    // The window's device pixel ratio may have changed (moved to a screen with another
+    // scale, or the scale changed): what is sized in framebuffer pixels from logical ones
+    // (the freeze overlay's stripes) must be sized again.
+    void scaleChanged();
 
   protected:
     bool event(QEvent* event) override;
@@ -289,6 +296,7 @@ class VulkanViewport final : public QWindow {
     std::shared_ptr<const render::EnvironmentMaps> m_environment;
     std::vector<std::shared_ptr<const render::MaterialBinding>> m_materials; // per scene object
     RenderInfo m_info;
+    render::PaintBudgetOverride m_paintBudgetOverride;
     bool m_rendererRunning = false;
     bool m_renderFailed = false; // do not restart a renderer that could not start
     bool m_framePending = true;  // frame the camera once the window has a size

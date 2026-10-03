@@ -74,7 +74,7 @@ PaintEngine::~PaintEngine() {
 }
 
 std::unique_ptr<PaintEngine> PaintEngine::create(gpu::Device& device, LiveTextureStore& textures,
-                                                 std::string& why) {
+                                                 std::string& why, PaintBudgetOverride budget) {
     const VkPhysicalDeviceLimits& limits = device.properties().limits;
     if (limits.maxPerStageDescriptorStorageBuffers < kBindings ||
         limits.maxComputeWorkGroupInvocations < 256 || limits.maxComputeWorkGroupSize[0] < 256 ||
@@ -84,19 +84,26 @@ std::unique_ptr<PaintEngine> PaintEngine::create(gpu::Device& device, LiveTextur
         return nullptr;
     }
     std::unique_ptr<PaintEngine> engine(new PaintEngine(device, textures));
-    if (!engine->init(why)) {
+    if (!engine->init(why, budget)) {
         return nullptr;
     }
     return engine;
 }
 
-bool PaintEngine::init(std::string& why) {
+bool PaintEngine::init(std::string& why, PaintBudgetOverride budget) {
     const gpu::DeviceFunctions& vk = m_device.vk();
     const VkDevice device = m_device.handle();
     const VkPhysicalDeviceLimits& limits = m_device.properties().limits;
     m_info.budgetBytes = m_device.largestDeviceLocalHeap() / 2;
+    if (budget.budgetBytes != 0) {
+        m_info.budgetBytes = std::min(m_info.budgetBytes, budget.budgetBytes);
+    }
     m_info.poolBytes =
         std::min({static_cast<VkDeviceSize>(limits.maxStorageBufferRange), kTwoGiB, m_info.budgetBytes});
+    if (budget.poolBytes != 0) {
+        m_info.poolBytes = std::min(m_info.poolBytes, budget.poolBytes);
+    }
+    m_info.ledger = std::make_shared<paint::GpuMemoryBudget>(m_info.budgetBytes, m_info.poolBytes);
 
     VkDescriptorSetLayoutBinding bindings[kBindings] = {};
     for (uint32_t i = 0; i < kBindings; ++i) {
@@ -273,14 +280,6 @@ void PaintEngine::collect() {
     std::erase_if(m_images, [](const auto& entry) { return entry.second.source.expired(); });
 }
 
-VkDeviceSize PaintEngine::channelBytes() const {
-    VkDeviceSize bytes = 0;
-    for (const auto& [key, channel] : m_channels) {
-        bytes += channel->pool.size() + channel->masks.size() + channel->pyramid.size();
-    }
-    return bytes;
-}
-
 bool PaintEngine::ensureBuffer(gpu::Buffer& buffer, VkDeviceSize bytes, VkBufferUsageFlags usage,
                                gpu::MemoryUsage memory, Slot& slot, bool keepContents,
                                VkCommandBuffer commands) {
@@ -303,10 +302,17 @@ bool PaintEngine::ensureBuffer(gpu::Buffer& buffer, VkDeviceSize bytes, VkBuffer
 }
 
 bool PaintEngine::run(PaintJob& job, std::string& error) {
-    const auto refuse = [&](std::string why) {
+    using Failure = paint::GpuReadback::Failure;
+    Channel* refusing = nullptr; // the channel whose later works a refusal stops
+    const auto refuse = [&](std::string why, Failure kind = Failure::Lost) {
         error = std::move(why);
         if (job.work.readback) {
-            job.work.readback->fail(error);
+            job.work.readback->fail(error, kind);
+        }
+        if (refusing != nullptr && !refusing->refused) {
+            refusing->refused = true;
+            refusing->refusedWhy = error;
+            refusing->refusedKind = kind;
         }
         return false;
     };
@@ -324,9 +330,17 @@ bool PaintEngine::run(PaintJob& job, std::string& error) {
         channel->source = work.channel;
         channel->format = work.channel->format;
         channel->tileBytes = paint::tileByteSize(work.channel->format);
+        channel->ledger = m_info.ledger;
         found = m_channels.emplace(work.channel.get(), std::move(channel)).first;
     }
     Channel& channel = *found->second;
+    if (channel.refused) {
+        if (!work.fresh) {
+            return refuse("an earlier paint job was not run: " + channel.refusedWhy, channel.refusedKind);
+        }
+        channel.refused = false; // the cache started again: nothing builds on the lost work
+    }
+    refusing = &channel;
     poll(); // earlier jobs' readbacks, as soon as they are back
     Slot& slot = *m_slots[m_nextSlot];
     m_nextSlot = (m_nextSlot + 1) % m_slots.size();
@@ -340,10 +354,11 @@ bool PaintEngine::run(PaintJob& job, std::string& error) {
     beginInfo.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
     vk.vkBeginCommandBuffer(slot.commands, &beginInfo);
     std::string why;
-    const bool recorded = record(job, slot, channel, why);
+    Failure kind = Failure::Lost;
+    const bool recorded = record(job, slot, channel, why, kind);
     vk.vkEndCommandBuffer(slot.commands);
     if (!recorded) {
-        return refuse(why);
+        return refuse(why, kind);
     }
     VkSubmitInfo submit = {};
     submit.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;

@@ -522,7 +522,8 @@ bool GpuPaintStroke::collect(std::chrono::milliseconds wait) {
             return wait.count() == 0; // not back yet (waiting: it timed out)
         }
         if (state == GpuReadback::State::Failed) {
-            m_lost = true;
+            // A job refused for the budget is not lost: the stroke goes on on the CPU saying so.
+            m_lost = front.readback->failure() != GpuReadback::Failure::Budget;
             return false;
         }
         const std::vector<std::byte>& bytes = front.readback->bytes();
@@ -651,7 +652,9 @@ std::unique_ptr<PaintStrokeDelta> GpuPaintStroke::apply(std::string label) {
 
 void GpuPaintStroke::abandon() {
     release();
-    m_cache.invalidate(); // its slots hold paint the document never got
+    // Its slots hold paint the document never got, and after a refused job what the GPU holds
+    // is not known: the cache starts over with new pools (the engine drops the old ones).
+    m_cache.reset();
 }
 
 void GpuPaintStroke::release() {

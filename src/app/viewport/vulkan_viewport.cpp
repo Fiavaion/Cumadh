@@ -45,6 +45,7 @@ VulkanViewport::VulkanViewport() {
     // The default view looks at the model from the front right, slightly from above.
     m_camera.yaw = 30.0f * kDegrees;
     m_camera.pitch = -15.0f * kDegrees;
+    connect(this, &QWindow::screenChanged, this, &VulkanViewport::scaleChanged);
 }
 
 VulkanViewport::~VulkanViewport() { stopRendering(); }
@@ -52,6 +53,7 @@ VulkanViewport::~VulkanViewport() { stopRendering(); }
 bool VulkanViewport::event(QEvent* event) {
     switch (event->type()) {
     case QEvent::UpdateRequest: scheduleFrame(); return true;
+    case QEvent::DevicePixelRatioChange: emit scaleChanged(); break;
     case QEvent::PlatformSurface:
         // The swapchain must go before the surface Qt is about to destroy.
         if (static_cast<QPlatformSurfaceEvent*>(event)->surfaceEventType() ==
@@ -174,6 +176,7 @@ void VulkanViewport::startRendering() {
     setup.meshes = meshesOf(m_scene);
     setup.meshLock = m_meshLock; // a stroke or an undo may be writing them (ADR-011)
     setup.state = frameState();
+    setup.paintBudget = m_paintBudgetOverride;
 
     // The callbacks run on the render thread: forward each to the UI thread. The
     // thread is joined (or, if it hangs, disarmed) before this object goes, and Qt

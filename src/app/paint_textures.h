@@ -78,7 +78,9 @@ class PaintChannelTextures {
     // forgets what it had either way. Writer thread only.
     void setGpu(VulkanViewport::PaintJobSink sink, const render::PaintEngineInfo& budget);
     bool gpu() const { return static_cast<bool>(m_jobSink); }
-    paint::GpuTileCache* cache() { return m_cache.get(); }
+    // Shared: a GPU stroke keeps the cache it paints with alive, whatever happens to the
+    // channel meanwhile (M4 review F3).
+    const std::shared_ptr<paint::GpuTileCache>& cache() const { return m_cache; }
     // Shows composite tiles `keys` as the stack has them, without waiting (GPU mode).
     void show(const paint::ChannelStack& stack, std::span<const paint::TileKey> keys, uint64_t sourceNs) {
         if (gpu()) {
@@ -109,7 +111,7 @@ class PaintChannelTextures {
     std::map<int, Udim> m_udims;
     paint::TextureFormat m_format;
     VulkanViewport::PaintJobSink m_jobSink;
-    std::unique_ptr<paint::GpuTileCache> m_cache;
+    std::shared_ptr<paint::GpuTileCache> m_cache;
 };
 
 // The composite's tile `key` as a kTextureBlock-square image of the stack's format (zero

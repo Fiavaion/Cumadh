@@ -36,7 +36,7 @@ void copyBytes(const std::vector<std::byte>& bytes, std::size_t index, std::size
 } // namespace
 
 void PaintChannelTextures::setGpu(VulkanViewport::PaintJobSink sink, const render::PaintEngineInfo& budget) {
-    m_jobSink = std::move(sink);
+    m_jobSink = budget.ledger ? std::move(sink) : nullptr;
     if (!m_jobSink) {
         m_cache.reset();
         for (auto& [udim, entry] : m_udims) { // CPU patches again: a pyramid from scratch
@@ -45,12 +45,11 @@ void PaintChannelTextures::setGpu(VulkanViewport::PaintJobSink sink, const rende
         }
         return;
     }
-    const auto slotCount = static_cast<uint32_t>(
-        (std::min<VkDeviceSize>)(budget.poolBytes / paint::tileByteSize(m_format), 0xFFFFFFF0u));
-    if (!m_cache) {
-        m_cache = std::make_unique<paint::GpuTileCache>(m_format, slotCount);
+    // The engine's ledger is the one budget (paint/gpu_budget.h): a new engine (a render thread
+    // that started again) has a new one, and the cache starts over in it.
+    if (!m_cache || m_cache->budget() != budget.ledger) {
+        m_cache = std::make_shared<paint::GpuTileCache>(m_format, budget.ledger);
     } else {
-        m_cache->setMaxSlots(slotCount);
         m_cache->invalidate();
     }
 }
@@ -79,7 +78,7 @@ std::size_t PaintChannelTextures::flushGpu(paint::ChannelStack& stack, WorkerPoo
         visible += layer.visible ? 1 : 0;
     }
     // Keys per job: every layer's tile and the composite of each fit twice over.
-    const std::size_t chunk = (std::max<std::size_t>)(1, m_cache->maxSlots() / (visible * 2));
+    const std::size_t chunk = (std::max<std::size_t>)(1, m_cache->plannableSlots() / (visible * 2));
     paint::Tile tile(m_format);
     std::vector<paint::TileKey> failed;
     for (std::size_t first = 0; first < keys.size(); first += chunk) {
@@ -159,7 +158,7 @@ std::size_t PaintChannelTextures::flushGpu(paint::ChannelStack& stack, WorkerPoo
 
 void PaintChannelTextures::showGpu(const paint::ChannelStack& stack, std::span<const paint::TileKey> keys,
                                    uint64_t sourceNs) {
-    const std::size_t chunk = (std::max<std::size_t>)(1, m_cache->maxSlots() / 2);
+    const std::size_t chunk = (std::max<std::size_t>)(1, m_cache->plannableSlots() / 2);
     const int perSide = stack.side() / paint::kTileSide;
     for (std::size_t first = 0; first < keys.size(); first += chunk) {
         const std::span<const paint::TileKey> run =

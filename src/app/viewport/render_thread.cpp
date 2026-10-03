@@ -359,7 +359,8 @@ bool RenderThread::start() {
     }
 
     RenderInfo started;
-    m_paintEngine = render::PaintEngine::create(*m_device, m_renderer->liveTextures(), started.paintWhy);
+    m_paintEngine = render::PaintEngine::create(*m_device, m_renderer->liveTextures(), started.paintWhy,
+                                                m_setup.paintBudget);
     if (m_paintEngine) {
         started.gpuPainting = true;
         started.paintBudget = m_paintEngine->info();

@@ -216,7 +216,8 @@ int main(int argc, char** argv) {
         std::size_t undoBytes = 0;
         if (options.gpuFront) {
             // The GPU path's CPU half: build each batch's work and drop it.
-            GpuTileCache cache(stack.format(), 1u << 20);
+            GpuTileCache cache(stack.format(),
+                               std::make_shared<GpuMemoryBudget>(uint64_t{1} << 36, uint64_t{1} << 34));
             double words = 0.0;
             double uploads = 0.0;
             for (int s = 0; s < options.strokes; ++s) {

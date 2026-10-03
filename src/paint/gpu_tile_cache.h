@@ -20,15 +20,22 @@
 // copies. Everything a work in progress refers to is also safe: entries used by the current
 // work (since beginWork) are not evicted while it is built.
 //
-// Room: the pool grows by doubling from 64 slots up to `maxSlots` (the engine's budget,
-// RenderInfo); when it is full, the least recently used unpinned entries not used by the
-// current work are evicted, a quarter of the resident ones at a time. If nothing can be
-// evicted the request fails (kGpuNone) and the caller paints on the CPU instead.
+// Room: the pool grows by doubling from 64 slots, each growth reserved first in the shared
+// GpuMemoryBudget (gpu_budget.h: the one account the engine allocates by, M4 review B2), up
+// to one pool buffer's limit; when the budget has less than a doubling left the pool grows
+// by what is left. When it cannot grow, the least recently used unpinned entries not used by
+// the current work are evicted, a quarter of the resident ones at a time. If nothing can be
+// evicted the request fails (kGpuNone) and the caller paints on the CPU instead. A refused
+// growth changes nothing: capacity only ever holds what was reserved. The stroke masks are a
+// second pool reserved the same way.
 //
 // invalidate() forgets every entry (the CPU changed tiles behind the cache's back: undo,
 // redo, a layer command, a loaded document; or the GPU lost its pools): the next work is
-// marked `fresh`. Pinned entries must not exist then (no stroke in progress).
+// marked `fresh`. reset() also gives the pools back to the budget and takes a new GpuChannel,
+// so the engine drops the old pools (after a job was refused, when what the GPU holds is not
+// known). Pinned entries must not exist then (no stroke in progress).
 
+#include "paint/gpu_budget.h"
 #include "paint/gpu_work.h"
 #include "paint/tiled_texture.h"
 
@@ -41,21 +48,35 @@
 
 namespace cre::paint {
 
+// One stroke mask slot: a float per texel of a 64 x 64 tile (the engine's mask pool).
+inline constexpr std::size_t kMaskTileBytes = std::size_t{kTileSide} * kTileSide * sizeof(float);
+
 class GpuTileCache {
   public:
     static constexpr uint32_t kInitialSlots = 64;
 
-    GpuTileCache(const TextureFormat& format, uint32_t maxSlots);
+    GpuTileCache(const TextureFormat& format, std::shared_ptr<GpuMemoryBudget> budget);
+    ~GpuTileCache(); // gives its pools back to the budget
+    GpuTileCache(const GpuTileCache&) = delete;
+    GpuTileCache& operator=(const GpuTileCache&) = delete;
 
     std::shared_ptr<const GpuChannel> channel() const { return m_channel; }
+    const std::shared_ptr<GpuMemoryBudget>& budget() const { return m_budget; }
     const TextureFormat& format() const { return m_format; }
     std::size_t tileBytes() const { return m_tileBytes; }
+    // The most slots one pool may have (the budget's pool limit).
     uint32_t maxSlots() const { return m_maxSlots; }
-    void setMaxSlots(uint32_t count) { m_maxSlots = count > m_capacity ? count : m_capacity; }
+    // The slots a work may plan for: one pool's limit, within what the budget lets tile pools
+    // hold (other channels' pools may still take some).
+    uint32_t plannableSlots() const {
+        const uint64_t tiles = m_budget->tileLimit() / m_tileBytes;
+        return tiles < m_maxSlots ? static_cast<uint32_t>(tiles) : m_maxSlots;
+    }
     uint32_t capacity() const { return m_capacity; }
     std::size_t residentCount() const { return m_entries.size(); }
 
     void invalidate();
+    void reset();
     bool fresh() const { return m_fresh; }
 
     // Starts and ends building `work`: sets its channel and freshness, then the pool sizes.
@@ -82,6 +103,7 @@ class GpuTileCache {
     uint32_t maskSlot(GpuWork& work);
     void releaseMasks() { m_masksUsed = 0; }
     uint32_t maskCapacity() const { return m_maskCapacity; }
+    uint32_t masksInUse() const { return m_masksUsed; }
 
   private:
     struct Entry {
@@ -92,13 +114,18 @@ class GpuTileCache {
     using Id = std::pair<uint32_t, TileKey>; // (layer id, 0 for the composite; key)
 
     uint32_t take(); // a free slot, growing or evicting; kGpuNone if none
-    bool evict();    // frees some slots; false if nothing can go
+    // The capacity a pool of `current` slots (of `slotBytes` each, at most `most`) may grow
+    // to now, reserved in the budget; `current` if it cannot grow.
+    uint32_t grow(uint32_t current, uint32_t most, std::size_t slotBytes, bool tiles);
+    bool evict(); // frees some slots; false if nothing can go
     Entry* touch(const Id& id);
 
     TextureFormat m_format;
     std::size_t m_tileBytes = 0;
+    std::shared_ptr<GpuMemoryBudget> m_budget;
     std::shared_ptr<GpuChannel> m_channel;
     uint32_t m_maxSlots = 0;
+    uint32_t m_maxMasks = 0;
     uint32_t m_capacity = 0;
     std::vector<uint32_t> m_free;
     std::map<Id, Entry> m_entries;

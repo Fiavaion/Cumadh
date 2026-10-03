@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <map>
 #include <memory>
+#include <string>
 #include <vector>
 
 namespace cre::render {
@@ -41,14 +42,30 @@ struct PaintEngine::Slot {
 
 // A channel's buffers on the GPU.
 struct PaintEngine::Channel {
+    Channel() = default;
+    Channel(const Channel&) = delete;
+    Channel& operator=(const Channel&) = delete;
+    ~Channel() {
+        if (ledger) {
+            ledger->release(pyramidReserved);
+        }
+    }
+
     std::weak_ptr<const paint::GpuChannel> source;
     paint::TextureFormat format;
     std::size_t tileBytes = 0;
-    gpu::Buffer pool;
-    gpu::Buffer masks;
+    gpu::Buffer pool;  // reserved in the ledger by the channel's tile cache
+    gpu::Buffer masks; // likewise
     gpu::Buffer pyramid;
     uint32_t pyramidWords = 0; // in use
     std::map<const LiveTexture*, Pyramid> pyramids;
+    std::shared_ptr<paint::GpuMemoryBudget> ledger;
+    uint64_t pyramidReserved = 0; // bytes of the pyramid buffer reserved in the ledger
+    // A job of this channel was refused: later works build on paint the GPU never did and are
+    // refused the same way until a fresh one.
+    bool refused = false;
+    std::string refusedWhy;
+    paint::GpuReadback::Failure refusedKind = paint::GpuReadback::Failure::Lost;
 };
 
 } // namespace cre::render

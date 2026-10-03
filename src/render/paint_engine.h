@@ -16,12 +16,15 @@
 //
 // Refusals (the job's readback then reports failure at once): a job that relies on pools
 // this engine does not have (not `fresh`: a render thread that started again), pools past
-// the budget, no GPU memory, a device that stopped answering.
+// the budget (reported as a budget failure: GpuReadback::Failure::Budget), no GPU memory, a
+// device that stopped answering. After a refusal the channel's later works are refused too
+// until a fresh one (the cache reset): they would build on paint the GPU never did.
 //
 // Render thread only (the device's thread).
 
 #include "gpu/pipeline.h"
 #include "gpu/resources.h"
+#include "paint/gpu_budget.h"
 #include "paint/gpu_work.h"
 #include "render/live_texture.h"
 
@@ -53,7 +56,18 @@ struct PaintJob {
 
 struct PaintEngineInfo {
     VkDeviceSize poolBytes = 0;   // the most one pool (tiles or masks) of a channel may take
-    VkDeviceSize budgetBytes = 0; // all pools of all channels together
+    VkDeviceSize budgetBytes = 0; // all pools, masks and pyramids of all channels together
+    // The one account of that memory (paint/gpu_budget.h, M4 review B2): the channels' tile
+    // caches reserve their pools in it, the engine its pyramids, so neither plans for room the
+    // other would refuse.
+    std::shared_ptr<paint::GpuMemoryBudget> ledger;
+};
+
+// Smaller limits than the device's, for tests and benchmarks that reproduce a GPU with less
+// memory (`cre --paint-gpu-budget`). Zero: the device's own.
+struct PaintBudgetOverride {
+    VkDeviceSize budgetBytes = 0;
+    VkDeviceSize poolBytes = 0;
 };
 
 class PaintEngine {
@@ -61,7 +75,7 @@ class PaintEngine {
     // Null, with `why`, if the device cannot run the paint shaders (fewer than 8 storage
     // buffers per stage, 256 invocations per workgroup or 16 KB of shared memory).
     static std::unique_ptr<PaintEngine> create(gpu::Device& device, LiveTextureStore& textures,
-                                               std::string& why);
+                                               std::string& why, PaintBudgetOverride budget = {});
     ~PaintEngine();
     PaintEngine(const PaintEngine&) = delete;
     PaintEngine& operator=(const PaintEngine&) = delete;
@@ -98,7 +112,7 @@ class PaintEngine {
     };
 
     PaintEngine(gpu::Device& device, LiveTextureStore& textures);
-    bool init(std::string& why);
+    bool init(std::string& why, PaintBudgetOverride budget);
     const gpu::Pipeline* pipeline(int shader, const std::vector<uint32_t>& constants);
     bool waitForSlot(Slot& slot);
     // A slot's job has finished: its timing and readback.
@@ -107,8 +121,9 @@ class PaintEngine {
     void poll();
     bool ensureBuffer(gpu::Buffer& buffer, VkDeviceSize bytes, VkBufferUsageFlags usage,
                       gpu::MemoryUsage memory, Slot& slot, bool keepContents, VkCommandBuffer commands);
-    bool record(PaintJob& job, Slot& slot, Channel& channel, std::string& error);
-    VkDeviceSize channelBytes() const;
+    // False with `error` and its kind when the job cannot be recorded.
+    bool record(PaintJob& job, Slot& slot, Channel& channel, std::string& error,
+                paint::GpuReadback::Failure& kind);
 
     gpu::Device& m_device;
     LiveTextureStore& m_textures;

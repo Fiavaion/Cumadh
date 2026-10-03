@@ -134,7 +134,9 @@ GpuPaintCaseResult fallback(bool budget, VulkanViewport& viewport) {
         std::make_unique<PaintChannelTextures>(*stack, udims, MaterialChannel::Diffuse);
     render::PaintEngineInfo info = viewport.paintBudget();
     if (budget) {
+        // A ledger of 24 tiles a pool: fewer than the stroke paints (the cache plans by it).
         info.poolBytes = 24 * paint::tileByteSize(kFormat);
+        info.ledger = std::make_shared<paint::GpuMemoryBudget>(2 * info.poolBytes, info.poolBytes);
     }
     const VulkanViewport::PaintJobSink dropping = [](std::shared_ptr<render::PaintJob>, uint64_t) {};
     object->textures[paint::PaintChannel::Diffuse]->setGpu(budget ? viewport.paintJobSink() : dropping, info);

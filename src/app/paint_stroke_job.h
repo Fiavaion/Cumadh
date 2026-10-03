@@ -113,6 +113,9 @@ class PaintStrokeJob final : public sculpt::WorkerStroke {
     WorkerPool* m_pool = nullptr;
     paint::ChannelStack* m_stack = nullptr;
     std::shared_ptr<const paint::UvCoverage> m_coverage;
+    // The GPU stroke's cache, declared before the stroke so it outlives it: the channel may
+    // replace its own (a renderer restart) while a stroke still holds this one (M4 review F3).
+    std::shared_ptr<paint::GpuTileCache> m_cache;
     std::unique_ptr<paint::PaintStroke> m_stroke;
     std::unique_ptr<paint::GpuPaintStroke> m_gpuStroke;
     PaintChannelTextures* m_textures = nullptr; // null: the channel is not shown

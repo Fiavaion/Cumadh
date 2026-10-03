@@ -9,13 +9,54 @@ namespace {
 
 std::atomic<uint64_t> g_nextSerial{1};
 
+std::shared_ptr<GpuChannel> newChannel(const TextureFormat& format) {
+    auto channel = std::make_shared<GpuChannel>();
+    channel->format = format;
+    channel->serial = g_nextSerial.fetch_add(1);
+    return channel;
+}
+
+uint32_t slotsWithin(uint64_t bytes, std::size_t slotBytes) {
+    return static_cast<uint32_t>(std::min<uint64_t>(bytes / slotBytes, 0xFFFFFFF0u));
+}
+
 } // namespace
 
-GpuTileCache::GpuTileCache(const TextureFormat& format, uint32_t maxSlots)
-    : m_format(format), m_tileBytes(tileByteSize(format)), m_channel(std::make_shared<GpuChannel>()),
-      m_maxSlots(maxSlots) {
-    m_channel->format = format;
-    m_channel->serial = g_nextSerial.fetch_add(1);
+GpuTileCache::GpuTileCache(const TextureFormat& format, std::shared_ptr<GpuMemoryBudget> budget)
+    : m_format(format), m_tileBytes(tileByteSize(format)), m_budget(std::move(budget)),
+      m_channel(newChannel(format)), m_maxSlots(slotsWithin(m_budget->poolLimit(), m_tileBytes)),
+      m_maxMasks(slotsWithin(m_budget->poolLimit(), kMaskTileBytes)) {}
+
+GpuTileCache::~GpuTileCache() {
+    m_budget->release(uint64_t{m_capacity} * m_tileBytes + uint64_t{m_maskCapacity} * kMaskTileBytes);
+}
+
+void GpuTileCache::reset() {
+    m_budget->release(uint64_t{m_capacity} * m_tileBytes + uint64_t{m_maskCapacity} * kMaskTileBytes);
+    m_capacity = 0;
+    m_maskCapacity = 0;
+    m_channel = newChannel(m_format); // the engine lets the old pools go
+    invalidate();
+}
+
+uint32_t GpuTileCache::grow(uint32_t current, uint32_t most, std::size_t slotBytes, bool tiles) {
+    if (current >= most) {
+        return current;
+    }
+    // A doubling, or what the budget has left.
+    uint32_t target = std::min(most, std::max(kInitialSlots, current * 2));
+    const uint64_t limit = tiles ? m_budget->tileLimit() : m_budget->total();
+    const uint64_t used = m_budget->used();
+    const uint64_t room = used < limit ? (limit - used) / slotBytes : 0;
+    target = static_cast<uint32_t>(std::min<uint64_t>(target, current + room));
+    while (target > current) {
+        const uint64_t bytes = uint64_t{target - current} * slotBytes;
+        if (tiles ? m_budget->reserveTiles(bytes) : m_budget->reserve(bytes)) {
+            return target;
+        }
+        target = current + (target - current) / 2; // another channel took some meanwhile
+    }
+    return current;
 }
 
 void GpuTileCache::invalidate() {
@@ -75,8 +116,8 @@ bool GpuTileCache::evict() {
 }
 
 uint32_t GpuTileCache::take() {
-    if (m_free.empty() && m_capacity < m_maxSlots) {
-        const uint32_t grown = std::min(m_maxSlots, std::max(kInitialSlots, m_capacity * 2));
+    if (m_free.empty()) {
+        const uint32_t grown = grow(m_capacity, m_maxSlots, m_tileBytes, true);
         for (uint32_t slot = grown; slot-- > m_capacity;) {
             m_free.push_back(slot);
         }
@@ -162,10 +203,10 @@ void GpuTileCache::unpinAll() {
 
 uint32_t GpuTileCache::maskSlot(GpuWork& work) {
     if (m_masksUsed == m_maskCapacity) {
-        if (m_maskCapacity >= m_maxSlots) {
+        m_maskCapacity = grow(m_maskCapacity, m_maxMasks, kMaskTileBytes, false);
+        if (m_masksUsed == m_maskCapacity) {
             return kGpuNone;
         }
-        m_maskCapacity = std::min(m_maxSlots, std::max(kInitialSlots, m_maskCapacity * 2));
     }
     const uint32_t slot = m_masksUsed++;
     work.zeroMasks.push_back(slot);

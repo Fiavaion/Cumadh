@@ -91,12 +91,15 @@ class GpuPaintStroke {
     const PaintStrokeStats& stats() const { return m_stats; }
     // Between begin() and apply() or abandon().
     bool active() const { return m_started; }
-    // A readback failed or did not come back in time (rather than the budget being full).
+    // A readback failed or did not come back in time (rather than the budget being full: no
+    // room in the cache, or a job the engine refused for the budget).
     bool lost() const { return m_lost; }
     // After apply(): the keys whose display must be shown again from the document (above),
     // ascending.
     const std::vector<TileKey>& droppedKeys() const { return m_dropped; }
-    // The keys the stroke touched so far, ascending (what a CPU replay must also repaint).
+    // The keys the stroke touched so far, ascending: what the GPU may have shown with this
+    // stroke's paint, so a CPU replay after abandon() must show them again from the document
+    // (PaintStrokeJob::fallBack marks them dirty).
     std::vector<TileKey> touchedKeys() const;
 
   private:

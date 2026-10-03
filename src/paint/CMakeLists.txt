@@ -19,6 +19,7 @@ add_library(cre_paint STATIC
   gpu_paint_pass.cpp
   gpu_paint_stroke.h
   gpu_paint_stroke.cpp
+  gpu_budget.h
   gpu_tile_cache.h
   gpu_tile_cache.cpp
   gpu_work.h

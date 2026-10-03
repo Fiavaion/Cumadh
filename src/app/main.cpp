@@ -191,6 +191,12 @@ int main(int argc, char* argv[]) {
         QApplication::translate(
             "main", "Paint on the CPU even where the GPU could (ADR-023): the reference path, for "
                     "benchmarks and comparisons."));
+    const QCommandLineOption paintGpuBudgetOption(
+        QStringLiteral("paint-gpu-budget"),
+        QApplication::translate(
+            "main", "Limit GPU painting to <total> MiB in all and <pool> MiB per pool (as "
+                    "\"total\" or \"total:pool\"), as on a GPU with less memory (tests, benchmarks)."),
+        QStringLiteral("total[:pool]"));
     const QCommandLineOption smokeProjectOption(
         QStringLiteral("smoke-project"),
         QApplication::translate(
@@ -335,6 +341,7 @@ int main(int argc, char* argv[]) {
         QStringLiteral("n"), QStringLiteral("300"));
     parser.addOption(smokeOption);
     parser.addOption(paintCpuOption);
+    parser.addOption(paintGpuBudgetOption);
     parser.addOption(smokeGpuPaintOption);
     parser.addOption(smokeRenderOption);
     parser.addOption(smokeNavOption);
@@ -514,6 +521,14 @@ int main(int argc, char* argv[]) {
     }
     cre::app::MainWindow window(&vulkan);
     window.paint()->setGpuPaintingAllowed(!parser.isSet(paintCpuOption));
+    if (parser.isSet(paintGpuBudgetOption)) {
+        const QStringList parts = parser.value(paintGpuBudgetOption).split(QLatin1Char(':'));
+        constexpr VkDeviceSize kMiB = VkDeviceSize{1} << 20;
+        cre::render::PaintBudgetOverride budget;
+        budget.budgetBytes = parts.value(0).toULongLong() * kMiB;
+        budget.poolBytes = parts.value(1).toULongLong() * kMiB;
+        window.viewport()->setPaintBudgetOverride(budget);
+    }
     window.setTabletApiInUse(cre::platform::activeTabletApi());
     window.show();
 

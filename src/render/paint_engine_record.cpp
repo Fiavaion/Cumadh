@@ -3,6 +3,7 @@
 #include "gpu/barrier.h"
 #include "gpu/device.h"
 #include "gpu/timestamps.h"
+#include "paint/gpu_tile_cache.h"
 #include "render/paint_engine_internal.h"
 #include "render/texture_data.h"
 
@@ -20,7 +21,7 @@ namespace {
 using paint::kGpuNone;
 
 constexpr uint32_t kBlockTexels = 5461; // 64 x 64 + 32 x 32 + ... + 1 x 1
-constexpr uint32_t kMaskBytes = 4096 * 4;
+constexpr auto kMaskBytes = static_cast<uint32_t>(paint::kMaskTileBytes);
 constexpr VkBufferUsageFlags kStorage =
     VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT;
 
@@ -71,7 +72,8 @@ struct Push {
 
 } // namespace
 
-bool PaintEngine::record(PaintJob& job, Slot& slot, Channel& channel, std::string& error) {
+bool PaintEngine::record(PaintJob& job, Slot& slot, Channel& channel, std::string& error,
+                         paint::GpuReadback::Failure& kind) {
     using namespace paint::gpu_layout;
     const gpu::DeviceFunctions& vk = m_device.vk();
     const VkCommandBuffer commands = slot.commands;
@@ -89,15 +91,15 @@ bool PaintEngine::record(PaintJob& job, Slot& slot, Channel& channel, std::strin
         slot.timed = true;
     }
 
-    // 1. The pools, within the budget.
+    // 1. The pools, reserved in the ledger by the channel's tile cache (gpu_budget.h): a work
+    // can only ask for more than one pool may hold if it was not built against this engine's
+    // ledger.
     const VkDeviceSize poolBytes = VkDeviceSize{work.poolSlots} * tileBytes;
     const VkDeviceSize maskBytes = VkDeviceSize{work.maskSlots} * kMaskBytes;
-    const VkDeviceSize growth = (poolBytes > channel.pool.size() ? poolBytes - channel.pool.size() : 0) +
-                                (maskBytes > channel.masks.size() ? maskBytes - channel.masks.size() : 0);
-    if (poolBytes > m_info.poolBytes || maskBytes > m_info.poolBytes ||
-        channelBytes() + growth > m_info.budgetBytes) {
+    if (poolBytes > m_info.poolBytes || maskBytes > m_info.poolBytes) {
         error = "the paint needs more GPU memory than its budget (" +
                 std::to_string(m_info.budgetBytes >> 20) + " MB)";
+        kind = paint::GpuReadback::Failure::Budget;
         return false;
     }
     if ((poolBytes > 0 &&
@@ -150,6 +152,21 @@ bool PaintEngine::record(PaintJob& job, Slot& slot, Channel& channel, std::strin
         }
         entry.pyramid = found->second;
         shown.emplace(tile.udim, std::move(entry));
+    }
+    // The pyramid's growth, reserved in the ledger first; refused, the new pyramids are
+    // forgotten again.
+    const uint64_t pyramidBytes = uint64_t{channel.pyramidWords} * 4;
+    if (pyramidBytes > channel.pyramidReserved) {
+        if (!m_info.ledger->reserve(pyramidBytes - channel.pyramidReserved)) {
+            std::erase_if(channel.pyramids,
+                          [&](const auto& entry) { return entry.second.firstWord >= oldPyramidWords; });
+            channel.pyramidWords = oldPyramidWords;
+            error = "the paint needs more GPU memory than its budget (" +
+                    std::to_string(m_info.budgetBytes >> 20) + " MB)";
+            kind = paint::GpuReadback::Failure::Budget;
+            return false;
+        }
+        channel.pyramidReserved = pyramidBytes;
     }
     if (channel.pyramidWords > 0 &&
         !ensureBuffer(channel.pyramid, VkDeviceSize{channel.pyramidWords} * 4, kStorage,

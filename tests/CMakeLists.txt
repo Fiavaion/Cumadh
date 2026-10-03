@@ -19,6 +19,7 @@ add_executable(cre_headless
   core/image/image_test.cpp
   core/image/udim_test.cpp
   core/material/material_test.cpp
+  core/math/run_catching_test.cpp
   core/math/stats_test.cpp
   core/math/vec_test.cpp
   core/math/worker_pool_test.cpp
@@ -55,6 +56,8 @@ add_executable(cre_headless
   io/import_test.cpp
   io/obj_test.cpp
   io/ply_test.cpp
+  io/project_file_support.h
+  io/project_limits_test.cpp
   io/project_test.cpp
   io/project_test_support.h
   io/stl_test.cpp
@@ -63,6 +66,7 @@ add_executable(cre_headless
   paint/blend_mode_test.cpp
   paint/channel_stack_test.cpp
   paint/dab_texels_test.cpp
+  paint/gpu_budget_test.cpp
   paint/gpu_paint_test.cpp
   paint/paint_brush_test.cpp
   paint/paint_layer_commands_test.cpp
@@ -88,6 +92,7 @@ add_executable(cre_headless
   sculpt/stroke_golden_test.cpp
   sculpt/stroke_sampler_test.cpp
   sculpt/stroke_test_support.h
+  sculpt/stroke_worker_jobs_test.cpp
   sculpt/stroke_worker_test.cpp
   sculpt/symmetry_golden_test.cpp
   sculpt/symmetry_test.cpp)

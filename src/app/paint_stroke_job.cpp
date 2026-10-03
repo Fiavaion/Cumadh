@@ -67,9 +67,10 @@ bool PaintStrokeJob::begin(WorkerPool& pool) {
         m_textures = it->second.get();
     }
     if (m_textures != nullptr && m_textures->gpu()) {
-        m_gpuStroke = std::make_unique<paint::GpuPaintStroke>(*m_stack, m_layer, m_mesh->level(level), *m_bvh,
-                                                              *m_coverage, m_settings, m_camera,
-                                                              *m_textures->cache(), &pool);
+        m_cache = m_textures->cache(); // kept alive for the stroke (M4 review F3)
+        m_gpuStroke =
+            std::make_unique<paint::GpuPaintStroke>(*m_stack, m_layer, m_mesh->level(level), *m_bvh,
+                                                    *m_coverage, m_settings, m_camera, *m_cache, &pool);
         return m_gpuStroke->begin();
     }
     m_stroke = std::make_unique<paint::PaintStroke>(*m_stack, m_layer, m_mesh->level(level), *m_bvh,
@@ -89,9 +90,16 @@ void PaintStrokeJob::add(const input::PointerSample& sample, Vec2 viewportPixels
 
 void PaintStrokeJob::fallBack(PaintFallback why) {
     spdlog::warn("A paint stroke goes on on the CPU ({})",
-                 why == PaintFallback::Budget ? "the GPU tile budget is full" : "the GPU readback was lost");
+                 why == PaintFallback::Budget ? "the GPU paint budget is full" : "the GPU readback was lost");
+    // The GPU may have shown the stroke's paint on these tiles; the replay below dirties only
+    // those it paints, so the rest are shown again from the document too (M4 review F4).
+    const std::vector<paint::TileKey> shown = m_gpuStroke->touchedKeys();
     m_gpuStroke->abandon();
     m_gpuStroke.reset();
+    m_cache.reset();
+    for (const paint::TileKey& key : shown) {
+        m_stack->markDirty(key);
+    }
     const std::size_t level = m_mesh->activeLevel();
     m_stroke = std::make_unique<paint::PaintStroke>(*m_stack, m_layer, m_mesh->level(level), *m_bvh,
                                                     *m_coverage, m_settings, m_camera, m_pool);
@@ -120,7 +128,7 @@ std::unique_ptr<Command> PaintStrokeJob::finish(std::string label) {
                 m_textures->show(*m_stack, m_gpuStroke->droppedKeys(), 0);
                 return delta;
             }
-            fallBack(PaintFallback::Lost);
+            fallBack(m_gpuStroke->lost() ? PaintFallback::Lost : PaintFallback::Budget);
         }
     }
     return m_stroke ? m_stroke->finish(std::move(label)) : nullptr;

@@ -27,6 +27,13 @@ using test::makePlane;
 constexpr int kSide = 512;
 const TextureFormat kRgba8{PixelType::UInt8, 4, ColorSpace::Srgb};
 
+// A budget whose pools hold `slots` tiles of `format` each (the total twice that, so the
+// tile headroom does not bind).
+std::shared_ptr<GpuMemoryBudget> slotBudget(const TextureFormat& format, uint32_t slots) {
+    const uint64_t pool = uint64_t{slots} * tileByteSize(format);
+    return std::make_shared<GpuMemoryBudget>(2 * pool, pool);
+}
+
 Tile filled(const TextureFormat& format, float value) {
     Tile tile(format);
     for (int texel = 0; texel < kTileTexels; ++texel) {
@@ -36,7 +43,7 @@ Tile filled(const TextureFormat& format, float value) {
 }
 
 TEST_CASE("GPU tile cache: slots grow by doubling and residents are reused", "[paint][gpu]") {
-    GpuTileCache cache(kRgba8, 1000);
+    GpuTileCache cache(kRgba8, slotBudget(kRgba8, 1000));
     GpuWork work;
     cache.beginWork(work);
     CHECK(work.fresh);
@@ -66,7 +73,7 @@ TEST_CASE("GPU tile cache: slots grow by doubling and residents are reused", "[p
 
 TEST_CASE("GPU tile cache: a full pool evicts the oldest entries but never pinned or in-use ones",
           "[paint][gpu]") {
-    GpuTileCache cache(kRgba8, 64);
+    GpuTileCache cache(kRgba8, slotBudget(kRgba8, 64));
     GpuWork first;
     cache.beginWork(first);
     for (uint32_t i = 0; i < 64; ++i) {
@@ -93,7 +100,7 @@ TEST_CASE("GPU tile cache: a full pool evicts the oldest entries but never pinne
 }
 
 TEST_CASE("GPU tile cache: invalidating forgets every tile and makes the next work fresh", "[paint][gpu]") {
-    GpuTileCache cache(kRgba8, 256);
+    GpuTileCache cache(kRgba8, slotBudget(kRgba8, 256));
     GpuWork work;
     cache.beginWork(work);
     const Tile tile = filled(kRgba8, 0.3f);
@@ -116,7 +123,7 @@ TEST_CASE("GPU tile cache: invalidating forgets every tile and makes the next wo
 }
 
 TEST_CASE("GPU tile cache: masks are cleared when handed out and refused past the budget", "[paint][gpu]") {
-    GpuTileCache cache(kRgba8, 64);
+    GpuTileCache cache(kRgba8, slotBudget(kRgba8, 64));
     GpuWork work;
     cache.beginWork(work);
     for (uint32_t i = 0; i < 64; ++i) {
@@ -302,7 +309,7 @@ TEST_CASE(
 
     uint32_t gpuTop = 0;
     const auto gpu = makeStack(gpuTop);
-    GpuTileCache cache(kRgba8, 1u << 16);
+    GpuTileCache cache(kRgba8, slotBudget(kRgba8, 1u << 16));
     FakeGpu fake;
     fake.layer = &cpu->layer(cpuTop)->texels;
     fake.composite = &cpu->composite();
@@ -330,6 +337,10 @@ TEST_CASE(
     REQUIRE(stroke.collect(std::chrono::seconds(10)));
     const std::unique_ptr<PaintStrokeDelta> delta = stroke.apply("gpu");
     REQUIRE(delta);
+    // The stroke's masks went back: a painter that kept them would run out after a few
+    // strokes and paint every later one twice (M4 review B2: the mutant survived).
+    CHECK(cache.maskCapacity() > 0);
+    CHECK(cache.masksInUse() == 0);
 
     CHECK(test::matches(gpu->layer(gpuTop)->texels, test::snapshotOf(cpu->layer(cpuTop)->texels)));
     CHECK(test::matches(gpu->composite(), test::snapshotOf(cpu->composite())));
@@ -351,7 +362,7 @@ TEST_CASE("GPU stroke: abandoning it leaves the document as at its start and the
     const uint32_t layer = stack.addLayer("paint");
     prefill(stack, layer, 0, 16);
     const test::Snapshot before = test::snapshotOf(stack.layer(layer)->texels);
-    GpuTileCache cache(kRgba8, 4096);
+    GpuTileCache cache(kRgba8, slotBudget(kRgba8, 4096));
     PaintSettings settings;
     settings.preset.size = 60.0f;
     GpuPaintStroke stroke(stack, layer, fixture->mesh, *fixture->bvh, fixture->coverage, settings,
@@ -375,7 +386,7 @@ TEST_CASE("GPU stroke: a stroke too large for the tile budget fails to build", "
     const auto fixture = makeFixture(makePlane(16), kSide);
     ChannelStack stack(PaintChannel::Diffuse, kSide, kRgba8);
     const uint32_t layer = stack.addLayer("paint");
-    GpuTileCache cache(kRgba8, 8); // fewer slots than one dab's tiles
+    GpuTileCache cache(kRgba8, slotBudget(kRgba8, 8)); // fewer slots than one dab's tiles
     PaintSettings settings;
     GpuPaintStroke stroke(stack, layer, fixture->mesh, *fixture->bvh, fixture->coverage, settings,
                           test::planeCamera(), cache);
@@ -389,7 +400,7 @@ TEST_CASE("GPU stroke: a failed readback stops the stroke at its next batch", "[
     const auto fixture = makeFixture(makePlane(32), kSide);
     ChannelStack stack(PaintChannel::Diffuse, kSide, kRgba8);
     const uint32_t layer = stack.addLayer("paint");
-    GpuTileCache cache(kRgba8, 1u << 16);
+    GpuTileCache cache(kRgba8, slotBudget(kRgba8, 1u << 16));
     PaintSettings settings;
     settings.preset.size = 40.0f;
     GpuPaintStroke stroke(stack, layer, fixture->mesh, *fixture->bvh, fixture->coverage, settings,

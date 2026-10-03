@@ -33,13 +33,14 @@ void GpuReadback::complete(std::vector<std::byte> bytes) {
     m_changed.notify_all();
 }
 
-void GpuReadback::fail(std::string why) {
+void GpuReadback::fail(std::string why, Failure kind) {
     {
         const std::lock_guard lock(m_mutex);
         if (m_state != State::Pending) {
             return;
         }
         m_error = std::move(why);
+        m_failure = kind;
         m_state = State::Failed;
     }
     m_changed.notify_all();
@@ -54,6 +55,11 @@ GpuReadback::State GpuReadback::wait(std::chrono::milliseconds timeout) {
 GpuReadback::State GpuReadback::state() const {
     const std::lock_guard lock(m_mutex);
     return m_state;
+}
+
+GpuReadback::Failure GpuReadback::failure() const {
+    const std::lock_guard lock(m_mutex);
+    return m_failure;
 }
 
 std::string GpuReadback::error() const {

@@ -114,9 +114,13 @@ struct GpuDisplayTile {
 class GpuReadback {
   public:
     enum class State { Pending, Done, Failed };
+    // Why it failed: the paint budget was full (the GPU did nothing wrong), or the job was
+    // lost (refused for another reason, dropped, timed out).
+    enum class Failure { Lost, Budget };
 
     void complete(std::vector<std::byte> bytes);
-    void fail(std::string why); // nothing if already done or failed
+    void fail(std::string why, Failure kind = Failure::Lost); // nothing if already done or failed
+    Failure failure() const;
     State wait(std::chrono::milliseconds timeout);
     State state() const;
     // Valid once Done.
@@ -132,6 +136,7 @@ class GpuReadback {
     State m_state = State::Pending;
     std::vector<std::byte> m_bytes;
     std::string m_error;
+    Failure m_failure = Failure::Lost;
     double m_gpuMs = -1.0;
 };
 
