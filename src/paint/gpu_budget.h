@@ -12,7 +12,9 @@
 // painted twice, on the GPU and again on the CPU.)
 //
 // Tile pools may take the total less a headroom (a quarter) kept for the stroke masks and
-// the pyramids, which may use everything that is free. A stroke holds per painted tile its
+// the pyramids; masks may take everything free but the last thirty-second, which only the
+// pyramids use (a UDIM tile's pyramid is 87 KB at 8 k: without it a job past the masks
+// would be refused for want of a few kilobytes). A stroke holds per painted tile its
 // live tile, its start copy and (mostly) a composite tile in the tile pool and one mask, so
 // its masks are at most a third of what it holds in tiles: a quarter of the total always
 // leaves room for the masks of what three quarters can hold. A pool or mask buffer is also
@@ -33,12 +35,15 @@ class GpuMemoryBudget {
     uint64_t poolLimit() const { return m_poolLimit; }
     // What tile pools may hold together: the total less the headroom above.
     uint64_t tileLimit() const { return m_total - m_total / 4; }
+    // What tile pools and masks may hold together.
+    uint64_t maskLimit() const { return m_total - m_total / 32; }
     uint64_t used() const { return m_used.load(); }
 
     // Takes `bytes` if the total stays within `limit` (total() by default). False: nothing
     // was taken.
     bool reserve(uint64_t bytes) { return reserveWithin(bytes, m_total); }
     bool reserveTiles(uint64_t bytes) { return reserveWithin(bytes, tileLimit()); }
+    bool reserveMasks(uint64_t bytes) { return reserveWithin(bytes, maskLimit()); }
     void release(uint64_t bytes) { m_used.fetch_sub(bytes); }
 
   private:

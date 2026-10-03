@@ -78,6 +78,16 @@ TEST_CASE("GPU budget: tile pools stop at the headroom and every byte goes back"
         cache.endWork(work);
         CHECK(ledger->used() ==
               uint64_t{cache.capacity()} * kTile + uint64_t{cache.maskCapacity()} * kMaskTileBytes);
+        // Masks may take the rest but a thirty-second, which a display pyramid can still have.
+        GpuWork masks;
+        cache.beginWork(masks);
+        while (cache.maskSlot(masks) != kGpuNone) {
+        }
+        cache.endWork(masks);
+        CHECK(ledger->used() <= ledger->maskLimit());
+        CHECK(ledger->reserve(ledger->total() / 64)); // what the engine's pyramid asks for
+        ledger->release(ledger->total() / 64);
+        cache.releaseMasks();
         cache.reset();
         CHECK(ledger->used() == 0);
         CHECK(cache.capacity() == 0);

@@ -147,6 +147,14 @@ set_tests_properties(cre_bench_stroke_small PROPERTIES LABELS "gpu;bench" TIMEOU
 # 8 k measurement is run by hand in release (docs/STATUS.md). Label `bench`: not in CI.
 add_test(NAME cre_bench_paint_small COMMAND cre --bench-paint 10000 --bench-strokes 2 --bench-side 1024)
 set_tests_properties(cre_bench_paint_small PROPERTIES LABELS "gpu;bench" TIMEOUT 300)
+# GPU painting on a GPU whose pool limit is its whole paint budget (a card with up to 4 GB,
+# here scaled to 8 MB at 1024 x 1024): every stroke stays on the GPU and no job is refused
+# (M4 review B2: nearly every job was refused and every stroke painted twice). Not a
+# benchmark: the counts are the test.
+add_test(NAME cre_paint_pool_equals_budget
+  COMMAND cre --bench-paint 10000 --bench-strokes 2 --bench-side 1024 --paint-gpu-budget 8)
+set_tests_properties(cre_paint_pool_equals_budget PROPERTIES LABELS gpu TIMEOUT 300
+  FAIL_REGULAR_EXPRESSION "\"fallbacks\": [1-9];\"refusedJobs\": [1-9]")
 
 # Layer visibility benchmark (PRD M3 "10 layers at level 5 on a 5 M mesh: toggling
 # visibility < 100 ms") at a small size; 5 M is run by hand in release (docs/STATUS.md).

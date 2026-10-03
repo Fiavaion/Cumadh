@@ -45,13 +45,13 @@ uint32_t GpuTileCache::grow(uint32_t current, uint32_t most, std::size_t slotByt
     }
     // A doubling, or what the budget has left.
     uint32_t target = std::min(most, std::max(kInitialSlots, current * 2));
-    const uint64_t limit = tiles ? m_budget->tileLimit() : m_budget->total();
+    const uint64_t limit = tiles ? m_budget->tileLimit() : m_budget->maskLimit();
     const uint64_t used = m_budget->used();
     const uint64_t room = used < limit ? (limit - used) / slotBytes : 0;
     target = static_cast<uint32_t>(std::min<uint64_t>(target, current + room));
     while (target > current) {
         const uint64_t bytes = uint64_t{target - current} * slotBytes;
-        if (tiles ? m_budget->reserveTiles(bytes) : m_budget->reserve(bytes)) {
+        if (tiles ? m_budget->reserveTiles(bytes) : m_budget->reserveMasks(bytes)) {
             return target;
         }
         target = current + (target - current) / 2; // another channel took some meanwhile
