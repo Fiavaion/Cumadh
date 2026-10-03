@@ -83,7 +83,8 @@ old offsets) for touched nodes only. Memory-capped ring; oldest entries coalesce
 Topology-changing ops (subdivide, remesh) store full snapshots.
 As built (ADR-010, `core/undo/`): no BVH node ids yet (a stroke delta lists its vertices
 and the caller maps them to nodes); level operations keep what they remove instead of a
-copy of the whole mesh.
+copy of the whole mesh. A remesh (ADR-024, `remesh/remesh_command.h`) keeps the whole
+multires mesh it replaces and swaps it back on undo.
 
 ## 3. Stroke pipeline
 
@@ -201,7 +202,9 @@ worker holds it per batch, undo and redo for their whole job, a starting render 
 while it uploads the shown meshes, and UI-thread readers of shown meshes (pivot pick,
 framing, the object under a new stroke) try it for 100 ms and skip their work if they
 cannot get it. Workers share ownership of the scene and the lock, and the main window
-joins them before its children are destroyed (ADR-011 "Lifetime").
+joins them before its children are destroyed (ADR-011 "Lifetime"). A remesh (ADR-024)
+runs on a `BackgroundJob` holding the lock only while it copies the source level, and is
+applied on the level worker under the lock.
 
 ## 8. Project format (`.cre`)
 
@@ -248,6 +251,7 @@ or EXR (float) per UDIM tile; `presets/` is not written yet (M6).
 | ADR-021 | 2026-10-02 | FBX export through Cré's own binary FBX 7.4 writer (geometry, UVs, Phong material, textures; checked by ufbx and a scripted Blender import), not Assimp; OBJ export with an MTL; export writes the shown or a chosen level, copies textures, paint composites (and layers) per UDIM tile, and sculpt layers flattened or one mesh file per layer |
 | ADR-022 | 2026-10-02 | Paint textures on the GPU change in place: one image per painted UDIM tile, made all zero, then written only by patches of the changed 64 x 64 blocks with their mip texels, computed on the CPU exactly as a full upload computes them, recorded into the next frame through the slot's staging buffer and applied in the order they were made |
 | ADR-023 | 2026-10-02 | GPU texture painting (amends ADR-002 for paint, ADR-019's display and ADR-022's patches on GPU-mode channels): the stroke worker keeps the CPU front half (sampler, ray cast, faces, binned UV triangles, op and alpha frames) and posts each batch as a job; the render thread runs compute passes over 64 x 64 texel tiles in a per-channel tile pool (a cache of the CPU tiles), composites, writes the display's blocks and mips, and reads back at pen-up; CPU tiles stay authoritative between strokes, undo/save/export unchanged; GPU within 1 LSB of the CPU reference, deterministic per device; CPU path kept for tests and as fallback; one GPU memory ledger for tile pools, masks and pyramids, kept by the caches and the engine alike, and MoltenVK's fast math off (amended 2026-10-03) |
+| ADR-024 | 2026-10-03 | Remesh: QuadriFlow vendored without Boost, `exit()` or minisat (BSD-3-Clause-LBNL; a two-step max flow, SimplicialLLT, OpenMP), behind `cre_remesh` with field constraints as the guide-curve hook; symmetry by cutting, remeshing one half and welding its mirror; the frozen region's smoothed border as feature edges and line constraints; curvature-driven adaptive density; reprojection level by level through the bake's ray casting correspondence; sculpt layers flattened, the freeze mask carried, paint taken off with the old mesh; one undoable whole-mesh swap; a cancellable background job |
 
 ADR-009 amended 2026-10-02 (M4 slice 1, TD-006): on dense levels BVH leaves are cut below a base face into *cells* (runs of a lower level's face descendants), so a leaf never exceeds 1024 faces.
 
@@ -1890,3 +1894,110 @@ compute shaders only, on any 1.3 device (MoltenVK on Apple M2, lavapipe in the L
   9.7-11.0 ms, max 33-91 ms); the CPU path 2162 / 2800 ms and 305 / 420 ms. GPU time 1.08 ms
   per dab at spacing 0.1 (jobs p50 1.7 ms, p95 3.7 ms), the worker's CPU 3.6-5.2 ms per batch;
   undo bit-exact and no validation error in every run. **Passed.**
+
+### ADR-024: remesh and reprojection
+
+**Status: accepted and implemented (2026-10-03, M5 slice 1).** PRD M5: "QuadriFlow
+integration: target polycount, adaptive density, preserve sharp edges, symmetry,
+keep-freeze-as-boundary" and "Project multires detail from old mesh onto new remeshed base",
+with the musts "Remesh of a 2 M-tri scan to 20 k quads completes < 30 s; output >= 98 % quads;
+no non-manifold edges" and "Reprojected detail after remesh differs from source by < 0.2 %
+bbox diagonal". Cré extension: Mudbox has no remesher, so no MUDBOX_PARITY section applies.
+What a remesh does to an object's levels, layers, mask and paint, and how it is undone, are
+hard to change once users rely on them; the vendored solver's changes are hard to carry
+forward. Code: `src/remesh` (`cre_remesh`, Qt- and Vulkan-free, in the link-graph and include
+checks), `third_party/quadriflow`, `app/remesh_controller.h`, `app/remesh_dialog.h`; tests
+`tests/remesh` (16 cases, `[remesh]`), `cre_remesh_bench`, `cre --smoke-remesh`.
+
+- **QuadriFlow, vendored** (`third_party/quadriflow`, `README.cre.md`, every change in
+  `patches/cre.patch`). Upstream's licence is BSD-3-Clause with the LBNL "Enhancements"
+  paragraph (RESEARCH §5 had said Apache-2; Blender's README says MIT). Only the remesher's
+  files; LEMON 1.3.1's headers (BSL-1.0) header-only; Eigen from vcpkg with `EIGEN_MPL2_ONLY`.
+  Changes: no Boost (Boykov-Kolmogorov from Blender's MIT adaptation of Boost.Graph's header:
+  LEMON's push-relabel `Preflow` was tried and gave a quarter of the quads asked for, since a
+  maximum flow is not unique and QuadriFlow relies on Boykov-Kolmogorov's short paths); every
+  `exit()` a `std::runtime_error`; the SAT pass that ran an external `minisat` through
+  `system()` removed; `rand()` replaced by pcg32 (same field on every platform, no global
+  state); split vertices remember their parents (so per-vertex data follows Initialize's edge
+  splits); a per-vertex target scale for adaptive density; `SimplicialLLT` under
+  `EIGEN_MPL2_ONLY` (MPL-2 since Eigen 3.4; SparseLU took a second a solve); the integer flow
+  solved first in the region within 16 arcs of an unbalanced equation, then on the whole graph
+  from the residuals that left (a maximum flow of the whole graph either way); OpenMP where the
+  compiler has it (results do not depend on the thread count: the field solves run in
+  graph-colouring phases), `EIGEN_DONT_PARALLELIZE` (Eigen's own OpenMP made each solve of the
+  final pass ten times slower). QuadriFlow is built optimised in Debug too.
+- **Pipeline** (`remesh.h` `remeshSurface`): (1) the source is a copy of one level of the object
+  (`takeSource`, under the mesh lock): its final positions, so the visible sculpt layers are in
+  it at their opacity, and its freeze mask; (2) triangulated; (3) options applied (below); (4)
+  QuadriFlow behind `quad_remesh.h`, its output cleaned (`mesh_cleanup.h`: repeated corners,
+  duplicates, faces around a non-manifold edge, unused vertices); (5) reprojection. Open borders
+  are always kept (QuadriFlow's boundary constraints). Same input, options and seed, same mesh.
+- **Options.** *Target quads*: QuadriFlow's face count (the result lands within about 10 %).
+  *Preserve sharp edges*: QuadriFlow's dihedral test (60 degrees). *Symmetry* (ADR-012's World
+  plane through the origin or Local plane through the base's centre): the source is cut at the
+  plane (`symmetry_cut.h`, crossings made once per edge and put on the plane exactly), the half
+  remeshed with its cut as a kept border, mirrored with reversed winding and welded where border
+  vertices lie within a quarter quad of the plane; the topology is then exactly mirrored, which
+  remeshing the whole surface would not give. *Keep the frozen region as a boundary*: a
+  per-vertex mask's border is a staircase one edge deep, so the mask is smoothed over about a
+  quad's width and the triangles cut along its 0.5 contour (`frozen_border.h`); the contour's
+  edges are QuadriFlow feature edges and line constraints (a point and a direction taken across
+  half a quad of the contour) of the position and orientation fields. Measured: the border's
+  distance from the nearest new edge falls from 0.18 to 0.06 quad sides on average and from 0.55
+  to 0.16 at worst (`[remesh]` test, scan at 24 k triangles to 1 200 quads); an edge loop
+  follows it, not exactly on a curved border (QuadriFlow's integer solve places the loop's
+  vertices; straight borders come out within 0.001 quad sides). *Adaptive density*: QuadriFlow's
+  own adaptive mode follows only the field's bending and changed nothing measurable, and its
+  index map ignored the scale; Cré gives its scale solve a target from the relative curvature
+  (`core/mesh/freeze_mask.h`) smoothed over a quad's width (density 1 + curvature / mean, at most
+  5, normalised so the face count stays near the target) and runs the index map with the scale:
+  on a box, quads along the edges are 0.57 of the faces' in area (1.0 without).
+- **The constraint hook for guide curves** (PRD M5, a later slice). `FieldConstraints`
+  (`quad_remesh.h`): per input vertex a direction and a point with weights, set on the finest
+  level of QuadriFlow's hierarchy and propagated before the orientation field is solved, plus
+  feature edges; vertices Initialize adds inside a feature edge take their parents' constraints.
+  The frozen border uses it now; guide curves (Instant Meshes' orientation constraints) fill it.
+- **Reprojection** (`reproject.h`). Levels are built on the new base one at a time (ADR-008);
+  each vertex looks for the source along its frame's normal with the bake's ray casting
+  correspondence (ADR-016, Closest, best-guess search distance), the nearest surface point where
+  the ray finds nothing (`closest_point.h`, counted), and the offset goes into the level's base
+  detail through world space as ADR-008 requires, finals by `levelFinal` (ADR-010). Each level
+  holds what the one below could not; editing a lower level later carries the detail along (D7).
+  Automatic level count: until the top level has the source's quad-equivalent faces, at most 6,
+  and none past the levels' memory budget less what the old mesh and the history hold (a
+  smaller count is reported).
+- **Layers, freeze, masks, paint (the decisions).** (1) *Sculpt layers are flattened*: the new
+  levels reproduce the source level's surface, visible layers at their opacity included; the
+  new mesh has no layers; hidden layers and the detail of levels above the source level are not
+  carried over. Per-layer reprojection is deferred (TECHNICAL_DEBT TD-012). (2) *The freeze mask*
+  (Cré's mask, ADR-014) is carried: sampled at the new base from the source's nearest points,
+  then up the levels as every new level inherits it. (3) *Paint and UVs*: the new mesh has no
+  UVs, so the object's paint is taken off with the old mesh and kept by the command; the UV
+  slice's unwrap gives the new mesh UVs to paint on. (4) The dialog's note says all this, and
+  when paint, layers or higher levels would be lost a question names them first (scripted runs
+  do not ask). Undo gives everything back.
+- **Undo** (ADR-010, ARCHITECTURE §2.5 "full snapshots"). `RemeshCommand` holds the multires mesh
+  not shown and swaps it with the object's (moves: every level, offset, layer, mask, BVH and
+  staleness mark comes back bit for bit); `byteSize` counts it, so ADR-010's cap sees it (a
+  remesh bigger than the cap stays as the newest entry and older ones are trimmed). The paint
+  rides in the command's `attachment`; `LevelController`'s history-step hook swaps it on undo and
+  redo (`PaintController::swapPaint`, under the mesh lock).
+- **Threads** (ARCHITECTURE §7, ADR-011). The remesh runs on a `BackgroundJob` (window-modal
+  progress with Cancel, checked between QuadriFlow's steps and between and inside the levels),
+  holding the mesh lock only while it copies the source; the result is applied by
+  `LevelController::runMeshCommand` on the level worker under the lock, and the shown level
+  uploaded whole. Refused while a stroke, a level command, undo or redo, or another job runs,
+  and on a source level waiting to be re-smoothed.
+- **Measured** (`cre_remesh_bench`, release, Ryzen 7 5800H laptop, 8 cores / 16 threads, 32 GB;
+  the generated 1 997 568-triangle scan to 20 000 quads): 18 828 quads, 0 triangles, 0
+  non-manifold edges, 0 boundary edges; reprojected to 3 levels (1.2 M faces), the deviation
+  from the scan both ways max 0.0054 %, mean 0.0003 % of the diagonal (must < 0.2 %: met); the
+  quad remesh 31.1-32.3 s and 2.3 s more for the reprojection (must < 30 s: **not met on this
+  machine**; docs/STATUS.md M5 slice 1 says what would meet it). Before Cré's changes the same
+  run took 106 s on one thread.
+- **Rejected.** Blender's `extern/quadriflow` patch as a whole (its other changes come from a
+  GPL project's tree; only the MIT-labelled max-flow header is taken). Push-relabel, Dinic and a
+  widening cascade of regions for the integer flow (slower or worse quads, measured). Remeshing
+  the frozen and the free part separately and stitching them (the borders' vertex counts would
+  not match; triangles along the seam). Coarsening the source before QuadriFlow: it would meet
+  the time must, but it is the decimation PRD M5 schedules separately (docs/STATUS.md).

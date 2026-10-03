@@ -1,6 +1,6 @@
 # STATUS.md: Cré
 
-Short and current. Updated 2026-10-03 (M4 review fixes).
+Short and current. Updated 2026-10-03 (M5 slice 1: remesh, branch `m5-remesh`).
 
 ## Now
 
@@ -12,6 +12,67 @@ checks, as before. **New in the paint slice:** PRD M4's 8 k paint latency must i
 load and needed a user decision (TD-011): **resolved by GPU painting (ADR-023, below)**. **Merged since:** the export
 slice (`.cre` v1, OBJ/FBX export, Extract Texture Maps), its paint wired to
 `PaintController` as the one owner.
+
+### M5 slice 1: remesh and reprojection (ADR-024; branch `m5-remesh`, 2026-10-03)
+
+Mesh > Remesh… (Cré extension, PRD M5): QuadriFlow vendored in `third_party/quadriflow`
+(BSD-3-Clause-LBNL, not Apache-2 as RESEARCH said; no Boost, no `exit()`, no minisat;
+`README.cre.md`, `patches/cre.patch`), `src/remesh` (`cre_remesh`, headless and in the
+isolation checks): options (target quads, adaptive density, sharp edges, World/Local
+symmetry, keep the frozen region as a boundary, source level, levels to rebuild),
+reprojection of the source level's detail onto new multires levels through the bake's ray
+casting correspondence, one undoable whole-mesh swap with the paint riding along, a
+cancellable background job, the dialog and `cre --smoke-remesh`. New dependency: Eigen
+(vcpkg `eigen3` 5.0.1, MPL-2), plus LEMON headers (BSL-1.0) and Blender's MIT
+Boykov-Kolmogorov header vendored with QuadriFlow (RESEARCH §5).
+
+**PRD M5 musts this slice owns** (`cre_remesh_bench`, release, Ryzen 7 5800H laptop, 8 cores /
+16 threads, 32 GB, quiet but for other agents' idle processes; the generated 1 997 568-triangle
+scan, `tests/remesh/remesh_test_meshes.h`, to 20 000 quads):
+
+| PRD M5 must | Result | Evidence |
+|---|---|---|
+| 2 M-tri scan to 20 k quads in < 30 s | **NOT MET on this machine**: quad remesh 31.1, 31.2, 31.8, 32.3 s in four quiet runs (+2.3 s reprojection) | the stages: Initialize 3.5 s, orientation 1.5, positions 6.1, index map 19.7 (of which the integer max flow 10.6: its second, whole-graph Boykov-Kolmogorov step 9.1 s; final position pass 5.0) |
+| output >= 98 % quads | **PASS**: 100 % (18 828 quads, 0 triangles) | bench; `[remesh]` tests |
+| no non-manifold edges | **PASS**: 0 (and 0 boundary edges, 0 flipped) | bench; `[remesh]` tests |
+| reprojected detail differs from source < 0.2 % bbox diagonal | **PASS**: max 0.0054 %, mean 0.0003 % (both ways, nearest points; top level 1.2 M faces) | bench; test `Reprojected detail differs ... less than 0.2 % ...` (60 k triangles: max under 0.2 % while the same levels without detail miss by more than 0.5 %) |
+
+**The time must needs a decision.** From 106 s (QuadriFlow as upstream, one thread) Cré's
+changes reached 31-32 s: OpenMP for the field solves (58 s), SimplicialLLT instead of SparseLU
+under `EIGEN_MPL2_ONLY` (35 s), the two-step flow (31 s). Tried and rejected, measured: LEMON
+Preflow (wrong quads), Dinic (index map 70 s), a widening region cascade (37 s), reusing the
+final pass's symbolic analysis (no gain). What would meet it: (a) coarsening the 2 M-triangle
+input to the density QuadriFlow works at for 20 k quads (it subdivides a 200 k input up to
+541 k) before the solve; that is mesh decimation, which PRD M5 schedules as its own deliverable
+and the brief kept out of this slice; (b) a faster Boykov-Kolmogorov (compressed rows instead
+of a vector per vertex; uncertain gain); (c) judging the must on the lab's desktop hardware.
+On macOS QuadriFlow runs on one thread (TD-013), so a Mac is further off.
+
+**ADR-024 decisions** (layers, freeze, masks, paint): sculpt layers are flattened (the new levels
+reproduce the source level with its visible layers; TD-012 for per-layer); the freeze mask is
+carried (sampled at the new base, inherited up the levels); paint is taken off with the old
+mesh because the new one has no UVs (the UV slice's unwrap gives it UVs); one undo step brings
+everything back. The dialog's note says so; a question names what would be lost first.
+
+**Options, measured** (`[remesh]` tests): symmetry gives exactly mirrored vertices and faces with
+a closed seam; sharp edges put the box's corners within 0.014 quad sides of a vertex (0.10
+without); the frozen border is followed within 0.06 quad sides on average, 0.16 at worst (0.18 /
+0.55 without; not exact on curved borders, TD-014); adaptive density makes quads along a box's
+edges 0.57 of the faces' in area (1.0 without; QuadriFlow's own adaptive mode changed nothing,
+LESSON-API-007).
+
+**Seen in the app** (`cre --smoke-remesh --smoke-output`, debug, validation layer on): the
+dialog (every field labelled), a Diffuse channel and a bump on a sphere, Remesh (866 quads, 0
+triangles, 2 levels; the new level 2 differs clearly from the old in 0.03 % of the frame), the
+new base's wireframe looked at (clean quads, edge flow bending round the bump), undo and redo
+pixel for pixel with the paint going and coming back.
+
+**Verified**: Windows MSVC debug, warnings as errors: one configure and full build, then ctest: non-GPU **570/570** (`-LE gpu -j 8`, 16 `[remesh]` cases and `cre_remesh_bench_small` among them), GPU **29/30** serially: `cre_smoke_multires` timed out in its step 16 after 243 s while the machine was loaded (other agents' processes), then **passed alone in 116 s** unchanged; `cre_smoke_remesh` passed. Release: `cre_remesh_bench` as above. clang-format 23 on every
+changed source; every source under 800 lines. `.ts` refreshed (1 243 source texts, 50 new).
+
+**Not done / left**: guide curves and decimation (the next slices; `FieldConstraints` is their
+hook); the vcomp140.dll OpenMP runtime must ship with M6's installer (the VC++ redistributable
+has it); Irish strings untranslated as before.
 
 ### M4 review fixes (2026-10-03)
 

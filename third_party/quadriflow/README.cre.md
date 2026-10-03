@@ -34,8 +34,10 @@ the upstream files listed above to get these). In short:
 - **The flow is solved in two steps** (`Optimizer::optimize_integer_constraints`): first on
   the region within 16 arcs of an unbalanced equation, then, if that did not carry the whole
   supply, on the whole graph from the residual capacities the first step left. The result is
-  a maximum flow of the whole graph; on a 2 M-triangle mesh the solve went from about 13 s to
-  a few seconds (`docs/STATUS.md` M5).
+  a maximum flow of the whole graph. On the 2 M-triangle benchmark the first step carries 387
+  of 588 units in 0.06 s, and the solve as a whole went from about 13 s to about 11 s (the
+  second step's Boykov-Kolmogorov still grows its trees over the whole graph for the far
+  units; Dinic and a widening cascade of regions were slower, `docs/STATUS.md` M5 slice 1).
 - **`SimplicialLLT` under `EIGEN_MPL2_ONLY`.** Upstream fell back to `SparseLU` there because
   Eigen's simplicial Cholesky was LGPL; since Eigen 3.4 it is MPL-2.0. `SparseLU` took a second
   per solve of the final position pass (ten solves).
