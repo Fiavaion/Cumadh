@@ -1,6 +1,6 @@
 # STATUS.md: Cré
 
-Short and current. Updated 2026-10-03 (M4 review fixes).
+Short and current. Updated 2026-10-03 (M5 slice 2, Auto UV).
 
 ## Now
 
@@ -12,6 +12,28 @@ checks, as before. **New in the paint slice:** PRD M4's 8 k paint latency must i
 load and needed a user decision (TD-011): **resolved by GPU painting (ADR-023, below)**. **Merged since:** the export
 slice (`.cre` v1, OBJ/FBX export, Extract Texture Maps), its paint wired to
 `PaintController` as the one owner.
+
+### M5 slice 2: Auto UV (ADR-025; 2026-10-03, branch `m5-uv`, not merged)
+
+xatlas (MIT, vendored with a light fork, `third_party/xatlas/FORK.md`) in a new headless
+`src/uv` (`cre_uv`): auto unwrap, protect/attract and seam masks painted with the Freeze
+brush (Mesh > UV), symmetry unwrap (ADR-012's topological mirror), packing with a margin
+into N UDIM tiles, one undoable command run as a cancellable job, the view-only UV Layout
+panel, `.cre` format version 2 (`uvControls`; v1 files still open), `cre --smoke-uv`.
+
+| PRD M5 must (this slice's) | Result | Evidence |
+|---|---|---|
+| Auto UV of test head: zero overlapping charts, stretch within xatlas defaults, symmetric halves mirrored when symmetry is on | **PASS** | `tests/uv` "Auto UV of the test head..." (head proxy, 2 610 faces): 0 overlapping pairs of 3 788 UV triangles, stretch L2 1.0067 vs stock xatlas defaults 1.0078 (Linf 2.21 vs 7.48); "Symmetry unwrap gives the test head mirrored halves, posed or not": 0 overlaps, every face's mirror within 1e-6 of the reflection, L2 1.0083 (1.0078), posed 1.048 (1.004, within the 5 % allowed) |
+
+Also measured: margins 2 / 5 / 8 texels at 1 k left at least 4.0 / 8.1 / 10.2; 4 UDIM tiles
+doubled the texel density of 1 (194 -> 384 per unit); crown protect / attract moved the seam
+length there from 7.4 to 3.2 / 11.5; a painted seam's 30 edges all cut; undo and redo
+bit-exact on every level. Timing (debug build, xatlas optimised): 3.9 s for the test head at
+2 k, mostly the packing's density search; 0.6 s for the smoke's 600-face head at 1 k.
+`cre --smoke-uv` (seen: frames and UV Layout pictures in the smoke output) passes.
+Open: TD-012 (paint is kept, not transferred, after a confirmation), TD-013 (a paint
+channel's display tiles do not grow with a re-unwrap). Not done: guide/QuadriFlow work is the
+parallel remesh slice's.
 
 ### M4 review fixes (2026-10-03)
 

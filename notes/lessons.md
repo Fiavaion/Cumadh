@@ -473,3 +473,14 @@ retrospectively.
   Python heredoc reached Python as `'\0'` and wrote a NUL byte into `main.cpp` (grep then
   called it a binary file).
   Never put backslashes in a heredoc; check new text for control bytes.
+- **LESSON-API-006:** xatlas's `PackOptions::rotateCharts` places a chart *transposed*
+  (x and y swapped), which is a mirror image, not a rotation: a texture on such a chart shows
+  flipped. `rotateChartsToAxis` is a true rotation. Auto UV keeps the first off and checks
+  every chart's UV winding (`src/uv/uv_pack.cpp`, ADR-025).
+- **LESSON-TEST-031:** a panel that opens during a smoke test (Auto UV brings UV Layout
+  forward) takes width from the viewport, so every later frame has another size and a
+  pixel comparison with an earlier frame fails at 100 %. Open such panels before the first
+  captured frame.
+- **LESSON-PERF-016:** vendored third-party code built unoptimised in debug can dominate the
+  debug test run: one xatlas unwrap took 16 s, 3.9 s with xatlas at /O2 (its own directory,
+  so dropping `/RTC1` touches nothing else, `src/uv/xatlas/CMakeLists.txt`).

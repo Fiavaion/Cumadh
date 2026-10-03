@@ -219,7 +219,9 @@ As built (ADR-020, format version 1): the manifest names every entry; meshes, of
 masks are versioned binary blobs (`base.bin`, `level<n>/detail.f32`, `level<n>/layer<k>.f32`,
 `freeze<n>.f32`); levels above the base are rebuilt by subdivision on load, not stored;
 material, light rig and paint channel metadata are JSON; paint layers are PNG (8/16-bit)
-or EXR (float) per UDIM tile; `presets/` is not written yet (M6).
+or EXR (float) per UDIM tile; `presets/` is not written yet (M6). Format version 2 (M5,
+ADR-025) adds each object's optional `uvControls`: the Auto UV protect, attract and seam
+masks (`uv_<mask>.f32`, MASK blobs over the base's vertices); version 1 files read as before.
 
 ## 9. Architecture Decision Records
 
@@ -248,6 +250,7 @@ or EXR (float) per UDIM tile; `presets/` is not written yet (M6).
 | ADR-021 | 2026-10-02 | FBX export through Cré's own binary FBX 7.4 writer (geometry, UVs, Phong material, textures; checked by ufbx and a scripted Blender import), not Assimp; OBJ export with an MTL; export writes the shown or a chosen level, copies textures, paint composites (and layers) per UDIM tile, and sculpt layers flattened or one mesh file per layer |
 | ADR-022 | 2026-10-02 | Paint textures on the GPU change in place: one image per painted UDIM tile, made all zero, then written only by patches of the changed 64 x 64 blocks with their mip texels, computed on the CPU exactly as a full upload computes them, recorded into the next frame through the slot's staging buffer and applied in the order they were made |
 | ADR-023 | 2026-10-02 | GPU texture painting (amends ADR-002 for paint, ADR-019's display and ADR-022's patches on GPU-mode channels): the stroke worker keeps the CPU front half (sampler, ray cast, faces, binned UV triangles, op and alpha frames) and posts each batch as a job; the render thread runs compute passes over 64 x 64 texel tiles in a per-channel tile pool (a cache of the CPU tiles), composites, writes the display's blocks and mips, and reads back at pen-up; CPU tiles stay authoritative between strokes, undo/save/export unchanged; GPU within 1 LSB of the CPU reference, deterministic per device; CPU path kept for tests and as fallback; one GPU memory ledger for tile pools, masks and pyramids, kept by the caches and the engine alike, and MoltenVK's fast math off (amended 2026-10-03) |
+| ADR-025 | 2026-10-03 | Auto UV: UVs stay per corner of the base, every level's derived by subdivision (`MultiresMesh::setBaseUvs`); xatlas vendored with a light fork (polygons kept whole, per-edge seam costs, forced seams); two passes (charts, then xatlas's packer at the densest texel density that fits N UDIM tiles with a margin); symmetry unwraps one half (ADR-012's topological mirror) and mirrors it about each tile's centre line; protect/attract/seams are base-vertex masks painted with the Freeze brush, undoable, stored in `.cre` v2; one undoable command, run as a cancellable job; paint is kept (not transferred) after a confirmation |
 
 ADR-009 amended 2026-10-02 (M4 slice 1, TD-006): on dense levels BVH leaves are cut below a base face into *cells* (runs of a lower level's face descendants), so a leaf never exceeds 1024 faces.
 
@@ -1890,3 +1893,95 @@ compute shaders only, on any 1.3 device (MoltenVK on Apple M2, lavapipe in the L
   9.7-11.0 ms, max 33-91 ms); the CPU path 2162 / 2800 ms and 305 / 420 ms. GPU time 1.08 ms
   per dab at spacing 0.1 (jobs p50 1.7 ms, p95 3.7 ms), the worker's CPU 3.6-5.2 ms per batch;
   undo bit-exact and no validation error in every run. **Passed.**
+
+### ADR-025: Auto UV: base UVs, xatlas with a light fork, two passes, painted controls
+
+**Status: accepted and implemented (2026-10-03, M5 slice 2).** PRD M5 asks for "xatlas
+integration: auto unwrap, protect/attract painting, seam painting, symmetry unwrap, packing
+with margin, UDIM distribution, UV editor view (view-only in MVP)", with the must "Auto UV of
+test head: zero overlapping charts, stretch metric within xatlas defaults, symmetric halves
+mirrored when symmetry is on" (MUDBOX_PARITY §13: xatlas auto-UV supersedes Mudbox's Quick
+UV mapping dialog). Where UVs live, how they are saved and how they meet paint are hard to
+reverse. Code: `src/uv` (`cre_uv`, Qt- and Vulkan-free), `third_party/xatlas`,
+`app/uv_controller.h`, `app/uv_layout_dock.h`; tests `tests/uv/`,
+`tests/io/project_uv_test.cpp`, `cre --smoke-uv`.
+
+- **Where UVs live.** As before: one UV per corner of the base mesh (`Mesh::uvs`), and every
+  level's UVs are what subdivision gives from the base's (ADR-008's face-varying rules,
+  `FVAR_LINEAR_CORNERS_ONLY`). Auto UV unwraps the base and `MultiresMesh::setBaseUvs`
+  recomputes each level's UVs from the level below (`subdivideUvs`, the code `subdivide`
+  itself now uses), all levels computed before any is written, and bumps `uvGeneration()`,
+  which caches of UV-derived data compare (paint's UV coverage, `PaintObject::coverageFor`).
+  Rejected: unwrapping the shown level (levels are rebuilt from the base on load, ADR-020,
+  and their UVs would no longer follow); storing level UVs (a function of the base's).
+- **xatlas, vendored, with a light fork** (`third_party/xatlas/FORK.md`; no vcpkg port at our
+  baseline, MIT). Two needs stock xatlas has no input for: (1) polygons kept whole: xatlas
+  grows charts triangle by triangle, so a quad could be split between charts, which one UV
+  per corner cannot express; the fork makes a polygon's triangles one *planar region*, the
+  unit xatlas already grows charts by. (2) Per-edge costs: added to growing a chart across an
+  edge, length-weighted like xatlas's seam metrics; a cost at `kForcedSeamCost` is a forced
+  seam (never crossed, never merged across). xatlas's piecewise fallback for a chart it cannot
+  flatten can still split a polygon (7 of the test head's 2 610 faces): such a polygon becomes
+  a chart of its own, flat in its plane at the same density (`repairedFaces`). Built
+  optimised in every configuration (`src/uv/xatlas/CMakeLists.txt`): unoptimised it took 16 s
+  per unwrap in debug tests.
+- **Two passes** (`uv/unwrap.h`). Pass 1: xatlas's default `ChartOptions` (charts, LSCM) on
+  the faces fan-triangulated as the viewport draws them. Every chart is turned so its UV
+  triangles wind as the surface does (no mirrored textures). Pass 2: xatlas's packer in its
+  UV-mesh mode (`uv/uv_pack.h`): charts moved, rotated to their axis (a true rotation; its
+  "rotate charts" transposes, a mirror, and is off) and scaled by one common density, the
+  densest at which they fit `tiles` UDIM tiles of `resolution` texels (bracket and bisect,
+  within 3 %, about six packings). Margin: xatlas pads each chart by half the margin, rounded
+  up, which left at least the margin (2, 5, 8 texels gave 4.0, 8.1, 10.2 on the test head at
+  1 k). Tile numbers come from `core/image/udim.h` only.
+- **Symmetry** (`uv/uv_symmetry.h`). ADR-012's topological mirror, seeded on the chosen axis
+  (so posed models work): faces are flooded into groups without crossing the centre line; of
+  a group and its image, the one more on the positive side is unwrapped, the other copies its
+  mirror faces' UVs reflected. The unwrapped half is packed at double width into a tile
+  `margin` texels narrower, upright (no rotation), then halved into the tile's left half; the
+  copy is reflected about the tile's centre line (u -> 1 - u), so the halves' layouts are exact
+  mirror images and never overlap, with the margin kept across the centre line.
+- **Protect, attract, seams** are three masks over the base's vertices on the scene object
+  (`SceneObject::uvControls`, `core/scene/uv_controls.h`), painted with the Freeze brush (its
+  stroke, falloff, overlay and level mapping: base vertex v is vertex v of every level) and
+  stored from Mesh > UV > Protect / Attract / Seams > Set from Freeze; Show as Freeze loads one
+  back into the base level's freeze to see and repaint it; Clear removes it. Each is an undo
+  command. Edge cost = 3 x strength x mean(attract - protect) of its two ends (3 is above
+  xatlas's maxCost 2, so attracted edges stop chart growth). A painted seam stroke is a band
+  a few edges wide: each connected painted group becomes the shortest edge path between its
+  two farthest vertices, forced into the cut (a closed loop is painted as two strokes). With
+  symmetry the controls of both halves apply to the unwrapped half. A mask sized for another
+  base (after Delete Lower Levels) is ignored, not cleared, so undo makes it apply again.
+  Measured on the test head (crown region): seam length 7.4 unpainted, 3.2 protected, 11.5
+  attracted; a painted seam's 30 edges all cut.
+- **Saved in `.cre` format version 2** (amends ADR-020): an object's optional `uvControls`
+  lists its painted masks as MASK blobs (`objects/<n>/uv_<mask>.f32`); the UVs themselves
+  already travel in the base's MESH blob. Version 1 files read as before, with no controls
+  (`A version 1 project still opens, with no UV controls`); a v1 reader refuses v2 files as
+  newer, as ADR-020 promised.
+- **Undo and jobs.** The unwrap runs as a cancellable `BackgroundJob` with progress on a copy
+  of the base and controls (taken under the mesh lock), so the window stays responsive and
+  nothing it reads can change. Its result is applied as one `AutoUvCommand` through
+  `LevelController::runLayerCommand` (on the level worker, under the lock); the command keeps
+  the base's UVs before and after, recomputes the levels' (the same bits: subdivision is a
+  function of base UVs and topology), and reports `MeshChange::topology`, on which
+  `runLayerCommand` (and undo/redo) upload the shown level whole: its display vertices split
+  at the new seams (ADR-018).
+- **Paint** is kept, not transferred: Auto UV on an object with paint layers first asks, saying
+  the paint will no longer line up and that Edit > Undo puts the old UVs back so it lines up
+  again. Transferring paint to the new UVs (rebaking through the correspondence of ADR-016) is
+  backlogged (TECHNICAL_DEBT). A painted channel keeps the UDIM tiles it was set up with.
+- **UV Layout panel** (view only): the base's UV edges drawn with plain Qt painting over the
+  dashed, numbered tiles they use, cached as an image; a keyboard-readable line above says
+  what it shows (object, charts, tiles, the last Auto UV's time), and the picture carries it as
+  its accessible description.
+- **Measured** (debug build, xatlas optimised, RTX 3080 Laptop machine): the test head (2 610
+  faces) unwraps in 3.9 s at 2 k (pass 1 0.13 s, the packing search the rest; a single-tile
+  1 k unwrap of the smoke's 600-face head 0.6 s). PRD must: 0 overlapping UV triangle pairs
+  (3 788 triangles); stretch L2 1.0067 against xatlas defaults' 1.0078, Linf 2.21 against 7.48;
+  with symmetry 0 overlaps, every face's mirror within 1e-6 of the reflection, L2 1.0083
+  (1.0078) and, posed, 1.048 (xatlas defaults 1.004: within the 5 % the test allows).
+- **Rejected.** Per-face weights only (a seam runs along edges; a painted band of faces became
+  sliver charts); forcing every edge of a painted seam band (slivers again); repairing a split
+  polygon by extending its chart (it overlapped neighbours); packing both halves independently
+  (twin charts would not stay mirror images); paint transfer in this slice.
