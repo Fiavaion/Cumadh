@@ -386,11 +386,12 @@ void MainWindow::createMeshMenu() {
 
     // MUDBOX_PARITY §7 freeze: invert, clear, by curvature, border, and the overlay.
     m_freeze = new FreezeController(m_viewport, m_levels, meshMenu, m_hotkeys, this, this);
-    connect(m_freeze, &FreezeController::displayChanged, this, [this] {
-        render::DisplayOptions options = m_viewport->displayOptions(); // only the overlay changes
-        applyFreezeDisplay(options);
-        m_viewport->setDisplayOptions(options);
-    });
+    connect(m_freeze, &FreezeController::displayChanged, this, &MainWindow::refreshFreezeDisplay);
+    // The stripes are 12 logical pixels apart: set from the start (the renderer's default is
+    // 12 framebuffer pixels, wrong at any other scale; M3 bug, M4 review B3) and again whenever
+    // the viewport's scale changes (another monitor, another scale setting).
+    refreshFreezeDisplay();
+    connect(m_viewport, &VulkanViewport::scaleChanged, this, &MainWindow::refreshFreezeDisplay);
     connect(m_freeze, &FreezeController::message, this,
             [this](const QString& text) { statusBar()->showMessage(text, 10'000); });
     addDockWidget(Qt::RightDockWidgetArea, m_layersDock);
@@ -534,6 +535,12 @@ void MainWindow::syncDisplayOptions() {
     options.wireframe = m_wireframeAction->isChecked();
     options.grid = m_gridAction->isChecked();
     options.groundPlane = m_groundPlaneAction->isChecked();
+    applyFreezeDisplay(options);
+    m_viewport->setDisplayOptions(options);
+}
+
+void MainWindow::refreshFreezeDisplay() {
+    render::DisplayOptions options = m_viewport->displayOptions(); // only the overlay changes
     applyFreezeDisplay(options);
     m_viewport->setDisplayOptions(options);
 }

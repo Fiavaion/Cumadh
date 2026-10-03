@@ -50,6 +50,11 @@ set_tests_properties(cre_smoke_stamps PROPERTIES LABELS gpu TIMEOUT 300)
 # Freeze by Curvature freezes a bump's rim. Fails on any validation error.
 add_test(NAME cre_smoke_freeze COMMAND cre --smoke-freeze)
 set_tests_properties(cre_smoke_freeze PROPERTIES LABELS gpu TIMEOUT 300)
+# The same at a device pixel ratio of 2 (M4 review B3: the overlay's stripes were 12
+# framebuffer pixels until the first Freeze menu change, so the check failed at any scale but
+# 1; Linux xvfb runs at 1, so this variant keeps the scaled path tested everywhere).
+add_test(NAME cre_smoke_freeze_scale2 COMMAND cre --smoke-freeze)
+set_tests_properties(cre_smoke_freeze_scale2 PROPERTIES LABELS gpu TIMEOUT 300 ENVIRONMENT "QT_SCALE_FACTOR=2")
 
 # Golden brush images (PRD M2 "Each brush has a golden-image test", PRD §7): each
 # brush's recorded stroke on the level-3 sphere, rendered and compared with

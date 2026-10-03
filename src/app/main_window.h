@@ -172,6 +172,8 @@ class MainWindow final : public QMainWindow {
     void syncDisplayOptions();
     // The freeze overlay's part of the display options, from the Freeze menu (ADR-014).
     void applyFreezeDisplay(render::DisplayOptions& options) const;
+    // Applies it to the viewport now (at start-up, on a Freeze menu change, on a new scale).
+    void refreshFreezeDisplay();
     void syncProjectionAction();
     void setOrthographicView(ViewAxis axis);
     void showRenderError(const QString& message);
