@@ -1,0 +1,72 @@
+#pragma once
+
+// A whole remesh (PRD M5 "QuadriFlow integration ... Project multires detail from old mesh
+// onto new remeshed base"; ADR-024). Cré extension, PRD M5: Mudbox has no remesher.
+//
+//   1. The source: a copy of one level of the object's multires mesh (its final positions,
+//      so visible sculpt layers are included at their opacity, and its freeze mask),
+//      taken under the mesh lock by takeSource; everything after runs without the lock.
+//   2. Triangulated; with symmetry, cut at the mirror plane (symmetry_cut.h).
+//   3. With "keep frozen region as a boundary", the triangles are cut along the frozen
+//      region's smoothed border, whose edges become QuadriFlow's feature edges and field
+//      constraints (frozen_border.h), so the new mesh has an edge loop along it.
+//   4. QuadriFlow (quad_remesh.h), its output cleaned (mesh_cleanup.h); with symmetry,
+//      mirrored and welded.
+//   5. Reprojection (reproject.h): the new base with levels carrying the source's detail.
+//
+// Progress: steps 2-4 take the first 60 %, reprojection the rest. Cancellation is checked
+// between and inside the steps; a cancelled remesh returns no mesh and changes nothing.
+
+#include "core/mesh/mesh.h"
+#include "core/multires/multires_mesh.h"
+#include "remesh/mesh_cleanup.h"
+#include "remesh/quad_remesh.h"
+#include "remesh/remesh_options.h"
+#include "remesh/reproject.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <string>
+
+namespace cre::remesh {
+
+struct RemeshSource {
+    Mesh surface;          // the level's faces and final positions, and its freeze mask (no UVs)
+    std::size_t level = 0; // which level it was
+};
+
+// A copy of level `level` of `mesh` (kHighestLevel: the highest), which must be current
+// (MultiresMesh::isCurrent): take it while holding the mesh lock.
+RemeshSource takeSource(const MultiresMesh& mesh, std::size_t level);
+
+struct RemeshReport {
+    uint64_t sourceFaces = 0;
+    double quadSeconds = 0.0;      // steps 2-4
+    double reprojectSeconds = 0.0; // step 5
+    MeshStats base;                // the new base mesh
+    CleanupStats cleanup;
+    uint64_t unweldedSeam = 0;      // symmetry: border vertices too far from the plane to weld
+    uint64_t frozenBorderEdges = 0; // feature edges from the frozen region's border
+    uint32_t levels = 0;
+    uint32_t wantedLevels = 0;
+    bool limitedByMemory = false;
+    uint64_t samples = 0;
+    uint64_t nearestFallbacks = 0;
+};
+
+struct RemeshResult {
+    bool ok = false;
+    bool cancelled = false;
+    std::string error; // English
+    std::optional<MultiresMesh> mesh;
+    RemeshReport report;
+};
+
+// Remeshes `source` (see above). `levels` sets the reprojection's level count, memory budget
+// and what else the budget must cover; options.levels, when not 0, overrides its count.
+// Never throws: failures, out-of-memory included, come back in `error`.
+RemeshResult remeshSurface(const RemeshSource& source, const RemeshOptions& options, ReprojectSettings levels,
+                           const RemeshControl& control);
+
+} // namespace cre::remesh

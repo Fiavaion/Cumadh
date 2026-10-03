@@ -158,8 +158,67 @@ QString commandText(const Command& command) {
             return LevelController::tr(text);
         }
     }
+    if (label == "Remesh") { // remesh/remesh_command.h
+        return LevelController::tr("Remesh");
+    }
     return QString::fromStdString(label);
 }
+
+// ---- Whole-mesh commands --------------------------------------------------------------
+
+void LevelController::runMeshCommand(std::size_t object, std::unique_ptr<Command> command, QString done,
+                                     std::function<void(Command&)> applied, std::function<void(bool)> then) {
+    const std::shared_ptr<Scene> scene = m_viewport->sharedScene();
+    if (refuseWhileBusy() || !scene || object >= scene->objects.size() || !m_viewport->finishRenderJobs()) {
+        if (then) {
+            then(false);
+        }
+        return;
+    }
+    auto held = std::make_shared<std::unique_ptr<Command>>(std::move(command));
+    auto ok = std::make_shared<bool>(false);
+    // Like a layer command (runLayerCommand): the job shares the scene and the lock.
+    runInBackground(
+        [held, ok, scene, lock = m_viewport->sharedMeshLock()] {
+            const std::lock_guard guard(*lock);
+            *ok = (*held)->redo();
+            return QString();
+        },
+        [this, held, ok, scene, object, done = std::move(done), applied = std::move(applied),
+         then = std::move(then)](const QString& error) {
+            if (!error.isEmpty()) {
+                fail(error);
+                if (then) {
+                    then(false);
+                }
+                return;
+            }
+            if (!*ok || scene != m_viewport->sharedScene()) {
+                setBusy(false);
+                if (then) {
+                    then(false);
+                }
+                return;
+            }
+            if (applied) {
+                applied(**held);
+            }
+            const bool recorded = m_history.push(std::move(*held));
+            uploadWhole(object, done, then, recorded); // the object's topology changed
+        });
+}
+
+void LevelController::uploadWhole(std::size_t object, const QString& done, const std::function<void(bool)>& then,
+                                  bool recorded) {
+    const std::shared_ptr<Scene> scene = m_viewport->sharedScene();
+    show(object, scene->objects[object].mesh.activeLevel(), [this, done, then, recorded] {
+        emit message(done);
+        if (then) {
+            then(recorded);
+        }
+    });
+}
+
 // ---- Sculpt layers --------------------------------------------------------------------
 
 void LevelController::runLayerCommand(std::size_t object, std::unique_ptr<Command> command, QString done,
@@ -177,13 +236,13 @@ void LevelController::runLayerCommand(std::size_t object, std::unique_ptr<Comman
     // A command that changes what the GPU buffers are made of (Auto UV's new UVs split the
     // display vertices anew; MeshChange::topology) or the shown level is uploaded whole,
     // as after such an undo (stepHistory), instead of patched.
-    auto uploadWhole = std::make_shared<bool>(false);
+    auto wholeUpload = std::make_shared<bool>(false);
     const Shown before = shownOf(scene->objects[object].mesh);
     // Like an undo job (stepHistory): the job shares the scene and the lock. It also
     // builds the patch, as the stroke worker does, so the UI thread never copies the
     // hundreds of thousands of vertices a layer can cover.
     runInBackground(
-        [held, applied, uploadWhole, before, scene, object, requestedNs, lock = m_viewport->sharedMeshLock(),
+        [held, applied, wholeUpload, before, scene, object, requestedNs, lock = m_viewport->sharedMeshLock(),
          sink = m_viewport->patchSink(), paintFlush = m_paintFlush ? m_paintFlush() : nullptr] {
             const std::lock_guard guard(*lock);
             const uint64_t lockedNs = sculpt::steadyNowNs();
@@ -199,11 +258,11 @@ void LevelController::runLayerCommand(std::size_t object, std::unique_ptr<Comman
             std::vector<MeshChange> changes;
             (*held)->collectChanges(changes);
             const Shown now = shownOf(mesh);
-            *uploadWhole =
+            *wholeUpload =
                 now.level != before.level || now.levelCount != before.levelCount ||
                 now.order != before.order ||
                 std::any_of(changes.begin(), changes.end(), [](const MeshChange& c) { return c.topology; });
-            if (*uploadWhole) {
+            if (*wholeUpload) {
                 if (LevelBvh* bvh = mesh.levelBvh(mesh.activeLevel())) {
                     bvh->takeDirtyLeaves(); // uploaded whole instead
                 }
@@ -231,7 +290,7 @@ void LevelController::runLayerCommand(std::size_t object, std::unique_ptr<Comman
                 ms(appliedNs, endNs));
             return QString();
         },
-        [this, held, applied, uploadWhole, scene, object, done = std::move(done),
+        [this, held, applied, wholeUpload, scene, object, done = std::move(done),
          then = std::move(then)](const QString& error) {
             if (!error.isEmpty()) {
                 fail(error);
@@ -242,14 +301,8 @@ void LevelController::runLayerCommand(std::size_t object, std::unique_ptr<Comman
             }
             const bool recorded =
                 *applied && scene == m_viewport->sharedScene() && m_history.push(std::move(*held));
-            if (recorded && *uploadWhole) {
-                emit historyChanged();
-                upload(object, scene->objects[object].mesh.activeLevel(), [this, done, then] {
-                    emit message(done);
-                    if (then) {
-                        then(true);
-                    }
-                });
+            if (recorded && *wholeUpload) {
+                uploadWhole(object, done, then, true);
                 return;
             }
             setBusy(false);
@@ -334,8 +387,11 @@ void LevelController::stepHistory(bool back) {
             command->collectChanges(*changes);
             return QString();
         },
-        [this, scene, before, changes, applied, back, text](const QString& error) {
+        [this, command, scene, before, changes, applied, back, text](const QString& error) {
             m_history.finishStep(*applied);
+            if (*applied && m_historyStepHook) {
+                m_historyStepHook(*command, back); // before a pending clear can free the command
+            }
             if (m_clearWhenIdle) {
                 m_clearWhenIdle = false;
                 m_history.clear();

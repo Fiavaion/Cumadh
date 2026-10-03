@@ -484,3 +484,23 @@ retrospectively.
 - **LESSON-PERF-016:** vendored third-party code built unoptimised in debug can dominate the
   debug test run: one xatlas unwrap took 16 s, 3.9 s with xatlas at /O2 (its own directory,
   so dropping `/RTC1` touches nothing else, `src/uv/xatlas/CMakeLists.txt`).
+- **LESSON-API-008:** a maximum flow is not unique, and an algorithm built on one may depend on
+  which it gets: QuadriFlow's integer solve, given LEMON's push-relabel `Preflow` in place of
+  Boost's Boykov-Kolmogorov, still found the full flow but made 4 422 quads for a 20 000 target
+  (Boykov-Kolmogorov's short augmenting paths give 20 008). Swap a solver only with a check of
+  the result's quality, not of its value.
+- **LESSON-PERF-017:** compiling a library with OpenMP also turns on Eigen's own OpenMP use:
+  `SparseLU`'s small dense kernels then started threads per block and each solve of QuadriFlow's
+  final pass took 10 s instead of 0.05 s. Define `EIGEN_DONT_PARALLELIZE` when OpenMP is wanted
+  for other loops, and time each stage before and after enabling threads.
+- **LESSON-API-007:** QuadriFlow's `main.cpp` calls `ComputeIndexMap()` with `with_scale = 0`,
+  so its final position pass evens the quads out again whatever the scale field says, and its
+  "adaptive" mode changed nothing measurable; the scale reaches the result only with
+  `ComputeIndexMap(1)`. Read what a demo program passes before trusting a flag's name.
+- **LESSON-TEST-032:** measure a remesh option against the true feature, not a proxy derived
+  from the same discretisation: the frozen border's own contour (a smoothed binary mask) wiggles
+  by about 0.07 quad sides, which hid both the failure and the fix; distances to the true curve
+  (y = 0.3 on the generator's surface) told them apart.
+- **LESSON-BUILD-023:** the agents' sandbox refuses `python - <<'EOF'` with non-trivial content,
+  `git -C <computed path>` and nested `powershell` calls from Bash; write scripts to files in the
+  scratchpad and run them (LESSON-BUILD-006, -014, -022), and keep git on the worktree itself.

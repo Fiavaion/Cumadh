@@ -62,6 +62,12 @@ set_tests_properties(cre_smoke_freeze_scale2 PROPERTIES LABELS gpu TIMEOUT 300 E
 # under paint (Cancel changes nothing; Unwrap spreads the charts over two tiles).
 add_test(NAME cre_smoke_uv COMMAND cre --smoke-uv)
 set_tests_properties(cre_smoke_uv PROPERTIES LABELS gpu TIMEOUT 300)
+# Remesh (PRD M5 "QuadriFlow integration", "Project multires detail from old mesh onto new
+# remeshed base", ADR-024): a sculpted sphere remeshed through Mesh > Remesh's controller on
+# its background job: all quads at the base, levels rebuilt, the bump kept in the picture;
+# undo and redo give back each mesh's frame pixel for pixel. Fails on any validation error.
+add_test(NAME cre_smoke_remesh COMMAND cre --smoke-remesh)
+set_tests_properties(cre_smoke_remesh PROPERTIES LABELS gpu TIMEOUT 300)
 
 # Golden brush images (PRD M2 "Each brush has a golden-image test", PRD §7): each
 # brush's recorded stroke on the level-3 sphere, rendered and compared with

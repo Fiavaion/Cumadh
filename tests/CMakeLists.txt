@@ -75,6 +75,12 @@ add_executable(cre_headless
   paint/paint_persistence_test.cpp
   paint/paint_test_support.h
   paint/paint_undo_test.cpp
+  remesh/quad_remesh_test.cpp
+  remesh/remesh_options_test.cpp
+  remesh/remesh_test_meshes.h
+  remesh/remesh_test_meshes.cpp
+  remesh/remesh_test_support.h
+  remesh/reproject_test.cpp
   sculpt/alpha_library_test.cpp
   sculpt/alpha_stroke_test.cpp
   sculpt/alpha_symmetry_test.cpp
@@ -105,7 +111,7 @@ add_executable(cre_headless
 target_include_directories(cre_headless PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}") # test_printers.h
 # cre_ufbx: the FBX export test reads materials and texture paths through ufbx directly.
 # cre_xatlas: the Auto UV tests compare with stock xatlas's default unwrap.
-target_link_libraries(cre_headless PRIVATE cre_core cre_sculpt cre_bake cre_paint cre_uv cre_io cre_ufbx
+target_link_libraries(cre_headless PRIVATE cre_core cre_sculpt cre_bake cre_remesh cre_paint cre_uv cre_io cre_ufbx
   cre_xatlas Catch2::Catch2WithMain)
 # The golden fixtures (PRD §7), read by the tests and rewritten only by tools/regen_golden.py.
 target_compile_definitions(cre_headless PRIVATE CRE_GOLDEN_DIR="${PROJECT_SOURCE_DIR}/tests/golden")
@@ -148,7 +154,7 @@ add_test(NAME cre_headless_imports_no_qt_or_vulkan
 # (OpenImageIO stays in src/io/image, ADR-015). The link graph above cannot show this.
 add_test(NAME cre_headless_sources_include_no_qt_vulkan_or_codecs
   COMMAND "${CMAKE_COMMAND}"
-    "-DDIRS=${PROJECT_SOURCE_DIR}/src/core;${PROJECT_SOURCE_DIR}/src/sculpt;${PROJECT_SOURCE_DIR}/src/bake;${PROJECT_SOURCE_DIR}/src/paint;${PROJECT_SOURCE_DIR}/src/uv;${PROJECT_SOURCE_DIR}/third_party/xatlas"
+    "-DDIRS=${PROJECT_SOURCE_DIR}/src/core;${PROJECT_SOURCE_DIR}/src/sculpt;${PROJECT_SOURCE_DIR}/src/bake;${PROJECT_SOURCE_DIR}/src/remesh;${PROJECT_SOURCE_DIR}/src/paint;${PROJECT_SOURCE_DIR}/src/uv;${PROJECT_SOURCE_DIR}/third_party/xatlas"
     -P "${PROJECT_SOURCE_DIR}/cmake/CheckHeadlessIncludes.cmake")
 
 # The UDIM numbering has one home, core/image/udim.h, which io, bake, paint and render use.
@@ -219,6 +225,20 @@ cre_set_warnings(cre_paint_bench)
 add_test(NAME cre_paint_bench_small
   COMMAND cre_paint_bench --side 1024 --quads 100 --strokes 1 --samples 20)
 set_tests_properties(cre_paint_bench_small PROPERTIES LABELS bench TIMEOUT 300)
+
+# cre_remesh_bench: PRD M5's "Remesh of a 2 M-tri scan to 20 k quads completes < 30 s;
+# output >= 98 % quads; no non-manifold edges" (ADR-024) on the generated scan. The full
+# run is by hand in a release build (docs/STATUS.md); ctest runs a small mesh end to end
+# and fails on the quad share or a non-manifold edge. Label `bench`: excluded from CI.
+add_executable(cre_remesh_bench
+  bench/remesh_bench.cpp
+  remesh/remesh_test_meshes.h
+  remesh/remesh_test_meshes.cpp)
+target_include_directories(cre_remesh_bench PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/remesh")
+target_link_libraries(cre_remesh_bench PRIVATE cre_core cre_bake cre_remesh)
+cre_set_warnings(cre_remesh_bench)
+add_test(NAME cre_remesh_bench_small COMMAND cre_remesh_bench --triangles 50000 --faces 2000)
+set_tests_properties(cre_remesh_bench_small PROPERTIES LABELS bench TIMEOUT 300)
 
 # cre_render_tests: CPU-side tests of the renderer's module. It links Vulkan headers
 # (through cre_render) but never calls Vulkan, so it runs without a GPU.

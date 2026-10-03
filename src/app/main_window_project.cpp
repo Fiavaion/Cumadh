@@ -9,6 +9,7 @@
 #include "app/main_window.h"
 #include "app/material_controller.h"
 #include "app/project_controller.h"
+#include "app/remesh_controller.h"
 #include "app/viewport/vulkan_viewport.h"
 
 #include <QAction>
@@ -23,6 +24,7 @@ void MainWindow::createProjectCommands(QMenu* fileMenu) {
     m_project = new ProjectController(this, m_viewport, m_levels, m_materials, m_lighting, refusal);
     m_extractMaps = new ExtractMapsController(this, m_viewport, m_objectsDock, m_materials, refusal);
     m_export = new ExportController(this, m_viewport, m_materials, refusal);
+    m_remesh = new RemeshController(this, m_viewport, m_objectsDock, m_levels, m_paint, refusal);
     // The one owner of the scene's paint (made with the View menu, before this): Save,
     // Open and Export use it (ADR-020 "Paint source").
     m_project->setPaint(m_paint);
@@ -31,6 +33,7 @@ void MainWindow::createProjectCommands(QMenu* fileMenu) {
     connect(m_project, &ProjectController::message, this, status);
     connect(m_extractMaps, &ExtractMapsController::message, this, status);
     connect(m_export, &ExportController::message, this, status);
+    connect(m_remesh, &RemeshController::message, this, status);
 
     // New, Open, Open Recent, Save and Save As go above Import; Export below it.
     const auto portable = [](QKeySequence::StandardKey key) {
@@ -75,6 +78,11 @@ void MainWindow::createProjectCommands(QMenu* fileMenu) {
                    tr("Bake normal, displacement, vector displacement, ambient occlusion "
                       "and cavity maps from a higher level or another model"));
     connect(extract, &QAction::triggered, m_extractMaps, &ExtractMapsController::showDialog);
+    // Cré extension, PRD M5 (ADR-024): Mudbox has no remesher.
+    QAction* remeshAction =
+        addCommand(m_meshMenu, QStringLiteral("mesh.remesh"), tr("&Remesh…"), QString(),
+                   tr("Rebuild the model as an all-quad base mesh with new levels that keep its detail"));
+    connect(remeshAction, &QAction::triggered, m_remesh, &RemeshController::showDialog);
 }
 
 } // namespace cre::app

@@ -1,0 +1,207 @@
+#include "remesh/remesh.h"
+
+#include "core/math/bounds.h"
+#include "core/mesh/freeze_mask.h"
+#include "core/mesh/normals.h"
+#include "remesh/frozen_border.h"
+#include "remesh/symmetry_cut.h"
+#include "remesh/vertex_smoothing.h"
+
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <exception>
+#include <new>
+#include <utility>
+
+namespace cre::remesh {
+namespace {
+
+// `mesh`'s polygons as fan triangles, with its positions and freeze mask.
+Mesh triangulated(const Mesh& mesh) {
+    Mesh tri;
+    tri.positions = mesh.positions;
+    tri.freeze = mesh.freeze;
+    tri.faces.reserve(mesh.corners.size());
+    tri.corners.reserve(3 * mesh.corners.size());
+    for (uint32_t f = 0; f < mesh.faceCount(); ++f) {
+        const std::span<const uint32_t> v = mesh.faceVertices(f);
+        for (std::size_t k = 1; k + 1 < v.size(); ++k) {
+            tri.addFace({v[0], v[k], v[k + 1]});
+        }
+    }
+    return tri;
+}
+
+double surfaceArea(const Mesh& mesh) {
+    double area = 0.0;
+    for (uint32_t f = 0; f < mesh.faceCount(); ++f) {
+        area += 0.5 * static_cast<double>(length(polygonNormalTimesTwoArea(mesh, f)));
+    }
+    return area;
+}
+
+// Adaptive density (RemeshOptions::adaptiveDensity, ADR-024): more quads where the
+// surface curves more. The relative curvature (core/mesh/freeze_mask.h, dimensionless:
+// a sphere reads about 1) is smoothed over about a quad's width and taken relative to its
+// mean; the density is 1 plus that, at most 5: a part curving like the average gets twice
+// the quads per area of a flat one.
+std::vector<float> curvatureDensity(const Mesh& tri, uint32_t targetFaces) {
+    std::vector<float> curvature =
+        smoothVertexValues(tri, relativeCurvature(tri), quadScale(tri, targetFaces).passes);
+    double mean = 0.0;
+    for (const float k : curvature) {
+        mean += static_cast<double>(k) / static_cast<double>(curvature.size());
+    }
+    for (float& k : curvature) {
+        k = mean > 0.0 ? 1.0f + std::min(4.0f, static_cast<float>(k / mean)) : 1.0f;
+    }
+    return curvature;
+}
+
+// A control reporting into [from, to] of the caller's.
+RemeshControl part(const RemeshControl& control, double from, double to) {
+    RemeshControl sub;
+    sub.cancel = control.cancel;
+    if (control.progress) {
+        sub.progress = [&control, from, to](double f) { control.report(from + (to - from) * f); };
+    }
+    return sub;
+}
+
+RemeshResult run(const RemeshSource& source, const RemeshOptions& options, ReprojectSettings levels,
+                 const RemeshControl& control) {
+    using Clock = std::chrono::steady_clock;
+    RemeshResult result;
+    RemeshReport& report = result.report;
+    report.sourceFaces = source.surface.faceCount();
+    const auto start = Clock::now();
+
+    Mesh tri = triangulated(source.surface);
+    if (tri.faceCount() == 0) {
+        result.error = "the level has no faces to remesh";
+        return result;
+    }
+    const Aabb bounds = boundsOf(tri.positions);
+    const float diagonal = length(bounds.size());
+    uint32_t targetFaces = std::max<uint32_t>(options.targetFaces, 4);
+    if (options.symmetry) {
+        const float low = options.symmetry->signedDistance(bounds.min);
+        const float high = options.symmetry->signedDistance(bounds.max);
+        if (!(low < 0.0f && high > 0.0f)) {
+            result.error = "the mesh does not cross the symmetry plane";
+            return result;
+        }
+        tri = cutAtPlane(tri, *options.symmetry, 1e-6f * diagonal);
+        if (tri.faceCount() == 0) {
+            result.error = "nothing of the mesh lies on the positive side of the symmetry plane";
+            return result;
+        }
+        targetFaces = std::max<uint32_t>(targetFaces / 2, 2);
+    }
+
+    QuadRemeshInput input;
+    if (options.keepFrozenBoundary && !tri.freeze.empty()) {
+        FrozenBorder border = frozenBorder(tri, targetFaces);
+        tri = std::move(border.mesh);
+        input.constraints = std::move(border.constraints);
+        report.frozenBorderEdges = input.constraints.featureEdges.size();
+    }
+    if (control.cancelled()) {
+        result.cancelled = true;
+        return result;
+    }
+    if (options.adaptiveDensity) {
+        input.density = curvatureDensity(tri, targetFaces);
+    }
+    input.triangles = &tri;
+    input.targetFaces = targetFaces;
+    input.adaptive = options.adaptiveDensity;
+    input.preserveSharp = options.preserveSharpEdges;
+    // Open borders keep their shape; with symmetry the cut is one of them and must stay on
+    // the plane for the halves to weld.
+    input.preserveBoundary = true;
+    input.seed = options.seed;
+    QuadRemeshOutput quads = quadRemesh(input, part(control, 0.0, 0.55));
+    if (quads.cancelled || control.cancelled()) {
+        result.cancelled = true;
+        return result;
+    }
+    if (!quads.ok) {
+        result.error = quads.error;
+        return result;
+    }
+    Mesh base = std::move(quads.mesh);
+    report.cleanup = cleanQuadMesh(base);
+    if (options.symmetry) {
+        // A quad of the target's size has sides of about sqrt(area / faces); a border
+        // vertex within a quarter of that of the plane belongs on it.
+        const float side = static_cast<float>(std::sqrt(surfaceArea(tri) / static_cast<double>(targetFaces)));
+        report.unweldedSeam = mirrorAndWeld(base, *options.symmetry, 0.25f * side);
+        const CleanupStats again = cleanQuadMesh(base);
+        report.cleanup.degenerate += again.degenerate;
+        report.cleanup.duplicates += again.duplicates;
+        report.cleanup.nonManifold += again.nonManifold;
+        report.cleanup.unusedVertices += again.unusedVertices;
+    }
+    report.base = measureMesh(base);
+    if (base.faceCount() == 0) {
+        result.error = "the remesher produced no faces";
+        return result;
+    }
+    control.report(0.6);
+    report.quadSeconds = std::chrono::duration<double>(Clock::now() - start).count();
+
+    if (options.levels > 0) {
+        levels.levels = options.levels;
+    }
+    const auto reprojectStart = Clock::now();
+    ReprojectResult reprojected = reproject(std::move(base), source.surface, levels, part(control, 0.6, 1.0));
+    report.reprojectSeconds = std::chrono::duration<double>(Clock::now() - reprojectStart).count();
+    report.levels = reprojected.levels;
+    report.wantedLevels = reprojected.wantedLevels;
+    report.limitedByMemory = reprojected.limitedByMemory;
+    report.samples = reprojected.samples;
+    report.nearestFallbacks = reprojected.nearestFallbacks;
+    if (reprojected.cancelled) {
+        result.cancelled = true;
+        return result;
+    }
+    if (!reprojected.ok) {
+        result.error = reprojected.error;
+        return result;
+    }
+    result.mesh = std::move(reprojected.mesh);
+    result.ok = true;
+    return result;
+}
+
+} // namespace
+
+RemeshSource takeSource(const MultiresMesh& mesh, std::size_t level) {
+    RemeshSource source;
+    source.level = level == kHighestLevel ? mesh.highestLevel() : std::min(level, mesh.highestLevel());
+    const Mesh& surface = mesh.level(source.level);
+    source.surface.positions = surface.positions;
+    source.surface.faces = surface.faces;
+    source.surface.corners = surface.corners;
+    source.surface.freeze = surface.freeze;
+    return source;
+}
+
+RemeshResult remeshSurface(const RemeshSource& source, const RemeshOptions& options, ReprojectSettings levels,
+                           const RemeshControl& control) {
+    try {
+        return run(source, options, std::move(levels), control);
+    } catch (const std::bad_alloc&) {
+        RemeshResult result;
+        result.error = "out of memory";
+        return result;
+    } catch (const std::exception& e) {
+        RemeshResult result;
+        result.error = e.what();
+        return result;
+    }
+}
+
+} // namespace cre::remesh

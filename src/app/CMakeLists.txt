@@ -22,6 +22,10 @@ add_executable(cre
   main_window_project.cpp
   project_controller.h
   project_controller.cpp
+  remesh_controller.h
+  remesh_controller.cpp
+  remesh_dialog.h
+  remesh_dialog.cpp
   brush_presets.h
   brush_presets.cpp
   check_box_checks.h
@@ -131,6 +135,8 @@ add_executable(cre
   scroll_focus.cpp
   smoke_freeze.h
   smoke_freeze.cpp
+  smoke_remesh.h
+  smoke_remesh.cpp
   smoke_concurrency.h
   smoke_concurrency.cpp
   smoke_dirty_upload.h
@@ -205,7 +211,7 @@ add_custom_command(TARGET cre POST_BUILD
 # Qt6::GuiPrivate gives smoke_tablet.cpp QWindowSystemInterface, the entry point Qt's
 # platform plugins use for input: Qt has no public way to inject tablet events.
 target_link_libraries(cre PRIVATE
-  cre_core cre_sculpt cre_paint cre_bake cre_uv cre_io cre_render cre_platform cre_platform_gui
+  cre_core cre_sculpt cre_paint cre_bake cre_remesh cre_uv cre_io cre_render cre_platform cre_platform_gui
   Qt6::Gui Qt6::GuiPrivate Qt6::Widgets Vulkan::Headers)
 cre_set_warnings(cre)
 

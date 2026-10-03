@@ -188,6 +188,11 @@ class PaintController final : public QObject {
     // busy or `object` is not in the scene. Not an undo step: a project load clears the
     // history.
     bool adoptDocument(std::size_t object, paint::PaintDocument document, QString* error);
+    // Object `object`'s paint (documents, GPU textures and all) taken off it and `paint`
+    // (one taken off before, or null) put on, returned as an opaque handle: what a remesh
+    // removes and its undo gives back (ADR-024; the new mesh has no UVs). UI thread, while
+    // no stroke or command runs; holds the mesh lock while it swaps.
+    std::shared_ptr<void> swapPaint(std::size_t object, std::shared_ptr<void> paint);
     // Every scene object's document (null where it has none), in scene order: what a
     // project save or an export (ProjectController, ExportController) reads on its worker,
     // under the mesh lock. `owner` keeps them alive until the job ends, even if the scene

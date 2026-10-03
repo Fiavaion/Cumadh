@@ -20,6 +20,7 @@
 #include "app/smoke_paint.h"
 #include "app/smoke_pbr.h"
 #include "app/smoke_project.h"
+#include "app/smoke_remesh.h"
 #include "app/smoke_render_thread.h"
 #include "app/smoke_stamps.h"
 #include "app/smoke_tablet.h"
@@ -164,6 +165,11 @@ int main(int argc, char* argv[]) {
                                 "Freeze a generated sphere from the Mesh > Freeze menu, check the overlay, "
                                 "its stripes, hiding and opacity, freeze by curvature, undo everything, "
                                 "then exit. Exit code 0 means pass."));
+    const QCommandLineOption smokeRemeshOption(
+        QStringLiteral("smoke-remesh"),
+        QApplication::translate(
+            "main", "Remesh a sculpted, generated sphere through Mesh > Remesh, check the new "
+                    "mesh and its picture, undo and redo it, then exit. Exit code 0 means pass."));
     const QCommandLineOption smokeStampsOption(
         QStringLiteral("smoke-stamps"),
         QApplication::translate(
@@ -222,8 +228,8 @@ int main(int argc, char* argv[]) {
     const QCommandLineOption smokeOutputOption(
         QStringLiteral("smoke-output"),
         QApplication::translate("main", "With --smoke-nav, --smoke-tablet, --smoke-multires, --smoke-layers, "
-                                        "--smoke-freeze, --smoke-stamps, --smoke-pbr, --smoke-paint or "
-                                        "--smoke-uv: save the checked frames or "
+                                        "--smoke-freeze, --smoke-remesh, --smoke-stamps, --smoke-pbr, "
+                                        "--smoke-paint or --smoke-uv: save the checked frames or "
                                         "panels as PNG files in <dir>."),
         QStringLiteral("dir"));
     const QCommandLineOption languageOption(
@@ -358,6 +364,7 @@ int main(int argc, char* argv[]) {
     parser.addOption(smokeDirtyUploadOption);
     parser.addOption(smokeLayersOption);
     parser.addOption(smokeFreezeOption);
+    parser.addOption(smokeRemeshOption);
     parser.addOption(smokeStampsOption);
     parser.addOption(smokePbrOption);
     parser.addOption(smokePaintOption);
@@ -401,6 +408,7 @@ int main(int argc, char* argv[]) {
     const bool benchPaint = parser.isSet(benchPaintOption);
     const bool smokeLayers = parser.isSet(smokeLayersOption);
     const bool smokeFreeze = parser.isSet(smokeFreezeOption);
+    const bool smokeRemesh = parser.isSet(smokeRemeshOption);
     const bool smokeStamps = parser.isSet(smokeStampsOption);
     const bool smokePbr = parser.isSet(smokePbrOption);
     const bool smokePaint = parser.isSet(smokePaintOption);
@@ -413,7 +421,7 @@ int main(int argc, char* argv[]) {
                        smokeRenderThread || smokeDirtyUpload || smokeConcurrency || smokeQuitMidStroke ||
                        bench || benchStroke || goldenBrushes || smokeLayers || benchLayers || smokeFreeze ||
                        smokeStamps || smokePbr || smokePaint || benchPaint || smokeProject || smokeGpuPaint ||
-                       smokeUv;
+                       smokeUv || smokeRemesh;
 
     cre::app::BenchOptions benchOptions;
     if (bench) {
@@ -553,7 +561,7 @@ int main(int argc, char* argv[]) {
                              : bench || benchStroke || goldenBrushes || smokeConcurrency ||
                                      smokeQuitMidStroke || smokeLayers || benchLayers || smokeFreeze ||
                                      smokeStamps || smokePbr || smokePaint || benchPaint || smokeProject ||
-                                     smokeGpuPaint || smokeUv
+                                     smokeGpuPaint || smokeUv || smokeRemesh
                                  ? QString() // the benchmarks and these tests make their own
                                  : parser.positionalArguments().value(0);
     if (!meshPath.isEmpty()) {
@@ -580,6 +588,7 @@ int main(int argc, char* argv[]) {
     std::unique_ptr<cre::app::GoldenBrushTest> goldenTest;
     std::unique_ptr<cre::app::LayersSmokeTest> layersTest;
     std::unique_ptr<cre::app::FreezeSmokeTest> freezeTest;
+    std::unique_ptr<cre::app::RemeshSmokeTest> remeshTest;
     std::unique_ptr<cre::app::LayerBenchmark> layerBenchmark;
     std::unique_ptr<cre::app::StampsSmokeTest> stampsTest;
     std::unique_ptr<cre::app::PbrSmokeTest> pbrTest;
@@ -611,6 +620,9 @@ int main(int argc, char* argv[]) {
     } else if (smokeStamps) {
         stampsTest = std::make_unique<cre::app::StampsSmokeTest>(&window, parser.value(smokeOutputOption));
         stampsTest->start();
+    } else if (smokeRemesh) {
+        remeshTest = std::make_unique<cre::app::RemeshSmokeTest>(&window, parser.value(smokeOutputOption));
+        remeshTest->start();
     } else if (smokeFreeze) {
         freezeTest = std::make_unique<cre::app::FreezeSmokeTest>(&window, parser.value(smokeOutputOption));
         freezeTest->start();

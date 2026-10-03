@@ -15,6 +15,7 @@
 #include "app/preferences/preferences_dialog.h"
 #include "app/project_controller.h"
 #include "app/qt_paths.h"
+#include "app/remesh_controller.h"
 #include "app/stroke_controller.h"
 #include "app/symmetry_controller.h"
 #include "app/symmetry_panel.h"
@@ -153,6 +154,7 @@ void MainWindow::stopBackgroundWork() {
         m_project->shutDown();
         m_extractMaps->shutDown();
         m_export->shutDown();
+        m_remesh->shutDown();
     }
 }
 
@@ -168,6 +170,9 @@ QString MainWindow::sceneChangeRefused() const {
     }
     if (m_uv != nullptr && m_uv->busy()) {
         return tr("Auto UV is still running.");
+    }
+    if (m_remesh != nullptr && m_remesh->busy()) {
+        return tr("A remesh is still running.");
     }
     return {};
 }
