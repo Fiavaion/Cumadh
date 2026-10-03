@@ -208,8 +208,8 @@ void LevelController::runMeshCommand(std::size_t object, std::unique_ptr<Command
         });
 }
 
-void LevelController::uploadWhole(std::size_t object, const QString& done, const std::function<void(bool)>& then,
-                                  bool recorded) {
+void LevelController::uploadWhole(std::size_t object, const QString& done,
+                                  const std::function<void(bool)>& then, bool recorded) {
     const std::shared_ptr<Scene> scene = m_viewport->sharedScene();
     show(object, scene->objects[object].mesh.activeLevel(), [this, done, then, recorded] {
         emit message(done);

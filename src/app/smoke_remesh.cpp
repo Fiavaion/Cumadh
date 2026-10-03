@@ -5,13 +5,17 @@
 #include "app/paint_controller.h"
 #include "app/remesh_controller.h"
 #include "app/remesh_dialog.h"
+#include "app/stroke_controller.h"
+#include "app/uv_controller.h"
 #include "app/viewport/vulkan_viewport.h"
 #include "app/vulkan_validation.h"
 #include "core/mesh/primitives.h"
 #include "core/multires/multires_mesh.h"
 #include "core/scene/scene.h"
+#include "paint/channel_stack.h"
 #include "paint/texture_format.h"
 
+#include <QAction>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QCoreApplication>
@@ -26,6 +30,11 @@
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
+
+// Qt's own input entry point for synthetic mouse events (LESSON-TEST-002).
+Q_GUI_EXPORT void qt_handleMouseEvent(QWindow* window, const QPointF& local, const QPointF& global,
+                                      Qt::MouseButtons state, Qt::MouseButton button, QEvent::Type type,
+                                      Qt::KeyboardModifiers modifiers, int timestamp);
 
 namespace cre::app {
 namespace {
@@ -126,8 +135,8 @@ bool RemeshSmokeTest::load() {
 }
 
 QString RemeshSmokeTest::idle() const {
-    return m_window->levels()->busy() || m_window->remesh()->busy() ||
-                   m_window->viewport()->scene() == nullptr
+    return m_window->levels()->busy() || m_window->remesh()->busy() || m_window->uv()->busy() ||
+                   m_window->strokes()->strokeInProgress() || m_window->viewport()->scene() == nullptr
                ? QStringLiteral("wait")
                : QString();
 }
@@ -323,6 +332,137 @@ void RemeshSmokeTest::buildSteps() {
                                       : QStringLiteral("Redo did not put the new mesh back, without paint");
                        },
                        Picture::Any, QString(), QStringLiteral("remeshed")});
+    buildUvPaintSteps();
+}
+
+// Remesh, then Auto UV, then paint (ADR-024, ADR-025): the remeshed model has no UVs and no
+// paint; Mesh > UV > Auto UV gives it UVs, a new Diffuse channel takes a red dab, and Undo
+// goes back through all three, each step's mesh and paint checked, the dab's frames compared.
+void RemeshSmokeTest::buildUvPaintSteps() {
+    LevelController* levels = m_window->levels();
+    PaintController* paint = m_window->paint();
+    const auto mesh = [this]() -> const MultiresMesh& {
+        return m_window->viewport()->scene()->objects.front().mesh;
+    };
+    const auto topCommand = [levels]() -> std::string {
+        const UndoStack& history = levels->history();
+        return history.index() == 0 ? std::string() : history.command(history.index() - 1).label();
+    };
+    m_steps.push_back({QStringLiteral("auto-uv"),
+                       [this] {
+                           m_window->uv()->setConfirmation([](const QString&) { return true; });
+                           uv::UnwrapOptions options;
+                           options.resolution = 1024;
+                           m_window->uv()->autoUnwrap(options);
+                       },
+                       [this, mesh, topCommand] {
+                           if (const QString busy = idle(); !busy.isEmpty() || m_window->uv()->busy()) {
+                               return QStringLiteral("wait");
+                           }
+                           if (topCommand() != "Auto UV") {
+                               return QStringLiteral("'Auto UV' is not on the history after the remesh");
+                           }
+                           return mesh().base().uvs.size() == mesh().base().corners.size()
+                                      ? QString()
+                                      : QStringLiteral("the remeshed base has no UVs");
+                       },
+                       Picture::Any});
+    m_steps.push_back(
+        {QStringLiteral("new-channel"),
+         [this, paint] {
+             if (QAction* mode = m_window->findChild<QAction*>(QStringLiteral("paint.mode"))) {
+                 mode->trigger();
+             }
+             QString error;
+             paint->setChannel(paint::PaintChannel::Diffuse);
+             if (!paint->setupChannel(1024, paint::defaultFormat(paint::PaintChannel::Diffuse), &error)) {
+                 m_log << error;
+             }
+             paint->setColour({1.0f, 0.0f, 0.0f});
+             paint->setBrush(paint::PaintBrushKind::Paint);
+             paint->setSize(60.0f);
+         },
+         [this, paint] {
+             if (paint->stack() == nullptr) {
+                 return QStringLiteral("no paint channel on the remeshed model: %1")
+                     .arg(m_log.join(QStringLiteral(", ")));
+             }
+             return idle();
+         },
+         Picture::Any, QStringLiteral("unpainted")});
+    m_steps.push_back({QStringLiteral("dab"),
+                       [this] {
+                           VulkanViewport* viewport = m_window->viewport();
+                           const QPointF centre(viewport->width() * 0.5, viewport->height() * 0.5);
+                           dab(centre, centre + QPointF(viewport->width() * 0.05, 0.0));
+                       },
+                       [this, paint] {
+                           if (const QString busy = idle(); !busy.isEmpty()) {
+                               return busy;
+                           }
+                           const paint::ChannelStack* stack = paint->stack();
+                           if (stack == nullptr || stack->composite().keys().empty()) {
+                               return QStringLiteral("the dab left no paint in the new UVs");
+                           }
+                           return paint->fallbacks() == 0 ? QString()
+                                                          : QStringLiteral("the dab fell back to the CPU");
+                       },
+                       Picture::Changes, QStringLiteral("painted")});
+    m_steps.push_back({QStringLiteral("undo-dab"), [levels] { levels->undo(); },
+                       [this, topCommand] {
+                           if (const QString busy = idle(); !busy.isEmpty()) {
+                               return busy;
+                           }
+                           return topCommand() == "Auto UV" ? QString()
+                                                            : QStringLiteral("Undo did not take the dab off");
+                       },
+                       Picture::Changes, QString(), QStringLiteral("unpainted")});
+    m_steps.push_back({QStringLiteral("undo-auto-uv"), [levels] { levels->undo(); },
+                       [this, mesh, topCommand] {
+                           if (const QString busy = idle(); !busy.isEmpty()) {
+                               return busy;
+                           }
+                           return topCommand() == "Remesh" && mesh().base().uvs.empty()
+                                      ? QString()
+                                      : QStringLiteral("Undo did not take the new UVs off");
+                       },
+                       Picture::Any});
+    m_steps.push_back({QStringLiteral("undo-remesh"), [levels] { levels->undo(); },
+                       [this, mesh, topCommand] {
+                           if (const QString busy = idle(); !busy.isEmpty()) {
+                               return busy;
+                           }
+                           const Mesh& shown = mesh().active();
+                           if (topCommand() == "Remesh" || mesh().base().faceCount() != 384 ||
+                               shown.positions.size() != m_oldPositions.size() ||
+                               std::memcmp(shown.positions.data(), m_oldPositions.data(),
+                                           m_oldPositions.size() * sizeof(Vec3)) != 0) {
+                               return QStringLiteral("Undo did not give back the old mesh");
+                           }
+                           const paint::PaintDocument* document = m_window->paint()->document(0);
+                           return document != nullptr && document != m_newDocument
+                                      ? QString()
+                                      : QStringLiteral("Undo did not give back the old mesh's paint");
+                       },
+                       Picture::Any});
+}
+
+void RemeshSmokeTest::dab(QPointF from, QPointF to) {
+    VulkanViewport* viewport = m_window->viewport();
+    m_newDocument = m_window->paint()->document(0);
+    constexpr int kSamples = 8;
+    for (int i = 0; i < kSamples; ++i) {
+        const QPointF at = from + (to - from) * (static_cast<double>(i) / (kSamples - 1));
+        const bool first = i == 0;
+        const bool last = i == kSamples - 1;
+        const QEvent::Type type = first  ? QEvent::MouseButtonPress
+                                  : last ? QEvent::MouseButtonRelease
+                                         : QEvent::MouseMove;
+        qt_handleMouseEvent(viewport, at, viewport->mapToGlobal(at), last ? Qt::NoButton : Qt::LeftButton,
+                            first || last ? Qt::LeftButton : Qt::NoButton, type, Qt::NoModifier, m_timestamp);
+        m_timestamp += 5;
+    }
+    viewport->hideBrushCursor(); // the ring would differ between frames compared pixel for pixel
 }
 
 void RemeshSmokeTest::onFramePresented() {

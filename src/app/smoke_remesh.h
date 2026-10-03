@@ -12,13 +12,18 @@
 // shown, "Remesh" on the history, no paint, and its level 2 must look like the old level 2 (the bump
 // carried over by reprojection). Its base is shown with the wireframe (the frame to look
 // at, saved with --smoke-output), then level 2 again; Undo must give back the old mesh, its
-// paint and its picture pixel for pixel, Redo the new one's. Fails on any Vulkan validation error.
+// paint and its picture pixel for pixel, Redo the new one's. Then Auto UV on the remeshed
+// model, a new Diffuse channel and a red dab (the paint lands in the new UVs: UV coverage is
+// built for them, not taken from the old mesh's, MultiresMesh::uvGeneration), and Undo back
+// through the dab (the frame before it again, pixel for pixel), Auto UV (no UVs) and the
+// remesh (the old mesh and its own paint). Fails on any Vulkan validation error.
 
 #include "app/smoke_test.h"
 #include "core/math/vec.h"
 #include "render/renderer.h"
 
 #include <QObject>
+#include <QPointF>
 #include <QString>
 #include <QStringList>
 #include <QTimer>
@@ -59,6 +64,9 @@ class RemeshSmokeTest final : public QObject {
     };
 
     void buildSteps();
+    void buildUvPaintSteps();
+    // A short paint stroke from `from` to `to` (viewport pixels), released at `to`.
+    void dab(QPointF from, QPointF to);
     bool load();
     void onFramePresented();
     void runStep();
@@ -78,7 +86,9 @@ class RemeshSmokeTest final : public QObject {
     bool m_remeshDone = false;
     bool m_remeshOk = false;
     QString m_remeshMessage;
-    std::vector<Vec3> m_oldPositions; // the old mesh's level 2
+    std::vector<Vec3> m_oldPositions;    // the old mesh's level 2
+    const void* m_newDocument = nullptr; // the remeshed model's paint, which Undo must swap out
+    int m_timestamp = 1000;
     std::vector<render::Rgb8> m_previous;
     std::vector<std::pair<QString, std::vector<render::Rgb8>>> m_saved;
     QTimer m_poll;
