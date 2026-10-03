@@ -20,6 +20,11 @@
 // shared by two triangles is inside both; the rasteriser keeps the first). Its
 // barycentric weights are e_i / area. Degenerate triangles (area 0 in texel space) have
 // no texels.
+//
+// Not the same rasteriser as bake/uv_raster.h, on purpose (M4 review F6): see there. This one
+// must stay in float with these exact expressions, because shaders/paint_dab.comp repeats
+// them for the GPU painter (ADR-023 (b)); the bake's supersampled, conservative,
+// double-precision coverage would not match it.
 
 #include "core/math/vec.h"
 

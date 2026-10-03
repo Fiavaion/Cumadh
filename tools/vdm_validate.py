@@ -36,6 +36,12 @@ import sys
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOLERANCE_PERCENT = 0.5
+# The tangent-space normal map against Blender's bake of the same surfaces, in 8-bit steps
+# over the interior texels (seams excluded). Pre-registered by the M4 review (F7) as a
+# PROPOSED threshold for the user to confirm (docs/STATUS.md): at least 99.9 % within 1 LSB
+# and none more than 4 LSB. Measured before it was set: 99.983 % and 4 LSB.
+NORMAL_WITHIN_1_LSB_PERCENT = 99.9
+NORMAL_MAX_LSB = 4
 VIEWS = [(1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1)] + [
     (x, y, z) for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)
 ]
@@ -213,6 +219,18 @@ def run_arnold(kick, blender, folder, assets, log):
     return run_blender(blender, folder, "measure", log)
 
 
+def normal_verdict(normal):
+    if normal is None or "interior" not in normal:
+        return "FAIL (no result)"
+    interior = normal["interior"]
+    measured = (f"{interior['within_1_lsb_percent']:.3f} % of interior texels within 1 LSB, "
+                f"max {interior['max_lsb']:.0f} LSB (threshold >= {NORMAL_WITHIN_1_LSB_PERCENT} %, "
+                f"<= {NORMAL_MAX_LSB} LSB, proposed)")
+    passed = (interior["within_1_lsb_percent"] >= NORMAL_WITHIN_1_LSB_PERCENT
+              and interior["max_lsb"] <= NORMAL_MAX_LSB)
+    return ("PASS: " if passed else "FAIL: ") + measured
+
+
 def verdict(result):
     if result is None or "displaced" not in result:
         return "FAIL (no result)"
@@ -251,11 +269,7 @@ def main():
         checks["VDM in Blender Cycles"] = verdict(cycles)
         normal = run_blender(blender, folder, "normal", log)
         report["normal"] = normal
-        if normal:
-            interior = normal["interior"]
-            checks["Normal map vs Blender bake"] = (
-                f"{interior['within_1_lsb_percent']:.3f} % of interior texels within 1 LSB, "
-                f"max {interior['max_lsb']:.0f} LSB")
+        checks["Normal map vs Blender bake"] = normal_verdict(normal)
     else:
         checks["VDM in Blender Cycles"] = "PENDING: install Blender 4.2+ (blender.org)"
         checks["Normal map vs Blender bake"] = "PENDING: install Blender 4.2+"

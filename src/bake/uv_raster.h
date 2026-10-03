@@ -19,6 +19,14 @@
 // Triangles are binned by tile and by 8 x 8 texel cells, so a texel tests only the
 // triangles near it. Rasterising reads nothing but the UVs, so every texel can be
 // sampled on any thread.
+//
+// Not the same rasteriser as paint/uv_raster.h, on purpose (M4 review F6 looked at merging
+// them): this one samples n x n points per texel in double precision and gives every texel a
+// triangle touches a sample (conservative coverage, nearest point), which a map needs so no
+// island loses its rim before padding; the paint one tests texel centres only, in float,
+// with the expressions the GPU paint shader repeats bit for bit (ADR-023), first triangle
+// wins, plus a separate nearest-triangle padding. Either rule in the other's place would
+// change every bake golden or break the GPU's equality with the CPU paint reference.
 
 #include "bake/baked_tile.h"
 #include "core/math/vec.h"
