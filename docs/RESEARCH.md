@@ -130,6 +130,32 @@ Pressure → size/strength mapping is per-brush with editable curves, as in Mudb
   manifest, versioned binary blobs and PNG/EXR paint tiles; levels are rebuilt on load.
 - Maps: EXR (32f), TIFF (16/32), PNG (8/16), Ptex.
 
+### 3.10 Text-to-tileable-texture via ComfyUI (M10 input, researched 2026-10-03)
+Not verified against a running server; web facts from docs and community sources.
+- **Architecture:** Cré is an HTTP client of a ComfyUI the user installs and runs
+  (default `localhost:8188`, configurable; Cré never launches it, as the port has no
+  auth). Talking to a separate process keeps ComfyUI's GPL-3 out of Cré; Cré never
+  bundles ComfyUI, custom nodes or model weights. API: `POST /prompt` (API-format
+  workflow JSON) → `prompt_id`; progress on `/ws` (needs Qt WebSockets, a new dep) or
+  poll `GET /history/{id}`; image via `GET /view`; cancel `POST /interrupt`; health
+  `GET /system_stats`. Workflow JSON is not stable across ComfyUI versions: pin it and
+  self-test at startup. Prior art (design reference only, GPL-3): krita-ai-diffusion.
+- **Entry point:** the result is an ordinary imported texture (ADR-015 OIIO path) assigned
+  to a material channel (ADR-018/022). No new storage.
+- **Tiling:** default to offset-and-inpaint (roll 50 %, inpaint the seam cross); works for
+  every model family. Circular-padding nodes (spinagon/ComfyUI-seamless-tiling, GPL-3)
+  are SD1.5/SDXL-only, optional if the user has them.
+- **PBR maps:** height/roughness/AO derived in Cré by classical image passes (no model);
+  Marigold v2 (Apache-2.0) via ComfyUI as an optional better-normals path. Exclude
+  StableNormal (CC BY-NC-SA) and do not depend on DeepBump (GPL-3).
+- **Prompt rewriting:** optional local Ollama step; not required.
+- **Models to recommend:** FLUX.1-schnell (Apache-2.0); SDXL base (OpenRAIL++-M, use
+  restrictions). Never default to FLUX.1-dev (non-commercial) or SD3.5 (community
+  licence, enterprise above ~$1M revenue). Fine-tunes carry their own terms.
+- **Effort:** minimal client 3–5 days; full UX (progress, cancel, timeouts, no-ComfyUI and
+  no-GPU messages, PBR derivation) 3–4 weeks. The native ONNX Runtime alternative
+  is 6–10+ weeks and brings model choice into Cré's own release.
+
 ## 4. Platform strategy
 
 Develop and debug on Windows (the target fleet). CI builds all three platforms from

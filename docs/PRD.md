@@ -219,7 +219,7 @@ Each milestone lists **Deliverables**, **Acceptance criteria (must / should)**, 
 | M7 | Topology tools | Polygroups, DynaMesh-class voxel remesh (OpenVDB), Live Boolean |
 | M8 | Surface flow curves | Paint curves on surface that define directional fields; drive remesh flow, texture/pattern generation (scales, fur, fabric weave), displacement stamping along flow, hair guides |
 | M9 | Scripting | Python API (pybind11), macro recorder, plugin manager |
-| M10 | AI-assisted | Local-only (Ollama / ONNX Runtime, no cloud): text-to-base-mesh, sketch-to-form, auto-retopology hints, material suggestion, symmetry repair, detail synthesis (learned stamps). Must degrade gracefully without a GPU |
+| M10 | AI-assisted | Local-only (Ollama / ONNX Runtime, no cloud): text-to-base-mesh, sketch-to-form, auto-retopology hints, material suggestion, symmetry repair, detail synthesis (learned stamps), text-to-tileable-texture via a user-run local ComfyUI (Cré as an HTTP API client; never bundles ComfyUI, nodes or model weights; see RESEARCH §3.10). Must degrade gracefully without a GPU |
 | M11 | Pipeline | USD import/export, Substance/Mari material interchange, Blender bridge add-on |
 | M12 | Collaboration/teaching | Stroke replay, lesson mode, class asset sharing via NAS |
 
