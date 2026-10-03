@@ -56,7 +56,8 @@ struct PaintObject {
     std::map<paint::PaintChannel, std::unique_ptr<PaintChannelTextures>> textures;
 
     // The UV coverage of `mesh`'s level `level` at `side` texels per UDIM tile, built (on
-    // `pool`) the first time it is asked for. Writer thread only.
+    // `pool`) the first time it is asked for, and again once the UVs are new (Auto UV,
+    // MultiresMesh::uvGeneration). Writer thread only.
     std::shared_ptr<const paint::UvCoverage> coverageFor(const MultiresMesh& mesh, std::size_t level,
                                                          int side, WorkerPool* pool);
     // Recomposites every channel's dirty tiles and sends them (paint_textures.h). Writer
@@ -70,6 +71,7 @@ struct PaintObject {
         std::size_t level = 0;
         std::size_t faces = 0;
         int side = 0;
+        uint64_t uvGeneration = 0;
         std::shared_ptr<const paint::UvCoverage> map;
     };
     std::vector<Coverage> m_coverage;

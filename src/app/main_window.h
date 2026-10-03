@@ -47,6 +47,8 @@ class StencilDock;
 class StrokeController;
 class SymmetryController;
 class TabletDock;
+class UvController;
+class UvLayoutDock;
 class ViewportNavigator;
 class VulkanViewport;
 
@@ -112,6 +114,8 @@ class MainWindow final : public QMainWindow {
     ProjectController* project() const { return m_project; }
     ExtractMapsController* extractMaps() const { return m_extractMaps; }
     ExportController* exporter() const { return m_export; }
+    UvController* uv() const { return m_uv; }
+    UvLayoutDock* uvLayoutDock() const { return m_uvLayoutDock; }
     QLabel* levelIndicator() const { return m_levelIndicator; }
 
     // The tablet API in effect (platform::activeTabletApi()), shown in the Tablet
@@ -161,6 +165,10 @@ class MainWindow final : public QMainWindow {
     // main_window_project.cpp: File > New, Open, Open Recent, Save, Save As and Export, and
     // Mesh > Extract Texture Maps (MUDBOX_PARITY §1, §6, §12, ADR-020, ADR-021).
     void createProjectCommands(QMenu* fileMenu);
+    // main_window_uv.cpp: Mesh > UV (Auto UV and its painted controls) and the UV Layout
+    // panel (PRD M5, ADR-025). After the paint panels (Auto UV asks before replacing UVs
+    // under paint).
+    void createUvPanels();
     // View > <panel> (show, bring to the front, focus) and View > Close Panel:
     // dock_panels.h. In main_window_alphas.cpp with the dock arrangement.
     void addPanelCommands(QMenu* viewMenu);
@@ -211,6 +219,8 @@ class MainWindow final : public QMainWindow {
     ProjectController* m_project = nullptr;
     ExtractMapsController* m_extractMaps = nullptr;
     ExportController* m_export = nullptr;
+    UvController* m_uv = nullptr;
+    UvLayoutDock* m_uvLayoutDock = nullptr;
     QMenu* m_meshMenu = nullptr;
     QAction* m_litAction = nullptr;
     QAction* m_importAction = nullptr;

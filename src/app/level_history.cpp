@@ -22,6 +22,7 @@
 
 #include <spdlog/spdlog.h>
 
+#include <algorithm>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -136,6 +137,27 @@ QString commandText(const Command& command) {
     if (label == "Freeze border") {
         return LevelController::tr("Freeze Border");
     }
+    // Auto UV and its painted controls (uv/uv_commands.h).
+    static const std::pair<const char*, const char*> kUv[] = {
+        {"Auto UV", QT_TRANSLATE_NOOP("cre::app::LevelController", "Auto UV")},
+        {"Set UV protect", QT_TRANSLATE_NOOP("cre::app::LevelController", "Set UV Protect")},
+        {"Set UV attract", QT_TRANSLATE_NOOP("cre::app::LevelController", "Set UV Attract")},
+        {"Set UV seams", QT_TRANSLATE_NOOP("cre::app::LevelController", "Set UV Seams")},
+        {"Clear UV protect", QT_TRANSLATE_NOOP("cre::app::LevelController", "Clear UV Protect")},
+        {"Clear UV attract", QT_TRANSLATE_NOOP("cre::app::LevelController", "Clear UV Attract")},
+        {"Clear UV seams", QT_TRANSLATE_NOOP("cre::app::LevelController", "Clear UV Seams")},
+        {"Load UV protect into freeze",
+         QT_TRANSLATE_NOOP("cre::app::LevelController", "Show UV Protect as Freeze")},
+        {"Load UV attract into freeze",
+         QT_TRANSLATE_NOOP("cre::app::LevelController", "Show UV Attract as Freeze")},
+        {"Load UV seams into freeze",
+         QT_TRANSLATE_NOOP("cre::app::LevelController", "Show UV Seams as Freeze")},
+    };
+    for (const auto& [id, text] : kUv) {
+        if (label == id) {
+            return LevelController::tr(text);
+        }
+    }
     return QString::fromStdString(label);
 }
 // ---- Sculpt layers --------------------------------------------------------------------
@@ -152,11 +174,16 @@ void LevelController::runLayerCommand(std::size_t object, std::unique_ptr<Comman
     }
     auto held = std::make_shared<std::unique_ptr<Command>>(std::move(command));
     auto applied = std::make_shared<bool>(false);
+    // A command that changes what the GPU buffers are made of (Auto UV's new UVs split the
+    // display vertices anew; MeshChange::topology) or the shown level is uploaded whole,
+    // as after such an undo (stepHistory), instead of patched.
+    auto uploadWhole = std::make_shared<bool>(false);
+    const Shown before = shownOf(scene->objects[object].mesh);
     // Like an undo job (stepHistory): the job shares the scene and the lock. It also
     // builds the patch, as the stroke worker does, so the UI thread never copies the
     // hundreds of thousands of vertices a layer can cover.
     runInBackground(
-        [held, applied, scene, object, requestedNs, lock = m_viewport->sharedMeshLock(),
+        [held, applied, uploadWhole, before, scene, object, requestedNs, lock = m_viewport->sharedMeshLock(),
          sink = m_viewport->patchSink(), paintFlush = m_paintFlush ? m_paintFlush() : nullptr] {
             const std::lock_guard guard(*lock);
             const uint64_t lockedNs = sculpt::steadyNowNs();
@@ -169,6 +196,19 @@ void LevelController::runLayerCommand(std::size_t object, std::unique_ptr<Comman
             }
             const uint64_t appliedNs = sculpt::steadyNowNs();
             MultiresMesh& mesh = scene->objects[object].mesh;
+            std::vector<MeshChange> changes;
+            (*held)->collectChanges(changes);
+            const Shown now = shownOf(mesh);
+            *uploadWhole =
+                now.level != before.level || now.levelCount != before.levelCount ||
+                now.order != before.order ||
+                std::any_of(changes.begin(), changes.end(), [](const MeshChange& c) { return c.topology; });
+            if (*uploadWhole) {
+                if (LevelBvh* bvh = mesh.levelBvh(mesh.activeLevel())) {
+                    bvh->takeDirtyLeaves(); // uploaded whole instead
+                }
+                return QString();
+            }
             std::size_t leafCount = 0;
             std::size_t patched = 0;
             if (LevelBvh* bvh = mesh.levelBvh(mesh.activeLevel())) {
@@ -191,7 +231,8 @@ void LevelController::runLayerCommand(std::size_t object, std::unique_ptr<Comman
                 ms(appliedNs, endNs));
             return QString();
         },
-        [this, held, applied, scene, done = std::move(done), then = std::move(then)](const QString& error) {
+        [this, held, applied, uploadWhole, scene, object, done = std::move(done),
+         then = std::move(then)](const QString& error) {
             if (!error.isEmpty()) {
                 fail(error);
                 if (then) {
@@ -201,6 +242,16 @@ void LevelController::runLayerCommand(std::size_t object, std::unique_ptr<Comman
             }
             const bool recorded =
                 *applied && scene == m_viewport->sharedScene() && m_history.push(std::move(*held));
+            if (recorded && *uploadWhole) {
+                emit historyChanged();
+                upload(object, scene->objects[object].mesh.activeLevel(), [this, done, then] {
+                    emit message(done);
+                    if (then) {
+                        then(true);
+                    }
+                });
+                return;
+            }
             setBusy(false);
             if (recorded) {
                 emit message(done);
