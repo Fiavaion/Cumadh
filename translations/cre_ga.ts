@@ -48,6 +48,15 @@
         <source>Stopping…</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>There was not enough memory to finish it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>It stopped with an unexpected error (%1).</source>
+        <extracomment>%1 the error&apos;s own (English) description</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>cre::app::BrushDock</name>
@@ -1831,6 +1840,11 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>The environment %1 could not be prepared: %2</source>
+        <extracomment>%1 environment name, %2 the error&apos;s own (English) description</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>%1 could not be written.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3150,6 +3164,11 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Painting runs on the CPU: %1</source>
+        <extracomment>%1 is the reason, in English</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>There is no such object to give the paint to.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3264,6 +3283,14 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
     <message>
         <source>The current paint layer is hidden or locked, or there is none.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This stroke needed more GPU memory than the paint budget; it was painted on the CPU.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The GPU did not return the stroke&apos;s paint; it was painted on the CPU.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -4335,6 +4362,20 @@ Press Esc to cancel.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>An update on the stroke worker failed: %1</source>
+        <extracomment>%1 the error&apos;s own (English) description</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The stroke stopped early: there was not enough memory. What it did can be undone.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The stroke stopped early (%1). What it did can be undone.</source>
+        <extracomment>%1 the error&apos;s own (English) description</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>The stroke was not applied: the level is not ready yet.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4799,6 +4840,18 @@ Press Esc to cancel.</source>
     </message>
     <message>
         <source>Check texture painting: paint mode, an 8 k Diffuse channel, strokes through the pen path, the GPU texture against the composite, undo and redo, a second layer and a blend mode, then exit. Exit code 0 means pass.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Check GPU texture painting against the CPU reference: every brush, format and blend mode, determinism, undo and redo, the display texture, then exit. Exit code 0 means pass.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Paint on the CPU even where the GPU could (ADR-023): the reference path, for benchmarks and comparisons.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Limit GPU painting to &lt;total&gt; MiB in all and &lt;pool&gt; MiB per pool (as &quot;total&quot; or &quot;total:pool&quot;), as on a GPU with less memory (tests, benchmarks).</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
