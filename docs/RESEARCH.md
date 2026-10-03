@@ -77,8 +77,10 @@ spline over [0,1], baked into a 256-entry LUT per stroke. See `MUDBOX_PARITY.md`
   `tools/vdm_validate.py`.
 
 ### 3.4 Quad remeshing
-- **QuadriFlow** (Apache-2): robust, all-quad output, sharp-feature preservation,
-  used in Blender. No native guide-curve support.
+- **QuadriFlow** (BSD-3-Clause with the LBNL enhancements paragraph; first listed here as
+  Apache-2, which its LICENSE.txt is not): robust, all-quad output, sharp-feature preservation,
+  used in Blender. No native guide-curve support. As built (M5, ADR-024): vendored in
+  `third_party/quadriflow` without Boost, with field constraints for features and borders.
 - **Instant Meshes** (BSD-3): orientation-field painting maps well to ZRemesher's
   guide curves; pure-quad option.
 - Plan: QuadriFlow as the default engine; add guide-curve → orientation-field
@@ -170,7 +172,11 @@ the first commit. Rationale in PRD §Decisions D1–D3.
 | Vulkan-Headers (vcpkg `vulkan-headers`) | Apache-2 or MIT | GPU headers; build infrastructure (M0) |
 | Vulkan-Loader (vcpkg `vulkan-loader`) | Apache-2 | Vulkan loader; build infrastructure (M0) |
 | OpenSubdiv | Apache-2 (modified: Pixar's trademark clause) | Multires (M2, ADR-008). vcpkg port `opensubdiv` 3.5.0, the version at our vcpkg baseline, with `default-features` off, so none of the port's features: no CUDA, OpenCL, OpenGL, DirectX, GLEW, GLFW, OpenMP, TBB, Ptex, examples or tutorials. Cré links only the CPU library (`osdCPU`: Far, Vtr, Sdc), in `cre_core`; static on Windows (the port allows nothing else there), shared on macOS and Linux. On macOS the port also builds its Metal backend library (`NO_METAL=OFF` in its portfile), which Cré does not link. No transitive dependencies |
-| QuadriFlow | Apache-2 | Remesh |
+| QuadriFlow | BSD-3-Clause with the LBNL "Enhancements" paragraph (SPDX `BSD-3-Clause-LBNL`), verified from upstream `LICENSE.txt` at 810b7a0 (this table first said Apache-2; Blender's `README.blender` says MIT; both wrong for the upstream file) | Remesh (M5, ADR-024). Vendored in `third_party/quadriflow` (the files the remesher needs, Cré's changes in `patches/cre.patch`, `README.cre.md`), static library `cre_quadriflow` linked privately by `cre_remesh`. The enhancements paragraph licenses improvements published without another licence back to QuadriFlow's authors; Cré's are published under Apache-2.0, so it does not reach them |
+| LEMON 1.3.1 (as bundled by QuadriFlow) | BSL-1.0 | QuadriFlow's graphs and flow algorithms (M5). 22 headers vendored in `third_party/quadriflow/3rd/lemon-1.3.1`, header-only (`LEMON_ONLY_TEMPLATES`) |
+| Boykov-Kolmogorov max flow (Blender's `extern/quadriflow/patches/boykov_kolmogorov_max_flow.hpp`) | MIT (adapted from Boost.Graph's header, Copyright 2006 Stephan Diederich, which Boost offers under MIT or BSL-1.0) | QuadriFlow's integer solve without Boost (M5). Vendored in `third_party/quadriflow/3rd/boykov_kolmogorov` |
+| PCG32 (Wenzel Jakob's tiny version, as bundled by QuadriFlow) | Apache-2 | QuadriFlow's random initial field (M5). One header |
+| OpenMP runtime (MSVC `vcomp`, GCC `libgomp`) | compiler runtime (libgomp: GPL-3 with the GCC Runtime Library Exception) | QuadriFlow's parallel field solves (M5), where the compiler has OpenMP; not on Apple clang (it would need libomp, a new dependency). Part of the compiler's runtime, not a library Cré adds |
 | Instant Meshes | BSD-3 | Remesh (orientation fields) |
 | xatlas | MIT | UV |
 | Ptex | BSD-3 | UV-less paint |
@@ -179,7 +185,7 @@ the first commit. Rationale in PRD §Decisions D1–D3.
 | ufbx | MIT (or public domain, Unlicense) | FBX read (M1). Vendored in `third_party/ufbx` at release v0.23.1 (`ufbx.c`, `ufbx.h`, `LICENSE`): vcpkg has no `ufbx` port at our baseline |
 | Assimp | BSD-3 | Misc import/export. Not used for FBX export: Cré writes binary FBX 7.4 itself (ADR-021) |
 | GLM | MIT | Maths |
-| Eigen | MPL-2 | Solvers |
+| Eigen (vcpkg `eigen3` 5.0.1) | MPL-2 | QuadriFlow's linear solves (M5, ADR-024). Header-only, used through `cre_quadriflow` only, built with `EIGEN_MPL2_ONLY` (refuses the few files under other licences; since Eigen 3.4 the simplicial Cholesky QuadriFlow prefers is MPL-2 too) and `EIGEN_DONT_PARALLELIZE`. No transitive dependencies |
 | Catch2 | BSL-1.0 | Tests |
 | spdlog | MIT | Logging |
 | nlohmann/json | MIT | Not used: the `.cre` manifest and its JSON entries use Cré's own `core/json` (shortest round-trip numbers; ADR-020) |

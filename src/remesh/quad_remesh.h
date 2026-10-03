@@ -1,0 +1,82 @@
+#pragma once
+
+// QuadriFlow behind a Cré interface (PRD D6, ADR-024): a triangle surface in, a quad mesh
+// out. The one file that includes QuadriFlow's headers is quad_remesh.cpp.
+//
+// The steps are QuadriFlow's own (its main.cpp, which is not vendored): the mesh is
+// normalised to a unit box; Initialize splits edges longer than the target allows and
+// builds the field hierarchy; constraints are applied (below); then the orientation field,
+// the scale, the position field and the integer index map are solved, and the quads
+// extracted. Cancellation is checked between those steps, so a cancel takes effect after
+// the step running (the longest, the index map, is about half the time; docs/STATUS.md M5).
+//
+// Constraints are the hook PRD M5's guide curves will use (a later slice: Instant Meshes'
+// orientation-field constraints): per input vertex, a direction the orientation field
+// should follow and a point the position field should pass through, each with a weight,
+// set on the finest level of QuadriFlow's hierarchy and propagated to the coarser levels
+// before the orientation field is solved. Feature edges (input edges the output must keep
+// as edge loops) go to QuadriFlow's sharp-edge list. Open borders (preserveBoundary) and
+// the frozen region's border (remesh.cpp) use both now.
+//
+// The output may hold a few triangles and degenerate faces; cleanQuadMesh
+// (mesh_cleanup.h) tidies it. Calls on different threads are independent: Cré's changes
+// removed QuadriFlow's one global state, rand() (third_party/quadriflow/README.cre.md).
+
+#include "core/mesh/adjacency.h"
+#include "core/mesh/mesh.h"
+#include "remesh/remesh_options.h"
+
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace cre::remesh {
+
+struct FieldConstraints {
+    struct Direction {
+        uint32_t vertex = 0; // of the input
+        Vec3 direction;      // tangent to the surface; any length
+        float weight = 1.0f; // QuadriFlow uses 1 for a hard constraint
+    };
+    struct Position {
+        uint32_t vertex = 0;
+        Vec3 position; // world space
+        float weight = 1.0f;
+    };
+    std::vector<Direction> directions;
+    std::vector<Position> positions;
+    // Input edges the output keeps as edge loops (QuadriFlow's sharp edges).
+    std::vector<Edge> featureEdges;
+
+    bool empty() const { return directions.empty() && positions.empty() && featureEdges.empty(); }
+};
+
+struct QuadRemeshInput {
+    const Mesh* triangles = nullptr; // every face a triangle, no corner out of range
+    uint32_t targetFaces = 20000;
+    bool adaptive = false;
+    bool preserveSharp = false;
+    bool preserveBoundary = false; // open borders become edge loops, their shape kept
+    uint32_t seed = 0;
+    FieldConstraints constraints;
+    // With `adaptive`: the relative density of quads wanted at each input vertex (> 0; 2
+    // asks for twice as many quads per area as 1). It becomes the target of QuadriFlow's
+    // scale field (a quad's side goes as 1 / sqrt(density)), normalised over the surface so
+    // the face count stays near `targetFaces`. Empty: QuadriFlow's own adaptive scale,
+    // which follows the field's bending only.
+    std::vector<float> density;
+};
+
+struct QuadRemeshOutput {
+    bool ok = false;
+    bool cancelled = false;
+    std::string error; // English; QuadriFlow's own failures start with "QuadriFlow: "
+    Mesh mesh;         // QuadriFlow's quads as it gives them (before cleanQuadMesh)
+    double seconds = 0.0;
+};
+
+// Remeshes `input` (see above). Never throws: QuadriFlow's exceptions, out-of-memory
+// included, come back as `error`.
+QuadRemeshOutput quadRemesh(const QuadRemeshInput& input, const RemeshControl& control);
+
+} // namespace cre::remesh
