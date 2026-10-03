@@ -32,6 +32,8 @@ class RemeshCommand final : public Command {
     std::size_t byteSize() const override;
     void collectChanges(std::vector<MeshChange>& out) const override;
 
+    // The object's mesh the command swaps into.
+    const MultiresMesh* mesh() const { return m_mesh; }
     // True while the remeshed mesh is the object's.
     bool applied() const { return m_applied; }
     const MultiresMesh& held() const { return m_held; }

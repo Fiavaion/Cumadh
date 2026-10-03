@@ -23,6 +23,7 @@ class BrushDock;
 class BrushPresets;
 class CameraDock;
 class ExportController;
+class RemeshController;
 class ExtractMapsController;
 class FalloffDock;
 class FreezeController;
@@ -111,6 +112,7 @@ class MainWindow final : public QMainWindow {
     PaintLayersDock* paintLayersDock() const { return m_paintLayersDock; }
     ProjectController* project() const { return m_project; }
     ExtractMapsController* extractMaps() const { return m_extractMaps; }
+    RemeshController* remesh() const { return m_remesh; }
     ExportController* exporter() const { return m_export; }
     QLabel* levelIndicator() const { return m_levelIndicator; }
 
@@ -211,6 +213,7 @@ class MainWindow final : public QMainWindow {
     ProjectController* m_project = nullptr;
     ExtractMapsController* m_extractMaps = nullptr;
     ExportController* m_export = nullptr;
+    RemeshController* m_remesh = nullptr;
     QMenu* m_meshMenu = nullptr;
     QAction* m_litAction = nullptr;
     QAction* m_importAction = nullptr;

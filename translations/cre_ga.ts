@@ -1691,6 +1691,10 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Remesh</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>No object</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2100,6 +2104,10 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
     <message>
         <source>A project, export or map extraction job is still running.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A remesh is still running.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2773,6 +2781,14 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
     <message>
         <source>Bake normal, displacement, vector displacement, ambient occlusion and cavity maps from a higher level or another model</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Remesh…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Rebuild the model as an all-quad base mesh with new levels that keep its detail</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -3967,6 +3983,192 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
 </context>
 <context>
+    <name>cre::app::RemeshController</name>
+    <message>
+        <source>There is no model to remesh.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A remesh is already running.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The model is no longer in the scene.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Level %1 waits to be updated after an edit below it: show it (Page Up), then remesh again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The model was not remeshed: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Its paint is removed: the new mesh has no UVs.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Its sculpt layers are not kept: the new levels carry level %1&apos;s surface with the visible layers in it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The detail of the levels above level %1 is not carried over.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remesh</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remesh &quot;%1&quot;? Undo brings the old mesh back.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The model was not remeshed.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remeshing…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remeshing failed: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remeshing was cancelled.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The model was not remeshed: the scene changed meanwhile.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>Remeshed &quot;%1&quot;: %2 quads, %3 triangles, %n level(s) rebuilt.</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>%1 level(s) were wanted; the memory budget allowed %2.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The model was not remeshed: Cré was busy.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>cre::app::RemeshDialog</name>
+    <message>
+        <source>Remesh</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Model:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The level whose surface is remeshed and whose detail the new levels take on</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Source &amp;level:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>About how many quads the new base mesh has</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Target &amp;quads:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Adaptive density</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Smaller quads where the surface curves more, larger where it is flat</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Preserve s&amp;harp edges</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Creases sharper than 60 degrees become edge loops</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>World X</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>World Y</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>World Z</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Local X</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Local Y</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Local Z</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remesh one half and mirror it, so the new mesh&apos;s topology is symmetric about the plane</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>S&amp;ymmetry:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Keep the &amp;frozen region as a boundary</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The border between the frozen and the free part of the surface becomes an edge loop</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Automatic</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Subdivision levels rebuilt on the new base to carry the detail; automatic takes as many as the detail needs and the memory allows</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Levels to &amp;rebuild:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The new mesh replaces the old one; Undo brings the old one back. Its levels carry the source level&apos;s surface, visible sculpt layers included (the layers themselves are not kept). The freeze mask is carried over. Paint is removed: the new mesh has no UVs.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The model&apos;s highest level has nothing frozen</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>cre::app::ShortcutCaptureDialog</name>
     <message>
         <source>Set Shortcut</source>
@@ -4831,6 +5033,10 @@ Press Esc to cancel.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Remesh a sculpted, generated sphere through Mesh &gt; Remesh, check the new mesh and its picture, undo and redo it, then exit. Exit code 0 means pass.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Check the Stamps, Stencils and Brush Presets panels, the stencil&apos;s hotkeys and overlay, stamped and stencilled strokes, and the panels&apos; layout, then exit. Exit code 0 means pass.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4867,10 +5073,6 @@ Press Esc to cancel.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>With --smoke-nav, --smoke-tablet, --smoke-multires, --smoke-layers, --smoke-freeze, --smoke-stamps, --smoke-pbr or --smoke-paint: save the checked frames or panels as PNG files in &lt;dir&gt;.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Measure paint stroke latency (PRD M4: 8 k paint stroke &lt;= 32 ms) on a plane of at least &lt;faces&gt; quads with an 8 k Diffuse channel, print a JSON report, then exit.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4892,6 +5094,10 @@ Press Esc to cancel.</source>
     </message>
     <message>
         <source>Interface language, e.g. &apos;ga&apos; (Irish) or &apos;en&apos;. Default: the system&apos;s.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>With --smoke-nav, --smoke-tablet, --smoke-multires, --smoke-layers, --smoke-freeze, --smoke-remesh, --smoke-stamps, --smoke-pbr or --smoke-paint: save the checked frames or panels as PNG files in &lt;dir&gt;.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

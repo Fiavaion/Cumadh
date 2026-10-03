@@ -131,6 +131,22 @@ class LevelController final : public QObject {
         m_paintFlush = std::move(flush);
     }
 
+    // ---- Whole-mesh commands (Mesh > Remesh, ADR-024) ----
+    // Runs `command` (one that replaces object `object`'s mesh whole, remesh/
+    // remesh_command.h) as a layer command runs: its redo() on the worker under the mesh
+    // lock. Back here, `applied(command)` runs (before the command goes on the history: the
+    // remesh controller takes the object's paint off there), then the command goes on the
+    // history and the object's active level is uploaded whole, and `then(recorded)` runs.
+    // Refused, with `then(false)`, while busy.
+    void runMeshCommand(std::size_t object, std::unique_ptr<Command> command, QString done,
+                        std::function<void(Command&)> applied, std::function<void(bool recorded)> then);
+    // Runs on the UI thread after each undo or redo, with its command and whether it was
+    // undone, before the GPU is brought up to date: for what the app keeps beside a command
+    // (a remesh's paint, ADR-024). May stay unset.
+    void setHistoryStepHook(std::function<void(Command&, bool undone)> hook) {
+        m_historyStepHook = std::move(hook);
+    }
+
     // ---- History ----
     // Records a stroke the stroke worker applied (UI thread, after it finished).
     void recordStroke(std::unique_ptr<Command> stroke);
@@ -203,6 +219,7 @@ class LevelController final : public QObject {
     bool m_clearWhenIdle = false; // a new scene arrived while a command was lent
     std::function<bool()> m_strokeBusy;
     std::function<std::function<void(uint64_t)>()> m_paintFlush;
+    std::function<void(Command&, bool)> m_historyStepHook;
     std::optional<MemoryBudget> m_budgetOverride;
     UndoStack m_history;
 };

@@ -179,6 +179,25 @@ std::vector<int> PaintController::udimsOf(std::size_t object) const {
     return {udims.begin(), udims.end()};
 }
 
+std::shared_ptr<void> PaintController::swapPaint(std::size_t object, std::shared_ptr<void> paint) {
+    if (object >= m_scene->objects.size()) {
+        return paint;
+    }
+    std::shared_ptr<void> taken;
+    {
+        // The stroke worker's jobs (a resend after a render-thread start) read the slots under
+        // the mesh lock.
+        const std::lock_guard lock(*m_viewport->sharedMeshLock());
+        taken = std::move(m_scene->objects[object]);
+        m_scene->objects[object] = std::static_pointer_cast<PaintObject>(paint);
+    }
+    // The object's current layers belonged to the document swapped out.
+    std::erase_if(m_current, [object](const auto& entry) { return entry.first.first == object; });
+    m_materials->refresh(object);
+    emit layersChanged();
+    return taken;
+}
+
 bool PaintController::adoptDocument(std::size_t object, paint::PaintDocument document, QString* error) {
     const auto fail = [error](const QString& why) {
         if (error != nullptr) {

@@ -136,7 +136,60 @@ QString commandText(const Command& command) {
     if (label == "Freeze border") {
         return LevelController::tr("Freeze Border");
     }
+    if (label == "Remesh") { // remesh/remesh_command.h
+        return LevelController::tr("Remesh");
+    }
     return QString::fromStdString(label);
+}
+
+// ---- Whole-mesh commands --------------------------------------------------------------
+
+void LevelController::runMeshCommand(std::size_t object, std::unique_ptr<Command> command, QString done,
+                                     std::function<void(Command&)> applied, std::function<void(bool)> then) {
+    const std::shared_ptr<Scene> scene = m_viewport->sharedScene();
+    if (refuseWhileBusy() || !scene || object >= scene->objects.size() || !m_viewport->finishRenderJobs()) {
+        if (then) {
+            then(false);
+        }
+        return;
+    }
+    auto held = std::make_shared<std::unique_ptr<Command>>(std::move(command));
+    auto ok = std::make_shared<bool>(false);
+    // Like a layer command (runLayerCommand): the job shares the scene and the lock.
+    runInBackground(
+        [held, ok, scene, lock = m_viewport->sharedMeshLock()] {
+            const std::lock_guard guard(*lock);
+            *ok = (*held)->redo();
+            return QString();
+        },
+        [this, held, ok, scene, object, done = std::move(done), applied = std::move(applied),
+         then = std::move(then)](const QString& error) {
+            if (!error.isEmpty()) {
+                fail(error);
+                if (then) {
+                    then(false);
+                }
+                return;
+            }
+            if (!*ok || scene != m_viewport->sharedScene()) {
+                setBusy(false);
+                if (then) {
+                    then(false);
+                }
+                return;
+            }
+            if (applied) {
+                applied(**held);
+            }
+            const bool recorded = m_history.push(std::move(*held));
+            // The object's topology changed: its shown level goes to the GPU whole.
+            show(object, scene->objects[object].mesh.activeLevel(), [this, done, then, recorded] {
+                emit message(done);
+                if (then) {
+                    then(recorded);
+                }
+            });
+        });
 }
 // ---- Sculpt layers --------------------------------------------------------------------
 
@@ -283,8 +336,11 @@ void LevelController::stepHistory(bool back) {
             command->collectChanges(*changes);
             return QString();
         },
-        [this, scene, before, changes, applied, back, text](const QString& error) {
+        [this, command, scene, before, changes, applied, back, text](const QString& error) {
             m_history.finishStep(*applied);
+            if (*applied && m_historyStepHook) {
+                m_historyStepHook(*command, back); // before a pending clear can free the command
+            }
             if (m_clearWhenIdle) {
                 m_clearWhenIdle = false;
                 m_history.clear();
