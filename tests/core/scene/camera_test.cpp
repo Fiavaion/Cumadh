@@ -171,6 +171,27 @@ TEST_CASE("Camera: frame fits the whole box in view", "[camera]") {
     }
 }
 
+TEST_CASE("Camera: zooming far out keeps the framed model in front of the far plane", "[camera]") {
+    // TD-005: framing put far at 1000 radii and 56 wheel notches out (0.9 per notch) put the
+    // model beyond it, so it disappeared.
+    for (const ProjectionMode mode : {ProjectionMode::Perspective, ProjectionMode::Orthographic}) {
+        Camera camera = tiltedCamera();
+        camera.projection = mode;
+        const Aabb b = box({-1, -1, -1}, {1, 1, 1});
+        camera.frame(b, 1.0f);
+        for (int notch = 0; notch < 200; ++notch) {
+            camera.dolly(1.0f / 0.9f);
+            const Vec3 ndc = cre::transformPoint(camera.viewProjection(1.0f), b.center());
+            INFO("notch " << notch + 1);
+            REQUIRE(camera.farClip > camera.distance + b.radius());
+            REQUIRE(ndc.z > 0.0f); // reversed depth: 0 is the far plane
+        }
+        const float far = camera.farClip;
+        camera.dolly(0.01f); // zooming in again keeps it
+        CHECK(camera.farClip == far);
+    }
+}
+
 TEST_CASE("Camera: frame of an empty or point box still gives a usable view", "[camera]") {
     Camera camera;
     camera.frame(Aabb{}, 1.0f);

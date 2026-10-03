@@ -76,6 +76,7 @@ struct Camera {
     // Moves the eye along the view axis: distance *= factor (factor > 0). The dolly
     // target is the focus, the view centre, not the pivot: moving toward an off-centre
     // pivot would slide the picture sideways, which §2 does not describe for Alt+RMB.
+    // The far plane moves out with the eye, so zooming out never loses the model (TD-005).
     void dolly(float factor);
 
     // Keeps the orientation and moves the camera so the whole box is in view, with the

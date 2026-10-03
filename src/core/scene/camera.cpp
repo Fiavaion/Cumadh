@@ -12,6 +12,11 @@ constexpr float kPi = 3.14159265359f;
 // The smallest distance dolly() allows, relative to the near plane, so the eye never
 // reaches the focus point (the orbit would then degenerate).
 constexpr float kMinDistanceInNearPlanes = 2.0f;
+// After a dolly the far plane is at least this many focus distances away (TD-005): the
+// framed model, within about a third of the framing distance of the focus, stays in front
+// of it however far out the view goes. Framing sets far to 1000 radii (about 340 framing
+// distances), so this only acts once the view is far out.
+constexpr float kMinFarInDistances = 4.0f;
 
 } // namespace
 
@@ -111,6 +116,12 @@ void Camera::dolly(float factor) {
         return;
     }
     distance = std::max(distance * factor, nearClip * kMinDistanceInNearPlanes);
+    // The far plane follows a view that zooms out (never back in: zooming in again keeps the
+    // model in front of it). Reversed float depth keeps its precision at any far/near ratio.
+    const float far = distance * kMinFarInDistances;
+    if (far > farClip && std::isfinite(far)) {
+        farClip = far;
+    }
 }
 
 void Camera::frame(const Aabb& box, float aspect) {
