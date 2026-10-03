@@ -203,6 +203,10 @@ class VulkanViewport final : public QWindow {
     void setEnvironment(std::shared_ptr<const render::EnvironmentMaps> maps);
     const std::shared_ptr<const render::EnvironmentMaps>& environment() const { return m_environment; }
     void setMaterial(std::size_t index, std::shared_ptr<const render::MaterialBinding> material);
+    // The guide curves' overlay: a line list in world space (null: none), handed to the render
+    // thread with the next frame (app/guide_controller.h, ADR-026).
+    void setGuideLines(std::shared_ptr<const std::vector<Vec3>> lines);
+    const std::shared_ptr<const std::vector<Vec3>>& guideLines() const { return m_guideLines; }
     std::shared_ptr<const render::MaterialBinding> material(std::size_t index) const;
 
     int framesPresented() const { return m_framesPresented; }
@@ -296,6 +300,7 @@ class VulkanViewport final : public QWindow {
     render::StencilOverlay m_stencil; // logical pixels
     std::shared_ptr<const render::EnvironmentMaps> m_environment;
     std::vector<std::shared_ptr<const render::MaterialBinding>> m_materials; // per scene object
+    std::shared_ptr<const std::vector<Vec3>> m_guideLines;
     RenderInfo m_info;
     render::PaintBudgetOverride m_paintBudgetOverride;
     bool m_rendererRunning = false;

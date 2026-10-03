@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstring>
 
 namespace cre::render {
 namespace {
@@ -44,6 +45,9 @@ constexpr uint32_t kMatcapSize = 256;
 constexpr VkSampleCountFlagBits kWantedSamples = VK_SAMPLE_COUNT_4_BIT;
 // Wireframe lines: near-black, mostly opaque, sRGB-encoded.
 constexpr float kWireframeColor[4] = {0.08f, 0.09f, 0.11f, 0.75f};
+// Guide curves: a saturated orange (sRGB-encoded), opaque: apart from the grey matcap, the
+// slate background and the wireframe at more than 3:1 against the matcap's mid greys.
+constexpr float kGuideColor[4] = {1.0f, 0.55f, 0.0f, 1.0f};
 // The brush cursor: a light ring on a dark one (sRGB-encoded), half widths in logical
 // pixels. The light ring against the background and the dark one against the matcap's
 // lightest grey both exceed the 3:1 a UI component needs.
@@ -262,6 +266,29 @@ bool Renderer::setStencilImage(const std::shared_ptr<const OverlayImage>& image,
     return m_stencil->setImage(image, error);
 }
 
+bool Renderer::setGuideLines(const std::shared_ptr<const std::vector<Vec3>>& lines, std::string& error) {
+    if (lines == m_guideLines) {
+        return true;
+    }
+    m_device.waitIdle(); // frames in flight may still read the old lines
+    m_guideBuffer = gpu::Buffer{};
+    m_guideVertices = 0;
+    m_guideLines = lines;
+    if (!lines || lines->size() < 2) {
+        return true;
+    }
+    const VkDeviceSize bytes = lines->size() * sizeof(Vec3);
+    m_guideBuffer = m_device.createBuffer(bytes, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, gpu::MemoryUsage::Upload);
+    if (!m_guideBuffer) {
+        error = "no memory for the guide curves' lines";
+        return false;
+    }
+    std::memcpy(m_guideBuffer.mapped(), lines->data(), static_cast<std::size_t>(bytes));
+    m_guideBuffer.flush();
+    m_guideVertices = static_cast<uint32_t>(lines->size() / 2 * 2);
+    return true;
+}
+
 bool Renderer::setEnvironment(const std::shared_ptr<const EnvironmentMaps>& maps, std::string& error) {
     return m_pbr->setEnvironment(maps, error);
 }
@@ -427,6 +454,9 @@ void Renderer::record(VkCommandBuffer commands, const FrameTarget& target, const
     if (options.grid || options.groundPlane) {
         recordGrid(commands, camera, aspect, options);
     }
+    if (m_guideVertices > 0) {
+        recordGuides(commands, camera, aspect);
+    }
     m_stencil->record(commands, stencil); // nothing unless shown
     if (cursor.visible && cursor.radius > 0.0f) {
         recordCursor(commands, target.extent, cursor);
@@ -527,6 +557,21 @@ void Renderer::recordGrid(VkCommandBuffer commands, const Camera& camera, float 
     vk.vkCmdPushConstants(commands, m_gridPipeline.layout(),
                           VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(push), &push);
     vk.vkCmdDraw(commands, 6, 1, 0, 0);
+}
+
+// The guide curves with the wireframe's pipeline (lines, depth tested, not written; the
+// surface is pushed back by its depth bias, so lines on it win) in their own colour.
+void Renderer::recordGuides(VkCommandBuffer commands, const Camera& camera, float aspect) const {
+    const gpu::DeviceFunctions& vk = m_device.vk();
+    WireframePush push{camera.viewProjection(aspect), {}};
+    std::copy(std::begin(kGuideColor), std::end(kGuideColor), push.color);
+    vk.vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, m_wireframePipeline.handle());
+    vk.vkCmdPushConstants(commands, m_wireframePipeline.layout(),
+                          VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(push), &push);
+    const VkDeviceSize offset = 0;
+    const VkBuffer buffer = m_guideBuffer.handle();
+    vk.vkCmdBindVertexBuffers(commands, 0, 1, &buffer, &offset);
+    vk.vkCmdDraw(commands, m_guideVertices, 1, 0, 0);
 }
 
 void Renderer::recordCursor(VkCommandBuffer commands, VkExtent2D extent, const BrushCursor& cursor) const {

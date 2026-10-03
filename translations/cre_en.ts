@@ -1090,6 +1090,29 @@ Relative curvature:</source>
     </message>
 </context>
 <context>
+    <name>cre::app::GuideController</name>
+    <message>
+        <source>Draw guide curves on the model for the remesher; hold Ctrl to erase them.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The model is no longer in the scene.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cré is still working on the last command; the guide curves were not cleared.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The model has no guide curves to clear.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cleared the guide curves of &quot;%1&quot;.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>cre::app::HotkeyPage</name>
     <message>
         <source>&amp;Search:</source>
@@ -1604,6 +1627,18 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
     <message>
         <source>Paint Layer Blend Mode</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Draw Guide Curve</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Erase Guide Curves</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clear Guide Curves</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2781,6 +2816,34 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
     <message>
         <source>Rebuild the model as an all-quad base mesh with new levels that keep its detail</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Guide Curves</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Draw Guide Curves</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Draw curves on the model that the remesher&apos;s edge loops follow; hold Ctrl to erase curves</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Clear Guide Curves</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove every guide curve of the current model</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Show Guide Curves</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show the guide curves over the model</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -4139,6 +4202,22 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Follow the &amp;guide curves</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Edge loops of the new mesh follow the curves drawn with Mesh &gt; Guide Curves &gt; Draw Guide Curves</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>How many times as many quads per area along the guide curves as elsewhere; 1 for the same</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Density along &amp;curves:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Automatic</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4156,6 +4235,17 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
     <message>
         <source>The model&apos;s highest level has nothing frozen</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n guide curve(s)</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>The model has no guide curves</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -5028,6 +5118,10 @@ Press Esc to cancel.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Draw, mirror and erase guide curves on the generated test head, remesh it without and with them, compare the new bases with the golden images (with --golden-dir), then exit. Exit code 0 means pass.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Check the Stamps, Stencils and Brush Presets panels, the stencil&apos;s hotkeys and overlay, stamped and stencilled strokes, and the panels&apos; layout, then exit. Exit code 0 means pass.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -5064,6 +5158,10 @@ Press Esc to cancel.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>With --smoke-nav, --smoke-tablet, --smoke-multires, --smoke-layers, --smoke-freeze, --smoke-remesh, --smoke-guides, --smoke-stamps, --smoke-pbr or --smoke-paint: save the checked frames or panels as PNG files in &lt;dir&gt;.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Measure paint stroke latency (PRD M4: 8 k paint stroke &lt;= 32 ms) on a plane of at least &lt;faces&gt; quads with an 8 k Diffuse channel, print a JSON report, then exit.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -5084,11 +5182,15 @@ Press Esc to cancel.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Interface language, e.g. &apos;ga&apos; (Irish) or &apos;en&apos;. Default: the system&apos;s.</source>
+        <source>With --golden-brushes, --smoke-pbr or --smoke-guides: the tests/golden directory.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>With --smoke-nav, --smoke-tablet, --smoke-multires, --smoke-layers, --smoke-freeze, --smoke-remesh, --smoke-stamps, --smoke-pbr or --smoke-paint: save the checked frames or panels as PNG files in &lt;dir&gt;.</source>
+        <source>With --golden-brushes, --smoke-pbr or --smoke-guides: rewrite the reference images instead of comparing (tools/regen_golden.py brushes --images, pbr).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Interface language, e.g. &apos;ga&apos; (Irish) or &apos;en&apos;. Default: the system&apos;s.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -5141,14 +5243,6 @@ Press Esc to cancel.</source>
     </message>
     <message>
         <source>Render each brush&apos;s golden stroke on the level-3 sphere and compare the frames with the reference images in --golden-dir, then exit. Exit code 0 means pass.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>With --golden-brushes or --smoke-pbr: the tests/golden directory.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>With --golden-brushes or --smoke-pbr: rewrite the reference images instead of comparing (tools/regen_golden.py brushes --images, pbr).</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

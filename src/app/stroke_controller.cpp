@@ -1,6 +1,7 @@
 #include "app/stroke_controller.h"
 
 #include "app/alpha_shelf.h"
+#include "app/guide_controller.h"
 #include "app/layer_controller.h"
 #include "app/level_controller.h"
 #include "app/paint_controller.h"
@@ -12,6 +13,7 @@
 #include "core/multires/multires_mesh.h"
 #include "core/scene/navigation.h"
 #include "core/scene/scene.h"
+#include "core/undo/guide_commands.h"
 #include "sculpt/stroke_fixture.h"
 
 #include <QEvent>
@@ -153,6 +155,9 @@ const sculpt::BrushPreset& StrokeController::activePreset() const {
 void StrokeController::setBrush(sculpt::BrushKind brush) {
     if (m_paint != nullptr) {
         m_paint->setPaintMode(false); // a sculpt brush sculpts
+    }
+    if (m_guides != nullptr) {
+        m_guides->setDrawMode(false);
     }
     if (brush != m_brush) {
         m_brush = brush;
@@ -471,6 +476,13 @@ void StrokeController::beginStroke(const input::PointerSample& sample, Qt::Keybo
         }
     }
 
+    if (m_guides != nullptr && m_guides->drawMode()) { // guide curves (ADR-026): Ctrl erases
+        if (beginGuideStroke(*object, (modifiers & Qt::ControlModifier) != 0)) {
+            enqueue(sample);
+            emit strokeStateChanged();
+        }
+        return;
+    }
     if (m_paint != nullptr && m_paint->paintMode()) {
         sculpt::StrokeSettings paintAlphas; // the stamp and stencil a paint stroke takes too (§5)
         paintAlphas.preset = activePreset();
@@ -538,6 +550,22 @@ bool StrokeController::beginPaintStroke(std::size_t object, const sculpt::Stroke
         return false;
     }
     m_strokeLabel = std::string(paint::paintBrushId(m_paint->brush())); // names its undo entry
+    m_worker->beginStroke(std::move(stroke), m_viewport->sharedMesh(object), object,
+                          m_viewport->sharedMeshLock());
+    m_pressed = true;
+    ++m_inFlight;
+    return true;
+}
+
+bool StrokeController::beginGuideStroke(std::size_t object, bool erase) {
+    QString refusal;
+    std::unique_ptr<sculpt::WorkerStroke> stroke =
+        m_guides->makeStroke(object, m_viewport->camera(), activePreset().size, erase, &refusal);
+    if (!stroke) {
+        emit message(refusal);
+        return false;
+    }
+    m_strokeLabel = erase ? kEraseGuideCurvesLabel : kDrawGuideCurveLabel; // names its undo entry
     m_worker->beginStroke(std::move(stroke), m_viewport->sharedMesh(object), object,
                           m_viewport->sharedMeshLock());
     m_pressed = true;

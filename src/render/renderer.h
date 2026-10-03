@@ -8,6 +8,8 @@
 //      with the freeze overlay: blue tint and stripes where frozen (§7, ADR-014)
 //   2. wireframe overlay of the polygon edges, optional  (§10, hotkey W in §8)
 //   3. ground plane and grid on y = 0, each optional     (§10)
+//      then the guide curves, depth tested over the surface (Cré extension, PRD M5;
+//      ADR-026: the remesher's guides, an object's curves as a line list)
 //   4. the stencil, semi-transparent in screen space, optional (§5; stencil_overlay.h)
 //   5. the brush cursor, a ring over everything, optional (§3 Size; BrushCursor)
 // Rendering is multisampled (4x where supported) into the renderer's own colour and
@@ -157,6 +159,10 @@ class Renderer {
     // The stencil overlay's image (StencilOverlayPass::setImage): call before recording
     // a frame that shows it; the same pointer again does nothing.
     bool setStencilImage(const std::shared_ptr<const OverlayImage>& image, std::string& error);
+    // The guide curves' lines (a line list in world space; null or empty: none), drawn by
+    // record(): call before recording a frame; the same pointer again does nothing. A new
+    // list waits for the GPU to finish with the old one.
+    bool setGuideLines(const std::shared_ptr<const std::vector<Vec3>>& lines, std::string& error);
     // The lit mode's environment maps and per-mesh materials (PbrPass::setEnvironment,
     // setMaterials): call before recording a frame; the same pointers again do nothing.
     bool setEnvironment(const std::shared_ptr<const EnvironmentMaps>& maps, std::string& error);
@@ -181,6 +187,7 @@ class Renderer {
     void recordGrid(VkCommandBuffer commands, const Camera& camera, float aspect,
                     const DisplayOptions& options) const;
     void recordCursor(VkCommandBuffer commands, VkExtent2D extent, const BrushCursor& cursor) const;
+    void recordGuides(VkCommandBuffer commands, const Camera& camera, float aspect) const;
 
     gpu::Device& m_device;
     VkFormat m_targetFormat = VK_FORMAT_UNDEFINED;
@@ -204,6 +211,9 @@ class Renderer {
     gpu::Pipeline m_cursorPipeline;
     std::unique_ptr<StencilOverlayPass> m_stencil;
     std::unique_ptr<PbrPass> m_pbr;
+    std::shared_ptr<const std::vector<Vec3>> m_guideLines; // what m_guideBuffer holds
+    gpu::Buffer m_guideBuffer;
+    uint32_t m_guideVertices = 0;
 
     std::vector<std::unique_ptr<GpuMesh>> m_meshes;
 };

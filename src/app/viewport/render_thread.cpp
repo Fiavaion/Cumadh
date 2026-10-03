@@ -493,6 +493,9 @@ RenderThread::FrameResult RenderThread::drawFrame(const FrameState& state, bool 
     if (std::string error; !m_renderer->setEnvironment(state.environment, error)) {
         spdlog::warn("The environment is not shown in the viewport: {}", error);
     }
+    if (std::string error; !m_renderer->setGuideLines(state.guideLines, error)) {
+        spdlog::warn("The guide curves are not shown in the viewport: {}", error);
+    }
     if (std::string error; !m_renderer->setMaterials(state.materials, error)) {
         spdlog::warn("A material is not shown as it should be: {}", error);
     }

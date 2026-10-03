@@ -27,6 +27,7 @@ class RemeshController;
 class ExtractMapsController;
 class FalloffDock;
 class FreezeController;
+class GuideController;
 class HotkeyManager;
 class LayerController;
 class LayersDock;
@@ -113,6 +114,7 @@ class MainWindow final : public QMainWindow {
     ProjectController* project() const { return m_project; }
     ExtractMapsController* extractMaps() const { return m_extractMaps; }
     RemeshController* remesh() const { return m_remesh; }
+    GuideController* guides() const { return m_guides; }
     ExportController* exporter() const { return m_export; }
     QLabel* levelIndicator() const { return m_levelIndicator; }
 
@@ -163,6 +165,9 @@ class MainWindow final : public QMainWindow {
     // main_window_project.cpp: File > New, Open, Open Recent, Save, Save As and Export, and
     // Mesh > Extract Texture Maps (MUDBOX_PARITY §1, §6, §12, ADR-020, ADR-021).
     void createProjectCommands(QMenu* fileMenu);
+    // main_window_guides.cpp: Mesh > Guide Curves (Cré extension, PRD M5, ADR-026). After the
+    // paint panels (drawing curves and painting exclude each other).
+    void createGuideCommands(QMenu* meshMenu);
     // View > <panel> (show, bring to the front, focus) and View > Close Panel:
     // dock_panels.h. In main_window_alphas.cpp with the dock arrangement.
     void addPanelCommands(QMenu* viewMenu);
@@ -214,6 +219,7 @@ class MainWindow final : public QMainWindow {
     ExtractMapsController* m_extractMaps = nullptr;
     ExportController* m_export = nullptr;
     RemeshController* m_remesh = nullptr;
+    GuideController* m_guides = nullptr;
     QMenu* m_meshMenu = nullptr;
     QAction* m_litAction = nullptr;
     QAction* m_importAction = nullptr;

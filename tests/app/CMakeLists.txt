@@ -63,6 +63,15 @@ set_tests_properties(cre_smoke_freeze_scale2 PROPERTIES LABELS gpu TIMEOUT 300 E
 add_test(NAME cre_smoke_remesh COMMAND cre --smoke-remesh)
 set_tests_properties(cre_smoke_remesh PROPERTIES LABELS gpu TIMEOUT 300)
 
+# Guide curves (PRD M5 "Guide curves painted on surface -> orientation-field constraints" and
+# its must "Guide curves visibly steer edge flow on the test head (loops around eyes/mouth)",
+# ADR-026): curves drawn, mirrored, erased and undone through the pen path on the test head,
+# then Mesh > Remesh without and with them; each new base's wireframe against
+# tests/golden/guides_off.png and guides_on.png (tools/regen_golden.py guides; the reviewer's
+# pair) and the measured edge alignment. Fails on any validation error.
+add_test(NAME cre_smoke_guides COMMAND cre --smoke-guides --golden-dir "${PROJECT_SOURCE_DIR}/tests/golden")
+set_tests_properties(cre_smoke_guides PROPERTIES LABELS gpu TIMEOUT 900)
+
 # Golden brush images (PRD M2 "Each brush has a golden-image test", PRD §7): each
 # brush's recorded stroke on the level-3 sphere, rendered and compared with
 # tests/golden/brush_<id>.png within a pixel tolerance (app/golden_brushes.h). The

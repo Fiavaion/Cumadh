@@ -9,6 +9,8 @@
 // worker with progress and Cancel (background_job.h; window-modal, so the window takes no
 // strokes or commands meanwhile; ARCHITECTURE §7 "remesh ... cancellable jobs with
 // progress"), within the levels' memory budget less what the old mesh and the history hold.
+// The model's guide curves (ADR-026), when the dialog says to follow them, are evaluated on
+// the source level with the copy and go to the remesher with the options.
 // The new mesh then goes in through LevelController::runMeshCommand as one undoable step
 // (remesh/remesh_command.h): the level worker swaps the meshes under the lock, the shown
 // level is uploaded whole. The object's paint is taken off with it (the new mesh has no

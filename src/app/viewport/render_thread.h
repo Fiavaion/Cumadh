@@ -89,6 +89,9 @@ struct FrameState {
     // shared, so a frame state is cheap to copy; uploaded when a pointer changes.
     std::shared_ptr<const render::EnvironmentMaps> environment;
     std::vector<std::shared_ptr<const render::MaterialBinding>> materials;
+    // The guide curves' overlay (render::Renderer::setGuideLines; ADR-026): shared, uploaded
+    // when the pointer changes.
+    std::shared_ptr<const std::vector<Vec3>> guideLines;
 };
 
 // A mesh to upload and the BVH whose slot order its buffers take (render::MeshSource);
