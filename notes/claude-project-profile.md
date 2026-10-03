@@ -69,3 +69,12 @@ Bootstrap interview record, 2026-09-27. Read once; do not re-derive by re-interv
   RTX-class GPU highly recommended (other Vulkan 1.3 GPUs supported, including Apple Silicon
   via MoltenVK)" with the measured numbers; the PRD's targets are unchanged (guidance, not a
   requirement).
+- Ptex painting (PRD M4 **should**): the user chose "Defer to after M4" (2026-10-02). Not in M4;
+  owned by the milestone after M4 that the user picks, recorded in `docs/STATUS.md` (M4 open
+  items).
+
+## Decisions made on 2026-10-03 (M4 review fixes)
+
+- None by the user yet. Proposed for the user to confirm (`docs/STATUS.md` M4 review fixes):
+  the normal-map threshold against Blender's bake (`tools/vdm_validate.py`: at least 99.9 % of
+  interior texels within 1 LSB and none above 4 LSB).

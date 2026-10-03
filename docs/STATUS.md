@@ -1,6 +1,6 @@
 # STATUS.md: Cré
 
-Short and current. Updated 2026-10-02 (M4 GPU paint slice).
+Short and current. Updated 2026-10-03 (M4 review fixes).
 
 ## Now
 
@@ -12,6 +12,124 @@ checks, as before. **New in the paint slice:** PRD M4's 8 k paint latency must i
 load and needed a user decision (TD-011): **resolved by GPU painting (ADR-023, below)**. **Merged since:** the export
 slice (`.cre` v1, OBJ/FBX export, Extract Texture Maps), its paint wired to
 `PaintController` as the one owner.
+
+### M4 review fixes (2026-10-03)
+
+The independent M4 review's verdict was "not mergeable": three blockers and eight follow-ups.
+All fixed except where noted; each with a test that fails on the old code (mutants below).
+
+**PRD M4 acceptance, with the review's own numbers** (review of 0d41d68, release, RTX 3080
+Laptop, viewport 1707 x 883; logs in the review's scratch folder):
+
+| PRD M4 must | Result | Evidence |
+|---|---|---|
+| VDM from a known asset reproduces the surface in Cycles and Arnold within 0.5 % of the diagonal | **PASS** | review: Cycles max 0.0159 %, rms 0.0022 %; Arnold max 0.0306 %, rms 0.0111 % (`tools/vdm_validate.py`) |
+| Normal map matches a reference bake within LSB tolerance | **PASS against a proposed threshold** | review: 99.983 % of interior texels within 1 LSB, max 4 LSB against Blender's bake. `vdm_validate.py` now fails below 99.9 % within 1 LSB or above 4 LSB: **a threshold proposed by the review for the user to confirm** |
+| 8 k paint stroke latency <= 32 ms | **PASS** (GPU path, ADR-023) | review: p95 20.0 / 18.8 ms at spacing 0.1, 21.2 / 14.5 ms at 0.25 (CPU path 2269 / 2701 and 219 / 308 ms), undo bit-exact, 0 validation errors |
+| Paint layers survive `.cre` save/load bit-exactly | **PASS** | `a project round-trips every level...` and `cre_smoke_paint` steps 9-12, on both paint paths |
+
+**Blockers**
+
+- **B1, hostile or large `.cre` exhausts memory: FIXED** (ADR-020 "Bounded reading", ADR-011
+  amendment). Levels are estimated from the manifest's counts against the levels' memory
+  budget before any is built (the review's 2 kB probe asked for 12 GB at level 13; now
+  refused in milliseconds: "it needs about N GB of memory to open (level k of "q"), more than
+  this machine allows (M GB: ...)"); levels past 32-bit indices are refused; the shown level's
+  GPU memory is checked. Opening at a lower level is not offered (the higher levels' detail
+  would be lost): refused instead. Every thread entry point catches what it throws
+  (`core/math/run_catching.h`): `BackgroundJob` (open, save, export, map extraction), the
+  stroke worker (strokes and jobs), render-thread paint jobs, texture and environment loads,
+  the BVH builders' threads. Tests: `A project listing more levels than the budget allows is
+  refused before any is built`, `A level the budget allows is still built and a level beyond
+  it is refused by name`, `The shown level's GPU memory is checked against the GPU budget`, `A
+  level past 32-bit vertex indices is refused without a budget`, `runCatching turns what a
+  thread's work throws into a failure`, `A stroke that runs out of memory is ended with the
+  failure and the worker goes on`; `cre --smoke-project` steps 'an open over the memory budget
+  is refused' and 'a job that runs out of memory reports it' (a job that throws
+  `std::bad_alloc` becomes an error message).
+- **B2, the GPU paint budgets disagree: FIXED** (ADR-023 "Memory budget" amendment). One
+  ledger (`paint/gpu_budget.h`): the caches reserve every pool growth in it, the engine its
+  pyramids; tile pools stop at three quarters, masks a thirty-second short of the total; a
+  refused growth changes nothing; a cache gives its pools back; budget refusals are reported
+  as such ("This stroke needed more GPU memory than the paint budget; it was painted on the
+  CPU."), and a refusal stops the channel's later works until a fresh one. The review's probe
+  shape, `cre --bench-paint 1000000 --bench-strokes 10 --bench-spacing 0.25
+  --paint-gpu-budget <total[:pool]>` (release): at 2048 (pool = budget, a 4 GB card), 512
+  and 512:256 MB: **0 fallbacks, 0 refused jobs**, undo bit-exact, p95 23.3 / 13.9 / 18.7 ms;
+  at 64 MB, where one 8 k stroke's ~125 MB cannot fit, each stroke falls back once with the
+  budget message and 0 jobs are refused (the review: 290 refused at 64:64, 309 at 128:64).
+  Tests: `GPU budget: ...` (4: the headroom and every byte back, two channels on one ledger
+  and a refused growth, a stroke on a pool-equals-budget GPU and at pool = budget / 2, budget
+  versus lost failures), masks released after a GPU stroke (in the stroke-vs-CPU test),
+  `cre_paint_pool_equals_budget` (ctest, fails on any fallback or refused job).
+- **B3, `cre_smoke_freeze` 'show-overlay' at DPR != 1: FIXED** (ADR-014 amendment). The freeze
+  display is applied at start-up and on `VulkanViewport::scaleChanged`. `cre_smoke_freeze`
+  passes at the native 150 % and `cre_smoke_freeze_scale2` (new ctest, `QT_SCALE_FACTOR=2`).
+  Moving the window to another monitor at run time was not driven by a test (the signal path
+  is the Qt one, `screenChanged` and `DevicePixelRatioChange`).
+
+**Follow-ups**
+
+- **F1, memory amplification from tiny files: FIXED.** Blobs are read at the size their head
+  and the manifest call for (`ZipReader::readPrefix`/`readExact`; the review's 1 MB file with
+  a 1 GiB `base.bin` is refused before allocating); paint images capped from their channel
+  and decoded only at its side (`decodeImage(..., ImageExtent)`; the 69-byte PNG bomb is
+  refused from its header); one running account for the open. Not bounded: `readImage` of a
+  user's own texture file (any size is legitimate); a texture too large for memory is now
+  reported as unreadable instead of ending the app.
+- **F2, surviving mutants: FIXED**, all five killed, plus the review's 'level order
+  unchecked' survivor (tests in `tests/io/project_limits_test.cpp`).
+- **F3, `resendAll` mid-stroke and the cache freed under a stroke: FIXED.** Jobs queued while a
+  stroke is open wait until it ends (`A job queued during an open stroke runs after the stroke
+  ends and jobs keep their order`); a paint stroke shares ownership of its tile cache; the false
+  comment is gone. A forced render-thread restart during a stroke in the real app was not
+  added as a smoke: the worker test drives the same queue order deterministically.
+- **F4, `touchedKeys()` unused: FIXED** (used: a fallback marks every touched tile dirty, so the
+  CPU replay shows them again). `cre --smoke-gpu-paint`'s budget fallback now compares all 256
+  blocks of the display with the document. Its mutant survives on the RTX 3080 and is
+  equivalent there: the replay repaints every tile the GPU painted, and a touched-but-unpainted
+  tile's GPU composite equals the CPU's bit for bit on this GPU (LESSON-ARCH-009).
+- **F5, README: FIXED** ("submitted for display", 15-22 ms across both measurements, and what
+  equality was checked: NVIDIA bit-exact, lavapipe within tolerance, other GPUs not measured).
+- **F6: FIXED.** TD-005 resolved (the far plane follows the dolly out; `TECHNICAL_DEBT.md`).
+  Ptex deferral and the GPU painting decision recorded in `notes/claude-project-profile.md`
+  and here. The two UV rasterisers legitimately differ (bake: supersampled, conservative,
+  double; paint: texel centres in float, mirrored bit for bit by the GPU shader): kept apart,
+  documented in both headers. The material image cache evicts unused images past 1 GB
+  (`core/image/image_cache.h`).
+- **F7: FIXED, threshold PROPOSED for the user**: `vdm_validate.py` fails the normal map below
+  99.9 % of interior texels within 1 LSB or above 4 LSB (the review measured 99.983 %, 4 LSB).
+- **F8: FIXED, not run on a Mac**: `MVK_CONFIG_FAST_MATH_ENABLED=0` set by
+  `platform::prepareVulkanEnvironment` before the Vulkan instance on macOS (ADR-023).
+
+**Mutants: 32, 31 killed, 1 equivalent** (release; the executable deleted before each build,
+"no test cases matched" a rig error; rig and logs in the session scratchpad `mutate.py`,
+`mutate_app.py`). Headless (26): levels not planned, GPU budget unchecked, 32-bit limit
+removed, out-of-memory reported as other, stroke worker unguarded (the test process ends:
+the bug itself), blob size from the archive, image extent unchecked, paint entry uncapped,
+paint layers not held, entry cap x1024, trailing bytes ignored, layer id = nextLayerId, level
+order, corner = vertex count, block order, masks never released, no tile headroom, masks take
+all, growth unreserved, cache keeps its reservation, budget failure reported as lost, abandon
+keeps the pools, jobs run mid-stroke, far plane fixed, cache evicts held images, cache never
+evicts. App (6): no start-up freeze refresh (`cre --smoke-freeze`: 10.33 % differs, the
+review's failure), job thread uncaught and open budget not passed (`cre --smoke-project`), far
+plane fixed (`cre --smoke-nav`: distance 1899, far 1732), F4's re-display (survives:
+equivalent, above).
+
+**Verified**: Windows MSVC debug and release, warnings as errors: **582/582 each** (553 non-GPU with
+`-j 8`, then 29 GPU serially; the baseline's failing `cre_smoke_freeze` now passes, plus
+`cre_smoke_freeze_scale2`, `cre_paint_pool_equals_budget` and 23 new headless tests). Linux
+(Docker `cre-m4-fix-linux`, volume `cre-m2review-cache`, ubuntu 24.04, gcc 13 -Werror, Qt
+6.11.2, xvfb + lavapipe): `ctest -LE bench` **575/575** (skipped by design: the C-locale JSON
+case, Blender), `cre_smoke_freeze_scale2` and `cre_smoke_gpu_paint` included. clang 18 + libc++
+18 `-fsyntax-only -Wall -Wextra -Wshadow -Werror` of 130 core, sculpt, paint, io and bake
+sources: 0 failures. Strawberry gcc -Wshadow of every changed headless source: clean.
+clang-format 23 clean on every changed file; every source under 800 lines. `.ts` refreshed
+(1194 source texts, 12 new). (After this run the orchestrator moved to a leaner testing
+policy; these checks had already been done.)
+
+**Left for the user**: confirm the normal-map threshold (F7); Ptex stays deferred (M4
+should, "Defer to after M4"); a Mac run of the GPU paint smoke with fast math off (F8).
 
 ### M4 GPU paint slice: texture painting on the GPU (ADR-023; 2026-10-02)
 
@@ -1409,9 +1527,9 @@ at least 30.
 - Tablet API switch and tablet-event injection use Qt private API (`Qt6::GuiPrivate`);
   recheck both when moving to a new Qt minor version.
 - macOS manual `cre --smoke` / `--smoke-render` on a real Mac (M0 #3).
-- Import on the UI thread, no crash-handler test, untranslated core error strings, far
-  clip reachable by zooming out: `TECHNICAL_DEBT.md` TD-001, TD-003..005 (TD-002, the
-  render thread, is resolved).
+- Import on the UI thread, no crash-handler test, untranslated core error strings:
+  `TECHNICAL_DEBT.md` TD-001, TD-003, TD-004 (TD-002, the render thread, and TD-005, the far
+  clip, are resolved).
 - Multi-object import: the Irish strings for the Objects panel and Import Options are
   untranslated like the rest. (FBX units as the file has them: user decision
   2026-09-29, `notes/claude-project-profile.md`.)

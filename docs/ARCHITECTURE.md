@@ -244,10 +244,10 @@ or EXR (float) per UDIM tile; `presets/` is not written yet (M6).
 | ADR-017 | 2026-10-02 | Vector displacement stores S - P (32-bit float, midlevel 0, scale 1); Absolute Tangent (default) in the orthonormalised MikkTSpace frame with red along the tangent, green along the normal, blue along the signed bitangent, as Blender Cycles' Vector Displacement node and Arnold's vector_map (order XZY) read it; Relative Tangent in the scale-relative UV frame (Cré's own, for stamps and layers); Object; World through the object's transform |
 | ADR-018 | 2026-10-02 | Materials keep Mudbox's channels (constant or texture, UDIM) and are shaded as spec/gloss GGX (glTF's spec/gloss formulas; metal/rough by conversion); linear shading, exposure, PBR Neutral tone mapping; three camera-relative lights plus an equirect environment prepared on the CPU (SH9 irradiance, GGX-prefiltered mips, split-sum table); one descriptor set per material with a non-uniformly indexed image array and a UDIM tile table; meshes with UVs drawn with display vertices (slots, then seam extras sorted by source slot, so patches stay ranges); MikkTSpace-convention tangents through a `TangentGenerator` interface |
 | ADR-019 | 2026-10-02 | Paint layers per channel stack, each a sparse texture of 64 x 64 tiles per UDIM tile (format per channel: colour 8-bit sRGB, Bump float, Normal 16-bit, alpha last as coverage); W3C blend modes on linear values with an incremental per-tile composite; dabs rasterise the UV triangles of the faces their world sphere reaches, tile by tile on the stroke worker's pool, with padding into uncovered gutter texels; capped brushes rebuild texels from the stroke's start through a max mask, the Airbrush accumulates; undo keeps whole before/after tiles |
-| ADR-020 | 2026-10-02 | `.cre` v1: a zip (minizip-ng, in `cre_io` only; JSON deflated, blobs and images stored) of a versioned manifest, versioned little-endian blobs (base mesh, 64-vertex offset blocks for base detail and sculpt layers, freeze masks), material and light rig JSON and paint layers as PNG/EXR per UDIM tile; levels rebuilt by subdivision on load with their offsets put back (finals bit for bit, a hash to notice otherwise); newer versions refused, damaged files refused by entry; written via a temp file and rename; paint read from and adopted by `PaintController`, its one owner (amended at the m4 merge) |
+| ADR-020 | 2026-10-02 | `.cre` v1: a zip (minizip-ng, in `cre_io` only; JSON deflated, blobs and images stored) of a versioned manifest, versioned little-endian blobs (base mesh, 64-vertex offset blocks for base detail and sculpt layers, freeze masks), material and light rig JSON and paint layers as PNG/EXR per UDIM tile; levels rebuilt by subdivision on load with their offsets put back (finals bit for bit, a hash to notice otherwise); newer versions refused, damaged files refused by entry; written via a temp file and rename; paint read from and adopted by `PaintController`, its one owner (amended at the m4 merge); reading bounded by a memory budget estimated from the manifest before any level is built, and nothing sized from the archive alone (amended 2026-10-03) |
 | ADR-021 | 2026-10-02 | FBX export through Cré's own binary FBX 7.4 writer (geometry, UVs, Phong material, textures; checked by ufbx and a scripted Blender import), not Assimp; OBJ export with an MTL; export writes the shown or a chosen level, copies textures, paint composites (and layers) per UDIM tile, and sculpt layers flattened or one mesh file per layer |
 | ADR-022 | 2026-10-02 | Paint textures on the GPU change in place: one image per painted UDIM tile, made all zero, then written only by patches of the changed 64 x 64 blocks with their mip texels, computed on the CPU exactly as a full upload computes them, recorded into the next frame through the slot's staging buffer and applied in the order they were made |
-| ADR-023 | 2026-10-02 | GPU texture painting (amends ADR-002 for paint, ADR-019's display and ADR-022's patches on GPU-mode channels): the stroke worker keeps the CPU front half (sampler, ray cast, faces, binned UV triangles, op and alpha frames) and posts each batch as a job; the render thread runs compute passes over 64 x 64 texel tiles in a per-channel tile pool (a cache of the CPU tiles), composites, writes the display's blocks and mips, and reads back at pen-up; CPU tiles stay authoritative between strokes, undo/save/export unchanged; GPU within 1 LSB of the CPU reference, deterministic per device; CPU path kept for tests and as fallback |
+| ADR-023 | 2026-10-02 | GPU texture painting (amends ADR-002 for paint, ADR-019's display and ADR-022's patches on GPU-mode channels): the stroke worker keeps the CPU front half (sampler, ray cast, faces, binned UV triangles, op and alpha frames) and posts each batch as a job; the render thread runs compute passes over 64 x 64 texel tiles in a per-channel tile pool (a cache of the CPU tiles), composites, writes the display's blocks and mips, and reads back at pen-up; CPU tiles stay authoritative between strokes, undo/save/export unchanged; GPU within 1 LSB of the CPU reference, deterministic per device; CPU path kept for tests and as fallback; one GPU memory ledger for tile pools, masks and pyramids, kept by the caches and the engine alike, and MoltenVK's fast math off (amended 2026-10-03) |
 
 ADR-009 amended 2026-10-02 (M4 slice 1, TD-006): on dense levels BVH leaves are cut below a base face into *cells* (runs of a lower level's face descendants), so a leaf never exceeds 1024 faces.
 
@@ -745,6 +745,20 @@ time per dab read two to five times its timed phases; each stroke is now timed f
 end of the one before it in the batch (`Strokes that share a batch are timed without
 overlap`), and the outcome splits its time into lock wait, sample handling and stroke end.
 
+**Amended 2026-10-03 (M4 review B1, F3).** (1) A job is queued in order with strokes, but
+one that reaches the worker while a stroke is open (a render thread restarted mid-stroke and
+the paint controller asked for every tile again) waits until that stroke has ended, then runs
+with any others in the order they came: a job never changes what an open stroke is using
+(before, it ran between two samples and could replace the tile cache a GPU stroke still held).
+Test: `A job queued during an open stroke runs after the stroke ends and jobs keep their
+order`. (2) Nothing a stroke or job throws leaves the worker thread (an exception there ends
+the process): a stroke whose begin, sample or end throws stops taking samples, is still
+finished so what it did can be undone, and its `StrokeOutcome::failure` says why; a job's
+failure comes through the same callback with `job` set. Every other thread entry point does
+the same through `core/math/run_catching.h`: `BackgroundJob` (open, save, export, map
+extraction) hands `done` a translated failure, texture loads report an unreadable file, a
+render-thread paint job is refused, the BVH builders' threads rethrow on the caller's.
+
 ### ADR-012: sculpt symmetry, and the topological mirror
 
 **Status: accepted and implemented (2026-09-30, M2).** PRD M2: "Symmetry: X/Y/Z world,
@@ -1045,6 +1059,13 @@ keep-freeze-as-boundary (PRD M5), read it.
   their undo bit for bit; propagation across two level adds and its undo; patches carrying
   the mask; the overlay's stripes on screen. Mutants in docs/STATUS.md M3.
 
+**Amended 2026-10-03 (M4 review B3).** The stripe period (12 logical pixels) is applied when
+the main window is made and again on every scale change (`VulkanViewport::scaleChanged`:
+`QWindow::screenChanged` and the `DevicePixelRatioChange` event), not only on a Freeze menu
+change: the renderer's default of 12 framebuffer pixels was wrong at any scale but 1, so
+`cre_smoke_freeze` failed 'show-overlay' at 150 %. `cre_smoke_freeze_scale2` runs the smoke at
+`QT_SCALE_FACTOR=2`, since Linux xvfb runs at 1.
+
 ### ADR-015: image files through OpenImageIO in io only; images in core as a plain value
 
 **Status: accepted and implemented (2026-10-02, M4 slice 1).** PRD M4 reads and writes
@@ -1102,6 +1123,12 @@ no Qt, PRD D4) will be written against that type, and every format choice reache
 keeps tile file names and discovery, bake's `UdimTile`/`tileOfUdim` and paint's
 `validUdim`/`udimOfCell` are gone, and render and the app use `kFirstUdim`. A ctest
 (`cmake/CheckUdimHome.cmake`) fails on the numbering written anywhere else in `src`.
+
+**Amended 2026-10-03 (M4 review F1).** `io::decodeImage` takes the extent the caller needs
+(`ImageExtent`, a paint layer's side) and refuses an image whose header says otherwise
+before any pixel memory is allocated: a 69-byte PNG header claiming 16384 x 16384 asked for
+1 GiB. `readImage` (user textures, of any size) has no such check; a texture too large for
+memory is reported as unreadable by the thread that loads it (ADR-011 amendment).
 
 ### ADR-016: map extraction: the smoothed target, MikkTSpace, and two ways to find the source
 
@@ -1597,6 +1624,22 @@ layout the hardest thing in this slice to change. Code: `src/io/project/` (in `c
   object transforms (Cré has none yet), textures embedded in the file (a material's paths
   are saved as they are), autosave and crash recovery (M6). Bookmarks a file does not hold
   are left as they were when it opens.
+- **Bounded reading** (amended 2026-10-03, M4 review B1, F1, F2). Nothing is allocated from a
+  size the archive alone claims, and the open as a whole has a memory budget
+  (`ProjectControl::budget`; the app passes the levels' budget, `LevelController::budget()`).
+  Before any level is built, each object's levels are estimated from the base's counts and
+  Catmull-Clark's exact refinement (`refinedCounts`, `levelCpuBytes`, `buildTransientBytes`, the
+  shown level's BVH and GPU bytes): a file that needs more is refused with how much it needs
+  and the limit ("it needs about N GB of memory to open (level k of "name"), more than this machine
+  allows (M GB: Cré's memory budget ...)"); a listed vertex count that disagrees and a level past 32-bit
+  indices are refused there too. (A 2 kB file listing thirteen levels of one quad reached 12 GB
+  before.) Blobs are read at the size their own head and the manifest call for
+  (`ZipReader::readPrefix`, `readExact`): an archive that records another size is refused before
+  anything is allocated (a 1 MB file held a 1 GiB `base.bin` of zeros). A paint image's entry is
+  capped from its channel (the raw texels plus an eighth and 1 MB) and decoded only at the
+  channel's side (ADR-015 amendment). The entries read, the base meshes, the levels and the
+  paint layers are one running account. Opening at a lower level was not offered: a file's
+  higher levels hold detail a lower one cannot show, so the file is refused instead.
 
 ### ADR-021: FBX export through Cré's own binary FBX 7.4 writer
 
@@ -1790,6 +1833,34 @@ compute shaders only, on any 1.3 device (MoltenVK on Apple M2, lavapipe in the L
   (least recently used); the tiles a stroke is writing are not. A stroke whose own tiles do
   not fit is painted on the CPU instead, with a message naming the budget. An 8 k RGBA8 UDIM
   tile fully painted is 256 MB per layer (16 KB a tile), float RGBA 1 GB.
+  **Amended 2026-10-03 (M4 review B2): one budget authority.** The cache had been sized from
+  the per-pool limit while the engine enforced the smaller total over pools, masks and
+  pyramids, so on a GPU with up to 4 GB (half the heap = one pool's limit) every job past the
+  total was refused, reported as a lost readback, and every stroke was painted twice. Now
+  `paint::GpuMemoryBudget` (`paint/gpu_budget.h`) is the one account: the engine makes it from
+  the device (`PaintEngineInfo::ledger`), each channel's tile cache reserves every growth of its
+  tile and mask pools in it before handing out a slot (a refused growth changes nothing), and
+  the engine reserves each display pyramid's growth in it. Tile pools stop at three quarters of
+  the total (a stroke holds per painted tile a live tile, a start copy and a composite tile and
+  one mask, so its masks are at most a third of its tiles); masks stop a thirty-second short
+  of the total, which only pyramids use (87 KB per 8 k UDIM tile). A cache gives its pools back
+  when it goes or resets; a stroke that falls back resets its cache into new pools (a new
+  `GpuChannel`, so the engine drops the old ones). A job the engine refuses for the budget
+  fails its readback as `Failure::Budget` and the fallback says so; after any refusal the
+  channel's later works are refused until a fresh one, so nothing builds on paint the GPU never
+  did. Measured with `cre --paint-gpu-budget` (release, 8 k, 1 M faces, 10 strokes): at 2048 MB
+  with the pool limit equal to the budget (a 4 GB card's shape), 512 MB and 512:256 MB, 0
+  fallbacks and 0 refused jobs, undo bit-exact (the review's probe at 64 MB: 290 refused jobs);
+  at 64 MB, where an 8 k stroke's 125 MB cannot fit, each stroke falls back once with the
+  budget message and no job is refused. `cre_paint_pool_equals_budget` checks the pool-equals-
+  budget shape on every run. A channel's cache is shared, and a paint stroke holds the one it
+  paints with (F3); a fallback marks every tile the GPU stroke touched dirty so the replay
+  shows them all again (F4).
+- **macOS** (amended 2026-10-03, M4 review F8). Metal's fast math may reassociate and contract
+  floating-point operations, which the refined division and root rely on not happening:
+  `platform::prepareVulkanEnvironment` sets `MVK_CONFIG_FAST_MATH_ENABLED=0` before the Vulkan
+  instance is made (MoltenVK reads its configuration when the loader loads it), overriding the
+  user's environment. Not yet run on a Mac.
 - **As built** (code: `paint/gpu_work.h`, `gpu_tile_cache.h`, `gpu_paint_pass.h`,
   `gpu_paint_stroke.h`; `render/paint_engine.h`; `shaders/paint_*.comp`, `paint_common.glsl`;
   `app/paint_textures_gpu.cpp`, `paint_stroke_job.h`, `viewport/render_thread_paint.cpp`;

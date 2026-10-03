@@ -444,3 +444,32 @@ retrospectively.
 - **LESSON-BUILD-021:** Python on Windows writes `\n` as CRLF in text mode: an edit script that
   read with universal newlines and wrote back in text mode turned LF sources into mixed
   endings. Read and write bytes (or `newline='\n'`) when editing sources from Python.
+- **LESSON-ARCH-010:** two components that each enforce "the budget" from different numbers
+  will disagree at the edge: the GPU tile cache planned up to one pool's limit while the engine
+  refused past a smaller total over pools, masks and pyramids, so on a 4 GB card nearly every
+  job was refused (M4 review B2). Keep one ledger that every allocation reserves in *before* it
+  is planned (`paint/gpu_budget.h`), give the parts that cannot evict (masks, pyramids) a
+  headroom of their own, and make a refused reservation change nothing.
+- **LESSON-BUG-008:** an exception that leaves a `std::thread` or `QThread` function calls
+  `std::terminate`: a hostile file that ran a job out of memory ended the application without a
+  word. Catch at every thread entry (`core/math/run_catching.h`) and hand the failure to the
+  owner as a result; raw threads that fan work out keep an `exception_ptr` per thread and
+  rethrow on the caller's after joining.
+- **LESSON-ARCH-011:** never allocate from a size only a container claims (a zip entry's
+  recorded size, an image header's dimensions): a 1 MB file declared 1 GiB and a 69-byte PNG
+  header 1 GiB. Derive the size from what the content must be (the manifest's counts, a blob's
+  own head, a channel's side), refuse a mismatch before allocating, and estimate a whole
+  derived structure (a multires stack rebuilt from its base) against a budget before building
+  any of it.
+- **LESSON-TEST-030:** a check that "every block shows the document" must start from a state
+  where every block was shown: the fallback smoke's first version failed on blocks the test
+  had never displayed, not on the code. Show the starting state first, as the real app does.
+- **LESSON-UI-013:** settings in device pixels derived from logical ones (the freeze stripes'
+  12 logical pixels) must be applied when the window is made *and* on every scale change
+  (`QWindow::screenChanged`, `QEvent::DevicePixelRatioChange`); applying them only on a menu
+  change left the renderer's default (scale 1) in place until then. Keep a ctest at
+  `QT_SCALE_FACTOR=2`, since Linux xvfb runs at 1.
+- **LESSON-BUILD-022:** LESSON-BUILD-006 again, worse: a doubled backslash before a zero in a
+  Python heredoc reached Python as `'\0'` and wrote a NUL byte into `main.cpp` (grep then
+  called it a binary file).
+  Never put backslashes in a heredoc; check new text for control bytes.
