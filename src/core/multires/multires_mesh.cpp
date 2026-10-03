@@ -8,6 +8,7 @@
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <utility>
 
@@ -57,11 +58,20 @@ std::shared_ptr<const BaseBvh> makeBaseBvh(const Mesh& base) {
     return cornersInRange(base) ? std::make_shared<const BaseBvh>(base) : nullptr;
 }
 
+// A UV generation no mesh of this process has had (uvGeneration()). One counter for every
+// mesh, not one per mesh: a remesh swaps a whole new MultiresMesh in, whose own count
+// would start again where the old mesh's had been, and a cache keyed on it would take the
+// new mesh's UVs for the old's.
+uint64_t nextUvGeneration() {
+    static std::atomic<uint64_t> counter{0};
+    return counter.fetch_add(1, std::memory_order_relaxed) + 1;
+}
+
 } // namespace
 
 MultiresMesh::MultiresMesh() : MultiresMesh(Mesh{}) {}
 
-MultiresMesh::MultiresMesh(Mesh base) {
+MultiresMesh::MultiresMesh(Mesh base) : m_uvGeneration(nextUvGeneration()) {
     m_levels.push_back(baseLevel(std::move(base)));
     ensureBvh(0);
 }
@@ -70,7 +80,7 @@ MultiresMesh::MultiresMesh(const MultiresMesh& other)
     : m_active(other.m_active), m_currentThrough(other.m_currentThrough), m_baseBvh(other.m_baseBvh),
       m_baseVertexFaces(other.m_baseVertexFaces), m_edits(other.m_edits),
       m_editsUnknown(other.m_editsUnknown), m_partialResmoothing(other.m_partialResmoothing),
-      m_resmoothStats(other.m_resmoothStats), m_uvGeneration(other.m_uvGeneration) {
+      m_resmoothStats(other.m_resmoothStats), m_uvGeneration(nextUvGeneration()) {
     m_levels.reserve(other.m_levels.size());
     for (const MultiresLevel& level : other.m_levels) {
         m_levels.push_back(deepCopy(level));
@@ -108,6 +118,7 @@ MultiresMesh& MultiresMesh::operator=(MultiresMesh&& other) noexcept {
         other.m_baseVertexFaces.reset();
         other.m_edits.clear();
         other.m_editsUnknown = false;
+        other.m_uvGeneration = nextUvGeneration(); // its UVs are gone
     }
     return *this;
 }
@@ -538,7 +549,7 @@ bool MultiresMesh::setBaseUvs(std::vector<Vec2> uvs, std::string* error) {
     for (std::size_t k = 0; k < m_levels.size(); ++k) {
         m_levels[k].mesh->uvs = std::move(levelUvs[k]);
     }
-    ++m_uvGeneration;
+    m_uvGeneration = nextUvGeneration();
     return true;
 }
 

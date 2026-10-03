@@ -80,6 +80,7 @@ add_executable(cre_headless
   remesh/remesh_test_meshes.h
   remesh/remesh_test_meshes.cpp
   remesh/remesh_test_support.h
+  remesh/remesh_uv_test.cpp
   remesh/reproject_test.cpp
   sculpt/alpha_library_test.cpp
   sculpt/alpha_stroke_test.cpp

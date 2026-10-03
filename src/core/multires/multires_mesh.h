@@ -230,8 +230,11 @@ class MultiresMesh {
     // (src/uv/uv_commands.h), so every change is undoable; the GPU must upload the shown
     // level again (its display vertices split at UV seams).
     bool setBaseUvs(std::vector<Vec2> uvs, std::string* error = nullptr);
-    // Changes with every setBaseUvs: what caches of UV-derived data (paint's UV coverage)
-    // compare to notice new UVs.
+    // What caches of UV-derived data (paint's UV coverage) compare to notice new UVs:
+    // unique in the process to this mesh's current UVs. Every construction, copy and
+    // setBaseUvs draws a fresh value from one process-wide counter, so two meshes never
+    // share one (a remesh swaps in a new mesh: its UVs must not pass for the old one's).
+    // A move carries the value with the UVs.
     uint64_t uvGeneration() const { return m_uvGeneration; }
 
     // Level `index`'s sculpt layers. Changed only by the layer commands
