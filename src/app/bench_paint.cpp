@@ -330,6 +330,10 @@ void PaintBenchmark::report() {
                               {"channelSetUpSeconds", rounded(m_setupSeconds, 2)}}},
         {"channel", json::Object{{"name", "diffuse"}, {"side", static_cast<double>(m_options.side)}}},
         {"paintPath", m_window->paint()->gpuPainting() ? "gpu" : "cpu"},
+        // Strokes that went on on the CPU, and GPU jobs refused (M4 review B2: on a GPU whose
+        // pool limit was its whole budget nearly every job was refused).
+        {"fallbacks", static_cast<double>(m_window->paint()->fallbacks())},
+        {"refusedJobs", static_cast<double>(m_window->viewport()->paintJobsRefused())},
         {"gpu",
          json::Object{{"device", std::string(m_window->viewport()->physicalDeviceProperties()->deviceName)},
                       {"jobMs", summaryJson(jobMs)},

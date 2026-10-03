@@ -68,9 +68,9 @@ TEST_CASE("GPU budget: tile pools stop at the headroom and every byte goes back"
     {
         GpuTileCache cache(kRgba8, ledger);
         fillPool(cache);
-        // Tiles take at most seven eighths; the rest is for masks and pyramids.
+        // Tiles take at most three quarters; the rest is for masks and pyramids.
         CHECK(uint64_t{cache.capacity()} * kTile <= ledger->tileLimit());
-        CHECK(cache.capacity() >= 200);
+        CHECK(cache.capacity() == 192);
         CHECK(ledger->used() == uint64_t{cache.capacity()} * kTile);
         GpuWork work;
         cache.beginWork(work);

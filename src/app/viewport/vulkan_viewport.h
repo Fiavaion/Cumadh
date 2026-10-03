@@ -134,6 +134,7 @@ class VulkanViewport final : public QWindow {
     PaintJobSink paintJobSink() const;
     // GPU milliseconds and dabs of the paint jobs run so far (benchmark; RenderThread).
     std::vector<render::PaintEngine::Timing> takePaintGpuTimes();
+    uint64_t paintJobsRefused() const { return m_renderThread ? m_renderThread->paintJobsRefused() : 0; }
     // Copies a rectangle of a mip level of a paint texture's GPU image back (the paint
     // smoke): waits for the render thread. False, with `error`, if the texture is not on
     // the GPU or the renderer is not running.

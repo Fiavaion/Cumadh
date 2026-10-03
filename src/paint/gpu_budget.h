@@ -11,10 +11,13 @@
 // 4 GB of device-local memory every job past the total was refused and every stroke was
 // painted twice, on the GPU and again on the CPU.)
 //
-// Tile pools may take the total less a headroom (an eighth: a whole 8 k layer's stroke
-// masks, 256 MB of 2 GB) kept for the masks and pyramids, which may use everything that is
-// free. A pool or mask buffer is also at most `poolLimit` (the device's storage buffer
-// range, at most 2 GiB). Thread-safe: channels are written by different threads in turn.
+// Tile pools may take the total less a headroom (a quarter) kept for the stroke masks and
+// the pyramids, which may use everything that is free. A stroke holds per painted tile its
+// live tile, its start copy and (mostly) a composite tile in the tile pool and one mask, so
+// its masks are at most a third of what it holds in tiles: a quarter of the total always
+// leaves room for the masks of what three quarters can hold. A pool or mask buffer is also
+// at most `poolLimit` (the device's storage buffer range, at most 2 GiB). Thread-safe:
+// channels are written by different threads in turn.
 
 #include <atomic>
 #include <cstdint>
@@ -29,7 +32,7 @@ class GpuMemoryBudget {
     uint64_t total() const { return m_total; }
     uint64_t poolLimit() const { return m_poolLimit; }
     // What tile pools may hold together: the total less the headroom above.
-    uint64_t tileLimit() const { return m_total - m_total / 8; }
+    uint64_t tileLimit() const { return m_total - m_total / 4; }
     uint64_t used() const { return m_used.load(); }
 
     // Takes `bytes` if the total stays within `limit` (total() by default). False: nothing

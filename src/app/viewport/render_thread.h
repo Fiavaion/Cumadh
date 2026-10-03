@@ -43,6 +43,7 @@
 
 #include <vulkan/vulkan.h>
 
+#include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <cstddef>
@@ -188,6 +189,8 @@ class RenderThread {
     void postPaintJob(std::shared_ptr<render::PaintJob> job, uint64_t sourceNs = 0);
     // GPU milliseconds and dabs of the paint jobs run so far (benchmark), oldest first.
     std::vector<render::PaintEngine::Timing> takePaintGpuTimes();
+    // Paint jobs the engine refused (or that had no engine) since the thread started.
+    uint64_t paintJobsRefused() const { return m_paintJobsRefused.load(); }
     // Milliseconds each batch of patches took to merge and record into its frame
     // (benchmark), oldest first.
     std::vector<double> takePatchUploadTimes();
@@ -301,6 +304,7 @@ class RenderThread {
     std::unique_ptr<gpu::Swapchain> m_swapchain;
     std::unique_ptr<render::Renderer> m_renderer;
     std::unique_ptr<render::PaintEngine> m_paintEngine; // null: the device cannot paint
+    std::atomic<uint64_t> m_paintJobsRefused{0};
     uint64_t m_paintSourceNs = 0; // the earliest pen sample behind paint jobs run since the last frame
     uint64_t m_paintPostedNs = 0;
     std::unique_ptr<gpu::TimestampQueries> m_frameTimer;

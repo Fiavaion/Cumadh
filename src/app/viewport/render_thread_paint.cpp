@@ -45,6 +45,7 @@ void RenderThread::postPaintJob(std::shared_ptr<render::PaintJob> job, uint64_t 
 void RenderThread::runPaintJobs(std::vector<QueuedPaintJob>& jobs) {
     for (QueuedPaintJob& queued : jobs) {
         if (!m_paintEngine) {
+            ++m_paintJobsRefused;
             continue; // dropped below: its readback reports the failure
         }
         std::string error;
@@ -56,6 +57,7 @@ void RenderThread::runPaintJobs(std::vector<QueuedPaintJob>& jobs) {
             error = failure.describe();
         }
         if (!ran) {
+            ++m_paintJobsRefused;
             spdlog::warn("A paint job was not run: {}", error);
             continue;
         }
