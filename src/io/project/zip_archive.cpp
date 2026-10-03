@@ -185,6 +185,49 @@ std::optional<uint64_t> ZipReader::size(std::string_view name) const {
     return static_cast<uint64_t>(info->uncompressed_size);
 }
 
+std::optional<std::vector<uint8_t>> ZipReader::readExact(std::string_view name, uint64_t bytes,
+                                                         std::string& error) const {
+    const std::optional<uint64_t> recorded = size(name);
+    if (recorded && *recorded != bytes) {
+        error = std::string(name) + " in " + m_path + " is recorded as " + std::to_string(*recorded) +
+                " bytes where its contents call for " + std::to_string(bytes) + " (the file is damaged)";
+        return std::nullopt;
+    }
+    return read(name, bytes, error);
+}
+
+std::optional<std::vector<uint8_t>> ZipReader::readPrefix(std::string_view name, std::size_t bytes,
+                                                          std::string& error) const {
+    const std::string entryName(name);
+    const std::optional<uint64_t> recorded = size(name); // also locates the entry
+    if (!recorded) {
+        error = m_path + " has no " + entryName;
+        return std::nullopt;
+    }
+    if (const int32_t err = mz_zip_entry_read_open(m_zip, 0, nullptr); err != MZ_OK) {
+        error = "cannot read " + entryName + " in " + m_path + ": " + describe(err);
+        return std::nullopt;
+    }
+    std::vector<uint8_t> prefix(static_cast<std::size_t>(std::min<uint64_t>(bytes, *recorded)));
+    std::size_t offset = 0;
+    int32_t err = MZ_OK;
+    while (offset < prefix.size()) {
+        const int32_t got =
+            mz_zip_entry_read(m_zip, prefix.data() + offset, static_cast<int32_t>(prefix.size() - offset));
+        if (got <= 0) {
+            err = got < 0 ? got : MZ_END_OF_STREAM;
+            break;
+        }
+        offset += static_cast<std::size_t>(got);
+    }
+    mz_zip_entry_close(m_zip); // closed early: the CRC-32 is checked by the full read
+    if (err != MZ_OK) {
+        error = "cannot read " + entryName + " in " + m_path + ": " + describe(err);
+        return std::nullopt;
+    }
+    return prefix;
+}
+
 std::optional<std::vector<uint8_t>> ZipReader::read(std::string_view name, uint64_t maxBytes,
                                                     std::string& error) const {
     const std::string entryName(name);

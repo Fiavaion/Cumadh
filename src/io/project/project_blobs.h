@@ -56,6 +56,17 @@ std::vector<uint8_t> encodeMaskBlob(std::span<const float> mask);
 std::optional<std::vector<float>> decodeMaskBlob(std::span<const uint8_t> blob, std::size_t count,
                                                  std::string& error);
 
+// A blob's whole size from its first bytes, so the reader allocates only what the counts
+// call for and refuses an archive that records another size (M4 review F1). Each needs
+// at least the given head (`k...HeadBytes`); nothing (with `error`) for a head that is
+// not of its kind or version, or (offsets) whose counts disagree with `vertexCount`.
+inline constexpr std::size_t kMeshHeadBytes = 32;
+inline constexpr std::size_t kOffsetsHeadBytes = 24;
+std::optional<uint64_t> meshBlobBytes(std::span<const uint8_t> head, std::string& error);
+std::optional<uint64_t> offsetsBlobBytes(std::span<const uint8_t> head, std::size_t vertexCount,
+                                         std::string& error);
+uint64_t maskBlobBytes(std::size_t count);
+
 // FNV-1a over the bits of the positions, as 16 hex digits: what a level's rebuilt final
 // positions are checked against on load.
 std::string positionsHash(std::span<const Vec3> positions);

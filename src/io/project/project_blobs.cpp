@@ -208,6 +208,45 @@ std::vector<uint8_t> encodeMeshBlob(const Mesh& mesh) {
     return out.take();
 }
 
+std::optional<uint64_t> meshBlobBytes(std::span<const uint8_t> head, std::string& error) {
+    ByteReader in(head);
+    if (!in.header(kMesh, error)) {
+        return std::nullopt;
+    }
+    uint32_t vertices = 0;
+    uint32_t faces = 0;
+    uint32_t corners = 0;
+    uint32_t flags = 0;
+    if (!in.u32(vertices) || !in.u32(faces) || !in.u32(corners) || !in.u32(flags)) {
+        error = "its mesh header ends early";
+        return std::nullopt;
+    }
+    return kMeshHeadBytes + uint64_t{vertices} * 12 + uint64_t{faces} * 8 + uint64_t{corners} * 4 +
+           ((flags & 1u) != 0 ? uint64_t{corners} * 8 : 0);
+}
+
+std::optional<uint64_t> offsetsBlobBytes(std::span<const uint8_t> head, std::size_t vertexCount,
+                                         std::string& error) {
+    ByteReader in(head);
+    if (!in.header(kOffsets, error)) {
+        return std::nullopt;
+    }
+    uint32_t count = 0;
+    uint32_t stored = 0;
+    if (!in.u32(count) || !in.u32(stored)) {
+        error = "its offsets end early";
+        return std::nullopt;
+    }
+    if (count != vertexCount || stored > blockCountFor(vertexCount)) {
+        error = "it holds offsets for " + std::to_string(count) + " vertices in " + std::to_string(stored) +
+                " blocks where the level has " + std::to_string(vertexCount) + " vertices";
+        return std::nullopt;
+    }
+    return kOffsetsHeadBytes + uint64_t{stored} * (4 + kBlock * 12);
+}
+
+uint64_t maskBlobBytes(std::size_t count) { return kHeaderBytes + 4 + uint64_t{count} * 4; }
+
 std::optional<Mesh> decodeMeshBlob(std::span<const uint8_t> blob, std::string& error) {
     ByteReader in(blob);
     if (!in.header(kMesh, error)) {

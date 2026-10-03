@@ -29,10 +29,15 @@
 // Reading refuses, with a message, anything that is not a well-formed v1 project: a
 // file that is not a zip or is truncated, a checksum mismatch, malformed JSON, entries
 // whose sizes or counts disagree, and a version newer than this reader's ("written by a
-// newer Cré"). Nothing is changed until the whole file has been read.
+// newer Cré"). Nothing is changed until the whole file has been read. Nothing is
+// allocated from a size the archive alone claims: every blob's size follows from the
+// manifest's counts or its own header, every paint image's from its channel, and the open
+// as a whole stays within ProjectControl::budget (a hostile file of a few kilobytes cannot
+// ask for gigabytes; M4 review B1, F1).
 
 #include "core/material/light_rig.h"
 #include "core/material/material.h"
+#include "core/multires/memory_estimate.h"
 #include "core/scene/camera.h"
 #include "core/scene/camera_bookmarks.h"
 #include "core/scene/scene.h"
@@ -82,6 +87,13 @@ struct ProjectLoad {
 struct ProjectControl {
     const std::atomic<bool>* cancel = nullptr;               // set to stop
     std::function<void(double fraction)> progress = nullptr; // on the calling thread
+    // Loading only (M4 review B1, F1): what opening may use. cpuBytes bounds the RAM the
+    // whole open holds and peaks at (every object's levels, estimated from the manifest's
+    // counts before any level is built, with the build's transient peak; the base meshes;
+    // the paint layers; each entry while it is read); gpuBytes bounds each object's shown
+    // level's GPU buffers. A file that needs more is refused with how much it needs and the
+    // limit, before the memory is taken. Zero: no limit.
+    MemoryBudget budget;
 };
 
 struct ProjectSaveResult {

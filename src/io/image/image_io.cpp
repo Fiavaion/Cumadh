@@ -112,9 +112,16 @@ std::string failure(const std::filesystem::path& path, const char* what, Stream*
 }
 
 // Reads the whole first subimage of an opened input; `path` names it in messages.
-ImageReadResult readOpened(OIIO::ImageInput& input, const std::filesystem::path& path) {
+ImageReadResult readOpened(OIIO::ImageInput& input, const std::filesystem::path& path,
+                           std::optional<ImageExtent> expected = std::nullopt) {
     ImageReadResult result;
     const OIIO::ImageSpec& spec = input.spec();
+    if (expected && (spec.width != expected->width || spec.height != expected->height)) {
+        result.error = detail::displayPath(path) + " is " + std::to_string(spec.width) + " x " +
+                       std::to_string(spec.height) + " pixels where " + std::to_string(expected->width) +
+                       " x " + std::to_string(expected->height) + " are expected";
+        return result;
+    }
     if (spec.depth > 1) {
         result.error = detail::displayPath(path) + " is a volume image; Cré reads flat images only";
         return result;
@@ -273,7 +280,8 @@ std::string encodeImage(const std::filesystem::path& name, const Image& image, s
     return {};
 }
 
-ImageReadResult decodeImage(const std::filesystem::path& name, std::span<const uint8_t> bytes) {
+ImageReadResult decodeImage(const std::filesystem::path& name, std::span<const uint8_t> bytes,
+                            std::optional<ImageExtent> expected) {
     ImageReadResult result;
     const std::optional<FileFormat> format = formatOf(name);
     if (!format) {
@@ -293,7 +301,7 @@ ImageReadResult decodeImage(const std::filesystem::path& name, std::span<const u
         result.error = failure(name, "cannot read", input.get());
         return result;
     }
-    return readOpened(*input, name);
+    return readOpened(*input, name, expected);
 }
 
 } // namespace cre::io

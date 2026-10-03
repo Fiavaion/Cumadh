@@ -171,21 +171,25 @@ void ProjectController::open(const QString& path) {
     }
     auto result = std::make_shared<io::ProjectReadResult>();
     const std::filesystem::path file = toPath(path);
+    // The levels' memory budget (level_controller.h) bounds the open too, before anything
+    // is built (M4 review B1).
+    const MemoryBudget budget = m_levels->budget();
     m_job = BackgroundJob::start(
         m_window, tr("Open Project"), tr("Opening %1…").arg(fileName), true,
-        [result, file](JobProgress& progress) {
+        [result, file, budget](JobProgress& progress) {
             io::ProjectControl control;
             control.cancel = &progress.cancel;
             control.progress = progress.report;
+            control.budget = budget;
             *result = io::loadProject(file, control);
         },
-        [this, result, path, fileName] {
+        [this, result, path, fileName](const QString& thrown) {
             m_job = nullptr;
-            if (!result->ok()) {
-                const QString text =
-                    result->cancelled
-                        ? tr("Opening %1 was cancelled.").arg(fileName)
-                        : tr("Could not open %1: %2").arg(fileName, QString::fromStdString(result->error));
+            if (!thrown.isEmpty() || !result->ok()) {
+                const QString why = !thrown.isEmpty() ? thrown : QString::fromStdString(result->error);
+                const QString text = thrown.isEmpty() && result->cancelled
+                                         ? tr("Opening %1 was cancelled.").arg(fileName)
+                                         : tr("Could not open %1: %2").arg(fileName, why);
                 emit message(text);
                 emit opened(false, text);
                 refresh();
@@ -318,8 +322,11 @@ void ProjectController::saveTo(const QString& path) {
             const std::scoped_lock held(*lock);
             *result = io::saveProject(file, *request, control);
         },
-        [this, result, path, fileName, state] {
+        [this, result, path, fileName, state](const QString& failure) {
             m_job = nullptr;
+            if (!failure.isEmpty()) {
+                *result = io::ProjectSaveResult{failure.toStdString(), false};
+            }
             QString text;
             if (result->ok()) {
                 setPath(path);

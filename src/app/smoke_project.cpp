@@ -1,5 +1,6 @@
 #include "app/smoke_project.h"
 
+#include "app/background_job.h"
 #include "app/export_controller.h"
 #include "app/extract_maps_controller.h"
 #include "app/level_controller.h"
@@ -28,6 +29,7 @@
 
 #include <cmath>
 #include <cstring>
+#include <new>
 
 namespace cre::app {
 
@@ -340,6 +342,47 @@ void ProjectSmokeTest::buildSteps() {
                                return QStringLiteral("modified right after opening");
                            }
                            return {};
+                       }});
+    // M4 review B1: the open is bounded by the levels' memory budget before anything is
+    // built, and a job thread that runs out of memory reports it instead of ending the app.
+    m_steps.push_back({QStringLiteral("an open over the memory budget is refused"),
+                       [=, this] {
+                           m_opened = -1;
+                           m_window->levels()->setBudgetOverride(MemoryBudget{uint64_t{1} << 14, 0});
+                           project->open(path);
+                       },
+                       [=, this]() -> QString {
+                           if (m_opened < 0) {
+                               return kWait;
+                           }
+                           m_window->levels()->setBudgetOverride(std::nullopt);
+                           if (m_opened != 0 ||
+                               !m_lastMessage.contains(QStringLiteral("of memory to open"))) {
+                               return QStringLiteral("not refused by the budget: %1").arg(m_lastMessage);
+                           }
+                           const Scene* scene = m_window->viewport()->scene();
+                           if (scene == nullptr || scene->objects.size() != 1) {
+                               return QStringLiteral("the refused open changed the scene");
+                           }
+                           return {};
+                       }});
+    m_steps.push_back({QStringLiteral("a job that runs out of memory reports it"),
+                       [this] {
+                           m_jobFailure.clear();
+                           BackgroundJob::start(
+                               m_window, QStringLiteral("smoke"), QStringLiteral("smoke"), false,
+                               [](JobProgress&) { throw std::bad_alloc(); },
+                               [this](const QString& failure) { m_jobFailure = failure; });
+                       },
+                       [this]() -> QString {
+                           if (m_jobFailure.isNull()) {
+                               return kWait;
+                           }
+                           const QString expected = BackgroundJob::failureText(
+                               ThreadFailure{ThreadFailure::Kind::OutOfMemory, {}});
+                           return m_jobFailure == expected
+                                      ? QString()
+                                      : QStringLiteral("the job reported '%1'").arg(m_jobFailure);
                        }});
     m_steps.push_back(
         {QStringLiteral("extract maps"),

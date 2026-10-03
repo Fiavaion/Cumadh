@@ -10,6 +10,7 @@
 #include "paint/paint_persistence.h"
 
 #include <set>
+#include <string>
 
 namespace cre::io {
 
@@ -17,15 +18,54 @@ namespace {
 
 using namespace project;
 
-// Reads entries named by the manifest and reports what went wrong with which entry.
+// What a blob entry holds, for sizing it before it is read.
+enum class BlobKind { Mesh, Offsets, Mask };
+
+std::string gigabytes(uint64_t bytes) {
+    // Tenths of a gigabyte in integers: no locale can turn the point into a comma.
+    const uint64_t tenths = (bytes * 10 + (uint64_t{1} << 29)) >> 30;
+    return std::to_string(tenths / 10) + "." + std::to_string(tenths % 10) + " GB";
+}
+
+// Reads entries named by the manifest and reports what went wrong with which entry. Keeps
+// the open's memory account (ProjectControl::budget): what the objects read so far hold,
+// checked with each entry's and each level build's peak on top.
 class Reader {
   public:
     Reader(const ZipReader& zip, const ProjectControl& control) : m_zip(zip), m_control(control) {}
 
     bool cancelled() const { return m_control.cancel != nullptr && m_control.cancel->load(); }
 
+    // Whether `peak` more bytes fit on top of what is held; if not, sets the refusal
+    // naming `what` needs them.
+    bool fits(uint64_t peak, const std::string& what) {
+        const uint64_t limit = m_control.budget.cpuBytes;
+        if (limit != 0 && (peak > limit || m_held > limit - peak)) {
+            error = "it needs about " + gigabytes(m_held + peak) + " of memory to open (" + what +
+                    "), more than this machine allows (" + gigabytes(limit) +
+                    ": Cré's memory budget, multires/memoryBudgetMiB in preferences.ini)";
+            return false;
+        }
+        return true;
+    }
+    bool fitsGpu(uint64_t bytes, const std::string& what) {
+        const uint64_t limit = m_control.budget.gpuBytes;
+        if (limit != 0 && bytes > limit) {
+            error = "showing " + what + " needs about " + gigabytes(bytes) +
+                    " of GPU memory, more than this machine allows (" + gigabytes(limit) + ")";
+            return false;
+        }
+        return true;
+    }
+    // Memory the open keeps from here on (a level, a base mesh, a paint layer's tiles).
+    void hold(uint64_t bytes) { m_held += bytes; }
+
     std::optional<std::vector<uint8_t>> entry(const std::string& name, uint64_t maxBytes) {
         if (cancelled()) {
+            return std::nullopt;
+        }
+        const std::optional<uint64_t> recorded = m_zip.size(name);
+        if (recorded && *recorded <= maxBytes && !fits(*recorded, name)) {
             return std::nullopt;
         }
         return m_zip.read(name, maxBytes, error);
@@ -43,15 +83,25 @@ class Reader {
         }
         return value;
     }
-    // A blob entry named by `key` of `object`, decoded by `decode(bytes, error)`.
+    // A blob entry named by `key` of `object`, decoded by `decode(bytes, error)`. Its size
+    // comes from `count` (the vertices the manifest or the mesh says it holds) and the
+    // blob's own head, never from the archive alone (M4 review F1).
     template <typename Decode>
-    auto blob(const json::Value& object, std::string_view key, Decode&& decode)
-        -> decltype(decode(std::span<const uint8_t>{}, std::declval<std::string&>())) {
+    auto blob(const json::Value& object, std::string_view key, BlobKind kind, std::size_t count,
+              Decode&& decode) -> decltype(decode(std::span<const uint8_t>{}, std::declval<std::string&>())) {
         const std::optional<std::string> name = stringField(object, key, error);
-        if (!name) {
+        if (!name || cancelled()) {
             return std::nullopt;
         }
-        std::optional<std::vector<uint8_t>> bytes = entry(*name, kMaxBlobBytes);
+        const std::optional<uint64_t> size = blobBytes(*name, kind, count);
+        if (!size || !fits(*size, *name)) {
+            return std::nullopt;
+        }
+        if (*size > kMaxBlobBytes) {
+            error = *name + " would be " + std::to_string(*size) + " bytes, more than such an entry can hold";
+            return std::nullopt;
+        }
+        std::optional<std::vector<uint8_t>> bytes = m_zip.readExact(*name, *size, error);
         if (!bytes) {
             return std::nullopt;
         }
@@ -74,11 +124,69 @@ class Reader {
     std::vector<std::string> warnings;
 
   private:
+    std::optional<uint64_t> blobBytes(const std::string& name, BlobKind kind, std::size_t count) {
+        if (kind == BlobKind::Mask) {
+            return maskBlobBytes(count);
+        }
+        const std::size_t headBytes = kind == BlobKind::Mesh ? kMeshHeadBytes : kOffsetsHeadBytes;
+        const std::optional<std::vector<uint8_t>> head = m_zip.readPrefix(name, headBytes, error);
+        if (!head) {
+            return std::nullopt;
+        }
+        std::string why;
+        const std::optional<uint64_t> size =
+            kind == BlobKind::Mesh ? meshBlobBytes(*head, why) : offsetsBlobBytes(*head, count, why);
+        if (!size) {
+            error = name + ": " + why;
+        }
+        return size;
+    }
+
     const ZipReader& m_zip;
     const ProjectControl& m_control;
     double m_total = 1.0;
     double m_done = 0.0;
+    uint64_t m_held = 0;
 };
+
+// Checks, from the manifest's counts alone and before anything is built, that the
+// object's levels can be rebuilt within the budget (M4 review B1: a 2 kB file listing
+// thirteen levels of one quad asked for 12 GB). Catmull-Clark predicts each level's counts
+// exactly (memory_estimate.h), so a level whose listed vertex count differs is refused
+// here too, and so is a level past 32-bit vertex indices. On success the levels' RAM is
+// held in the account.
+bool planLevels(Reader& in, const std::string& name, const json::Value& levels, std::size_t active,
+                const MultiresMesh& mesh) {
+    LevelCounts counts = mesh.counts(0);
+    uint64_t kept = 0; // the levels above the base
+    for (std::size_t k = 1; k <= levels.asArray().size(); ++k) {
+        const LevelCounts next = refinedCounts(counts);
+        const std::string what = "level " + std::to_string(k) + " of \"" + name + "\"";
+        if (next.vertices > 0xffffffffu || next.corners > 0xffffffffu) {
+            in.error = what + " would have more vertices than Cré can index";
+            return false;
+        }
+        const json::Value& entry = levels.asArray()[k - 1];
+        const json::Value* listed = entry.isObject() ? entry.find("vertices") : nullptr;
+        if (listed != nullptr && listed->isNumber() &&
+            listed->asNumber() != static_cast<double>(next.vertices)) {
+            in.error = "level " + std::to_string(k) + " has " + std::to_string(next.vertices) +
+                       " vertices where the file says " + json::write(*listed);
+            return false;
+        }
+        // The peak while level k is built: the levels so far, the new one (with its BVH
+        // if it is the one shown) and the build's transient memory.
+        const uint64_t bvh = k == active ? levelBvhBytes(next) : 0;
+        if (!in.fits(kept + levelCpuBytes(next, false) + bvh + buildTransientBytes(counts), what) ||
+            (k == active && !in.fitsGpu(levelGpuBytes(next), what))) {
+            return false;
+        }
+        kept += levelCpuBytes(next, false);
+        counts = next;
+    }
+    in.hold(kept);
+    return true;
+}
 
 bool readLayers(Reader& in, const json::Value& entry, std::size_t vertices, LayerStack& stack) {
     const std::optional<uint64_t> nextId = countField(entry, "nextLayerId", 0xffffffffu, in.error);
@@ -114,7 +222,7 @@ bool readLayers(Reader& in, const json::Value& entry, std::size_t vertices, Laye
             return false;
         }
         std::optional<SparseOffsets> offsets =
-            in.blob(layerEntry, "file", [&](auto bytes, std::string& error) {
+            in.blob(layerEntry, "file", BlobKind::Offsets, vertices, [&](auto bytes, std::string& error) {
                 return decodeOffsetsSparse(bytes, vertices, error);
             });
         if (!offsets) {
@@ -159,9 +267,9 @@ bool readLevel(Reader& in, const json::Value& entry, std::size_t k, MultiresMesh
                    " vertices where the file says " + std::to_string(*vertices);
         return false;
     }
-    std::optional<std::vector<Vec3>> detail = in.blob(entry, "detail", [&](auto bytes, std::string& error) {
-        return decodeOffsetsDense(bytes, count, error);
-    });
+    std::optional<std::vector<Vec3>> detail =
+        in.blob(entry, "detail", BlobKind::Offsets, count,
+                [&](auto bytes, std::string& error) { return decodeOffsetsDense(bytes, count, error); });
     if (!detail || !readLayers(in, entry, count, level.layers)) {
         return false;
     }
@@ -170,7 +278,7 @@ bool readLevel(Reader& in, const json::Value& entry, std::size_t k, MultiresMesh
     level.mesh->freeze.clear();
     if (entry.find("freeze") != nullptr) {
         std::optional<std::vector<float>> mask =
-            in.blob(entry, "freeze",
+            in.blob(entry, "freeze", BlobKind::Mask, count,
                     [&](auto bytes, std::string& error) { return decodeMaskBlob(bytes, count, error); });
         if (!mask) {
             return false;
@@ -232,21 +340,35 @@ std::unique_ptr<paint::PaintDocument> readPaint(Reader& in, std::size_t n, const
         for (const paint::PaintLayer& layer : parsed->layers()) {
             ids.push_back(layer.id);
         }
+        // An image holds side x side texels of the stack's format; its file is no larger than
+        // that plus the encoder's overhead (PNG and EXR store incompressible data with a few
+        // bytes a row), so the entry is capped from the channel, not from the archive.
+        const paint::TextureFormat& format = parsed->format();
+        const auto side = static_cast<uint64_t>(parsed->side());
+        const uint64_t imageBytes =
+            side * side * static_cast<uint64_t>(format.channels) * bytesPerSample(format.type);
+        const uint64_t mostEntryBytes = imageBytes + imageBytes / 8 + (uint64_t{1} << 20);
         for (std::size_t index = 0; index < ids.size(); ++index) {
             paint::PaintLayer& layer = *parsed->layer(ids[index]);
             std::vector<paint::UdimImage> images;
             for (int udim : paint::layerUdims(*metadata, layer.id)) {
                 const std::string name = paintImageEntry(n, *parsed, layer.id, udim);
-                std::optional<std::vector<uint8_t>> bytes = in.entry(name, kMaxBlobBytes);
+                // The decoded image and the layer's tiles made from it.
+                if (!in.fits(2 * imageBytes, name)) {
+                    return nullptr;
+                }
+                std::optional<std::vector<uint8_t>> bytes = in.entry(name, mostEntryBytes);
                 if (!bytes) {
                     return nullptr;
                 }
-                ImageReadResult image = decodeImage(name, *bytes);
+                ImageReadResult image =
+                    decodeImage(name, *bytes, ImageExtent{parsed->side(), parsed->side()});
                 if (!image.ok()) {
-                    in.error = image.error;
+                    in.error = file.asString() + ": " + image.error;
                     return nullptr;
                 }
                 images.push_back({udim, std::move(image.image)});
+                in.hold(imageBytes);
             }
             if (!paint::layerFromImages(layer.texels, images, error)) {
                 in.error = file.asString() + ": " + error;
@@ -281,14 +403,17 @@ bool readObject(Reader& in, std::size_t n, const json::Value& entry, ProjectLoad
         in.error = "\"levels\" must be a list holding the active level";
         return false;
     }
-    std::optional<Mesh> base = in.blob(entry, "base", decodeMeshBlob);
+    std::optional<Mesh> base = in.blob(entry, "base", BlobKind::Mesh, 0, decodeMeshBlob);
     if (!base) {
         return false;
     }
+    in.hold(levelCpuBytes(
+        LevelCounts{base->positions.size(), 0, base->faces.size(), base->corners.size(), !base->uvs.empty()},
+        true));
     if (entry.find("freeze") != nullptr) {
         const std::size_t count = base->vertexCount();
         std::optional<std::vector<float>> mask =
-            in.blob(entry, "freeze",
+            in.blob(entry, "freeze", BlobKind::Mask, count,
                     [&](auto bytes, std::string& error) { return decodeMaskBlob(bytes, count, error); });
         if (!mask) {
             return false;
@@ -296,6 +421,9 @@ bool readObject(Reader& in, std::size_t n, const json::Value& entry, ProjectLoad
         base->freeze = std::move(*mask);
     }
     MultiresMesh mesh(std::move(*base));
+    if (!planLevels(in, *name, *levels, static_cast<std::size_t>(*active), mesh)) {
+        return false;
+    }
     in.step();
     for (std::size_t k = 1; k <= levels->asArray().size(); ++k) {
         if (!readLevel(in, levels->asArray()[k - 1], k, mesh)) {

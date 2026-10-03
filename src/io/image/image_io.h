@@ -77,6 +77,14 @@ std::string writeImage(const std::filesystem::path& path, const Image& image,
 // messages. EXR and PNG support this; the others may refuse.
 std::string encodeImage(const std::filesystem::path& name, const Image& image, std::vector<uint8_t>& bytes,
                         const ImageWriteOptions& options = {});
-ImageReadResult decodeImage(const std::filesystem::path& name, std::span<const uint8_t> bytes);
+// `expected`: the width and height the caller needs (a paint layer's tile side). An image
+// whose header says otherwise is refused before any pixel memory is allocated, so a few
+// bytes of header cannot claim gigabytes (M4 review F1).
+struct ImageExtent {
+    int width = 0;
+    int height = 0;
+};
+ImageReadResult decodeImage(const std::filesystem::path& name, std::span<const uint8_t> bytes,
+                            std::optional<ImageExtent> expected = std::nullopt);
 
 } // namespace cre::io

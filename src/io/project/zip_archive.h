@@ -64,6 +64,16 @@ class ZipReader {
     // `maxBytes`, or does not match its recorded size and CRC-32.
     std::optional<std::vector<uint8_t>> read(std::string_view name, uint64_t maxBytes,
                                              std::string& error) const;
+    // The same for an entry whose size the caller knows from elsewhere (the manifest's
+    // counts, a blob's own header): fails before allocating anything if the archive
+    // records another size, so an archive cannot make the reader allocate more than the
+    // project's contents call for (M4 review F1).
+    std::optional<std::vector<uint8_t>> readExact(std::string_view name, uint64_t bytes,
+                                                  std::string& error) const;
+    // The first `bytes` bytes of the entry (fewer if it is shorter), for reading a blob's
+    // header before its size is trusted. Not checked against the CRC-32 (read() is, later).
+    std::optional<std::vector<uint8_t>> readPrefix(std::string_view name, std::size_t bytes,
+                                                   std::string& error) const;
     // Every entry name, in directory order.
     const std::vector<std::string>& names() const { return m_names; }
 

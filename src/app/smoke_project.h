@@ -69,6 +69,7 @@ class ProjectSmokeTest final : public QObject {
     int m_opened = -1;
     int m_extracted = -1;
     int m_exported = -1;
+    QString m_jobFailure; // null until the failing job's done ran
     QString m_lastMessage;
 };
 
