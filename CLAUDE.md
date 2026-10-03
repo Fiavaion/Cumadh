@@ -27,7 +27,7 @@ If a task conflicts with the PRD, stop and say so rather than silently deviating
 - **UI:** Qt 6.7+ (Widgets for panels/docks, `QVulkanWindow`-style viewport). Tablet
   input via `QTabletEvent`.
 - **Subdivision:** Pixar OpenSubdiv 3.6 (Catmull-Clark, multires levels).
-- **Remesh:** QuadriFlow (vendored, Apache-2). Instant Meshes as fallback/reference.
+- **Remesh:** QuadriFlow (vendored, BSD-3-Clause-LBNL). Instant Meshes as fallback/reference.
 - **UV:** xatlas (MIT).
 - **Ptex:** Disney Ptex for UV-less paint.
 - **Mesh I/O:** OBJ (own writer), FBX via ufbx (read) + OpenFBX/Assimp evaluation, USD
