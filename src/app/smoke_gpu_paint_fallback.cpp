@@ -11,6 +11,7 @@
 #include "core/multires/multires_mesh.h"
 #include "core/scene/camera.h"
 #include "paint/paint_stroke.h"
+#include "render/texture_data.h"
 
 #include <array>
 #include <cmath>
@@ -96,6 +97,39 @@ Camera camera() {
 
 // `budget`: a pool too small for the stroke; else a sink that drops every job, as a render
 // thread that has gone does.
+// After a fallback every block of the texture shows the document's composite (M4 review F4:
+// tiles the GPU stroke showed must be shown again from the document, not left as the GPU
+// painted them): level 0 of each 64 x 64 block against the CPU's conversion of the composite.
+QString checkWholeDisplay(const paint::ChannelStack& stack, const PaintChannelTextures& textures,
+                          VulkanViewport& viewport) {
+    const std::shared_ptr<const render::LiveTexture> texture = textures.texture(kUdim);
+    if (!texture) {
+        return QStringLiteral("the channel has no texture");
+    }
+    const int perSide = kSide / paint::kTileSide;
+    for (uint32_t index = 0; index < static_cast<uint32_t>(perSide * perSide); ++index) {
+        const paint::TileKey key{kUdim, index};
+        const int bx = static_cast<int>(index) % perSide;
+        const int by = static_cast<int>(index) / perSide;
+        std::vector<render::TextureRegion> regions;
+        std::array<float, 4> top{};
+        render::blockLevels(compositeBlock(stack, key), bx, by, true, regions, top);
+        const render::TextureRegion& level0 = regions.front();
+        std::vector<std::byte> read;
+        QString error;
+        if (!viewport.readLiveTexture(texture, 0, level0.x, level0.y, level0.width, level0.height, read,
+                                      &error)) {
+            return error;
+        }
+        if (read != level0.bytes) {
+            return QStringLiteral("block (%1, %2) shows what the GPU painted, not the document")
+                .arg(bx)
+                .arg(by);
+        }
+    }
+    return {};
+}
+
 GpuPaintCaseResult fallback(bool budget, VulkanViewport& viewport) {
     GpuPaintCaseResult result;
     result.name = budget ? QStringLiteral("fallback budget") : QStringLiteral("fallback lost");
@@ -140,6 +174,10 @@ GpuPaintCaseResult fallback(bool budget, VulkanViewport& viewport) {
     }
     const VulkanViewport::PaintJobSink dropping = [](std::shared_ptr<render::PaintJob>, uint64_t) {};
     object->textures[paint::PaintChannel::Diffuse]->setGpu(budget ? viewport.paintJobSink() : dropping, info);
+    if (budget) { // the document as shown before the stroke (the GPU's composite, as in GPU mode)
+        stack->markAllDirty();
+        object->textures[paint::PaintChannel::Diffuse]->flush(*stack, nullptr, {}, 0);
+    }
     std::optional<PaintFallback> notice;
     PaintStrokeJob job(object, paint::PaintChannel::Diffuse, layer, mesh, settings(), camera(), {},
                        [&notice](PaintFallback why) { notice = why; });
@@ -168,6 +206,14 @@ GpuPaintCaseResult fallback(bool budget, VulkanViewport& viewport) {
         (!budget && !sameContent(stack->composite(), cpu.composite()))) {
         result.failure = QStringLiteral("the CPU's replay is not what the CPU path paints");
         return result;
+    }
+    if (budget) { // the dropping sink of the other case shows nothing at all
+        if (const QString problem =
+                checkWholeDisplay(*stack, *object->textures[paint::PaintChannel::Diffuse], viewport);
+            !problem.isEmpty()) {
+            result.failure = problem;
+            return result;
+        }
     }
     result.summary = QStringLiteral("painted on the CPU, bit for bit");
     return result;
