@@ -6,6 +6,7 @@
 #include "core/image/image.h"
 #include "core/image/udim.h"
 #include "core/json/json.h"
+#include "core/math/run_catching.h"
 #include "core/scene/scene.h"
 #include "io/image/image_io.h"
 #include "io/image/udim.h"
@@ -130,10 +131,18 @@ void MaterialController::load(std::size_t index, QStringList files) {
         auto images = std::make_shared<std::vector<std::pair<QString, std::shared_ptr<const Image>>>>();
         auto failures = std::make_shared<std::vector<std::pair<QString, QString>>>();
         for (const QString& file : files) {
-            io::ImageReadResult read = io::readImage(toPath(file));
-            if (read.ok()) {
-                images->emplace_back(file, std::make_shared<const Image>(std::move(read.image)));
-            } else {
+            // Nothing may leave a pool thread's function (M4 review B1): a texture too large
+            // for memory is reported like any unreadable file.
+            io::ImageReadResult read;
+            const ThreadFailure failure = runCatching([&] {
+                read = io::readImage(toPath(file));
+                if (read.ok()) {
+                    images->emplace_back(file, std::make_shared<const Image>(std::move(read.image)));
+                }
+            });
+            if (failure.failed()) {
+                failures->emplace_back(file, QString::fromStdString(failure.describe()));
+            } else if (!read.ok()) {
                 failures->emplace_back(file, QString::fromStdString(read.error));
             }
         }

@@ -20,6 +20,7 @@ add_library(cre_core STATIC
   math/bounds.h
   math/ray.h
   math/parallel_for.h
+  math/run_catching.h
   math/stats.h
   math/stats.cpp
   math/worker_pool.h

@@ -5,17 +5,19 @@
 #include <QThread>
 #include <QWidget>
 
+#include <spdlog/spdlog.h>
+
 #include <algorithm>
 #include <cmath>
 
 namespace cre::app {
 
-BackgroundJob::BackgroundJob(QWidget* parent, std::function<void()> done)
+BackgroundJob::BackgroundJob(QWidget* parent, std::function<void(const QString&)> done)
     : QObject(parent), m_done(std::move(done)) {}
 
 BackgroundJob* BackgroundJob::start(QWidget* parent, const QString& title, const QString& label,
                                     bool cancellable, std::function<void(JobProgress&)> work,
-                                    std::function<void()> done) {
+                                    std::function<void(const QString& failure)> done) {
     auto* job = new BackgroundJob(parent, std::move(done));
     auto* dialog = new QProgressDialog(label, cancellable ? tr("Cancel") : QString(), 0, 1000, parent);
     dialog->setObjectName(QStringLiteral("dialog.progress"));
@@ -53,7 +55,10 @@ BackgroundJob* BackgroundJob::start(QWidget* parent, const QString& title, const
         }
     };
     std::shared_ptr<JobProgress> progress = job->m_progress;
-    job->m_thread = QThread::create([work = std::move(work), progress] { work(*progress); });
+    std::shared_ptr<ThreadFailure> failure = job->m_failure;
+    // Read by finished() on the UI thread after QThread::finished, which orders the write.
+    job->m_thread = QThread::create(
+        [work = std::move(work), progress, failure] { *failure = runCatching([&] { work(*progress); }); });
     connect(job->m_thread, &QThread::finished, job, &BackgroundJob::finished);
     job->m_thread->start();
     return job;
@@ -75,6 +80,18 @@ void BackgroundJob::cancelAndWait() {
     }
 }
 
+QString BackgroundJob::failureText(const ThreadFailure& failure) {
+    switch (failure.kind) {
+    case ThreadFailure::Kind::None: return {};
+    case ThreadFailure::Kind::OutOfMemory: return tr("There was not enough memory to finish it.");
+    case ThreadFailure::Kind::Exception:
+        //: %1 the error's own (English) description
+        return tr("It stopped with an unexpected error (%1).")
+            .arg(QString::fromStdString(failure.describe()));
+    }
+    return {};
+}
+
 void BackgroundJob::finished() {
     if (m_dialog) {
         m_dialog->reset();
@@ -82,8 +99,11 @@ void BackgroundJob::finished() {
     }
     m_thread->deleteLater();
     m_thread = nullptr;
+    if (m_failure->failed()) {
+        spdlog::error("A background job failed: {}", m_failure->describe());
+    }
     if (!m_abandoned && m_done) {
-        m_done();
+        m_done(failureText(*m_failure));
     }
     deleteLater();
 }

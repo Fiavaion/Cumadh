@@ -230,8 +230,12 @@ void ExportController::run(const io::ExportOptions& options) {
             *result = io::exportScene(*input, options);
             progress.report(1.0);
         },
-        [this, result, fileName] {
+        [this, result, fileName](const QString& failure) {
             m_job = nullptr;
+            if (!failure.isEmpty()) {
+                result->files.clear();
+                result->error = failure.toStdString();
+            }
             QStringList files;
             for (const std::filesystem::path& file : result->files) {
                 files << toQString(file);

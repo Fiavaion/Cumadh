@@ -124,6 +124,9 @@ void LightingController::startWorker(Request request) {
             }
         } catch (const std::bad_alloc&) {
             error = tr("There is not enough memory to prepare the environment %1.").arg(name);
+        } catch (const std::exception& e) { // never out of the thread's function (M4 review B1)
+            //: %1 environment name, %2 the error's own (English) description
+            error = tr("The environment %1 could not be prepared: %2").arg(name, QString::fromUtf8(e.what()));
         }
         QMetaObject::invokeMethod(
             this, [this, maps, name, error] { finished(maps, name, error); }, Qt::QueuedConnection);

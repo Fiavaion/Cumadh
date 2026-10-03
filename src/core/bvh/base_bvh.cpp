@@ -4,6 +4,7 @@
 #include "core/mesh/mesh.h"
 
 #include <algorithm>
+#include <exception>
 #include <span>
 #include <thread>
 #include <utility>
@@ -123,16 +124,28 @@ BaseBvh::BaseBvh(const Mesh& base, unsigned threadCount) {
             }
             frontier.swap(next);
         }
+        // An exception (out of memory) must not leave a thread's function: it would end
+        // the process. Each one is kept and the first rethrown after every thread joined.
+        std::vector<std::exception_ptr> errors(threads);
         std::vector<std::thread> workers;
         for (unsigned t = 0; t < threads; ++t) {
-            workers.emplace_back([&items, &frontier, t, threads] {
-                for (std::size_t i = t; i < frontier.size(); i += threads) {
-                    orderSubtree(items, frontier[i]);
+            workers.emplace_back([&items, &frontier, &errors, t, threads] {
+                try {
+                    for (std::size_t i = t; i < frontier.size(); i += threads) {
+                        orderSubtree(items, frontier[i]);
+                    }
+                } catch (...) {
+                    errors[t] = std::current_exception();
                 }
             });
         }
         for (std::thread& worker : workers) {
             worker.join();
+        }
+        for (const std::exception_ptr& error : errors) {
+            if (error) {
+                std::rethrow_exception(error);
+            }
         }
     }
 

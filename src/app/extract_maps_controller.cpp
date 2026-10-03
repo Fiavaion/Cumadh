@@ -178,11 +178,13 @@ void ExtractMapsController::run(const ExtractRequest& request) {
             }
             progress.report(1.0);
         },
-        [this, outcome, request] {
+        [this, outcome, request](const QString& failure) {
             m_job = nullptr;
             QString text;
             bool ok = false;
-            if (outcome->bake.cancelled) {
+            if (!failure.isEmpty()) {
+                text = tr("Map extraction failed: %1").arg(failure);
+            } else if (outcome->bake.cancelled) {
                 text = tr("Map extraction was cancelled.");
             } else if (!outcome->error.empty() || !outcome->bake.ok) {
                 const std::string why = !outcome->error.empty() ? outcome->error : outcome->bake.error;

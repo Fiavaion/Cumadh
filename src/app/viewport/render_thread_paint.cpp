@@ -4,6 +4,8 @@
 
 #include "app/viewport/render_thread.h"
 
+#include "core/math/run_catching.h"
+
 #include <spdlog/spdlog.h>
 
 #include <chrono>
@@ -46,7 +48,14 @@ void RenderThread::runPaintJobs(std::vector<QueuedPaintJob>& jobs) {
             continue; // dropped below: its readback reports the failure
         }
         std::string error;
-        if (!m_paintEngine->run(*queued.job, error)) {
+        bool ran = false;
+        // Nothing may leave the render thread's function (M4 review B1): a job that runs out
+        // of memory is refused like any other, and its readback reports the failure.
+        if (const ThreadFailure failure = runCatching([&] { ran = m_paintEngine->run(*queued.job, error); });
+            failure.failed()) {
+            error = failure.describe();
+        }
+        if (!ran) {
             spdlog::warn("A paint job was not run: {}", error);
             continue;
         }

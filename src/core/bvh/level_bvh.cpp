@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <exception>
 #include <limits>
 #include <memory>
 #include <thread>
@@ -40,14 +41,28 @@ void inChunks(uint32_t count, unsigned threads, const Work& work) {
         work(0u, 0u, count);
         return;
     }
+    // As parallelFor: an exception (out of memory) is kept per thread and the first one
+    // rethrown here after every thread joined, never left to end the process.
+    std::vector<std::exception_ptr> errors(threads);
     std::vector<std::thread> workers;
     for (unsigned t = 0; t < threads; ++t) {
         const auto begin = static_cast<uint32_t>(uint64_t{count} * t / threads);
         const auto end = static_cast<uint32_t>(uint64_t{count} * (t + 1) / threads);
-        workers.emplace_back([&work, t, begin, end] { work(t, begin, end); });
+        workers.emplace_back([&work, &errors, t, begin, end] {
+            try {
+                work(t, begin, end);
+            } catch (...) {
+                errors[t] = std::current_exception();
+            }
+        });
     }
     for (std::thread& worker : workers) {
         worker.join();
+    }
+    for (const std::exception_ptr& error : errors) {
+        if (error) {
+            std::rethrow_exception(error);
+        }
     }
 }
 
