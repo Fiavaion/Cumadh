@@ -11,7 +11,7 @@
 // (docs/STATUS.md); ctest runs a small mesh end to end.
 //
 //   cre_remesh_bench [--triangles 2000000] [--faces 20000] [--seed 1] [--levels 0]
-//                    [--no-deviation]
+//                    [--coarse <triangles per quad, 0: no pre-coarsening>] [--no-deviation]
 
 #include "core/math/bounds.h"
 #include "remesh/remesh.h"
@@ -32,6 +32,7 @@ int main(int argc, char** argv) {
     uint32_t seed = 1;
     uint32_t levels = 0;
     bool deviation = true;
+    uint32_t coarse = remesh::kCoarseTrianglesPerQuad;
     for (int i = 1; i < argc; ++i) {
         const bool more = i + 1 < argc;
         if (std::strcmp(argv[i], "--triangles") == 0 && more) {
@@ -42,6 +43,8 @@ int main(int argc, char** argv) {
             seed = static_cast<uint32_t>(std::strtoul(argv[++i], nullptr, 10));
         } else if (std::strcmp(argv[i], "--levels") == 0 && more) {
             levels = static_cast<uint32_t>(std::strtoul(argv[++i], nullptr, 10));
+        } else if (std::strcmp(argv[i], "--coarse") == 0 && more) {
+            coarse = static_cast<uint32_t>(std::strtoul(argv[++i], nullptr, 10));
         } else if (std::strcmp(argv[i], "--no-deviation") == 0) {
             deviation = false;
         }
@@ -57,6 +60,7 @@ int main(int argc, char** argv) {
     options.targetFaces = faces;
     options.seed = seed;
     options.levels = levels;
+    options.coarseTrianglesPerQuad = coarse;
     remesh::RemeshControl control;
     control.progress = [&](double fraction) {
         std::fprintf(stderr, "%.3f s: %.3f\n", seconds(t1, now()), fraction);
@@ -82,6 +86,7 @@ int main(int argc, char** argv) {
     const bool detailPass = deviation && d.max < 0.002 * diagonal;
     std::printf(
         "{\"input_triangles\": %zu, \"input_vertices\": %u, \"target_faces\": %u, \"threads\": %u, "
+        "\"coarsened_triangles\": %llu, \"coarsen_s\": %.3f, "
         "\"generate_s\": %.3f, \"quad_remesh_s\": %.3f, \"reproject_s\": %.3f, \"total_s\": %.3f, "
         "\"base\": {\"faces\": %llu, \"quads\": %llu, \"triangles\": %llu, \"quad_fraction\": %.5f, "
         "\"non_manifold_edges\": %llu, \"boundary_edges\": %llu, \"inconsistent_edges\": %llu}, "
@@ -91,10 +96,10 @@ int main(int argc, char** argv) {
         "\"pass\": {\"time_under_30_s\": %s, \"quads_98_percent\": %s, \"no_non_manifold_edges\": %s, "
         "\"detail_under_0_2_percent\": %s}}\n",
         source.surface.faces.size(), source.surface.vertexCount(), faces, std::thread::hardware_concurrency(),
-        seconds(t0, t1), r.quadSeconds, r.reprojectSeconds, seconds(t1, t2),
-        static_cast<unsigned long long>(r.base.faces()), static_cast<unsigned long long>(r.base.quads),
-        static_cast<unsigned long long>(r.base.triangles), r.base.quadFraction(),
-        static_cast<unsigned long long>(r.base.nonManifoldEdges),
+        static_cast<unsigned long long>(r.coarsenedTriangles), r.coarsenSeconds, seconds(t0, t1),
+        r.quadSeconds, r.reprojectSeconds, seconds(t1, t2), static_cast<unsigned long long>(r.base.faces()),
+        static_cast<unsigned long long>(r.base.quads), static_cast<unsigned long long>(r.base.triangles),
+        r.base.quadFraction(), static_cast<unsigned long long>(r.base.nonManifoldEdges),
         static_cast<unsigned long long>(r.base.boundaryEdges),
         static_cast<unsigned long long>(r.base.inconsistentEdges),
         static_cast<unsigned long long>(r.cleanup.degenerate),

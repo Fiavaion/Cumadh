@@ -3,6 +3,7 @@
 #include "core/math/bounds.h"
 #include "core/mesh/freeze_mask.h"
 #include "core/mesh/normals.h"
+#include "remesh/decimate.h"
 #include "remesh/frozen_border.h"
 #include "remesh/symmetry_cut.h"
 #include "remesh/vertex_smoothing.h"
@@ -98,6 +99,33 @@ RemeshResult run(const RemeshSource& source, const RemeshOptions& options, Repro
             return result;
         }
         targetFaces = std::max<uint32_t>(targetFaces / 2, 2);
+    }
+
+    // Pre-coarsening (ADR-024 amendment): QuadriFlow's time grows with the mesh it solves
+    // on, which it never makes coarser than about 10 triangles per target quad (it splits
+    // longer edges), so a 2 M-triangle scan to 20 k quads is first decimated to 10 per quad.
+    // Only a source over four times that is decimated: below, the decimation's time is not
+    // won back. Borders (the symmetry cut among them, which must stay on the plane) and the
+    // frozen region's border stay; no detail is lost: reprojection samples `source.surface`.
+    const uint64_t coarse = static_cast<uint64_t>(options.coarseTrianglesPerQuad) * targetFaces;
+    if (coarse > 0 && tri.faceCount() > 4 * coarse) {
+        const auto coarsenStart = Clock::now();
+        DecimateOptions decimation;
+        decimation.targetTriangles = coarse;
+        decimation.keepFreezeBorder = options.keepFrozenBoundary && !tri.freeze.empty();
+        decimation.cancel = control.cancel;
+        DecimateResult coarser = decimate(tri, decimation);
+        if (coarser.cancelled || control.cancelled()) {
+            result.cancelled = true;
+            return result;
+        }
+        if (!coarser.ok) {
+            result.error = coarser.error;
+            return result;
+        }
+        tri = std::move(coarser.mesh);
+        report.coarsenedTriangles = tri.faceCount();
+        report.coarsenSeconds = std::chrono::duration<double>(Clock::now() - coarsenStart).count();
     }
 
     QuadRemeshInput input;

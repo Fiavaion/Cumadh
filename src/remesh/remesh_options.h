@@ -40,6 +40,14 @@ struct MirrorPlane {
 
 inline constexpr std::size_t kHighestLevel = std::numeric_limits<std::size_t>::max();
 
+// Pre-coarsening's density (ADR-024 amendment): triangles per target quad QuadriFlow is given
+// at most. QuadriFlow's Initialize splits every edge longer than half a target quad's side,
+// so below about 10 triangles per quad the mesh it solves on stops shrinking (2 M triangles
+// to 20 k quads: 2.03 M faces solved on without pre-coarsening, 675 k at 20 per quad, 576 k
+// at 10, which its splits bring up from 200 k), while the decimation's own time grows. 10 is
+// that knee; docs/STATUS.md M5 has the times.
+inline constexpr uint32_t kCoarseTrianglesPerQuad = 10;
+
 struct RemeshOptions {
     // Quads wanted in the new base mesh (QuadriFlow's target face count). The result
     // lands near it, not on it.
@@ -61,6 +69,11 @@ struct RemeshOptions {
     uint32_t levels = 0;
     // QuadriFlow's random seed: the same input, options and seed give the same mesh.
     uint32_t seed = 0;
+    // Pre-coarsening (ADR-024 amendment): a source of more than four times this many
+    // triangles per target quad is first decimated to this many (decimate.h, its open borders and,
+    // with keepFrozenBoundary, the frozen region's border kept); QuadriFlow solves on the
+    // coarser surface while reprojection still samples the full source. 0: never.
+    uint32_t coarseTrianglesPerQuad = kCoarseTrianglesPerQuad;
 };
 
 // Progress (0-1, from the working thread) and cancellation (read by the work between its

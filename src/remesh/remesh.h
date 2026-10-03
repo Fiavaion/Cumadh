@@ -6,7 +6,10 @@
 //   1. The source: a copy of one level of the object's multires mesh (its final positions,
 //      so visible sculpt layers are included at their opacity, and its freeze mask),
 //      taken under the mesh lock by takeSource; everything after runs without the lock.
-//   2. Triangulated; with symmetry, cut at the mirror plane (symmetry_cut.h).
+//   2. Triangulated; with symmetry, cut at the mirror plane (symmetry_cut.h). A source much
+//      denser than the target needs is decimated to RemeshOptions::coarseTrianglesPerQuad
+//      triangles per target quad (decimate.h, ADR-024 amendment "Pre-coarsening"); only
+//      steps 3 and 4 see the coarser surface, reprojection samples the full source.
 //   3. With "keep frozen region as a boundary", the triangles are cut along the frozen
 //      region's smoothed border, whose edges become QuadriFlow's feature edges and field
 //      constraints (frozen_border.h), so the new mesh has an edge loop along it.
@@ -42,9 +45,11 @@ RemeshSource takeSource(const MultiresMesh& mesh, std::size_t level);
 
 struct RemeshReport {
     uint64_t sourceFaces = 0;
-    double quadSeconds = 0.0;      // steps 2-4
-    double reprojectSeconds = 0.0; // step 5
-    MeshStats base;                // the new base mesh
+    uint64_t coarsenedTriangles = 0; // what QuadriFlow was given after pre-coarsening; 0: none
+    double coarsenSeconds = 0.0;     // of quadSeconds
+    double quadSeconds = 0.0;        // steps 2-4
+    double reprojectSeconds = 0.0;   // step 5
+    MeshStats base;                  // the new base mesh
     CleanupStats cleanup;
     uint64_t unweldedSeam = 0;      // symmetry: border vertices too far from the plane to weld
     uint64_t frozenBorderEdges = 0; // feature edges from the frozen region's border
