@@ -154,7 +154,7 @@ void MaterialController::load(std::size_t index, QStringList files) {
                 }
                 --self->m_loading;
                 for (const auto& [file, image] : *images) {
-                    self->m_images.insert(file, image);
+                    self->m_images.insert(file.toStdString(), image);
                     self->m_failed.remove(file);
                 }
                 for (const auto& [file, why] : *failures) {
@@ -191,8 +191,8 @@ void MaterialController::show(std::size_t index) {
         }
         QString error;
         for (const auto& [tile, file] : tileFilesOf(QString::fromStdString(slot.texture), error)) {
-            if (const auto image = m_images.constFind(file); image != m_images.constEnd()) {
-                binding->textures[c].push_back({tile, *image, nullptr});
+            if (std::shared_ptr<const Image> image = m_images.find(file.toStdString())) {
+                binding->textures[c].push_back({tile, std::move(image), nullptr});
             } else if (const auto failed = m_failed.constFind(file); failed != m_failed.constEnd()) {
                 error = *failed;
             } else if (!missing.contains(file)) {

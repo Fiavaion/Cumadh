@@ -9,6 +9,8 @@ add_library(cre_core STATIC
   bvh/vertex_patch.cpp
   image/image.h
   image/image.cpp
+  image/image_cache.h
+  image/image_cache.cpp
   image/udim.h
   image/udim.cpp
   material/light_rig.h

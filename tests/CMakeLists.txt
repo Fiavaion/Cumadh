@@ -16,6 +16,7 @@ add_executable(cre_headless
   core/bvh/bvh_test_meshes.h
   core/bvh/level_bvh_test.cpp
   core/bvh/vertex_patch_test.cpp
+  core/image/image_cache_test.cpp
   core/image/image_test.cpp
   core/image/udim_test.cpp
   core/material/material_test.cpp

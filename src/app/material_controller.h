@@ -20,6 +20,7 @@
 //
 // Materials are display settings, not mesh edits: changing one is not an undo step.
 
+#include "core/image/image_cache.h"
 #include "core/material/material.h"
 #include "render/pbr_pass.h"
 
@@ -107,7 +108,10 @@ class MaterialController final : public QObject {
     VulkanViewport* m_viewport;
     ObjectsDock* m_objects;
     std::vector<Material> m_materials; // per scene object
-    QHash<QString, std::shared_ptr<const Image>> m_images;
+    // Decoded textures by file (core/image/image_cache.h): those no material shows are
+    // evicted, least recently used first, past kImageCacheBytes.
+    static constexpr uint64_t kImageCacheBytes = uint64_t{1} << 30;
+    ImageCache m_images{kImageCacheBytes};
     QHash<QString, QString> m_failed; // file -> why it could not be read
     std::vector<uint64_t> m_requests; // per object: the latest show() whose files are loading
     int m_loading = 0;
