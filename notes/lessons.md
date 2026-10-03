@@ -504,3 +504,16 @@ retrospectively.
 - **LESSON-BUILD-023:** the agents' sandbox refuses `python - <<'EOF'` with non-trivial content,
   `git -C <computed path>` and nested `powershell` calls from Bash; write scripts to files in the
   scratchpad and run them (LESSON-BUILD-006, -014, -022), and keep git on the worktree itself.
+- **LESSON-PERF-018:** before shrinking a solver's input, find what it actually solves on:
+  QuadriFlow splits every edge longer than half a target quad's side, so decimating a 2 M scan
+  below about 10 triangles per quad only gives it more to split (576 k faces solved on at 10 per
+  quad, 675 k at 20, 2.03 M without). Time each stage with the internal mesh size printed
+  (a scratch `fprintf` in `ComputeIndexMap`, reverted) before choosing the ratio.
+- **LESSON-PERF-019:** greedy half-edge collapse with one priority queue was 16 s for 2 M -> 400 k
+  triangles: the cheap target vertices gather huge fans, and recosting every neighbour after
+  each collapse grows with the fan. Passes (cost all, sort, take cheapest first, each vertex
+  moved or moved onto once a pass) took 3 s, and freezing only the two ends, not the whole
+  1-ring, halved the passes; costs stay exact because only the target's quadric changes.
+- **LESSON-TEST-033:** a release benchmark on a shared laptop varies by 3-4 s between runs
+  (24.0 / 27.6 / 24.4 s for the same remesh) with other agents and WSL busy; record the CPU load
+  beside the times, and keep a margin under a time must rather than a single quiet run.

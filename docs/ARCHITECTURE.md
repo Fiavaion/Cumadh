@@ -253,7 +253,7 @@ masks (`uv_<mask>.f32`, MASK blobs over the base's vertices); version 1 files re
 | ADR-021 | 2026-10-02 | FBX export through Cré's own binary FBX 7.4 writer (geometry, UVs, Phong material, textures; checked by ufbx and a scripted Blender import), not Assimp; OBJ export with an MTL; export writes the shown or a chosen level, copies textures, paint composites (and layers) per UDIM tile, and sculpt layers flattened or one mesh file per layer |
 | ADR-022 | 2026-10-02 | Paint textures on the GPU change in place: one image per painted UDIM tile, made all zero, then written only by patches of the changed 64 x 64 blocks with their mip texels, computed on the CPU exactly as a full upload computes them, recorded into the next frame through the slot's staging buffer and applied in the order they were made |
 | ADR-023 | 2026-10-02 | GPU texture painting (amends ADR-002 for paint, ADR-019's display and ADR-022's patches on GPU-mode channels): the stroke worker keeps the CPU front half (sampler, ray cast, faces, binned UV triangles, op and alpha frames) and posts each batch as a job; the render thread runs compute passes over 64 x 64 texel tiles in a per-channel tile pool (a cache of the CPU tiles), composites, writes the display's blocks and mips, and reads back at pen-up; CPU tiles stay authoritative between strokes, undo/save/export unchanged; GPU within 1 LSB of the CPU reference, deterministic per device; CPU path kept for tests and as fallback; one GPU memory ledger for tile pools, masks and pyramids, kept by the caches and the engine alike, and MoltenVK's fast math off (amended 2026-10-03) |
-| ADR-024 | 2026-10-03 | Remesh: QuadriFlow vendored without Boost, `exit()` or minisat (BSD-3-Clause-LBNL; a two-step max flow, SimplicialLLT, OpenMP), behind `cre_remesh` with field constraints as the guide-curve hook; symmetry by cutting, remeshing one half and welding its mirror; the frozen region's smoothed border as feature edges and line constraints; curvature-driven adaptive density; reprojection level by level through the bake's ray casting correspondence; sculpt layers flattened, the freeze mask carried, paint taken off with the old mesh; one undoable whole-mesh swap; a cancellable background job |
+| ADR-024 | 2026-10-03 | Remesh: QuadriFlow vendored without Boost, `exit()` or minisat (BSD-3-Clause-LBNL; a two-step max flow, SimplicialLLT, OpenMP), behind `cre_remesh` with field constraints as the guide-curve hook; symmetry by cutting, remeshing one half and welding its mirror; the frozen region's smoothed border as feature edges and line constraints; curvature-driven adaptive density; reprojection level by level through the bake's ray casting correspondence; sculpt layers flattened, the freeze mask carried, paint taken off with the old mesh; one undoable whole-mesh swap; a cancellable background job. Amended 2026-10-03: a source over 40 triangles per target quad is decimated to 10 per quad before QuadriFlow (reprojection samples the full source) |
 | ADR-025 | 2026-10-03 | Auto UV: UVs stay per corner of the base, every level's derived by subdivision (`MultiresMesh::setBaseUvs`); xatlas vendored with a light fork (polygons kept whole, per-edge seam costs, forced seams); two passes (charts, then xatlas's packer at the densest texel density that fits N UDIM tiles with a margin); symmetry unwraps one half (ADR-012's topological mirror) and mirrors it about each tile's centre line; protect/attract/seams are base-vertex masks painted with the Freeze brush, undoable, stored in `.cre` v2; one undoable command, run as a cancellable job; paint is kept (not transferred) after a confirmation |
 
 ADR-009 amended 2026-10-02 (M4 slice 1, TD-006): on dense levels BVH leaves are cut below a base face into *cells* (runs of a lower level's face descendants), so a leaf never exceeds 1024 faces.
@@ -2002,8 +2002,28 @@ checks), `third_party/quadriflow`, `app/remesh_controller.h`, `app/remesh_dialog
   GPL project's tree; only the MIT-labelled max-flow header is taken). Push-relabel, Dinic and a
   widening cascade of regions for the integer flow (slower or worse quads, measured). Remeshing
   the frozen and the free part separately and stitching them (the borders' vertex counts would
-  not match; triangles along the seam). Coarsening the source before QuadriFlow: it would meet
-  the time must, but it is the decimation PRD M5 schedules separately (docs/STATUS.md).
+  not match; triangles along the seam). Coarsening the source before QuadriFlow was left to the
+  decimation slice (amendment below).
+
+**Amendment, 2026-10-03 (M5 slice 3a): pre-coarsening.** Before QuadriFlow, a source of more
+than 4 x `coarseTrianglesPerQuad` (10) triangles per target quad is decimated to 10 per quad
+(`remesh/decimate.h`: Garland-Heckbert quadrics, half-edge collapses, open borders and, with
+"keep the frozen region as a boundary", the frozen border kept as chains; the symmetry cut is a
+border, so it stays on the plane). Only QuadriFlow and the frozen-border and density steps see
+the coarser surface: reprojection still samples `RemeshSource::surface`, the full source, so
+no detail is lost. Why 10: QuadriFlow's Initialize splits every edge longer than half a target
+quad's side, so it never solves on fewer than about that many triangles per quad; measured on
+the 2 M-triangle scan to 20 k quads, the mesh it solved on was 2.03 M faces without
+pre-coarsening, 675 k at 20 per quad, 576 k at 10 (200 k split up), and its integer max flow
+12 / 8.4 / 5.2 s; coarser gains nothing and the decimation takes longer. The 4x threshold: below
+it the decimation's own time is not won back (and small remeshes, the tests' among them, behave
+as before). Result: quad remesh 24.0-27.6 s in three loaded runs (of which decimation 2.9-3.6 s),
+detail against the full source max 0.0049 % (must < 0.2 %), 100 % quads, 0 non-manifold edges.
+`RemeshOptions::coarseTrianglesPerQuad = 0` turns it off (`cre_remesh_bench --coarse`).
+Rejected: one priority queue of collapses (16 s for 2 M -> 400 k: a vertex collapsed onto
+repeatedly gathers a large fan, and every collapse recosts it); passes that also froze the
+moved vertex's neighbours (twice the passes, 4 s); vertex clustering (no error bound, does not
+keep borders or the frozen border).
 
 ### ADR-025: Auto UV: base UVs, xatlas with a light fork, two passes, painted controls
 

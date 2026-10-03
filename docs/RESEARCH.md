@@ -83,6 +83,10 @@ spline over [0,1], baked into a 256-entry LUT per stroke. See `MUDBOX_PARITY.md`
   `third_party/quadriflow` without Boost, with field constraints for features and borders.
 - **Instant Meshes** (BSD-3): orientation-field painting maps well to ZRemesher's
   guide curves; pure-quad option.
+- **Decimation** (PRD M5 "for export", and pre-coarsening a dense source before QuadriFlow,
+  ADR-024 amendment): Cré's own Garland-Heckbert quadric decimation with half-edge collapses
+  (`src/remesh/decimate.h`), no dependency; meshoptimizer's simplifier (MIT) was the model for
+  collapsing in passes, not taken as a dependency (dependency freeze).
 - Plan: QuadriFlow as the default engine; add guide-curve → orientation-field
   constraints (Instant Meshes approach) in M5. Polygroup-aware boundaries via hard
   edge constraints. Target-polycount, adaptive density, symmetry.

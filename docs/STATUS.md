@@ -13,7 +13,49 @@ load and needed a user decision (TD-011): **resolved by GPU painting (ADR-023, b
 slice (`.cre` v1, OBJ/FBX export, Extract Texture Maps), its paint wired to
 `PaintController` as the one owner.
 
-### M5 slice 1: remesh and reprojection (ADR-024; branch `m5-remesh`, 2026-10-03)
+### M5 on `m5`: slices 1 and 2 merged, integration fixes, slice 3a decimation (2026-10-03)
+
+`m5` holds remesh (slice 1, ADR-024) and Auto UV (slice 2, ADR-025), merged with `--no-ff`;
+guide curves are being built in a worktree off `m5-remesh` and are not here yet.
+
+**PRD M5 musts, as of this merge** (`cre_remesh_bench`, release, Ryzen 7 5800H laptop, 8 cores /
+16 threads, 32 GB; not quiet: 26-43 % CPU from other processes, WSL/Docker and a long-running
+Python, during the runs):
+
+| PRD M5 must | Result | Evidence |
+|---|---|---|
+| 2 M-tri scan to 20 k quads in < 30 s | **PASS**: quad remesh 24.0, 27.6, 24.4 s in three runs (of which decimation 3.6, 3.1, 2.9 s); with reprojection 27.0, 30.5, 27.4 s | pre-coarsening (ADR-024 amendment): the 2 M triangles decimated to 200 k, QuadriFlow solves on 576 k faces instead of 2.03 M (max flow 5.2 s instead of 12) |
+| output >= 98 % quads; no non-manifold edges | **PASS**: 100 % (20 228 quads, 0 triangles), 0 non-manifold, 0 boundary edges | bench; `[remesh]` tests |
+| reprojected detail < 0.2 % of the diagonal | **PASS** against the full 2 M source: max 0.0049 %, mean 0.00026 % | bench; the 60 k test now runs with pre-coarsening (`coarsenedTriangles == 15 000`) and still measures against the full source |
+| guide curves steer edge flow | not here | the guide-curve slice (worktree) |
+| Auto UV of test head | **PASS** | slice 2, below |
+
+**Decimation (PRD M5 "Decimation (quadric) for export"; `src/remesh/decimate.h`)**: Garland-
+Heckbert quadrics with half-edge collapses (kept vertices unmoved, UVs taken from their own
+chart, `sourceVertex` for per-vertex data), in passes cheapest first; open borders, UV seams and
+optionally the frozen region's border are chains a vertex moves only along; link condition,
+duplicate-triangle and normal checks keep it manifold. 2 M -> 200 k triangles in 2.9-3.6 s
+(release). Used by File > Export ("Decimate to N % of the triangles": a decimated copy, the
+scene unchanged, per-layer files on the same triangles) and by the remesher's pre-coarsening
+(10 triangles per target quad when the source has over four times that). No new dependency.
+
+**Integration fixes**: (a) `MultiresMesh::uvGeneration` came from a per-mesh counter, so a
+remeshed mesh's first Auto UV matched the old mesh's and paint's UV-coverage cache could be
+reused: now one process-wide atomic counter (every construction, copy and `setBaseUvs`);
+tests `A remeshed mesh given Auto UVs has a UV generation no earlier mesh had` and `A copy
+of a multires mesh gets a UV generation of its own` fail on the old code (1 == 1, 0 == 0).
+(b) `cre --smoke-remesh` now goes on after the remesh: Auto UV, a new Diffuse channel, a red
+dab (seen in the frame: one round dab where the stroke went), then Undo through the dab (frame
+equal to before it), Auto UV and the remesh (the old mesh and its own paint back). LevelController's
+whole-mesh and layer commands share one `uploadWhole` helper.
+
+**Verified**: Windows MSVC debug, warnings as errors: one full build after everything, then ctest: non-GPU **596/596** (`-LE gpu -j 8`; 7 `[decimate]` cases, the two UV-generation cases and the export decimation case among them), GPU **30/31** serially: `cre_smoke_freeze_scale2` failed once ('by-curvature': the picture did not change, 0.44 %) and passed alone; it and `cre_smoke_freeze` are flaky on this machine, **on the pre-merge commit fc218c3 too** (2 of 10 runs there, 2 of 10 here, a 0.1-0.16 % frame difference in a "same picture" step): TD-017. `cre_smoke_remesh` (with the new Auto UV / paint / undo steps) and `cre_smoke_project` (export dialog keyboard check with the new controls) pass; frames looked at. Release: `cre_remesh_bench` 3 runs above. clang-format 23 on every changed source; every source under 800 lines (decimate.cpp 715). `.ts` regenerated (1 334 texts).
+
+**Not done / left**: guide curves (other slice); Mesh > Decimate as a menu command (export
+covers the PRD's "for export"); vcomp140.dll must ship with M6's installer; on macOS QuadriFlow
+is single-threaded (TD-015), so the 30 s must is unmeasured there.
+
+### M5 slice 1: remesh and reprojection (ADR-024; branch `m5-remesh`, 2026-10-03, merged)
 
 Mesh > Remesh… (Cré extension, PRD M5): QuadriFlow vendored in `third_party/quadriflow`
 (BSD-3-Clause-LBNL, not Apache-2 as RESEARCH said; no Boost, no `exit()`, no minisat;
@@ -32,12 +74,12 @@ scan, `tests/remesh/remesh_test_meshes.h`, to 20 000 quads):
 
 | PRD M5 must | Result | Evidence |
 |---|---|---|
-| 2 M-tri scan to 20 k quads in < 30 s | **NOT MET on this machine**: quad remesh 31.1, 31.2, 31.8, 32.3 s in four quiet runs (+2.3 s reprojection) | the stages: Initialize 3.5 s, orientation 1.5, positions 6.1, index map 19.7 (of which the integer max flow 10.6: its second, whole-graph Boykov-Kolmogorov step 9.1 s; final position pass 5.0) |
+| 2 M-tri scan to 20 k quads in < 30 s | **NOT MET in slice 1, met since with pre-coarsening (above)**: quad remesh 31.1, 31.2, 31.8, 32.3 s in four quiet runs (+2.3 s reprojection) | the stages: Initialize 3.5 s, orientation 1.5, positions 6.1, index map 19.7 (of which the integer max flow 10.6: its second, whole-graph Boykov-Kolmogorov step 9.1 s; final position pass 5.0) |
 | output >= 98 % quads | **PASS**: 100 % (18 828 quads, 0 triangles) | bench; `[remesh]` tests |
 | no non-manifold edges | **PASS**: 0 (and 0 boundary edges, 0 flipped) | bench; `[remesh]` tests |
 | reprojected detail differs from source < 0.2 % bbox diagonal | **PASS**: max 0.0054 %, mean 0.0003 % (both ways, nearest points; top level 1.2 M faces) | bench; test `Reprojected detail differs ... less than 0.2 % ...` (60 k triangles: max under 0.2 % while the same levels without detail miss by more than 0.5 %) |
 
-**The time must needs a decision.** From 106 s (QuadriFlow as upstream, one thread) Cré's
+**The time must (resolved by slice 3a's pre-coarsening, above).** From 106 s (QuadriFlow as upstream, one thread) Cré's
 changes reached 31-32 s: OpenMP for the field solves (58 s), SimplicialLLT instead of SparseLU
 under `EIGEN_MPL2_ONLY` (35 s), the two-step flow (31 s). Tried and rejected, measured: LEMON
 Preflow (wrong quads), Dinic (index map 70 s), a widening region cascade (37 s), reusing the
@@ -70,11 +112,10 @@ pixel for pixel with the paint going and coming back.
 **Verified**: Windows MSVC debug, warnings as errors: one configure and full build, then ctest: non-GPU **570/570** (`-LE gpu -j 8`, 16 `[remesh]` cases and `cre_remesh_bench_small` among them), GPU **29/30** serially: `cre_smoke_multires` timed out in its step 16 after 243 s while the machine was loaded (other agents' processes), then **passed alone in 116 s** unchanged; `cre_smoke_remesh` passed. Release: `cre_remesh_bench` as above. clang-format 23 on every
 changed source; every source under 800 lines. `.ts` refreshed (1 243 source texts, 50 new).
 
-**Not done / left**: guide curves and decimation (the next slices; `FieldConstraints` is their
-hook); the vcomp140.dll OpenMP runtime must ship with M6's installer (the VC++ redistributable
+**Not done / left**: guide curves (the next slice; `FieldConstraints` is its hook); the vcomp140.dll OpenMP runtime must ship with M6's installer (the VC++ redistributable
 has it); Irish strings untranslated as before.
 
-### M5 slice 2: Auto UV (ADR-025; 2026-10-03, branch `m5-uv`, not merged)
+### M5 slice 2: Auto UV (ADR-025; 2026-10-03, branch `m5-uv`, merged)
 
 xatlas (MIT, vendored with a light fork, `third_party/xatlas/FORK.md`) in a new headless
 `src/uv` (`cre_uv`): auto unwrap, protect/attract and seam masks painted with the Freeze
