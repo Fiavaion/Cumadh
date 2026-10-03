@@ -93,6 +93,24 @@ ExportDialog::ExportDialog(const QString& path, int highestLevel, QWidget* paren
     m_visibleOnly->setObjectName(QStringLiteral("export.visibleOnly"));
     m_visibleOnly->setChecked(true);
     form->addRow(QString(), m_visibleOnly);
+    // PRD M5 "Decimation (quadric) for export" (remesh/decimate.h): a decimated copy is
+    // written; the scene is not changed.
+    m_decimate = new QCheckBox(tr("&Decimate to"), this);
+    m_decimate->setObjectName(QStringLiteral("export.decimate"));
+    m_decimate->setAccessibleDescription(
+        tr("Writes a copy with fewer triangles, its borders and UV seams kept; the scene is not changed"));
+    m_decimatePercent = new QSpinBox(this);
+    m_decimatePercent->setObjectName(QStringLiteral("export.decimatePercent"));
+    m_decimatePercent->setRange(1, 99);
+    m_decimatePercent->setValue(25);
+    //: After "Decimate to": the share of the triangles kept
+    m_decimatePercent->setSuffix(tr(" % of the triangles"));
+    m_decimatePercent->setAccessibleName(tr("Share of the triangles to keep, in percent"));
+    m_decimatePercent->setEnabled(false);
+    auto* decimateRow = new QHBoxLayout;
+    decimateRow->addWidget(m_decimate);
+    decimateRow->addWidget(m_decimatePercent, 1);
+    form->addRow(QString(), decimateRow);
 
     m_problem = new QLabel(this);
     m_problem->setObjectName(QStringLiteral("export.problem"));
@@ -107,6 +125,7 @@ ExportDialog::ExportDialog(const QString& path, int highestLevel, QWidget* paren
     connect(m_format, &QComboBox::currentIndexChanged, this, &ExportDialog::formatChanged);
     connect(m_levelMode, &QComboBox::currentIndexChanged, this,
             [this](int index) { m_level->setEnabled(index == 1); });
+    connect(m_decimate, &QCheckBox::toggled, m_decimatePercent, &QSpinBox::setEnabled);
 
     auto* layout = new QVBoxLayout(this);
     layout->addLayout(form);
@@ -146,6 +165,9 @@ io::ExportOptions ExportDialog::options() const {
         m_paintLayers->currentIndex() == 1 ? io::LayerExport::PerLayer : io::LayerExport::Flattened;
     out.copyTextures = m_copyTextures->isChecked();
     out.visibleOnly = m_visibleOnly->isChecked();
+    if (m_decimate->isChecked()) {
+        out.decimateRatio = static_cast<float>(m_decimatePercent->value()) / 100.0f;
+    }
     return out;
 }
 

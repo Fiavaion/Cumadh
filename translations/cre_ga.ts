@@ -536,6 +536,23 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>&amp;Decimate to</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Writes a copy with fewer triangles, its borders and UV seams kept; the scene is not changed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source> % of the triangles</source>
+        <extracomment>After &quot;Decimate to&quot;: the share of the triangles kept</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Share of the triangles to keep, in percent</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Why the export cannot start</source>
         <translation type="unfinished"></translation>
     </message>

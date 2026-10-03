@@ -44,6 +44,12 @@ struct ExportOptions {
     LayerExport paintLayers = LayerExport::Flattened;
     bool copyTextures = true;
     bool visibleOnly = true;
+    // Decimation for export (PRD M5 "Decimation (quadric) for export"; remesh/decimate.h).
+    // Nothing: each object's level is written as it is. A ratio in (0, 1): a decimated copy
+    // is written instead, triangles, about that share of the level's triangles, its open
+    // borders and UV seams kept; the scene is not changed. Per-layer sculpt files use the
+    // same decimated triangles (the same vertices, each layer's positions).
+    std::optional<float> decimateRatio;
 };
 
 struct ExportInput {

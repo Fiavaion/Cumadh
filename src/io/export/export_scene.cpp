@@ -6,9 +6,11 @@
 #include "io/image/image_io.h"
 #include "io/image/udim.h"
 #include "paint/paint_persistence.h"
+#include "remesh/decimate.h"
 
 #include <algorithm>
 #include <cctype>
+#include <deque>
 #include <system_error>
 
 namespace cre::io {
@@ -256,7 +258,10 @@ ExportResult exportScene(const ExportInput& input, const ExportOptions& options)
         std::size_t index;
         std::size_t level;
         std::string filePart;
+        const std::vector<uint32_t>* sourceVertex = nullptr; // decimated: each vertex's in the level
     };
+    // Decimated copies (options.decimateRatio), kept while the files are written.
+    std::deque<remesh::DecimateResult> decimated;
     std::vector<Object> objects;
     ExportScene scene;
     for (std::size_t n = 0; n < input.scene->objects.size(); ++n) {
@@ -298,9 +303,31 @@ ExportResult exportScene(const ExportInput& input, const ExportOptions& options)
             result.notes.push_back(object.name + " has no UVs, so its maps cannot be applied");
         }
         scene.materials.push_back(std::move(exported));
-        scene.meshes.push_back(ExportMesh{object.name, &object.mesh.level(level),
-                                          object.mesh.level(level).positions, scene.materials.size() - 1});
-        objects.push_back({n, level, filePart});
+        const Mesh* topology = &object.mesh.level(level);
+        const std::vector<uint32_t>* sourceVertex = nullptr;
+        if (options.decimateRatio) {
+            Mesh copy; // the level as shown, without its mask: what is written
+            copy.positions = topology->positions;
+            copy.faces = topology->faces;
+            copy.corners = topology->corners;
+            copy.uvs = topology->uvs;
+            remesh::DecimateOptions decimation;
+            decimation.ratio = *options.decimateRatio;
+            const remesh::DecimateResult& reduced =
+                decimated.emplace_back(remesh::decimate(copy, decimation));
+            if (!reduced.ok) {
+                result.error = "cannot decimate " + object.name + ": " + reduced.error;
+                return result;
+            }
+            result.notes.push_back(object.name + " is decimated from " +
+                                   std::to_string(reduced.inputTriangles) + " to " +
+                                   std::to_string(reduced.mesh.faceCount()) + " triangles");
+            topology = &reduced.mesh;
+            sourceVertex = &reduced.sourceVertex;
+        }
+        scene.meshes.push_back(
+            ExportMesh{object.name, topology, topology->positions, scene.materials.size() - 1});
+        objects.push_back({n, level, filePart, sourceVertex});
     }
     if (scene.meshes.empty()) {
         result.error = "there is no visible object to export";
@@ -316,7 +343,14 @@ ExportResult exportScene(const ExportInput& input, const ExportOptions& options)
         for (std::size_t i = 0; i < objects.size(); ++i) {
             const MultiresMesh& mesh = input.scene->objects[objects[i].index].mesh;
             for (const SculptLayer& layer : mesh.layers(objects[i].level).layers) {
-                const std::vector<Vec3> positions = levelPositionsWithLayer(mesh, objects[i].level, layer.id);
+                std::vector<Vec3> positions = levelPositionsWithLayer(mesh, objects[i].level, layer.id);
+                if (const std::vector<uint32_t>* kept = objects[i].sourceVertex) {
+                    std::vector<Vec3> reduced(kept->size());
+                    for (std::size_t v = 0; v < kept->size(); ++v) {
+                        reduced[v] = positions[(*kept)[v]];
+                    }
+                    positions = std::move(reduced);
+                }
                 ExportScene single;
                 single.materials.push_back(scene.materials[i]);
                 single.meshes.push_back(ExportMesh{scene.meshes[i].name + "_" + layer.name,

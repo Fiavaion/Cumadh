@@ -8,12 +8,13 @@
 // The dialog asks for the file (OBJ or FBX, chosen by a Format list that keeps the
 // extension in step), the level (each model's shown level, or a level number), sculpt
 // layers (flattened, or also one mesh file per layer), paint layers (flattened, or also
-// each layer), whether to copy the material's textures beside the file, and whether to
-// leave hidden models out. The export runs on a worker with progress (background_job.h),
-// waits for strokes (sculpt or paint) and level jobs (the M2 B2 rule) and holds the mesh
-// lock while it reads the meshes and the paint. The paint is PaintController's live
-// documents (the one owner, ADR-020 "Paint source"): each painted channel is written as its
-// composite (and each layer when asked) and referenced from the MTL or FBX material.
+// each layer), whether to copy the material's textures beside the file, whether to
+// leave hidden models out, and whether to write a decimated copy (PRD M5 "Decimation
+// (quadric) for export": a share of the triangles, borders and UV seams kept). The export runs on a worker
+// with progress (background_job.h), waits for strokes (sculpt or paint) and level jobs (the M2 B2 rule) and
+// holds the mesh lock while it reads the meshes and the paint. The paint is PaintController's live documents
+// (the one owner, ADR-020 "Paint source"): each painted channel is written as its composite (and each layer
+// when asked) and referenced from the MTL or FBX material.
 
 #include <QDialog>
 #include <QObject>
@@ -62,6 +63,8 @@ class ExportDialog final : public QDialog {
     QComboBox* m_paintLayers = nullptr;
     QCheckBox* m_copyTextures = nullptr;
     QCheckBox* m_visibleOnly = nullptr;
+    QCheckBox* m_decimate = nullptr;
+    QSpinBox* m_decimatePercent = nullptr;
     QLabel* m_problem = nullptr;
 };
 

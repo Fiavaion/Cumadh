@@ -15,6 +15,7 @@
 
 #include <ufbx.h>
 
+#include <algorithm>
 #include <fstream>
 #include <map>
 #include <sstream>
@@ -124,11 +125,13 @@ struct Fixture {
         diffuse->recompositeAll();
     }
 
-    io::ExportResult run(const std::string& file, io::LayerExport sculpt, io::LayerExport paintLayers) {
+    io::ExportResult run(const std::string& file, io::LayerExport sculpt, io::LayerExport paintLayers,
+                         std::optional<float> decimate = std::nullopt) {
         io::ExportOptions options;
         options.path = out.path() / file;
         options.sculptLayers = sculpt;
         options.paintLayers = paintLayers;
+        options.decimateRatio = decimate;
         return io::exportScene(io::ExportInput{&scene, materials, {paint.get(), nullptr}}, options);
     }
 };
@@ -221,6 +224,49 @@ TEST_CASE("sculpt layers export flattened, or per layer as one mesh file each", 
     // Without any layer it is not.
     const std::vector<Vec3> bare = io::levelPositionsWithLayer(mesh, 1, kBaseDetail);
     CHECK_FALSE(sameBits(bare, expected));
+}
+
+TEST_CASE("export can write a decimated copy, per-layer files on the same triangles, the scene unchanged",
+          "[io][export][decimate]") {
+    // PRD M5 "Decimation (quadric) for export" (remesh/decimate.h).
+    Fixture fixture;
+    const MultiresMesh& mesh = fixture.scene.objects[0].mesh;
+    const std::vector<Vec3> before = mesh.level(1).positions;
+    const io::ExportResult result =
+        fixture.run("tile.obj", io::LayerExport::PerLayer, io::LayerExport::Flattened, 0.25f);
+    INFO(result.error);
+    REQUIRE(result.ok());
+    CHECK(std::any_of(result.notes.begin(), result.notes.end(),
+                      [](const std::string& note) { return note.find("decimated") != std::string::npos; }));
+
+    const io::ObjReadResult read = io::loadObjFile(fixture.out.path() / "tile.obj");
+    REQUIRE(read.ok());
+    const uint64_t triangles = 2 * mesh.level(1).faceCount(); // the level's quads
+    CHECK(read.mesh.faceCount() <= triangles / 4);
+    CHECK(read.mesh.faceCount() > 0);
+    for (const Face& face : read.mesh.faces) {
+        CHECK(face.cornerCount == 3);
+    }
+    CHECK(read.mesh.uvs.size() == read.mesh.corners.size());
+    // Every written vertex is one of the level's, as shown.
+    const auto isOneOf = [](Vec3 p, const std::vector<Vec3>& points) {
+        return std::any_of(points.begin(), points.end(),
+                           [p](Vec3 q) { return p.x == q.x && p.y == q.y && p.z == q.z; });
+    };
+    for (const Vec3 p : read.mesh.positions) {
+        CHECK(isOneOf(p, mesh.level(1).positions));
+    }
+    // The layer's file has the same triangles, at that layer's positions.
+    const io::ObjReadResult layer = io::loadObjFile(fixture.out.path() / "tile_Tile_Fine_detail.obj");
+    REQUIRE(layer.ok());
+    CHECK(layer.mesh.corners == read.mesh.corners);
+    const std::vector<Vec3> layerPositions = io::levelPositionsWithLayer(mesh, 1, fixture.layer);
+    for (const Vec3 p : layer.mesh.positions) {
+        CHECK(isOneOf(p, layerPositions));
+    }
+    // The scene is not changed.
+    CHECK(mesh.level(1).faceCount() * 2 == triangles);
+    CHECK(sameBits(mesh.level(1).positions, before));
 }
 
 TEST_CASE("export refuses a level waiting to be re-smoothed and a scene with nothing visible",

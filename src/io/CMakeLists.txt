@@ -48,6 +48,7 @@ add_library(cre_io STATIC
 # minizip-ng (zlib licence) is private to cre_io too (ADR-020): only
 # project/zip_archive.cpp includes it. cre_paint is public: project.h carries paint
 # documents.
+# cre_remesh is private: export writes decimated copies (remesh/decimate.h, PRD M5).
 target_link_libraries(cre_io PUBLIC cre_core cre_paint
-  PRIVATE FastFloat::fast_float cre_ufbx OpenImageIO::OpenImageIO MINIZIP::minizip-ng)
+  PRIVATE FastFloat::fast_float cre_ufbx cre_remesh OpenImageIO::OpenImageIO MINIZIP::minizip-ng)
 cre_set_warnings(cre_io)
