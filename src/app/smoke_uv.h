@@ -6,6 +6,7 @@
 //
 // A generated head (a quad sphere shaped with a nose and a jaw, mirrored in X, no UVs) with
 // one subdivision level, in lit shading with a checker texture on its Diffuse channel.
+//   dialog        the Auto UV dialog: every field named, labelled, with a mnemonic of its own.
 //   auto-uv       Mesh > UV > Auto UV's command with symmetry X at 1 k, margin 4: the history
 //                 gets "Auto UV", the base and the level get UVs, they overlap nowhere, the
 //                 picture changes (the checker now lies on the head) and the UV Layout panel

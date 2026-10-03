@@ -1,6 +1,6 @@
 #pragma once
 
-// Entry names and manifest helpers of the .cre format v1 (project.h, ADR-020), shared by
+// Entry names and manifest helpers of the .cre format (v1, v2; project.h, ADR-020), shared by
 // the writer and the reader. Internal to cre_io.
 
 #include "core/json/json.h"

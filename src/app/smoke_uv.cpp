@@ -1,10 +1,12 @@
 #include "app/smoke_uv.h"
 
+#include "app/auto_uv_dialog.h"
 #include "app/level_controller.h"
 #include "app/lighting_controller.h"
 #include "app/main_window.h"
 #include "app/material_controller.h"
 #include "app/paint_controller.h"
+#include "app/smoke_ui_checks.h"
 #include "app/uv_controller.h"
 #include "app/uv_layout_dock.h"
 #include "app/viewport/vulkan_viewport.h"
@@ -15,9 +17,12 @@
 #include "paint/texture_format.h"
 #include "uv/uv_metrics.h"
 
+#include <QComboBox>
 #include <QCoreApplication>
 #include <QDir>
 #include <QImage>
+#include <QLabel>
+#include <QSpinBox>
 
 #include <spdlog/spdlog.h>
 
@@ -183,6 +188,33 @@ void UvSmokeTest::buildSteps() {
 
     m_steps.push_back(
         {QStringLiteral("before"), [] {}, [this] { return idle(); }, Picture::Any, QStringLiteral("before")});
+    // The Auto UV dialog (.claude/rules/accessibility.md): every field named and labelled
+    // with its own mnemonic, and the options it is given come back out of it.
+    m_steps.push_back(
+        {QStringLiteral("dialog"), [] {},
+         [this, uv] {
+             AutoUvDialog dialog(QStringLiteral("head"), firstOptions(), uv->controlsText(), m_window);
+             QStringList problems = duplicateMnemonics(&dialog);
+             const QList<QLabel*> labels = dialog.findChildren<QLabel*>();
+             for (QWidget* field : dialog.findChildren<QWidget*>()) {
+                 if (qobject_cast<QSpinBox*>(field) == nullptr &&
+                     qobject_cast<QComboBox*>(field) == nullptr) {
+                     continue;
+                 }
+                 const bool labelled = std::any_of(labels.begin(), labels.end(),
+                                                   [field](QLabel* l) { return l->buddy() == field; });
+                 if (field->accessibleName().isEmpty() || !labelled) {
+                     problems << QStringLiteral("a field without a name or label");
+                 }
+             }
+             const uv::UnwrapOptions back = dialog.options();
+             if (back.resolution != 1024 || back.margin != 4 || back.tiles != 1 ||
+                 back.symmetryAxis != std::optional<int>(0)) {
+                 problems << QStringLiteral("the dialog changed the options it was given");
+             }
+             return problems.join(QStringLiteral("; "));
+         },
+         Picture::Any});
     m_steps.push_back(
         {QStringLiteral("auto-uv"),
          [this, uv] {

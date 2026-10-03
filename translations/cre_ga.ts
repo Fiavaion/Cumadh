@@ -134,7 +134,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>&amp;Unwrap</source>
+        <source>Un&amp;wrap</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

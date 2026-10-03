@@ -28,7 +28,7 @@
 // (waiting to be re-smoothed after an edit below) loads current: what showing it gives.
 //
 // Writes go to "<path>.tmp", which is renamed over `path` only once complete.
-// Reading refuses, with a message, anything that is not a well-formed v1 project: a
+// Reading refuses, with a message, anything that is not a well-formed v1 or v2 project: a
 // file that is not a zip or is truncated, a checksum mismatch, malformed JSON, entries
 // whose sizes or counts disagree, and a version newer than this reader's ("written by a
 // newer Cré"). Nothing is changed until the whole file has been read. Nothing is

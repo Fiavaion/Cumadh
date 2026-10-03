@@ -80,7 +80,7 @@ AutoUvDialog::AutoUvDialog(const QString& objectName, const uv::UnwrapOptions& o
     layout->addWidget(controlsLabel);
 
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
-    buttons->button(QDialogButtonBox::Ok)->setText(tr("&Unwrap"));
+    buttons->button(QDialogButtonBox::Ok)->setText(tr("Un&wrap")); // U is UDIM tiles'
     connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     layout->addWidget(buttons);
