@@ -19,6 +19,7 @@
 #include "app/symmetry_controller.h"
 #include "app/symmetry_panel.h"
 #include "app/tablet_dock.h"
+#include "app/uv_controller.h"
 #include "app/viewport/pointer_input.h"
 #include "app/viewport/viewport_navigator.h"
 #include "app/viewport/vulkan_viewport.h"
@@ -145,6 +146,9 @@ void MainWindow::stopBackgroundWork() {
     // Strokes first: their undo records go to the level controller's history.
     m_strokes->shutDown();
     m_levels->shutDown();
+    if (m_uv != nullptr) {
+        m_uv->shutDown(); // an unwrap reads only its own copy of the mesh
+    }
     if (m_project != nullptr) {
         m_project->shutDown();
         m_extractMaps->shutDown();
@@ -161,6 +165,9 @@ QString MainWindow::sceneChangeRefused() const {
     }
     if (m_project != nullptr && (m_project->busy() || m_extractMaps->busy() || m_export->busy())) {
         return tr("A project, export or map extraction job is still running.");
+    }
+    if (m_uv != nullptr && m_uv->busy()) {
+        return tr("Auto UV is still running.");
     }
     return {};
 }
@@ -440,6 +447,7 @@ void MainWindow::createViewMenu() {
                                     tr("Show the ground plane"), defaults.groundPlane);
     createMaterialPanels(viewMenu); // §10 Lit Shading, and the Material and Lights panels
     createPaintPanels(viewMenu);    // §7 paint layers, §9 painting (before the panel commands)
+    createUvPanels();               // PRD M5 Auto UV and the UV Layout panel (after paint)
     viewMenu->addSeparator();
 
     createCameraMenus(viewMenu);

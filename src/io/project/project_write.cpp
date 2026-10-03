@@ -86,6 +86,25 @@ std::optional<json::Value> writeObject(Writer& out, std::size_t n, const SceneOb
         }
         entry.emplace_back("freeze", freezeEntry(n, 0));
     }
+    // Format v2: the Auto UV controls that apply to the base (ADR-025). A mask sized for
+    // another base (after Delete Lower Levels) is not saved: only undo could bring it back.
+    json::Object controls;
+    const std::size_t baseVertices = mesh.base().vertexCount();
+    for (const auto& [name, mask] :
+         {std::pair<const char*, const std::vector<float>*>{"protect", &object.uvControls.protect},
+          {"attract", &object.uvControls.attract},
+          {"seams", &object.uvControls.seams}}) {
+        if (!maskApplies(*mask, baseVertices)) {
+            continue;
+        }
+        if (!out.blob(uvControlEntry(n, name), encodeMaskBlob(*mask))) {
+            return std::nullopt;
+        }
+        controls.emplace_back(name, uvControlEntry(n, name));
+    }
+    if (!controls.empty()) {
+        entry.emplace_back("uvControls", std::move(controls));
+    }
     out.step();
 
     json::Array levels;

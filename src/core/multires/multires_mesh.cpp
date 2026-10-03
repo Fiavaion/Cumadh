@@ -70,7 +70,7 @@ MultiresMesh::MultiresMesh(const MultiresMesh& other)
     : m_active(other.m_active), m_currentThrough(other.m_currentThrough), m_baseBvh(other.m_baseBvh),
       m_baseVertexFaces(other.m_baseVertexFaces), m_edits(other.m_edits),
       m_editsUnknown(other.m_editsUnknown), m_partialResmoothing(other.m_partialResmoothing),
-      m_resmoothStats(other.m_resmoothStats) {
+      m_resmoothStats(other.m_resmoothStats), m_uvGeneration(other.m_uvGeneration) {
     m_levels.reserve(other.m_levels.size());
     for (const MultiresLevel& level : other.m_levels) {
         m_levels.push_back(deepCopy(level));
@@ -98,6 +98,7 @@ MultiresMesh& MultiresMesh::operator=(MultiresMesh&& other) noexcept {
         m_editsUnknown = other.m_editsUnknown;
         m_partialResmoothing = other.m_partialResmoothing;
         m_resmoothStats = other.m_resmoothStats;
+        m_uvGeneration = other.m_uvGeneration;
         // The moved-from mesh is one empty base level, without a BVH.
         other.m_levels.assign(1,
                               MultiresLevel{std::make_shared<Mesh>(), {}, {}, {}, std::nullopt, nullptr, {}});
@@ -508,6 +509,36 @@ bool MultiresMesh::setFreeze(std::size_t index, std::span<const uint32_t> vertic
             bvh->markDirty(leaf);
         }
     }
+    return true;
+}
+
+bool MultiresMesh::setBaseUvs(std::vector<Vec2> uvs, std::string* error) {
+    const auto fail = [error](std::string text) {
+        if (error != nullptr) {
+            *error = std::move(text);
+        }
+        return false;
+    };
+    if (!uvs.empty() && uvs.size() != base().corners.size()) {
+        return fail("the UVs do not match the base mesh's corners");
+    }
+    // Every level's new UVs first, so a failure changes nothing. Each level's come from
+    // the level below's new ones: its topology is all subdivideUvs reads besides them.
+    std::vector<std::vector<Vec2>> levelUvs(m_levels.size());
+    levelUvs[0] = std::move(uvs);
+    for (std::size_t k = 1; k < m_levels.size(); ++k) {
+        std::string failed;
+        if (!subdivideUvs(*m_levels[k - 1].mesh, levelUvs[k - 1], levelUvs[k], failed)) {
+            return fail("level " + std::to_string(k) + ": " + failed);
+        }
+        if (!levelUvs[k].empty() && levelUvs[k].size() != m_levels[k].mesh->corners.size()) {
+            return fail("level " + std::to_string(k) + " does not belong to this base");
+        }
+    }
+    for (std::size_t k = 0; k < m_levels.size(); ++k) {
+        m_levels[k].mesh->uvs = std::move(levelUvs[k]);
+    }
+    ++m_uvGeneration;
     return true;
 }
 

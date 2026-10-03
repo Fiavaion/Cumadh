@@ -1,6 +1,6 @@
 #pragma once
 
-// Entry names and manifest helpers of the .cre format v1 (project.h, ADR-020), shared by
+// Entry names and manifest helpers of the .cre format (v1, v2; project.h, ADR-020), shared by
 // the writer and the reader. Internal to cre_io.
 
 #include "core/json/json.h"
@@ -28,6 +28,8 @@ inline constexpr uint64_t kMaxBlobBytes = uint64_t{8} << 30;
 std::string objectDir(std::size_t object);
 std::string baseEntry(std::size_t object);
 std::string freezeEntry(std::size_t object, std::size_t level);
+// Format v2: an Auto UV control mask ("protect", "attract" or "seams") over the base's vertices.
+std::string uvControlEntry(std::size_t object, std::string_view mask);
 std::string detailEntry(std::size_t object, std::size_t level);
 std::string layerEntry(std::size_t object, std::size_t level, uint32_t layer);
 std::string materialEntry(std::size_t object);

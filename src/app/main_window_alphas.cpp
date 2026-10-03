@@ -22,6 +22,7 @@
 #include "app/stencil_dock.h"
 #include "app/stroke_controller.h"
 #include "app/tablet_dock.h"
+#include "app/uv_layout_dock.h"
 
 #include <QAction>
 #include <QDir>
@@ -120,6 +121,9 @@ void MainWindow::addPanelCommands(QMenu* viewMenu) {
          tr("Show the current object's material channels, and move the keyboard focus to them"), ""},
         {m_lightsDock, "window.lightsPanel", tr("Lig&hts Panel"),
          tr("Show the lights, the environment and the exposure, and move the keyboard focus to them"), ""},
+        // PRD M5: the current object's UVs over their UDIM tiles (view only).
+        {m_uvLayoutDock, "window.uvLayoutPanel", tr("UV Layout Panel"),
+         tr("Show the current object's UV layout and its UDIM tiles, and move the keyboard focus to it"), ""},
         {m_cameraDock, "window.cameraPanel", tr("&Camera Panel"),
          tr("Show the camera properties and bookmarks, and move the keyboard focus to them"), ""},
         // PRD M1 tablet input: pressure and tilt shown live.
@@ -156,12 +160,15 @@ void MainWindow::arrangeDocks() {
     tabifyDockWidget(m_stampDock, m_presetDock);
     tabifyDockWidget(m_stampDock, m_materialDock);
     tabifyDockWidget(m_stampDock, m_lightsDock);
+    tabifyDockWidget(m_stampDock, m_uvLayoutDock);
     m_stampDock->raise();
-    // Material and Lights start closed: two more tabs would widen the column (and narrow
-    // the viewport) for every sculpting session. View > Material Panel / Lights Panel open
-    // them in their place in this tab group.
+    // Material, Lights and UV Layout start closed: more tabs would widen the column (and
+    // narrow the viewport) for every sculpting session. View > Material Panel / Lights
+    // Panel / UV Layout Panel open them in their place in this tab group (and Auto UV
+    // brings UV Layout forward when it has unwrapped).
     m_materialDock->hide();
     m_lightsDock->hide();
+    m_uvLayoutDock->hide();
     // A panel behind another tab is off screen: its controls leave the Tab order.
     trackPanelFocus(this);
 }

@@ -56,12 +56,13 @@ add_subdirectory(src)
 add_subdirectory(tests)
 
 # PRD D4: everything below the UI layer must stay Qt- and Vulkan-free.
-foreach(headless_target IN ITEMS cre_core cre_sculpt cre_bake cre_paint cre_io cre_platform cre_headless
-                                 cre_multires_bench cre_vdm_assets cre_paint_bench cre_fbx_export_sample)
+foreach(headless_target IN ITEMS cre_core cre_sculpt cre_bake cre_paint cre_uv cre_xatlas cre_io cre_platform
+                                 cre_headless cre_multires_bench cre_vdm_assets cre_paint_bench
+                                 cre_fbx_export_sample)
   cre_assert_no_qt_or_vulkan(${headless_target})
 endforeach()
 # ADR-015: image files are read and written by cre_io alone.
-foreach(engine_target IN ITEMS cre_core cre_sculpt cre_bake cre_paint)
+foreach(engine_target IN ITEMS cre_core cre_sculpt cre_bake cre_paint cre_uv)
   cre_assert_no_image_codecs(${engine_target})
   # ADR-020: the zip container is cre_io's.
   cre_assert_link_graph_excludes(${engine_target} "minizip" "the zip library (ADR-020: only cre_io links minizip-ng)")

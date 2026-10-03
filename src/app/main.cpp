@@ -24,6 +24,7 @@
 #include "app/smoke_stamps.h"
 #include "app/smoke_tablet.h"
 #include "app/smoke_test.h"
+#include "app/smoke_uv.h"
 #include "app/viewport/vulkan_viewport.h"
 #include "app/vulkan_validation.h"
 #include "bake/tangent_space.h"
@@ -181,6 +182,12 @@ int main(int argc, char* argv[]) {
             "main", "Check texture painting: paint mode, an 8 k Diffuse channel, strokes through the "
                     "pen path, the GPU texture against the composite, undo and redo, a second layer "
                     "and a blend mode, then exit. Exit code 0 means pass."));
+    const QCommandLineOption smokeUvOption(
+        QStringLiteral("smoke-uv"),
+        QApplication::translate(
+            "main", "Check Auto UV: unwrap a generated head with symmetry, its UV Layout panel, "
+                    "undo and redo, and the question before replacing UVs under paint, then exit. "
+                    "Exit code 0 means pass."));
     const QCommandLineOption smokeGpuPaintOption(
         QStringLiteral("smoke-gpu-paint"),
         QApplication::translate("main",
@@ -214,11 +221,10 @@ int main(int argc, char* argv[]) {
                                 "With --bench-render --bench-generate: give the torus UVs and textures."));
     const QCommandLineOption smokeOutputOption(
         QStringLiteral("smoke-output"),
-        QApplication::translate(
-            "main",
-            "With --smoke-nav, --smoke-tablet, --smoke-multires, --smoke-layers, "
-            "--smoke-freeze, --smoke-stamps, --smoke-pbr or --smoke-paint: save the checked frames or "
-            "panels as PNG files in <dir>."),
+        QApplication::translate("main", "With --smoke-nav, --smoke-tablet, --smoke-multires, --smoke-layers, "
+                                        "--smoke-freeze, --smoke-stamps, --smoke-pbr, --smoke-paint or "
+                                        "--smoke-uv: save the checked frames or "
+                                        "panels as PNG files in <dir>."),
         QStringLiteral("dir"));
     const QCommandLineOption languageOption(
         QStringLiteral("language"),
@@ -356,6 +362,7 @@ int main(int argc, char* argv[]) {
     parser.addOption(smokePbrOption);
     parser.addOption(smokePaintOption);
     parser.addOption(smokeProjectOption);
+    parser.addOption(smokeUvOption);
     parser.addOption(benchShadingOption);
     parser.addOption(benchTexturedOption);
     parser.addOption(smokeOutputOption);
@@ -399,12 +406,14 @@ int main(int argc, char* argv[]) {
     const bool smokePaint = parser.isSet(smokePaintOption);
     const bool smokeGpuPaint = parser.isSet(smokeGpuPaintOption);
     const bool smokeProject = parser.isSet(smokeProjectOption);
+    const bool smokeUv = parser.isSet(smokeUvOption);
     const bool benchLayers = parser.isSet(benchLayersOption);
     const bool goldenBrushes = parser.isSet(goldenBrushesOption);
     const bool smoke = smokeClear || smokeRender || smokeNav || smokeMultires || smokeTablet ||
                        smokeRenderThread || smokeDirtyUpload || smokeConcurrency || smokeQuitMidStroke ||
                        bench || benchStroke || goldenBrushes || smokeLayers || benchLayers || smokeFreeze ||
-                       smokeStamps || smokePbr || smokePaint || benchPaint || smokeProject || smokeGpuPaint;
+                       smokeStamps || smokePbr || smokePaint || benchPaint || smokeProject || smokeGpuPaint ||
+                       smokeUv;
 
     cre::app::BenchOptions benchOptions;
     if (bench) {
@@ -544,7 +553,7 @@ int main(int argc, char* argv[]) {
                              : bench || benchStroke || goldenBrushes || smokeConcurrency ||
                                      smokeQuitMidStroke || smokeLayers || benchLayers || smokeFreeze ||
                                      smokeStamps || smokePbr || smokePaint || benchPaint || smokeProject ||
-                                     smokeGpuPaint
+                                     smokeGpuPaint || smokeUv
                                  ? QString() // the benchmarks and these tests make their own
                                  : parser.positionalArguments().value(0);
     if (!meshPath.isEmpty()) {
@@ -578,7 +587,11 @@ int main(int argc, char* argv[]) {
     std::unique_ptr<cre::app::GpuPaintSmokeTest> gpuPaintTest;
     std::unique_ptr<cre::app::PaintBenchmark> paintBenchmark;
     std::unique_ptr<cre::app::ProjectSmokeTest> projectTest;
-    if (benchPaint) {
+    std::unique_ptr<cre::app::UvSmokeTest> uvTest;
+    if (smokeUv) {
+        uvTest = std::make_unique<cre::app::UvSmokeTest>(&window, parser.value(smokeOutputOption));
+        uvTest->start();
+    } else if (benchPaint) {
         paintBenchmark = std::make_unique<cre::app::PaintBenchmark>(&window, paintOptions);
         paintBenchmark->start();
     } else if (smokeGpuPaint) {

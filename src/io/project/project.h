@@ -1,6 +1,6 @@
 #pragma once
 
-// The .cre project file, format version 1 (PRD D11 "Versioned .cre project format from
+// The .cre project file, format version 2 (PRD D11 "Versioned .cre project format from
 // v1; never break backward reads", M4 "Paint layers survive .cre save/load bit-exactly",
 // M6; ARCHITECTURE §8; ADR-020, which documents the layout entry by entry).
 //
@@ -9,6 +9,8 @@
 //   lights.json                            the light rig (core/material/light_rig.h)
 //   objects/<n>/base.bin                   level 0's mesh (MESH, project_blobs.h)
 //   objects/<n>/freeze<k>.f32              level k's freeze mask, if it has one (MASK)
+//   objects/<n>/uv_<mask>.f32              v2: an Auto UV mask (protect, attract, seams), if
+//                                          painted (MASK over the base's vertices, ADR-025)
 //   objects/<n>/level<k>/detail.f32        level k's base detail (OFFS)
 //   objects/<n>/level<k>/layer<id>.f32     sculpt layer `id` of level k (OFFS)
 //   objects/<n>/material.json              the object's material (core/material)
@@ -26,7 +28,7 @@
 // (waiting to be re-smoothed after an edit below) loads current: what showing it gives.
 //
 // Writes go to "<path>.tmp", which is renamed over `path` only once complete.
-// Reading refuses, with a message, anything that is not a well-formed v1 project: a
+// Reading refuses, with a message, anything that is not a well-formed v1 or v2 project: a
 // file that is not a zip or is truncated, a checksum mismatch, malformed JSON, entries
 // whose sizes or counts disagree, and a version newer than this reader's ("written by a
 // newer Cré"). Nothing is changed until the whole file has been read. Nothing is
@@ -53,7 +55,9 @@
 
 namespace cre::io {
 
-inline constexpr int kProjectFormatVersion = 1;
+// 2 (M5, ADR-025): adds each object's optional "uvControls" (Auto UV masks). Version 1
+// files read as before, with no controls.
+inline constexpr int kProjectFormatVersion = 2;
 inline constexpr std::string_view kProjectExtension = ".cre";
 
 // What travels with the scene's objects.

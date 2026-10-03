@@ -56,6 +56,13 @@ set_tests_properties(cre_smoke_freeze PROPERTIES LABELS gpu TIMEOUT 300)
 add_test(NAME cre_smoke_freeze_scale2 COMMAND cre --smoke-freeze)
 set_tests_properties(cre_smoke_freeze_scale2 PROPERTIES LABELS gpu TIMEOUT 300 ENVIRONMENT "QT_SCALE_FACTOR=2")
 
+# Auto UV (PRD M5 "xatlas integration ... UV editor view", ADR-025): Mesh > UV > Auto UV
+# on a generated head with symmetry X, its UVs on every level with no overlap, the UV
+# Layout panel, undo and redo frame for frame, and the question before replacing UVs
+# under paint (Cancel changes nothing; Unwrap spreads the charts over two tiles).
+add_test(NAME cre_smoke_uv COMMAND cre --smoke-uv)
+set_tests_properties(cre_smoke_uv PROPERTIES LABELS gpu TIMEOUT 300)
+
 # Golden brush images (PRD M2 "Each brush has a golden-image test", PRD §7): each
 # brush's recorded stroke on the level-3 sphere, rendered and compared with
 # tests/golden/brush_<id>.png within a pixel tolerance (app/golden_brushes.h). The

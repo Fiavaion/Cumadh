@@ -39,6 +39,106 @@
     </message>
 </context>
 <context>
+    <name>cre::app::AutoUvDialog</name>
+    <message>
+        <source>Auto UV</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unwrap %1 automatically. Its UVs are replaced; Edit &gt; Undo puts them back.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 x %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Texture size</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The texture size the margin is measured at, per UDIM tile</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source> texels</source>
+        <extracomment>The unit of the UV margin: texels of the texture size chosen above</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Margin</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Space kept free between charts, so painting and baking do not bleed across</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>UDIM tiles</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Spread the charts over this many UDIM tiles, from 1001 on: more tiles, more texels</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>X (left and right)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Y (top and bottom)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Z (front and back)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Symmetry</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unwrap one half and give the other half the mirror image of its layout</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Protect and attract strength</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>How strongly painted Protect keeps seams away and painted Attract draws them in</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Texture &amp;size:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Margin:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;UDIM tiles:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>S&amp;ymmetry:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Protect / attract strength:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Un&amp;wrap</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>cre::app::BackgroundJob</name>
     <message>
         <source>Cancel</source>
@@ -1691,6 +1791,46 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Auto UV</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set UV Protect</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set UV Attract</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set UV Seams</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clear UV Protect</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clear UV Attract</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clear UV Seams</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show UV Protect as Freeze</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show UV Attract as Freeze</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show UV Seams as Freeze</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>No object</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2100,6 +2240,10 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
     <message>
         <source>A project, export or map extraction job is still running.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Auto UV is still running.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2609,6 +2753,14 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
     <message>
         <source>Show the lights, the environment and the exposure, and move the keyboard focus to them</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>UV Layout Panel</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show the current object&apos;s UV layout and its UDIM tiles, and move the keyboard focus to it</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4754,6 +4906,214 @@ Press Esc to cancel.</source>
     </message>
 </context>
 <context>
+    <name>cre::app::UvController</name>
+    <message>
+        <source>U&amp;V</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Auto UV…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unwrap the current object&apos;s UVs automatically, with seams where they show least, packed into UDIM tiles</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Protect</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>where seams must not run</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A&amp;ttract</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>where seams should run</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Seams</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>seams that must be cut, one path per stroke</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Set from Freeze</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Store the shown level&apos;s frozen area as %1 for Auto UV</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show as &amp;Freeze</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Freeze the base level where it is painted, to see and repaint it</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Clear</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove this painted control</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Auto UV</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Protect</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Attract</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Seams</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No protect, attract or seam areas are painted (Mesh &gt; UV, with the Freeze brush).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Painted controls used: %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Auto UV is still running.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>There is no object to unwrap.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 has paint layers. They follow its current UVs, so after Auto UV they will no longer line up with the surface. The paint itself is kept as it is, and Edit &gt; Undo puts the old UVs back so that it lines up again.
+
+Unwrap %1 anyway?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Auto UV cancelled: %1 keeps its UVs.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The mesh is being changed; try Auto UV again in a moment.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unwrapping %1…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Auto UV found no mirror symmetry in %1 across the %2 centre plane. Turn Symmetry off, or choose the axis the mesh is mirrored in.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Auto UV could not unwrap %1: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unwrapped %1: %2 charts on %3 UDIM tile(s), in %4 s</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Auto UV was not applied: %1 changed while it was being unwrapped.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>There is no object to work on.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The mesh is being changed; try again in a moment.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Nothing is frozen on the shown level of %1: paint the area with the Freeze brush first.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stored the frozen area of %1 as UV %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>UV %1 of %2 is already the frozen area.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No UV %1 is painted on %2.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Showing UV %1 of %2 as freeze on its base level</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The base level&apos;s freeze of %1 already shows its UV %2.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cleared UV %1 of %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>cre::app::UvLayoutDock</name>
+    <message>
+        <source>UV Layout</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>UV layout</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>There is no object.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 has no UVs. Mesh &gt; UV &gt; Auto UV makes them.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: %2 UV charts on tile(s) %3.</source>
+        <extracomment>%1 object, %2 number of UV charts (islands), %3 UDIM tile numbers</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: UVs on tile(s) %2.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Last Auto UV took %1 s.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>cre::app::UvLayoutView</name>
+    <message>
+        <source>UV layout</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No UVs</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>cre::app::VulkanViewport</name>
     <message>
         <source>The 3D viewport could not start: %1</source>
@@ -4843,6 +5203,10 @@ Press Esc to cancel.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Check Auto UV: unwrap a generated head with symmetry, its UV Layout panel, undo and redo, and the question before replacing UVs under paint, then exit. Exit code 0 means pass.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Check GPU texture painting against the CPU reference: every brush, format and blend mode, determinism, undo and redo, the display texture, then exit. Exit code 0 means pass.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4867,10 +5231,6 @@ Press Esc to cancel.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>With --smoke-nav, --smoke-tablet, --smoke-multires, --smoke-layers, --smoke-freeze, --smoke-stamps, --smoke-pbr or --smoke-paint: save the checked frames or panels as PNG files in &lt;dir&gt;.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Measure paint stroke latency (PRD M4: 8 k paint stroke &lt;= 32 ms) on a plane of at least &lt;faces&gt; quads with an 8 k Diffuse channel, print a JSON report, then exit.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4892,6 +5252,10 @@ Press Esc to cancel.</source>
     </message>
     <message>
         <source>Interface language, e.g. &apos;ga&apos; (Irish) or &apos;en&apos;. Default: the system&apos;s.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>With --smoke-nav, --smoke-tablet, --smoke-multires, --smoke-layers, --smoke-freeze, --smoke-stamps, --smoke-pbr, --smoke-paint or --smoke-uv: save the checked frames or panels as PNG files in &lt;dir&gt;.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

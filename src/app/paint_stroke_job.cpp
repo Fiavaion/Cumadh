@@ -13,6 +13,9 @@ namespace cre::app {
 std::shared_ptr<const paint::UvCoverage> PaintObject::coverageFor(const MultiresMesh& mesh, std::size_t level,
                                                                   int side, WorkerPool* pool) {
     const std::size_t faces = mesh.level(level).faceCount();
+    const uint64_t generation = mesh.uvGeneration();
+    // Coverage of older UVs is never asked for again.
+    std::erase_if(m_coverage, [generation](const Coverage& c) { return c.uvGeneration != generation; });
     for (const Coverage& coverage : m_coverage) {
         if (coverage.level == level && coverage.faces == faces && coverage.side == side) {
             return coverage.map;
@@ -20,7 +23,7 @@ std::shared_ptr<const paint::UvCoverage> PaintObject::coverageFor(const Multires
     }
     auto map =
         std::make_shared<const paint::UvCoverage>(paint::UvCoverage::build(mesh.level(level), side, pool));
-    m_coverage.push_back({level, faces, side, map});
+    m_coverage.push_back({level, faces, side, generation, map});
     return map;
 }
 

@@ -90,6 +90,9 @@ spline over [0,1], baked into a 256-entry LUT per stroke. See `MUDBOX_PARITY.md`
 - UV Master-style protect/attract painting → per-face chart-segmentation weights
   (xatlas exposes per-face options; a light fork may be needed).
 - Symmetry-aware unwrap: unwrap one half, mirror. Seam painting for manual control.
+- As built (M5, ADR-025): xatlas's options are global, so the light fork was needed, both
+  for per-edge costs (protect, attract, forced seams) and to keep a polygon's triangles in
+  one chart (third_party/xatlas/FORK.md).
 
 ### 3.6 Rendering
 Interactive at 20–50 M polygons on lab hardware (mid-range NVIDIA, Intel Arc, Apple
@@ -172,7 +175,7 @@ the first commit. Rationale in PRD §Decisions D1–D3.
 | OpenSubdiv | Apache-2 (modified: Pixar's trademark clause) | Multires (M2, ADR-008). vcpkg port `opensubdiv` 3.5.0, the version at our vcpkg baseline, with `default-features` off, so none of the port's features: no CUDA, OpenCL, OpenGL, DirectX, GLEW, GLFW, OpenMP, TBB, Ptex, examples or tutorials. Cré links only the CPU library (`osdCPU`: Far, Vtr, Sdc), in `cre_core`; static on Windows (the port allows nothing else there), shared on macOS and Linux. On macOS the port also builds its Metal backend library (`NO_METAL=OFF` in its portfile), which Cré does not link. No transitive dependencies |
 | QuadriFlow | Apache-2 | Remesh |
 | Instant Meshes | BSD-3 | Remesh (orientation fields) |
-| xatlas | MIT | UV |
+| xatlas | MIT (also credits thekla_atlas, MIT, and NVIDIA's code it derives from) | Auto UV (M5, ADR-025). Vendored in `third_party/xatlas` from jpcy/xatlas at commit f700c77 (2022-07-26, head of master; no release tags): `xatlas.cpp`, `xatlas.h`, `LICENSE`, with Cré's light fork (polygon cohesion and per-edge seam costs, `FORK.md`): vcpkg has no `xatlas` port at our baseline. Built as `cre_xatlas` (optimised in every configuration), linked privately by `cre_uv`. No dependencies beyond the C++ standard library and threads |
 | Ptex | BSD-3 | UV-less paint |
 | OpenImageIO | Apache-2 | Image files: EXR, TIFF, PNG, JPEG (M4, ADR-015). vcpkg port `openimageio` 3.1.14 with `default-features` off, so none of the port's features: no tools, viewer, Python, ffmpeg, libraw, OpenCV, OpenJPEG, WebP, HEIF, JPEG XL, GIF or FreeType. Linked only by `cre_io` (`src/io/image`), privately; dynamic on every platform (DLL on Windows). vcpkg.json also pins two of its transitive ports to fewer features: `tiff` (ZIP and JPEG compression, not LZMA) and `minizip-ng` (zlib only: not bzip2, LZMA, zstd, or OpenSSL for WinZip AES on Linux) |
 | MikkTSpace | zlib | Tangent space of baked normal and vector displacement maps (M4, ADR-016). vcpkg port `mikktspace` (2020-10-06, port version 3: Morten Mikkelsen's reference `mikktspace.c` at commit 3e895b4), a static C library linked privately by `cre_bake`. No transitive dependencies |
