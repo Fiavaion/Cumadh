@@ -75,6 +75,7 @@ add_executable(cre_headless
   paint/paint_persistence_test.cpp
   paint/paint_test_support.h
   paint/paint_undo_test.cpp
+  remesh/decimate_test.cpp
   remesh/quad_remesh_test.cpp
   remesh/remesh_options_test.cpp
   remesh/remesh_test_meshes.h
