@@ -420,6 +420,30 @@ bool readObject(Reader& in, std::size_t n, const json::Value& entry, ProjectLoad
         }
         base->freeze = std::move(*mask);
     }
+    // Format v2: the Auto UV controls (ADR-025); a v1 file has none.
+    UvControls controls;
+    if (const json::Value* uvControls = entry.find("uvControls"); uvControls != nullptr) {
+        if (!uvControls->isObject()) {
+            in.error = "\"uvControls\" must be an object";
+            return false;
+        }
+        const std::size_t count = base->vertexCount();
+        for (const auto& [key, mask] :
+             {std::pair<const char*, std::vector<float>*>{"protect", &controls.protect},
+              {"attract", &controls.attract},
+              {"seams", &controls.seams}}) {
+            if (uvControls->find(key) == nullptr) {
+                continue;
+            }
+            std::optional<std::vector<float>> values =
+                in.blob(*uvControls, key, BlobKind::Mask, count,
+                        [&](auto bytes, std::string& error) { return decodeMaskBlob(bytes, count, error); });
+            if (!values) {
+                return false;
+            }
+            *mask = std::move(*values);
+        }
+    }
     MultiresMesh mesh(std::move(*base));
     if (!planLevels(in, *name, *levels, static_cast<std::size_t>(*active), mesh)) {
         return false;
@@ -435,7 +459,7 @@ bool readObject(Reader& in, std::size_t n, const json::Value& entry, ProjectLoad
         in.error = "the active level cannot be shown: " + error;
         return false;
     }
-    project.scene.objects.push_back(SceneObject{*name, std::move(mesh), *visible});
+    project.scene.objects.push_back(SceneObject{*name, std::move(mesh), *visible, std::move(controls)});
 
     std::optional<Material> material;
     if (entry.find("material") != nullptr) {

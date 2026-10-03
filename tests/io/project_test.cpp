@@ -106,7 +106,7 @@ TEST_CASE("a project file holds the documented entries", "[io][project]") {
     const json::Value manifest = manifestOf(saved.file.path());
     REQUIRE(manifest.find("format"));
     CHECK(manifest.find("format")->asString() == "cre-project");
-    CHECK(manifest.find("version")->asNumber() == 1.0);
+    CHECK(manifest.find("version")->asNumber() == static_cast<double>(io::kProjectFormatVersion));
     CHECK_FALSE(std::filesystem::exists(saved.file.path().string() + ".tmp"));
 }
 
@@ -274,9 +274,10 @@ TEST_CASE("a project from a newer version is refused, saying so; version 0 is ma
     Saved saved;
     TempFile newer("cre_project_newer", ".cre");
     json::Value manifest = manifestOf(saved.file.path());
-    memberOf(manifest, "version") = json::Value(2);
+    memberOf(manifest, "version") = json::Value(io::kProjectFormatVersion + 1);
     rewrite(saved.file.path(), newer.path(), {{"manifest.json", bytesOf(json::write(manifest))}});
-    requireRefused(newer.path(), "newer version of Cré (project format 2");
+    requireRefused(newer.path(),
+                   "newer version of Cré (project format " + std::to_string(io::kProjectFormatVersion + 1));
     memberOf(manifest, "version") = json::Value(0);
     rewrite(saved.file.path(), newer.path(), {{"manifest.json", bytesOf(json::write(manifest))}});
     requireRefused(newer.path(), "version is 0");

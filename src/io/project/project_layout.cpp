@@ -15,6 +15,10 @@ std::string freezeEntry(std::size_t object, std::size_t level) {
     return objectDir(object) + "/freeze" + std::to_string(level) + ".f32";
 }
 
+std::string uvControlEntry(std::size_t object, std::string_view mask) {
+    return objectDir(object) + "/uv_" + std::string(mask) + ".f32";
+}
+
 std::string detailEntry(std::size_t object, std::size_t level) {
     return objectDir(object) + "/level" + std::to_string(level) + "/detail.f32";
 }
