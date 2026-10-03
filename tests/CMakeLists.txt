@@ -61,6 +61,7 @@ add_executable(cre_headless
   io/project_limits_test.cpp
   io/project_test.cpp
   io/project_test_support.h
+  io/project_uv_test.cpp
   io/stl_test.cpp
   io/temp_file.h
   io/udim_test.cpp
@@ -96,12 +97,16 @@ add_executable(cre_headless
   sculpt/stroke_worker_jobs_test.cpp
   sculpt/stroke_worker_test.cpp
   sculpt/symmetry_golden_test.cpp
-  sculpt/symmetry_test.cpp)
+  sculpt/symmetry_test.cpp
+  uv/unwrap_test.cpp
+  uv/uv_commands_test.cpp
+  uv/uv_test_support.h)
 
 target_include_directories(cre_headless PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}") # test_printers.h
 # cre_ufbx: the FBX export test reads materials and texture paths through ufbx directly.
-target_link_libraries(cre_headless PRIVATE cre_core cre_sculpt cre_bake cre_paint cre_io cre_ufbx
-  Catch2::Catch2WithMain)
+# cre_xatlas: the Auto UV tests compare with stock xatlas's default unwrap.
+target_link_libraries(cre_headless PRIVATE cre_core cre_sculpt cre_bake cre_paint cre_uv cre_io cre_ufbx
+  cre_xatlas Catch2::Catch2WithMain)
 # The golden fixtures (PRD §7), read by the tests and rewritten only by tools/regen_golden.py.
 target_compile_definitions(cre_headless PRIVATE CRE_GOLDEN_DIR="${PROJECT_SOURCE_DIR}/tests/golden")
 # The default stamp and stencil libraries (tools/gen_stamps.py), which the library tests load.
@@ -143,7 +148,7 @@ add_test(NAME cre_headless_imports_no_qt_or_vulkan
 # (OpenImageIO stays in src/io/image, ADR-015). The link graph above cannot show this.
 add_test(NAME cre_headless_sources_include_no_qt_vulkan_or_codecs
   COMMAND "${CMAKE_COMMAND}"
-    "-DDIRS=${PROJECT_SOURCE_DIR}/src/core;${PROJECT_SOURCE_DIR}/src/sculpt;${PROJECT_SOURCE_DIR}/src/bake;${PROJECT_SOURCE_DIR}/src/paint"
+    "-DDIRS=${PROJECT_SOURCE_DIR}/src/core;${PROJECT_SOURCE_DIR}/src/sculpt;${PROJECT_SOURCE_DIR}/src/bake;${PROJECT_SOURCE_DIR}/src/paint;${PROJECT_SOURCE_DIR}/src/uv;${PROJECT_SOURCE_DIR}/third_party/xatlas"
     -P "${PROJECT_SOURCE_DIR}/cmake/CheckHeadlessIncludes.cmake")
 
 # The UDIM numbering has one home, core/image/udim.h, which io, bake, paint and render use.
