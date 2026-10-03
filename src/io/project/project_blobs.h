@@ -23,9 +23,15 @@
 //   ascending) and 64 x (x, y, z) float; entries past vertexCount are zero. A block is
 //   written when any of its values has a bit set; a missing block is all +0.0.
 // MASK v1: uint32 count, then count floats in [0, 1].
+// GUID v1 (an object's guide curves, ADR-026; optional, so files without it read as before):
+//   uint32 base topology hash, low then high half (core/multires/guide_curves.h); uint32
+//   curveCount, pointCount; curveCount x uint32 points per curve (each at least 2, summing to
+//   pointCount); pointCount x (uint32 base face, uint32 corner, float s, float t), s and t in
+//   [0, 1]. Faces are checked against the base by the reader, which knows it.
 
 #include "core/math/vec.h"
 #include "core/mesh/mesh.h"
+#include "core/multires/guide_curves.h"
 #include "core/multires/sculpt_layers.h"
 
 #include <cstdint>
@@ -66,6 +72,14 @@ std::optional<uint64_t> meshBlobBytes(std::span<const uint8_t> head, std::string
 std::optional<uint64_t> offsetsBlobBytes(std::span<const uint8_t> head, std::size_t vertexCount,
                                          std::string& error);
 uint64_t maskBlobBytes(std::size_t count);
+
+std::vector<uint8_t> encodeGuidesBlob(const GuideCurves& guides);
+// Exactly `curves` curves of `points` points in all (the manifest's counts), each point in
+// its face's [0, 1] square; nothing (with `error`) otherwise. guidesBlobBytes: its size.
+inline constexpr std::size_t kGuidesHeadBytes = 32;
+uint64_t guidesBlobBytes(uint64_t curves, uint64_t points);
+std::optional<GuideCurves> decodeGuidesBlob(std::span<const uint8_t> blob, uint64_t curves, uint64_t points,
+                                            std::string& error);
 
 // FNV-1a over the bits of the positions, as 16 hex digits: what a level's rebuilt final
 // positions are checked against on load.

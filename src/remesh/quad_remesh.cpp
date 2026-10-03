@@ -1,5 +1,7 @@
 #include "remesh/quad_remesh.h"
 
+#include "remesh/guide_field.h"
+
 // QuadriFlow (third_party/quadriflow). Only this file includes it.
 #include <optimizer.hpp>
 #include <parametrizer.hpp>
@@ -92,6 +94,51 @@ void constrainBoundary(qflow::Hierarchy& h) {
             h.mCO[0].col(i1) = p1;
             h.mCQ[0].col(i0) = h.mCQ[0].col(i1) = edge;
             h.mCQw[0][i0] = h.mCQw[0][i1] = h.mCOw[0][i0] = h.mCOw[0][i1] = 1.0;
+        }
+    }
+}
+
+// Guide curves (FieldConstraints::guides, guide_field.h) on the hierarchy's finest level, in
+// two passes, as Instant Meshes constrains its strokes. The hard pass, before the constraints
+// are carried up, sets weight 1 on every vertex within the band: QuadriFlow carries a
+// constrained vertex's direction to the coarser levels, so the coarse fields turn with the
+// curves too. The soft pass, after, eases the vertices between the band and the reach
+// toward the curve with guideWeight (carried up, those weights would turn hard: QuadriFlow
+// makes every carried weight 1). A vertex a constraint already holds as firmly (an open or
+// frozen border) keeps it. QuadriFlow's coordinates are the normalised ones (world =
+// normalised * scale + offset). Tried and rejected (ADR-026): the same per-level weights on
+// every level (coarse vertices far from a loop get its tangent: worse quads), position (line)
+// constraints on the band (no better), a wider band or reach (worse alignment).
+void constrainToGuides(qflow::Hierarchy& h, const FieldConstraints& constraints, double scale,
+                       const Eigen::Vector3d& offset, bool hard) {
+    std::vector<std::vector<Vec3>> curves = constraints.guides;
+    for (std::vector<Vec3>& curve : curves) {
+        for (Vec3& p : curve) {
+            p = {static_cast<float>((p.x - offset.x()) / scale),
+                 static_cast<float>((p.y - offset.y()) / scale),
+                 static_cast<float>((p.z - offset.z()) / scale)};
+        }
+    }
+    const auto band = static_cast<float>(constraints.guideBand / scale);
+    const auto reach = static_cast<float>(constraints.guideReach / scale);
+    const GuideField field(curves, hard ? band : reach);
+    for (Eigen::Index i = 0; i < h.mV[0].cols(); ++i) {
+        const Eigen::Vector3d v = h.mV[0].col(i);
+        const GuideField::Nearest closest =
+            field.nearest({static_cast<float>(v.x()), static_cast<float>(v.y()), static_cast<float>(v.z())});
+        if (!closest.found) {
+            continue;
+        }
+        const double weight = hard ? 1.0 : guideWeight(closest.distance, band, reach);
+        if (weight <= h.mCQw[0][i]) {
+            continue;
+        }
+        const Eigen::Vector3d n = h.mN[0].col(i);
+        Eigen::Vector3d q(closest.tangent.x, closest.tangent.y, closest.tangent.z);
+        q -= n * n.dot(q);
+        if (q.squaredNorm() > 1e-12) {
+            h.mCQ[0].col(i) = q.normalized();
+            h.mCQw[0][i] = weight;
         }
     }
 }
@@ -224,7 +271,14 @@ QuadRemeshOutput run(const QuadRemeshInput& input, const RemeshControl& control)
             }
         }
     }
+    const bool guided = !input.constraints.guides.empty() && input.constraints.guideReach > 0.0f;
+    if (guided) {
+        constrainToGuides(h, input.constraints, scale, offset, true);
+    }
     h.propagateConstraints();
+    if (guided) {
+        constrainToGuides(h, input.constraints, scale, offset, false);
+    }
 
     qflow::Optimizer::optimize_orientations(h);
     field->ComputeOrientationSingularities();

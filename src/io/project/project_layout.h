@@ -31,6 +31,7 @@ std::string freezeEntry(std::size_t object, std::size_t level);
 std::string detailEntry(std::size_t object, std::size_t level);
 std::string layerEntry(std::size_t object, std::size_t level, uint32_t layer);
 std::string materialEntry(std::size_t object);
+std::string guidesEntry(std::size_t object);
 std::string paintChannelEntry(std::size_t object, paint::PaintChannel channel);
 std::string paintImageEntry(std::size_t object, const paint::ChannelStack& stack, uint32_t layer, int udim);
 

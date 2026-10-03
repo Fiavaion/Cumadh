@@ -11,6 +11,8 @@ add_library(cre_remesh STATIC
   closest_point.cpp
   frozen_border.h
   frozen_border.cpp
+  guide_field.h
+  guide_field.cpp
   mesh_cleanup.h
   mesh_cleanup.cpp
   quad_remesh.h

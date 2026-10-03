@@ -48,6 +48,8 @@ add_library(cre_core STATIC
   mesh/topological_mirror.h
   mesh/topological_mirror.cpp
   mesh/triangulate.cpp
+  multires/guide_curves.h
+  multires/guide_curves.cpp
   multires/memory_estimate.h
   multires/memory_estimate.cpp
   multires/mirror_levels.h
@@ -65,6 +67,8 @@ add_library(cre_core STATIC
   undo/command.h
   undo/freeze_commands.h
   undo/freeze_commands.cpp
+  undo/guide_commands.h
+  undo/guide_commands.cpp
   undo/level_commands.h
   undo/level_commands.cpp
   undo/layer_commands.h
