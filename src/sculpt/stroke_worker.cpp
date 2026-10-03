@@ -109,13 +109,36 @@ void StrokeWorker::run() {
         }
         process(batch);
     }
-    if (m_engine || m_freeze ||
-        m_custom) { // a stroke begun but never ended: end it so its edits can be undone
+    if (m_open) { // a stroke begun but never ended: end it so its edits can be undone
         std::deque<Item> end(1);
         end.front().kind = Item::Kind::End;
         end.front().label = "Stroke";
         process(end);
     }
+}
+
+void StrokeWorker::runJob(Item& item) {
+    ThreadFailure failure;
+    {
+        std::unique_lock<std::timed_mutex> jobLock;
+        if (item.meshLock) {
+            jobLock = std::unique_lock<std::timed_mutex>(*item.meshLock);
+        }
+        failure = runCatching(item.job);
+    }
+    item.keepAlive.reset();
+    if (failure.failed() && m_finished) {
+        // Reported like a stroke that did nothing, so the owner can say so.
+        StrokeOutcome outcome;
+        outcome.failure = failure;
+        outcome.job = true;
+        m_finished(outcome);
+    }
+    {
+        const std::lock_guard lock(m_mutex);
+        --m_strokes;
+    }
+    m_idle.notify_all();
 }
 
 void StrokeWorker::process(std::deque<Item>& batch) {
@@ -143,80 +166,85 @@ void StrokeWorker::process(std::deque<Item>& batch) {
             m_mesh = std::move(item.mesh);
             m_object = item.object;
             m_meshLock = std::move(item.meshLock);
+            m_open = true;
+            m_started = false;
+            m_failure = {};
+            m_begun = false;
             lockMesh();
-            if (item.custom) { // a paint stroke (WorkerStroke)
-                m_custom = std::move(item.custom);
-                m_started = m_custom->begin(m_pool);
-            } else if (item.settings.brush == BrushKind::Freeze) { // paints the mask (freeze_stroke.h)
-                m_freeze = std::make_unique<FreezeStroke>(*m_mesh, item.settings, item.camera);
-                m_started = m_freeze->begin();
-            } else {
-                m_engine = std::make_unique<StrokeEngine>(*m_mesh, item.settings, item.camera, &m_pool);
-                m_started = m_engine->begin();
-            }
+            guarded([&] {
+                if (item.custom) { // a paint stroke (WorkerStroke)
+                    m_custom = std::move(item.custom);
+                    m_started = m_custom->begin(m_pool);
+                } else if (item.settings.brush == BrushKind::Freeze) { // paints the mask (freeze_stroke.h)
+                    m_freeze = std::make_unique<FreezeStroke>(*m_mesh, item.settings, item.camera);
+                    m_started = m_freeze->begin();
+                } else {
+                    m_engine = std::make_unique<StrokeEngine>(*m_mesh, item.settings, item.camera, &m_pool);
+                    m_started = m_engine->begin();
+                }
+            });
+            m_begun = m_started;
             break;
         case Item::Kind::Sample:
-            if ((m_engine || m_freeze || m_custom) && m_started) {
+            if (m_open && m_started) {
                 lockMesh();
                 const auto adding = Clock::now();
-                if (m_engine) {
-                    m_engine->add(item.sample.sample, item.sample.viewportPixels);
-                } else if (m_custom) {
-                    m_custom->add(item.sample.sample, item.sample.viewportPixels);
-                } else {
-                    m_freeze->add(item.sample.sample, item.sample.viewportPixels);
-                }
+                guarded([&] {
+                    if (m_engine) {
+                        m_engine->add(item.sample.sample, item.sample.viewportPixels);
+                    } else if (m_custom) {
+                        m_custom->add(item.sample.sample, item.sample.viewportPixels);
+                    } else {
+                        m_freeze->add(item.sample.sample, item.sample.viewportPixels);
+                    }
+                });
                 m_samplesMs += milliseconds(Clock::now() - adding);
                 if (item.sample.receivedNs != 0 && item.sample.receivedNs < sourceNs) {
                     sourceNs = item.sample.receivedNs;
                 }
             }
             break;
-        case Item::Kind::Job: {
-            // Between strokes (the queue keeps order): no stroke is open here.
+        case Item::Kind::Job:
+            if (m_open) {
+                // A stroke is open (the queue put this job behind its Begin): what the job
+                // changes may be what the stroke is using. It runs once the stroke has ended.
+                m_deferred.push_back(std::move(item));
+                break;
+            }
             if (meshLock.owns_lock()) {
                 meshLock.unlock();
             }
-            {
-                std::unique_lock<std::timed_mutex> jobLock;
-                if (item.meshLock) {
-                    jobLock = std::unique_lock<std::timed_mutex>(*item.meshLock);
-                }
-                item.job();
-            }
-            item.keepAlive.reset();
-            {
-                const std::lock_guard lock(m_mutex);
-                --m_strokes;
-            }
-            m_idle.notify_all();
+            runJob(item);
             started = Clock::now();
             break;
-        }
         case Item::Kind::End: {
-            if (!m_engine && !m_freeze && !m_custom) {
+            if (!m_open) {
                 break;
             }
             lockMesh();
             StrokeOutcome outcome;
             outcome.object = m_object;
-            outcome.started = m_started;
+            outcome.started = m_begun;
             const auto finishing = Clock::now();
-            if (m_engine) {
-                outcome.delta = m_engine->finish(std::move(item.label));
-                outcome.stats = m_engine->stats();
-            } else if (m_custom) {
-                outcome.delta = m_custom->finish(std::move(item.label));
-                outcome.stats = m_custom->stats();
-            } else {
-                outcome.delta = m_freeze->finish(std::move(item.label));
-                outcome.stats = m_freeze->stats();
-            }
+            // A stroke that failed still finishes, so what it did before can be undone; a
+            // finish that throws too leaves no record.
+            guarded([&] {
+                if (m_engine) {
+                    outcome.delta = m_engine->finish(std::move(item.label));
+                    outcome.stats = m_engine->stats();
+                } else if (m_custom) {
+                    outcome.delta = m_custom->finish(std::move(item.label));
+                    outcome.stats = m_custom->stats();
+                } else if (m_freeze) {
+                    outcome.delta = m_freeze->finish(std::move(item.label));
+                    outcome.stats = m_freeze->stats();
+                }
+            });
             const auto flushed = Clock::now();
             outcome.finishMs = milliseconds(flushed - finishing);
             m_dabMs += milliseconds(flushed - started);
-            if (m_started) {
-                flushPatch(sourceNs == std::numeric_limits<uint64_t>::max() ? 0 : sourceNs);
+            if (m_begun) {
+                guarded([&] { flushPatch(sourceNs == std::numeric_limits<uint64_t>::max() ? 0 : sourceNs); });
             }
             m_patchMs += milliseconds(Clock::now() - flushed);
             outcome.batches = std::exchange(m_batches, 0);
@@ -225,10 +253,13 @@ void StrokeWorker::process(std::deque<Item>& batch) {
             outcome.patchedVertices = std::exchange(m_patchedVertices, 0);
             outcome.lockWaitMs = std::exchange(m_lockWaitMs, 0.0);
             outcome.samplesMs = std::exchange(m_samplesMs, 0.0);
+            outcome.failure = std::exchange(m_failure, {});
             sourceNs = std::numeric_limits<uint64_t>::max();
             m_engine.reset();
             m_freeze.reset();
             m_custom.reset();
+            m_open = false;
+            m_started = false;
             if (meshLock.owns_lock()) {
                 meshLock.unlock();
             }
@@ -242,15 +273,21 @@ void StrokeWorker::process(std::deque<Item>& batch) {
                 --m_strokes;
             }
             m_idle.notify_all();
+            // The jobs that waited for this stroke, in the order they came.
+            while (!m_deferred.empty()) {
+                Item job = std::move(m_deferred.front());
+                m_deferred.pop_front();
+                runJob(job);
+            }
             started = Clock::now();
             break;
         }
         }
     }
-    if ((m_engine || m_freeze || m_custom) && m_started) {
+    if (m_open && m_started) {
         const auto flushed = Clock::now();
         m_dabMs += milliseconds(flushed - started);
-        flushPatch(sourceNs == std::numeric_limits<uint64_t>::max() ? 0 : sourceNs);
+        guarded([&] { flushPatch(sourceNs == std::numeric_limits<uint64_t>::max() ? 0 : sourceNs); });
         m_patchMs += milliseconds(Clock::now() - flushed);
     }
 }

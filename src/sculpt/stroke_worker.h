@@ -17,10 +17,17 @@
 //
 // Any other kind of stroke (a paint stroke, app/paint_stroke_job.h) comes as a
 // WorkerStroke: the worker runs its samples in the same batches, under the same mesh lock,
-// and calls its flush() where it would build a sculpt patch. Jobs (run()) are queued
-// between strokes and run in order with them, under the worker's ownership of the scene
-// (they count as strokes for strokeInProgress()): what must change paint data on the
-// one thread that paints it.
+// and calls its flush() where it would build a sculpt patch. Jobs (run()) run in order with
+// strokes, under the worker's ownership of the scene (they count as strokes for
+// strokeInProgress()): what must change paint data on the one thread that paints it. A job
+// queued while a stroke is open (a render thread that started again mid-stroke asks for
+// the paint to be sent again) waits until that stroke has ended, so it never changes what
+// an open stroke is using (M4 review F3); jobs keep their order among themselves.
+//
+// Failures: nothing a stroke or job throws leaves the thread (that would end the
+// application, M4 review B1). A stroke whose begin, sample or end throws (running out of
+// memory) stops taking samples, is ended as far as it can be, and its outcome carries the
+// failure; a job that throws is reported through the same callback with an empty stroke.
 //
 // The UI thread only appends to the queue (a mutex and a condition variable; a copy per
 // sample). The worker drains everything queued so far as one batch: it applies the
@@ -47,6 +54,7 @@
 // measure pen sample to upload.
 
 #include "core/input/pointer_sample.h"
+#include "core/math/run_catching.h"
 #include "core/math/vec.h"
 #include "core/math/worker_pool.h"
 #include "core/scene/camera.h"
@@ -102,6 +110,10 @@ struct StrokeOutcome {
     double lockWaitMs = 0.0;
     double samplesMs = 0.0;
     double finishMs = 0.0;
+    // What a stroke's or job's code threw (core/math/run_catching.h); none normally. The delta
+    // (if any) holds what was done before it.
+    ThreadFailure failure;
+    bool job = false; // the outcome of a job (run()) that threw, not of a stroke
 };
 
 using PatchSink =
@@ -180,6 +192,22 @@ class StrokeWorker {
 
     void run();
     void process(std::deque<Item>& batch);
+    // Runs a job item now (no stroke open) and counts it done.
+    void runJob(Item& item);
+    // Runs `work`; if it throws, keeps the first failure for the open stroke's outcome and
+    // stops the stroke taking samples.
+    template <typename Work>
+    bool guarded(Work&& work) {
+        const ThreadFailure failure = runCatching(work);
+        if (!failure.failed()) {
+            return true;
+        }
+        if (!m_failure.failed()) {
+            m_failure = failure;
+        }
+        m_started = false;
+        return false;
+    }
     // Turns the dirty leaves of the stroke's level into a patch for the sink.
     void flushPatch(uint64_t sourceNs);
     void push(Item item);
@@ -205,7 +233,11 @@ class StrokeWorker {
     std::shared_ptr<MultiresMesh> m_mesh;
     std::size_t m_object = 0;
     std::shared_ptr<std::timed_mutex> m_meshLock;
-    bool m_started = false;
+    bool m_open = false;         // a stroke has begun and not ended
+    bool m_started = false;      // and it takes samples
+    bool m_begun = false;        // its begin succeeded (it may have written since)
+    ThreadFailure m_failure;     // what the open stroke threw
+    std::deque<Item> m_deferred; // jobs queued while a stroke was open, run when it ends
     uint32_t m_batches = 0;
     double m_dabMs = 0.0;
     double m_patchMs = 0.0;

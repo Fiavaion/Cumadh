@@ -563,6 +563,12 @@ void StrokeController::endStroke() {
 }
 
 void StrokeController::onStrokeFinished(sculpt::StrokeOutcome& outcome) {
+    if (outcome.job) { // a job on the worker threw (M4 review B1): nothing to record
+        //: %1 the error's own (English) description
+        emit message(tr("An update on the stroke worker failed: %1")
+                         .arg(QString::fromStdString(outcome.failure.describe())));
+        return;
+    }
     --m_inFlight;
     ++m_totals.strokes;
     m_totals.batches += outcome.batches;
@@ -578,7 +584,13 @@ void StrokeController::onStrokeFinished(sculpt::StrokeOutcome& outcome) {
     m_totals.lockWaitMs += outcome.lockWaitMs;
     m_totals.samplesMs += outcome.samplesMs;
     m_totals.finishMs += outcome.finishMs;
-    if (!outcome.started) {
+    if (outcome.failure.kind == ThreadFailure::Kind::OutOfMemory) {
+        emit message(tr("The stroke stopped early: there was not enough memory. What it did can be undone."));
+    } else if (outcome.failure.failed()) {
+        //: %1 the error's own (English) description
+        emit message(tr("The stroke stopped early (%1). What it did can be undone.")
+                         .arg(QString::fromStdString(outcome.failure.describe())));
+    } else if (!outcome.started) {
         emit message(tr("The stroke was not applied: the level is not ready yet."));
     }
     if (!outcome.stats.symmetryProblem.empty()) {
