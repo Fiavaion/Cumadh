@@ -221,6 +221,28 @@ TEST_CASE("A paint image whose header claims another size is refused before it i
     requireRefused(bad.path(), "16384 x 16384 pixels");
 }
 
+TEST_CASE("Every paint layer read stays in the account of the open", "[io][project][limits]") {
+    // Twelve 512 x 512 RGBA8 layers (1 MB each decoded) on one quad: each fits a 6 MB budget
+    // alone, all of them do not.
+    Scene scene;
+    scene.objects.push_back(SceneObject{"q", MultiresMesh(unitQuad()), true});
+    auto document = std::make_unique<paint::PaintDocument>();
+    paint::ChannelStack* stack = document->addChannel(paint::PaintChannel::Diffuse, 512);
+    REQUIRE(stack != nullptr);
+    for (int i = 0; i < 12; ++i) {
+        const uint32_t layer = stack->addLayer("layer " + std::to_string(i));
+        stack->layer(layer)
+            ->texels.obtain(paint::TileKey{1001, static_cast<uint32_t>(i)})
+            .store(0, {1, 0, 0, 1});
+    }
+    stack->recompositeAll();
+    TempFile file("cre_project_paint_account", ".cre");
+    io::ProjectSave save{&scene, {}, {document.get()}};
+    REQUIRE(io::saveProject(file.path(), save).ok());
+    requireRefused(file.path(), "of memory to open (objects/0/paint", withBudget(6 * kMiB));
+    REQUIRE(io::loadProject(file.path(), withBudget(64 * kMiB)).ok());
+}
+
 TEST_CASE("Paint layers count against the budget of the open", "[io][project][limits]") {
     Saved saved;
     // The test project's paint alone needs more than 4 MB (several 512 x 512 layers).

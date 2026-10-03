@@ -243,6 +243,23 @@ void NavigationSmokeTest::buildSteps() {
                         ? QString()
                         : QStringLiteral("distance %1, expected %2").arg(after.distance).arg(expected);
          }});
+    // TD-005: 60 notches out (0.9 per notch) took the model past the far plane framing set
+    // (1000 radii); the far plane now moves out with the eye.
+    m_steps.push_back({QStringLiteral("zoom-far-out"),
+                       [this] {
+                           for (int notch = 0; notch < 60; ++notch) {
+                               wheel(-120, centre());
+                           }
+                       },
+                       [meshBounds](const Camera&, const Camera& after) {
+                           const float radius = meshBounds().radius();
+                           return after.farClip > after.distance + radius
+                                      ? QString()
+                                      : QStringLiteral(
+                                            "the model is beyond the far plane (distance %1, far %2)")
+                                            .arg(after.distance)
+                                            .arg(after.farClip);
+                       }});
     // §2: A frames all.
     m_steps.push_back({QStringLiteral("frame-all"), [this] { key(Qt::Key_A, Qt::NoModifier); },
                        [framedOnMesh](const Camera&, const Camera& after) { return framedOnMesh(after); }});
