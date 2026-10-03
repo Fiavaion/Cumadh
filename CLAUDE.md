@@ -145,6 +145,19 @@ direct tests — do not touch shared/common code unless a failing test proves yo
 - **Green tests are not done.** A viewport, brush, or any visually-observable change is
   verified by running the app and looking at it, not by test output alone.
 
+## Verification tiers (user decision 2026-10-03: avoid repeated full-matrix runs)
+
+- **Every slice:** one Windows configuration, build, full `ctest` once; a regression
+  test for each bug fixed. No mutation runs, extra platforms or benchmarks unless the
+  slice touches a PRD performance criterion.
+- **Hard-to-reverse design (threading, file format, GPU pipeline):** one focused review
+  of that change when it lands.
+- **End of milestone:** one fresh-context review; fix blockers only (crash, data loss,
+  security, a failed PRD must). Everything else goes to the TECHNICAL_DEBT.md backlog.
+- **Final regression pass (M6):** mutation testing, every platform, every benchmark,
+  real-app and accessibility checks, and the backlog.
+- CI runs the platform matrix; local Linux/clang checks only while CI is unavailable.
+
 # Continuity
 
 - `docs/STATUS.md` — the restart package: what works, what's broken, next tasks,
