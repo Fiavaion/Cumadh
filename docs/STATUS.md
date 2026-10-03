@@ -13,6 +13,43 @@ load and needed a user decision (TD-011): **resolved by GPU painting (ADR-023, b
 slice (`.cre` v1, OBJ/FBX export, Extract Texture Maps), its paint wired to
 `PaintController` as the one owner.
 
+### M5 slice 3b: guide curves (ADR-026; branch `m5-guides` on `m5-remesh`, 2026-10-03)
+
+Mesh > Guide Curves (Cré extension, PRD M5): Draw Guide Curves (a mode; Ctrl erases), Clear
+Guide Curves, Show Guide Curves. Curves are stored per object, anchored on the base (face, child
+quad, point), so they hold on every level and move with sculpting; drawn on the stroke worker
+with Mirror (all four kinds), undoable, drawn as an orange overlay; saved in `.cre` under the
+optional key `guideCurves` (`GUID` blob, sized from the manifest, ADR-020's bounded reading).
+Remesh dialog: "Follow the guide curves" and "Density along curves" (1-4 x). Constraints:
+QuadriFlow orientation constraints, hard on half a quad, carried up its hierarchy, eased out to
+two quads (Instant Meshes' method, no code copied). No new dependency.
+
+**PRD M5 must "Guide curves visibly steer edge flow on the test head (loops around eyes/mouth) —
+visual golden test with reviewer sign-off": evidence ready, the sign-off is the user's.** The
+pair `tests/golden/guides_off.png` and `tests/golden/guides_on.png` (the generated test head,
+`makeTestHead`, remeshed to 10 000 quads without and with loops drawn round its eyes and mouth
+through the pen path; wireframe with the curves over it): in `guides_on.png` the edge loops
+circle the eyes and the mouth; two fan-shaped high-valence vertices above the eyes
+(TD-GUIDES-2). Measured proxy (mean folded angle between new edges within half a quad of the
+curves and the curves; a uniform spread is 22.5):
+
+| Run | Without guides | With guides |
+|---|---|---|
+| `[guides]` headless, 80-cell head, 10 000 quads | 22.0 deg (35 % within 15 deg) | **12.6 deg (69 % within 15 deg)** |
+| `cre --smoke-guides`, curves drawn through the pen path | 22.0 deg | **16.7 deg** |
+
+The figure moves by several degrees with small input changes (QuadriFlow's integer solve:
+13.6-19 on near inputs while tuning), so the tests check a margin (with < 0.85 x without), not a
+value. Steering needs a loop about seven quads across; at 2 000 quads the field turns but the
+quads do not (TD-GUIDES-2). Remesh time with guides 24.0 s against 23.7 s without (headless,
+debug, QuadriFlow optimised): no measurable cost. Curve density 3 x: edges near the curves 0.067
+against 0.086.
+
+**Left**: TD-GUIDES-1 (curves do not follow the object through a remesh or Delete Lower Levels;
+undo brings them back), -2 (fans, small loops), -3 (one-pixel overlay); TD-014's loop snapping
+(owned by "the guide-curves slice") was not done: guides are orientation constraints, not loops
+placed exactly on the curves.
+
 ### M5 slice 1: remesh and reprojection (ADR-024; branch `m5-remesh`, 2026-10-03)
 
 Mesh > Remesh… (Cré extension, PRD M5): QuadriFlow vendored in `third_party/quadriflow`

@@ -85,7 +85,11 @@ spline over [0,1], baked into a 256-entry LUT per stroke. See `MUDBOX_PARITY.md`
   guide curves; pure-quad option.
 - Plan: QuadriFlow as the default engine; add guide-curve → orientation-field
   constraints (Instant Meshes approach) in M5. Polygroup-aware boundaries via hard
-  edge constraints. Target-polycount, adaptive density, symmetry.
+  edge constraints. Target-polycount, adaptive density, symmetry. As built (M5 guides slice,
+  ADR-026): curves drawn on the surface set QuadriFlow's orientation constraints (CQ, CQw,
+  the arrays QuadriFlow kept from Instant Meshes) as Instant Meshes constrains its strokes:
+  hard on a band half a quad wide, carried up the hierarchy, eased out to two quads on the
+  finest level. Loops follow the curves once a loop spans about seven quads.
 
 ### 3.5 Auto UV
 - **xatlas** (MIT): charting + parameterisation + packing with good defaults.
@@ -177,7 +181,7 @@ the first commit. Rationale in PRD §Decisions D1–D3.
 | Boykov-Kolmogorov max flow (Blender's `extern/quadriflow/patches/boykov_kolmogorov_max_flow.hpp`) | MIT (adapted from Boost.Graph's header, Copyright 2006 Stephan Diederich, which Boost offers under MIT or BSL-1.0) | QuadriFlow's integer solve without Boost (M5). Vendored in `third_party/quadriflow/3rd/boykov_kolmogorov` |
 | PCG32 (Wenzel Jakob's tiny version, as bundled by QuadriFlow) | Apache-2 | QuadriFlow's random initial field (M5). One header |
 | OpenMP runtime (MSVC `vcomp`, GCC `libgomp`) | compiler runtime (libgomp: GPL-3 with the GCC Runtime Library Exception) | QuadriFlow's parallel field solves (M5), where the compiler has OpenMP; not on Apple clang (it would need libomp, a new dependency). Part of the compiler's runtime, not a library Cré adds |
-| Instant Meshes | BSD-3 | Remesh (orientation fields) |
+| Instant Meshes | BSD-3 | Remesh (orientation fields). The guide curves (M5, ADR-026) follow its method for stroke constraints (Jakob et al., "Instant Field-Aligned Meshes", SIGGRAPH Asia 2015) on QuadriFlow's arrays; no Instant Meshes code is copied, so no notice is carried. Any code taken from it later keeps its BSD-3 notice in the file |
 | xatlas | MIT | UV |
 | Ptex | BSD-3 | UV-less paint |
 | OpenImageIO | Apache-2 | Image files: EXR, TIFF, PNG, JPEG (M4, ADR-015). vcpkg port `openimageio` 3.1.14 with `default-features` off, so none of the port's features: no tools, viewer, Python, ffmpeg, libraw, OpenCV, OpenJPEG, WebP, HEIF, JPEG XL, GIF or FreeType. Linked only by `cre_io` (`src/io/image`), privately; dynamic on every platform (DLL on Windows). vcpkg.json also pins two of its transitive ports to fewer features: `tiff` (ZIP and JPEG compression, not LZMA) and `minizip-ng` (zlib only: not bzip2, LZMA, zstd, or OpenSSL for WinZip AES on Linux) |
