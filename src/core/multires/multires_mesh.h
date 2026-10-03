@@ -221,6 +221,19 @@ class MultiresMesh {
     // False, with nothing changed, if a vertex is out of range or the spans differ.
     bool setFreeze(std::size_t index, std::span<const uint32_t> vertices, std::span<const float> values);
 
+    // Replaces the base's UVs (one per base corner, or empty for none) and gives every
+    // level above the UVs subdivision derives from them (subdivideUvs, as adding the level
+    // did), so a level's UVs are always a function of the base's (ADR-025). Positions,
+    // offsets, masks and staleness do not change; the BVHs keep their order. Bumps
+    // uvGeneration(). False, with nothing changed and `error` set, if `uvs` does not
+    // match the base's corners or OpenSubdiv refuses a level. Called by the Auto UV command
+    // (src/uv/uv_commands.h), so every change is undoable; the GPU must upload the shown
+    // level again (its display vertices split at UV seams).
+    bool setBaseUvs(std::vector<Vec2> uvs, std::string* error = nullptr);
+    // Changes with every setBaseUvs: what caches of UV-derived data (paint's UV coverage)
+    // compare to notice new UVs.
+    uint64_t uvGeneration() const { return m_uvGeneration; }
+
     // Level `index`'s sculpt layers. Changed only by the layer commands
     // (core/undo/layer_commands.h), so that every change is undoable.
     const LayerStack& layers(std::size_t index) const { return m_levels[index].layers; }
@@ -274,6 +287,7 @@ class MultiresMesh {
     bool m_editsUnknown = false; // the base changed under stale levels: re-smooth them in full
     bool m_partialResmoothing = true;
     ResmoothStats m_resmoothStats;
+    uint64_t m_uvGeneration = 0;
 };
 
 } // namespace cre

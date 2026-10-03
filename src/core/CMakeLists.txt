@@ -82,6 +82,7 @@ add_library(cre_core STATIC
   scene/navigation.cpp
   scene/scene.h
   scene/scene.cpp
+  scene/uv_controls.h
   input/hotkey_map.h
   input/hotkey_map.cpp
   input/input_recorder.h

@@ -83,7 +83,7 @@ struct FaceVaryingUvs {
     std::vector<Far::Index> valueOfCorner;
 };
 
-FaceVaryingUvs weldUvs(const Mesh& mesh) {
+FaceVaryingUvs weldUvs(const Mesh& mesh, std::span<const Vec2> cornerUvs) {
     // vertex -> corners, as compressed rows.
     std::vector<uint32_t> starts(mesh.positions.size() + 1, 0);
     for (const uint32_t vertex : mesh.corners) {
@@ -107,7 +107,7 @@ FaceVaryingUvs weldUvs(const Mesh& mesh) {
         const std::size_t firstValue = result.values.size();
         for (uint32_t i = starts[v]; i < starts[v + 1]; ++i) {
             const uint32_t corner = cornersOfVertex[i];
-            const Vec2 uv = mesh.uvs[corner];
+            const Vec2 uv = cornerUvs[corner];
             std::size_t value = firstValue;
             while (value < result.values.size() && !(result.values[value] == uv)) {
                 ++value;
@@ -180,6 +180,25 @@ void propagateFreeze(const Far::PrimvarRefiner& primvars, const std::vector<floa
     }
 }
 
+// The new level's UVs, one per corner in its face order: `uvs` (face-varying channel 0
+// of `refiner`) interpolated by the face-varying rules (FVAR_LINEAR_CORNERS_ONLY).
+std::vector<Vec2> fineCornerUvs(const Far::TopologyRefiner& refiner, const Far::PrimvarRefiner& primvars,
+                                const FaceVaryingUvs& uvs) {
+    const Far::TopologyLevel& fine = refiner.GetLevel(1);
+    std::vector<Vec2> fineValues(static_cast<std::size_t>(fine.GetNumFVarValues(0)));
+    PrimvarArray<Vec2> fineUvs{fineValues.data()};
+    primvars.InterpolateFaceVarying(1, ConstPrimvarArray<Vec2>{uvs.values.data()}, fineUvs, 0);
+    std::vector<Vec2> corners;
+    corners.reserve(static_cast<std::size_t>(fine.GetNumFaceVertices()));
+    for (int f = 0; f < fine.GetNumFaces(); ++f) {
+        const Far::ConstIndexArray values = fine.GetFaceFVarValues(static_cast<Far::Index>(f), 0);
+        for (int i = 0; i < values.size(); ++i) {
+            corners.push_back(fineValues[static_cast<std::size_t>(values[i])]);
+        }
+    }
+    return corners;
+}
+
 } // namespace
 
 bool cornersInRange(const Mesh& mesh) {
@@ -208,7 +227,7 @@ SubdivisionResult subdivide(const Mesh& coarse, std::span<const Vec3> positions)
     const bool withUvs = !coarse.uvs.empty();
     FaceVaryingUvs uvs;
     if (withUvs) {
-        uvs = weldUvs(coarse);
+        uvs = weldUvs(coarse, coarse.uvs);
     }
     std::unique_ptr<Far::TopologyRefiner> refiner = refineOnce(coarse, withUvs ? &uvs : nullptr);
     if (!refiner) {
@@ -243,19 +262,33 @@ SubdivisionResult subdivide(const Mesh& coarse, std::span<const Vec3> positions)
     }
 
     if (withUvs) {
-        std::vector<Vec2> fineValues(static_cast<std::size_t>(fine.GetNumFVarValues(0)));
-        PrimvarArray<Vec2> fineUvs{fineValues.data()};
-        primvars.InterpolateFaceVarying(1, ConstPrimvarArray<Vec2>{uvs.values.data()}, fineUvs, 0);
-        mesh.uvs.resize(mesh.corners.size());
-        std::size_t out = 0;
-        for (std::size_t f = 0; f < faceCount; ++f) {
-            const Far::ConstIndexArray values = fine.GetFaceFVarValues(static_cast<Far::Index>(f), 0);
-            for (int i = 0; i < values.size(); ++i) {
-                mesh.uvs[out++] = fineValues[static_cast<std::size_t>(values[i])];
-            }
-        }
+        mesh.uvs = fineCornerUvs(*refiner, primvars, uvs);
     }
     return result;
+}
+
+bool subdivideUvs(const Mesh& coarse, std::span<const Vec2> coarseUvs, std::vector<Vec2>& fineUvs,
+                  std::string& error) {
+    fineUvs.clear();
+    if (coarseUvs.empty()) {
+        return true;
+    }
+    if (coarseUvs.size() != coarse.corners.size()) {
+        error = "the UVs do not match the mesh's corners";
+        return false;
+    }
+    if (error = checkRefinable(coarse); !error.empty()) {
+        return false;
+    }
+    const FaceVaryingUvs uvs = weldUvs(coarse, coarseUvs);
+    const std::unique_ptr<Far::TopologyRefiner> refiner = refineOnce(coarse, &uvs);
+    if (!refiner) {
+        error = "OpenSubdiv cannot subdivide this mesh's topology";
+        return false;
+    }
+    const Far::PrimvarRefiner primvars(*refiner);
+    fineUvs = fineCornerUvs(*refiner, primvars, uvs);
+    return true;
 }
 
 bool smoothInto(const Mesh& coarse, std::span<const Vec3> positions, std::span<Vec3> fine,

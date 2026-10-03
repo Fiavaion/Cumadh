@@ -9,6 +9,7 @@
 
 #include "core/mesh/mesh.h"
 #include "core/multires/multires_mesh.h"
+#include "core/scene/uv_controls.h"
 
 #include <cstddef>
 #include <string>
@@ -23,6 +24,8 @@ struct SceneObject {
     std::string name;  // UTF-8, unique within its scene
     MultiresMesh mesh; // built from a plain Mesh as its base level
     bool visible = true;
+    // Protect, attract and seam masks for Auto UV over the base's vertices (ADR-025).
+    UvControls uvControls{};
 };
 
 struct Scene {

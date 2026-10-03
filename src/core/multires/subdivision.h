@@ -28,6 +28,7 @@
 #include <cstdint>
 #include <span>
 #include <string>
+#include <vector>
 
 namespace cre {
 
@@ -52,6 +53,14 @@ SubdivisionResult subdivide(const Mesh& coarse, std::span<const Vec3> positions)
 // building its faces or UVs. `fine` must have that level's vertex count.
 bool smoothInto(const Mesh& coarse, std::span<const Vec3> positions, std::span<Vec3> fine,
                 std::string& error);
+
+// The UVs of the level above `coarse` for `coarseUvs` (one per corner of `coarse`; its own
+// uvs are not read): one per corner of that level, in its corner order, exactly what
+// subdivide() would give a mesh with those UVs, without building positions. Empty when
+// `coarseUvs` is. What replacing a base's UVs (Auto UV, ADR-025) runs level by level.
+// False, with `error`, on a size mismatch or topology OpenSubdiv refuses.
+bool subdivideUvs(const Mesh& coarse, std::span<const Vec2> coarseUvs, std::vector<Vec2>& fineUvs,
+                  std::string& error);
 
 // Whether every face's corners lie inside mesh.corners and every corner names a vertex
 // of mesh.positions (what readers guarantee, and what OpenSubdiv needs to be safe).
