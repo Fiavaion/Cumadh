@@ -13,12 +13,19 @@ else()
     set(process_memory_source process_memory_linux.cpp)
   endif()
 endif()
+if(APPLE)
+  set(vulkan_environment_source vulkan_environment_apple.cpp)
+else()
+  set(vulkan_environment_source vulkan_environment_other.cpp)
+endif()
 
 add_library(cre_platform STATIC
   crash_handler.h
   ${crash_handler_source}
   process_memory.h
-  ${process_memory_source})
+  ${process_memory_source}
+  vulkan_environment.h
+  ${vulkan_environment_source})
 
 target_include_directories(cre_platform PUBLIC "${PROJECT_SOURCE_DIR}/src")
 target_compile_features(cre_platform PUBLIC cxx_std_20)

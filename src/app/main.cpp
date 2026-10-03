@@ -32,6 +32,7 @@
 #include "paint/tiled_texture.h"
 #include "platform/crash_handler.h"
 #include "platform/tablet_api.h"
+#include "platform/vulkan_environment.h"
 
 #include <QApplication>
 #include <QByteArray>
@@ -501,6 +502,10 @@ int main(int argc, char* argv[]) {
     installTranslation(translator, parser.isSet(languageOption) ? QLocale(parser.value(languageOption))
                                                                 : QLocale::system());
 
+    // Before any Vulkan call: MoltenVK must not compile the paint shaders with fast math.
+    if (const char* set = cre::platform::prepareVulkanEnvironment(); *set != 0) {
+        spdlog::info("Vulkan environment: {}", set);
+    }
     QVulkanInstance vulkan; // must outlive every window that renders with it
     if (!createVulkanInstance(vulkan)) {
         if (smoke) {
