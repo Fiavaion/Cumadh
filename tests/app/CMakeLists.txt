@@ -75,10 +75,12 @@ set_tests_properties(cre_smoke_remesh PROPERTIES LABELS gpu TIMEOUT 300)
 # then Mesh > Remesh without and with them; each new base's wireframe against
 # tests/golden/guides_off.png and guides_on.png (tools/regen_golden.py guides; the reviewer's
 # pair) and the measured edge alignment. Fails on any validation error. Wireframe lines are one
-# framebuffer pixel wide, so the golden is taken at scale factor 1 whatever the screen's.
+# framebuffer pixel wide, so the frame depends on the scale factor: the screen's is switched off
+# and the factor pinned to 1.5, the one the signed-off goldens were taken at (1200 x 900,
+# reduced to 600 x 450), so the test gives the same frame on any screen.
 add_test(NAME cre_smoke_guides COMMAND cre --smoke-guides --golden-dir "${PROJECT_SOURCE_DIR}/tests/golden")
 set_tests_properties(cre_smoke_guides PROPERTIES LABELS gpu TIMEOUT 900
-                     ENVIRONMENT "QT_ENABLE_HIGHDPI_SCALING=0")
+                     ENVIRONMENT "QT_ENABLE_HIGHDPI_SCALING=0;QT_SCALE_FACTOR=1.5")
 
 # Golden brush images (PRD M2 "Each brush has a golden-image test", PRD §7): each
 # brush's recorded stroke on the level-3 sphere, rendered and compared with

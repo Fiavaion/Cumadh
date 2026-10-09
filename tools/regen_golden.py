@@ -55,8 +55,8 @@ TARGETS = {
     "brushes": {"executable": "cre_headless", "tag": "[regen-golden-brushes]", "fixture": "tests/golden/brush_*"},
     "stamp": {"executable": "cre_headless", "tag": "[regen-golden-stamp]", "fixture": "tests/golden/stamp_weights.json"},
     "guides": {"executable": "cre", "args": ["--smoke-guides", "--golden-write", "--golden-dir", "tests/golden"],
-               # Wireframe lines are one framebuffer pixel wide: the scale factor must be 1, as ctest sets it.
-               "env": {"QT_ENABLE_HIGHDPI_SCALING": "0"}, "fixture": "tests/golden/guides_*"},
+               # Wireframe lines are one framebuffer pixel wide: the scale factor is pinned, as ctest pins it.
+               "env": {"QT_ENABLE_HIGHDPI_SCALING": "0", "QT_SCALE_FACTOR": "1.5"}, "fixture": "tests/golden/guides_*"},
     "pbr": {"executable": "cre", "args": ["--smoke-pbr", "--golden-write", "--golden-dir", "tests/golden"],
             "fixture": "tests/golden/pbr_sphere.png"},
 }
