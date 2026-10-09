@@ -256,6 +256,7 @@ masks (`uv_<mask>.f32`, MASK blobs over the base's vertices); version 1 files re
 | ADR-024 | 2026-10-03 | Remesh: QuadriFlow vendored without Boost, `exit()` or minisat (BSD-3-Clause-LBNL; a two-step max flow, SimplicialLLT, OpenMP), behind `cre_remesh` with field constraints as the guide-curve hook; symmetry by cutting, remeshing one half and welding its mirror; the frozen region's smoothed border as feature edges and line constraints; curvature-driven adaptive density; reprojection level by level through the bake's ray casting correspondence; sculpt layers flattened, the freeze mask carried, paint taken off with the old mesh; one undoable whole-mesh swap; a cancellable background job. Amended 2026-10-03: a source over 40 triangles per target quad is decimated to 10 per quad before QuadriFlow (reprojection samples the full source) |
 | ADR-025 | 2026-10-03 | Auto UV: UVs stay per corner of the base, every level's derived by subdivision (`MultiresMesh::setBaseUvs`); xatlas vendored with a light fork (polygons kept whole, per-edge seam costs, forced seams); two passes (charts, then xatlas's packer at the densest texel density that fits N UDIM tiles with a margin); symmetry unwraps one half (ADR-012's topological mirror) and mirrors it about each tile's centre line; protect/attract/seams are base-vertex masks painted with the Freeze brush, undoable, stored in `.cre` v2; one undoable command, run as a cancellable job; paint is kept (not transferred) after a confirmation |
 | ADR-026 | 2026-10-03 | Guide curves: per object, anchored on the base (face, its level-1 child quad, a point in it), so one anchor names a spot on every level and moves with sculpting, used only while the base is the one they were drawn on (a topology hash); drawn and erased on the stroke worker (Ctrl erases, Mirror applies), undoable snapshots; an orange overlay; to the remesher as world polylines on the source level: orientation constraints hard on a half-quad band carried up QuadriFlow's hierarchy and eased out to two quads on the finest level, plus optional density along them; `.cre` key `guideCurves` (GUID blob, sized from the manifest) |
+| ADR-027 | 2026-10-09 | Windows packaging: an unsigned per-machine MSI built with WiX Toolset 5 from a flat `cmake --install` tree (cre.exe, its DLLs found by `RUNTIME_DEPENDENCY_SET`, Qt's two plugins and a `qt.conf`, assets, licence texts); the Visual C++ and OpenMP runtimes app-local via `InstallRequiredSystemLibraries`; one UpgradeCode for ever, a major upgrade every install; Start-menu shortcut and `.cre` file type, no custom actions; signing deferred to a release step |
 
 ADR-009 amended 2026-10-02 (M4 slice 1, TD-006): on dense levels BVH leaves are cut below a base face into *cells* (runs of a lower level's face descendants), so a leaf never exceeds 1024 faces.
 
@@ -2187,3 +2188,70 @@ how they enter the `.cre` format are hard to change once files hold them. Code:
   and the golden pair is the reviewer's evidence. Steering needs room: a loop about seven quads
   across or more; at 2 000 quads the field turns but the quads cannot (TD-019). Time: 24.0 s
   with guides against 23.7 s without (headless debug build, QuadriFlow optimised).
+
+### ADR-027: Windows packaging: WiX 5 MSI, per-machine, app-local runtime
+
+**Status: accepted and implemented (2026-10-09, M6 installer slice).** PRD M6: "Installers:
+signed MSI … Silent-install docs for lab", must "Fresh Windows 11 lab image: silent install,
+launch, sculpt, save, reopen — scripted smoke test"; PRD §5 "MSI (silent-install capable) … no
+network required". The users are students on managed Windows 11 lab fleets that IT deploys
+with SCCM or Intune: per-machine and silent. User decision (2026-10-09): unsigned for now,
+signing a later release step. The UpgradeCode and install layout are hard to change once
+machines have the product installed. Code: `cmake/CreInstall.cmake`, `packaging/windows/`
+(`cre.wxs`, `cre.ico`, `qt.conf`), `src/app/cre.rc`, `tools/package_windows.py`,
+`tools/gen_icon.py`, `tools/msi_smoke.ps1`; user documentation `docs/user/install-windows.md`.
+
+- **Staging through `cmake --install`.** The install rules lay out a flat, self-contained copy:
+  `cre.exe` at the root with everything beside it, as in the build tree, so the app's one
+  path lookup (`<dir of cre.exe>/assets`, `app/alpha_shelf.h`) is the same installed and built.
+  Shaders (SPIR-V, `.spv.inc`) and translations (`.qm` under `:/i18n`) are compiled into the
+  executable, so nothing else is found by path. The DLLs come from
+  `install(RUNTIME_DEPENDENCY_SET)`: resolved transitively from `cre.exe`'s imports in the
+  build output folder (the post-build step copies every DLL there) and Qt's bin folder,
+  excluding System32, WinSxS, API sets and `vulkan-1.dll` (the GPU driver's). Qt's plugins
+  are the two the build tree has always run with (`platforms/qwindows`,
+  `styles/qmodernwindowsstyle`), and a `qt.conf` (`Prefix = .`, `Plugins = .`) stops an
+  installed Qt looking in the build machine's prefix compiled into `Qt6Core.dll`. Third-party
+  licence texts go to `licenses/` (vcpkg's `share/<port>/copyright`, the vendored libraries'
+  files). Rejected: windeployqt (vcpkg's Qt at our baseline builds `qttools` with Linguist
+  only, so there is none; adding the feature changes `vcpkg.json`, and it would ship plugins
+  the tests never ran with); copying the build output folder (it holds test binaries).
+- **Visual C++ runtime: app-local.** `InstallRequiredSystemLibraries` with OpenMP installs
+  `msvcp140*.dll`, `vcruntime140*.dll`, `concrt140.dll` and `vcomp140.dll` (QuadriFlow's
+  OpenMP, ADR-024) from Visual Studio's redistributable folder; the Universal CRT is part of
+  Windows 10 and 11. Microsoft supports local deployment; the cost is that Windows Update does
+  not service these copies, so each release ships the runtime of the toolset it was built with.
+  Rejected: the VC++ merge modules (deprecated by Microsoft); the `vc_redist` bootstrapper
+  (needs a WiX Burn bundle, a second package for IT to deploy, and an EXE instead of an MSI).
+- **WiX Toolset 5, per-machine.** `Scope="perMachine"` (ALLUSERS=1) into
+  `C:\Program Files\Cre`: an ASCII folder name, safe for every script and deployment tool,
+  while the product name, shortcut and Add/Remove Programs entry say "Cré" (code page 1252).
+  Files are harvested with WiX 5's `Files` element from the staging folder (no heat, no file
+  list to keep in step); `cre.exe` alone is authored so the shortcut and file type can name
+  it. Interactive installs use `WixUI_InstallDir` with the Apache-2.0 licence (LICENSE turned
+  into RTF at build time). WiX is a build tool under MS-RL, never shipped (RESEARCH §5).
+  Rejected: CPack's WIX generator (another layer over the same `.wxs`, with its own
+  conventions for upgrade codes and UI); MSIX (lab tooling and silent `msiexec` deployment
+  expect MSI; MSIX needs signing to install at all).
+- **Identity and upgrades.** UpgradeCode `{B7BF5701-D4A3-41E7-8546-A462D09FA81E}`, generated
+  once, never to change (a new one would install beside the old version instead of
+  replacing it). ProductCode new per build. `MajorUpgrade` with `AllowSameVersionUpgrades`:
+  any install replaces the installed copy, a same-version rebuild included (development
+  builds; ICE61 warns about it, accepted), and a downgrade is refused. The MSI version is
+  the CMake project version (major and minor below 256, patch below 65536, checked).
+- **Shell integration, no custom actions.** A Start-menu shortcut (all users), the `.cre`
+  type as ProgId `Cre.Project.1` whose open verb runs `cre.exe "%1"` (`main.cpp` opens a
+  `.cre` argument as a project, any other file is imported), Add/Remove Programs icon from
+  `cre.ico`. The shortcut's key path is an HKCU value because ICE38/43/57 treat the Start
+  menu as profile data. Nothing runs at install time beyond Windows Installer's standard
+  actions, and nothing needs the network.
+- **Icon.** `tools/gen_icon.py` draws Cré's own icon (a shaded lump of clay) procedurally
+  into `cre.ico`; `src/app/cre.rc` embeds it in `cre.exe` as `IDI_ICON1`, which Qt also uses
+  as the default window icon.
+- **Verification.** `tools/msi_smoke.ps1` installs silently, checks files, shortcut, file type
+  and Add/Remove Programs entry, runs the installed `cre.exe` with only Windows' folders on
+  PATH under `--smoke`, `--smoke-render`, `--smoke-concurrency`, `--smoke-tablet` and
+  `--smoke-project` (Qt test locations, so `%LOCALAPPDATA%\Cre` stays untouched, which it
+  checks), then uninstalls and checks everything is gone. One run that imports, sculpts with
+  a brush, saves and reopens the same scene is TD-023. Signing (Authenticode on `cre.exe` and
+  the MSI, with a timestamp) is TD-024.

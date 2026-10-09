@@ -54,6 +54,8 @@ endif()
 
 add_subdirectory(src)
 add_subdirectory(tests)
+# `cmake --install`: a self-contained copy of the app, packaged by tools/package_windows.py.
+include(CreInstall)
 
 # PRD D4: everything below the UI layer must stay Qt- and Vulkan-free.
 foreach(headless_target IN ITEMS cre_core cre_sculpt cre_bake cre_remesh cre_quadriflow cre_paint cre_uv cre_xatlas cre_io cre_platform

@@ -5463,10 +5463,6 @@ Unwrap %1 anyway?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>A mesh file to open.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Show the empty viewport, check that it presents frames of the background colour, then exit. Exit code 0 means pass.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -5572,6 +5568,10 @@ Unwrap %1 anyway?</source>
     </message>
     <message>
         <source>Interface language, e.g. &apos;ga&apos; (Irish) or &apos;en&apos;. Default: the system&apos;s.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A mesh file to import or a .cre project to open.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
