@@ -119,6 +119,35 @@ TEST_CASE("A UV control mask of the wrong size is refused", "[io][project][uv]")
     requireRefused(bad.path(), "uv_seams.f32");
 }
 
+TEST_CASE("The UV control masks count against the memory budget of the open", "[io][project][uv][limits]") {
+    // The smallest CPU budget each file opens with, found by bisection: all three masks are
+    // kept with the object, so they must raise it by at least their size (M5 review: they
+    // were read without being held, unlike guide curves).
+    const auto smallestBudget = [](const std::filesystem::path& path) {
+        uint64_t refused = 0;
+        uint64_t opened = uint64_t{4} << 30;
+        while (opened - refused > 1) {
+            const uint64_t middle = refused + (opened - refused) / 2;
+            io::ProjectControl control;
+            control.budget = MemoryBudget{middle, 0};
+            (io::loadProject(path, control).ok() ? opened : refused) = middle;
+        }
+        return opened;
+    };
+    const Scene masked = unwrappedScene();
+    Scene plain = unwrappedScene();
+    plain.objects[0].uvControls = {};
+    TempFile maskedFile("cre_project_uv_budget_masked", ".cre");
+    TempFile plainFile("cre_project_uv_budget_plain", ".cre");
+    REQUIRE(io::saveProject(maskedFile.path(), io::ProjectSave{&masked, makeSettings(), {}}).ok());
+    REQUIRE(io::saveProject(plainFile.path(), io::ProjectSave{&plain, makeSettings(), {}}).ok());
+    const uint64_t maskBytes = 3 * masked.objects[0].mesh.base().vertexCount() * sizeof(float);
+    const uint64_t maskedBudget = smallestBudget(maskedFile.path());
+    const uint64_t plainBudget = smallestBudget(plainFile.path());
+    INFO("masked " << maskedBudget << ", plain " << plainBudget << ", masks " << maskBytes);
+    CHECK(maskedBudget >= plainBudget + maskBytes);
+}
+
 TEST_CASE("Auto UV leaves paint layers as they are, and undo restores the UVs they were painted on",
           "[uv][paint][undo]") {
     Scene scene = makeScene();

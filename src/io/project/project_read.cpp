@@ -498,6 +498,7 @@ bool readObject(Reader& in, std::size_t n, const json::Value& entry, ProjectLoad
             if (!values) {
                 return false;
             }
+            in.hold(values->size() * sizeof(float)); // kept with the object, as its guide curves are
             *mask = std::move(*values);
         }
     }
