@@ -2355,3 +2355,56 @@ layouts and the signing set-up are hard to change once machines have the app. Co
   commands and its failure on a missing library); both scripts pass `bash -n`, shellcheck and a
   dry run under bash 3.2 (macOS's); the plists and XML parse. Nothing has run on a Mac or built
   on Linux: TD-035 (macOS) and TD-036 (Linux) hold the exact commands.
+
+### ADR-030: The user guide as Markdown shown in the app; the first-run tutorial
+
+**Status: accepted (2026-10-09, M6 tutorial slice).** PRD M6 deliverable "User docs (mdBook or
+similar), first-run tutorial scene" and must "A student who knows Mudbox completes the tutorial
+scene without documentation (usability test, n ≥ 3)". The guide's format and install location,
+and the first-run flag, are hard to change once lab images and students' settings carry them.
+Code: `src/app/help/` (`docs_locator`, `help_browser`, `hotkey_sheet`, `tutorial_steps`,
+`tutorial_controller`, `tutorial_dock`), `src/app/main_window_help.cpp`,
+`src/app/smoke_tutorial.cpp`, `cmake/CreInstall.cmake`, `cmake/CheckHotkeysDoc.cmake`,
+`tools/gen_tutorial_scene.py`, `assets/tutorial/`, `docs/user/`, `tests/app/`.
+
+- **The guide is plain Markdown in `docs/user/`, shown by Qt.** Help > User Guide (F1) and Help >
+  Hotkeys open a non-modal window (`HelpBrowser`, a `QTextBrowser` reading the `.md` files as
+  Markdown), so the guide works offline on a lab machine and is the same text as the repository.
+  Rejected: mdBook (a new tool the dependency freeze would have to admit, and HTML that the app
+  would still need a browser for); Qt Help / Assistant (qttools is built with Linguist only,
+  LESSON-BUILD-024, and `.qch` needs a build step); a web page (labs may be offline). English only
+  for now (TD-041).
+- **Installed beside the assets, found the same way.** `docs/user/` goes to `<exe>/docs`
+  (Windows and every build tree, by a post-build copy), `Cre.app/Contents/Resources/docs` and
+  `<prefix>/share/cre/docs`; `findDocsDirectory` tries the three relative to the executable (the
+  folder must hold `index.md`) and falls back to the source tree, as `defaultAssetsDirectory`
+  does. The MSI picks the folder up with the rest of the staging tree (`package_windows.py`
+  requires `docs/index.md` and `docs/hotkeys.md`).
+- **The hotkey cheat sheet is generated.** `cre --write-hotkeys-doc <file>` builds the main
+  window without showing it or starting Vulkan and writes every registered command's default key
+  by menu, with a column against MUDBOX_PARITY §8; the ctest `cre_hotkeys_doc_is_current` fails
+  when `docs/user/hotkeys.md` differs. Keys that are platform standards (Quit) are described in
+  words so the page is one file for all systems.
+- **The tutorial watches real state.** Eight steps (navigate; Sculpt brush size and strength;
+  a mirrored stroke; a new level and a level step; a layer with a stroke and a new opacity;
+  freeze; paint; save), each judged from a Qt-free `State` snapshot against the snapshot taken when
+  the step began (counters only grow, so one action completes at most one step). The controller
+  fills the snapshot only when the app is idle (no stroke, level job, undo or project job; the
+  scene is read on the UI thread then, ADR-011) and counts camera changes as navigation only while
+  a mouse button is held or just after a wheel turn, so framing on import is not a tumble. The
+  panel never takes the keyboard focus by itself, and its buttons take it from Tab only, so the
+  steps' single-key hotkeys (B, M, X, P, Space) keep reaching the window.
+- **The tutorial scene is a generated, shipped OBJ** (`assets/tutorial/tutorial_head.obj`,
+  `tools/gen_tutorial_scene.py`): the remesher's test head with UVs, so painting needs no Auto UV
+  step. Rejected: a shipped `.cre` (binary, regenerated on every schema change); generating the
+  head in the app (no UVs without running Auto UV).
+- **First run is a flag in `preferences.ini`** (`tutorial/firstRunDone`), set when the tutorial
+  starts on a launch with no file argument; Help > Start Tutorial runs it again (resuming a
+  closed, unfinished tutorial; Restart begins again after offering to save). Scripted runs use
+  Qt's test locations, so the smoke never touches a user's flag.
+
+Verified: `cre_app_tests` (step rules, the three layouts, every link in the guide resolving,
+every page reachable from the index, the guide window following each link), the hotkey-sheet
+ctest, and `cre --smoke-tutorial` (gpu): first run, the panel's names and the window's keyboard
+checks with the panel shown (`smoke_ui_checks.h`), Skip and Back, all eight steps through real actions and synthetic input, the last page, and every page
+the index links to opened from Help > User Guide in the build tree.
