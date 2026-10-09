@@ -35,6 +35,7 @@ add_executable(cre_headless
   core/input/navigation_scheme_test.cpp
   core/input/pointer_input_test.cpp
   core/json/json_test.cpp
+  core/multires/guide_curves_test.cpp
   core/multires/multires_mesh_test.cpp
   core/multires/sculpt_layers_test.cpp
   core/multires/partial_resmooth_test.cpp
@@ -58,6 +59,7 @@ add_executable(cre_headless
   io/obj_test.cpp
   io/ply_test.cpp
   io/project_file_support.h
+  io/project_guides_test.cpp
   io/project_limits_test.cpp
   io/project_test.cpp
   io/project_test_support.h
@@ -76,6 +78,7 @@ add_executable(cre_headless
   paint/paint_test_support.h
   paint/paint_undo_test.cpp
   remesh/decimate_test.cpp
+  remesh/guide_remesh_test.cpp
   remesh/quad_remesh_test.cpp
   remesh/remesh_options_test.cpp
   remesh/remesh_test_meshes.h

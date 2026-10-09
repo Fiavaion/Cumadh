@@ -13,6 +13,7 @@ constexpr std::array<char, 4> kMagic = {'C', 'R', 'E', 'B'};
 constexpr std::array<char, 4> kMesh = {'M', 'E', 'S', 'H'};
 constexpr std::array<char, 4> kOffsets = {'O', 'F', 'F', 'S'};
 constexpr std::array<char, 4> kMask = {'M', 'A', 'S', 'K'};
+constexpr std::array<char, 4> kGuides = {'G', 'U', 'I', 'D'};
 constexpr uint32_t kVersion = 1;
 constexpr std::size_t kHeaderBytes = 16;
 constexpr uint32_t kBlock = SparseOffsets::kBlockSize;
@@ -365,6 +366,79 @@ std::optional<std::vector<float>> decodeMaskBlob(std::span<const uint8_t> blob, 
         }
     }
     return mask;
+}
+
+uint64_t guidesBlobBytes(uint64_t curves, uint64_t points) {
+    return kGuidesHeadBytes + 4 * curves + 16 * points; // the header, hash and counts, then the data
+}
+
+std::vector<uint8_t> encodeGuidesBlob(const GuideCurves& guides) {
+    ByteWriter out(static_cast<std::size_t>(guidesBlobBytes(guides.curves.size(), guides.pointCount())));
+    out.header(kGuides);
+    out.u32(static_cast<uint32_t>(guides.baseTopology));
+    out.u32(static_cast<uint32_t>(guides.baseTopology >> 32));
+    out.u32(static_cast<uint32_t>(guides.curves.size()));
+    out.u32(static_cast<uint32_t>(guides.pointCount()));
+    for (const GuideCurve& curve : guides.curves) {
+        out.u32(static_cast<uint32_t>(curve.points.size()));
+    }
+    for (const GuideCurve& curve : guides.curves) {
+        for (const SurfaceAnchor& point : curve.points) {
+            out.u32(point.face);
+            out.u32(point.corner);
+            out.f32(point.s);
+            out.f32(point.t);
+        }
+    }
+    return out.take();
+}
+
+std::optional<GuideCurves> decodeGuidesBlob(std::span<const uint8_t> blob, uint64_t curves, uint64_t points,
+                                            std::string& error) {
+    ByteReader in(blob);
+    if (!in.header(kGuides, error)) {
+        return std::nullopt;
+    }
+    uint32_t low = 0;
+    uint32_t high = 0;
+    uint32_t storedCurves = 0;
+    uint32_t storedPoints = 0;
+    if (!in.u32(low) || !in.u32(high) || !in.u32(storedCurves) || !in.u32(storedPoints) ||
+        storedCurves != curves || storedPoints != points || in.remaining() != 4 * curves + 16 * points) {
+        error = "its guide curves do not match the counts the manifest gives";
+        return std::nullopt;
+    }
+    GuideCurves guides;
+    guides.baseTopology = (static_cast<uint64_t>(high) << 32) | low;
+    guides.curves.resize(storedCurves);
+    uint64_t total = 0;
+    for (GuideCurve& curve : guides.curves) {
+        uint32_t count = 0;
+        in.u32(count);
+        total += count;
+        if (count < 2 || total > points) {
+            error = "a guide curve has fewer than two points, or the curves more than the manifest gives";
+            return std::nullopt;
+        }
+        curve.points.resize(count);
+    }
+    if (total != points) {
+        error = "the guide curves hold fewer points than the manifest gives";
+        return std::nullopt;
+    }
+    for (GuideCurve& curve : guides.curves) {
+        for (SurfaceAnchor& point : curve.points) {
+            in.u32(point.face);
+            in.u32(point.corner);
+            in.f32(point.s);
+            in.f32(point.t);
+            if (!(point.s >= 0.0f && point.s <= 1.0f && point.t >= 0.0f && point.t <= 1.0f)) {
+                error = "a guide curve point lies outside its face";
+                return std::nullopt;
+            }
+        }
+    }
+    return guides;
 }
 
 std::string positionsHash(std::span<const Vec3> positions) {

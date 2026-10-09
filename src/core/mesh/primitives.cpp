@@ -110,4 +110,72 @@ Mesh makeQuadSphere(uint32_t n) {
     return mesh;
 }
 
+namespace {
+
+// The test head's features in longitude (about +Y, 0 facing +Z) and latitude (radians).
+constexpr float kEyeLongitude = 0.42f; // either side
+constexpr float kEyeLatitude = 0.2f;
+constexpr float kMouthLatitude = -0.48f;
+
+float gaussian(float x, float sigma) { return std::exp(-(x * x) / (2.0f * sigma * sigma)); }
+
+float headRadius(Vec3 u) {
+    const float longitude = std::atan2(u.x, u.z);
+    const float latitude = std::asin(std::clamp(u.y, -1.0f, 1.0f));
+    float r = 1.0f;
+    for (const float side : {-1.0f, 1.0f}) { // eye sockets
+        r -= 0.12f * gaussian(longitude - side * kEyeLongitude, 0.14f) *
+             gaussian(latitude - kEyeLatitude, 0.14f);
+    }
+    r -= 0.09f * gaussian(longitude, 0.26f) * gaussian(latitude - kMouthLatitude, 0.07f); // mouth
+    r += 0.16f * gaussian(longitude, 0.07f) * gaussian(latitude + 0.08f, 0.12f);          // nose
+    return r;
+}
+
+Vec3 direction(float longitude, float latitude) {
+    return {std::cos(latitude) * std::sin(longitude), std::sin(latitude),
+            std::cos(latitude) * std::cos(longitude)};
+}
+
+} // namespace
+
+Vec3 headSurfacePoint(Vec3 towards) {
+    const Vec3 u = normalize(towards);
+    Vec3 p = u * headRadius(u);
+    p.y *= 1.2f;
+    return p;
+}
+
+Mesh makeTestHead(uint32_t n) {
+    Mesh mesh = makeQuadSphere(n);
+    for (Vec3& p : mesh.positions) {
+        p = headSurfacePoint(p);
+    }
+    return mesh;
+}
+
+std::vector<std::vector<Vec3>> testHeadLoops(uint32_t points) {
+    struct Ellipse {
+        float longitude;
+        float latitude;
+        float halfWidth;
+        float halfHeight;
+    };
+    const Ellipse loops[] = {{-kEyeLongitude, kEyeLatitude, 0.27f, 0.25f},
+                             {kEyeLongitude, kEyeLatitude, 0.27f, 0.25f},
+                             {0.0f, kMouthLatitude, 0.42f, 0.16f}};
+    std::vector<std::vector<Vec3>> result;
+    points = std::max(points, 3u);
+    for (const Ellipse& e : loops) {
+        std::vector<Vec3> loop;
+        for (uint32_t i = 0; i <= points; ++i) {
+            const float a = 6.2831853f * static_cast<float>(i % points) / static_cast<float>(points);
+            loop.push_back(headSurfacePoint(
+                direction(e.longitude + e.halfWidth * std::cos(a), e.latitude + e.halfHeight * std::sin(a))));
+        }
+        result.push_back(std::move(loop));
+    }
+    return result;
+}
+
 } // namespace cre

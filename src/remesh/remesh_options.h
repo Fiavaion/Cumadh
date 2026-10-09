@@ -1,7 +1,8 @@
 #pragma once
 
 // What the user asks of a remesh (PRD M5 "QuadriFlow integration: target polycount,
-// adaptive density, preserve sharp edges, symmetry, keep-freeze-as-boundary"; ADR-024).
+// adaptive density, preserve sharp edges, symmetry, keep-freeze-as-boundary", "Guide curves
+// ... curve density influence"; ADR-024, ADR-026).
 // Cré extension, PRD M5: Mudbox has no remesher, so no MUDBOX_PARITY section applies.
 
 #include "core/math/vec.h"
@@ -12,6 +13,7 @@
 #include <functional>
 #include <limits>
 #include <optional>
+#include <vector>
 
 namespace cre::remesh {
 
@@ -74,6 +76,14 @@ struct RemeshOptions {
     // with keepFrozenBoundary, the frozen region's border kept); QuadriFlow solves on the
     // coarser surface while reprojection still samples the full source. 0: never.
     uint32_t coarseTrianglesPerQuad = kCoarseTrianglesPerQuad;
+    // Guide curves (PRD M5, ADR-026): world-space polylines on the source level's surface
+    // (an object's anchored curves evaluated there, core/multires/guide_curves.h). Edge loops
+    // of the new mesh follow them (guide_field.h); empty: none.
+    std::vector<std::vector<Vec3>> guideCurves;
+    // The density wanted along the guide curves, relative to elsewhere (1: the same, at most
+    // kMaxGuideDensity): "curve density" (PRD M5).
+    float guideDensity = 1.0f;
+    static constexpr float kMaxGuideDensity = 4.0f;
 };
 
 // Progress (0-1, from the working thread) and cancellation (read by the work between its

@@ -107,6 +107,7 @@ FrameState VulkanViewport::frameState() const {
     }
     state.environment = m_environment;
     state.materials = m_materials;
+    state.guideLines = m_guideLines;
     return state;
 }
 
@@ -125,6 +126,11 @@ void VulkanViewport::setStencilOverlay(const render::StencilOverlay& overlay) {
         m_stencil = overlay;
         scheduleFrame();
     }
+}
+
+void VulkanViewport::setGuideLines(std::shared_ptr<const std::vector<Vec3>> lines) {
+    m_guideLines = std::move(lines);
+    scheduleFrame();
 }
 
 void VulkanViewport::setEnvironment(std::shared_ptr<const render::EnvironmentMaps> maps) {

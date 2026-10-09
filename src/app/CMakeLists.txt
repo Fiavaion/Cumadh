@@ -26,6 +26,13 @@ add_executable(cre
   remesh_controller.cpp
   remesh_dialog.h
   remesh_dialog.cpp
+  guide_controller.h
+  guide_controller.cpp
+  guide_stroke_job.h
+  guide_stroke_job.cpp
+  main_window_guides.cpp
+  smoke_guides.h
+  smoke_guides.cpp
   brush_presets.h
   brush_presets.cpp
   check_box_checks.h

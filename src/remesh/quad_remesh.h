@@ -10,13 +10,13 @@
 // extracted. Cancellation is checked between those steps, so a cancel takes effect after
 // the step running (the longest, the index map, is about half the time; docs/STATUS.md M5).
 //
-// Constraints are the hook PRD M5's guide curves will use (a later slice: Instant Meshes'
-// orientation-field constraints): per input vertex, a direction the orientation field
-// should follow and a point the position field should pass through, each with a weight,
-// set on the finest level of QuadriFlow's hierarchy and propagated to the coarser levels
-// before the orientation field is solved. Feature edges (input edges the output must keep
-// as edge loops) go to QuadriFlow's sharp-edge list. Open borders (preserveBoundary) and
-// the frozen region's border (remesh.cpp) use both now.
+// Constraints: per input vertex, a direction the orientation field should follow and a
+// point the position field should pass through, each with a weight, set on the finest
+// level of QuadriFlow's hierarchy and propagated to the coarser levels before the
+// orientation field is solved. Feature edges (input edges the output must keep as edge
+// loops) go to QuadriFlow's sharp-edge list. Open borders (preserveBoundary) and the frozen
+// region's border (remesh.cpp) use both. Guide curves (PRD M5's Instant Meshes
+// orientation constraints, ADR-026) set soft direction constraints on every level.
 //
 // The output may hold a few triangles and degenerate faces; cleanQuadMesh
 // (mesh_cleanup.h) tidies it. Calls on different threads are independent: Cré's changes
@@ -47,8 +47,19 @@ struct FieldConstraints {
     std::vector<Position> positions;
     // Input edges the output keeps as edge loops (QuadriFlow's sharp edges).
     std::vector<Edge> featureEdges;
+    // Guide curves (PRD M5, ADR-026; guide_field.h): world-space polylines on the surface.
+    // On every level of QuadriFlow's hierarchy, after the constraints above are carried up,
+    // each vertex within `guideReach` of a curve has its orientation pulled along the
+    // nearest curve's tangent with guideWeight (1 within `guideBand`), unless a constraint
+    // above holds it at least as firmly. Per level, not carried up: QuadriFlow's
+    // propagation makes every carried weight 1, which would turn the soft falloff hard.
+    std::vector<std::vector<Vec3>> guides;
+    float guideBand = 0.0f;  // world units
+    float guideReach = 0.0f; // world units; > guideBand
 
-    bool empty() const { return directions.empty() && positions.empty() && featureEdges.empty(); }
+    bool empty() const {
+        return directions.empty() && positions.empty() && featureEdges.empty() && guides.empty();
+    }
 };
 
 struct QuadRemeshInput {

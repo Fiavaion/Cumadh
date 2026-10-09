@@ -1,9 +1,9 @@
 # STATUS.md: Cré
 
-Short and current. Updated 2026-10-03 (M5: remesh and Auto UV merged on `m5`, decimation).
+Short and current. Updated 2026-10-09 (M5: guide curves merged on `m5`; all M5 slices in).
 
-**2026-10-09: moving to the work desktop.** Restart from `000_start.md` in the repo root.
-Guide curves are paused on `m5-guides` (pushed, `edb4095`), not yet tested in full.
+**2026-10-09: on the work desktop.** Restart notes in `000_start.md` in the repo root. Guide
+curves are merged into `m5` (below).
 
 ## Now
 
@@ -15,6 +15,72 @@ checks, as before. **New in the paint slice:** PRD M4's 8 k paint latency must i
 load and needed a user decision (TD-011): **resolved by GPU painting (ADR-023, below)**. **Merged since:** the export
 slice (`.cre` v1, OBJ/FBX export, Extract Texture Maps), its paint wired to
 `PaintController` as the one owner.
+
+### M5 on `m5`: guide curves merged (2026-10-09)
+
+`m5-guides` merged into `m5` with `--no-ff`: `m5` now holds all of M5's slices (remesh, Auto UV,
+decimation, guide curves). **PRD M5 must "guide curves steer edge flow": PASS**, on the user's
+sign-off of `tests/golden/guides_off.png` / `guides_on.png` (2026-10-09; goldens unchanged by
+the merge). All four PRD M5 musts now read PASS (the remesh-time and UV-stretch readings
+still wait on the user's decisions); next is the end-of-M5 review.
+
+Merge notes: the guide-curve debt is TD-018..TD-020 (TD-015..017 were taken on `m5`); the
+guides lessons LESSON-API-008 and LESSON-TEST-032 became LESSON-API-009 and LESSON-TEST-034
+(the numbers were taken on `m5`); ADR-026 was free. The `.cre` file stays at format version 2
+and carries both optional per-object keys, `uvControls` (ADR-025) and `guideCurves` (ADR-026).
+
+**Verified** (work desktop, Windows MSVC debug, warnings as errors; one configure and build):
+non-GPU **608/608** (`-LE gpu -j 8`; the Blender import check skipped as before), with a new
+case `Guide curves and Auto UV controls on one object both survive a round trip`. GPU **30/32**
+serially, then: (1) `cre_smoke_guides` failed the same way every run under ctest (guides_off
+mean 4.8) and passed exactly (mean 0.000) when started by hand: edb4095 set
+`QT_ENABLE_HIGHDPI_SCALING=0` for it but the goldens (e633078) were taken at scale 1.5
+(1200 x 900, reduced to 600 x 450). Fixed in the next commit by pinning the test (and
+`tools/regen_golden.py guides`) to scale 1.5 with HiDPI scaling off, so the signed-off images stay
+valid on any screen. (2) `cre_smoke_freeze_scale2` times out in step 0 (no swapchain) on this
+desktop, alone too, **and on the pre-merge `m5` (cd237b6) built here**: `QT_SCALE_FACTOR=2` on
+top of the 150 % screens (three monitors, one portrait); with HiDPI scaling off it runs and fails
+TD-017's way ('by-curvature' 0.48 %). Not caused by the merge; open for the end-of-M5 review.
+Merge fix: `SceneObject` gained a constructor on `m5-guides`, so the v2 reader sets `uvControls`
+after constructing. `.ts` regenerated with `update_translations` (1 356 texts, 25 new).
+clang-format clean; every source under 800 lines.
+
+### M5 slice 3b: guide curves (ADR-026; branch `m5-guides` on `m5-remesh`, 2026-10-03, merged 2026-10-09)
+
+Mesh > Guide Curves (Cré extension, PRD M5): Draw Guide Curves (a mode; Ctrl erases), Clear
+Guide Curves, Show Guide Curves. Curves are stored per object, anchored on the base (face, child
+quad, point), so they hold on every level and move with sculpting; drawn on the stroke worker
+with Mirror (all four kinds), undoable, drawn as an orange overlay; saved in `.cre` under the
+optional key `guideCurves` (`GUID` blob, sized from the manifest, ADR-020's bounded reading).
+Remesh dialog: "Follow the guide curves" and "Density along curves" (1-4 x). Constraints:
+QuadriFlow orientation constraints, hard on half a quad, carried up its hierarchy, eased out to
+two quads (Instant Meshes' method, no code copied). No new dependency.
+
+**PRD M5 must "Guide curves visibly steer edge flow on the test head (loops around eyes/mouth) —
+visual golden test with reviewer sign-off": PASS, signed off by the user on 2026-10-09.** The
+pair `tests/golden/guides_off.png` and `tests/golden/guides_on.png` (the generated test head,
+`makeTestHead`, remeshed to 10 000 quads without and with loops drawn round its eyes and mouth
+through the pen path; wireframe with the curves over it): in `guides_on.png` the edge loops
+circle the eyes and the mouth; two fan-shaped high-valence vertices above the eyes
+(TD-019). Measured proxy (mean folded angle between new edges within half a quad of the
+curves and the curves; a uniform spread is 22.5):
+
+| Run | Without guides | With guides |
+|---|---|---|
+| `[guides]` headless, 80-cell head, 10 000 quads | 22.0 deg (35 % within 15 deg) | **12.6 deg (69 % within 15 deg)** |
+| `cre --smoke-guides`, curves drawn through the pen path | 22.0 deg | **16.7 deg** |
+
+The figure moves by several degrees with small input changes (QuadriFlow's integer solve:
+13.6-19 on near inputs while tuning), so the tests check a margin (with < 0.85 x without), not a
+value. Steering needs a loop about seven quads across; at 2 000 quads the field turns but the
+quads do not (TD-019). Remesh time with guides 24.0 s against 23.7 s without (headless,
+debug, QuadriFlow optimised): no measurable cost. Curve density 3 x: edges near the curves 0.067
+against 0.086.
+
+**Left**: TD-018 (curves do not follow the object through a remesh or Delete Lower Levels;
+undo brings them back), TD-019 (fans, small loops), TD-020 (one-pixel overlay); TD-016's loop
+snapping (owned by "the guide-curves slice") was not done: guides are orientation constraints,
+not loops placed exactly on the curves, so TD-016 now waits for M6 with TD-019.
 
 ### M5 on `m5`: slices 1 and 2 merged, integration fixes, slice 3a decimation (2026-10-03)
 

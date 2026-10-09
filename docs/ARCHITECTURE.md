@@ -255,6 +255,7 @@ masks (`uv_<mask>.f32`, MASK blobs over the base's vertices); version 1 files re
 | ADR-023 | 2026-10-02 | GPU texture painting (amends ADR-002 for paint, ADR-019's display and ADR-022's patches on GPU-mode channels): the stroke worker keeps the CPU front half (sampler, ray cast, faces, binned UV triangles, op and alpha frames) and posts each batch as a job; the render thread runs compute passes over 64 x 64 texel tiles in a per-channel tile pool (a cache of the CPU tiles), composites, writes the display's blocks and mips, and reads back at pen-up; CPU tiles stay authoritative between strokes, undo/save/export unchanged; GPU within 1 LSB of the CPU reference, deterministic per device; CPU path kept for tests and as fallback; one GPU memory ledger for tile pools, masks and pyramids, kept by the caches and the engine alike, and MoltenVK's fast math off (amended 2026-10-03) |
 | ADR-024 | 2026-10-03 | Remesh: QuadriFlow vendored without Boost, `exit()` or minisat (BSD-3-Clause-LBNL; a two-step max flow, SimplicialLLT, OpenMP), behind `cre_remesh` with field constraints as the guide-curve hook; symmetry by cutting, remeshing one half and welding its mirror; the frozen region's smoothed border as feature edges and line constraints; curvature-driven adaptive density; reprojection level by level through the bake's ray casting correspondence; sculpt layers flattened, the freeze mask carried, paint taken off with the old mesh; one undoable whole-mesh swap; a cancellable background job. Amended 2026-10-03: a source over 40 triangles per target quad is decimated to 10 per quad before QuadriFlow (reprojection samples the full source) |
 | ADR-025 | 2026-10-03 | Auto UV: UVs stay per corner of the base, every level's derived by subdivision (`MultiresMesh::setBaseUvs`); xatlas vendored with a light fork (polygons kept whole, per-edge seam costs, forced seams); two passes (charts, then xatlas's packer at the densest texel density that fits N UDIM tiles with a margin); symmetry unwraps one half (ADR-012's topological mirror) and mirrors it about each tile's centre line; protect/attract/seams are base-vertex masks painted with the Freeze brush, undoable, stored in `.cre` v2; one undoable command, run as a cancellable job; paint is kept (not transferred) after a confirmation |
+| ADR-026 | 2026-10-03 | Guide curves: per object, anchored on the base (face, its level-1 child quad, a point in it), so one anchor names a spot on every level and moves with sculpting, used only while the base is the one they were drawn on (a topology hash); drawn and erased on the stroke worker (Ctrl erases, Mirror applies), undoable snapshots; an orange overlay; to the remesher as world polylines on the source level: orientation constraints hard on a half-quad band carried up QuadriFlow's hierarchy and eased out to two quads on the finest level, plus optional density along them; `.cre` key `guideCurves` (GUID blob, sized from the manifest) |
 
 ADR-009 amended 2026-10-02 (M4 slice 1, TD-006): on dense levels BVH leaves are cut below a base face into *cells* (runs of a lower level's face descendants), so a leaf never exceeds 1024 faces.
 
@@ -1959,7 +1960,8 @@ checks), `third_party/quadriflow`, `app/remesh_controller.h`, `app/remesh_dialog
   (`quad_remesh.h`): per input vertex a direction and a point with weights, set on the finest
   level of QuadriFlow's hierarchy and propagated before the orientation field is solved, plus
   feature edges; vertices Initialize adds inside a feature edge take their parents' constraints.
-  The frozen border uses it now; guide curves (Instant Meshes' orientation constraints) fill it.
+  The frozen border uses it now; guide curves (Instant Meshes' orientation constraints) fill it
+  (ADR-026: `FieldConstraints::guides`).
 - **Reprojection** (`reproject.h`). Levels are built on the new base one at a time (ADR-008);
   each vertex looks for the source along its frame's normal with the bake's ray casting
   correspondence (ADR-016, Closest, best-guess search distance), the nearest surface point where
@@ -2116,3 +2118,72 @@ reverse. Code: `src/uv` (`cre_uv`, Qt- and Vulkan-free), `third_party/xatlas`,
   sliver charts); forcing every edge of a painted seam band (slivers again); repairing a split
   polygon by extending its chart (it overlapped neighbours); packing both halves independently
   (twin charts would not stay mirror images); paint transfer in this slice.
+
+### ADR-026: guide curves for the remesher
+
+**Status: accepted and implemented (2026-10-03, M5 guides slice).** PRD M5: "Guide curves painted
+on surface → orientation-field constraints (Instant Meshes method); curve density influence",
+with the must "Guide curves visibly steer edge flow on the test head (loops around eyes/mouth) —
+visual golden test with reviewer sign-off". Cré extension: Mudbox has no remesher and no guide
+curves, so no MUDBOX_PARITY section applies. Where curves live, what they are anchored to and
+how they enter the `.cre` format are hard to change once files hold them. Code:
+`core/multires/guide_curves.h`, `core/undo/guide_commands.h`, `remesh/guide_field.h`,
+`remesh/quad_remesh.cpp` (`constrainToGuides`), `app/guide_controller.h`,
+`app/guide_stroke_job.h`, `io/project` (`GUID` blob); tests `[guides]` (11 cases),
+`cre --smoke-guides`, `tests/golden/guides_off.png` and `guides_on.png`.
+
+- **Storage: per object, anchored on the base.** `SceneObject::guides`: curves of
+  `SurfaceAnchor {base face, corner, s, t}`: the level-1 child quad of the face's corner and a
+  point in it, in the quad's role frame. Catmull-Clark's child numbering (a face's children are
+  consecutive, child j holds the parent's corner j; LESSON-API-004) maps the anchor to any level
+  by walking down (and a hit on any level to an anchor by walking up), so one anchor names the
+  same spot on every level and moves with sculpting; on its own level a point comes back where it
+  was drawn, on others within a tenth of a base face (flat-mesh test). A topology hash of the base
+  (`topologyHash`, positions excluded) says which base the anchors belong to: after a remesh or
+  "Delete Lower Levels" the curves are hidden and unused, and undo brings them back with the old
+  base (TD-018: carrying them across). Rejected: world positions (they drift off a sculpted
+  surface and do not say which level they were on); anchors in `MultiresMesh` (the remesh command
+  would carry them, but every level operation's undo would have to as well).
+- **Drawing** (`app/guide_stroke_job.h`): Mesh > Guide Curves > Draw Guide Curves is a mode like
+  paint mode; a press records input on the UI thread and runs a `sculpt::WorkerStroke` on the
+  stroke worker (ADR-011): each sample, and points every 4 pixels between samples, cast into the
+  shown level and anchored; Ctrl erases the curves within the brush's Size of the stroke. Mirror
+  (ADR-012): World and Local reflect the points, Tangent and Topological carry them through the
+  topological map, and each lands on the nearest surface point. The change is made on the worker
+  and returned as a `GuideCurvesCommand` (before and after sets: curves are kilobytes) for the
+  history (ADR-010); Clear is the same command run as a layer command. The overlay is the
+  objects' curves on their shown levels, lifted 0.2 % of the level's size off the surface, drawn
+  with the wireframe pipeline in orange (TD-020: one pixel wide), plus the curve being drawn.
+- **Constraint model** (`quad_remesh.cpp`). The remesh controller evaluates the curves on the
+  source level (under the mesh lock, with the source) into `RemeshOptions::guideCurves`; with
+  symmetry, curves are mirrored onto the half that is remeshed. On QuadriFlow's finest level:
+  every vertex within half a quad of a curve gets a hard (weight 1) direction constraint along the
+  tangent before the constraints are carried up (QuadriFlow averages them into the coarse levels,
+  so the coarse fields turn with the curves, as Instant Meshes' strokes do); after, the vertices
+  out to two quads get `guideWeight` (smoothstep) soft constraints on the finest level only
+  (carried up they would turn hard). Measured and rejected: the same weights set on every level
+  (coarse vertices far from a loop took its tangent: worse quads), position (line) constraints on
+  the band (no better), a band of 0.75 quad (15.1 against 12.6 degrees), a reach of four quads
+  (19.8), QuadriFlow's adaptive scale for guides alone (a little better at 6 000 quads, twice the
+  time).
+- **Density.** "Density along curves" (1 to 4 times, Remesh dialog) multiplies the wanted density
+  by up to that factor with the same weight and turns adaptive density on (ADR-024's target
+  scale): at 3 times, edges near the curves 0.067 against 0.086 (2 000 quads, 1 678 faces
+  against 1 415).
+- **`.cre`.** An optional per-object manifest key `guideCurves` {file, curves, points} naming
+  `objects/<n>/guides.bin`, a `GUID` v1 blob (project_blobs.h). Read under ADR-020's bounded
+  rules: its size from the manifest's counts (`readExact`), checked against the open's memory
+  account before it is read, every point checked against the base; a set whose hash names another
+  base is left out with a warning (none is written). Files without the key read as before; the
+  key needs no version bump of its own: the file stays at format version 2 (ADR-025), whose
+  optional `uvControls` is added the same way.
+- **Acceptance (PRD M5 guide must).** The test head (`makeTestHead`: eye and mouth sockets, a
+  nose; generated, as no head in the tests had sockets) remeshed to 10 000 quads without and with
+  loops round the eyes and mouth: mean folded angle between the new edges within half a quad of
+  the curves and the curves 22.0 degrees without (a uniform spread gives 22.5), 12.6 with (69 %
+  within 15 degrees against 35 %; headless, 80-cell head); in the app with the curves drawn
+  through the pen path 22.0 and 16.7. The figure moves by several degrees with small changes of
+  the input (QuadriFlow's integer solve), so the tests check a margin (with below 0.85 of without)
+  and the golden pair is the reviewer's evidence. Steering needs room: a loop about seven quads
+  across or more; at 2 000 quads the field turns but the quads cannot (TD-019). Time: 24.0 s
+  with guides against 23.7 s without (headless debug build, QuadriFlow optimised).

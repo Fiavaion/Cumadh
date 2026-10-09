@@ -7,6 +7,7 @@
     python tools/regen_golden.py brushes --images                # ... and their reference images
     python tools/regen_golden.py stamp                           # the stamp weight grid
     python tools/regen_golden.py pbr                             # the lit-shading image
+    python tools/regen_golden.py guides                          # the guide-curve remesh pair
 
 Golden outputs change only through this script, and only on purpose: after running it,
 review `git diff tests/golden` line by line and explain the change in the commit
@@ -35,9 +36,15 @@ Targets:
           environment and lights (ADR-018). Runs `cre --smoke-pbr --golden-write` (needs a
           GPU and the cre build); the smoke test's other checks must pass too. Look at the
           image: it encodes the whole lighting model.
+  guides  tests/golden/guides_off.png, guides_on.png: the test head remeshed to 10 000 quads
+          without and with the guide curves drawn round its eyes and mouth, in wireframe with
+          the curves over it (PRD M5's guide must, ADR-026). Runs `cre --smoke-guides
+          --golden-write` (needs a GPU and the cre build). The pair is the reviewer's sign-off:
+          look at both, side by side; the loops must follow the curves in guides_on.png.
 """
 
 import argparse
+import os
 import pathlib
 import subprocess
 import sys
@@ -47,6 +54,9 @@ TARGETS = {
     "stroke": {"executable": "cre_headless", "tag": "[regen-golden]", "fixture": "tests/golden/stroke_sampler.json"},
     "brushes": {"executable": "cre_headless", "tag": "[regen-golden-brushes]", "fixture": "tests/golden/brush_*"},
     "stamp": {"executable": "cre_headless", "tag": "[regen-golden-stamp]", "fixture": "tests/golden/stamp_weights.json"},
+    "guides": {"executable": "cre", "args": ["--smoke-guides", "--golden-write", "--golden-dir", "tests/golden"],
+               # Wireframe lines are one framebuffer pixel wide: the scale factor must be 1, as ctest sets it.
+               "env": {"QT_ENABLE_HIGHDPI_SCALING": "0"}, "fixture": "tests/golden/guides_*"},
     "pbr": {"executable": "cre", "args": ["--smoke-pbr", "--golden-write", "--golden-dir", "tests/golden"],
             "fixture": "tests/golden/pbr_sphere.png"},
 }
@@ -79,7 +89,7 @@ def main():
 
     command = [str(executable)] + target.get("args", [target.get("tag")])
     print("running " + " ".join(command))
-    result = subprocess.run(command, cwd=REPO_ROOT)
+    result = subprocess.run(command, cwd=REPO_ROOT, env={**os.environ, **target.get("env", {})})
     if result.returncode != 0:
         print("regeneration failed; the fixture may be partly written, restore it with git", file=sys.stderr)
         return result.returncode

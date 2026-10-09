@@ -27,6 +27,7 @@ class RemeshController;
 class ExtractMapsController;
 class FalloffDock;
 class FreezeController;
+class GuideController;
 class HotkeyManager;
 class LayerController;
 class LayersDock;
@@ -115,6 +116,7 @@ class MainWindow final : public QMainWindow {
     ProjectController* project() const { return m_project; }
     ExtractMapsController* extractMaps() const { return m_extractMaps; }
     RemeshController* remesh() const { return m_remesh; }
+    GuideController* guides() const { return m_guides; }
     ExportController* exporter() const { return m_export; }
     UvController* uv() const { return m_uv; }
     UvLayoutDock* uvLayoutDock() const { return m_uvLayoutDock; }
@@ -171,6 +173,9 @@ class MainWindow final : public QMainWindow {
     // panel (PRD M5, ADR-025). After the paint panels (Auto UV asks before replacing UVs
     // under paint).
     void createUvPanels();
+    // main_window_guides.cpp: Mesh > Guide Curves (Cré extension, PRD M5, ADR-026). After the
+    // paint panels (drawing curves and painting exclude each other).
+    void createGuideCommands(QMenu* meshMenu);
     // View > <panel> (show, bring to the front, focus) and View > Close Panel:
     // dock_panels.h. In main_window_alphas.cpp with the dock arrangement.
     void addPanelCommands(QMenu* viewMenu);
@@ -224,6 +229,7 @@ class MainWindow final : public QMainWindow {
     UvController* m_uv = nullptr;
     UvLayoutDock* m_uvLayoutDock = nullptr;
     RemeshController* m_remesh = nullptr;
+    GuideController* m_guides = nullptr;
     QMenu* m_meshMenu = nullptr;
     QAction* m_litAction = nullptr;
     QAction* m_importAction = nullptr;

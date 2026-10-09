@@ -5,6 +5,7 @@
 #include "core/mesh/normals.h"
 #include "remesh/decimate.h"
 #include "remesh/frozen_border.h"
+#include "remesh/guide_field.h"
 #include "remesh/symmetry_cut.h"
 #include "remesh/vertex_smoothing.h"
 
@@ -58,6 +59,45 @@ std::vector<float> curvatureDensity(const Mesh& tri, uint32_t targetFaces) {
         k = mean > 0.0 ? 1.0f + std::min(4.0f, static_cast<float>(k / mean)) : 1.0f;
     }
     return curvature;
+}
+
+// Guide curves (RemeshOptions::guideCurves, ADR-026): orientation constraints for the whole
+// curve band (FieldConstraints::guides), hard within half a quad of a curve and easing out
+// at two quads; and, with guideDensity above 1, that much more density wanted along the
+// curves with the same weight (adaptive density, which this turns on). With symmetry only
+// one half is remeshed: a curve on the other half is mirrored onto it.
+void applyGuides(const Mesh& tri, const RemeshOptions& options, uint32_t targetFaces,
+                 QuadRemeshInput& input) {
+    std::vector<std::vector<Vec3>> curves = options.guideCurves;
+    if (options.symmetry) {
+        for (std::size_t c = 0, count = curves.size(); c < count; ++c) {
+            std::vector<Vec3> mirrored = curves[c];
+            for (Vec3& p : mirrored) {
+                p = options.symmetry->reflect(p);
+            }
+            curves.push_back(std::move(mirrored));
+        }
+    }
+    const auto side = static_cast<float>(std::sqrt(surfaceArea(tri) / static_cast<double>(targetFaces)));
+    input.constraints.guideBand = 0.5f * side;
+    input.constraints.guideReach = 2.0f * side;
+    const float density = std::clamp(options.guideDensity, 1.0f, RemeshOptions::kMaxGuideDensity);
+    if (density > 1.0f) {
+        const GuideField field(curves, input.constraints.guideReach);
+        if (input.density.size() != tri.vertexCount()) {
+            input.density.assign(tri.vertexCount(), 1.0f);
+        }
+        for (uint32_t v = 0; v < tri.vertexCount(); ++v) {
+            const GuideField::Nearest closest = field.nearest(tri.positions[v]);
+            if (closest.found) {
+                const float w =
+                    guideWeight(closest.distance, input.constraints.guideBand, input.constraints.guideReach);
+                input.density[v] *= 1.0f + (density - 1.0f) * w;
+            }
+        }
+        input.adaptive = true;
+    }
+    input.constraints.guides = std::move(curves);
 }
 
 // A control reporting into [from, to] of the caller's.
@@ -150,6 +190,9 @@ RemeshResult run(const RemeshSource& source, const RemeshOptions& options, Repro
     // the plane for the halves to weld.
     input.preserveBoundary = true;
     input.seed = options.seed;
+    if (!options.guideCurves.empty()) {
+        applyGuides(tri, options, targetFaces, input);
+    }
     QuadRemeshOutput quads = quadRemesh(input, part(control, 0.0, 0.55));
     if (quads.cancelled || control.cancelled()) {
         result.cancelled = true;

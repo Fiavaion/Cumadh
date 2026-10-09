@@ -13,6 +13,8 @@
 //                                          painted (MASK over the base's vertices, ADR-025)
 //   objects/<n>/level<k>/detail.f32        level k's base detail (OFFS)
 //   objects/<n>/level<k>/layer<id>.f32     sculpt layer `id` of level k (OFFS)
+//   objects/<n>/guides.bin                 its guide curves, if it has any (GUID; optional,
+//                                          manifest key "guideCurves", ADR-026)
 //   objects/<n>/material.json              the object's material (core/material)
 //   objects/<n>/paint/<channel>.json       a paint channel's stack (paint_persistence.h)
 //   objects/<n>/paint/<channel>/layer<id>.<udim>.png|exr   its layers' images

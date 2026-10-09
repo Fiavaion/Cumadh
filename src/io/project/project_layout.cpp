@@ -29,6 +29,8 @@ std::string layerEntry(std::size_t object, std::size_t level, uint32_t layer) {
 
 std::string materialEntry(std::size_t object) { return objectDir(object) + "/material.json"; }
 
+std::string guidesEntry(std::size_t object) { return objectDir(object) + "/guides.bin"; }
+
 std::string paintChannelEntry(std::size_t object, paint::PaintChannel channel) {
     return objectDir(object) + "/paint/" + std::string(paint::paintChannelId(channel)) + ".json";
 }

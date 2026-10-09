@@ -3,6 +3,7 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDialogButtonBox>
+#include <QDoubleSpinBox>
 #include <QFormLayout>
 #include <QLabel>
 #include <QPushButton>
@@ -77,6 +78,23 @@ RemeshDialog::RemeshDialog(std::vector<RemeshObject> objects, std::size_t curren
         tr("The border between the frozen and the free part of the surface becomes an edge loop"));
     form->addRow(QString(), m_frozen);
 
+    // Cré extension, PRD M5 "Guide curves ... curve density influence" (ADR-026).
+    m_guides = new QCheckBox(tr("Follow the &guide curves"), this);
+    m_guides->setObjectName(QStringLiteral("remesh.guides"));
+    m_guides->setAccessibleDescription(tr(
+        "Edge loops of the new mesh follow the curves drawn with Mesh > Guide Curves > Draw Guide Curves"));
+    form->addRow(QString(), m_guides);
+    m_guideDensity = new QDoubleSpinBox(this);
+    m_guideDensity->setObjectName(QStringLiteral("remesh.guideDensity"));
+    m_guideDensity->setRange(1.0, static_cast<double>(remesh::RemeshOptions::kMaxGuideDensity));
+    m_guideDensity->setSingleStep(0.5);
+    m_guideDensity->setDecimals(1);
+    m_guideDensity->setSuffix(QStringLiteral(" ×"));
+    m_guideDensity->setAccessibleDescription(
+        tr("How many times as many quads per area along the guide curves as elsewhere; 1 for the same"));
+    form->addRow(tr("Density along &curves:"), m_guideDensity);
+    connect(m_guides, &QCheckBox::toggled, m_guideDensity, &QWidget::setEnabled);
+
     m_levels = new QSpinBox(this);
     m_levels->setObjectName(QStringLiteral("remesh.levels"));
     m_levels->setRange(0, 6);
@@ -122,6 +140,12 @@ void RemeshDialog::objectChanged() {
     } else {
         m_frozen->setToolTip(QString());
     }
+    const bool guided = object.guideCurves > 0;
+    m_guides->setEnabled(guided);
+    m_guides->setChecked(guided);
+    m_guides->setToolTip(guided ? tr("%n guide curve(s)", nullptr, static_cast<int>(object.guideCurves))
+                                : tr("The model has no guide curves"));
+    m_guideDensity->setEnabled(guided);
 }
 
 RemeshRequest RemeshDialog::request() const {
@@ -134,6 +158,8 @@ RemeshRequest RemeshDialog::request() const {
     options.preserveSharpEdges = m_sharp->isChecked();
     options.keepFrozenBoundary = m_frozen->isEnabled() && m_frozen->isChecked();
     options.levels = static_cast<uint32_t>(m_levels->value());
+    request.useGuides = m_guides->isEnabled() && m_guides->isChecked();
+    options.guideDensity = static_cast<float>(m_guideDensity->value());
     const RemeshObject* object = request.object < m_objects.size() ? &m_objects[request.object] : nullptr;
     switch (m_symmetry->currentIndex()) {
     case WorldX: options.symmetry = remesh::MirrorPlane{0, 0.0f}; break;

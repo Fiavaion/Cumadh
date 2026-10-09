@@ -14,6 +14,7 @@
 #include "app/smoke_dirty_upload.h"
 #include "app/smoke_freeze.h"
 #include "app/smoke_gpu_paint.h"
+#include "app/smoke_guides.h"
 #include "app/smoke_layers.h"
 #include "app/smoke_multires.h"
 #include "app/smoke_nav.h"
@@ -170,6 +171,12 @@ int main(int argc, char* argv[]) {
         QApplication::translate(
             "main", "Remesh a sculpted, generated sphere through Mesh > Remesh, check the new "
                     "mesh and its picture, undo and redo it, then exit. Exit code 0 means pass."));
+    const QCommandLineOption smokeGuidesOption(
+        QStringLiteral("smoke-guides"),
+        QApplication::translate(
+            "main", "Draw, mirror and erase guide curves on the generated test head, remesh it without and "
+                    "with them, compare the new bases with the golden images (with --golden-dir), then "
+                    "exit. Exit code 0 means pass."));
     const QCommandLineOption smokeStampsOption(
         QStringLiteral("smoke-stamps"),
         QApplication::translate(
@@ -227,10 +234,11 @@ int main(int argc, char* argv[]) {
                                 "With --bench-render --bench-generate: give the torus UVs and textures."));
     const QCommandLineOption smokeOutputOption(
         QStringLiteral("smoke-output"),
-        QApplication::translate("main", "With --smoke-nav, --smoke-tablet, --smoke-multires, --smoke-layers, "
-                                        "--smoke-freeze, --smoke-remesh, --smoke-stamps, --smoke-pbr, "
-                                        "--smoke-paint or --smoke-uv: save the checked frames or "
-                                        "panels as PNG files in <dir>."),
+        QApplication::translate("main",
+                                "With --smoke-nav, --smoke-tablet, --smoke-multires, --smoke-layers, "
+                                "--smoke-freeze, --smoke-remesh, --smoke-guides, --smoke-stamps, "
+                                "--smoke-pbr, --smoke-paint or --smoke-uv: save the checked frames or "
+                                "panels as PNG files in <dir>."),
         QStringLiteral("dir"));
     const QCommandLineOption languageOption(
         QStringLiteral("language"),
@@ -341,13 +349,15 @@ int main(int argc, char* argv[]) {
                                 "means pass."));
     const QCommandLineOption goldenDirOption(
         QStringLiteral("golden-dir"),
-        QApplication::translate("main", "With --golden-brushes or --smoke-pbr: the tests/golden directory."),
+        QApplication::translate(
+            "main", "With --golden-brushes, --smoke-pbr or --smoke-guides: the tests/golden directory."),
         QStringLiteral("dir"));
     const QCommandLineOption goldenWriteOption(
         QStringLiteral("golden-write"),
-        QApplication::translate("main",
-                                "With --golden-brushes or --smoke-pbr: rewrite the reference images instead "
-                                "of comparing (tools/regen_golden.py brushes --images, pbr)."));
+        QApplication::translate(
+            "main",
+            "With --golden-brushes, --smoke-pbr or --smoke-guides: rewrite the reference images instead "
+            "of comparing (tools/regen_golden.py brushes --images, pbr)."));
     const QCommandLineOption benchFramesOption(
         QStringLiteral("bench-frames"),
         QApplication::translate("main", "With --bench-render: frames to measure per phase (default 300)."),
@@ -365,6 +375,7 @@ int main(int argc, char* argv[]) {
     parser.addOption(smokeLayersOption);
     parser.addOption(smokeFreezeOption);
     parser.addOption(smokeRemeshOption);
+    parser.addOption(smokeGuidesOption);
     parser.addOption(smokeStampsOption);
     parser.addOption(smokePbrOption);
     parser.addOption(smokePaintOption);
@@ -409,6 +420,7 @@ int main(int argc, char* argv[]) {
     const bool smokeLayers = parser.isSet(smokeLayersOption);
     const bool smokeFreeze = parser.isSet(smokeFreezeOption);
     const bool smokeRemesh = parser.isSet(smokeRemeshOption);
+    const bool smokeGuides = parser.isSet(smokeGuidesOption);
     const bool smokeStamps = parser.isSet(smokeStampsOption);
     const bool smokePbr = parser.isSet(smokePbrOption);
     const bool smokePaint = parser.isSet(smokePaintOption);
@@ -421,7 +433,7 @@ int main(int argc, char* argv[]) {
                        smokeRenderThread || smokeDirtyUpload || smokeConcurrency || smokeQuitMidStroke ||
                        bench || benchStroke || goldenBrushes || smokeLayers || benchLayers || smokeFreeze ||
                        smokeStamps || smokePbr || smokePaint || benchPaint || smokeProject || smokeGpuPaint ||
-                       smokeUv || smokeRemesh;
+                       smokeUv || smokeRemesh || smokeGuides;
 
     cre::app::BenchOptions benchOptions;
     if (bench) {
@@ -561,7 +573,7 @@ int main(int argc, char* argv[]) {
                              : bench || benchStroke || goldenBrushes || smokeConcurrency ||
                                      smokeQuitMidStroke || smokeLayers || benchLayers || smokeFreeze ||
                                      smokeStamps || smokePbr || smokePaint || benchPaint || smokeProject ||
-                                     smokeGpuPaint || smokeUv || smokeRemesh
+                                     smokeGpuPaint || smokeUv || smokeRemesh || smokeGuides
                                  ? QString() // the benchmarks and these tests make their own
                                  : parser.positionalArguments().value(0);
     if (!meshPath.isEmpty()) {
@@ -589,6 +601,7 @@ int main(int argc, char* argv[]) {
     std::unique_ptr<cre::app::LayersSmokeTest> layersTest;
     std::unique_ptr<cre::app::FreezeSmokeTest> freezeTest;
     std::unique_ptr<cre::app::RemeshSmokeTest> remeshTest;
+    std::unique_ptr<cre::app::GuidesSmokeTest> guidesTest;
     std::unique_ptr<cre::app::LayerBenchmark> layerBenchmark;
     std::unique_ptr<cre::app::StampsSmokeTest> stampsTest;
     std::unique_ptr<cre::app::PbrSmokeTest> pbrTest;
@@ -623,6 +636,11 @@ int main(int argc, char* argv[]) {
     } else if (smokeRemesh) {
         remeshTest = std::make_unique<cre::app::RemeshSmokeTest>(&window, parser.value(smokeOutputOption));
         remeshTest->start();
+    } else if (smokeGuides) {
+        guidesTest = std::make_unique<cre::app::GuidesSmokeTest>(&window, parser.value(smokeOutputOption),
+                                                                 parser.value(goldenDirOption),
+                                                                 parser.isSet(goldenWriteOption));
+        guidesTest->start();
     } else if (smokeFreeze) {
         freezeTest = std::make_unique<cre::app::FreezeSmokeTest>(&window, parser.value(smokeOutputOption));
         freezeTest->start();

@@ -8,6 +8,7 @@
 // paint layers, lock and groups arrive with the milestones that need them.
 
 #include "core/mesh/mesh.h"
+#include "core/multires/guide_curves.h"
 #include "core/multires/multires_mesh.h"
 #include "core/scene/uv_controls.h"
 
@@ -16,16 +17,26 @@
 #include <string_view>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
 namespace cre {
 
 struct SceneObject {
+    // A constructor rather than aggregate initialisation, so that `SceneObject{name, mesh,
+    // visible}` stays complete as members are added (gcc's -Wmissing-field-initializers).
+    SceneObject() = default;
+    SceneObject(std::string objectName, MultiresMesh objectMesh, bool isVisible = true)
+        : name(std::move(objectName)), mesh(std::move(objectMesh)), visible(isVisible) {}
+
     std::string name;  // UTF-8, unique within its scene
     MultiresMesh mesh; // built from a plain Mesh as its base level
     bool visible = true;
     // Protect, attract and seam masks for Auto UV over the base's vertices (ADR-025).
     UvControls uvControls{};
+    // The remesher's guide curves (Cré extension, PRD M5; ADR-026), anchored on the base.
+    // Written like the mesh: by its writer under the mesh lock, through undoable commands.
+    GuideCurves guides{};
 };
 
 struct Scene {

@@ -72,6 +72,10 @@ QString commandText(const Command& command) {
         {"Unlock paint layer", QT_TRANSLATE_NOOP("cre::app::LevelController", "Unlock Paint Layer")},
         {"Paint layer opacity", QT_TRANSLATE_NOOP("cre::app::LevelController", "Paint Layer Opacity")},
         {"Paint layer blend mode", QT_TRANSLATE_NOOP("cre::app::LevelController", "Paint Layer Blend Mode")},
+        // Guide curves (core/undo/guide_commands.h, ADR-026).
+        {"Draw guide curve", QT_TRANSLATE_NOOP("cre::app::LevelController", "Draw Guide Curve")},
+        {"Erase guide curves", QT_TRANSLATE_NOOP("cre::app::LevelController", "Erase Guide Curves")},
+        {"Clear guide curves", QT_TRANSLATE_NOOP("cre::app::LevelController", "Clear Guide Curves")},
     };
     for (const auto& [id, text] : kPaint) {
         if (label == id) {

@@ -6,6 +6,7 @@
 #include "core/mesh/mesh.h"
 
 #include <cstdint>
+#include <vector>
 
 namespace cre {
 
@@ -31,5 +32,18 @@ Mesh makeBenchmarkTorus(uint64_t triangles);
 // base; tools/gen_test_meshes.py writes the same mesh as OBJ). n is at least 1; n = 1
 // is a cube with its corners on the sphere. Faces wind counter-clockwise from outside.
 Mesh makeQuadSphere(uint32_t n);
+
+// A head for the remesher's guide-curve tests (PRD M5 "Guide curves visibly steer edge flow
+// on the test head (loops around eyes/mouth)"; ADR-026): makeQuadSphere(n) with every
+// vertex moved to headSurfacePoint of its direction, so it faces +Z with two eye sockets
+// and a mouth pressed in and a nose standing out, 1.2 times as tall as it is wide.
+// Generated, so no scanned head is committed (the procedural head of the symmetry tests,
+// tests/core/mesh/mirror_test_meshes.h, has a nose but no sockets).
+Mesh makeTestHead(uint32_t n);
+// The test head's surface point in direction `direction` from its centre (any length).
+Vec3 headSurfacePoint(Vec3 direction);
+// Closed loops on the test head's surface around its right eye, left eye and mouth (the
+// sockets' rims), `points` points each with the first repeated at the end.
+std::vector<std::vector<Vec3>> testHeadLoops(uint32_t points);
 
 } // namespace cre

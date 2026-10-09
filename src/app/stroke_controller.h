@@ -48,6 +48,10 @@
 // that will paint (MUDBOX_PARITY §4 "Falloff applies identically to sculpt and paint
 // tools").
 //
+// Guide curves (guide_controller.h, ADR-026): while Draw Guide Curves is on, a press draws a
+// guide curve (Ctrl: erases curves within the brush's Size) as a sculpt::WorkerStroke on the same
+// worker; the curve's undo record joins the history like a stroke's.
+//
 // The brush cursor (render::BrushCursor): a ring of the current brush's Size follows the
 // pen or mouse over the viewport, while hovering and while sculpting. It is hidden while
 // the pointer is outside the viewport, while Alt (the navigation modifier, §2) is held
@@ -73,6 +77,7 @@
 namespace cre::app {
 
 class AlphaShelf;
+class GuideController;
 class LayerController;
 class PaintController;
 class LevelController;
@@ -105,6 +110,9 @@ class StrokeController final : public QObject {
     void setLayers(LayerController* layers) { m_layers = layers; }
     // Paint mode's strokes and brushes (paint_controller.h); may stay null (no painting).
     void setPaint(PaintController* paint);
+    // Guide curve drawing (guide_controller.h, ADR-026): while its draw mode is on, a press
+    // draws (Ctrl: erases) guide curves instead of sculpting. May stay null.
+    void setGuides(GuideController* guides) { m_guides = guides; }
     // Runs `job` on the stroke worker after everything queued (sculpt::StrokeWorker::run),
     // under the mesh lock: the paint controller's resend.
     void runOnWorker(std::function<void()> job);
@@ -202,6 +210,8 @@ class StrokeController final : public QObject {
     sculpt::BrushPreset& currentPreset();
     // A paint stroke on `object` (paint mode); false if it was refused.
     bool beginPaintStroke(std::size_t object, const sculpt::StrokeSettings& sculptSettings);
+    // A guide curve stroke on `object` (draw mode); false if it was refused.
+    bool beginGuideStroke(std::size_t object, bool erase);
     std::optional<std::size_t> objectUnder(QPointF pixel) const;
     void adjustTo(float x);
     // The brush cursor after `sample`: where it is, and whether navigation hides it.
@@ -218,6 +228,7 @@ class StrokeController final : public QObject {
     AlphaShelf* m_stamps = nullptr;
     StencilController* m_stencil = nullptr;
     PaintController* m_paint = nullptr;
+    GuideController* m_guides = nullptr;
     std::unique_ptr<sculpt::StrokeWorker> m_worker;
 
     sculpt::BrushKind m_brush = sculpt::BrushKind::Sculpt;

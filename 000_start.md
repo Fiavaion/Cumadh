@@ -95,14 +95,8 @@ settings (`HTTPS_PROXY`), rather than editing `vcpkg.json`, which is a change bo
 
 ## 6. Next work, in order
 
-1. **Finish guide curves.**
-   - `git switch m5-guides`; the slice is described in ADR-026 and STATUS.
-   - Build once and run the full ctest once, including `cre_smoke_guides`.
-   - Regenerate the goldens if they're missing: `python tools/regen_golden.py guides`.
-   - Show the user `tests/golden/guides_off.png` and `guides_on.png` side by side. The PRD
-     must needs their sign-off.
-   - Fix the TD-GUIDES placeholders as the next free TD numbers. Merge into `m5` with
-     `--no-ff`, run one full ctest, then push `m5`.
+1. **Guide curves: done (2026-10-09).** Merged into `m5` with `--no-ff` (debt TD-018..TD-020);
+   the user signed off `tests/golden/guides_off.png` / `guides_on.png`. See STATUS.
 2. **End-of-M5 review.** One fresh-context `verify` pass over `m5` against PRD §M5; fix
    blockers only and send the rest to the TECHNICAL_DEBT.md backlog. Then report M5 to the user.
 3. **M6 waits for the user.** Don't start it until they say so.

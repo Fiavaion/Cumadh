@@ -94,21 +94,31 @@ class Reader {
             return std::nullopt;
         }
         const std::optional<uint64_t> size = blobBytes(*name, kind, count);
-        if (!size || !fits(*size, *name)) {
+        if (!size) {
             return std::nullopt;
         }
-        if (*size > kMaxBlobBytes) {
-            error = *name + " would be " + std::to_string(*size) + " bytes, more than such an entry can hold";
+        return blobOfSize(*name, *size, std::forward<Decode>(decode));
+    }
+    // A blob entry `name` of exactly `size` bytes (what the manifest's counts call for),
+    // decoded by `decode(bytes, error)`.
+    template <typename Decode>
+    auto blobOfSize(const std::string& name, uint64_t size, Decode&& decode)
+        -> decltype(decode(std::span<const uint8_t>{}, std::declval<std::string&>())) {
+        if (cancelled() || !fits(size, name)) {
             return std::nullopt;
         }
-        std::optional<std::vector<uint8_t>> bytes = m_zip.readExact(*name, *size, error);
+        if (size > kMaxBlobBytes) {
+            error = name + " would be " + std::to_string(size) + " bytes, more than such an entry can hold";
+            return std::nullopt;
+        }
+        std::optional<std::vector<uint8_t>> bytes = m_zip.readExact(name, size, error);
         if (!bytes) {
             return std::nullopt;
         }
         std::string decodeError;
         auto value = decode(std::span<const uint8_t>(*bytes), decodeError);
         if (!value) {
-            error = *name + ": " + decodeError;
+            error = name + ": " + decodeError;
         }
         return value;
     }
@@ -309,6 +319,53 @@ bool readLevel(Reader& in, const json::Value& entry, std::size_t k, MultiresMesh
     return true;
 }
 
+// An object's guide curves (ADR-026; an optional entry, so files without it read as before):
+// the blob's size follows from the manifest's counts, and the points must lie on the base
+// they were drawn on. A set drawn on another base (Cré writes none) is dropped with a warning.
+bool readGuides(Reader& in, const std::string& name, const json::Value& entry, SceneObject& object) {
+    constexpr uint64_t kMostCurves = uint64_t{1} << 20;
+    constexpr uint64_t kMostPoints = uint64_t{1} << 26;
+    if (!entry.isObject()) {
+        in.error = "\"guideCurves\" must be an object";
+        return false;
+    }
+    const std::optional<uint64_t> curves = countField(entry, "curves", kMostCurves, in.error);
+    const std::optional<uint64_t> points =
+        curves ? countField(entry, "points", kMostPoints, in.error) : std::nullopt;
+    const std::optional<std::string> file = points ? stringField(entry, "file", in.error) : std::nullopt;
+    if (!file) {
+        return false;
+    }
+    if (*curves < 1 || *points < 2 * *curves) {
+        in.error = "\"guideCurves\" must hold at least one curve of at least two points";
+        return false;
+    }
+    const uint64_t bytes = guidesBlobBytes(*curves, *points);
+    std::optional<GuideCurves> guides = in.blobOfSize(*file, bytes, [&](auto blob, std::string& error) {
+        return decodeGuidesBlob(blob, *curves, *points, error);
+    });
+    if (!guides) {
+        return false;
+    }
+    const Mesh& base = object.mesh.base();
+    if (guides->baseTopology != topologyHash(base)) {
+        in.warnings.push_back("the guide curves of \"" + name +
+                              "\" belong to another base mesh and were left out");
+        return true;
+    }
+    for (const GuideCurve& curve : guides->curves) {
+        for (const SurfaceAnchor& point : curve.points) {
+            if (point.face >= base.faceCount() || point.corner >= base.faces[point.face].cornerCount) {
+                in.error = *file + ": a guide curve point names a face corner the base does not have";
+                return false;
+            }
+        }
+    }
+    in.hold(bytes);
+    object.guides = std::move(*guides);
+    return true;
+}
+
 std::unique_ptr<paint::PaintDocument> readPaint(Reader& in, std::size_t n, const json::Value& channels) {
     if (!channels.isArray()) {
         in.error = "\"paint\" must be a list";
@@ -459,7 +516,13 @@ bool readObject(Reader& in, std::size_t n, const json::Value& entry, ProjectLoad
         in.error = "the active level cannot be shown: " + error;
         return false;
     }
-    project.scene.objects.push_back(SceneObject{*name, std::move(mesh), *visible, std::move(controls)});
+    project.scene.objects.push_back(SceneObject{*name, std::move(mesh), *visible});
+    project.scene.objects.back().uvControls = std::move(controls);
+    if (const json::Value* guides = entry.find("guideCurves"); guides != nullptr) {
+        if (!readGuides(in, *name, *guides, project.scene.objects.back())) {
+            return false;
+        }
+    }
 
     std::optional<Material> material;
     if (entry.find("material") != nullptr) {

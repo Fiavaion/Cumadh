@@ -149,6 +149,17 @@ std::optional<json::Value> writeObject(Writer& out, std::size_t n, const SceneOb
     }
     entry.emplace_back("levels", std::move(levels));
 
+    // Guide curves (ADR-026), only while they belong to this base (a stale set means nothing).
+    if (!object.guides.empty() && object.guides.matches(mesh.base())) {
+        if (!out.blob(guidesEntry(n), encodeGuidesBlob(object.guides))) {
+            return std::nullopt;
+        }
+        entry.emplace_back("guideCurves", json::Object{
+                                              {"file", guidesEntry(n)},
+                                              {"curves", static_cast<double>(object.guides.curves.size())},
+                                              {"points", static_cast<double>(object.guides.pointCount())},
+                                          });
+    }
     if (material) {
         if (!out.json(materialEntry(n), materialToJson(*material))) {
             return std::nullopt;

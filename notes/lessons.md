@@ -517,3 +517,15 @@ retrospectively.
 - **LESSON-TEST-033:** a release benchmark on a shared laptop varies by 3-4 s between runs
   (24.0 / 27.6 / 24.4 s for the same remesh) with other agents and WSL busy; record the CPU load
   beside the times, and keep a margin under a time must rather than a single quiet run.
+- **LESSON-API-009:** QuadriFlow follows a constrained orientation field only where it has room:
+  its field met the guide curves' constraints to a thousandth of a degree, yet the quads near
+  them came out at random angles (22 degrees, as unguided) until a loop spanned about seven
+  quads; and its `propagateConstraints` sets every carried weight to 1, so soft weights must be
+  set after it, on the finest level. Check the field against the constraints and the mesh against
+  the field separately before tuning the constraints (ADR-026).
+- **LESSON-BUG-009:** `for (const auto& p : make()[i])` in C++20 iterates a dangling reference:
+  the temporary `make()` returns dies before the loop body runs (only C++23 extends it). The
+  guide smoke's stroke had zero points; keep the container in a named variable first.
+- **LESSON-TEST-034:** synthetic input through `qt_handleMouseEvent` may be delivered after the
+  smoke's next poll: a check that a stroke "finished" by `strokeInProgress()` alone can run before
+  the press arrives. Wait for the stroke worker's finished count to reach the strokes sent.

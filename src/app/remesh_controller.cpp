@@ -44,6 +44,7 @@ void RemeshController::showDialog() {
             offered.levels = object.mesh.levelCount();
             offered.activeLevel = object.mesh.activeLevel();
             offered.frozen = !object.mesh.level(object.mesh.highestLevel()).freeze.empty();
+            offered.guideCurves = object.guides.matches(object.mesh.base()) ? object.guides.curves.size() : 0;
             // ADR-012's local planes: through the centre of the base's bounds.
             const Vec3 centre = boundsOf(object.mesh.base().positions).center();
             offered.localX = {0, centre.x};
@@ -134,16 +135,22 @@ void RemeshController::run(const RemeshRequest& request, bool ask) {
     const std::size_t index = request.object;
     m_job = BackgroundJob::start(
         m_window, tr("Remesh"), tr("Remeshing…"), true,
-        [scene, lock, index, level, options, levels, outcome](JobProgress& progress) {
+        [scene, lock, index, level, options, useGuides = request.useGuides, levels,
+         outcome](JobProgress& progress) {
             remesh::RemeshSource source;
+            remesh::RemeshOptions withGuides = options;
             {
                 const std::scoped_lock held(*lock);
-                source = remesh::takeSource(scene->objects[index].mesh, level);
+                const SceneObject& object = scene->objects[index];
+                source = remesh::takeSource(object.mesh, level);
+                if (useGuides) { // ADR-026: the curves on the source level's surface
+                    withGuides.guideCurves = guidePolylines(object.guides, object.mesh, level);
+                }
             }
             remesh::RemeshControl control;
             control.cancel = &progress.cancel;
             control.progress = progress.report;
-            outcome->result = remesh::remeshSurface(source, options, levels, control);
+            outcome->result = remesh::remeshSurface(source, withGuides, levels, control);
         },
         [this, scene, index, outcome](const QString& failure) {
             m_job = nullptr;
