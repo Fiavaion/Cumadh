@@ -10,6 +10,7 @@
 
 #include <QTimer>
 
+#include <mutex>
 #include <utility>
 
 namespace cre::app {
@@ -74,10 +75,15 @@ std::unique_ptr<sculpt::WorkerStroke> GuideController::makeStroke(std::size_t ob
                                             brushPixels, std::move(symmetry), std::move(preview));
 }
 
-std::size_t GuideController::curveCount(std::size_t object) const {
+std::optional<std::size_t> GuideController::curveCount(std::size_t object) const {
     const Scene* scene = m_viewport->scene();
     if (scene == nullptr || object >= scene->objects.size()) {
         return 0;
+    }
+    // A guide stroke's end writes the curves on the stroke worker, under the mesh lock.
+    const std::unique_lock<std::timed_mutex> meshes = m_viewport->tryLockMeshes();
+    if (!meshes.owns_lock()) {
+        return std::nullopt;
     }
     const SceneObject& o = scene->objects[object];
     return o.guides.matches(o.mesh.base()) ? o.guides.curves.size() : 0;

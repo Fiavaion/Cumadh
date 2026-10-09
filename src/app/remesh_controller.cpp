@@ -38,6 +38,12 @@ void RemeshController::showDialog() {
     const Scene* scene = m_viewport->scene();
     std::vector<RemeshObject> objects;
     if (scene != nullptr) {
+        // The stroke worker writes the meshes and guide curves under the mesh lock.
+        const std::unique_lock<std::timed_mutex> meshes = m_viewport->tryLockMeshes();
+        if (!meshes.owns_lock()) {
+            emit message(tr("Cré is still working on the last command; try again when it has finished."));
+            return;
+        }
         for (const SceneObject& object : scene->objects) {
             RemeshObject offered;
             offered.name = QString::fromStdString(object.name);

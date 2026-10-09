@@ -30,6 +30,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <limits>
 
 // Qt's own input entry point for synthetic mouse events (LESSON-TEST-002).
 Q_GUI_EXPORT void qt_handleMouseEvent(QWindow* window, const QPointF& local, const QPointF& global,
@@ -147,7 +148,11 @@ QString GuidesSmokeTest::idle() const {
                : QString();
 }
 
-std::size_t GuidesSmokeTest::curveCount() const { return m_window->guides()->curveCount(0); }
+// Unknown (the meshes locked by a worker past tryLockMeshes's wait) reads as no count any
+// step expects, so the step fails rather than passes on a guess.
+std::size_t GuidesSmokeTest::curveCount() const {
+    return m_window->guides()->curveCount(0).value_or(std::numeric_limits<std::size_t>::max());
+}
 
 std::vector<QPointF> GuidesSmokeTest::loopPixels(std::size_t loop) const {
     const VulkanViewport* viewport = m_window->viewport();

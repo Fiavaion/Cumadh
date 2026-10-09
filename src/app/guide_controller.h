@@ -61,8 +61,9 @@ class GuideController final : public QObject {
     // none or Cré is busy.
     bool clear();
 
-    // The number of curves of object `object` that belong to its base now (0 if none).
-    std::size_t curveCount(std::size_t object) const;
+    // The number of curves of object `object` that belong to its base now (0 if none), or
+    // nullopt while a worker holds the mesh lock (VulkanViewport::tryLockMeshes).
+    std::optional<std::size_t> curveCount(std::size_t object) const;
 
     // Rebuilds the overlay now (see above).
     void refreshOverlay();

@@ -4209,6 +4209,10 @@ Use it for %3 instead, and remove it from %2?</source>
 <context>
     <name>cre::app::RemeshController</name>
     <message>
+        <source>Cré is still working on the last command; try again when it has finished.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>There is no model to remesh.</source>
         <translation type="unfinished"></translation>
     </message>
