@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Cré
+GenericName=Digital Sculpting
+Comment=Free, open-source digital sculpting
+Exec=cre %f
+Icon=cre
+Terminal=false
+Categories=Graphics;3DGraphics;
+MimeType=application/x-cre;
+Keywords=sculpt;sculpting;3D;mesh;model;

@@ -140,4 +140,6 @@ endif()
 
 if(APPLE)
   include(CreInstallMacOS)
+elseif(UNIX)
+  include(CreInstallLinux)
 endif()
