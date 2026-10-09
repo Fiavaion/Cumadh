@@ -30,8 +30,9 @@
 
 namespace cre::app {
 
-// The folder Cré's default assets are in: assets/ next to the executable (the build
-// copies it there), else the source tree's (a build run in place).
+// The folder Cré's default assets are in: assets/ next to the executable (Windows installs;
+// the build copies it there), Resources/assets in a macOS app bundle, share/cre/assets beside
+// a Linux bin/ folder, else the source tree's (a build run in place).
 QString defaultAssetsDirectory();
 
 // Decodes `path` into an alpha image, or returns null with `error` set.

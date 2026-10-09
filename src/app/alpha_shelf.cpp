@@ -21,10 +21,16 @@
 namespace cre::app {
 
 QString defaultAssetsDirectory() {
-    const QString nextToExecutable =
-        QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("assets"));
-    if (QFileInfo::exists(nextToExecutable)) {
-        return nextToExecutable;
+    // Where each layout puts the assets, relative to the executable's folder
+    // (cmake/CreInstall.cmake, ADR-027 and ADR-029).
+    const QDir executableDir(QCoreApplication::applicationDirPath());
+    for (const QString& relative : {QStringLiteral("assets"),                 // Windows, every build tree
+                                    QStringLiteral("../Resources/assets"),    // Cre.app/Contents/MacOS
+                                    QStringLiteral("../share/cre/assets")}) { // Linux, <prefix>/bin
+        const QString candidate = QDir::cleanPath(executableDir.filePath(relative));
+        if (QFileInfo::exists(candidate)) {
+            return candidate;
+        }
     }
     return QStringLiteral(CRE_SOURCE_ASSETS_DIR);
 }
