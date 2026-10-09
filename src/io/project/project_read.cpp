@@ -6,6 +6,7 @@
 #include "io/project/project.h"
 #include "io/project/project_blobs.h"
 #include "io/project/project_layout.h"
+#include "io/project/project_migrate.h"
 #include "io/project/zip_archive.h"
 #include "paint/paint_persistence.h"
 
@@ -643,7 +644,7 @@ ProjectReadResult loadProject(const std::filesystem::path& path, const ProjectCo
         in.error = "it is not a Cré project (it has no manifest.json)";
         return fail();
     }
-    const std::optional<json::Value> manifest = in.json(std::string(kManifestEntry));
+    std::optional<json::Value> manifest = in.json(std::string(kManifestEntry));
     if (!manifest) {
         return fail();
     }
@@ -667,9 +668,13 @@ ProjectReadResult loadProject(const std::filesystem::path& path, const ProjectCo
         in.error = "its project format version is 0, which no Cré writes";
         return fail();
     }
-    // Format 1 is read as it is. A later format adds its upgrade steps here, oldest first,
-    // so every older file keeps opening (PRD D11).
+    // An older file's manifest is upgraded to the current format first, step by step
+    // (project_migrate.h, ADR-028), so the rest of the reader knows one format (PRD D11).
+    if (!migrateManifest(*manifest, static_cast<int>(*version), in.error)) {
+        return fail();
+    }
     ProjectLoad project;
+    project.formatVersion = static_cast<int>(*version);
     if (!readManifest(in, *manifest, project)) {
         return fail();
     }

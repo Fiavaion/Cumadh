@@ -30,7 +30,8 @@
 // (waiting to be re-smoothed after an edit below) loads current: what showing it gives.
 //
 // Writes go to "<path>.tmp", which is renamed over `path` only once complete.
-// Reading refuses, with a message, anything that is not a well-formed v1 or v2 project: a
+// Reading refuses, with a message, anything that is not a well-formed v1 or v2 project (an
+// older manifest is first upgraded step by step, project_migrate.h): a
 // file that is not a zip or is truncated, a checksum mismatch, malformed JSON, entries
 // whose sizes or counts disagree, and a version newer than this reader's ("written by a
 // newer Cré"). Nothing is changed until the whole file has been read. Nothing is
@@ -58,7 +59,7 @@
 namespace cre::io {
 
 // 2 (M5, ADR-025): adds each object's optional "uvControls" (Auto UV masks). Version 1
-// files read as before, with no controls.
+// files are upgraded on reading (project_migrate.h, ADR-028) and open with no controls.
 inline constexpr int kProjectFormatVersion = 2;
 inline constexpr std::string_view kProjectExtension = ".cre";
 
@@ -88,6 +89,9 @@ struct ProjectLoad {
     ProjectSettings settings;
     std::vector<std::unique_ptr<paint::PaintDocument>> paint; // per object; null: no paint
     std::vector<std::string> warnings;                        // read, but not quite as written
+    // The format version the file was written in; older ones were upgraded on reading
+    // (project_migrate.h, ADR-028), and Save writes kProjectFormatVersion.
+    int formatVersion = 0;
 };
 
 struct ProjectControl {
