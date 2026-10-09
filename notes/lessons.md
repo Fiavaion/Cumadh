@@ -557,3 +557,18 @@ retrospectively.
   a timer that fails the run if the process is still alive (`--smoke-workflow`, M6 slice 2). On
   the work desktop the same synthetic strokes gave bit-identical levels in the debug build and
   the installed release build (equal fingerprints); do not rely on that across machines.
+- **LESSON-BUILD-026:** on macOS Qt opens the Vulkan loader by its bare name ("vulkan", version 1),
+  and `dlopen` of a bare name searches only the system's folders and `DYLD_*` variables, never the
+  app bundle or the executable's LC_RPATH. A bundled loader is reached only through `QT_VULKAN_LIB`
+  (set in the platform layer before `QVulkanInstance::create`), and the loader then finds MoltenVK
+  through a driver manifest in `Contents/Resources/vulkan/icd.d` (ADR-029). Also: after
+  `install_name_tool` every Mach-O must be signed again (ad hoc is enough to run), or Apple silicon
+  refuses to load it; and an `install(CODE/SCRIPT)` file runs without the project's policies, so
+  `if(IN_LIST)` fails there (use `list(FIND)`).
+- **LESSON-TEST-037:** install rules and packaging scripts for a platform you cannot run can still be
+  exercised: a throwaway Linux container (`docker run --rm --name ...`) with a stub project that
+  declares stand-in `IMPORTED` Qt plugin targets, includes the real `CreInstall*.cmake`, and puts
+  fake `otool` (replaying canned `otool -l` text), `install_name_tool` and `codesign` (logging their
+  arguments) first on PATH, checks the layout, the configured `Info.plist`, the licence texts and
+  every command the fix-up would run, including its failure on a missing library. macOS ships bash
+  3.2: dry-run the scripts in the `bash:3.2` image as well as shellcheck.

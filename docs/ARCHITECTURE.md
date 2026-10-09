@@ -257,6 +257,7 @@ masks (`uv_<mask>.f32`, MASK blobs over the base's vertices); version 1 files re
 | ADR-025 | 2026-10-03 | Auto UV: UVs stay per corner of the base, every level's derived by subdivision (`MultiresMesh::setBaseUvs`); xatlas vendored with a light fork (polygons kept whole, per-edge seam costs, forced seams); two passes (charts, then xatlas's packer at the densest texel density that fits N UDIM tiles with a margin); symmetry unwraps one half (ADR-012's topological mirror) and mirrors it about each tile's centre line; protect/attract/seams are base-vertex masks painted with the Freeze brush, undoable, stored in `.cre` v2; one undoable command, run as a cancellable job; paint is kept (not transferred) after a confirmation |
 | ADR-026 | 2026-10-03 | Guide curves: per object, anchored on the base (face, its level-1 child quad, a point in it), so one anchor names a spot on every level and moves with sculpting, used only while the base is the one they were drawn on (a topology hash); drawn and erased on the stroke worker (Ctrl erases, Mirror applies), undoable snapshots; an orange overlay; to the remesher as world polylines on the source level: orientation constraints hard on a half-quad band carried up QuadriFlow's hierarchy and eased out to two quads on the finest level, plus optional density along them; `.cre` key `guideCurves` (GUID blob, sized from the manifest) |
 | ADR-027 | 2026-10-09 | Windows packaging: an unsigned per-machine MSI built with WiX Toolset 5 from a flat `cmake --install` tree (cre.exe, its DLLs found by `RUNTIME_DEPENDENCY_SET`, Qt's two plugins and a `qt.conf`, assets, licence texts); the Visual C++ and OpenMP runtimes app-local via `InstallRequiredSystemLibraries`; one UpgradeCode for ever, a major upgrade every install; Start-menu shortcut and `.cre` file type, no custom actions; signing deferred to a release step |
+| ADR-029 | 2026-10-09 | macOS and Linux packaging, and no `.mud` import: two notarised DMGs (arm64, x86_64; separate builds, not universal) of a `Cre.app` assembled by `cmake --install` (dylibs by `RUNTIME_DEPENDENCY_SET`, install names fixed by Cré's own script, the Khronos Vulkan loader and MoltenVK bundled with Cré's ICD manifest, `QT_VULKAN_LIB` set by the platform layer), signed inside out with a Developer ID under the hardened runtime with no entitlements; an AppImage of an FHS `cmake --install` tree completed by linuxdeploy, with the system's Vulkan loader; `.mud` import not feasible from public knowledge, an OBJ + image migration path documented instead |
 
 ADR-009 amended 2026-10-02 (M4 slice 1, TD-006): on dense levels BVH leaves are cut below a base face into *cells* (runs of a lower level's face descendants), so a leaf never exceeds 1024 faces.
 
@@ -2258,3 +2259,99 @@ machines have the product installed. Code: `cmake/CreInstall.cmake`, `packaging/
   checks everything is gone. The run on a fresh lab image is TD-023 (its kit:
   `packaging/windows/sandbox`). Signing (Authenticode on `cre.exe` and the MSI, with a
   timestamp) is TD-024.
+
+### ADR-029: macOS and Linux packaging; no `.mud` import
+
+**Status: accepted; implemented but unverified on macOS and Linux (2026-10-09, M6 packaging
+slice 3).** PRD M6: "Installers: … notarised DMG, AppImage", must "macOS notarisation passes;
+app launches on Apple Silicon and Intel", and "`.mud` import: should (evaluate feasibility from
+public format knowledge only; if not feasible, document an OBJ + layer-export migration path)".
+User decision (2026-10-09): prepare the DMG and notarisation scripts; the user runs them on a
+Mac with their own Apple ID (no Mac here; CI paused for billing). The bundle identifier, the
+layouts and the signing set-up are hard to change once machines have the app. Code:
+`cmake/CreInstall.cmake` (per-layout destinations), `cmake/CreInstallMacOS.cmake`,
+`cmake/CreInstallLinux.cmake`, `cmake/triplets/{arm64,x64}-osx-dynamic-package.cmake`,
+`packaging/macos/` (`Info.plist.in`, `fixup_bundle.cmake`, `cre.entitlements`,
+`MoltenVK_icd.json`, `qt.conf`, `cre.icns`), `packaging/linux/` (`cre.desktop`, `cre-mime.xml`,
+`qt.conf`, `cre.png`), `tools/package_macos.sh`, `tools/package_linux.sh`, `tools/gen_icon.py`,
+`src/platform/vulkan_environment_apple.cpp`, `src/app/alpha_shelf.cpp`; user documentation
+`docs/user/install-macos.md`, `docs/user/install-linux.md`, `docs/user/migrating-from-mudbox.md`.
+
+- **One install tree per platform, from `cmake --install`,** as on Windows (ADR-027): Windows
+  flat (unchanged, its staged file list identical), macOS a `Cre.app` bundle, Linux an FHS tree
+  that is an AppDir's `usr/`. The app finds its assets beside the executable, in the bundle's
+  `Contents/Resources/assets` or in `<prefix>/share/cre/assets` (`defaultAssetsDirectory`, three
+  candidates, no OS switch).
+- **macOS: the bundle is assembled by install rules,** not by building `cre` as a
+  `MACOSX_BUNDLE`, so the build tree and every ctest run stay as they were. `Info.plist` from a
+  template (identifier `com.fiavaion.cre`, the CMake project version, `LSMinimumSystemVersion`
+  from `CMAKE_OSX_DEPLOYMENT_TARGET` 14.0, the `.cre` type exported as
+  `com.fiavaion.cre.project` conforming to `public.data` only, so Archive Utility leaves projects
+  alone). The dylibs come from `RUNTIME_DEPENDENCY_SET` over `cre` and Qt's Cocoa and macOS-style
+  plugins (`install(IMPORTED_RUNTIME_ARTIFACTS)`), resolved through their build-tree LC_RPATHs
+  with vcpkg's `lib` as the fallback; the system's (`/usr/lib`, `/System/Library`) are left out.
+  `packaging/macos/fixup_bundle.cmake` then points every reference into `Contents/Frameworks`
+  via `@rpath`, deletes absolute LC_RPATHs, gives plugins `@loader_path/../../Frameworks`,
+  fails on a library not in the bundle, and signs every Mach-O and the bundle ad hoc (Apple
+  silicon runs no unsigned code, and `install_name_tool` voids the linker's signature).
+  Rejected: macdeployqt (vcpkg's Qt has none, as with windeployqt); CMake's BundleUtilities
+  `fixup_bundle` (its own library search, weak `@rpath` handling); CPack's DragNDrop generator
+  (another layer; signing and notarisation happen outside it anyway).
+- **Two DMGs, not a universal one.** `Cre-<v>-macos-arm64.dmg` and `-x86_64.dmg`, each a
+  separate build in `build/macos-<arch>-package` with its own `vcpkg_installed` and a
+  release-only packaging triplet that builds every library for macOS 14
+  (`VCPKG_OSX_DEPLOYMENT_TARGET`) and finds the MoltenVK header in either Homebrew prefix. The
+  x86_64 build uses the same triplet as host and target, so on Apple silicon its tools run under
+  Rosetta 2 and vcpkg never cross-compiles. The script refuses a bundle with a Mach-O lacking the
+  architecture or built for a later macOS than the plist declares. Rejected: universal binaries
+  (vcpkg builds one architecture per triplet, so it would take two full Qt builds plus `lipo`
+  over every dylib and plugin, and every user would download both); x86_64 only, under Rosetta
+  (slower on the Macs most students have).
+- **Vulkan bundled.** macOS has no Vulkan: `Contents/Frameworks` carries the Khronos loader
+  (`libvulkan.1.dylib`) and MoltenVK (`libMoltenVK.dylib`), both Apache-2.0, from the LunarG
+  Vulkan SDK (`VULKAN_SDK`; preferred: universal and built for old macOS versions) or Homebrew
+  (`vulkan-loader`, `molten-vk`), overridable with `CRE_MACOS_VULKAN_LIBRARY_DIR`; configuring and
+  building need neither, only an install stops without them. Cré's own
+  `Resources/vulkan/icd.d/MoltenVK_icd.json` (`library_path` relative to the manifest,
+  `is_portability_driver`) is where the loader looks inside a bundle. Qt opens the loader by its
+  bare name, which `dlopen` never looks for in a bundle, so `prepareVulkanEnvironment()` sets
+  `QT_VULKAN_LIB` to the bundled loader when that file exists and the user has not set the
+  variable. Rejected: MoltenVK alone as the "loader" (works, but no layers and off the Khronos
+  portability path); a system-wide Vulkan SDK (students cannot install one on managed Macs);
+  vcpkg (no MoltenVK port at our baseline, and `vulkan-loader` is in `vcpkg.json` for Linux only;
+  changing that needs the user).
+- **Signing and notarisation** (`tools/package_macos.sh`): every library and plugin, then the
+  app, with `codesign --options runtime --timestamp` and the Developer ID the user names (never
+  `--deep`); entitlements deliberately empty (no JIT: MoltenVK compiles through Metal; no
+  `disable-library-validation`: every library is in the bundle under the same Team ID); the DMG
+  (`hdiutil`, Cre.app plus an Applications link, ASCII volume name) signed too; `xcrun notarytool
+  submit --wait` with a keychain profile (credentials never pass through the script; Apple's log
+  saved on rejection); `xcrun stapler staple` on the DMG; verified with `spctl --assess` for the
+  DMG and the app and by `cre --smoke` from the mounted image. `--ad-hoc` makes a local test
+  build, `--dry-run` prints the commands. QuadriFlow stays single-threaded on macOS (no libomp,
+  TD-015).
+- **Linux: an AppImage by linuxdeploy.** The install rules lay out `bin/cre` with a `qt.conf`,
+  Qt's xcb plugin in `plugins/platforms`, the desktop entry, a 256 px icon and the
+  `application/x-cre` MIME type (a subclass of `application/zip`); linuxdeploy adds the libraries
+  `cre` and the plugin need (`--deploy-deps-only` for the plugin) except those on its exclude list
+  and the Vulkan loader, which must be the system's (it finds the GPU driver's ICD); AppRun is
+  linuxdeploy's link to `usr/bin/cre`, as nothing needs setting first. The script then checks
+  that every ELF file in the AppDir resolves without the build machine's folders. The glibc
+  baseline is the build machine's. Rejected: linuxdeploy-plugin-qt (needs the shipped Qt's
+  `qmake` and picks its own plugin set); bundling the Vulkan loader; Flatpak, Snap or
+  distribution packages (a store runtime or per-distribution work; the PRD names AppImage).
+- **No `.mud` import.** `.mud` is Mudbox's undocumented binary format: Autodesk publishes no
+  specification and no SDK reads it, and no open-source reader exists, so the only route would be
+  reverse engineering, which CLAUDE.md excludes. Instead `docs/user/migrating-from-mudbox.md`
+  documents the path through files both programs read, limited to what Cré does today: import the
+  highest level as OBJ (keeps shape, UVs and so the textures, which load into material channels
+  as EXR/TIFF/PNG), or import it and Remesh with levels rebuilt (levels back; new topology and
+  UVs). The gaps (a mesh as a level of an open model, a mesh or displacement map as a sculpt
+  layer, an image as a paint layer, PSD, texture transfer between UV sets) are TD-039.
+- **Verification so far.** Windows: debug build and full ctest; `tools/package_windows.py`
+  rebuilt the MSI with an identical staged file list. The macOS and Linux install rules were run
+  in a throwaway Linux container with stand-in Qt plugin targets and fake `otool`,
+  `install_name_tool` and `codesign` (layouts, `Info.plist`, licence texts, the fix-up's
+  commands and its failure on a missing library); both scripts pass `bash -n`, shellcheck and a
+  dry run under bash 3.2 (macOS's); the plists and XML parse. Nothing has run on a Mac or built
+  on Linux: TD-035 (macOS) and TD-036 (Linux) hold the exact commands.

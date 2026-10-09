@@ -142,6 +142,9 @@ Pressure → size/strength mapping is per-brush with editable curves, as in Mudb
   PLY, STL, USD (M6+). As built (ADR-020): `.cre` v1 is a minizip-ng zip with a JSON
   manifest, versioned binary blobs and PNG/EXR paint tiles; levels are rebuilt on load.
 - Maps: EXR (32f), TIFF (16/32), PNG (8/16), Ptex.
+- Mudbox `.mud`: not importable. No public specification or reader exists and reverse
+  engineering is excluded; migration goes through OBJ/FBX and images (ADR-029,
+  `docs/user/migrating-from-mudbox.md`).
 
 ### 3.10 Text-to-tileable-texture via ComfyUI (M10 input, researched 2026-10-03)
 Not verified against a running server; web facts from docs and community sources.
@@ -179,7 +182,7 @@ the first commit. Rationale in PRD §Decisions D1–D3.
 | Library | Licence | Use |
 |---|---|---|
 | Qt 6 | LGPL-3 (dynamic) | UI. Built by vcpkg locally and in macOS CI (the official prebuilt macOS Qt has no Vulkan); Windows and Linux CI use the official prebuilt LGPL Qt binaries (install-qt-action). Always dynamically linked |
-| Vulkan SDK / MoltenVK | Apache-2 | GPU |
+| Vulkan SDK / MoltenVK | Apache-2 | GPU. Shipped inside the macOS app (M6, ADR-029): the Khronos Vulkan loader (`libvulkan.1.dylib`) and MoltenVK (`libMoltenVK.dylib`) from the LunarG Vulkan SDK for macOS (preferred) or Homebrew's `vulkan-loader` and `molten-vk`, not from vcpkg (no MoltenVK port); loaded at run time, never linked; the Apache-2.0 terms go to `licenses/` |
 | Vulkan-Headers (vcpkg `vulkan-headers`) | Apache-2 or MIT | GPU headers; build infrastructure (M0) |
 | Vulkan-Loader (vcpkg `vulkan-loader`) | Apache-2 | Vulkan loader; build infrastructure (M0) |
 | OpenSubdiv | Apache-2 (modified: Pixar's trademark clause) | Multires (M2, ADR-008). vcpkg port `opensubdiv` 3.5.0, the version at our vcpkg baseline, with `default-features` off, so none of the port's features: no CUDA, OpenCL, OpenGL, DirectX, GLEW, GLFW, OpenMP, TBB, Ptex, examples or tutorials. Cré links only the CPU library (`osdCPU`: Far, Vtr, Sdc), in `cre_core`; static on Windows (the port allows nothing else there), shared on macOS and Linux. On macOS the port also builds its Metal backend library (`NO_METAL=OFF` in its portfile), which Cré does not link. No transitive dependencies |
@@ -206,6 +209,9 @@ the first commit. Rationale in PRD §Decisions D1–D3.
 | shaderc / glslc (vcpkg `shaderc`, host tool) | Apache-2 | GLSL → SPIR-V compiler run at build time (M1). Never linked into Cré; the SPIR-V it emits is Cré's own |
 | Qt Linguist tools (vcpkg `qttools[linguist]`; prebuilt Qt in Windows/Linux CI) | LGPL-3 / GPL-3 (tools) | `lupdate` / `lrelease` for the `.ts` → `.qm` translations (M1). Build-time tools only; no Qt Tools library is linked |
 | WiX Toolset 5.0.2 (.NET global tool `wix`, extension `WixToolset.UI.wixext` 5.0.2) | MS-RL | Builds the Windows MSI (M6, ADR-027, `tools/package_windows.py`). A build tool only: no WiX binary is shipped or linked; the MSI it writes (with the standard WixUI dialogs compiled into it) is Cré's output, not a work under MS-RL. Pinned to 5.x: check the licence terms again before moving to WiX 6, whose releases added an Open Source Maintenance Fee for some users |
+| linuxdeploy (continuous build; its AppImage bundles linuxdeploy-plugin-appimage and appimagetool) | MIT | Builds the Linux AppImage (M6, ADR-029, `tools/package_linux.sh`): copies the libraries into the AppDir and sets their RPATHs. A build tool only; record the SHA-256 of the copy used with each release |
+| AppImage type 2 runtime (prepended to every AppImage by appimagetool) | MIT; the current static runtime embeds squashfuse (BSD-2), zstd and zlib, and libfuse (LGPL-2.1) | Mounts the AppImage at start-up (M6, ADR-029). A separate program shipped in the same file as Cré, not linked with it; the LGPL part is to be confirmed against the release used and with the user (TECHNICAL_DEBT.md TD-036) |
+| Xcode command line tools (`codesign`, `xcrun notarytool`, `xcrun stapler`, `hdiutil`, `install_name_tool`, `otool`, `lipo`, `spctl`) | Apple (proprietary, part of macOS / Xcode) | Assemble, sign, notarise and check the macOS app and DMG (M6, ADR-029, `tools/package_macos.sh`, `packaging/macos/fixup_bundle.cmake`). Build tools only; nothing from them is shipped |
 
 Transitive dependencies pulled in by the libraries above (vcpkg builds them; none is
 used directly by Cré code):
@@ -250,7 +256,8 @@ None of the image libraries is GPL or LGPL: OpenImageIO's optional GPL-capable p
 
 Build-time host tools that vcpkg runs but that are never linked into Cré: gperf (GPL-3,
 generates Fontconfig source on Linux), Meson, Ninja, CMake, Strawberry Perl (Windows),
-glslc (shaderc), the Qt Linguist tools and WiX (see the table above).
+glslc (shaderc), the Qt Linguist tools, WiX, linuxdeploy and Apple's signing and
+notarisation tools (see the table above).
 The official prebuilt Qt used in CI bundles its own ICU (Unicode licence) on Linux.
 
 ## 6. Open questions (promote to ADRs in `ARCHITECTURE.md` §9 as they resolve)

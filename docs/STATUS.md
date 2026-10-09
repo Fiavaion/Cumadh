@@ -1,6 +1,6 @@
 # STATUS.md: Cré
 
-Short and current. Updated 2026-10-09 (M5 reviewed: closable, no blockers; the review's fix pass is on `m5`. M6 under way on `m6`: installer merged, workflow smoke added).
+Short and current. Updated 2026-10-09 (M5 reviewed: closable, no blockers; the review's fix pass is on `m5`. M6 under way on `m6`: installer merged, workflow smoke added, macOS and Linux packaging written but not yet run).
 
 **2026-10-09: on the work desktop.** Restart notes in `000_start.md` in the repo root. Guide
 curves are merged into `m5` (below).
@@ -15,6 +15,28 @@ checks, as before. **New in the paint slice:** PRD M4's 8 k paint latency must i
 load and needed a user decision (TD-011): **resolved by GPU painting (ADR-023, below)**. **Merged since:** the export
 slice (`.cre` v1, OBJ/FBX export, Extract Texture Maps), its paint wired to
 `PaintController` as the one owner.
+
+### M6 slice 3: macOS DMG, Linux AppImage, `.mud` decision (on `m6`, 2026-10-09)
+
+ADR-029. **Written, not yet run on a Mac or built on Linux** (no Mac here; CI paused): the user
+runs the macOS scripts with their Apple ID (user decision 2026-10-09). macOS: `cmake --install`
+assembles `Cre.app` (`cmake/CreInstallMacOS.cmake`, `packaging/macos/`: dylibs by runtime
+dependency set, `fixup_bundle.cmake`, the Vulkan loader + MoltenVK from the LunarG SDK or
+Homebrew with Cré's ICD manifest, `QT_VULKAN_LIB` set by the platform layer);
+`tools/package_macos.sh` builds one DMG per architecture (arm64, x86_64; packaging triplets for
+macOS 14), signs with a Developer ID under the hardened runtime, notarises, staples, verifies
+(`--ad-hoc` and `--dry-run` for tests). Linux: FHS install tree (`cmake/CreInstallLinux.cmake`,
+`packaging/linux/`) and `tools/package_linux.sh` (linuxdeploy, system Vulkan loader). Icons for
+both from `tools/gen_icon.py`; assets found in all three layouts. `.mud` import: not feasible from
+public knowledge; `docs/user/migrating-from-mudbox.md`. User docs `docs/user/install-macos.md`,
+`install-linux.md`. Verified here: Windows debug build, non-GPU **610/610**, GPU **33/34 (cre_smoke_freeze_scale2 fails as before, TD-017)**;
+`tools/package_windows.py` rebuilt the MSI (15.2 MiB) with an identical staged file list; the
+macOS/Linux install rules run in a Linux container with stand-ins and fake Apple tools;
+shellcheck, `bash -n` and bash 3.2 dry runs; plists/XML parse; clang-format clean. Open:
+**TD-035** (macOS run, the M6 must), **TD-036** (AppImage build), TD-037 (licence texts per
+package), TD-038 (Finder open of `.cre`), TD-039 (Mudbox migration gaps). **User decisions:**
+bundle identifier `com.fiavaion.cre`; shipping the LunarG/Homebrew Vulkan libraries in the app;
+the AppImage runtime's embedded libfuse (LGPL-2.1, aggregated, not linked).
 
 ### M6 slice 2: workflow smoke and fresh-image kit (on `m6`, 2026-10-09)
 
