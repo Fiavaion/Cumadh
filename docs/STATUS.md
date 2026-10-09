@@ -2,6 +2,9 @@
 
 Short and current. Updated 2026-10-03 (M5: remesh and Auto UV merged on `m5`, decimation).
 
+**2026-10-09: moving to the work desktop.** Restart from `000_start.md` in the repo root.
+Guide curves are paused on `m5-guides` (pushed, `edb4095`), not yet tested in full.
+
 ## Now
 
 **M4 (paint, materials, map extraction): in progress on branch `m4`, stacked on `m3` →
