@@ -64,14 +64,18 @@ install(FILES "${PROJECT_SOURCE_DIR}/LICENSE"
 # Third-party licence texts, which the BSD, MIT, Apache-2 and LGPL licences ask a binary
 # distribution to carry (RESEARCH §5): licenses/<library>.txt for every library whose code
 # is in cre.exe or a DLL beside it. vcpkg keeps each port's text as share/<port>/copyright.
-# The list is the Windows build's libraries; the macOS and Linux packages carry others
-# besides (TD-037).
+# A port missing from the triplet is skipped. The macOS and Linux additions come from the
+# dependency survey, not yet from a built package (TD-037).
 set(cre_vcpkg_runtime_ports
   qtbase double-conversion pcre2 md4c zlib libpng                        # Qt and its libraries
   openimageio openexr imath openjph libdeflate libjpeg-turbo libspng tiff # image files
   opencolorio expat yaml-cpp pystring robin-map                          # OpenImageIO's
   minizip-ng spdlog fmt opensubdiv mikktspace fast-float eigen3
   vulkan-headers vulkan-memory-allocator)
+if(NOT WIN32)
+  # What vcpkg's Qt also pulls in on macOS and Linux (RESEARCH §5, transitive table).
+  list(APPEND cre_vcpkg_runtime_ports libb2 freetype fontconfig brotli bzip2 libuuid sse2neon)
+endif()
 if(DEFINED VCPKG_INSTALLED_DIR AND DEFINED VCPKG_TARGET_TRIPLET)
   foreach(port IN LISTS cre_vcpkg_runtime_ports)
     set(text "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/share/${port}/copyright")
