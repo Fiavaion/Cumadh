@@ -9,7 +9,7 @@ Steps:
      windows-msvc-release preset;
   2. stage a self-contained copy with `cmake --install --config Release` into
      <build>/package/stage (cmake/CreInstall.cmake deploys Qt, the other DLLs, the
-     Visual C++ runtime, assets and licence texts itself; vcpkg's Qt has no windeployqt,
+     Visual C++ runtime, assets, user guide and licence texts itself; vcpkg's Qt has no windeployqt,
      so the script only checks that Qt's DLLs and plugins are there);
   3. write LICENSE as RTF for the installer's licence page;
   4. `wix build` packaging/windows/cre.wxs into dist/, then `wix msi validate` (ICEs).
@@ -38,6 +38,7 @@ REQUIRED_FILES = [
     "platforms/qwindows.dll", "styles/qmodernwindowsstyle.dll",
     "vcruntime140.dll", "msvcp140.dll", "vcomp140.dll",
     "assets/stamps/index.json", "assets/stencils/index.json", "assets/environments/studio.exr",
+    "assets/tutorial/tutorial_head.obj", "docs/index.md", "docs/hotkeys.md",
     "LICENSE",
 ]
 

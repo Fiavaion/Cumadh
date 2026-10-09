@@ -111,6 +111,7 @@ MainWindow::MainWindow(QVulkanInstance* vulkan)
             [this](const QString& text) { statusBar()->showMessage(text, 10'000); });
 
     createMenus();
+    createHelpMenu(); // after the controllers the tutorial watches; before arrangeDocks tracks the panels
     arrangeDocks();
     updateLevelIndicator();
 

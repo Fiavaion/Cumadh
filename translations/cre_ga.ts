@@ -1232,6 +1232,58 @@ Relative curvature:</source>
     </message>
 </context>
 <context>
+    <name>cre::app::HelpBrowser</name>
+    <message>
+        <source>User guide</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The page shown before this one (Alt+Left)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Forward</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The page you went back from (Alt+Right)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Contents</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The guide&apos;s front page</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Guide page</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tab moves between links; Enter follows one</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The user guide page %1 was not found in %2. The guide is installed with Cré; reinstalling Cré puts it back.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cré User Guide</source>
+        <extracomment>The user guide window&apos;s title; %1 the page&apos;s title</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 - Cré User Guide</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>cre::app::HotkeyPage</name>
     <message>
         <source>&amp;Search:</source>
@@ -3021,6 +3073,34 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
     <message>
         <source>Show the guide curves over the model</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Help</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;User Guide</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open Cré&apos;s user guide</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Hotkeys</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>List every default key and where it matches Mudbox</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Start &amp;Tutorial</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open the tutorial scene and its step-by-step panel</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -5220,6 +5300,176 @@ Press Esc to cancel.</source>
     </message>
 </context>
 <context>
+    <name>cre::app::TutorialDock</name>
+    <message>
+        <source>Look around</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set up the Sculpt brush</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sculpt with mirror</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add a subdivision level</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sculpt on a layer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Freeze part of the model</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Paint a colour</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save your project</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Hold &lt;b&gt;Alt&lt;/b&gt; and drag in the viewport: the &lt;b&gt;left&lt;/b&gt; button tumbles around the head, the &lt;b&gt;middle&lt;/b&gt; button tracks (pans) and the &lt;b&gt;right&lt;/b&gt; button dollies (zooms). The mouse wheel zooms too. Do all three.&lt;br&gt;&lt;br&gt;These are Mudbox&apos;s keys; other schemes are in Edit &gt; Preferences &gt; Interface.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose the &lt;b&gt;Sculpt&lt;/b&gt; brush in the Sculpt Tools panel (or Sculpt &gt; Sculpt). Press &lt;b&gt;B&lt;/b&gt; and drag left or right in the viewport to change its size, then press &lt;b&gt;M&lt;/b&gt; and drag to change its strength.&lt;br&gt;&lt;br&gt;The Size and Strength sliders, Ctrl+middle drag and Ctrl+right drag do the same.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Press &lt;b&gt;X&lt;/b&gt; to mirror strokes across the head&apos;s centre (Sculpt &gt; Mirror Mode &gt; X (World)). Then drag across one cheek: the other cheek changes too.&lt;br&gt;&lt;br&gt;Hold Ctrl to dig in, Shift to smooth.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Press &lt;b&gt;Shift+D&lt;/b&gt; to add a subdivision level (Mesh &gt; Add New Subdivision Level). Then press &lt;b&gt;Page Down&lt;/b&gt; to step down a level and &lt;b&gt;Page Up&lt;/b&gt; to step back up. The status bar shows the level you are on.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sculpt layers belong to a subdivision level, so work on level 1 or higher. In the &lt;b&gt;Layers&lt;/b&gt; panel, click &lt;b&gt;New&lt;/b&gt; to add a sculpt layer. Sculpt a stroke on it, then change the layer&apos;s &lt;b&gt;Opacity&lt;/b&gt; (Mudbox&apos;s layer strength): the stroke fades in and out.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose the &lt;b&gt;Freeze&lt;/b&gt; brush (Sculpt &gt; Freeze, or in the Sculpt Tools panel) and paint over the nose. Frozen areas are tinted blue and striped, and no brush moves them.&lt;br&gt;&lt;br&gt;Hold Ctrl to unfreeze. Mesh &gt; Freeze has Invert Freeze and Clear Freeze.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Press &lt;b&gt;P&lt;/b&gt; for Paint Mode. Choose &lt;b&gt;Paint &gt; Set Up Channel…&lt;/b&gt; and accept it to give the Diffuse channel its texture. Pick a colour in the Paint Tools panel, then paint on the head.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose &lt;b&gt;File &gt; Save Project As…&lt;/b&gt; and save the project as a .cre file in your own folder. A project keeps every level, layer, frozen area and paint layer.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tutorial</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A short tour for Mudbox users. Do each step in the viewport and the panels; the tutorial moves on by itself. Skip any step you already know.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Steps:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tutorial steps</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Each step with its state: done, skipped, current or to do</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Instructions</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tutorial progress</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Go back to the previous step</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Skip Step</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Leave this step and go on to the next</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Restart</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open the tutorial scene again and start from the first step</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open the User Guide</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Help &gt; User Guide</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>current</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>done</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>skipped</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>to do</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1. %2 (%3)</source>
+        <extracomment>A row of the tutorial&apos;s step list: %1 number, %2 title, %3 state (done, skipped, current, to do)</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tutorial complete</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>You have tried the main tools. &lt;b&gt;Help &gt; User Guide&lt;/b&gt; (F1) explains everything else, and &lt;b&gt;Help &gt; Hotkeys&lt;/b&gt; lists every key. &lt;b&gt;Help &gt; Start Tutorial&lt;/b&gt; runs this tour again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Step %1 of %2: %3</source>
+        <extracomment>%1 step number, %2 step count, %3 the step&apos;s title</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The tutorial scene could not be opened (%1). Import a mesh with File &gt; Import to follow the steps.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Well done: &quot;%1&quot; is done.</source>
+        <extracomment>%1 the step&apos;s title</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>cre::app::UvController</name>
     <message>
         <source>U&amp;V</source>
@@ -5549,15 +5799,19 @@ Unwrap %1 anyway?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Start in the first-run state, open the tutorial, do each of its steps through real commands and synthetic input, check the panel ends at its last page and the Help menu opens the guide, then exit. Exit code 0 means pass.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Write the hotkey cheat sheet (docs/user/hotkeys.md) from the default bindings to &lt;file&gt;, then exit.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>With --bench-render: &apos;matcap&apos; (default) or &apos;lit&apos;.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>With --bench-render --bench-generate: give the torus UVs and textures.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>With --smoke-nav, --smoke-tablet, --smoke-multires, --smoke-layers, --smoke-freeze, --smoke-remesh, --smoke-guides, --smoke-stamps, --smoke-pbr, --smoke-paint or --smoke-uv: save the checked frames or panels as PNG files in &lt;dir&gt;. With --smoke-workflow: the folder the project is saved in.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -5594,6 +5848,10 @@ Unwrap %1 anyway?</source>
     </message>
     <message>
         <source>A mesh file to import or a .cre project to open.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>With --smoke-nav, --smoke-tablet, --smoke-multires, --smoke-layers, --smoke-freeze, --smoke-remesh, --smoke-guides, --smoke-stamps, --smoke-pbr, --smoke-paint, --smoke-uv or --smoke-tutorial: save the checked frames or panels as PNG files in &lt;dir&gt;. With --smoke-workflow: the folder the project is saved in.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

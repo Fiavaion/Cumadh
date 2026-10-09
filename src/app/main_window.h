@@ -28,6 +28,7 @@ class ExtractMapsController;
 class FalloffDock;
 class FreezeController;
 class GuideController;
+class HelpBrowser;
 class HotkeyManager;
 class LayerController;
 class LayersDock;
@@ -49,6 +50,7 @@ class StencilDock;
 class StrokeController;
 class SymmetryController;
 class TabletDock;
+class TutorialController;
 class UvController;
 class UvLayoutDock;
 class ViewportNavigator;
@@ -121,6 +123,11 @@ class MainWindow final : public QMainWindow {
     UvController* uv() const { return m_uv; }
     UvLayoutDock* uvLayoutDock() const { return m_uvLayoutDock; }
     QLabel* levelIndicator() const { return m_levelIndicator; }
+    // main_window_help.cpp: the tutorial and the user guide window (null until first shown).
+    TutorialController* tutorial() const { return m_tutorial; }
+    HelpBrowser* helpBrowser() const { return m_helpBrowser; }
+    // Shows `page` of the user guide (a file name in the docs folder, docs_locator.h).
+    void showHelp(const QString& page);
 
     // The tablet API in effect (platform::activeTabletApi()), shown in the Tablet
     // Diagnostics panel.
@@ -176,6 +183,9 @@ class MainWindow final : public QMainWindow {
     // main_window_guides.cpp: Mesh > Guide Curves (Cré extension, PRD M5, ADR-026). After the
     // paint panels (drawing curves and painting exclude each other).
     void createGuideCommands(QMenu* meshMenu);
+    // main_window_help.cpp: the Help menu (User Guide, Hotkeys, Start Tutorial) and the
+    // tutorial (PRD M6, ADR-030). After createMenus, before arrangeDocks.
+    void createHelpMenu();
     // View > <panel> (show, bring to the front, focus) and View > Close Panel:
     // dock_panels.h. In main_window_alphas.cpp with the dock arrangement.
     void addPanelCommands(QMenu* viewMenu);
@@ -246,6 +256,8 @@ class MainWindow final : public QMainWindow {
     QAction* m_groundPlaneAction = nullptr;
     QAction* m_orthographicAction = nullptr;
     QString m_lastImportDirectory;
+    TutorialController* m_tutorial = nullptr;
+    HelpBrowser* m_helpBrowser = nullptr;
 };
 
 } // namespace cre::app

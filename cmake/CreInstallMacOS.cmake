@@ -16,7 +16,7 @@
 #     Frameworks/                 Qt, OpenImageIO, ... (vcpkg dylibs), libvulkan.1.dylib, libMoltenVK.dylib
 #     PlugIns/platforms/          libqcocoa.dylib (Qt cannot open a window without it)
 #     PlugIns/styles/             libqmacstyle.dylib
-#     Resources/                  cre.icns, qt.conf, assets/, licenses/, LICENSE,
+#     Resources/                  cre.icns, qt.conf, assets/, docs/, licenses/, LICENSE,
 #                                 vulkan/icd.d/MoltenVK_icd.json
 
 # The installed executable finds its libraries in Contents/Frameworks. Libraries loaded from
