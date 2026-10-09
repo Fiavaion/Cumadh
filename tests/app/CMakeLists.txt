@@ -199,3 +199,23 @@ add_test(NAME cre_imports_qt_control
     -P "${PROJECT_SOURCE_DIR}/cmake/CheckNoQtOrVulkanImports.cmake")
 set_tests_properties(cre_imports_qt_control PROPERTIES
   PASS_REGULAR_EXPRESSION "imports 'qt6[^']*'; headless code must not link Qt or Vulkan")
+
+# Crash recovery across two processes (PRD M6, §5 Stability; ADR-028; TD-003): a deliberate
+# crash leaves a crash file, the session marker and an autosave; the next process recovers the
+# copy bit for bit and ends cleanly. Headless (no window, no GPU); each run uses a scratch
+# profile, never the user's data.
+add_test(NAME cre_crash_recovery
+  COMMAND "${CMAKE_COMMAND}" "-DCRE=$<TARGET_FILE:cre>" "-DPROFILE=${CMAKE_CURRENT_BINARY_DIR}/crash_recovery_profile"
+    -DMODE=crash -P "${CMAKE_CURRENT_SOURCE_DIR}/recovery_test.cmake")
+set_tests_properties(cre_crash_recovery PROPERTIES TIMEOUT 180)
+if(NOT WIN32)
+  # No display on the CI runners: Qt needs a platform plugin even without a window.
+  set_property(TEST cre_crash_recovery APPEND PROPERTY ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+endif()
+
+# The same in the running application (smoke_autosave.h): sculpt, autosave, crash, then
+# recover from the prompt and compare every level bit for bit.
+add_test(NAME cre_smoke_autosave
+  COMMAND "${CMAKE_COMMAND}" "-DCRE=$<TARGET_FILE:cre>" "-DPROFILE=${CMAKE_CURRENT_BINARY_DIR}/autosave_smoke_profile"
+    -DMODE=smoke -P "${CMAKE_CURRENT_SOURCE_DIR}/recovery_test.cmake")
+set_tests_properties(cre_smoke_autosave PROPERTIES LABELS gpu TIMEOUT 300)
