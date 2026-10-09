@@ -5531,11 +5531,23 @@ Unwrap %1 anyway?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Import &lt;mesh&gt;, add two subdivision levels, sculpt strokes, save the project as workflow.cre in the --smoke-output folder with its fingerprint, then close the window. Exit code 0 means pass.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open the .cre given as the file argument (saved by --smoke-workflow), check it against its fingerprint, then close the window. Exit code 0 means pass.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>With --bench-render: &apos;matcap&apos; (default) or &apos;lit&apos;.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>With --bench-render --bench-generate: give the torus UVs and textures.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>With --smoke-nav, --smoke-tablet, --smoke-multires, --smoke-layers, --smoke-freeze, --smoke-remesh, --smoke-guides, --smoke-stamps, --smoke-pbr, --smoke-paint or --smoke-uv: save the checked frames or panels as PNG files in &lt;dir&gt;. With --smoke-workflow: the folder the project is saved in.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -5572,10 +5584,6 @@ Unwrap %1 anyway?</source>
     </message>
     <message>
         <source>A mesh file to import or a .cre project to open.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>With --smoke-nav, --smoke-tablet, --smoke-multires, --smoke-layers, --smoke-freeze, --smoke-remesh, --smoke-guides, --smoke-stamps, --smoke-pbr, --smoke-paint or --smoke-uv: save the checked frames or panels as PNG files in &lt;dir&gt;.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

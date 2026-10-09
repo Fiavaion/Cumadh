@@ -28,6 +28,7 @@
 #include "app/smoke_tablet.h"
 #include "app/smoke_test.h"
 #include "app/smoke_uv.h"
+#include "app/smoke_workflow.h"
 #include "app/viewport/vulkan_viewport.h"
 #include "app/vulkan_validation.h"
 #include "bake/tangent_space.h"
@@ -226,6 +227,18 @@ int main(int argc, char* argv[]) {
             "main", "Save and reopen a project bit for bit, check the unsaved-changes state and "
                     "the refusal while a job runs, extract maps, export FBX and check the dialogs' "
                     "keyboard order, then exit. Exit code 0 means pass."));
+    const QCommandLineOption smokeWorkflowOption(
+        QStringLiteral("smoke-workflow"),
+        QApplication::translate(
+            "main", "Import <mesh>, add two subdivision levels, sculpt strokes, save the project as "
+                    "workflow.cre in the --smoke-output folder with its fingerprint, then close the "
+                    "window. Exit code 0 means pass."),
+        QStringLiteral("mesh"));
+    const QCommandLineOption smokeWorkflowReopenOption(
+        QStringLiteral("smoke-workflow-reopen"),
+        QApplication::translate(
+            "main", "Open the .cre given as the file argument (saved by --smoke-workflow), check it "
+                    "against its fingerprint, then close the window. Exit code 0 means pass."));
     const QCommandLineOption benchShadingOption(
         QStringLiteral("bench-shading"),
         QApplication::translate("main", "With --bench-render: 'matcap' (default) or 'lit'."),
@@ -240,7 +253,8 @@ int main(int argc, char* argv[]) {
                                 "With --smoke-nav, --smoke-tablet, --smoke-multires, --smoke-layers, "
                                 "--smoke-freeze, --smoke-remesh, --smoke-guides, --smoke-stamps, "
                                 "--smoke-pbr, --smoke-paint or --smoke-uv: save the checked frames or "
-                                "panels as PNG files in <dir>."),
+                                "panels as PNG files in <dir>. With --smoke-workflow: the folder the "
+                                "project is saved in."),
         QStringLiteral("dir"));
     const QCommandLineOption languageOption(
         QStringLiteral("language"),
@@ -383,6 +397,8 @@ int main(int argc, char* argv[]) {
     parser.addOption(smokePaintOption);
     parser.addOption(smokeProjectOption);
     parser.addOption(smokeUvOption);
+    parser.addOption(smokeWorkflowOption);
+    parser.addOption(smokeWorkflowReopenOption);
     parser.addOption(benchShadingOption);
     parser.addOption(benchTexturedOption);
     parser.addOption(smokeOutputOption);
@@ -429,13 +445,15 @@ int main(int argc, char* argv[]) {
     const bool smokeGpuPaint = parser.isSet(smokeGpuPaintOption);
     const bool smokeProject = parser.isSet(smokeProjectOption);
     const bool smokeUv = parser.isSet(smokeUvOption);
+    const bool smokeWorkflow = parser.isSet(smokeWorkflowOption);
+    const bool smokeWorkflowReopen = parser.isSet(smokeWorkflowReopenOption);
     const bool benchLayers = parser.isSet(benchLayersOption);
     const bool goldenBrushes = parser.isSet(goldenBrushesOption);
     const bool smoke = smokeClear || smokeRender || smokeNav || smokeMultires || smokeTablet ||
                        smokeRenderThread || smokeDirtyUpload || smokeConcurrency || smokeQuitMidStroke ||
                        bench || benchStroke || goldenBrushes || smokeLayers || benchLayers || smokeFreeze ||
                        smokeStamps || smokePbr || smokePaint || benchPaint || smokeProject || smokeGpuPaint ||
-                       smokeUv || smokeRemesh || smokeGuides;
+                       smokeUv || smokeRemesh || smokeGuides || smokeWorkflow || smokeWorkflowReopen;
 
     cre::app::BenchOptions benchOptions;
     if (bench) {
@@ -513,6 +531,16 @@ int main(int argc, char* argv[]) {
             return 2;
         }
     }
+    if (smokeWorkflow && !parser.isSet(smokeOutputOption)) {
+        std::fputs("cre --smoke-workflow: give --smoke-output <dir>, the folder to save the project in\n",
+                   stderr);
+        return 2;
+    }
+    if (smokeWorkflowReopen &&
+        !parser.positionalArguments().value(0).endsWith(QStringLiteral(".cre"), Qt::CaseInsensitive)) {
+        std::fputs("cre --smoke-workflow-reopen: give the .cre file saved by --smoke-workflow\n", stderr);
+        return 2;
+    }
     if (goldenBrushes && !parser.isSet(goldenDirOption)) {
         std::fputs("cre --golden-brushes: give --golden-dir <tests/golden>\n", stderr);
         return 2;
@@ -572,6 +600,7 @@ int main(int argc, char* argv[]) {
                              : smokeNav         ? parser.value(smokeNavOption)
                              : smokeMultires    ? parser.value(smokeMultiresOption)
                              : smokeDirtyUpload ? parser.value(smokeDirtyUploadOption)
+                             : smokeWorkflow    ? parser.value(smokeWorkflowOption)
                              : bench || benchStroke || goldenBrushes || smokeConcurrency ||
                                      smokeQuitMidStroke || smokeLayers || benchLayers || smokeFreeze ||
                                      smokeStamps || smokePbr || smokePaint || benchPaint || smokeProject ||
@@ -579,8 +608,9 @@ int main(int argc, char* argv[]) {
                                  ? QString() // the benchmarks and these tests make their own
                                  : parser.positionalArguments().value(0);
     // A .cre given on the command line (Explorer's open verb for the file type the Windows
-    // installer registers, packaging/windows) is opened as a project, not imported.
-    if (!smoke && meshPath.endsWith(QStringLiteral(".cre"), Qt::CaseInsensitive)) {
+    // installer registers, packaging/windows) is opened as a project, not imported; so is the
+    // one --smoke-workflow-reopen checks, on this same path.
+    if ((!smoke || smokeWorkflowReopen) && meshPath.endsWith(QStringLiteral(".cre"), Qt::CaseInsensitive)) {
         window.project()->open(meshPath);
     } else if (!meshPath.isEmpty()) {
         QString error;
@@ -616,7 +646,14 @@ int main(int argc, char* argv[]) {
     std::unique_ptr<cre::app::PaintBenchmark> paintBenchmark;
     std::unique_ptr<cre::app::ProjectSmokeTest> projectTest;
     std::unique_ptr<cre::app::UvSmokeTest> uvTest;
-    if (smokeUv) {
+    std::unique_ptr<cre::app::WorkflowSmokeTest> workflowTest;
+    if (smokeWorkflow || smokeWorkflowReopen) {
+        using Mode = cre::app::WorkflowSmokeTest::Mode;
+        workflowTest = std::make_unique<cre::app::WorkflowSmokeTest>(
+            &window, smokeWorkflow ? Mode::Sculpt : Mode::Reopen,
+            smokeWorkflow ? parser.value(smokeOutputOption) : meshPath);
+        workflowTest->start();
+    } else if (smokeUv) {
         uvTest = std::make_unique<cre::app::UvSmokeTest>(&window, parser.value(smokeOutputOption));
         uvTest->start();
     } else if (benchPaint) {

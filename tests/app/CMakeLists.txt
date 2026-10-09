@@ -124,6 +124,19 @@ set_tests_properties(cre_smoke_gpu_paint PROPERTIES LABELS gpu TIMEOUT 1500)
 add_test(NAME cre_smoke_project COMMAND cre --smoke-project)
 set_tests_properties(cre_smoke_project PROPERTIES LABELS gpu TIMEOUT 300)
 
+# The student's path in two processes (PRD M6 "silent install, launch, sculpt, save, reopen";
+# app/smoke_workflow.h): import the sphere, Shift+D twice, three Sculpt strokes through the
+# stroke worker, Save, close the window; then a second process opens the .cre from the command
+# line (Explorer's open verb) and checks every level against the fingerprint saved beside it.
+# tools/msi_smoke.ps1 runs the same pair against the installed copy.
+set(workflow_dir "${CMAKE_CURRENT_BINARY_DIR}/smoke_workflow")
+add_test(NAME cre_smoke_workflow
+  COMMAND cre --smoke-workflow "${PROJECT_SOURCE_DIR}/tests/data/quad_sphere.obj" --smoke-output "${workflow_dir}")
+set_tests_properties(cre_smoke_workflow PROPERTIES LABELS gpu TIMEOUT 300 FIXTURES_SETUP cre_workflow_project)
+add_test(NAME cre_smoke_workflow_reopen COMMAND cre --smoke-workflow-reopen "${workflow_dir}/workflow.cre")
+set_tests_properties(cre_smoke_workflow_reopen PROPERTIES
+  LABELS gpu TIMEOUT 180 FIXTURES_REQUIRED cre_workflow_project)
+
 # Tablet input (PRD M1): synthetic pen, eraser and mouse events through Qt's platform
 # input entry point; checks the recorded samples and the Tablet Diagnostics panel.
 add_test(NAME cre_smoke_tablet COMMAND cre --smoke-tablet)

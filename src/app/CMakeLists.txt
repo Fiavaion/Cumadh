@@ -175,6 +175,8 @@ add_executable(cre
   smoke_ui_checks.cpp
   smoke_uv.h
   smoke_uv.cpp
+  smoke_workflow.h
+  smoke_workflow.cpp
   stroke_controller.h
   symmetry_controller.h
   symmetry_controller.cpp
