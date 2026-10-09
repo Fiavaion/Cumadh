@@ -1,41 +1,71 @@
 # Install rules: `cmake --install <build dir> --config Release --prefix <staging>` lays out
-# a self-contained copy of Cré that runs from any folder, the input of the Windows
-# installer (packaging/windows, tools/package_windows.py; ADR-027).
+# a self-contained copy of Cré, the input of each platform's package:
 #
-# Layout: flat, cre.exe at the prefix's root with everything it reads at run time beside
-# it, as in the build tree. The app finds its stamps, stencils and environment as
-# <dir of cre.exe>/assets (app/alpha_shelf.h defaultAssetsDirectory); shaders (SPIR-V)
-# and interface translations (.qm) are compiled into cre.exe, so nothing else is looked up
+#   Windows  flat (ADR-027): cre.exe at the prefix's root with everything it reads at run time
+#            beside it, as in the build tree: DLLs, Qt's plugins, qt.conf, assets/, licenses/.
+#            Packaged by packaging/windows and tools/package_windows.py.
+#   macOS    Cre.app (ADR-029, cmake/CreInstallMacOS.cmake): Contents/MacOS/cre, the dylibs
+#            and the Vulkan loader and MoltenVK in Contents/Frameworks, Qt's plugins in
+#            Contents/PlugIns, assets, licences, icon and qt.conf in Contents/Resources.
+#            Packaged by tools/package_macos.sh.
+#   Linux    an FHS tree (ADR-029, cmake/CreInstallLinux.cmake): bin/cre, plugins/,
+#            share/cre/assets, share/doc/cre, the desktop file, icon and MIME type; the prefix
+#            is an AppDir's usr/, whose libraries linuxdeploy adds (tools/package_linux.sh).
+#
+# The app finds its stamps, stencils and environment through the assets folder of whichever
+# layout it runs from (app/alpha_shelf.h defaultAssetsDirectory); shaders (SPIR-V) and
+# interface translations (.qm) are compiled into the executable, so nothing else is looked up
 # by path. The install folder is read-only to the app: user data goes to QStandardPaths
-# locations (app/preferences/app_preferences.h).
-#
-# macOS (DMG) and Linux (AppImage) packaging are later M6 slices with their own layouts;
-# until then these rules install the same flat layout there, with libraries found through
-# RPATH as in the build tree.
+# locations (app/preferences/app_preferences.h). Packaging is release-only.
 
 # CMake 4.1+: match the DLL exclusion patterns below against normalised paths.
 if(POLICY CMP0207)
   cmake_policy(SET CMP0207 NEW)
 endif()
 
-# Windows: the DLLs cre.exe loads are collected below (step 1).
+# Where each layout puts the executable, the assets, Cré's LICENSE and the third-party
+# licence texts, relative to the prefix.
+if(WIN32)
+  set(cre_bin_dir .)
+  set(cre_assets_dir assets)
+  set(cre_doc_dir .)
+  set(cre_licenses_dir licenses)
+elseif(APPLE)
+  set(cre_bundle_dir Cre.app/Contents)
+  set(cre_bin_dir ${cre_bundle_dir}/MacOS)
+  set(cre_assets_dir ${cre_bundle_dir}/Resources/assets)
+  set(cre_doc_dir ${cre_bundle_dir}/Resources)
+  set(cre_licenses_dir ${cre_bundle_dir}/Resources/licenses)
+else()
+  set(cre_bin_dir bin)
+  set(cre_assets_dir share/cre/assets)
+  set(cre_doc_dir share/doc/cre)
+  set(cre_licenses_dir share/doc/cre/licenses)
+endif()
+
+# Windows: the DLLs cre.exe loads are collected below (step 1); macOS: the dylibs, in
+# cmake/CreInstallMacOS.cmake. Linux leaves the libraries to linuxdeploy.
 if(WIN32)
   set(cre_runtime_set RUNTIME_DEPENDENCY_SET cre_runtime_dlls)
+elseif(APPLE)
+  set(cre_runtime_set RUNTIME_DEPENDENCY_SET cre_runtime_dylibs)
 endif()
 install(TARGETS cre
   ${cre_runtime_set}
-  RUNTIME DESTINATION .
+  RUNTIME DESTINATION ${cre_bin_dir}
   COMPONENT cre)
 install(DIRECTORY "${PROJECT_SOURCE_DIR}/assets/"
-  DESTINATION assets
+  DESTINATION ${cre_assets_dir}
   COMPONENT cre)
 install(FILES "${PROJECT_SOURCE_DIR}/LICENSE"
-  DESTINATION .
+  DESTINATION ${cre_doc_dir}
   COMPONENT cre)
 
 # Third-party licence texts, which the BSD, MIT, Apache-2 and LGPL licences ask a binary
 # distribution to carry (RESEARCH §5): licenses/<library>.txt for every library whose code
 # is in cre.exe or a DLL beside it. vcpkg keeps each port's text as share/<port>/copyright.
+# The list is the Windows build's libraries; the macOS and Linux packages carry others
+# besides (TD-037).
 set(cre_vcpkg_runtime_ports
   qtbase double-conversion pcre2 md4c zlib libpng                        # Qt and its libraries
   openimageio openexr imath openjph libdeflate libjpeg-turbo libspng tiff # image files
@@ -46,7 +76,7 @@ if(DEFINED VCPKG_INSTALLED_DIR AND DEFINED VCPKG_TARGET_TRIPLET)
   foreach(port IN LISTS cre_vcpkg_runtime_ports)
     set(text "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/share/${port}/copyright")
     if(EXISTS "${text}")
-      install(FILES "${text}" DESTINATION licenses RENAME "${port}.txt" COMPONENT cre)
+      install(FILES "${text}" DESTINATION ${cre_licenses_dir} RENAME "${port}.txt" COMPONENT cre)
     else()
       # A prebuilt Qt (CI) has no vcpkg copyright file; packaging uses vcpkg's Qt.
       message(STATUS "No licence text for ${port} at ${text}; not installed")
@@ -54,15 +84,15 @@ if(DEFINED VCPKG_INSTALLED_DIR AND DEFINED VCPKG_TARGET_TRIPLET)
   endforeach()
 endif()
 install(FILES "${PROJECT_SOURCE_DIR}/third_party/quadriflow/LICENSE.txt"
-  DESTINATION licenses RENAME quadriflow.txt COMPONENT cre)
+  DESTINATION ${cre_licenses_dir} RENAME quadriflow.txt COMPONENT cre)
 install(FILES "${PROJECT_SOURCE_DIR}/third_party/quadriflow/3rd/lemon-1.3.1/LICENSE"
-  DESTINATION licenses RENAME lemon.txt COMPONENT cre)
+  DESTINATION ${cre_licenses_dir} RENAME lemon.txt COMPONENT cre)
 install(FILES "${PROJECT_SOURCE_DIR}/third_party/quadriflow/3rd/boykov_kolmogorov/LICENSE"
-  DESTINATION licenses RENAME boykov_kolmogorov.txt COMPONENT cre)
+  DESTINATION ${cre_licenses_dir} RENAME boykov_kolmogorov.txt COMPONENT cre)
 install(FILES "${PROJECT_SOURCE_DIR}/third_party/xatlas/LICENSE"
-  DESTINATION licenses RENAME xatlas.txt COMPONENT cre)
+  DESTINATION ${cre_licenses_dir} RENAME xatlas.txt COMPONENT cre)
 install(FILES "${PROJECT_SOURCE_DIR}/third_party/ufbx/LICENSE"
-  DESTINATION licenses RENAME ufbx.txt COMPONENT cre)
+  DESTINATION ${cre_licenses_dir} RENAME ufbx.txt COMPONENT cre)
 
 if(WIN32)
   # Packaging is release-only: a Debug install would need the debug C++ runtime, which may
@@ -106,4 +136,8 @@ if(WIN32)
   set(CMAKE_INSTALL_SYSTEM_RUNTIME_DESTINATION .)
   set(CMAKE_INSTALL_SYSTEM_RUNTIME_COMPONENT cre)
   include(InstallRequiredSystemLibraries)
+endif()
+
+if(APPLE)
+  include(CreInstallMacOS)
 endif()

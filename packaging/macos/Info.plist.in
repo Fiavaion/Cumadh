@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Info.plist of Cre.app (ADR-029), filled in by cmake/CreInstallMacOS.cmake (configure_file):
+  @CRE_BUNDLE_IDENTIFIER@ (CMake cache), @PROJECT_VERSION@ (project(cre VERSION)),
+  @CRE_MACOS_MINIMUM_SYSTEM@ (CMAKE_OSX_DEPLOYMENT_TARGET).
+
+  The .cre project type (ADR-020) is declared as Cré's own type (exported UTI) and Cré as its
+  owner, so Finder shows it with Cré's icon and opens it with Cré. It conforms to public.data
+  only, not public.zip-archive, so the Archive Utility does not offer to unpack projects.
+-->
+<plist version="1.0">
+<dict>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>en</string>
+    <key>CFBundleLocalizations</key>
+    <array>
+        <string>en</string>
+        <string>ga</string>
+    </array>
+    <key>CFBundleExecutable</key>
+    <string>cre</string>
+    <key>CFBundleIdentifier</key>
+    <string>@CRE_BUNDLE_IDENTIFIER@</string>
+    <key>CFBundleInfoDictionaryVersion</key>
+    <string>6.0</string>
+    <key>CFBundleName</key>
+    <string>Cré</string>
+    <key>CFBundleDisplayName</key>
+    <string>Cré</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleShortVersionString</key>
+    <string>@PROJECT_VERSION@</string>
+    <key>CFBundleVersion</key>
+    <string>@PROJECT_VERSION@</string>
+    <key>CFBundleIconFile</key>
+    <string>cre</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>@CRE_MACOS_MINIMUM_SYSTEM@</string>
+    <key>LSApplicationCategoryType</key>
+    <string>public.app-category.graphics-design</string>
+    <key>NSHumanReadableCopyright</key>
+    <string>Copyright 2026 The Cré Authors. Apache License 2.0.</string>
+    <key>NSPrincipalClass</key>
+    <string>NSApplication</string>
+    <key>NSHighResolutionCapable</key>
+    <true/>
+
+    <key>CFBundleDocumentTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleTypeName</key>
+            <string>Cré project</string>
+            <key>CFBundleTypeRole</key>
+            <string>Editor</string>
+            <key>LSHandlerRank</key>
+            <string>Owner</string>
+            <key>CFBundleTypeIconFile</key>
+            <string>cre</string>
+            <key>LSItemContentTypes</key>
+            <array>
+                <string>@CRE_BUNDLE_IDENTIFIER@.project</string>
+            </array>
+        </dict>
+    </array>
+    <key>UTExportedTypeDeclarations</key>
+    <array>
+        <dict>
+            <key>UTTypeIdentifier</key>
+            <string>@CRE_BUNDLE_IDENTIFIER@.project</string>
+            <key>UTTypeDescription</key>
+            <string>Cré project</string>
+            <key>UTTypeIconFile</key>
+            <string>cre</string>
+            <key>UTTypeConformsTo</key>
+            <array>
+                <string>public.data</string>
+            </array>
+            <key>UTTypeTagSpecification</key>
+            <dict>
+                <key>public.filename-extension</key>
+                <array>
+                    <string>cre</string>
+                </array>
+                <key>public.mime-type</key>
+                <array>
+                    <string>application/x-cre</string>
+                </array>
+            </dict>
+        </dict>
+    </array>
+</dict>
+</plist>

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Entitlements of Cre.app under the hardened runtime, which notarisation requires
+  (tools/package_macos.sh signs with `codesign -o runtime -entitlements` this file; ADR-029).
+
+  Deliberately empty: Cré needs no exception from the hardened runtime.
+  - No JIT or unsigned executable memory: MoltenVK compiles shaders through Metal, which the
+    hardened runtime allows; Cré generates no machine code.
+  - No com.apple.security.cs.disable-library-validation: every library Cré loads (Qt, its
+    plugins, the Vulkan loader, MoltenVK) is inside the bundle and signed with the same
+    Developer ID. Vulkan layers installed elsewhere on the machine (a developer's Vulkan SDK)
+    are refused by library validation, which only matters for debugging.
+  - No DYLD environment variables, no App Sandbox (Developer ID distribution does not need it;
+    files are opened through the standard dialogs and the command line).
+-->
+<plist version="1.0">
+<dict/>
+</plist>
