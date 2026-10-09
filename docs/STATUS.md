@@ -1,6 +1,6 @@
 # STATUS.md: Cré
 
-Short and current. Updated 2026-10-09 (M5: guide curves merged on `m5`; all M5 slices in).
+Short and current. Updated 2026-10-09 (M5 reviewed: closable, no blockers; the review's fix pass is on `m5`).
 
 **2026-10-09: on the work desktop.** Restart notes in `000_start.md` in the repo root. Guide
 curves are merged into `m5` (below).
@@ -15,6 +15,33 @@ checks, as before. **New in the paint slice:** PRD M4's 8 k paint latency must i
 load and needed a user decision (TD-011): **resolved by GPU painting (ADR-023, below)**. **Merged since:** the export
 slice (`.cre` v1, OBJ/FBX export, Extract Texture Maps), its paint wired to
 `PaintController` as the one owner.
+
+### M5 review (2026-10-09)
+
+**Verdict: M5 is closable; no blockers.** One follow-up was promoted to a blocker and fixed:
+a remesh of a surface with no area (every vertex on one line) made QuadriFlow split edges
+until memory ran out, and Cancel could not stop it. The remesh now refuses a surface of area
+at most 1e-10 x diagonal^2, and QuadriFlow's set-up throws on a zero target length and past
+64 x (area / target^2 + input triangles) edge splits (`third_party/quadriflow/README.cre.md`);
+`cre_remesh_degenerate_input` (60 s timeout) times out on the old code. Also fixed: guide
+curves read on the UI thread without the mesh lock, and the Auto UV masks missing from the
+open's memory account. Logged: TD-021 (QuadriFlow memory guard), TD-022 (the 30 s must in
+ctest); `cre_smoke_freeze_scale2` on this desktop amended into TD-017.
+
+| PRD M5 must | Result | Evidence |
+|---|---|---|
+| 1. 2 M-tri scan to 20 k quads < 30 s; >= 98 % quads; no non-manifold | **PASS** | `cre_remesh_bench`, release, work desktop (Ryzen 7 9850X3D): quad remesh 9.4-10.1 s, 10.5-11.4 s with reprojection; 20 228 quads, 0 triangles, 0 non-manifold edges |
+| 2. Guide curves steer edge flow (golden, reviewer sign-off) | **PASS** | user sign-off 2026-10-09; `cre_smoke_guides` guards the signed-off pair |
+| 3. Reprojected detail < 0.2 % of the diagonal | **PASS** | max 0.00491 %, mean 0.000261 % against the full 2 M source |
+| 4. Auto UV of the test head | **PASS** | `Auto UV of the test head…` test: zero overlaps, stretch <= 1.05 x stock xatlas, mirrored halves within 1e-6 |
+
+Open user decision: whether the 30 s must includes reprojection is moot on lab-class
+desktops (11.4 s with it) and still open for the dev laptop (27.0-30.5 s with it).
+
+**Verified** (work desktop, Windows MSVC debug, one build): non-GPU **610/610** (`-LE gpu -j 8`;
+608 plus the two new tests; the Blender check skipped as before); GPU **31/32** serially, the
+one failure `cre_smoke_freeze_scale2` timing out in step 0 as before the fix pass (TD-017).
+clang-format clean; every changed source under 800 lines.
 
 ### M5 on `m5`: guide curves merged (2026-10-09)
 

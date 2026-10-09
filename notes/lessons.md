@@ -529,3 +529,12 @@ retrospectively.
 - **LESSON-TEST-034:** synthetic input through `qt_handleMouseEvent` may be delivered after the
   smoke's next poll: a check that a stroke "finished" by `strokeInProgress()` alone can run before
   the press arrives. Wait for the stroke worker's finished count to reach the strokes sent.
+- **LESSON-TEST-035:** `catch_discover_tests` gives every discovered case the same ctest
+  properties, so one case cannot get its own TIMEOUT. Tag it hidden (`[.]`, left out of
+  discovery) and register it with a plain `add_test(... COMMAND cre_headless "[its-tag]")`
+  carrying the TIMEOUT: a case that can loop forever on a regression then fails the suite
+  instead of hanging it (`cre_remesh_degenerate_input`, M5 review).
+- **LESSON-BUG-010:** a vendored solver's set-up loops are not covered by Cré's cancel checks
+  (only between its steps): QuadriFlow split edges forever on a zero-area input, and Cancel
+  could not stop it. Validate degenerate geometry before handing it over, and bound the
+  vendored loop too, for inputs that pass the check.
