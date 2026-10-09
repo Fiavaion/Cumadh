@@ -225,6 +225,9 @@ material, light rig and paint channel metadata are JSON; paint layers are PNG (8
 or EXR (float) per UDIM tile; `presets/` is not written yet (M6). Format version 2 (M5,
 ADR-025) adds each object's optional `uvControls`: the Auto UV protect, attract and seam
 masks (`uv_<mask>.f32`, MASK blobs over the base's vertices); version 1 files read as before.
+Since M6 (ADR-028) an older file's manifest is upgraded by an explicit chain of steps
+(`io/project/project_migrate.h`), oldest first, before anything else is read; autosaves are
+ordinary `.cre` files written by the same writer.
 
 ## 9. Architecture Decision Records
 
@@ -256,6 +259,7 @@ masks (`uv_<mask>.f32`, MASK blobs over the base's vertices); version 1 files re
 | ADR-024 | 2026-10-03 | Remesh: QuadriFlow vendored without Boost, `exit()` or minisat (BSD-3-Clause-LBNL; a two-step max flow, SimplicialLLT, OpenMP), behind `cre_remesh` with field constraints as the guide-curve hook; symmetry by cutting, remeshing one half and welding its mirror; the frozen region's smoothed border as feature edges and line constraints; curvature-driven adaptive density; reprojection level by level through the bake's ray casting correspondence; sculpt layers flattened, the freeze mask carried, paint taken off with the old mesh; one undoable whole-mesh swap; a cancellable background job. Amended 2026-10-03: a source over 40 triangles per target quad is decimated to 10 per quad before QuadriFlow (reprojection samples the full source) |
 | ADR-025 | 2026-10-03 | Auto UV: UVs stay per corner of the base, every level's derived by subdivision (`MultiresMesh::setBaseUvs`); xatlas vendored with a light fork (polygons kept whole, per-edge seam costs, forced seams); two passes (charts, then xatlas's packer at the densest texel density that fits N UDIM tiles with a margin); symmetry unwraps one half (ADR-012's topological mirror) and mirrors it about each tile's centre line; protect/attract/seams are base-vertex masks painted with the Freeze brush, undoable, stored in `.cre` v2; one undoable command, run as a cancellable job; paint is kept (not transferred) after a confirmation |
 | ADR-026 | 2026-10-03 | Guide curves: per object, anchored on the base (face, its level-1 child quad, a point in it), so one anchor names a spot on every level and moves with sculpting, used only while the base is the one they were drawn on (a topology hash); drawn and erased on the stroke worker (Ctrl erases, Mirror applies), undoable snapshots; an orange overlay; to the remesher as world polylines on the source level: orientation constraints hard on a half-quad band carried up QuadriFlow's hierarchy and eased out to two quads on the finest level, plus optional density along them; `.cre` key `guideCurves` (GUID blob, sized from the manifest) |
+| ADR-028 | 2026-10-09 | Autosave, crash recovery and the migration hook: autosave copies what a `.cre` stores out of the scene on the UI thread under the mesh lock (no finals, so no `finalHash`) and writes it on a worker through Save's own entry writer, atomically, into `<data>/autosave/<session>/<scene>/` (last 3 per scene), only when the scene changed since the last copy and differs from its file; a session is a `QLockFile` in `<data>/sessions/`, removed with its autosaves on a clean exit; a later start offers the newest copy of each orphaned scene that is newer than its file (Recover / Discard / Later, non-modal), opening it as an unsaved, recovered scene; the Windows crash handler writes a minidump to `<data>/crashes/` (POSIX: a text report); the reader upgrades older manifests through an explicit chain of in-memory steps (v1 to v2 first) |
 
 ADR-009 amended 2026-10-02 (M4 slice 1, TD-006): on dense levels BVH leaves are cut below a base face into *cells* (runs of a lower level's face descendants), so a leaf never exceeds 1024 faces.
 
@@ -2187,3 +2191,104 @@ how they enter the `.cre` format are hard to change once files hold them. Code:
   and the golden pair is the reviewer's evidence. Steering needs room: a loop about seven quads
   across or more; at 2 000 quads the field turns but the quads cannot (TD-019). Time: 24.0 s
   with guides against 23.7 s without (headless debug build, QuadriFlow optimised).
+
+### ADR-028: autosave, crash recovery and the project migration hook
+
+**Status: accepted (2026-10-09, M6 autosave slice).** PRD M6 deliverables "`.cre` project
+format with versioned schema and migration hook" and "Autosave + crash recovery"; PRD §5
+Stability; TD-003. Cré extension where Mudbox has no counterpart (MUDBOX_PARITY specifies no
+autosave or recovery behaviour). The students this is for work on shared lab PCs where a crash,
+a forced log-off or a killed process must not cost the session. Where autosaves live, what a
+session marker means and how old files are upgraded are hard to change once users depend on
+them. Code: `io/project/project_snapshot.h`, `io/project/project_migrate.h`,
+`app/autosave_controller.h`, `app/recovery.h`, `app/recovery_dialog.h`,
+`platform/crash_handler*.cpp`; tests `[migrate]`, `[autosave]`, `cre_crash_recovery`,
+`cre --smoke-autosave`.
+
+- **Migration hook** (`project_migrate.h`). After the manifest is read (under ADR-020's 64 MiB
+  JSON cap) and its version checked, `migrateManifest` runs every step from the file's version
+  to `kProjectFormatVersion`, oldest first. A step is `{from, summary, apply(json::Value&
+  manifest, error)}`: it rewrites the manifest in memory to the next version and may refuse
+  with a message. Steps read no entries, so reading stays bounded: a later format that changes a
+  blob's layout bumps that blob kind's own version (ADR-020: kinds are versioned on their own)
+  and its decoder reads both, while the manifest step renames or adds keys. **v1 to v2** removes
+  any `uvControls` (format 1 defined none and a format 1 reader ignored the key, so a v1 file
+  means what that reader read) and sets the version to 2. `guideCurves` is left alone: builds of
+  the guides branch wrote it into version 1 files before the merge put it in v2, and it carries
+  its own checks (ADR-026). `ProjectLoad::formatVersion` keeps the file's own version; Save
+  writes the current one. Rejected: upgrade code spread through the reader as `if (version <
+  n)` branches (the old "steps go here" note): they cannot be tested one at a time.
+- **When an autosave is taken** (`AutosaveController`). A timer at the preference's interval
+  (Preferences > General: on, every 5 minutes by default, 1-60, or off; `autosave/enabled`,
+  `autosave/minutes`). A tick autosaves only when the scene has changed since the last autosave
+  (history, materials, lights or visibility: the signals ProjectController's modified state
+  follows), differs from its file (`ProjectController::isModified`) and has an object. When a
+  stroke, level or layer command, undo, redo, project, export, remesh or Auto UV job is in
+  flight (`MainWindow::sceneChangeRefused`), or an autosave is still being written, it retries
+  in 15 s rather than waiting a whole interval.
+- **A consistent snapshot without holding strokes up.** The snapshot is taken on the UI thread,
+  which is where strokes and commands start, so none can start while it is taken; it also takes
+  the viewport's mesh lock (`try_lock_for` 100 ms, else retry) against the render thread's
+  start-up upload. `io::snapshotProject` copies only what a `.cre` stores: the base's positions,
+  faces, corners, UVs and mask (not its adjacency), each level's detail, sculpt layers and
+  freeze mask, the UV controls, guide curves that still match the base, materials, the light
+  rig, the camera, bookmarks, and each paint layer as its UDIM images (`layerToImages`).
+  Encoding, image compression and disk writes happen after the lock is released. Not copied: the
+  levels' final positions, so autosaves carry no `finalHash` (the reader treats it as optional).
+  That hash detects a different build's subdivision arithmetic; an autosave is written and read
+  by the same build on the same machine, and the copy would add 12 bytes a vertex (0.5 GB at 41 M
+  vertices) or a serial byte-wise hash under the lock (seconds in debug). The copy's size is
+  estimated first (`estimateSnapshotBytes`); one larger than half the machine's available memory
+  is skipped with a status message. The hold time and the write time are logged with each
+  autosave (docs/STATUS.md has the measurement at a large level).
+- **The same writer, written atomically.** `saveProject` is now "view the live scene, then write
+  its entries"; an autosave is "copy, then write the same entries" (`io::writeProjectSnapshot`),
+  so an autosave is an ordinary `.cre` that Open reads. It runs on its own thread
+  (`runCatching`, no progress dialog, nothing modal) and goes through ADR-020's `<file>.tmp` and
+  rename, so a crash mid-write leaves the previous autosave intact. Undo, the clean marker and
+  the window's modified mark are untouched. The status bar says "Autosaved <name> at <time>" or
+  why it failed (it retries at the next tick).
+- **Where the files live.** `<data>` is `QStandardPaths::AppLocalDataLocation` (%LOCALAPPDATA%\Cre
+  on Windows), or the folder given by `--profile <dir>` (tests and manual checks run in a
+  scratch profile, never in the user's; the preferences then live in `<dir>/config`):
+  ```
+  <data>/sessions/<session>.lock                   the running session (QLockFile)
+  <data>/autosave/<session>/<scene>/scene.json      {"name", "source": the .cre path or ""}
+  <data>/autosave/<session>/<scene>/autosave-<UTC yyyyMMdd-HHmmss-zzz>.cre
+  <data>/crashes/cre-<pid>-<UTC time>.dmp           Windows minidump (.txt report on POSIX)
+  ```
+  `<session>` is the start time and the process id; `<scene>` is the file's base name and a hash
+  of its absolute path, or `untitled-<n>` for an unsaved scene (n counts scene replacements in
+  the session). The last 3 autosaves of a scene are kept, the oldest removed after each
+  successful write; the last 10 crash files are kept. An autosave never goes near the user's
+  `.cre`: its path is always inside `<data>/autosave`.
+- **Session marker and recovery** (`app/recovery.h`). At start-up a session takes a `QLockFile`
+  in `<data>/sessions/` (pid, host and application name inside) and holds it. A clean exit
+  (the window closed, Quit, or a scripted run's end) deletes the session's autosave folder, then
+  unlocks, which removes the marker. A crash or kill leaves both. At the next start, every
+  autosave folder whose session's marker is missing or stale (QLockFile: its process is gone, on
+  this host) is orphaned; a stale marker is removed once found, so the orphaned folder is the
+  record. Each orphaned scene whose newest autosave is newer than its source file (or that has no
+  file) is a recovery candidate; one whose file is newer was saved after its last autosave and is
+  deleted silently. Scripted runs other than the autosave and crash tests take no session and
+  offer nothing, so a crashed test cannot put a prompt in front of another.
+- **The prompt** (`RecoveryDialog`, non-modal, shown once the window is up): "Cré did not close
+  properly last time", a keyboard-navigable list of the copies (name, time), **Recover**
+  (default), **Discard** and **Later** (Escape), every string `tr()`-wrapped, with accessible
+  names. Recover asks Save / Don't Save / Cancel first if the current scene has changes, then
+  opens the copy as an untitled scene called "<name> (recovered)", marked modified, with no file,
+  so Save goes to Save As and the user's own `.cre` is only replaced if they choose it. The
+  recovered folders are deleted at this session's clean exit (a crash meanwhile offers them
+  again). Discard deletes every listed copy; Later keeps them for the next start.
+- **Crash handler** (`platform/crash_handler.h`: `installCrashHandler(crashDirectory)`).
+  Windows: the dump's path is built at install time; the unhandled-exception filter starts a
+  helper thread that writes a minidump (`MiniDumpWriteDump` from dbghelp, a Windows system DLL:
+  no new dependency; threads, stacks and the exception record) and waits for it (up to 30 s), so
+  a stack overflow still gets one; then the stderr line as before, and Windows Error Reporting
+  carries on. POSIX: the signal handler writes the same line to stderr and a short text report
+  (the signal's name) to a file opened with async-signal-safe calls, then re-raises; the OS's
+  core dump or macOS crash report stays the full record (TD-030). `cre --crash-test` autosaves a
+  generated scene and faults on purpose; `cre_crash_recovery` (ctest, no GPU) runs it in a
+  scratch profile, expects the abnormal exit, the dump and the stale marker, then runs
+  `cre --recover-test`, which finds the orphaned copy, opens it without UI and compares every
+  level bit for bit with the scene the first process autosaved.
