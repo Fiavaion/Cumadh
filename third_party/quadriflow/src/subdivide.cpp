@@ -12,7 +12,7 @@
 namespace qflow {
 
 void subdivide(MatrixXi &F, MatrixXd &V, VectorXd& rho, VectorXi &V2E, VectorXi &E2E, VectorXi &boundary,
-               VectorXi &nonmanifold, double maxLength, std::vector<Vector2i>* parents) {
+               VectorXi &nonmanifold, double maxLength, std::vector<Vector2i>* parents, long long maxSplits) {
     typedef std::pair<double, int> Edge;
 
     std::priority_queue<Edge> queue;
@@ -59,6 +59,12 @@ void subdivide(MatrixXi &F, MatrixXd &V, VectorXd& rho, VectorXi &V2E, VectorXi 
             continue;
         }
         int v1p = is_boundary ? -1 : F((e1 + 2) % 3, f1);
+        // Cré: a bound on the splits (subdivide.hpp), so a surface too thin for the target
+        // length ends with an error instead of splitting until memory runs out.
+        if (maxSplits >= 0 && nSplit >= maxSplits) {
+            throw std::runtime_error("QuadriFlow: the surface is too thin for the target: its edges would "
+                                     "need splitting into too many pieces");
+        }
         int vn = nV++;
         nSplit++;
         /* Update V */

@@ -6,6 +6,7 @@
 #include "subdivide.hpp"
 #include "dedge.hpp"
 #include <queue>
+#include <stdexcept>
 
 namespace qflow {
 
@@ -59,10 +60,23 @@ void Parametrizer::Initialize(int faces) {
     scale = sqrt(surface_area / V.cols());
 #endif
 
+    // Cré: a surface with no area (every vertex on one line or at one point) has a target
+    // length of 0, and subdivide would split its edges until memory ran out.
+    if (!(target_len > 0)) {
+        throw std::runtime_error("QuadriFlow: the surface has no area to place quads on");
+    }
     if (target_len < max_edge_length) {
         while (!compute_direct_graph(V, F, V2E, E2E, boundary, nonManifold))
             ;
-        subdivide(F, V, rho, V2E, E2E, boundary, nonManifold, target_len, &split_parents);
+        // Cré: at most 64 x (area / target_len^2 + input triangles) splits. Splitting a
+        // surface to edges of target_len makes about 2.8 x area / target_len^2 new vertices
+        // (Cré's [remesh] inputs: at most 2.7, and at most 10.8 per target quad); the input
+        // term covers triangles thinner than target_len, split along their length more
+        // often than their area accounts for. Only a nearly degenerate surface (needles and
+        // slivers far thinner than a quad) reaches the bound.
+        const double maxSplits = 64.0 * (surface_area / (target_len * target_len) + F.cols());
+        subdivide(F, V, rho, V2E, E2E, boundary, nonManifold, target_len, &split_parents,
+                  static_cast<long long>(std::min(maxSplits, 1e15)));
     }
     
     while (!compute_direct_graph(V, F, V2E, E2E, boundary, nonManifold))

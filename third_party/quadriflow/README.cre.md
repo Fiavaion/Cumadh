@@ -55,6 +55,12 @@ the upstream files listed above to get these). In short:
   `Parametrizer::split_parents`), so per-vertex data (feature edges, constraints, densities)
   follows Initialize's edge splitting; and the split vertex's density is the mean of both
   ends (upstream's `0.5f * (rho[v0], rho[v1])` kept `rho[v1]` only).
+- **Degenerate surfaces end with an error.** `Parametrizer::Initialize` throws when the target
+  edge length is 0 (a surface with no area: every vertex on one line or at one point), and
+  `subdivide(..., maxSplits)` throws past 64 x (area / target length^2 + input triangles)
+  splits, about 24 times what Cré's test inputs need. Upstream split edges until memory ran
+  out (8 GB in ten minutes on a collinear mesh, M5 review 2026-10-09), and Cré's Cancel, checked
+  between steps, could not stop it. `src/remesh/remesh.cpp` refuses an area-less surface first.
 - **A target scale per vertex** (`Hierarchy::mTargetScale`) as the data term of
   `optimize_scale`'s adaptive mode (upstream: 1 everywhere), for adaptive density.
 - **LEMON under C++20:** `std::allocator::construct`/`destroy` (removed in C++20) became

@@ -918,7 +918,7 @@
  void Parametrizer::AdvancedExtractQuad() {
 --- a/src/parametrizer-mesh.cpp
 +++ b/src/parametrizer-mesh.cpp
-@@ -1,7 +1,6 @@
+@@ -1,12 +1,12 @@
  #include "config.hpp"
  #include "dedge.hpp"
  #include "field-math.hpp"
@@ -926,24 +926,46 @@
  #include "merge-vertex.hpp"
  #include "parametrizer.hpp"
  #include "subdivide.hpp"
-@@ -37,11 +36,6 @@
-     this->normalize_scale = scale;
-     this->normalize_offset = Vector3d(0.5 * (maxV[0] + minV[0]), 0.5 * (maxV[1] + minV[1]), 0.5 * (maxV[2] + minV[2]));
+ #include "dedge.hpp"
+ #include <queue>
++#include <stdexcept>
+ 
+ namespace qflow {
+ 
+@@ -39,11 +39,6 @@
      //    merge_close(V, F, 1e-6);
--}
--
+ }
+ 
 -void Parametrizer::Load(const char* filename) {
 -    load(filename, V, F);
 -    NormalizeMesh();
- }
- 
+-}
+-
  void Parametrizer::Initialize(int faces) {
-@@ -68,7 +62,7 @@
+     ComputeMeshStatus();
+     //ComputeCurvature(V, F, rho);
+@@ -65,10 +60,23 @@
+     scale = sqrt(surface_area / V.cols());
+ #endif
+ 
++    // Cré: a surface with no area (every vertex on one line or at one point) has a target
++    // length of 0, and subdivide would split its edges until memory ran out.
++    if (!(target_len > 0)) {
++        throw std::runtime_error("QuadriFlow: the surface has no area to place quads on");
++    }
      if (target_len < max_edge_length) {
          while (!compute_direct_graph(V, F, V2E, E2E, boundary, nonManifold))
              ;
 -        subdivide(F, V, rho, V2E, E2E, boundary, nonManifold, target_len);
-+        subdivide(F, V, rho, V2E, E2E, boundary, nonManifold, target_len, &split_parents);
++        // Cré: at most 64 x (area / target_len^2 + input triangles) splits. Splitting a
++        // surface to edges of target_len makes about 2.8 x area / target_len^2 new vertices
++        // (Cré's [remesh] inputs: at most 2.7, and at most 10.8 per target quad); the input
++        // term covers triangles thinner than target_len, split along their length more
++        // often than their area accounts for. Only a nearly degenerate surface (needles and
++        // slivers far thinner than a quad) reaches the bound.
++        const double maxSplits = 64.0 * (surface_area / (target_len * target_len) + F.cols());
++        subdivide(F, V, rho, V2E, E2E, boundary, nonManifold, target_len, &split_parents,
++                  static_cast<long long>(std::min(maxSplits, 1e15)));
      }
      
      while (!compute_direct_graph(V, F, V2E, E2E, boundary, nonManifold))
@@ -1011,11 +1033,24 @@
  
  void subdivide(MatrixXi &F, MatrixXd &V, VectorXd& rho, VectorXi &V2E, VectorXi &E2E, VectorXi &boundary,
 -               VectorXi &nonmanifold, double maxLength) {
-+               VectorXi &nonmanifold, double maxLength, std::vector<Vector2i>* parents) {
++               VectorXi &nonmanifold, double maxLength, std::vector<Vector2i>* parents, long long maxSplits) {
      typedef std::pair<double, int> Edge;
  
      std::priority_queue<Edge> queue;
-@@ -71,7 +72,8 @@
+@@ -58,6 +59,12 @@
+             continue;
+         }
+         int v1p = is_boundary ? -1 : F((e1 + 2) % 3, f1);
++        // Cré: a bound on the splits (subdivide.hpp), so a surface too thin for the target
++        // length ends with an error instead of splitting until memory runs out.
++        if (maxSplits >= 0 && nSplit >= maxSplits) {
++            throw std::runtime_error("QuadriFlow: the surface is too thin for the target: its edges would "
++                                     "need splitting into too many pieces");
++        }
+         int vn = nV++;
+         nSplit++;
+         /* Update V */
+@@ -71,7 +78,8 @@
  
          /* Update V */
          V.col(vn) = (V.col(v0) + V.col(v1)) * 0.5f;
@@ -1025,7 +1060,7 @@
          nonmanifold[vn] = false;
          boundary[vn] = is_boundary;
  
-@@ -500,15 +502,13 @@
+@@ -500,15 +508,13 @@
          for (int j = 0; j < 3; ++j) {
              auto diff = edge_diff[face_edgeIds[i][j]];
              if (abs(diff[0]) > 1 || abs(diff[1]) > 1) {
@@ -1045,14 +1080,16 @@
  }
 --- a/src/subdivide.hpp
 +++ b/src/subdivide.hpp
-@@ -6,8 +6,9 @@
+@@ -6,8 +6,11 @@
  
  namespace qflow {
  
 +// Cré: `parents`, when given, receives the two vertices each new vertex splits (in order).
++// `maxSplits`, when not negative, is the most edges it may split: one more throws.
  void subdivide(MatrixXi &F, MatrixXd &V, VectorXd& rho, VectorXi &V2E, VectorXi &E2E, VectorXi &boundary,
 -               VectorXi &nonmanifold, double maxLength);
-+               VectorXi &nonmanifold, double maxLength, std::vector<Vector2i>* parents = nullptr);
++               VectorXi &nonmanifold, double maxLength, std::vector<Vector2i>* parents = nullptr,
++               long long maxSplits = -1);
  
  void subdivide_edgeDiff(MatrixXi &F, MatrixXd &V, MatrixXd &N, MatrixXd &Q, MatrixXd &O, MatrixXd* S,
                      VectorXi &V2E, VectorXi &E2E, VectorXi &boundary, VectorXi &nonmanifold,

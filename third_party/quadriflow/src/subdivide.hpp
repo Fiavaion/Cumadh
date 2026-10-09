@@ -7,8 +7,10 @@ using namespace Eigen;
 namespace qflow {
 
 // Cré: `parents`, when given, receives the two vertices each new vertex splits (in order).
+// `maxSplits`, when not negative, is the most edges it may split: one more throws.
 void subdivide(MatrixXi &F, MatrixXd &V, VectorXd& rho, VectorXi &V2E, VectorXi &E2E, VectorXi &boundary,
-               VectorXi &nonmanifold, double maxLength, std::vector<Vector2i>* parents = nullptr);
+               VectorXi &nonmanifold, double maxLength, std::vector<Vector2i>* parents = nullptr,
+               long long maxSplits = -1);
 
 void subdivide_edgeDiff(MatrixXi &F, MatrixXd &V, MatrixXd &N, MatrixXd &Q, MatrixXd &O, MatrixXd* S,
                     VectorXi &V2E, VectorXi &E2E, VectorXi &boundary, VectorXi &nonmanifold,

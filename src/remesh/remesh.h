@@ -6,7 +6,8 @@
 //   1. The source: a copy of one level of the object's multires mesh (its final positions,
 //      so visible sculpt layers are included at their opacity, and its freeze mask),
 //      taken under the mesh lock by takeSource; everything after runs without the lock.
-//   2. Triangulated; with symmetry, cut at the mirror plane (symmetry_cut.h). A source much
+//   2. Triangulated, and refused if it has no area (QuadriFlow cannot place quads on it);
+//      with symmetry, cut at the mirror plane (symmetry_cut.h). A source much
 //      denser than the target needs is decimated to RemeshOptions::coarseTrianglesPerQuad
 //      triangles per target quad (decimate.h, ADR-024 amendment "Pre-coarsening"); only
 //      steps 3 and 4 see the coarser surface, reprojection samples the full source.

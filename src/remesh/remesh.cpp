@@ -125,6 +125,18 @@ RemeshResult run(const RemeshSource& source, const RemeshOptions& options, Repro
     }
     const Aabb bounds = boundsOf(tri.positions);
     const float diagonal = length(bounds.size());
+    // A surface with no area has nothing to place quads on, and QuadriFlow's set-up would
+    // split its edges without end (a target edge length of 0). Positions are floats, which
+    // resolve about 6e-8 (2^-24) of the diagonal: a strip one rounding step wide along the
+    // whole diagonal has an area of about 6e-8 x diagonal^2. Below 1e-10 x diagonal^2, some
+    // 600 times less, the surface is flat to rounding everywhere (its vertices on a line or
+    // at a point), and no surface a float can give a width is refused.
+    constexpr double kMinRelativeArea = 1e-10;
+    const double diagonalSquared = static_cast<double>(diagonal) * static_cast<double>(diagonal);
+    if (surfaceArea(tri) <= kMinRelativeArea * diagonalSquared) {
+        result.error = "the surface has no area to remesh: its faces have collapsed to lines or points";
+        return result;
+    }
     uint32_t targetFaces = std::max<uint32_t>(options.targetFaces, 4);
     if (options.symmetry) {
         const float low = options.symmetry->signedDistance(bounds.min);
@@ -217,7 +229,8 @@ RemeshResult run(const RemeshSource& source, const RemeshOptions& options, Repro
     }
     report.base = measureMesh(base);
     if (base.faceCount() == 0) {
-        result.error = "the remesher produced no faces";
+        result.error = "the remesher produced no faces: the target may be too low for the mesh, or the shape "
+                       "too thin or flat";
         return result;
     }
     control.report(0.6);

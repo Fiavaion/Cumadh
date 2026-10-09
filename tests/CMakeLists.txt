@@ -78,6 +78,7 @@ add_executable(cre_headless
   paint/paint_test_support.h
   paint/paint_undo_test.cpp
   remesh/decimate_test.cpp
+  remesh/degenerate_input_test.cpp
   remesh/guide_remesh_test.cpp
   remesh/quad_remesh_test.cpp
   remesh/remesh_options_test.cpp
@@ -127,6 +128,11 @@ cre_set_warnings(cre_headless)
 include(Catch)
 # PRE_TEST: discover at ctest time, after the build has copied any runtime DLLs.
 catch_discover_tests(cre_headless DISCOVERY_MODE PRE_TEST)
+# The degenerate-input remesh tests are hidden from discovery ([.]) and run here with a
+# timeout: a regression there splits edges without end, and must fail, not hang the suite
+# (tests/remesh/degenerate_input_test.cpp). They take well under a second when correct.
+add_test(NAME cre_remesh_degenerate_input COMMAND cre_headless "[degenerate]")
+set_tests_properties(cre_remesh_degenerate_input PROPERTIES TIMEOUT 60)
 
 # Inspect the linked binary itself: its import table must name no Qt or Vulkan library.
 # `expected` is a library every C++ program imports, which proves the tool really read
