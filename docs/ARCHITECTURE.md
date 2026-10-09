@@ -2026,7 +2026,7 @@ how they enter the `.cre` format are hard to change once files hold them. Code:
   was drawn, on others within a tenth of a base face (flat-mesh test). A topology hash of the base
   (`topologyHash`, positions excluded) says which base the anchors belong to: after a remesh or
   "Delete Lower Levels" the curves are hidden and unused, and undo brings them back with the old
-  base (TD-GUIDES-1: carrying them across). Rejected: world positions (they drift off a sculpted
+  base (TD-018: carrying them across). Rejected: world positions (they drift off a sculpted
   surface and do not say which level they were on); anchors in `MultiresMesh` (the remesh command
   would carry them, but every level operation's undo would have to as well).
 - **Drawing** (`app/guide_stroke_job.h`): Mesh > Guide Curves > Draw Guide Curves is a mode like
@@ -2038,7 +2038,7 @@ how they enter the `.cre` format are hard to change once files hold them. Code:
   and returned as a `GuideCurvesCommand` (before and after sets: curves are kilobytes) for the
   history (ADR-010); Clear is the same command run as a layer command. The overlay is the
   objects' curves on their shown levels, lifted 0.2 % of the level's size off the surface, drawn
-  with the wireframe pipeline in orange (TD-GUIDES-3: one pixel wide), plus the curve being drawn.
+  with the wireframe pipeline in orange (TD-020: one pixel wide), plus the curve being drawn.
 - **Constraint model** (`quad_remesh.cpp`). The remesh controller evaluates the curves on the
   source level (under the mesh lock, with the source) into `RemeshOptions::guideCurves`; with
   symmetry, curves are mirrored onto the half that is remeshed. On QuadriFlow's finest level:
@@ -2070,5 +2070,5 @@ how they enter the `.cre` format are hard to change once files hold them. Code:
   through the pen path 22.0 and 16.7. The figure moves by several degrees with small changes of
   the input (QuadriFlow's integer solve), so the tests check a margin (with below 0.85 of without)
   and the golden pair is the reviewer's evidence. Steering needs room: a loop about seven quads
-  across or more; at 2 000 quads the field turns but the quads cannot (TD-GUIDES-2). Time: 24.0 s
+  across or more; at 2 000 quads the field turns but the quads cannot (TD-019). Time: 24.0 s
   with guides against 23.7 s without (headless debug build, QuadriFlow optimised).
