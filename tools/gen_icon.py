@@ -1,18 +1,24 @@
 #!/usr/bin/env python3
-"""Generate Cré's application icon (packaging/windows/cre.ico).
+"""Generate Cré's application icon for every platform's package.
 
-    python tools/gen_icon.py            # write packaging/windows/cre.ico
-    python tools/gen_icon.py --check    # exit 1 if the committed icon's images differ
+    python tools/gen_icon.py            # write the three icon files below
+    python tools/gen_icon.py --check    # exit 1 if a committed icon's images differ
 
 The icon is drawn procedurally by this script: a lump of clay (a shaded sphere with a
 thumb-print dent) on a rounded slate square. It is Cré's own drawing, Apache-2.0 like the
 rest of the repository; nothing is taken from any other program's artwork.
 
-The .ico holds 16, 24, 32, 48, 64 and 256 pixel images, each a 32-bit RGBA PNG (Windows
-Vista and later read PNG images inside .ico files at every size). Each size is drawn
-directly with 4 x 4 supersampling rather than scaled down from the largest, so the small
-sizes stay sharp. The icon is used for cre.exe (src/app/cre.rc), the Start-menu shortcut,
-the .cre file type and Add/Remove Programs (packaging/windows/cre.wxs).
+Each size is drawn directly with 4 x 4 supersampling (2 x 2 at 1024 pixels, already finer
+than any screen shows it) rather than scaled down from the largest, so the small sizes stay
+sharp. Every image is a 32-bit RGBA PNG.
+
+- packaging/windows/cre.ico: 16, 24, 32, 48, 64 and 256 pixels (Windows Vista and later read
+  PNG images inside .ico files at every size), for cre.exe (src/app/cre.rc), the Start-menu
+  shortcut, the .cre file type and Add/Remove Programs (packaging/windows/cre.wxs).
+- packaging/macos/cre.icns: 16 to 1024 pixels under the PNG icon types macOS 10.7 and later
+  read (ICNS_TYPES), for Cre.app and the .cre document type (packaging/macos/Info.plist.in).
+- packaging/linux/cre.png: 256 pixels, the hicolor theme icon of cre.desktop and the AppImage
+  (packaging/linux).
 
 Standard library only (zlib, struct, math).
 """
@@ -25,9 +31,20 @@ import sys
 import zlib
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
-ICON_PATH = REPO_ROOT / "packaging" / "windows" / "cre.ico"
-SIZES = [16, 24, 32, 48, 64, 256]
-SUPERSAMPLE = 4
+ICO_PATH = REPO_ROOT / "packaging" / "windows" / "cre.ico"
+ICO_SIZES = [16, 24, 32, 48, 64, 256]
+ICNS_PATH = REPO_ROOT / "packaging" / "macos" / "cre.icns"
+# ICNS element types holding PNG data, each with its pixel size. The "@2x" types (ic11 to ic14,
+# ic10) are the Retina images of the point size half theirs.
+ICNS_TYPES = [(b"icp4", 16), (b"ic11", 32), (b"icp5", 32), (b"ic12", 64), (b"icp6", 64), (b"ic07", 128),
+              (b"ic13", 256), (b"ic08", 256), (b"ic14", 512), (b"ic09", 512), (b"ic10", 1024)]
+PNG_PATH = REPO_ROOT / "packaging" / "linux" / "cre.png"
+PNG_SIZE = 256
+
+
+def supersample(size):
+    """Samples per pixel along each axis at `size` pixels."""
+    return 2 if size >= 1024 else 4
 
 BACKGROUND = (0.17, 0.24, 0.29)  # slate
 CLAY = (0.80, 0.47, 0.29)  # terracotta
@@ -76,21 +93,22 @@ def sample(x, y):
 def render(size):
     """RGBA bytes, row by row, of the icon at `size` x `size` pixels."""
     pixels = bytearray()
-    step = 1.0 / (size * SUPERSAMPLE)
+    n = supersample(size)
+    step = 1.0 / (size * n)
     for py in range(size):
         for px in range(size):
             acc = [0.0, 0.0, 0.0, 0.0]
-            for sy in range(SUPERSAMPLE):
-                for sx in range(SUPERSAMPLE):
-                    x = (px * SUPERSAMPLE + sx + 0.5) * step
-                    y = (py * SUPERSAMPLE + sy + 0.5) * step
+            for sy in range(n):
+                for sx in range(n):
+                    x = (px * n + sx + 0.5) * step
+                    y = (py * n + sy + 0.5) * step
                     r, g, b, a = sample(x, y)
                     # Premultiplied while averaging, so edges do not darken.
                     acc[0] += r * a
                     acc[1] += g * a
                     acc[2] += b * a
                     acc[3] += a
-            count = SUPERSAMPLE * SUPERSAMPLE
+            count = n * n
             alpha = acc[3] / count
             if alpha > 0.0:
                 rgb = [c / acc[3] for c in acc[:3]]
@@ -125,43 +143,84 @@ def encode_ico(images):
     return out
 
 
+def encode_icns(images):
+    """`images`: [(type, png bytes)]. The "icns" header with the file length, then each element
+    as its type, its length (header included) and its PNG."""
+    body = b"".join(kind + struct.pack(">I", 8 + len(png)) + png for kind, png in images)
+    return b"icns" + struct.pack(">I", 8 + len(body)) + body
+
+
+def decode_png_pixels(png):
+    """(size, RGBA bytes) of a square PNG this script wrote (8-bit RGBA, filter type 0)."""
+    (size,) = struct.unpack_from(">I", png, 16)  # IHDR width
+    idat = b""
+    pos = 8
+    while pos < len(png):
+        (n,) = struct.unpack_from(">I", png, pos)
+        tag = png[pos + 4:pos + 8]
+        if tag == b"IDAT":
+            idat += png[pos + 8:pos + 8 + n]
+        pos += 12 + n
+    raw = zlib.decompress(idat)
+    stride = size * 4 + 1
+    return size, b"".join(raw[y * stride + 1:(y + 1) * stride] for y in range(size))
+
+
 def decode_ico_pixels(data):
-    """{size: RGBA bytes} of an .ico this script wrote (PNG images, filter type 0)."""
+    """{size: RGBA bytes} of an .ico this script wrote."""
     _, _, count = struct.unpack_from("<HHH", data, 0)
     result = {}
     for i in range(count):
-        side, _, _, _, _, _, length, offset = struct.unpack_from("<BBBBHHII", data, 6 + 16 * i)
-        size = side or 256
-        png = data[offset:offset + length]
-        idat = b""
-        pos = 8
-        while pos < len(png):
-            (n,) = struct.unpack_from(">I", png, pos)
-            tag = png[pos + 4:pos + 8]
-            if tag == b"IDAT":
-                idat += png[pos + 8:pos + 8 + n]
-            pos += 12 + n
-        raw = zlib.decompress(idat)
-        stride = size * 4 + 1
-        result[size] = b"".join(raw[y * stride + 1:(y + 1) * stride] for y in range(size))
+        _, _, _, _, _, _, length, offset = struct.unpack_from("<BBBBHHII", data, 6 + 16 * i)
+        size, pixels = decode_png_pixels(data[offset:offset + length])
+        result[size] = pixels
+    return result
+
+
+def decode_icns_pixels(data):
+    """[(type, size, RGBA bytes)] of an .icns this script wrote."""
+    result = []
+    pos = 8
+    while pos < len(data):
+        kind = data[pos:pos + 4]
+        (length,) = struct.unpack_from(">I", data, pos + 4)
+        size, pixels = decode_png_pixels(data[pos + 8:pos + length])
+        result.append((kind, size, pixels))
+        pos += length
     return result
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--check", action="store_true", help="compare with the committed icon")
+    parser.add_argument("--check", action="store_true", help="compare with the committed icons")
     args = parser.parse_args()
 
-    rendered = {size: render(size) for size in SIZES}
+    sizes = sorted(set(ICO_SIZES) | {size for _, size in ICNS_TYPES} | {PNG_SIZE})
+    rendered = {size: render(size) for size in sizes}
     if args.check:
-        if not ICON_PATH.exists() or decode_ico_pixels(ICON_PATH.read_bytes()) != rendered:
-            print(f"{ICON_PATH.relative_to(REPO_ROOT)} differs; run tools/gen_icon.py")
+        expected = {
+            ICO_PATH: lambda data: decode_ico_pixels(data) == {size: rendered[size] for size in ICO_SIZES},
+            ICNS_PATH: lambda data: decode_icns_pixels(data) == [(kind, size, rendered[size])
+                                                                 for kind, size in ICNS_TYPES],
+            PNG_PATH: lambda data: decode_png_pixels(data) == (PNG_SIZE, rendered[PNG_SIZE]),
+        }
+        stale = [path for path, matches in expected.items() if not path.exists() or not matches(path.read_bytes())]
+        for path in stale:
+            print(f"{path.relative_to(REPO_ROOT)} differs; run tools/gen_icon.py")
+        if stale:
             return 1
-        print("icon up to date")
+        print("icons up to date")
         return 0
-    ICON_PATH.parent.mkdir(parents=True, exist_ok=True)
-    ICON_PATH.write_bytes(encode_ico([(size, encode_png(size, rendered[size])) for size in SIZES]))
-    print(f"wrote {ICON_PATH.relative_to(REPO_ROOT)}")
+    pngs = {size: encode_png(size, rendered[size]) for size in sizes}
+    outputs = {
+        ICO_PATH: encode_ico([(size, pngs[size]) for size in ICO_SIZES]),
+        ICNS_PATH: encode_icns([(kind, pngs[size]) for kind, size in ICNS_TYPES]),
+        PNG_PATH: pngs[PNG_SIZE],
+    }
+    for path, data in outputs.items():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+        print(f"wrote {path.relative_to(REPO_ROOT)}")
     return 0
 
 
