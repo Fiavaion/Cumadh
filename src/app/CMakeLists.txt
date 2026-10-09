@@ -221,6 +221,9 @@ target_link_libraries(cre PRIVATE
   cre_core cre_sculpt cre_paint cre_bake cre_remesh cre_uv cre_io cre_render cre_platform cre_platform_gui
   Qt6::Gui Qt6::GuiPrivate Qt6::Widgets Vulkan::Headers)
 cre_set_warnings(cre)
+if(WIN32)
+  target_sources(cre PRIVATE cre.rc) # the application icon
+endif()
 
 # Interface translations (PRD §5: strings externalised from M1; English + Irish).
 # Build target `update_translations` runs lupdate to refresh the .ts files from tr()
@@ -235,7 +238,8 @@ qt_add_translations(TARGETS cre
 # Windows build tree: copy the DLLs cre.exe needs next to it (vcpkg's applocal step
 # does this only for vcpkg-built libraries, not for a prebuilt Qt), then the platform
 # and style plugins, which Qt looks for relative to Qt6Core.dll. macOS and Linux find
-# libraries and plugins through RPATH and Qt's install prefix. Installers are M6 work.
+# libraries and plugins through RPATH and Qt's install prefix.
+# Installed copies: cmake/CreInstall.cmake.
 if(WIN32)
   add_custom_command(TARGET cre POST_BUILD
     COMMAND "${CMAKE_COMMAND}" -E copy_if_different $<TARGET_RUNTIME_DLLS:cre> "$<TARGET_FILE_DIR:cre>"

@@ -1,0 +1,4 @@
+// Windows resources of cre.exe: the application icon (packaging/windows/cre.ico, drawn by
+// tools/gen_icon.py), shown by Explorer, the taskbar and the Start-menu shortcut. Qt's
+// Windows platform plugin uses the resource named IDI_ICON1 as the default window icon.
+IDI_ICON1 ICON "../../packaging/windows/cre.ico"
