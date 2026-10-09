@@ -1,6 +1,6 @@
 # STATUS.md: Cré
 
-Short and current. Updated 2026-10-09 (M5 reviewed: closable, no blockers; the review's fix pass is on `m5`).
+Short and current. Updated 2026-10-09 (M5 reviewed: closable, no blockers; the review's fix pass is on `m5`. M6 under way on `m6`: installer merged, workflow smoke added).
 
 **2026-10-09: on the work desktop.** Restart notes in `000_start.md` in the repo root. Guide
 curves are merged into `m5` (below).
@@ -16,6 +16,17 @@ load and needed a user decision (TD-011): **resolved by GPU painting (ADR-023, b
 slice (`.cre` v1, OBJ/FBX export, Extract Texture Maps), its paint wired to
 `PaintController` as the one owner.
 
+### M6 slice 2: workflow smoke and fresh-image kit (on `m6`, 2026-10-09)
+
+`cre --smoke-workflow <mesh> --smoke-output <dir>` (import, Shift+D x2, three Sculpt strokes
+through the stroke worker, Save, fingerprint of every level, close the window) and
+`cre --smoke-workflow-reopen <dir>/workflow.cre` (a second process opens it on the command-line
+`.cre` path and compares): ctest `cre_smoke_workflow` + `_reopen` (gpu, a fixture pair) and
+`tools/msi_smoke.ps1` on the installed copy: **PASS**. Fresh-image kit
+`packaging/windows/sandbox` (`prepare_kit.ps1`, `.wsb`, `run_fresh_image_smoke.ps1`): PASS run
+from outside the checkout here; Windows Sandbox is off on this desktop (no restart taken), so
+TD-023 is narrowed to the run on a fresh lab image. Verified (Windows MSVC debug, one build): non-GPU **610/610**, GPU **33/34** (the 2 new tests pass; `cre_smoke_freeze_scale2` fails as before, TD-017); clang-format clean. MSI rebuilt: `dist/Cre-0.0.1-x64.msi`, 15.2 MiB.
+
 ### M6 slice 1: Windows installer (`m6-installer`, merged into `m6` from `m5` 3553420, 2026-10-09)
 
 Unsigned per-machine MSI (user decision 2026-10-09; signing is TD-024), ADR-027:
@@ -26,8 +37,8 @@ into `dist/Cre-0.0.1-x64.msi` (15.2 MiB). Start-menu shortcut, `.cre` file type 
 argument now opens the project, `main.cpp`), Add/Remove Programs icon (`tools/gen_icon.py`, also
 embedded in `cre.exe`). `tools/msi_smoke.ps1` (elevated): silent install, the installed app's
 `--smoke`, `--smoke-render`, `--smoke-concurrency`, `--smoke-tablet`, `--smoke-project` with a
-minimal PATH, silent uninstall: **PASS** on the work desktop. Not yet: one import→sculpt→save→
-reopen run and a clean lab image (TD-023). Lab IT doc: `docs/user/install-windows.md`.
+minimal PATH, silent uninstall: **PASS** on the work desktop. Not yet: a clean lab image
+(TD-023; the single run is slice 2). Lab IT doc: `docs/user/install-windows.md`.
 
 ### M5 review (2026-10-09)
 

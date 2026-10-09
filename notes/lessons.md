@@ -550,3 +550,10 @@ retrospectively.
   `HKLM\Software\Classes\Installer\Products\<packed>\ProductIcon`, not the Uninstall key's
   `DisplayIcon`; and a per-machine Start-menu shortcut passes ICE38/43/57 only with an HKCU key
   path. `wix build` does not run ICEs: run `wix msi validate` on the result.
+- **LESSON-TEST-036:** a smoke that must prove a file "survives a real quit" ends through
+  `MainWindow::close()` (closeEvent: the unsaved-changes question, then stopBackgroundWork; the
+  last window closing returns 0 from `exec()`), not `QCoreApplication::exit`, and checks the save
+  cleared the modified state first, or the close would wait on the Save / Don't Save dialog. Arm
+  a timer that fails the run if the process is still alive (`--smoke-workflow`, M6 slice 2). On
+  the work desktop the same synthetic strokes gave bit-identical levels in the debug build and
+  the installed release build (equal fingerprints); do not rely on that across machines.
