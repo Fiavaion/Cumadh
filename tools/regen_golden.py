@@ -44,6 +44,7 @@ Targets:
 """
 
 import argparse
+import os
 import pathlib
 import subprocess
 import sys
@@ -54,7 +55,8 @@ TARGETS = {
     "brushes": {"executable": "cre_headless", "tag": "[regen-golden-brushes]", "fixture": "tests/golden/brush_*"},
     "stamp": {"executable": "cre_headless", "tag": "[regen-golden-stamp]", "fixture": "tests/golden/stamp_weights.json"},
     "guides": {"executable": "cre", "args": ["--smoke-guides", "--golden-write", "--golden-dir", "tests/golden"],
-               "fixture": "tests/golden/guides_*"},
+               # Wireframe lines are one framebuffer pixel wide: the scale factor must be 1, as ctest sets it.
+               "env": {"QT_ENABLE_HIGHDPI_SCALING": "0"}, "fixture": "tests/golden/guides_*"},
     "pbr": {"executable": "cre", "args": ["--smoke-pbr", "--golden-write", "--golden-dir", "tests/golden"],
             "fixture": "tests/golden/pbr_sphere.png"},
 }
@@ -87,7 +89,7 @@ def main():
 
     command = [str(executable)] + target.get("args", [target.get("tag")])
     print("running " + " ".join(command))
-    result = subprocess.run(command, cwd=REPO_ROOT)
+    result = subprocess.run(command, cwd=REPO_ROOT, env={**os.environ, **target.get("env", {})})
     if result.returncode != 0:
         print("regeneration failed; the fixture may be partly written, restore it with git", file=sys.stderr)
         return result.returncode
