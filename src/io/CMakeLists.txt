@@ -38,6 +38,9 @@ add_library(cre_io STATIC
   project/project_layout.cpp
   project/project_migrate.h
   project/project_migrate.cpp
+  project/project_snapshot.h
+  project/project_snapshot.cpp
+  project/project_source.h
   project/project_read.cpp
   project/project_write.cpp
   project/zip_archive.h
