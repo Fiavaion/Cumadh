@@ -16,6 +16,19 @@ load and needed a user decision (TD-011): **resolved by GPU painting (ADR-023, b
 slice (`.cre` v1, OBJ/FBX export, Extract Texture Maps), its paint wired to
 `PaintController` as the one owner.
 
+### M6 slice 1: Windows installer (branch `m6-installer` on `m5` 1e51d6f, 2026-10-09)
+
+Unsigned per-machine MSI (user decision 2026-10-09; signing is TD-022), ADR-027:
+`python tools/package_windows.py` builds release, stages with `cmake --install`
+(`cmake/CreInstall.cmake`: DLLs by `RUNTIME_DEPENDENCY_SET`, Qt's two plugins + `qt.conf`, the
+VC++/OpenMP runtime app-local, assets, `licenses/`) and runs WiX 5 (`packaging/windows/cre.wxs`)
+into `dist/Cre-0.0.1-x64.msi` (15.2 MiB). Start-menu shortcut, `.cre` file type (a `.cre`
+argument now opens the project, `main.cpp`), Add/Remove Programs icon (`tools/gen_icon.py`, also
+embedded in `cre.exe`). `tools/msi_smoke.ps1` (elevated): silent install, the installed app's
+`--smoke`, `--smoke-render`, `--smoke-concurrency`, `--smoke-tablet`, `--smoke-project` with a
+minimal PATH, silent uninstall: **PASS** on the work desktop. Not yet: one import→sculpt→save→
+reopen run and a clean lab image (TD-021). Lab IT doc: `docs/user/install-windows.md`.
+
 ### M5 on `m5`: guide curves merged (2026-10-09)
 
 `m5-guides` merged into `m5` with `--no-ff`: `m5` now holds all of M5's slices (remesh, Auto UV,

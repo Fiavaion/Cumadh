@@ -205,6 +205,7 @@ the first commit. Rationale in PRD §Decisions D1–D3.
 | Vulkan Memory Allocator (vcpkg `vulkan-memory-allocator`) | MIT | GPU buffer and image memory in the RHI, `src/gpu` (M1). Header-only, compiled into `cre_gpu` |
 | shaderc / glslc (vcpkg `shaderc`, host tool) | Apache-2 | GLSL → SPIR-V compiler run at build time (M1). Never linked into Cré; the SPIR-V it emits is Cré's own |
 | Qt Linguist tools (vcpkg `qttools[linguist]`; prebuilt Qt in Windows/Linux CI) | LGPL-3 / GPL-3 (tools) | `lupdate` / `lrelease` for the `.ts` → `.qm` translations (M1). Build-time tools only; no Qt Tools library is linked |
+| WiX Toolset 5.0.2 (.NET global tool `wix`, extension `WixToolset.UI.wixext` 5.0.2) | MS-RL | Builds the Windows MSI (M6, ADR-027, `tools/package_windows.py`). A build tool only: no WiX binary is shipped or linked; the MSI it writes (with the standard WixUI dialogs compiled into it) is Cré's output, not a work under MS-RL. Pinned to 5.x: check the licence terms again before moving to WiX 6, whose releases added an Open Source Maintenance Fee for some users |
 
 Transitive dependencies pulled in by the libraries above (vcpkg builds them; none is
 used directly by Cré code):
@@ -249,7 +250,7 @@ None of the image libraries is GPL or LGPL: OpenImageIO's optional GPL-capable p
 
 Build-time host tools that vcpkg runs but that are never linked into Cré: gperf (GPL-3,
 generates Fontconfig source on Linux), Meson, Ninja, CMake, Strawberry Perl (Windows),
-glslc (shaderc) and the Qt Linguist tools (see the table above).
+glslc (shaderc), the Qt Linguist tools and WiX (see the table above).
 The official prebuilt Qt used in CI bundles its own ICU (Unicode licence) on Linux.
 
 ## 6. Open questions (promote to ADRs in `ARCHITECTURE.md` §9 as they resolve)

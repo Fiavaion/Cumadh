@@ -529,3 +529,15 @@ retrospectively.
 - **LESSON-TEST-034:** synthetic input through `qt_handleMouseEvent` may be delivered after the
   smoke's next poll: a check that a stroke "finished" by `strokeInProgress()` alone can run before
   the press arrives. Wait for the stroke worker's finished count to reach the strokes sent.
+- **LESSON-BUILD-024:** vcpkg's Qt at our baseline has no `windeployqt` (`qttools` is built with
+  Linguist only), so Windows deployment is CMake's own: `install(RUNTIME_DEPENDENCY_SET)` resolving
+  from the build output folder plus the plugins by `$<TARGET_FILE:Qt6::...Plugin>`, and a `qt.conf`
+  (`Prefix = .`, `Plugins = .`) so the installed copy never reads the build machine's Qt prefix.
+  Prove self-containment by listing the running process's modules with a PATH of System32 only
+  (ADR-027). CMake 4.1+ also warns (CMP0207) until the policy is set where the rule is declared.
+- **LESSON-BUILD-025:** WiX 5 gotchas met in one slice: `<File Source="!(bindpath.x)cre.exe">`
+  installs a file literally named `!(bindpath.x)cre.exe` unless `Name` is given; `WixUI_InstallDir`
+  already defines `ARPNOMODIFY` (a duplicate is a link error); `ARPPRODUCTICON` lands in
+  `HKLM\Software\Classes\Installer\Products\<packed>\ProductIcon`, not the Uninstall key's
+  `DisplayIcon`; and a per-machine Start-menu shortcut passes ICE38/43/57 only with an HKCU key
+  path. `wix build` does not run ICEs: run `wix msi validate` on the result.
