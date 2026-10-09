@@ -26,6 +26,7 @@
 
 #include "core/material/light_rig.h"
 #include "core/material/material.h"
+#include "io/project/project.h"
 
 #include <QObject>
 #include <QPointer>
@@ -75,10 +76,26 @@ class ProjectController final : public QObject {
     void saveTo(const QString& path);
     // A new empty scene, without asking.
     bool replaceWithEmpty(QString* error);
+    // Crash recovery (ADR-028): starts opening the autosave at `path` as an unsaved scene
+    // called "<name> (recovered)", with no file (Save goes to Save As) and marked modified;
+    // not added to Open Recent. opened() reports the result.
+    void openRecovered(const QString& path, const QString& name);
+
+    // What Save would write now, read on the UI thread (autosave, ADR-028): the scene, its
+    // settings and its live paint documents, which `keep` keeps alive. Read the meshes and
+    // the paint under the viewport's mesh lock.
+    struct SaveRequest {
+        std::shared_ptr<Scene> scene; // null: no scene
+        io::ProjectSave save;
+        std::shared_ptr<const void> keep;
+    };
+    SaveRequest saveRequest() const;
 
     bool busy() const { return m_job != nullptr; }
     bool isModified() const;
     QString currentPath() const { return m_path; }
+    // The name the title shows: the file's, or the untitled scene's.
+    QString displayName() const;
     QStringList recentFiles() const;
     void clearRecentFiles();
 
@@ -118,6 +135,8 @@ class ProjectController final : public QObject {
     void addRecent(const QString& path);
     void setPath(const QString& path);
     QString refusedBecause() const;
+    // open() and openRecovered(): `recoveredName` empty for an ordinary open.
+    void startOpen(const QString& path, const QString& recoveredName);
     // Gives each loaded object's paint to PaintController; empty, or why it could not.
     QString adoptPaint(std::vector<std::unique_ptr<paint::PaintDocument>>& documents);
 
@@ -134,6 +153,7 @@ class ProjectController final : public QObject {
     Saved m_saved;
     QPointer<BackgroundJob> m_job;
     bool m_replacing = false; // our own setScene: keep the path
+    bool m_recovered = false; // a recovered autosave, unsaved until saved to a file
 };
 
 } // namespace cre::app

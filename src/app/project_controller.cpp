@@ -61,7 +61,7 @@ ProjectController::Saved ProjectController::snapshot() const {
 }
 
 bool ProjectController::isModified() const {
-    if (!m_levels->history().isClean()) {
+    if (m_recovered || !m_levels->history().isClean()) {
         return true;
     }
     const Saved now = snapshot();
@@ -69,10 +69,13 @@ bool ProjectController::isModified() const {
            now.visible != m_saved.visible;
 }
 
+QString ProjectController::displayName() const {
+    return m_path.isEmpty() ? m_untitledName : QFileInfo(m_path).completeBaseName();
+}
+
 void ProjectController::refresh() {
-    const QString name = m_path.isEmpty() ? m_untitledName : QFileInfo(m_path).completeBaseName();
     //: The window title: %1 the project's name; [*] marks unsaved changes.
-    m_window->setWindowTitle(tr("%1[*] - Cré").arg(name));
+    m_window->setWindowTitle(tr("%1[*] - Cré").arg(displayName()));
     m_window->setWindowModified(isModified());
     emit stateChanged();
 }
@@ -80,6 +83,7 @@ void ProjectController::refresh() {
 void ProjectController::sceneReplaced() {
     if (!m_replacing) {
         // Import (or anything else) replaced the scene: an untitled, unsaved project now.
+        m_recovered = false;
         m_path.clear();
         const Scene* scene = m_viewport->scene();
         m_untitledName = scene != nullptr && !scene->objects.empty()
@@ -120,6 +124,7 @@ bool ProjectController::replaceWithEmpty(QString* error) {
     const bool ok = m_viewport->setScene(std::make_shared<Scene>(), &failure);
     m_replacing = false;
     m_path.clear();
+    m_recovered = false;
     m_untitledName = tr("Untitled");
     m_lighting->setRig(defaultLightRig());
     m_levels->markSaved();
@@ -159,8 +164,15 @@ void ProjectController::openWithDialog() {
     }
 }
 
-void ProjectController::open(const QString& path) {
-    const QString fileName = QFileInfo(path).fileName();
+void ProjectController::open(const QString& path) { startOpen(path, QString()); }
+
+void ProjectController::openRecovered(const QString& path, const QString& name) { startOpen(path, name); }
+
+void ProjectController::startOpen(const QString& path, const QString& recoveredName) {
+    const bool recovering = !recoveredName.isEmpty();
+    //: The title of a scene recovered from an autosave after a crash; %1 its name
+    const QString recoveredTitle = tr("%1 (recovered)").arg(recoveredName);
+    const QString fileName = recovering ? recoveredTitle : QFileInfo(path).fileName();
     if (const QString busy = refusedBecause(); !busy.isEmpty()) {
         //: %1 file name, %2 why (a sentence)
         const QString text =
@@ -183,7 +195,7 @@ void ProjectController::open(const QString& path) {
             control.budget = budget;
             *result = io::loadProject(file, control);
         },
-        [this, result, path, fileName](const QString& thrown) {
+        [this, result, path, fileName, recovering, recoveredTitle](const QString& thrown) {
             m_job = nullptr;
             if (!thrown.isEmpty() || !result->ok()) {
                 const QString why = !thrown.isEmpty() ? thrown : QString::fromStdString(result->error);
@@ -229,7 +241,8 @@ void ProjectController::open(const QString& path) {
             if (const QString lost = adoptPaint(project.paint); !lost.isEmpty()) {
                 const QString text = tr("%1 was opened without its paint: %2").arg(fileName, lost);
                 m_path.clear();
-                m_untitledName = QFileInfo(path).completeBaseName();
+                m_recovered = recovering;
+                m_untitledName = recovering ? recoveredTitle : QFileInfo(path).completeBaseName();
                 m_levels->markSaved();
                 m_saved = snapshot();
                 refresh();
@@ -237,11 +250,21 @@ void ProjectController::open(const QString& path) {
                 emit opened(false, text);
                 return;
             }
-            setPath(path);
+            // A recovered autosave has no file of its own: it stays unsaved, and Save asks
+            // where to put it (ADR-028).
+            m_recovered = recovering;
+            if (recovering) {
+                m_path.clear();
+                m_untitledName = recoveredTitle;
+            } else {
+                setPath(path);
+            }
             m_levels->markSaved(); // the new scene's (empty) history is the file's state
             m_saved = snapshot();
             refresh();
-            QString text = tr("Opened %1").arg(fileName);
+            //: %1 the scene's name ("head (recovered)") or file name
+            QString text = recovering ? tr("Recovered %1. Save it to keep it.").arg(fileName)
+                                      : tr("Opened %1").arg(fileName);
             for (const std::string& warning : project.warnings) {
                 text += QStringLiteral(" ") + tr("Note: %1.").arg(QString::fromStdString(warning));
             }
@@ -278,6 +301,26 @@ bool ProjectController::saveAs() {
     return true;
 }
 
+ProjectController::SaveRequest ProjectController::saveRequest() const {
+    SaveRequest request;
+    request.scene = m_viewport->sharedScene();
+    request.save.scene = request.scene.get();
+    const Saved state = snapshot();
+    for (const Material& material : state.materials) {
+        request.save.settings.materials.emplace_back(material);
+    }
+    request.save.settings.lights = state.lights;
+    request.save.settings.camera = m_viewport->camera();
+    request.save.settings.bookmarks = m_viewport->bookmarks();
+    // The live paint documents, read under the mesh lock like the meshes.
+    if (m_paint != nullptr) {
+        PaintController::SceneDocuments paint = m_paint->sceneDocuments();
+        request.save.paint = std::move(paint.documents);
+        request.keep = std::move(paint.owner);
+    }
+    return request;
+}
+
 void ProjectController::saveTo(const QString& path) {
     const QString fileName = QFileInfo(path).fileName();
     const std::shared_ptr<Scene> scene = m_viewport->sharedScene();
@@ -295,32 +338,19 @@ void ProjectController::saveTo(const QString& path) {
     // Everything but the meshes is copied now, on the UI thread; the meshes are read on
     // the worker under the mesh lock, while the progress dialog keeps the window idle.
     const Saved state = snapshot();
-    auto request = std::make_shared<io::ProjectSave>();
-    request->scene = scene.get();
-    for (const Material& material : state.materials) {
-        request->settings.materials.emplace_back(material);
-    }
-    request->settings.lights = state.lights;
-    request->settings.camera = m_viewport->camera();
-    request->settings.bookmarks = m_viewport->bookmarks();
-    // The live paint documents, read on the worker under the mesh lock like the meshes.
-    std::shared_ptr<const void> keep;
-    if (m_paint != nullptr) {
-        PaintController::SceneDocuments paint = m_paint->sceneDocuments();
-        request->paint = std::move(paint.documents);
-        keep = std::move(paint.owner);
-    }
+    // The scene, its settings and the live paint documents (kept alive by the request).
+    auto request = std::make_shared<SaveRequest>(saveRequest());
     auto result = std::make_shared<io::ProjectSaveResult>();
     const std::shared_ptr<std::timed_mutex> lock = m_viewport->sharedMeshLock();
     const std::filesystem::path file = toPath(path);
     m_job = BackgroundJob::start(
         m_window, tr("Save Project"), tr("Saving %1…").arg(fileName), true,
-        [request, result, file, scene, keep, lock](JobProgress& progress) {
+        [request, result, file, lock](JobProgress& progress) {
             io::ProjectControl control;
             control.cancel = &progress.cancel;
             control.progress = progress.report;
             const std::scoped_lock held(*lock);
-            *result = io::saveProject(file, *request, control);
+            *result = io::saveProject(file, request->save, control);
         },
         [this, result, path, fileName, state](const QString& failure) {
             m_job = nullptr;
@@ -330,6 +360,7 @@ void ProjectController::saveTo(const QString& path) {
             QString text;
             if (result->ok()) {
                 setPath(path);
+                m_recovered = false;
                 m_levels->markSaved();
                 m_saved = state;
                 text = tr("Saved %1").arg(fileName);

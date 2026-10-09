@@ -10,6 +10,7 @@
 #include <QFormLayout>
 #include <QLabel>
 #include <QMessageBox>
+#include <QSpinBox>
 #include <QTabWidget>
 #include <QVBoxLayout>
 
@@ -20,7 +21,8 @@ namespace cre::app {
 PreferencesDialog::PreferencesDialog(const input::HotkeyMap& hotkeys, const QList<QAction*>& actions,
                                      const NavigationPreferences& navigation,
                                      std::vector<input::NavigationScheme> schemes,
-                                     platform::TabletApi tabletApi, QWidget* parent)
+                                     platform::TabletApi tabletApi, const AutosavePreferences& autosave,
+                                     QWidget* parent)
     : QDialog(parent), m_schemes(std::move(schemes)) {
     setWindowTitle(tr("Preferences"));
     resize(720, 560);
@@ -58,6 +60,7 @@ PreferencesDialog::PreferencesDialog(const input::HotkeyMap& hotkeys, const QLis
     m_hotkeys = new HotkeyPage(hotkeys, actions, this);
 
     auto* tabs = new QTabWidget(this);
+    tabs->addTab(createGeneralPage(autosave), tr("&General"));
     tabs->addTab(interfacePage, tr("&Interface"));
     tabs->addTab(m_hotkeys, tr("&Hotkeys"));
     tabs->addTab(createTabletPage(tabletApi), tr("&Tablet"));
@@ -71,6 +74,28 @@ PreferencesDialog::PreferencesDialog(const input::HotkeyMap& hotkeys, const QLis
     layout->addWidget(tabs, 1);
     layout->addWidget(buttons);
     schemeChanged();
+}
+
+QWidget* PreferencesDialog::createGeneralPage(const AutosavePreferences& autosave) {
+    // Autosave (PRD M6, ADR-028; a Cré extension, Mudbox has none).
+    auto* page = new QWidget(this);
+    m_autosave = new QCheckBox(tr("Aut&osave a recovery copy of unsaved work"), page);
+    m_autosave->setChecked(autosave.enabled);
+    m_autosave->setToolTip(tr("If Cré stops unexpectedly, it offers the copy when it starts again. The copy "
+                              "never replaces your project file."));
+    m_autosaveMinutes = new QSpinBox(page);
+    m_autosaveMinutes->setRange(AutosavePreferences::kMinMinutes, AutosavePreferences::kMaxMinutes);
+    m_autosaveMinutes->setValue(autosave.minutes);
+    //: The unit after the autosave interval's number
+    m_autosaveMinutes->setSuffix(tr(" min"));
+    m_autosaveMinutes->setAccessibleName(tr("Autosave interval in minutes"));
+    m_autosaveMinutes->setToolTip(tr("How often a recovery copy is saved while there are unsaved changes"));
+    m_autosaveMinutes->setEnabled(autosave.enabled);
+    connect(m_autosave, &QCheckBox::toggled, m_autosaveMinutes, &QWidget::setEnabled);
+    auto* form = new QFormLayout(page);
+    form->addRow(QString(), m_autosave);
+    form->addRow(tr("Autosave &every:"), m_autosaveMinutes);
+    return page;
 }
 
 QWidget* PreferencesDialog::createTabletPage(platform::TabletApi tabletApi) {
@@ -132,6 +157,13 @@ platform::TabletApi PreferencesDialog::tabletApi() const {
         return platform::TabletApi::SystemDefault;
     }
     return platform::tabletApiFromId(m_tabletApi->currentData().toString().toStdString());
+}
+
+AutosavePreferences PreferencesDialog::autosave() const {
+    AutosavePreferences preferences;
+    preferences.enabled = m_autosave->isChecked();
+    preferences.minutes = m_autosaveMinutes->value();
+    return preferences;
 }
 
 void PreferencesDialog::accept() {

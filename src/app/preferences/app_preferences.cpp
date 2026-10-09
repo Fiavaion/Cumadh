@@ -10,6 +10,7 @@
 
 #include <spdlog/spdlog.h>
 
+#include <algorithm>
 #include <string>
 
 namespace cre::app {
@@ -22,17 +23,60 @@ const QString kTabletApiKey = QStringLiteral("tablet/api");
 const QString kCombineObjectsKey = QStringLiteral("import/combineObjects");
 const QString kMemoryBudgetKey = QStringLiteral("multires/memoryBudgetMiB");
 const QString kGpuBudgetKey = QStringLiteral("multires/gpuBudgetMiB");
+const QString kAutosaveEnabledKey = QStringLiteral("autosave/enabled");
+const QString kAutosaveMinutesKey = QStringLiteral("autosave/minutes");
 
 QSettings openSettings() {
     return QSettings(configDirectory() + QStringLiteral("/preferences.ini"), QSettings::IniFormat);
 }
 
-} // namespace
+QString& profileDirectory() {
+    static QString directory;
+    return directory;
+}
 
-QString configDirectory() {
-    const QString directory = QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation);
+QString created(const QString& directory) {
     QDir().mkpath(directory);
     return directory;
+}
+
+} // namespace
+
+void setProfileDirectory(const QString& directory) { profileDirectory() = QDir(directory).absolutePath(); }
+
+bool hasProfileDirectory() { return !profileDirectory().isEmpty(); }
+
+QString configDirectory() {
+    if (hasProfileDirectory()) {
+        return created(profileDirectory() + QStringLiteral("/config"));
+    }
+    return created(QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation));
+}
+
+QString dataDirectory() {
+    if (hasProfileDirectory()) {
+        return created(profileDirectory());
+    }
+    return created(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation));
+}
+
+AutosavePreferences loadAutosavePreferences() {
+    const QSettings settings = openSettings();
+    AutosavePreferences preferences;
+    preferences.enabled = settings.value(kAutosaveEnabledKey, preferences.enabled).toBool();
+    preferences.minutes = std::clamp(settings.value(kAutosaveMinutesKey, preferences.minutes).toInt(),
+                                     AutosavePreferences::kMinMinutes, AutosavePreferences::kMaxMinutes);
+    return preferences;
+}
+
+void saveAutosavePreferences(const AutosavePreferences& preferences) {
+    QSettings settings = openSettings();
+    settings.setValue(kAutosaveEnabledKey, preferences.enabled);
+    settings.setValue(kAutosaveMinutesKey, preferences.minutes);
+    settings.sync();
+    if (settings.status() != QSettings::NoError) {
+        spdlog::error("Preferences could not be written to {}", settings.fileName().toStdString());
+    }
 }
 
 NavigationPreferences loadNavigationPreferences() {

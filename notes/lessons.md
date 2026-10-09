@@ -538,3 +538,16 @@ retrospectively.
   (only between its steps): QuadriFlow split edges forever on a zero-area input, and Cancel
   could not stop it. Validate degenerate geometry before handing it over, and bound the
   vendored loop too, for inputs that pass the check.
+- **LESSON-TEST-036:** OpenImageIO writes an EXR's `capDate` header attribute with the second it
+  was written, so two saves of the same float paint layer differ in about 20 header bytes when
+  they straddle a second (1 run in 6 of the autosave-against-Save test). Compare EXR entries
+  decoded (`requireSamePaint`), never byte for byte; PNG entries are byte-stable (ADR-028).
+- **LESSON-TEST-037:** a failing Catch2 `CHECK(a == b)` on multi-megabyte byte vectors makes
+  Catch2 format both for the report; in a debug build its text wrapper hits a debug-CRT
+  assertion (`catch_textflow.cpp`) whose dialog hangs the test until ctest's timeout. Compare
+  big containers into a `bool` and `CHECK` that, with an `INFO` naming what differed.
+- **LESSON-TEST-038:** CMake's `execute_process` starts a Windows program hidden
+  (`STARTF_USESHOWWINDOW` with `SW_HIDE`), and Windows applies that to the program's first
+  `ShowWindow`: Cré's window stayed hidden, the viewport was never exposed and the smoke timed
+  out waiting for frames (ctest's own launches show it). A smoke driven from a `cmake -P`
+  script hides and shows its window once more; the second `ShowWindow` is honoured (ADR-028).

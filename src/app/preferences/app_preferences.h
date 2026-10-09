@@ -8,6 +8,10 @@
 //   preferences.ini   these settings (QSettings, INI format)
 //   hotkeys.json      the hotkey map (app/hotkeys.h)
 //   navigation/*.json extra navigation schemes (core/input/navigation_scheme.h)
+// What Cré keeps for itself (the log, autosaves, session markers, crash dumps; ADR-028) is
+// in the local data directory (QStandardPaths::AppLocalDataLocation: %LOCALAPPDATA%\Cre
+// on Windows). `cre --profile <dir>` moves both into <dir> (the configuration into
+// <dir>/config), so tests and manual checks never touch the user's.
 
 #include "core/input/navigation_scheme.h"
 #include "platform/tablet_api.h"
@@ -20,8 +24,28 @@
 
 namespace cre::app {
 
+// Puts the configuration and data directories under `directory` for this process
+// (cre --profile). Call before anything reads them.
+void setProfileDirectory(const QString& directory);
+bool hasProfileDirectory();
+
 // The per-user configuration directory (created on first use).
 QString configDirectory();
+// The per-user local data directory (created on first use).
+QString dataDirectory();
+
+// Autosave (PRD M6, ADR-028; a Cré extension, Mudbox has none): on by default, every five
+// minutes. Preferences > General.
+struct AutosavePreferences {
+    static constexpr int kMinMinutes = 1;
+    static constexpr int kMaxMinutes = 60;
+    bool enabled = true;
+    int minutes = 5;
+
+    friend bool operator==(const AutosavePreferences&, const AutosavePreferences&) = default;
+};
+AutosavePreferences loadAutosavePreferences();
+void saveAutosavePreferences(const AutosavePreferences& preferences);
 
 // MUDBOX_PARITY §2 navigation preferences (Preferences > Interface).
 struct NavigationPreferences {

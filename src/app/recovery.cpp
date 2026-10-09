@@ -1,0 +1,219 @@
+#include "app/recovery.h"
+
+#include <QCoreApplication>
+#include <QDir>
+#include <QFileInfo>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QLockFile>
+#include <QSaveFile>
+
+#include <spdlog/spdlog.h>
+
+#include <algorithm>
+
+namespace cre::app {
+
+namespace {
+
+const QString kSceneInfo = QStringLiteral("scene.json");
+const QString kAutosaveFilter = QStringLiteral("autosave-*.cre");
+
+QString sessionsFolder(const QString& data) { return data + QStringLiteral("/sessions"); }
+
+QString markerPath(const QString& data, const QString& session) {
+    return sessionsFolder(data) + QStringLiteral("/") + session + QStringLiteral(".lock");
+}
+
+// Whether the session `id` is over without having ended cleanly: its marker is missing, or
+// stale (QLockFile: the process that took it is gone, on this host), in which case the
+// marker is removed now. A marker that cannot be checked counts as live: never take a
+// running session's autosaves.
+bool sessionIsOver(const QString& data, const QString& id) {
+    const QString path = markerPath(data, id);
+    if (!QFileInfo::exists(path)) {
+        return true;
+    }
+    QLockFile marker(path);
+    marker.setStaleLockTime(0); // stale only when its process is gone, never by age
+    if (marker.tryLock(0)) {
+        marker.unlock(); // removes it
+        spdlog::warn("Session {} did not end cleanly (its process is gone)", id.toStdString());
+        return true;
+    }
+    return false;
+}
+
+// The folder's autosaves, oldest first (their names start with the UTC time).
+QStringList autosavesIn(const QString& folder) {
+    return QDir(folder).entryList({kAutosaveFilter}, QDir::Files, QDir::Name);
+}
+
+uint32_t fnv1a(const QByteArray& bytes) {
+    uint32_t hash = 2166136261u;
+    for (const char c : bytes) {
+        hash ^= static_cast<uint8_t>(c);
+        hash *= 16777619u;
+    }
+    return hash;
+}
+
+} // namespace
+
+RecoverySession::RecoverySession(const QString& dataDirectory)
+    : m_data(QDir(dataDirectory).absolutePath()),
+      m_id(QDateTime::currentDateTimeUtc().toString(QStringLiteral("yyyyMMdd-HHmmss-zzz")) +
+           QStringLiteral("-") + QString::number(QCoreApplication::applicationPid())) {
+    QDir().mkpath(sessionsFolder(m_data));
+    m_marker = std::make_unique<QLockFile>(markerPath(m_data, m_id));
+    m_marker->setStaleLockTime(0);
+    if (!m_marker->tryLock(0)) {
+        spdlog::error("The session marker {} could not be created; autosave is off",
+                      markerPath(m_data, m_id).toStdString());
+        m_marker.reset();
+    }
+}
+
+RecoverySession::~RecoverySession() {
+    if (m_marker != nullptr && !m_ended) {
+        // Not a clean exit: leave the marker on disk for the next start, as a crash would.
+        // QLockFile's destructor would remove it, so the object is let go (the process is
+        // ending; the OS closes its handle).
+        static_cast<void>(m_marker.release());
+    }
+}
+
+bool RecoverySession::active() const { return m_marker != nullptr && !m_ended; }
+
+QString RecoverySession::autosaveRoot() const { return m_data + QStringLiteral("/autosave"); }
+
+QString RecoverySession::sessionFolder() const { return autosaveRoot() + QStringLiteral("/") + m_id; }
+
+QString RecoverySession::sceneFolder(const QString& key) const {
+    const QString folder = sessionFolder() + QStringLiteral("/") + key;
+    QDir().mkpath(folder);
+    return folder;
+}
+
+std::vector<RecoveryCandidate> RecoverySession::findOrphans() {
+    std::vector<RecoveryCandidate> candidates;
+    const QDir root(autosaveRoot());
+    for (const QString& session : root.entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name)) {
+        if (session == m_id || !sessionIsOver(m_data, session)) {
+            continue;
+        }
+        const QString sessionPath = root.filePath(session);
+        for (const QString& scene :
+             QDir(sessionPath).entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name)) {
+            const QString folder = QDir(sessionPath).filePath(scene);
+            const QStringList files = autosavesIn(folder);
+            if (files.isEmpty()) {
+                removeSceneFolder(folder);
+                continue;
+            }
+            RecoveryCandidate candidate;
+            candidate.folder = folder;
+            candidate.file = QDir(folder).filePath(files.last());
+            candidate.when = QFileInfo(candidate.file).lastModified();
+            QFile info(QDir(folder).filePath(kSceneInfo));
+            if (info.open(QIODevice::ReadOnly) && info.size() < (1 << 16)) {
+                const QJsonObject object = QJsonDocument::fromJson(info.readAll()).object();
+                candidate.name = object.value(QStringLiteral("name")).toString();
+                candidate.source = object.value(QStringLiteral("source")).toString();
+            }
+            info.close();
+            if (candidate.name.isEmpty()) {
+                candidate.name = scene;
+            }
+            // Saved after its last autosave: nothing to recover.
+            if (!candidate.source.isEmpty() && QFileInfo::exists(candidate.source) &&
+                QFileInfo(candidate.source).lastModified() >= candidate.when) {
+                removeSceneFolder(folder);
+                continue;
+            }
+            candidates.push_back(std::move(candidate));
+        }
+        QDir().rmdir(sessionPath); // only if nothing is left in it
+    }
+    // Markers of sessions that crashed before their first autosave.
+    const QDir sessions(sessionsFolder(m_data));
+    for (const QString& file : sessions.entryList({QStringLiteral("*.lock")}, QDir::Files)) {
+        const QString session = QFileInfo(file).completeBaseName();
+        if (session != m_id) {
+            sessionIsOver(m_data, session);
+        }
+    }
+    std::sort(candidates.begin(), candidates.end(),
+              [](const RecoveryCandidate& a, const RecoveryCandidate& b) { return a.when > b.when; });
+    return candidates;
+}
+
+void RecoverySession::discard(const RecoveryCandidate& candidate) { removeSceneFolder(candidate.folder); }
+
+void RecoverySession::adopt(const RecoveryCandidate& candidate) {
+    if (!m_adopted.contains(candidate.folder)) {
+        m_adopted << candidate.folder;
+    }
+}
+
+void RecoverySession::endCleanly() {
+    if (m_ended) {
+        return;
+    }
+    m_ended = true;
+    QDir(sessionFolder()).removeRecursively();
+    for (const QString& folder : m_adopted) {
+        removeSceneFolder(folder);
+    }
+    if (m_marker != nullptr) {
+        m_marker->unlock(); // removes the marker: this session ended cleanly
+        m_marker.reset();
+    }
+}
+
+QString sceneKey(const QString& sourcePath, int untitledNumber) {
+    if (sourcePath.isEmpty()) {
+        return QStringLiteral("untitled-%1").arg(untitledNumber);
+    }
+    QString base = QFileInfo(sourcePath).completeBaseName().left(40);
+    for (QChar& c : base) {
+        if (!(c.isLetterOrNumber() || c == QLatin1Char('-') || c == QLatin1Char('_'))) {
+            c = QLatin1Char('_');
+        }
+    }
+    const QByteArray path = QFileInfo(sourcePath).absoluteFilePath().toUtf8();
+    return base + QStringLiteral("-") + QStringLiteral("%1").arg(fnv1a(path), 8, 16, QLatin1Char('0'));
+}
+
+QString nextAutosavePath(const QString& folder) {
+    const QString stamp = QDateTime::currentDateTimeUtc().toString(QStringLiteral("yyyyMMdd-HHmmss-zzz"));
+    QString path = QDir(folder).filePath(QStringLiteral("autosave-%1.cre").arg(stamp));
+    for (int n = 1; QFileInfo::exists(path); ++n) {
+        path = QDir(folder).filePath(QStringLiteral("autosave-%1-%2.cre").arg(stamp).arg(n));
+    }
+    return path;
+}
+
+bool writeSceneInfo(const QString& folder, const QString& name, const QString& source) {
+    QSaveFile file(QDir(folder).filePath(kSceneInfo));
+    if (!file.open(QIODevice::WriteOnly)) {
+        return false;
+    }
+    const QJsonObject object{{QStringLiteral("name"), name}, {QStringLiteral("source"), source}};
+    file.write(QJsonDocument(object).toJson());
+    return file.commit();
+}
+
+void pruneAutosaves(const QString& folder, int keep) {
+    const QStringList files = autosavesIn(folder);
+    for (qsizetype i = 0; i + keep < files.size(); ++i) {
+        QFile::remove(QDir(folder).filePath(files[i]));
+    }
+}
+
+void removeSceneFolder(const QString& folder) {
+    QDir(folder).removeRecursively();
+    QDir().rmdir(QFileInfo(folder).absolutePath()); // the session's folder, if now empty
+}
+
+} // namespace cre::app

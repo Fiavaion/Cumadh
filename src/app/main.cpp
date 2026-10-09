@@ -10,6 +10,10 @@
 #include "app/paint_controller.h"
 #include "app/preferences/app_preferences.h"
 #include "app/qt_paths.h"
+#include "app/recovery.h"
+#include "app/recovery_checks.h"
+#include "app/recovery_cli.h"
+#include "app/smoke_autosave.h"
 #include "app/smoke_concurrency.h"
 #include "app/smoke_dirty_upload.h"
 #include "app/smoke_freeze.h"
@@ -404,6 +408,8 @@ int main(int argc, char* argv[]) {
     parser.addOption(goldenDirOption);
     parser.addOption(goldenWriteOption);
     parser.addOption(languageOption);
+    const cre::app::RecoveryOptions recoveryOptions; // --profile and the autosave/crash tests
+    recoveryOptions.addTo(parser);
     parser.process(app);
     const bool smokeClear = parser.isSet(smokeOption);
     const bool smokeRender = parser.isSet(smokeRenderOption);
@@ -433,7 +439,7 @@ int main(int argc, char* argv[]) {
                        smokeRenderThread || smokeDirtyUpload || smokeConcurrency || smokeQuitMidStroke ||
                        bench || benchStroke || goldenBrushes || smokeLayers || benchLayers || smokeFreeze ||
                        smokeStamps || smokePbr || smokePaint || benchPaint || smokeProject || smokeGpuPaint ||
-                       smokeUv || smokeRemesh || smokeGuides;
+                       smokeUv || smokeRemesh || smokeGuides || recoveryOptions.smoke(parser);
 
     cre::app::BenchOptions benchOptions;
     if (bench) {
@@ -516,16 +522,29 @@ int main(int argc, char* argv[]) {
         return 2;
     }
 
+    if (recoveryOptions.missingProfile(parser)) {
+        std::fputs("cre: --crash-test, --recover-test and the autosave smoke tests need --profile <dir>\n",
+                   stderr);
+        return 2;
+    }
+    if (parser.isSet(recoveryOptions.profile)) {
+        cre::app::setProfileDirectory(parser.value(recoveryOptions.profile));
+    }
     if (smoke) {
         // Keep the user's hotkeys, preferences and log out of scripted runs, and the
         // runs' changes out of them: everything goes to Qt's separate test locations.
         QStandardPaths::setTestModeEnabled(true);
     }
-    const QString dataDir = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
+    const QString dataDir = cre::app::dataDirectory();
     cre::logging::init(cre::app::toPath(dataDir) / "logs" / "cre.log");
-    cre::platform::installCrashHandler();
+    cre::platform::installCrashHandler(cre::app::toPath(dataDir) / "crashes");
     qInstallMessageHandler(&qtMessageToLog);
     spdlog::info("Cré {} starting{}", CRE_VERSION, smoke ? " in smoke-test mode" : "");
+    if (parser.isSet(recoveryOptions.crashTest) || parser.isSet(recoveryOptions.recoverTest)) {
+        cre::app::RecoverySession session(dataDir); // headless (recovery_checks.h)
+        return parser.isSet(recoveryOptions.crashTest) ? cre::app::runCrashTest(session)
+                                                       : cre::app::runRecoverTest(session);
+    }
 
     QTranslator translator;
     installTranslation(translator, parser.isSet(languageOption) ? QLocale(parser.value(languageOption))
@@ -553,6 +572,12 @@ int main(int argc, char* argv[]) {
     if (!smoke) {
         cre::platform::setTabletApi(cre::app::loadTabletApi());
     }
+    // The session marker and autosave folders (ADR-028): every normal run, and the autosave
+    // smoke tests; other scripted runs take none, so a crashed test never prompts another.
+    std::unique_ptr<cre::app::RecoverySession> session;
+    if (!smoke || recoveryOptions.smoke(parser)) {
+        session = std::make_unique<cre::app::RecoverySession>(dataDir);
+    }
     cre::app::MainWindow window(&vulkan);
     window.paint()->setGpuPaintingAllowed(!parser.isSet(paintCpuOption));
     if (parser.isSet(paintGpuBudgetOption)) {
@@ -565,6 +590,9 @@ int main(int argc, char* argv[]) {
     }
     window.setTabletApiInUse(cre::platform::activeTabletApi());
     window.show();
+    if (session != nullptr) {
+        window.startSession(session.get());
+    }
 
     const QString meshPath = smokeRender        ? parser.value(smokeRenderOption)
                              : smokeNav         ? parser.value(smokeNavOption)
@@ -573,7 +601,8 @@ int main(int argc, char* argv[]) {
                              : bench || benchStroke || goldenBrushes || smokeConcurrency ||
                                      smokeQuitMidStroke || smokeLayers || benchLayers || smokeFreeze ||
                                      smokeStamps || smokePbr || smokePaint || benchPaint || smokeProject ||
-                                     smokeGpuPaint || smokeUv || smokeRemesh || smokeGuides
+                                     smokeGpuPaint || smokeUv || smokeRemesh || smokeGuides ||
+                                     recoveryOptions.smoke(parser)
                                  ? QString() // the benchmarks and these tests make their own
                                  : parser.positionalArguments().value(0);
     if (!meshPath.isEmpty()) {
@@ -610,7 +639,14 @@ int main(int argc, char* argv[]) {
     std::unique_ptr<cre::app::PaintBenchmark> paintBenchmark;
     std::unique_ptr<cre::app::ProjectSmokeTest> projectTest;
     std::unique_ptr<cre::app::UvSmokeTest> uvTest;
-    if (smokeUv) {
+    std::unique_ptr<cre::app::AutosaveSmokeTest> autosaveTest;
+    if (recoveryOptions.smoke(parser)) {
+        autosaveTest = std::make_unique<cre::app::AutosaveSmokeTest>(
+            &window, parser.isSet(recoveryOptions.smokeAutosave)
+                         ? cre::app::AutosaveSmokeTest::Mode::Crash
+                         : cre::app::AutosaveSmokeTest::Mode::Recover);
+        autosaveTest->start();
+    } else if (smokeUv) {
         uvTest = std::make_unique<cre::app::UvSmokeTest>(&window, parser.value(smokeOutputOption));
         uvTest->start();
     } else if (benchPaint) {
@@ -695,6 +731,9 @@ int main(int argc, char* argv[]) {
     // ending): join the stroke worker and level jobs now, while the log still runs and
     // before anything is destroyed (MainWindow::stopBackgroundWork).
     window.stopBackgroundWork();
+    if (session != nullptr) {
+        session->endCleanly(); // a clean exit: this session's autosaves and marker go
+    }
     spdlog::info("Cré exiting with code {}", exitCode);
     cre::logging::flush();
     return exitCode;
