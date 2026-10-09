@@ -9,6 +9,7 @@
 #include "app/main_window.h"
 #include "app/paint_controller.h"
 #include "app/preferences/app_preferences.h"
+#include "app/project_controller.h"
 #include "app/qt_paths.h"
 #include "app/smoke_concurrency.h"
 #include "app/smoke_dirty_upload.h"
@@ -118,9 +119,10 @@ int main(int argc, char* argv[]) {
         QApplication::translate("main", "Cré: free, open-source digital sculpting."));
     parser.addHelpOption();
     parser.addVersionOption();
-    parser.addPositionalArgument(QStringLiteral("mesh"),
-                                 QApplication::translate("main", "A mesh file to open."),
-                                 QStringLiteral("[mesh]"));
+    parser.addPositionalArgument(
+        QStringLiteral("file"),
+        QApplication::translate("main", "A mesh file to import or a .cre project to open."),
+        QStringLiteral("[file]"));
     const QCommandLineOption smokeOption(
         QStringLiteral("smoke"),
         QApplication::translate("main",
@@ -576,7 +578,11 @@ int main(int argc, char* argv[]) {
                                      smokeGpuPaint || smokeUv || smokeRemesh || smokeGuides
                                  ? QString() // the benchmarks and these tests make their own
                                  : parser.positionalArguments().value(0);
-    if (!meshPath.isEmpty()) {
+    // A .cre given on the command line (Explorer's open verb for the file type the Windows
+    // installer registers, packaging/windows) is opened as a project, not imported.
+    if (!smoke && meshPath.endsWith(QStringLiteral(".cre"), Qt::CaseInsensitive)) {
+        window.project()->open(meshPath);
+    } else if (!meshPath.isEmpty()) {
         QString error;
         if (!window.importMeshFile(meshPath, &error)) {
             if (smoke) {
