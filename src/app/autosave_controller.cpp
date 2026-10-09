@@ -114,7 +114,8 @@ AutosaveController::Outcome AutosaveController::attempt(QString* why) {
         }
         return result;
     };
-    if (m_stopped || m_session == nullptr || !m_session->active()) {
+    if (m_stopped || m_session == nullptr || !m_session->active() ||
+        (!m_preferences.enabled && m_testIntervalMs == 0)) {
         return outcome(Outcome::NothingToDo, tr("Autosave is off."));
     }
     if (m_thread != nullptr) {
