@@ -86,8 +86,10 @@ in place; delete `%LOCALAPPDATA%\Cre` to reset a user's settings.
 
 `tools/msi_smoke.ps1` in the source repository installs a package silently, runs the
 installed Cré's built-in self-tests (Vulkan start-up, mesh import and sculpting, pen
-input, project save and reopen) and uninstalls it again, checking each step. It needs an
-elevated PowerShell on a machine with a Vulkan GPU and Cré not yet installed:
+input, project save and reopen, and a student's whole path: import a mesh, subdivide,
+sculpt, save, quit, then reopen the saved project in a second run and compare it) and
+uninstalls it again, checking each step. It needs an elevated PowerShell on a machine with
+a Vulkan GPU and Cré not yet installed:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools\msi_smoke.ps1 -Msi Cre-0.0.1-x64.msi -Mesh C:\path\to\any.obj
@@ -97,6 +99,38 @@ To check that a machine's GPU and driver can run Cré without the test script, r
 `"C:\Program Files\Cre\cre.exe" --smoke` from a command prompt: exit code 0 means Cré
 started Vulkan and drew its viewport. Its self-tests use a separate scratch profile, so
 they leave the user's settings alone.
+
+### Fresh-image smoke test (lab IT)
+
+The check that matters for a lab is on a machine like the students' own: a fresh
+Windows 11 image with no developer tools. A developer makes a self-contained kit
+folder from a checkout:
+
+```powershell
+python tools\package_windows.py
+powershell -ExecutionPolicy Bypass -File packaging\windows\sandbox\prepare_kit.ps1 -Out C:\CreKit
+```
+
+The kit holds the MSI, `msi_smoke.ps1`, a test mesh, `run_fresh_image_smoke.ps1` and
+`cre_fresh_image.wsb`. Then either:
+
+- **On a lab machine** (the real test: it has the lab's GPU and driver): copy the folder
+  over, and from an elevated PowerShell run
+  `powershell -ExecutionPolicy Bypass -File C:\CreKit\run_fresh_image_smoke.ps1`.
+- **In Windows Sandbox** (a throwaway clean Windows 11 on any Pro or Enterprise machine;
+  it needs the optional feature "Windows Sandbox", which takes a restart to turn on):
+  double-click `C:\CreKit\cre_fresh_image.wsb`. The sandbox starts with networking off,
+  runs the script at logon and writes the result back into the kit folder. Close the
+  sandbox window when `logs\result.txt` appears; everything in it is discarded.
+
+The first line of `logs\result.txt` is the verdict, followed by the machine, its GPU and
+anything that failed; every installer and self-test log is beside it:
+
+| Verdict | Meaning |
+|---|---|
+| `PASS` | Installs, starts Vulkan, imports, sculpts, saves, reopens and uninstalls cleanly |
+| `NO-VULKAN` | Installs and uninstalls cleanly and Cré starts (so no file is missing from the package), but the machine has no usable Vulkan 1.3. Expected in Windows Sandbox, whose shared GPU offers DirectX only; on a lab machine, install the GPU maker's driver |
+| `FAIL` | Anything else; the lines below it say what. An exit code of `-1073741515` means Windows could not find a DLL that Cré needs: please report it with the logs |
 
 ## Building the installer
 

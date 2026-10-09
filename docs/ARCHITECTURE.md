@@ -2250,8 +2250,11 @@ machines have the product installed. Code: `cmake/CreInstall.cmake`, `packaging/
   as the default window icon.
 - **Verification.** `tools/msi_smoke.ps1` installs silently, checks files, shortcut, file type
   and Add/Remove Programs entry, runs the installed `cre.exe` with only Windows' folders on
-  PATH under `--smoke`, `--smoke-render`, `--smoke-concurrency`, `--smoke-tablet` and
-  `--smoke-project` (Qt test locations, so `%LOCALAPPDATA%\Cre` stays untouched, which it
-  checks), then uninstalls and checks everything is gone. One run that imports, sculpts with
-  a brush, saves and reopens the same scene is TD-023. Signing (Authenticode on `cre.exe` and
-  the MSI, with a timestamp) is TD-024.
+  PATH under `--smoke`, `--smoke-render`, `--smoke-concurrency`, `--smoke-tablet`,
+  `--smoke-project` and the two-process `--smoke-workflow` / `--smoke-workflow-reopen` pair
+  (import, Shift+D, Sculpt strokes, Save, quit; a second process opens the same `.cre` from
+  the command line and compares a fingerprint of every level; added in M6 slice 2) (Qt test
+  locations, so `%LOCALAPPDATA%\Cre` stays untouched, which it checks), then uninstalls and
+  checks everything is gone. The run on a fresh lab image is TD-023 (its kit:
+  `packaging/windows/sandbox`). Signing (Authenticode on `cre.exe` and the MSI, with a
+  timestamp) is TD-024.

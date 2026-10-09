@@ -20,8 +20,11 @@
          --smoke-tablet              pen, eraser and mouse input reach the recorder
          --smoke-project             a sculpted multires scene saved as .cre and reopened bit
                                      for bit, map extraction, FBX export
-       Gap: no one run imports, sculpts with a brush, saves and reopens the same scene; each
-       step is covered by a separate run (TECHNICAL_DEBT.md TD-023).
+         --smoke-workflow <mesh>     the student's path, process 1: import, Shift+D twice,
+                                     Sculpt strokes through the stroke worker, Save as
+                                     workflow.cre with a fingerprint, close the window (with -Mesh)
+         --smoke-workflow-reopen     process 2: open that .cre as Explorer's open verb does (the
+                                     file as the argument) and compare it with the fingerprint
     3. msiexec /x <msi> /qn /l*v: checks the install folder, shortcut, file type and
        Add/Remove Programs entry are gone.
 
@@ -33,8 +36,9 @@
     The MSI to test. Default: the newest dist\Cre-*-x64.msi.
 .PARAMETER Mesh
     A mesh file for the import smokes. Default: tests\data\quad_sphere.obj when the script
-    runs from a repository checkout; on a lab machine pass any OBJ, or leave it out to skip
-    those two runs.
+    runs from a repository checkout, else quad_sphere.obj next to this script (the fresh-image
+    kit, packaging\windows\sandbox); on a lab machine pass any OBJ, or leave it out to skip
+    the runs that import.
 .PARAMETER LogDir
     Where the logs go. Default: build\msi_smoke in a checkout, else %TEMP%\cre_msi_smoke.
 #>
@@ -60,8 +64,10 @@ if (-not $Msi) {
 }
 $Msi = (Resolve-Path $Msi).Path
 if (-not $PSBoundParameters.ContainsKey('Mesh')) {
-    $candidate = Join-Path $repoRoot 'tests\data\quad_sphere.obj'
-    if (Test-Path $candidate) { $Mesh = $candidate }
+    foreach ($candidate in @((Join-Path $repoRoot 'tests\data\quad_sphere.obj'),
+                             (Join-Path $PSScriptRoot 'quad_sphere.obj'))) {
+        if (Test-Path $candidate) { $Mesh = $candidate; break }
+    }
 }
 if (-not $LogDir) {
     $LogDir = if (Test-Path (Join-Path $repoRoot 'CMakeLists.txt')) { Join-Path $repoRoot 'build\msi_smoke' }
@@ -160,10 +166,17 @@ try {
         $runs.Add(@('smoke_render', @('--smoke-render', $Mesh), 180))
         $runs.Add(@('smoke_concurrency', @('--smoke-concurrency', $Mesh), 300))
     } else {
-        Write-Host '  skip  --smoke-render and --smoke-concurrency (no -Mesh)'
+        Write-Host '  skip  --smoke-render, --smoke-concurrency and --smoke-workflow (no -Mesh)'
     }
     $runs.Add(@('smoke_tablet', @('--smoke-tablet'), 120))
     $runs.Add(@('smoke_project', @('--smoke-project'), 300))
+    if ($Mesh) {
+        # Two processes: the project must survive a real quit. The first run deletes any
+        # earlier workflow.cre and fingerprint, so an old file cannot pass the second.
+        $workflowDir = Join-Path $LogDir 'workflow'
+        $runs.Add(@('smoke_workflow', @('--smoke-workflow', $Mesh, '--smoke-output', $workflowDir), 300))
+        $runs.Add(@('smoke_workflow_reopen', @('--smoke-workflow-reopen', (Join-Path $workflowDir 'workflow.cre')), 180))
+    }
     foreach ($run in $runs) {
         $name, $arguments, $timeout = $run
         try {
