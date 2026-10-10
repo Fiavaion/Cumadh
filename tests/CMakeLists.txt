@@ -6,6 +6,7 @@ add_executable(cre_headless
   bake/bake_maps_test.cpp
   bake/bake_test_meshes.h
   bake/bake_test_meshes.cpp
+  bake/displacement_layer_test.cpp
   bake/mikk_tangents_test.cpp
   bake/tangent_space_test.cpp
   bake/target_surface_test.cpp
