@@ -1730,6 +1730,11 @@ Use it for %3 instead, and remove it from %2?</source>
         <source>The hotkeys could not be exported: %1</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Exported the hotkeys to %1 in %2.</source>
+        <extracomment>%1 the file&apos;s name, %2 its folder</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>cre::app::ImportOptionsDialog</name>
@@ -5225,15 +5230,27 @@ Press Esc to cancel.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Randomize rotation, degrees either way</source>
+        <source>Randomise rotation, degrees either way</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Randomize scale, percent either way</source>
+        <source>Randomise scale, percent either way</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Randomize strength, percent</source>
+        <source>Randomise strength, percent</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Randomise rotation:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Randomise scale:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Randomise strength:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -5278,18 +5295,6 @@ Press Esc to cancel.</source>
     </message>
     <message>
         <source>Scale:</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Randomize rotation:</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Randomize scale:</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Randomize strength:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -6478,6 +6483,14 @@ Unwrap %1 anyway?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>The viewport&apos;s present mode: auto (mailbox where the display offers it, else fifo; the default), fifo, mailbox or immediate (tears). For tests and benchmarks (ADR-032).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pace the viewport as if its screen refreshed &lt;hz&gt; times a second, e.g. 60 to measure a lab monitor&apos;s pacing on a faster screen (tests and benchmarks).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Save and reopen a project bit for bit, check the unsaved-changes state and the refusal while a job runs, extract maps, export FBX and check the dialogs&apos; keyboard order, then exit. Exit code 0 means pass.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -6507,6 +6520,10 @@ Unwrap %1 anyway?</source>
     </message>
     <message>
         <source>With --smoke-nav, --smoke-tablet, --smoke-multires, --smoke-layers, --smoke-freeze, --smoke-remesh, --smoke-guides, --smoke-stamps, --smoke-pbr, --smoke-paint, --smoke-uv, --smoke-project or --smoke-tutorial: save the checked frames or panels as PNG files in &lt;dir&gt;. With --smoke-workflow: the folder the project is saved in.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>With --bench-stroke or --bench-paint: the screen to measure on, by index or part of its name (default: the one with the highest refresh rate).</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

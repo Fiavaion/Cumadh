@@ -7,7 +7,8 @@
 # prompt's Discard), and the
 # colour theme and length units (cre_ui_settings, PRD M6 preferences) and keeping windows on a
 # screen (cre_ui_settings, TD-072), and which keys a focused panel control keeps from the
-# single-key hotkeys (widget_keys.h, QA 2026-10 B1). Built into
+# single-key hotkeys (widget_keys.h, QA 2026-10 B1), and British spelling in the interface and
+# the guide (spelling_test.cpp). Built into
 # cre's folder, where the build has put Qt's DLLs and platform plugin. No GPU: it runs everywhere.
 add_executable(cre_app_tests
   app_tests_main.cpp
@@ -15,6 +16,7 @@ add_executable(cre_app_tests
   frame_pacer_test.cpp
   recovery_dialog_test.cpp
   recovery_folders_test.cpp
+  spelling_test.cpp
   status_bar_test.cpp
   tutorial_steps_test.cpp
   ui_settings_test.cpp
@@ -40,6 +42,7 @@ add_dependencies(cre_app_tests cre) # its post-build steps copy the DLLs, plugin
 target_link_libraries(cre_app_tests PRIVATE cre_help cre_recovery cre_ui_settings cre_gpu Catch2::Catch2)
 target_compile_definitions(cre_app_tests PRIVATE
   CRE_TEST_SOURCE_DOCS_DIR="${PROJECT_SOURCE_DIR}/docs/user"
+  CRE_TEST_TS_FILE="${PROJECT_SOURCE_DIR}/translations/cre_en.ts"
   CRE_TEST_EXE_DIR="$<TARGET_FILE_DIR:cre>")
 cre_set_warnings(cre_app_tests)
 catch_discover_tests(cre_app_tests DISCOVERY_MODE PRE_TEST)

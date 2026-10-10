@@ -52,9 +52,9 @@ StampDock::StampDock(StrokeController* strokes, AlphaShelf* stamps, QWidget* par
     m_rotation->setAccessibleName(tr("Stamp rotation"));
     m_angle = spinBox(contents, -360, 360, tr("°"), tr("Stamp angle in degrees"));
     m_scale = spinBox(contents, 1, 1000, tr(" %"), tr("Stamp scale, percent of the brush"));
-    m_randomRotation = spinBox(contents, 0, 180, tr("°"), tr("Randomize rotation, degrees either way"));
-    m_randomScale = spinBox(contents, 0, 90, tr(" %"), tr("Randomize scale, percent either way"));
-    m_randomStrength = spinBox(contents, 0, 100, tr(" %"), tr("Randomize strength, percent"));
+    m_randomRotation = spinBox(contents, 0, 180, tr("°"), tr("Randomise rotation, degrees either way"));
+    m_randomScale = spinBox(contents, 0, 90, tr(" %"), tr("Randomise scale, percent either way"));
+    m_randomStrength = spinBox(contents, 0, 100, tr(" %"), tr("Randomise strength, percent"));
     m_randomFlip = new QCheckBox(tr("Random flip"), contents);
     m_randomFlip->setToolTip(tr("Mirror the stamp left to right on a random half of the dabs"));
     m_invert = new QCheckBox(tr("Invert stamp"), contents);
@@ -73,9 +73,9 @@ StampDock::StampDock(StrokeController* strokes, AlphaShelf* stamps, QWidget* par
     row(tr("Rotation:"), m_rotation);
     row(tr("Angle:"), m_angle);
     row(tr("Scale:"), m_scale);
-    row(tr("Randomize rotation:"), m_randomRotation);
-    row(tr("Randomize scale:"), m_randomScale);
-    row(tr("Randomize strength:"), m_randomStrength);
+    row(tr("Randomise rotation:"), m_randomRotation);
+    row(tr("Randomise scale:"), m_randomScale);
+    row(tr("Randomise strength:"), m_randomStrength);
     form->addRow(m_randomFlip);
     form->addRow(m_invert);
     row(tr("Fade:"), m_fade);
