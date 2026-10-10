@@ -76,6 +76,11 @@ class ProjectController final : public QObject {
     void saveTo(const QString& path);
     // A new empty scene, without asking.
     bool replaceWithEmpty(QString* error);
+    // Takes the scene as it is now for its unchanged state, as Open does for a file, keeping
+    // its name and having no file (Save goes to Save As). For the tutorial scene (ADR-030):
+    // a scene the user has not touched is not offered a save on quit and is not autosaved;
+    // the first edit marks it modified.
+    void markUnmodified();
     // Crash recovery (ADR-028): starts opening a scene's autosaves, `paths` newest first, as
     // an unsaved scene called "<name> (recovered)", with no file (Save goes to Save As) and
     // marked modified; not added to Open Recent. A copy that cannot be read (torn by a crash)

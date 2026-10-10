@@ -112,7 +112,11 @@ void TutorialController::startOver() {
 void TutorialController::restart() {
     QString error;
     m_sceneError.clear();
-    if (!m_window->importMeshFile(scenePath(), &error)) {
+    if (m_window->importMeshFile(scenePath(), &error)) {
+        // Opened, not edited: unmodified until the user's first change, so quitting at once
+        // asks nothing and autosave leaves the untouched scene alone.
+        m_window->project()->markUnmodified();
+    } else {
         m_sceneError = error;
         m_window->statusBar()->showMessage(error, 15'000);
     }

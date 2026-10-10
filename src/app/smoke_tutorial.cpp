@@ -203,6 +203,9 @@ bool TutorialSmokeTest::firstRun() {
     check(waitFrames(3, 30000), QStringLiteral("no frames after opening the tutorial scene"));
     m_window->viewport()->frameAll();
     check(waitIdle(30000), QStringLiteral("not idle after opening the scene"));
+    // Opened, not edited: nothing to save on quit and nothing to autosave yet.
+    check(!m_window->project()->isModified() && !m_window->isWindowModified(),
+          QStringLiteral("the tutorial scene opened marked modified"));
     savePicture(tutorial->dock(), QStringLiteral("tutorial_step_0"));
     return m_failures.isEmpty();
 }
@@ -261,6 +264,7 @@ bool TutorialSmokeTest::steps() {
     if (!waitForStep(1, QStringLiteral("Look around"))) {
         return false;
     }
+    check(!m_window->project()->isModified(), QStringLiteral("looking around marked the scene modified"));
     m_window->viewport()->frameAll(); // the head in view again for the strokes
 
     // The Sculpt brush, B then a drag (size), M then a drag (strength): §8.
@@ -281,6 +285,9 @@ bool TutorialSmokeTest::steps() {
     trigger(QStringLiteral("symmetry.worldX"));
     stroke(-20.0);
     check(waitIdle(30000), QStringLiteral("not idle after the mirrored stroke"));
+    // The first stroke on the scene is its first edit.
+    check(m_window->project()->isModified() && m_window->isWindowModified(),
+          QStringLiteral("the tutorial scene is not marked modified after a stroke"));
     if (!waitForStep(3, QStringLiteral("Sculpt with mirror"))) {
         return false;
     }

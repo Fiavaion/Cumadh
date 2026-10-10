@@ -136,6 +136,13 @@ bool ProjectController::replaceWithEmpty(QString* error) {
     return ok;
 }
 
+void ProjectController::markUnmodified() {
+    m_recovered = false;
+    m_levels->markSaved();
+    m_saved = snapshot();
+    refresh();
+}
+
 void ProjectController::newProject() {
     if (!maybeSave([this] { newProject(); })) {
         return;
