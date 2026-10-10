@@ -2618,7 +2618,8 @@ loop), `src/app/viewport/vulkan_viewport.cpp` (the refresh rate and the test swi
 Options weighed (each feature-detected; Vulkan's FIFO is the one mode every device has):
 - **MAILBOX (chosen where offered).** The display shows the newest finished frame at each
   refresh and drops older ones: no tearing, and neither present nor acquire waits for the
-  display (with at least three images). A patch is drawn as soon as the thread is free and is
+  display (with at least three images; a surface that allows only one or two gets FIFO). A
+  patch is drawn as soon as the thread is free and is
   on screen at the next refresh after its frame finishes. Offered by NVIDIA, AMD and Intel on
   Windows, and by Mesa on X11 and Wayland; not by every MoltenVK version, hence the fallback.
   Its cost: frames that finish between refreshes are drawn and thrown away, so the thread must
@@ -2651,13 +2652,38 @@ Options weighed (each feature-detected; Vulkan's FIFO is the one mode every devi
   60 Hz assumed when the screen reports none). Twice rather than once because frames are not in
   phase with the display: a frame started the moment a patch arrives is on screen one refresh
   later, where one held back for a whole period may miss it. An idle viewport draws nothing, as
-  before; a stroke draws at most 2 x refresh (at a 200 Hz pen, usually the batch rate).
+  before; a stroke draws at most 2 x refresh (at a 200 Hz pen, usually the batch rate). The
+  refresh rate is handed over again when the window moves to another screen.
+- **Precise pacing waits on Windows (review B1, 2026-10-10).** The pacing wait is a condition
+  variable waiting 4.2 ms (120 Hz) or 8.3 ms (60 Hz), and Windows wakes waiting threads on its
+  timer interrupt, every 15.6 ms unless the process asks for 1 ms: measured without the request,
+  4.2 ms waits took 15 ms (a 64 fps cap, judder at 60 Hz, and the latency musts lost). On the
+  work desktop NVIDIA's Vulkan driver asks for 1 ms itself, which hid this; since Windows 10 2004
+  another process's request no longer counts, and Intel or AMD lab drivers need not ask. So the
+  render thread holds `platform::TimerResolutionRequest` (`timeBeginPeriod(1)`; nothing to do on
+  macOS and Linux, which wake on time) while it paces its own frames and a frame is due, and
+  lets it go one second after the last frame, so an idle viewport keeps the default resolution
+  and its power use. Rejected: a high-resolution waitable timer for the pacing wait. It does not
+  touch the process's resolution, but the wait must end early when a patch, job or stop
+  arrives, which a condition variable gives and a timer handle would only give through Windows
+  waits on the render thread itself (against CLAUDE.md's platform rule) or a new platform wait
+  primitive replacing the thread's condition variable. Checked by
+  `tests/platform/timer_resolution_test.cpp` with no GPU driver loaded: 200 paced 4.17 ms waits,
+  median 5.2 ms with the request held (bar 7 ms) and 15.1 ms without (the hidden
+  `[timer-resolution-baseline]` case). MSVC rounds the wait to whole milliseconds, so frames start
+  at most about every 5 ms (120 Hz) or 9 ms (60 Hz).
 - **Test switches.** `--present-mode auto|fifo|mailbox|immediate` (auto: MAILBOX where offered,
   else FIFO; an unavailable choice falls back to FIFO and says so) and `--pace-hz <hz>` (pace as
   if the screen ran at that rate) apply to any run, so the benchmarks can measure the old path
-  and a 60 Hz lab monitor's pacing on a faster screen. The benchmarks report the present mode in
-  their JSON.
-- **Measured** (work desktop: RTX 5070 Ti, 120 Hz 4 k screen, release, three clean runs each,
+  and a 60 Hz lab monitor's pacing on a faster screen. `--bench-screen <index|name>` picks the
+  screen the latency benchmarks measure on (default: the fastest). The benchmarks report the
+  present mode, the screen and the render thread's stages in their JSON. Their synthetic pen
+  ticks from a thread sleeping on a high-resolution waitable timer (`BenchPenClock`,
+  `platform::preciseSleepUntil`), not a `Qt::PreciseTimer`, which on Windows is a multimedia
+  timer that raises the whole process's timer resolution and so would hide a pacing wait that
+  oversleeps (review B1). On the work desktop the NVIDIA driver still raises it, so there the
+  benchmarks cannot show the difference; the unit test above does.
+- **Measured** (work desktop: RTX 5070 Ti, a 4 k screen at 120 Hz, release, three clean runs each,
   no other `cre.exe` running; pen sample to submission of the frame that shows it, p95 in ms):
 
   | Benchmark | Before (FIFO, 2 in flight) | After (MAILBOX, paced, 1 in flight while stroking) | After, paced as 60 Hz (`--pace-hz 60`) | After, forced FIFO |
@@ -2674,6 +2700,20 @@ Options weighed (each feature-detected; Vulkan's FIFO is the one mode every devi
   not shorten that queue, only `present_wait` would (TD-066). Undo bit-exact and no validation
   errors in every run. Frame rate (PRD M1, `--bench-render --bench-generate 20000000`):
   off-screen 568-572 fps before and after; on screen 60.3 fps before (FIFO at 120 Hz), 108.7-109.8
-  after (the benchmark asks for the next frame when one is presented). On a real 60 Hz monitor
-  the submit latency is the `--pace-hz 60` column (MAILBOX never waits for the display); the
-  picture reaches the screen at the next refresh after its frame finishes, at most 16.7 ms later.
+  after (the benchmark asks for the next frame when one is presented). The picture reaches the
+  screen at the next refresh after its frame finishes, at most one refresh later.
+- **Measured again after the review fix pass** (timer resolution request, `BenchPenClock`; same
+  desktop, release, three clean runs each after 30 s with no other `cre.exe`; p95 ms):
+
+  | Benchmark | 4 k at 120 Hz, MAILBOX | Real 60 Hz screen (`--bench-screen 0`), MAILBOX | Real 60 Hz, forced FIFO |
+  |---|---|---|---|
+  | `--bench-stroke 5000000` (16) | 8.7 / 8.6 / 8.5 | 12.7 / **18.2** / 12.6, then 12.7 / 12.7 / 12.7 | 21.1 / 20.3 / 20.9 |
+  | `--bench-paint 1000000`, spacing 0.1 (32) | 5.7 / 5.4 / 6.1 | 10.1 / 10.0 / 10.1 | 18.8 / 19.1 / 19.3 |
+
+  At 60 Hz the render thread's wait is p95 9.0 ms, the pacing interval (8.3 ms, 9 ms after MSVC
+  rounds the wait); frames start every 8.9-9.0 ms (p50), so the wait is not oversleeping. The
+  one 18.2 ms run had the stroke worker's own part doubled (sample to patch p95 10.4 ms against
+  4.6-4.7 in the other five), with the render thread's wait unchanged; three more runs gave
+  12.7 ms each. So at 60 Hz the stroke must passes with about 3 ms to spare on this CPU, and a
+  slower lab CPU's worker eats into that (TD-067). Frame rate: 20 M triangles off screen 592.5
+  fps, on screen 201 fps (paced at 120 Hz, now exactly). Undo bit-exact, 0 validation errors.

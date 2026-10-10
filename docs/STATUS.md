@@ -28,8 +28,20 @@ runs each, p95 ms (pen sample to frame submitted):
 | M4 spacing 0.25 | 28.4 / 30.0 / 27.7 | 5.6 / 5.6 / 5.6 | |
 | M1 `--bench-render --bench-generate 20000000` (>= 30 fps) | 568.8 fps off screen, 60.3 on | 568-572 off, 108.7-109.8 on PASS | |
 
-Undo bit-exact and 0 validation errors in every run. 60 Hz is emulated (TD-067); FIFO-only
-platforms keep the old latency (forced FIFO: stroke p95 29.9-30.8, TD-066). TD-066..TD-068 logged.
+Undo bit-exact and 0 validation errors in every run. FIFO-only platforms keep the old latency
+(forced FIFO: stroke p95 29.9-30.8 at 120 Hz, TD-066). TD-066..TD-068 logged.
+
+**Review fix pass (2026-10-10).** B1: the pacing wait overslept to about 15 ms on Windows without a
+1 ms timer request (NVIDIA's driver had made one for us); the render thread now holds
+`timeBeginPeriod(1)` while self-paced frames are due and drops it a second after the last frame
+(`tests/platform/timer_resolution_test.cpp`: 4.17 ms waits, median 5.2 ms held, 15.1 ms not). The
+benchmarks' pen now ticks from a high-resolution waitable timer, so they no longer raise the
+resolution themselves. Also: FIFO when a surface allows fewer than three images, the dirty-upload
+smoke no longer asks for its own frames, `--bench-screen`, the refresh rate follows a screen change,
+benchmark records capped (TD-068 resolved). On the real 60 Hz screen (release, three clean runs, p95):
+stroke 12.7 / 18.2 / 12.6 ms (the 18.2 run's worker part doubled; three more runs 12.7 each), paint
+10.1 / 10.0 / 10.1 ms; at 120 Hz stroke 8.5-8.7, paint 5.4-6.1; forced FIFO at 60 Hz stroke 20.3-21.1
+(TD-066). 20 M triangles: 592.5 fps off screen.
 
 **TD-062 resolved** (`cre_smoke_dirty_upload` failing on Linux lavapipe release): a harness race, not
 a dropped patch. The 'partial' step failed if its first 50 ms poll found no patch recorded yet; the
