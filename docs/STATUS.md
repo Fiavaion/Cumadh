@@ -16,6 +16,26 @@ load and needed a user decision (TD-011): **resolved by GPU painting (ADR-023, b
 slice (`.cre` v1, OBJ/FBX export, Extract Texture Maps), its paint wired to
 `PaintController` as the one owner.
 
+### M6 slice: displacement map as a sculpt layer (on `m6-dispimport`, 2026-10-10)
+
+User decision 2026-10-10: close the cheapest Mudbox migration gap (TD-039; MUDBOX_PARITY §6
+"Displacement Map → Sculpt Layer", a must there). ADR-031. **Mesh > Import Displacement Map as
+Layer…**: a scalar or vector displacement map (EXR/TIFF/PNG, one image or a UDIM set, read within
+a 4 GiB budget checked from the headers, `io/image/image_tiles.h`) applied to a level as a new,
+current sculpt layer (`bake/displacement_layer.h`): read per corner against the surface it was
+extracted against (the "made on" level subdivided by Cré's Catmull-Clark), (value − midpoint) ×
+scale, decoded in ADR-017's spaces in the corner's frame, seams averaged; one undoable command
+after a cancellable job. Re-importing Cré's own maps onto the same base: absolute tangent max
+**0.0062 %**, RMS 0.0018 % of the diagonal (object and scalar alike; relative tangent 0.33 %, per
+triangle by design, LESSON-ARCH-012); undo/redo bit for bit. `cre --smoke-project` imports the
+map it extracted (frames saved with `--smoke-output`; looked at: the layer's detail shows, undo
+restores the frame). `docs/user/migrating-from-mudbox.md` now leads with the real workflow
+(level-0 OBJ + map, add levels, import). Verified (Windows MSVC debug, one build): non-GPU
+**622/622** (12 new), GPU **33/34** (`cre_smoke_project` with its new steps passes; `cre_smoke_freeze_scale2` fails as before, TD-017); clang-format clean. Open: TD-050 (no memory estimate for the target
+surface), TD-051 (no channel swizzle for non-Mudbox maps), **TD-052 (no Mudbox-written map
+checked yet)**; TD-039 narrowed. New `tr()` strings are not yet in `translations/*.ts` (run
+`update_translations` at the merge).
+
 ### M6 slice 3: macOS DMG, Linux AppImage, `.mud` decision (on `m6`, 2026-10-09)
 
 ADR-029. **Written, not yet run on a Mac or built on Linux** (no Mac here; CI paused): the user

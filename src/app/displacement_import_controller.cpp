@@ -210,8 +210,8 @@ void DisplacementImportController::run(const DisplacementImportRequest& request)
                 request.object, std::move(command), done, [this, scene, request, level, done](bool applied) {
                     m_running = false;
                     if (!applied) {
-                        report(false, tr("No layer was imported: the level refused it "
-                                         "(see the status bar)."));
+                        report(false, tr("No layer was imported: another job was running, or the "
+                                         "level no longer matches the map's layer."));
                         return;
                     }
                     const LayerStack& stack = scene->objects[request.object].mesh.layers(level);
