@@ -206,8 +206,12 @@ void RenderThread::run() {
             return m_stopRequested || !m_jobs.empty() || !m_patches.empty() || !m_paintJobs.empty();
         };
         // A frame waits for the pacer (ADR-032: at most two starts per refresh when present
-        // does not pace); jobs, patches and paint jobs do not, so paint runs meanwhile.
-        const auto frameDue = [this] { return steadyNs() >= m_pacer.nextFrameAtNs(m_state.refreshHz); };
+        // does not pace, three while stroking); jobs, patches and paint jobs do not, so paint
+        // runs meanwhile.
+        const auto frameDue = [this] {
+            const uint64_t now = steadyNs();
+            return now >= m_pacer.nextFrameAtNs(m_state.refreshHz, now);
+        };
         // The pacing wait is a few milliseconds, which Windows only keeps with 1 ms timer
         // resolution: hold that request while a frame is pending, drop it after a second idle.
         while (!hasWork() && !(canDraw() && frameDue())) {
@@ -216,7 +220,7 @@ void RenderThread::run() {
                 if (!m_pacer.presentPaces()) {
                     m_timerResolution.hold();
                 }
-                const uint64_t due = m_pacer.nextFrameAtNs(m_state.refreshHz);
+                const uint64_t due = m_pacer.nextFrameAtNs(m_state.refreshHz, now);
                 m_wake.wait_for(lock, std::chrono::nanoseconds(due > now ? due - now : 0));
             } else if (m_timerResolution.held()) {
                 const uint64_t releaseAt = m_lastFrameStartNs + kTimerResolutionHoldNs;

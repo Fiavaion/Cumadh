@@ -1,5 +1,5 @@
 // The render thread's frame pacing policy (src/app/viewport/frame_pacer.h, ADR-032): no wait
-// of its own under FIFO, at most two frame starts per refresh otherwise, and one frame in
+// of its own under FIFO, at most two frame starts per refresh otherwise, three and one frame in
 // flight while a stroke is under way; and the present mode it is given (gpu/swapchain.h).
 
 #include "app/viewport/frame_pacer.h"
@@ -19,23 +19,43 @@ constexpr uint64_t kMs = 1'000'000;
 TEST_CASE("Frame pacer: FIFO presentation paces, so no wait is added", "[frame-pacer]") {
     FramePacer pacer;
     pacer.setPresentPaces(true);
-    pacer.frameStarted(1'000 * kMs);
-    CHECK(pacer.minimumIntervalNs(60.0) == 0);
-    CHECK(pacer.nextFrameAtNs(60.0) == 1'000 * kMs);
+    const uint64_t t = 1'000 * kMs;
+    pacer.frameStarted(t);
+    CHECK(pacer.minimumIntervalNs(60.0, t) == 0);
+    CHECK(pacer.nextFrameAtNs(60.0, t) == t);
+    pacer.strokeInput(t); // stroking changes nothing under FIFO
+    CHECK(pacer.minimumIntervalNs(60.0, t) == 0);
 }
 
 TEST_CASE("Frame pacer: MAILBOX starts at most two frames per refresh", "[frame-pacer]") {
     FramePacer pacer;
     pacer.setPresentPaces(false);
-    CHECK(pacer.nextFrameAtNs(120.0) == 0); // the first frame may start at once
-    CHECK(pacer.minimumIntervalNs(60.0) == 8'333'333);
-    CHECK(pacer.minimumIntervalNs(120.0) == 4'166'666);
-    pacer.frameStarted(1'000 * kMs);
-    CHECK(pacer.nextFrameAtNs(120.0) == 1'000 * kMs + 4'166'666);
+    const uint64_t t = 1'000 * kMs;
+    CHECK(pacer.nextFrameAtNs(120.0, t) == 0); // the first frame may start at once
+    CHECK(pacer.minimumIntervalNs(60.0, t) == 8'333'333);
+    CHECK(pacer.minimumIntervalNs(120.0, t) == 4'166'666);
+    pacer.frameStarted(t);
+    CHECK(pacer.nextFrameAtNs(120.0, t) == t + 4'166'666);
     // A screen that reports no or a silly rate is paced as 60 Hz.
-    CHECK(pacer.minimumIntervalNs(0.0) == 8'333'333);
-    CHECK(pacer.minimumIntervalNs(10'000.0) == 8'333'333);
-    CHECK(pacer.minimumIntervalNs(FramePacer::kMaxRefreshHz) == 1'041'666);
+    CHECK(pacer.minimumIntervalNs(0.0, t) == 8'333'333);
+    CHECK(pacer.minimumIntervalNs(10'000.0, t) == 8'333'333);
+    CHECK(pacer.minimumIntervalNs(FramePacer::kMaxRefreshHz, t) == 1'041'666);
+}
+
+TEST_CASE("Frame pacer: three frame starts per refresh while a stroke is under way", "[frame-pacer]") {
+    // ADR-032 amendment: at 60 Hz the two-per-refresh wait took ~9 ms of the stroke budget.
+    FramePacer pacer;
+    pacer.setPresentPaces(false);
+    const uint64_t t = 2'000 * kMs;
+    pacer.frameStarted(t);
+    pacer.strokeInput(t);
+    CHECK(pacer.minimumIntervalNs(60.0, t) == 5'555'555);
+    CHECK(pacer.nextFrameAtNs(60.0, t + 1 * kMs) == t + 5'555'555);
+    CHECK(pacer.minimumIntervalNs(144.0, t + 99 * kMs) == 2'314'814);
+    // The stroke's hold over: back to two a refresh (and nothing at all when idle, which the
+    // render thread's frame requests decide).
+    CHECK(pacer.minimumIntervalNs(60.0, t + 100 * kMs) == 8'333'333);
+    CHECK(pacer.nextFrameAtNs(60.0, t + 100 * kMs) == t + 8'333'333);
 }
 
 TEST_CASE("Frame pacer: one frame in flight while a stroke is under way", "[frame-pacer]") {

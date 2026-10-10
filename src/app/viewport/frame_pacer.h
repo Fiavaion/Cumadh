@@ -10,8 +10,11 @@
 // starts at most kFramesPerRefresh times per display refresh. Twice, not once: the frames
 // are not in phase with the display, and a frame that starts the moment a patch arrives
 // is shown at the next refresh, where one held back for a whole refresh period may miss
-// it. Nothing is drawn when nothing changed (the render thread's frame requests), so an
-// idle viewport costs nothing either way.
+// it. While a stroke is under way (below) three: at 60 Hz the wait for a two-per-refresh slot
+// took about 9 ms of the 16 ms stroke budget, and a third start shortens it at a bounded cost
+// (at most three frames a refresh, ~180 fps on 60 Hz, only while the pen moves; ADR-032
+// amendment). Nothing is drawn when nothing changed (the render thread's frame requests), so
+// an idle viewport costs nothing either way.
 //
 // While a stroke is under way (a patch or paint job with a pen-sample time arrived in
 // the last kStrokeHold) the thread keeps one frame in flight instead of two: it waits
@@ -28,7 +31,8 @@ namespace cre::app {
 class FramePacer {
   public:
     static constexpr double kFramesPerRefresh = 2.0;
-    static constexpr uint64_t kStrokeHoldNs = 100'000'000; // 100 ms after the last pen sample
+    static constexpr double kFramesPerRefreshStroking = 3.0; // while stroking(now)
+    static constexpr uint64_t kStrokeHoldNs = 100'000'000;   // 100 ms after the last pen sample
     // A refresh rate outside this range is not believed (an unknown screen reports 0):
     // pacing then assumes kAssumedRefreshHz.
     static constexpr double kMinRefreshHz = 24.0;
@@ -40,10 +44,11 @@ class FramePacer {
     void setPresentPaces(bool paces) { m_presentPaces = paces; }
     bool presentPaces() const { return m_presentPaces; }
 
-    // The least time between frame starts for a display of `refreshHz` (0 with FIFO).
-    uint64_t minimumIntervalNs(double refreshHz) const;
-    // The earliest time the next frame may start (0 before the first frame).
-    uint64_t nextFrameAtNs(double refreshHz) const;
+    // The least time between frame starts at `nowNs` for a display of `refreshHz` (0 with
+    // FIFO; shorter while stroking).
+    uint64_t minimumIntervalNs(double refreshHz, uint64_t nowNs) const;
+    // The earliest time the next frame may start, seen at `nowNs` (0 before the first frame).
+    uint64_t nextFrameAtNs(double refreshHz, uint64_t nowNs) const;
 
     void frameStarted(uint64_t nowNs) { m_lastFrameNs = nowNs; }
     // A patch or paint job made from pen samples arrived.

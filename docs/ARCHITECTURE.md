@@ -2667,7 +2667,8 @@ Options weighed (each feature-detected; Vulkan's FIFO is the one mode every devi
   60 Hz assumed when the screen reports none). Twice rather than once because frames are not in
   phase with the display: a frame started the moment a patch arrives is on screen one refresh
   later, where one held back for a whole period may miss it. An idle viewport draws nothing, as
-  before; a stroke draws at most 2 x refresh (at a 200 Hz pen, usually the batch rate). The
+  before; a stroke draws at most 2 x refresh (3 x since the amendment below; at a 200 Hz pen,
+  usually the batch rate). The
   refresh rate is handed over again when the window moves to another screen.
 - **Precise pacing waits on Windows (review B1, 2026-10-10).** The pacing wait is a condition
   variable waiting 4.2 ms (120 Hz) or 8.3 ms (60 Hz), and Windows wakes waiting threads on its
@@ -2732,3 +2733,19 @@ Options weighed (each feature-detected; Vulkan's FIFO is the one mode every devi
   12.7 ms each. So at 60 Hz the stroke must passes with about 3 ms to spare on this CPU, and a
   slower lab CPU's worker eats into that (TD-067). Frame rate: 20 M triangles off screen 592.5
   fps, on screen 201 fps (paced at 120 Hz, now exactly). Undo bit-exact, 0 validation errors.
+- **Amendment (2026-10-10, final integration): three frame starts per refresh while stroking.**
+  At a real 60 Hz the two-per-refresh wait took about 9 ms of the 16 ms stroke budget (above),
+  leaving about 3 ms for a lab CPU's slower stroke worker. While pen input is active (the same
+  100 ms window that keeps one frame in flight) the pacer now allows three frame starts per
+  refresh (`FramePacer::kFramesPerRefreshStroking`; 5.6 ms between starts at 60 Hz, 6 ms after
+  MSVC rounds the wait); two otherwise, and nothing drawn when nothing changed. The cost is
+  bounded and only while the pen moves: at most three frames a refresh (about 180 fps on a
+  60 Hz screen under MAILBOX, measured 163-165 fps: frames start every 6.1 ms p50), most of
+  them dropped by MAILBOX, each a light frame on the GPU. Under FIFO nothing changes (present
+  paces). Checked: `tests/app/frame_pacer_test.cpp` "three frame starts per refresh while a
+  stroke is under way". Measured on the real 60 Hz screen (`--bench-screen 0`, MAILBOX,
+  release, three clean runs each, no other `cre.exe` for 30 s; p95 ms): `--bench-stroke 5000000`
+  **9.9 / 10.0 / 9.8** (was 12.6-12.7; the render thread's wait p95 6.1-6.2 ms, the stroke
+  worker's part 4.6 ms), `--bench-paint 1000000 --bench-strokes 10 --bench-spacing 0.1`
+  **7.1 / 7.2 / 7.3** (was 10.0-10.1); undo bit-exact, 0 validation errors. Idle (the app
+  open, nothing changing, 30 s, `--profile` scratch): 0 ms of CPU, as before.
