@@ -27,6 +27,7 @@
 // JSON document and exits 0, or non-zero with a message.
 
 #include "app/stroke_controller.h"
+#include "app/viewport/render_thread.h"
 #include "render/paint_engine.h"
 
 #include <QObject>
@@ -86,6 +87,7 @@ class PaintBenchmark final : public QObject {
     std::vector<double> m_latencies;
     std::vector<double> m_uploads;
     std::vector<double> m_compute;
+    std::vector<FrameStages> m_stages;                   // the frames that showed patches (ADR-032)
     std::vector<render::PaintEngine::Timing> m_gpuTimes; // GPU paint jobs (ADR-023)
     double m_refreshHz = 0.0;
     int m_undone = 0;

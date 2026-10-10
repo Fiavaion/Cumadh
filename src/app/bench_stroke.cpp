@@ -1,5 +1,6 @@
 #include "app/bench_stroke.h"
 
+#include "app/bench_pacing.h"
 #include "app/level_controller.h"
 #include "app/main_window.h"
 #include "app/smoke_test.h"
@@ -100,8 +101,8 @@ StrokeBenchmark::StrokeBenchmark(MainWindow* window, const StrokeBenchOptions& o
 
 void StrokeBenchmark::start() {
     m_watchdog.start(kTimeoutMs);
-    // FIFO presentation paces the render thread at the display's rate, which bounds
-    // the latency: measure on the fastest screen.
+    // Under FIFO presentation the display paces the render thread, and under MAILBOX the
+    // thread paces itself by the screen's rate (ADR-032): measure on the fastest screen.
     QScreen* fastest = nullptr;
     for (QScreen* screen : QGuiApplication::screens()) {
         if (fastest == nullptr || screen->refreshRate() > fastest->refreshRate()) {
@@ -139,6 +140,7 @@ void StrokeBenchmark::onFramePresented() {
         viewport->takePatchUploadTimes();
         viewport->takePatchQueueTimes();
         viewport->takePatchComputeTimes();
+        viewport->takeFrameStages();
         m_refreshHz = m_window->screen() != nullptr ? m_window->screen()->refreshRate() : m_refreshHz;
         if (const auto memory = platform::processMemory()) {
             m_faultsBefore = memory->pageFaults;
@@ -279,6 +281,7 @@ void StrokeBenchmark::strokesDone() {
     m_uploads = viewport->takePatchUploadTimes();
     m_renderWaits = viewport->takePatchQueueTimes();
     m_compute = viewport->takePatchComputeTimes();
+    m_stages = viewport->takeFrameStages();
     const std::size_t recorded = m_window->levels()->history().count();
     if (recorded != static_cast<std::size_t>(m_options.strokes)) {
         fail(
@@ -370,6 +373,7 @@ void StrokeBenchmark::report() {
         {"latencyMs", summaryJson(m_latencies)},
         {"uploadMs", summaryJson(m_uploads)},
         {"renderThreadWaitMs", summaryJson(m_renderWaits)},
+        {"pacing", framePacingJson(*m_window->viewport(), m_stages)},
         {"budgetMs", kBudgetMs},
         {"meetsBudgetAtP95", !m_latencies.empty() && latency.p95 <= kBudgetMs},
         {"undoneStrokes", static_cast<double>(m_undone)},

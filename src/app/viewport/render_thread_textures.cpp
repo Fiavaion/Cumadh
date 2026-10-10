@@ -31,6 +31,7 @@ void RenderThread::postTexturePatch(std::shared_ptr<const render::TexturePatch> 
                                                      .count());
         m_texturePatches.push_back(QueuedTexturePatch{std::move(patch), sourceNs, nowNs});
         if (sourceNs != 0) {
+            m_strokeInputNs.store(nowNs); // pen input: one frame in flight (ADR-032)
             m_patchComputeMs.push_back(nowNs > sourceNs ? static_cast<double>(nowNs - sourceNs) / 1e6 : 0.0);
         }
         m_frameRequested = true;

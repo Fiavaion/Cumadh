@@ -27,7 +27,8 @@ namespace cre::gpu {
     CRE_VK_FN(vkCreateDevice)                                                                                \
     CRE_VK_FN(vkGetPhysicalDeviceSurfaceSupportKHR)                                                          \
     CRE_VK_FN(vkGetPhysicalDeviceSurfaceCapabilitiesKHR)                                                     \
-    CRE_VK_FN(vkGetPhysicalDeviceSurfaceFormatsKHR)
+    CRE_VK_FN(vkGetPhysicalDeviceSurfaceFormatsKHR)                                                          \
+    CRE_VK_FN(vkGetPhysicalDeviceSurfacePresentModesKHR)
 
 // Device-level functions. Vulkan 1.3 core only (PRD D3), no extensions.
 #define CRE_VK_DEVICE_FUNCTIONS(CRE_VK_FN)                                                                   \

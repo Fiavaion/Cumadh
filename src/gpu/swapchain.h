@@ -2,8 +2,9 @@
 
 // A window's swapchain: the images the viewport renders into and presents (ADR-006).
 //
-// Present mode is FIFO (vsync): always available and the pacing the viewport wants.
-// Every image has its own "render finished" semaphore, so a semaphore is never
+// Present mode (ADR-032): MAILBOX where the surface offers it (no tearing, and present
+// never waits for the display), else FIFO (vsync, which every device has). IMMEDIATE only
+// when asked for (it tears). Every image has its own "render finished" semaphore, so a semaphore is never
 // signalled again while the presentation engine may still wait on it.
 //
 // Threading: like Device, use it from the one thread that renders (the viewport's
@@ -21,6 +22,16 @@ namespace cre::gpu {
 
 class Device;
 
+// Which present mode to ask for. Auto: MAILBOX if offered, else FIFO. Any other choice the
+// surface does not offer falls back to FIFO.
+enum class PresentPreference { Auto, Fifo, Mailbox, Immediate };
+
+// The present mode `preference` gets among the surface's `available` modes.
+VkPresentModeKHR choosePresentMode(PresentPreference preference,
+                                   const std::vector<VkPresentModeKHR>& available);
+// "fifo", "mailbox", "immediate", "fifo-relaxed" or "other", for logs and benchmark reports.
+const char* presentModeName(VkPresentModeKHR mode);
+
 enum class SwapchainStatus {
     Ok,
     OutOfDate,   // the surface changed (resize): call resize() and try again
@@ -33,8 +44,9 @@ enum class SwapchainStatus {
 class Swapchain {
   public:
     // Picks the colour format (B8G8R8A8 or R8G8B8A8 UNORM preferred, the surface's
-    // first otherwise). Images are made by the first resize().
-    static std::unique_ptr<Swapchain> create(Device& device, VkSurfaceKHR surface, std::string& error);
+    // first otherwise) and the present mode. Images are made by the first resize().
+    static std::unique_ptr<Swapchain> create(Device& device, VkSurfaceKHR surface,
+                                             PresentPreference preference, std::string& error);
     ~Swapchain();
 
     Swapchain(const Swapchain&) = delete;
@@ -57,6 +69,12 @@ class Swapchain {
 
     bool valid() const { return m_swapchain != VK_NULL_HANDLE; }
     VkFormat format() const { return m_format; }
+    VkPresentModeKHR presentMode() const { return m_presentMode; }
+    // True when present and acquire wait for the display (FIFO), so the display paces the
+    // frames; false when the caller must pace itself (MAILBOX, IMMEDIATE).
+    bool presentPaces() const {
+        return m_presentMode == VK_PRESENT_MODE_FIFO_KHR || m_presentMode == VK_PRESENT_MODE_FIFO_RELAXED_KHR;
+    }
     VkExtent2D extent() const { return m_extent; }
     // True if images can be copied out (readback): TRANSFER_SRC usage was available.
     bool transferSource() const { return m_transferSource; }
@@ -76,6 +94,7 @@ class Swapchain {
     SwapchainFunctions m_fn;
     VkFormat m_format = VK_FORMAT_UNDEFINED;
     VkColorSpaceKHR m_colorSpace = VK_COLOR_SPACE_SRGB_NONLINEAR_KHR;
+    VkPresentModeKHR m_presentMode = VK_PRESENT_MODE_FIFO_KHR;
     VkSwapchainKHR m_swapchain = VK_NULL_HANDLE;
     VkExtent2D m_extent{};
     bool m_transferSource = false;

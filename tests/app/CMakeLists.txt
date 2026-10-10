@@ -10,6 +10,7 @@
 add_executable(cre_app_tests
   app_tests_main.cpp
   docs_test.cpp
+  frame_pacer_test.cpp
   recovery_dialog_test.cpp
   recovery_folders_test.cpp
   tutorial_steps_test.cpp
@@ -19,7 +20,10 @@ add_executable(cre_app_tests
   "${PROJECT_SOURCE_DIR}/src/app/recovery_dialog.h"
   "${PROJECT_SOURCE_DIR}/src/app/recovery_dialog.cpp"
   "${PROJECT_SOURCE_DIR}/src/app/widget_keys.h"
-  "${PROJECT_SOURCE_DIR}/src/app/widget_keys.cpp")
+  "${PROJECT_SOURCE_DIR}/src/app/widget_keys.cpp"
+  # The render thread's frame pacing policy (ADR-032): plain C++, tested without a GPU.
+  "${PROJECT_SOURCE_DIR}/src/app/viewport/frame_pacer.h"
+  "${PROJECT_SOURCE_DIR}/src/app/viewport/frame_pacer.cpp")
 set_target_properties(cre_app_tests PROPERTIES
   AUTOMOC ON
   RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/src/app")

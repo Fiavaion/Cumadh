@@ -12,9 +12,10 @@
 // It loads `mesh` or generates a closed quad torus of about `triangles` triangles
 // (core/mesh/primitives.h: nothing large is committed), uploads it, then renders
 // frames while the camera orbits the model once:
-//   1. on screen: the real viewport, rendered on its thread and presented in FIFO
-//      mode (vsync, the viewport's only present mode). Reports the CPU time between presented frames
-//      and GPU timestamps around each frame;
+//   1. on screen: the real viewport, rendered on its thread and presented as it always
+//      is (ADR-032: MAILBOX paced to two frames per refresh where offered, else FIFO; the
+//      report names the mode). Reports the CPU time between presented frames and GPU
+//      timestamps around each frame;
 //   2. off screen: the same frames into an image that is never presented, so the rate
 //      is not capped by the display (render/offscreen_frames.h).
 // Then it prints one JSON document on stdout (mean, p50 and p95 frame times, fps,

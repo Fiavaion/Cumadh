@@ -1,5 +1,6 @@
 #include "app/bench_paint.h"
 
+#include "app/bench_pacing.h"
 #include "app/level_controller.h"
 #include "app/main_window.h"
 #include "app/material_controller.h"
@@ -133,7 +134,8 @@ void PaintBenchmark::start() {
     for (QDockWidget* dock : m_window->findChildren<QDockWidget*>()) {
         dock->hide();
     }
-    QScreen* fastest = nullptr; // FIFO presentation: measure on the fastest screen (as --bench-stroke)
+    QScreen* fastest =
+        nullptr; // pacing follows the screen's rate: measure on the fastest (as --bench-stroke)
     for (QScreen* screen : QGuiApplication::screens()) {
         if (fastest == nullptr || screen->refreshRate() > fastest->refreshRate()) {
             fastest = screen;
@@ -265,6 +267,7 @@ void PaintBenchmark::tick() {
         viewport->takePatchUploadTimes();
         viewport->takePatchQueueTimes();
         viewport->takePatchComputeTimes();
+        viewport->takeFrameStages();
         viewport->takePaintGpuTimes();
         m_stroke = 0;
         m_ticker.start();
@@ -286,6 +289,7 @@ void PaintBenchmark::strokesDone() {
         m_latencies = viewport->takePatchLatencies();
         m_uploads = viewport->takePatchUploadTimes();
         m_compute = viewport->takePatchComputeTimes();
+        m_stages = viewport->takeFrameStages();
         m_gpuTimes = viewport->takePaintGpuTimes();
         m_stage = Stage::Undoing;
         undoNext();
@@ -363,6 +367,7 @@ void PaintBenchmark::report() {
         {"sampleToPatchMs", summaryJson(m_compute)},
         {"latencyMs", summaryJson(m_latencies)},
         {"recordMs", summaryJson(m_uploads)},
+        {"pacing", framePacingJson(*m_window->viewport(), m_stages)},
         {"budgetMs", kBudgetMs},
         {"meetsBudgetAtP95", !m_latencies.empty() && latency.p95 <= kBudgetMs},
         {"undoneStrokes", static_cast<double>(m_undone)},

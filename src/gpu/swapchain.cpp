@@ -8,7 +8,35 @@
 
 namespace cre::gpu {
 
-std::unique_ptr<Swapchain> Swapchain::create(Device& device, VkSurfaceKHR surface, std::string& error) {
+VkPresentModeKHR choosePresentMode(PresentPreference preference,
+                                   const std::vector<VkPresentModeKHR>& available) {
+    const auto offered = [&](VkPresentModeKHR mode) {
+        return std::find(available.begin(), available.end(), mode) != available.end();
+    };
+    switch (preference) {
+    case PresentPreference::Auto:
+    case PresentPreference::Mailbox:
+        return offered(VK_PRESENT_MODE_MAILBOX_KHR) ? VK_PRESENT_MODE_MAILBOX_KHR : VK_PRESENT_MODE_FIFO_KHR;
+    case PresentPreference::Immediate:
+        return offered(VK_PRESENT_MODE_IMMEDIATE_KHR) ? VK_PRESENT_MODE_IMMEDIATE_KHR
+                                                      : VK_PRESENT_MODE_FIFO_KHR;
+    case PresentPreference::Fifo: break;
+    }
+    return VK_PRESENT_MODE_FIFO_KHR; // the one mode every device has
+}
+
+const char* presentModeName(VkPresentModeKHR mode) {
+    switch (mode) {
+    case VK_PRESENT_MODE_FIFO_KHR: return "fifo";
+    case VK_PRESENT_MODE_MAILBOX_KHR: return "mailbox";
+    case VK_PRESENT_MODE_IMMEDIATE_KHR: return "immediate";
+    case VK_PRESENT_MODE_FIFO_RELAXED_KHR: return "fifo-relaxed";
+    default: return "other";
+    }
+}
+
+std::unique_ptr<Swapchain> Swapchain::create(Device& device, VkSurfaceKHR surface,
+                                             PresentPreference preference, std::string& error) {
     std::unique_ptr<Swapchain> swapchain(new Swapchain(device, surface));
     if (!swapchain->m_fn.load(device.vkInstance().vkGetDeviceProcAddr, device.handle(), error)) {
         return nullptr;
@@ -42,6 +70,19 @@ std::unique_ptr<Swapchain> Swapchain::create(Device& device, VkSurfaceKHR surfac
         VK_SUCCESS) {
         swapchain->m_transferSource = (caps.supportedUsageFlags & VK_IMAGE_USAGE_TRANSFER_SRC_BIT) != 0;
     }
+    uint32_t modeCount = 0;
+    vki.vkGetPhysicalDeviceSurfacePresentModesKHR(device.physicalDevice(), surface, &modeCount, nullptr);
+    std::vector<VkPresentModeKHR> modes(modeCount);
+    vki.vkGetPhysicalDeviceSurfacePresentModesKHR(device.physicalDevice(), surface, &modeCount, modes.data());
+    modes.resize(modeCount);
+    swapchain->m_presentMode = choosePresentMode(preference, modes);
+    std::string offered;
+    for (const VkPresentModeKHR mode : modes) {
+        offered += offered.empty() ? "" : ", ";
+        offered += presentModeName(mode);
+    }
+    spdlog::info("Viewport present mode: {} (the surface offers {})",
+                 presentModeName(swapchain->m_presentMode), offered);
     return swapchain;
 }
 
@@ -118,7 +159,10 @@ SwapchainStatus Swapchain::resize(VkExtent2D fallback) {
         return SwapchainStatus::ZeroSize;
     }
 
-    uint32_t imageCount = std::max(caps.minImageCount + 1, 2u);
+    // MAILBOX needs a third image to render into while one is shown and one waits, or
+    // acquire would wait for the display after all.
+    const uint32_t fewest = m_presentMode == VK_PRESENT_MODE_MAILBOX_KHR ? 3u : 2u;
+    uint32_t imageCount = std::max(caps.minImageCount + 1, fewest);
     if (caps.maxImageCount > 0) {
         imageCount = std::min(imageCount, caps.maxImageCount);
     }
@@ -146,7 +190,7 @@ SwapchainStatus Swapchain::resize(VkExtent2D fallback) {
     info.imageSharingMode = VK_SHARING_MODE_EXCLUSIVE;
     info.preTransform = caps.currentTransform;
     info.compositeAlpha = alpha;
-    info.presentMode = VK_PRESENT_MODE_FIFO_KHR; // vsync; the only mode every device has
+    info.presentMode = m_presentMode;
     info.clipped = VK_TRUE;
     info.oldSwapchain = m_swapchain;
     VkSwapchainKHR created = VK_NULL_HANDLE;
@@ -196,8 +240,8 @@ SwapchainStatus Swapchain::resize(VkExtent2D fallback) {
             return SwapchainStatus::Failed;
         }
     }
-    spdlog::info("Viewport swapchain: {}x{}, {} images, colour format {}", extent.width, extent.height,
-                 m_images.size(), static_cast<int>(m_format));
+    spdlog::info("Viewport swapchain: {}x{}, {} images, colour format {}, {} present", extent.width,
+                 extent.height, m_images.size(), static_cast<int>(m_format), presentModeName(m_presentMode));
     return SwapchainStatus::Ok;
 }
 

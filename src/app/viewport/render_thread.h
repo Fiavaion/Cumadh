@@ -5,8 +5,11 @@
 // Ownership: once started, this thread is the only one that calls Vulkan for the
 // viewport. It creates the device on the window's surface, owns the swapchain, the
 // command buffers, the renderer and every per-frame object, records and submits
-// frames, presents them (FIFO, so present paces the frames) and tears it all down in
-// order when it stops. The UI thread only hands it state:
+// frames, presents them and tears it all down in order when it stops. Pacing (ADR-032,
+// frame_pacer.h): MAILBOX presentation where offered, the thread then starting at most two
+// frames per display refresh; FIFO otherwise, where present paces the frames. While pen
+// input arrives one frame is in flight, else two; the newest patches, camera and cursor
+// are taken right before a frame is recorded. The UI thread only hands it state:
 //   - setState(): the camera, display options, drawable size and visibility, copied
 //     under a lock; the latest state wins and a frame is drawn if one was asked for;
 //   - post() / call(): jobs that run on this thread between frames with the device and
@@ -36,8 +39,10 @@
 // Qt-free: the window system layer supplies the Vulkan instance and surface, and must
 // keep the surface alive until the RenderThread is destroyed.
 
+#include "app/viewport/frame_pacer.h"
 #include "core/scene/camera.h"
 #include "gpu/resources.h"
+#include "gpu/swapchain.h"
 #include "render/paint_engine.h"
 #include "render/renderer.h"
 
@@ -82,6 +87,7 @@ struct FrameState {
     render::DisplayOptions options;
     VkExtent2D pixelSize{};         // drawable size in physical pixels
     bool exposed = false;           // false while hidden or minimised: nothing is drawn
+    double refreshHz = 0.0;         // the window's screen, for pacing (ADR-032); 0: unknown
     std::vector<bool> visible;      // per uploaded mesh (scene object); missing entries are shown
     render::BrushCursor cursor;     // in physical pixels
     render::StencilOverlay stencil; // MUDBOX_PARITY §5, in physical pixels
@@ -112,6 +118,20 @@ struct RenderInfo {
     bool gpuPainting = false;
     std::string paintWhy;
     render::PaintEngineInfo paintBudget;
+    // The present mode the swapchain got (gpu::presentModeName) and whether it paces the
+    // frames (FIFO) or the thread paces itself (ADR-032).
+    std::string presentMode;
+    bool presentPaces = true;
+};
+
+// Where the render thread's time went in one frame that showed a pen-made patch
+// (benchmark), milliseconds.
+struct FrameStages {
+    double intervalMs = 0.0;  // since the previous frame started
+    double fenceWaitMs = 0.0; // waiting for earlier frames to finish
+    double acquireMs = 0.0;   // waiting for a swapchain image
+    double presentMs = 0.0;   // in vkQueuePresentKHR
+    uint32_t framesInFlight = 0;
 };
 
 // A presented frame copied back to the CPU, decoded to RGB.
@@ -141,6 +161,7 @@ class RenderThread {
         std::shared_ptr<std::timed_mutex> meshLock;
         FrameState state;
         render::PaintBudgetOverride paintBudget; // smaller paint limits (tests, benchmarks)
+        gpu::PresentPreference presentPreference = gpu::PresentPreference::Auto; // ADR-032
     };
     struct Callbacks {
         std::function<void(const RenderInfo&)> started;
@@ -207,6 +228,9 @@ class RenderThread {
     // Per patch with a known source time: milliseconds from its earliest pen sample to
     // postVertexPatch, i.e. the stroke worker's part (benchmark), oldest first.
     std::vector<double> takePatchComputeTimes();
+    // Per batch with a known source time: the stages of the frame that showed it
+    // (benchmark), oldest first.
+    std::vector<FrameStages> takeFrameStages();
 
     // Asks the thread to stop and waits up to `timeout` for it. True: it has been
     // joined, the GPU is idle and every Vulkan object the thread made, the device
@@ -294,10 +318,11 @@ class RenderThread {
     std::vector<double> m_patchUploadMs;
     std::vector<double> m_patchLatencyMs;
     std::vector<double> m_patchQueueMs;
-    std::vector<double> m_patchComputeMs;                    // under m_mutex
-    std::vector<QueuedTexturePatch> m_texturePatches;        // under m_mutex, oldest first
-    std::vector<QueuedPaintJob> m_paintJobs;                 // under m_mutex, oldest first
-    PatchQueue m_pendingPatches;                             // render thread only: waiting for the next frame
+    std::vector<double> m_patchComputeMs;             // under m_mutex
+    std::atomic<uint64_t> m_strokeInputNs{0};         // the newest pen-made patch or paint job's arrival
+    std::vector<QueuedTexturePatch> m_texturePatches; // under m_mutex, oldest first
+    std::vector<QueuedPaintJob> m_paintJobs;          // under m_mutex, oldest first
+    PatchQueue m_pendingPatches;                      // render thread only: waiting for the next frame
     std::vector<QueuedTexturePatch> m_pendingTexturePatches; // render thread only
     FrameReadback m_readback;
     bool m_readbackReady = false;
@@ -316,6 +341,9 @@ class RenderThread {
     VkExtent2D m_requestedSize{}; // the UI size the swapchain was last built for
     bool m_swapchainDirty = true;
     std::vector<double> m_gpuFrameTimes;
+    FramePacer m_pacer;
+    uint64_t m_lastFrameStartNs = 0;
+    std::vector<FrameStages> m_frameStages;
     gpu::Buffer m_readbackBuffer; // the copy of the frame that carried a readback
     VkExtent2D m_readbackExtent{};
 

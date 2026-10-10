@@ -147,6 +147,8 @@ add_executable(cre
   stencil_dock.cpp
   bench_layers.h
   bench_layers.cpp
+  bench_pacing.h
+  bench_pacing.cpp
   bench_paint.h
   bench_paint.cpp
   bench_render.h
@@ -265,6 +267,8 @@ add_executable(cre
   vulkan_validation.cpp
   widget_keys.h
   widget_keys.cpp
+  viewport/frame_pacer.h
+  viewport/frame_pacer.cpp
   viewport/pointer_input.h
   viewport/pointer_input.cpp
   viewport/render_thread.h

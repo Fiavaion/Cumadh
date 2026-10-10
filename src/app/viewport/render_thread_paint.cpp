@@ -35,6 +35,7 @@ void RenderThread::postPaintJob(std::shared_ptr<render::PaintJob> job, uint64_t 
         const uint64_t now = nowNs();
         m_paintJobs.push_back(QueuedPaintJob{std::move(job), sourceNs, now});
         if (sourceNs != 0) {
+            m_strokeInputNs.store(now); // pen input: one frame in flight (ADR-032)
             m_patchComputeMs.push_back(now > sourceNs ? static_cast<double>(now - sourceNs) / 1e6 : 0.0);
         }
         m_frameRequested = true;

@@ -95,6 +95,17 @@ SmokeOptions::SmokeOptions()
                          "Limit GPU painting to <total> MiB in all and <pool> MiB per pool (as "
                          "\"total\" or \"total:pool\"), as on a GPU with less memory (tests, benchmarks)."),
                      QStringLiteral("total[:pool]")),
+      presentMode(QStringLiteral("present-mode"),
+                  QApplication::translate(
+                      "main", "The viewport's present mode: auto (mailbox where the display offers it, else "
+                              "fifo; the default), fifo, mailbox or immediate (tears). For tests and "
+                              "benchmarks (ADR-032)."),
+                  QStringLiteral("mode"), QStringLiteral("auto")),
+      paceHz(QStringLiteral("pace-hz"),
+             QApplication::translate(
+                 "main", "Pace the viewport as if its screen refreshed <hz> times a second, e.g. 60 to "
+                         "measure a lab monitor's pacing on a faster screen (tests and benchmarks)."),
+             QStringLiteral("hz")),
       smokeProject(QStringLiteral("smoke-project"),
                    QApplication::translate(
                        "main",
@@ -248,6 +259,8 @@ void SmokeOptions::addTo(QCommandLineParser& parser) const {
     parser.addOption(smoke);
     parser.addOption(paintCpu);
     parser.addOption(paintGpuBudget);
+    parser.addOption(presentMode);
+    parser.addOption(paceHz);
     parser.addOption(smokeGpuPaint);
     parser.addOption(smokeRender);
     parser.addOption(smokeNav);

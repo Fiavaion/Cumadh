@@ -20,9 +20,22 @@
 namespace cre::app {
 namespace {
 
-constexpr uint32_t kFramesInFlight = 2;
+// Frame slots; while pen input arrives only one frame is in flight (ADR-032).
+constexpr uint32_t kFramesInFlight = FramePacer::kMaxFramesInFlight;
+// Frame stage records kept until a benchmark takes them; an app that never does stops at this.
+constexpr std::size_t kMaxFrameStages = 100'000;
 // Short, so a thread waiting for an image notices a stop request quickly.
 constexpr uint64_t kAcquireTimeoutNs = 100'000'000;
+
+uint64_t steadyNs() {
+    return static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(
+                                     std::chrono::steady_clock::now().time_since_epoch())
+                                     .count());
+}
+
+double msBetween(uint64_t fromNs, uint64_t toNs) {
+    return toNs > fromNs ? static_cast<double>(toNs - fromNs) / 1e6 : 0.0;
+}
 
 void runJob(const RenderThread::Job& job, RenderContext* context) {
     try {
@@ -122,6 +135,7 @@ void RenderThread::postVertexPatch(std::size_t object, std::shared_ptr<const Ver
                                                      .count());
         m_patches.push_back(QueuedPatch{object, std::move(patch), sourceNs, nowNs});
         if (sourceNs != 0) {
+            m_strokeInputNs.store(nowNs); // pen input: one frame in flight (ADR-032)
             m_patchComputeMs.push_back(nowNs > sourceNs ? static_cast<double>(nowNs - sourceNs) / 1e6 : 0.0);
         }
         m_frameRequested = true; // a patch is there to be seen
@@ -144,6 +158,12 @@ std::vector<double> RenderThread::takePatchQueueTimes() {
     std::vector<double> times;
     call([&](RenderContext*) { times = std::exchange(m_patchQueueMs, {}); });
     return times;
+}
+
+std::vector<FrameStages> RenderThread::takeFrameStages() {
+    std::vector<FrameStages> stages;
+    call([&](RenderContext*) { stages = std::exchange(m_frameStages, {}); });
+    return stages;
 }
 
 std::vector<double> RenderThread::takePatchLatencies() {
@@ -242,10 +262,21 @@ void RenderThread::run() {
             return m_frameRequested && m_state.exposed && m_state.pixelSize.width > 0 &&
                    m_state.pixelSize.height > 0;
         };
-        m_wake.wait(lock, [&] {
-            return m_stopRequested || !m_jobs.empty() || !m_patches.empty() || !m_paintJobs.empty() ||
-                   canDraw();
-        });
+        const auto hasWork = [this] {
+            return m_stopRequested || !m_jobs.empty() || !m_patches.empty() || !m_paintJobs.empty();
+        };
+        // A frame waits for the pacer (ADR-032: at most two starts per refresh when present
+        // does not pace); jobs, patches and paint jobs do not, so paint runs meanwhile.
+        const auto frameDue = [this] { return steadyNs() >= m_pacer.nextFrameAtNs(m_state.refreshHz); };
+        while (!hasWork() && !(canDraw() && frameDue())) {
+            if (canDraw()) {
+                const uint64_t due = m_pacer.nextFrameAtNs(m_state.refreshHz);
+                const uint64_t now = steadyNs();
+                m_wake.wait_for(lock, std::chrono::nanoseconds(due > now ? due - now : 0));
+            } else {
+                m_wake.wait(lock);
+            }
+        }
         if (m_stopRequested) {
             break;
         }
@@ -255,7 +286,7 @@ void RenderThread::run() {
         patches.swap(m_patches);
         std::vector<QueuedPaintJob> paintJobs;
         paintJobs.swap(m_paintJobs);
-        const bool frame = canDraw();
+        const bool frame = canDraw() && frameDue();
         FrameState state = m_state;
         const bool readback = frame && m_readbackRequested;
         if (frame) {
@@ -319,7 +350,7 @@ bool RenderThread::start() {
     info.surface = m_setup.surface;
     m_device = gpu::Device::createForSurface(info, error);
     if (m_device) {
-        m_swapchain = gpu::Swapchain::create(*m_device, m_setup.surface, error);
+        m_swapchain = gpu::Swapchain::create(*m_device, m_setup.surface, m_setup.presentPreference, error);
     }
     if (m_swapchain) {
         m_renderer = render::Renderer::create(*m_device, m_swapchain->format(), error);
@@ -370,11 +401,15 @@ bool RenderThread::start() {
     started.properties = m_device->properties();
     started.colorFormat = m_swapchain->format();
     started.readbackSupported = m_swapchain->transferSource();
+    started.presentMode = gpu::presentModeName(m_swapchain->presentMode());
+    started.presentPaces = m_swapchain->presentPaces();
+    m_pacer.setPresentPaces(started.presentPaces);
     started.deviceLocalBytes = m_device->largestDeviceLocalHeap();
     const VkPhysicalDeviceProperties& props = started.properties;
-    spdlog::info("Vulkan device: {} (API {}.{}.{}), rendering on its own thread", props.deviceName,
-                 VK_API_VERSION_MAJOR(props.apiVersion), VK_API_VERSION_MINOR(props.apiVersion),
-                 VK_API_VERSION_PATCH(props.apiVersion));
+    spdlog::info("Vulkan device: {} (API {}.{}.{}), rendering on its own thread, {} present{}",
+                 props.deviceName, VK_API_VERSION_MAJOR(props.apiVersion),
+                 VK_API_VERSION_MINOR(props.apiVersion), VK_API_VERSION_PATCH(props.apiVersion),
+                 started.presentMode, started.presentPaces ? "" : ", paced to two frames per refresh");
     report([&] { m_callbacks.started(started); });
 
     if (!m_setup.meshes.empty()) {
@@ -501,6 +536,15 @@ RenderThread::FrameResult RenderThread::drawFrame(const FrameState& state, bool 
     }
     const gpu::DeviceFunctions& vk = m_device->vk();
     const VkDevice device = m_device->handle();
+    FrameStages stages;
+    const uint64_t frameStart = steadyNs();
+    stages.intervalMs = m_lastFrameStartNs != 0 ? msBetween(m_lastFrameStartNs, frameStart) : 0.0;
+    m_lastFrameStartNs = frameStart;
+    m_pacer.frameStarted(frameStart);
+    if (const uint64_t strokeNs = m_strokeInputNs.load(); strokeNs != 0) {
+        m_pacer.strokeInput(strokeNs);
+    }
+    stages.framesInFlight = m_pacer.framesInFlight(frameStart);
     const uint32_t slotIndex = static_cast<uint32_t>(m_frameNumber % kFramesInFlight);
     FrameSlot& slot = m_slots[slotIndex];
     const auto lost = [this](const char* what) {
@@ -509,10 +553,21 @@ RenderThread::FrameResult RenderThread::drawFrame(const FrameState& state, bool 
         return FrameResult::Stop;
     };
 
-    if (vk.vkWaitForFences(device, 1, &slot.fence, VK_TRUE, std::numeric_limits<uint64_t>::max()) !=
-        VK_SUCCESS) {
+    // While stroking (one frame in flight) wait for every earlier frame, so the patches
+    // latched below are not queued behind a frame that cannot show them (ADR-032).
+    std::vector<VkFence> fences{slot.fence};
+    if (stages.framesInFlight < kFramesInFlight) {
+        fences.clear();
+        for (const FrameSlot& each : m_slots) {
+            fences.push_back(each.fence);
+        }
+    }
+    if (vk.vkWaitForFences(device, static_cast<uint32_t>(fences.size()), fences.data(), VK_TRUE,
+                           std::numeric_limits<uint64_t>::max()) != VK_SUCCESS) {
         return lost("the GPU device was lost");
     }
+    const uint64_t fencesDone = steadyNs();
+    stages.fenceWaitMs = msBetween(frameStart, fencesDone);
     if (slot.timed && m_frameTimer) { // that frame has finished, so its time is ready
         if (const std::optional<double> ms = m_frameTimer->read(slotIndex)) {
             m_gpuFrameTimes.push_back(*ms);
@@ -529,6 +584,7 @@ RenderThread::FrameResult RenderThread::drawFrame(const FrameState& state, bool 
     case gpu::SwapchainStatus::ZeroSize:
     case gpu::SwapchainStatus::Failed: return lost("no swapchain image could be acquired");
     }
+    stages.acquireMs = msBetween(fencesDone, steadyNs());
 
     const bool copyBack = readback && m_swapchain->transferSource();
     vk.vkResetFences(device, 1, &slot.fence);
@@ -538,10 +594,18 @@ RenderThread::FrameResult RenderThread::drawFrame(const FrameState& state, bool 
     beginInfo.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
     vk.vkBeginCommandBuffer(slot.commands, &beginInfo);
     std::vector<QueuedPaintJob> lateJobs;
+    Camera camera = state.camera;
+    render::BrushCursor cursor = state.cursor;
     {
-        // Patches that arrived while this thread waited for the slot's fence and the
-        // image (up to a display frame) go into this frame, not the next one.
+        // Patches that arrived while this thread waited for the fences and the image go
+        // into this frame, not the next one; so do the newest camera and brush cursor, so
+        // the ring under the pen is drawn with the patch it made (late latching, ADR-032).
         const std::lock_guard lock(m_mutex);
+        if (m_state.pixelSize.width == state.pixelSize.width &&
+            m_state.pixelSize.height == state.pixelSize.height) {
+            camera = m_state.camera;
+            cursor = m_state.cursor;
+        }
         m_pendingPatches.insert(m_pendingPatches.end(), std::make_move_iterator(m_patches.begin()),
                                 std::make_move_iterator(m_patches.end()));
         m_patches.clear();
@@ -580,8 +644,7 @@ RenderThread::FrameResult RenderThread::drawFrame(const FrameState& state, bool 
         m_frameTimer->begin(slot.commands, slotIndex);
         slot.timed = true;
     }
-    m_renderer->record(slot.commands, target, state.camera, state.options, state.visible, state.cursor,
-                       state.stencil);
+    m_renderer->record(slot.commands, target, camera, state.options, state.visible, cursor, state.stencil);
     if (m_frameTimer) {
         m_frameTimer->end(slot.commands, slotIndex);
     }
@@ -615,7 +678,13 @@ RenderThread::FrameResult RenderThread::drawFrame(const FrameState& state, bool 
         m_patchQueueMs.push_back(nowNs > patchPosted ? static_cast<double>(nowNs - patchPosted) / 1e6 : 0.0);
     }
 
-    switch (m_swapchain->present(imageIndex)) { // FIFO: blocks here when frames queue up
+    const uint64_t presentStart = steadyNs();
+    const gpu::SwapchainStatus presented = m_swapchain->present(imageIndex); // FIFO may block here
+    stages.presentMs = msBetween(presentStart, steadyNs());
+    if (patchSource != 0 && m_frameStages.size() < kMaxFrameStages) { // benchmarks take them
+        m_frameStages.push_back(stages);
+    }
+    switch (presented) {
     case gpu::SwapchainStatus::Ok:
     case gpu::SwapchainStatus::Timeout: break;
     case gpu::SwapchainStatus::OutOfDate:

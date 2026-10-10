@@ -9,6 +9,7 @@
 #include <QExposeEvent>
 #include <QPlatformSurfaceEvent>
 #include <QResizeEvent>
+#include <QScreen>
 #include <QVulkanInstance>
 
 #include <spdlog/spdlog.h>
@@ -81,6 +82,13 @@ void VulkanViewport::resizeEvent(QResizeEvent*) {
     scheduleFrame();
 }
 
+double VulkanViewport::pacingRefreshHz() const {
+    if (m_paceHz > 0.0) {
+        return m_paceHz;
+    }
+    return screen() != nullptr ? screen()->refreshRate() : 0.0;
+}
+
 FrameState VulkanViewport::frameState() const {
     FrameState state;
     state.camera = m_camera;
@@ -89,6 +97,7 @@ FrameState VulkanViewport::frameState() const {
     state.pixelSize = {static_cast<uint32_t>(std::lround(width() * scale)),
                        static_cast<uint32_t>(std::lround(height() * scale))};
     state.exposed = isExposed();
+    state.refreshHz = pacingRefreshHz();
     state.cursor.visible = m_cursorShown;
     state.cursor.x = static_cast<float>(m_cursorCentre.x() * scale);
     state.cursor.y = static_cast<float>(m_cursorCentre.y() * scale);
@@ -183,6 +192,7 @@ void VulkanViewport::startRendering() {
     setup.meshLock = m_meshLock; // a stroke or an undo may be writing them (ADR-011)
     setup.state = frameState();
     setup.paintBudget = m_paintBudgetOverride;
+    setup.presentPreference = m_presentPreference;
 
     // The callbacks run on the render thread: forward each to the UI thread. The
     // thread is joined (or, if it hangs, disarmed) before this object goes, and Qt
@@ -416,6 +426,10 @@ std::vector<double> VulkanViewport::takePatchComputeTimes() {
 
 std::vector<double> VulkanViewport::takePatchQueueTimes() {
     return m_renderThread ? m_renderThread->takePatchQueueTimes() : std::vector<double>{};
+}
+
+std::vector<FrameStages> VulkanViewport::takeFrameStages() {
+    return m_renderThread ? m_renderThread->takeFrameStages() : std::vector<FrameStages>{};
 }
 
 std::vector<double> VulkanViewport::takePatchLatencies() {

@@ -15,13 +15,15 @@
 //
 // Latency, per patch batch: from the time the UI thread received the earliest pen
 // sample behind it to the submission of the frame that copies it to the GPU and shows
-// it (RenderThread::takePatchLatencies). The render thread presents FIFO, so this
-// includes waiting for the display: the window is put on the screen with the highest
-// refresh rate, which the report names. Reported beside it: sample to patch handed to
-// the render thread (the stroke worker's part), the time patches waited on the render
-// thread, the worker's time per batch applying dabs and building patches (normals),
-// and the mean cost per editing dab of each phase: find (ray cast, gather, falloff,
-// region scan), brush (the operator) and write (undo record, setPositions). Prints one
+// it (RenderThread::takePatchLatencies). This includes waiting for the display under FIFO
+// presentation, and the render thread's own pacing by the screen's rate under MAILBOX
+// (ADR-032): the window is put on the screen with the highest refresh rate, which the
+// report names with the present mode and where the render thread's time went ("pacing").
+// Reported beside it: sample to patch handed to the render thread (the stroke worker's
+// part), the time patches waited on the render thread, the worker's time per batch
+// applying dabs and building patches (normals), and the mean cost per editing dab of
+// each phase: find (ray cast, gather, falloff, region scan), brush (the operator) and
+// write (undo record, setPositions). Prints one
 // JSON document (p50, p95, max) and exits 0, or non-zero with a message. Every stroke
 // lands on the undo stack; the benchmark then undoes them all and checks the level's
 // positions are back bit for bit.
@@ -30,6 +32,7 @@
 // with --bench-stencil <name> that stencil is shown, tiled, over the viewport (MUDBOX_PARITY
 // §5): the cost of the stamp and stencil factors per vertex (sculpt/dab_alpha.h).
 
+#include "app/viewport/render_thread.h"
 #include "core/math/vec.h"
 
 #include <QObject>
@@ -90,6 +93,7 @@ class StrokeBenchmark final : public QObject {
     std::vector<double> m_uploads;
     std::vector<double> m_renderWaits;
     std::vector<double> m_compute;
+    std::vector<FrameStages> m_stages; // the frames that showed patches (ADR-032)
     double m_refreshHz = 0.0;
     // The process's page faults and resident bytes at the first and after the last pen
     // sample, and the machine's free memory then (TD-009: paging at 40 M faces).

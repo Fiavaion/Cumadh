@@ -148,6 +148,8 @@ class VulkanViewport final : public QWindow {
     std::vector<double> takePatchQueueTimes();
     // Milliseconds from pen sample to patch handed to the render thread (RenderThread).
     std::vector<double> takePatchComputeTimes();
+    // The stages of each frame that showed a pen-made patch (RenderThread).
+    std::vector<FrameStages> takeFrameStages();
 
     // The mesh lock (see above), held by a thread other than the UI thread while it
     // writes shown meshes; shared, so a worker keeps it alive while it holds it. The UI
@@ -224,9 +226,20 @@ class VulkanViewport final : public QWindow {
     bool gpuPainting() const { return m_info.gpuPainting; }
     const std::string& gpuPaintingWhy() const { return m_info.paintWhy; }
     const render::PaintEngineInfo& paintBudget() const { return m_info.paintBudget; }
+    // The swapchain's present mode ("mailbox", "fifo", ...; ADR-032), empty before it started.
+    const std::string& presentMode() const { return m_info.presentMode; }
     // Smaller GPU paint limits than the device's (`cre --paint-gpu-budget`, tests); used by
     // the next render thread that starts.
     void setPaintBudgetOverride(render::PaintBudgetOverride budget) { m_paintBudgetOverride = budget; }
+    // Test switches for frame pacing (ADR-032; `cre --present-mode`, `--pace-hz`): the present
+    // mode the next render thread asks for, and a refresh rate to pace by instead of the
+    // screen's (0: the screen's).
+    void setPacingOverride(gpu::PresentPreference preference, double paceHz) {
+        m_presentPreference = preference;
+        m_paceHz = paceHz;
+    }
+    // The refresh rate frames are paced by: the override, else the window's screen's.
+    double pacingRefreshHz() const;
 
     // Pixel readback, used by the smoke tests. Request it, wait for framePresented
     // until readbackRecorded(), then take it.
@@ -303,6 +316,8 @@ class VulkanViewport final : public QWindow {
     std::shared_ptr<const std::vector<Vec3>> m_guideLines;
     RenderInfo m_info;
     render::PaintBudgetOverride m_paintBudgetOverride;
+    gpu::PresentPreference m_presentPreference = gpu::PresentPreference::Auto;
+    double m_paceHz = 0.0;
     bool m_rendererRunning = false;
     bool m_renderFailed = false; // do not restart a renderer that could not start
     bool m_framePending = true;  // frame the camera once the window has a size
