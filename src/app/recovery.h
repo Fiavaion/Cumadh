@@ -36,11 +36,13 @@ class QLockFile;
 namespace cre::app {
 
 struct RecoveryCandidate {
-    QString folder; // the orphaned scene folder
-    QString file;   // its newest autosave
-    QString name;   // the scene's shown name
-    QString source; // the scene's own .cre, or empty for an unsaved scene
-    QDateTime when; // the autosave's time (local)
+    QString folder;    // the orphaned scene folder
+    QString file;      // its newest autosave
+    QStringList files; // all its autosaves, newest first (file first): the older ones stand in
+                       // for a newest copy that a crash left unreadable (review F1)
+    QString name;      // the scene's shown name
+    QString source;    // the scene's own .cre, or empty for an unsaved scene
+    QDateTime when;    // the autosave's time (local)
 };
 
 class RecoverySession {

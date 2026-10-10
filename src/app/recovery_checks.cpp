@@ -122,9 +122,20 @@ int runRecoverTest(RecoverySession& session) {
         return fail(
             QStringLiteral("the candidate is \"%1\" from \"%2\"").arg(candidate.name, candidate.source));
     }
-    const io::ProjectReadResult read = io::loadProject(toPath(candidate.file));
+    // As ProjectController::openRecovered: the newest copy that reads (review F1).
+    io::ProjectReadResult read;
+    QString recovered;
+    for (const QString& file : candidate.files) {
+        read = io::loadProject(toPath(file));
+        if (read.ok()) {
+            recovered = file;
+            break;
+        }
+        std::fprintf(stderr, "%s does not open (%s); trying an older copy\n", file.toUtf8().constData(),
+                     read.error.c_str());
+    }
     if (!read.ok()) {
-        return fail(QStringLiteral("the autosave does not open: %1").arg(QString::fromStdString(read.error)));
+        return fail(QStringLiteral("no autosave opens: %1").arg(QString::fromStdString(read.error)));
     }
     if (sceneBytes(read.project->scene) != sceneBytes(makeRecoveryTestScene())) {
         return fail(QStringLiteral("the recovered scene differs from the one autosaved"));
@@ -134,7 +145,7 @@ int runRecoverTest(RecoverySession& session) {
     if (QFileInfo::exists(candidate.folder)) {
         return fail(QStringLiteral("the recovered copy was not removed at the clean end"));
     }
-    std::fprintf(stdout, "PASS, recovered %s bit for bit\n", candidate.file.toUtf8().constData());
+    std::fprintf(stdout, "PASS, recovered %s bit for bit\n", recovered.toUtf8().constData());
     return 0;
 }
 

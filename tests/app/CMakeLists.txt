@@ -230,10 +230,15 @@ set_tests_properties(cre_imports_qt_control PROPERTIES
 add_test(NAME cre_crash_recovery
   COMMAND "${CMAKE_COMMAND}" "-DCRE=$<TARGET_FILE:cre>" "-DPROFILE=${CMAKE_CURRENT_BINARY_DIR}/crash_recovery_profile"
     -DMODE=crash -P "${CMAKE_CURRENT_SOURCE_DIR}/recovery_test.cmake")
-set_tests_properties(cre_crash_recovery PROPERTIES TIMEOUT 180)
+# The same with a newer copy beside it that does not open (torn by a crash, review F1): the
+# recovery falls back to the good one.
+add_test(NAME cre_crash_recovery_torn
+  COMMAND "${CMAKE_COMMAND}" "-DCRE=$<TARGET_FILE:cre>" "-DPROFILE=${CMAKE_CURRENT_BINARY_DIR}/crash_recovery_torn_profile"
+    -DMODE=torn -P "${CMAKE_CURRENT_SOURCE_DIR}/recovery_test.cmake")
+set_tests_properties(cre_crash_recovery cre_crash_recovery_torn PROPERTIES TIMEOUT 180)
 if(NOT WIN32)
   # No display on the CI runners: Qt needs a platform plugin even without a window.
-  set_property(TEST cre_crash_recovery APPEND PROPERTY ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+  set_property(TEST cre_crash_recovery cre_crash_recovery_torn APPEND PROPERTY ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 endif()
 
 # The same in the running application (smoke_autosave.h): sculpt, autosave, crash, then

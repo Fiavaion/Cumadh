@@ -88,6 +88,10 @@ TEST_CASE("A later start offers the highest-numbered autosave, whatever its time
     REQUIRE(candidates.size() == 1);
     CHECK(candidates.front().name == QStringLiteral("head"));
     CHECK(QFileInfo(candidates.front().file).fileName() == QStringLiteral("autosave-000002.cre"));
+    // Every copy, newest first: an older one stands in if the newest does not open (review F1).
+    CHECK(candidates.front().files ==
+          QStringList{QDir(folder).filePath(QStringLiteral("autosave-000002.cre")),
+                      QDir(folder).filePath(QStringLiteral("autosave-000001.cre"))});
     session.endCleanly(); // releases the marker, so the temporary folder can go
 }
 

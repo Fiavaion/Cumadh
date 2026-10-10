@@ -88,7 +88,7 @@ void MainWindow::recover(const RecoveryCandidate& candidate) {
                 m_session->adopt(candidate);
             }
         });
-    m_project->openRecovered(candidate.file, candidate.name);
+    m_project->openRecovered(candidate.files, candidate.name);
 }
 
 } // namespace cre::app

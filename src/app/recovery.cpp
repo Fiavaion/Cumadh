@@ -134,7 +134,10 @@ std::vector<RecoveryCandidate> RecoverySession::findOrphans() {
             }
             RecoveryCandidate candidate;
             candidate.folder = folder;
-            candidate.file = QDir(folder).filePath(files.last());
+            for (auto it = files.crbegin(); it != files.crend(); ++it) {
+                candidate.files << QDir(folder).filePath(*it);
+            }
+            candidate.file = candidate.files.front();
             candidate.when = QFileInfo(candidate.file).lastModified();
             qint64 sourceModified = -1;
             QFile info(QDir(folder).filePath(kSceneInfo));

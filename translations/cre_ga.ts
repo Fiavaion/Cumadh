@@ -4238,6 +4238,11 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>The newest autosave could not be read (%1), so an older one was recovered.</source>
+        <extracomment>%1 why the newest autosave could not be read (English, from the file reader)</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Note: %1.</source>
         <translation type="unfinished"></translation>
     </message>

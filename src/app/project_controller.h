@@ -76,10 +76,11 @@ class ProjectController final : public QObject {
     void saveTo(const QString& path);
     // A new empty scene, without asking.
     bool replaceWithEmpty(QString* error);
-    // Crash recovery (ADR-028): starts opening the autosave at `path` as an unsaved scene
-    // called "<name> (recovered)", with no file (Save goes to Save As) and marked modified;
-    // not added to Open Recent. opened() reports the result.
-    void openRecovered(const QString& path, const QString& name);
+    // Crash recovery (ADR-028): starts opening a scene's autosaves, `paths` newest first, as
+    // an unsaved scene called "<name> (recovered)", with no file (Save goes to Save As) and
+    // marked modified; not added to Open Recent. A copy that cannot be read (torn by a crash)
+    // gives way to the next older one (review F1). opened() reports the result.
+    void openRecovered(const QStringList& paths, const QString& name);
 
     // What Save would write now, read on the UI thread (autosave, ADR-028): the scene, its
     // settings and its live paint documents, which `keep` keeps alive. Read the meshes and
@@ -135,8 +136,9 @@ class ProjectController final : public QObject {
     void addRecent(const QString& path);
     void setPath(const QString& path);
     QString refusedBecause() const;
-    // open() and openRecovered(): `recoveredName` empty for an ordinary open.
-    void startOpen(const QString& path, const QString& recoveredName);
+    // open() and openRecovered(): the first of `paths` that reads is opened; `recoveredName`
+    // empty for an ordinary open (one path).
+    void startOpen(const QStringList& paths, const QString& recoveredName);
     // Gives each loaded object's paint to PaintController; empty, or why it could not.
     QString adoptPaint(std::vector<std::unique_ptr<paint::PaintDocument>>& documents);
 

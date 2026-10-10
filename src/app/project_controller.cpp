@@ -164,12 +164,15 @@ void ProjectController::openWithDialog() {
     }
 }
 
-void ProjectController::open(const QString& path) { startOpen(path, QString()); }
+void ProjectController::open(const QString& path) { startOpen({path}, QString()); }
 
-void ProjectController::openRecovered(const QString& path, const QString& name) { startOpen(path, name); }
+void ProjectController::openRecovered(const QStringList& paths, const QString& name) {
+    startOpen(paths, name);
+}
 
-void ProjectController::startOpen(const QString& path, const QString& recoveredName) {
+void ProjectController::startOpen(const QStringList& paths, const QString& recoveredName) {
     const bool recovering = !recoveredName.isEmpty();
+    const QString path = paths.value(0);
     //: The title of a scene recovered from an autosave after a crash; %1 its name
     const QString recoveredTitle = tr("%1 (recovered)").arg(recoveredName);
     const QString fileName = recovering ? recoveredTitle : QFileInfo(path).fileName();
@@ -182,20 +185,35 @@ void ProjectController::startOpen(const QString& path, const QString& recoveredN
         return;
     }
     auto result = std::make_shared<io::ProjectReadResult>();
-    const std::filesystem::path file = toPath(path);
+    auto newestError = std::make_shared<std::string>(); // why paths[0] did not read, if it did not
+    std::vector<std::filesystem::path> files;
+    for (const QString& each : paths) {
+        files.push_back(toPath(each));
+    }
     // The levels' memory budget (level_controller.h) bounds the open too, before anything
     // is built (M4 review B1).
     const MemoryBudget budget = m_levels->budget();
     m_job = BackgroundJob::start(
         m_window, tr("Open Project"), tr("Opening %1…").arg(fileName), true,
-        [result, file, budget](JobProgress& progress) {
+        [result, newestError, files, budget](JobProgress& progress) {
             io::ProjectControl control;
             control.cancel = &progress.cancel;
             control.progress = progress.report;
             control.budget = budget;
-            *result = io::loadProject(file, control);
+            for (const std::filesystem::path& file : files) {
+                *result = io::loadProject(file, control);
+                if (result->ok() || result->cancelled) {
+                    return;
+                }
+                if (newestError->empty()) {
+                    *newestError = result->error;
+                }
+            }
+            if (!newestError->empty()) {
+                result->error = *newestError; // none read: say why the newest did not
+            }
         },
-        [this, result, path, fileName, recovering, recoveredTitle](const QString& thrown) {
+        [this, result, newestError, path, fileName, recovering, recoveredTitle](const QString& thrown) {
             m_job = nullptr;
             if (!thrown.isEmpty() || !result->ok()) {
                 const QString why = !thrown.isEmpty() ? thrown : QString::fromStdString(result->error);
@@ -265,6 +283,12 @@ void ProjectController::startOpen(const QString& path, const QString& recoveredN
             //: %1 the scene's name ("head (recovered)") or file name
             QString text = recovering ? tr("Recovered %1. Save it to keep it.").arg(fileName)
                                       : tr("Opened %1").arg(fileName);
+            if (!newestError->empty()) {
+                //: %1 why the newest autosave could not be read (English, from the file reader)
+                text += QStringLiteral(" ") +
+                        tr("The newest autosave could not be read (%1), so an older one was recovered.")
+                            .arg(QString::fromStdString(*newestError));
+            }
             for (const std::string& warning : project.warnings) {
                 text += QStringLiteral(" ") + tr("Note: %1.").arg(QString::fromStdString(warning));
             }
