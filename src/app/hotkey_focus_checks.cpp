@@ -1,6 +1,7 @@
 #include "app/hotkey_focus_checks.h"
 
 #include "app/hotkeys.h"
+#include "app/level_controller.h"
 #include "app/main_window.h"
 #include "app/project_controller.h"
 #include "app/stroke_controller.h"
@@ -10,9 +11,11 @@
 #include <QAction>
 #include <QApplication>
 #include <QDockWidget>
+#include <QElapsedTimer>
 #include <QGuiApplication>
 #include <QKeyEvent>
 #include <QScrollArea>
+#include <QSlider>
 #include <QSpinBox>
 #include <QToolButton>
 #include <QWindow>
@@ -43,6 +46,82 @@ QString focusName() {
     const QWidget* focus = QApplication::focusWidget();
     return focus == nullptr ? QStringLiteral("nothing")
                             : QString::fromLatin1(focus->metaObject()->className());
+}
+
+void ensureVisibleInScroll(QWidget* widget) {
+    for (QWidget* parent = widget->parentWidget(); parent != nullptr; parent = parent->parentWidget()) {
+        if (auto* scroll = qobject_cast<QScrollArea*>(parent)) {
+            scroll->ensureWidgetVisible(widget); // the settings scroll under the tray
+            settle();
+            return;
+        }
+    }
+}
+
+// QA 2026-10: after a click on the Strength slider, Page Down moved the slider (50 -> 40)
+// instead of stepping the level (MUDBOX_PARITY §8: Page Up/Down always step levels). The
+// arrows must still move the slider for keyboard users.
+void checkPageKeysAfterSliderClick(MainWindow* window, QDockWidget* dock, const QString& where,
+                                   QStringList& failures) {
+    QAction* stepDown = window->hotkeys()->action(QStringLiteral("mesh.stepDown"));
+    QAction* stepUp = window->hotkeys()->action(QStringLiteral("mesh.stepUp"));
+    QSlider* strength = nullptr;
+    for (QSlider* slider : dock->findChildren<QSlider*>()) {
+        if (slider->isVisible() && slider->accessibleName() ==
+                                       QCoreApplication::translate("cre::app::BrushDock", "Brush strength")) {
+            strength = slider;
+            break;
+        }
+    }
+    if (strength == nullptr || stepDown == nullptr || stepUp == nullptr) {
+        failures << QStringLiteral("%1: no visible Strength slider or level step commands").arg(where);
+        return;
+    }
+    StrokeController* strokes = window->strokes();
+    const float strengthBefore = strokes->activePreset().strength;
+    int stepsDown = 0;
+    int stepsUp = 0;
+    const QMetaObject::Connection down =
+        QObject::connect(stepDown, &QAction::triggered, [&stepsDown] { ++stepsDown; });
+    const QMetaObject::Connection up =
+        QObject::connect(stepUp, &QAction::triggered, [&stepsUp] { ++stepsUp; });
+    ensureVisibleInScroll(strength);
+    clickLikeUser(strength); // a click on the groove also moves the handle: measure from here
+    if (QApplication::focusWidget() != strength) {
+        failures << QStringLiteral("%1: clicking the Strength slider did not focus it (focus on %2)")
+                        .arg(where, focusName());
+    }
+    const int clicked = strength->value();
+    const auto waitForLevels = [window] {
+        QElapsedTimer timer;
+        timer.start();
+        while (window->levels()->busy() && timer.elapsed() < 30'000) {
+            QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
+        }
+    };
+    pressLikeUser(Qt::Key_PageDown, QString());
+    waitForLevels(); // the level commands are disabled while a level is shown
+    pressLikeUser(Qt::Key_PageUp, QString());
+    waitForLevels();
+    if (stepsDown != 1 || stepsUp != 1 || strength->value() != clicked) {
+        failures << QStringLiteral("%1: Page Down / Page Up after clicking the Strength slider stepped the "
+                                   "level %2 / %3 times and moved the slider %4 -> %5")
+                        .arg(where)
+                        .arg(stepsDown)
+                        .arg(stepsUp)
+                        .arg(clicked)
+                        .arg(strength->value());
+    }
+    pressLikeUser(Qt::Key_Left, QString());
+    if (strength->value() != clicked - strength->singleStep() && clicked > strength->minimum()) {
+        failures << QStringLiteral("%1: Left on the focused Strength slider moved it %2 -> %3")
+                        .arg(where)
+                        .arg(clicked)
+                        .arg(strength->value());
+    }
+    QObject::disconnect(down);
+    QObject::disconnect(up);
+    strokes->setStrength(strengthBefore);
 }
 
 } // namespace
@@ -162,13 +241,7 @@ void checkHotkeysAfterPanelClick(MainWindow* window, QStringList& notes, QString
         failures << QStringLiteral("%1: no visible brush size box").arg(where);
     } else {
         const float sizeBefore = strokes->activePreset().size;
-        for (QWidget* parent = size->parentWidget(); parent != nullptr; parent = parent->parentWidget()) {
-            if (auto* scroll = qobject_cast<QScrollArea*>(parent)) {
-                scroll->ensureWidgetVisible(size); // the settings scroll under the tray
-                settle();
-                break;
-            }
-        }
+        ensureVisibleInScroll(size);
         clickLikeUser(size);
         // The spin box hands its focus to its line edit (its focus proxy).
         QWidget* focus = QApplication::focusWidget();
@@ -197,6 +270,7 @@ void checkHotkeysAfterPanelClick(MainWindow* window, QStringList& notes, QString
         }
         strokes->setSize(sizeBefore);
     }
+    checkPageKeysAfterSliderClick(window, dock, where, failures);
     QObject::disconnect(counting);
     if (QWidget* central = window->centralWidget()) {
         central->setFocus(Qt::OtherFocusReason); // the steps after this send keys to the viewport
@@ -204,7 +278,8 @@ void checkHotkeysAfterPanelClick(MainWindow* window, QStringList& notes, QString
     settle();
     notes << QStringLiteral(
                  "%1: B, W, X reached their commands from a focused tray button; 7, 3, B went into "
-                 "the size box")
+                 "the size box; Page Down/Up stepped the level from the clicked Strength slider, Left "
+                 "moved it")
                  .arg(where);
 }
 

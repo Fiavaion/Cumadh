@@ -295,7 +295,10 @@ QString hotkeySheetMarkdown(const HotkeyManager& hotkeys) {
         "- In the viewport, `Tab` brings the next tool tray (Sculpt Tools, Paint Tools) to the front, as in "
         "Mudbox. Paint Mode is `P`.\n"
         "- In panels and dialogs, `Tab` and `Shift+Tab` move the keyboard focus. From the viewport, "
-        "`Ctrl+Tab` moves it to the panels and `Shift+Tab` back.\n");
+        "`Ctrl+Tab` moves it to the panels and `Shift+Tab` back.\n"
+        "- A focused button, slider or list in a panel keeps only the keys that work it (`Space`, `Enter`, "
+        "the arrow keys); the single-key hotkeys, `PgUp` and `PgDown` included, still work. A text or "
+        "number box keeps what you type.\n");
     return out;
 }
 

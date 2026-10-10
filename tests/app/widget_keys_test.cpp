@@ -10,6 +10,7 @@
 #include <QKeyEvent>
 #include <QLineEdit>
 #include <QListWidget>
+#include <QPlainTextEdit>
 #include <QPushButton>
 #include <QSlider>
 #include <QSpinBox>
@@ -64,6 +65,7 @@ TEST_CASE("Buttons, check boxes, sliders and lists let single-key hotkeys throug
         CHECK_FALSE(keeps(widget, Qt::Key_X, Qt::NoModifier, QStringLiteral("x")));
         CHECK_FALSE(keeps(widget, Qt::Key_7, Qt::NoModifier, QStringLiteral("7")));
         CHECK_FALSE(keeps(widget, Qt::Key_D, Qt::ShiftModifier, QStringLiteral("D")));
+        CHECK_FALSE(keeps(widget, Qt::Key_F1)); // the guide
         // Commands with Ctrl, Alt or Meta always reach the hotkeys.
         CHECK_FALSE(keeps(widget, Qt::Key_S, Qt::ControlModifier));
         CHECK_FALSE(keeps(widget, Qt::Key_Space, Qt::ControlModifier));
@@ -77,12 +79,10 @@ TEST_CASE("Buttons, check boxes, sliders and lists let single-key hotkeys throug
         INFO(widget->metaObject()->className());
         CHECK(keeps(widget, Qt::Key_Space, Qt::NoModifier, QStringLiteral(" ")));
         CHECK(keeps(widget, Qt::Key_Return));
-        CHECK_FALSE(keeps(widget, Qt::Key_PageUp)); // §8 level up, which a button does not use
         CHECK_FALSE(keeps(widget, Qt::Key_Delete)); // §8 delete layer
     }
-    // A slider moves with arrows, Page Up/Down, Home and End, and is not pressed by Space.
+    // A slider moves with arrows, Home and End, and is not pressed by Space.
     CHECK(keeps(panel.slider, Qt::Key_Left));
-    CHECK(keeps(panel.slider, Qt::Key_PageUp));
     CHECK(keeps(panel.slider, Qt::Key_End));
     CHECK_FALSE(keeps(panel.slider, Qt::Key_Space, Qt::NoModifier, QStringLiteral(" ")));
     // A list: Space toggles the current row, arrows move, F2 renames, Delete removes.
@@ -105,9 +105,34 @@ TEST_CASE("Text boxes and spin boxes keep every key they can type", "[app][keys]
         CHECK(keeps(widget, Qt::Key_D, Qt::ShiftModifier, QStringLiteral("D")));
         CHECK(keeps(widget, Qt::Key_Space, Qt::NoModifier, QStringLiteral(" ")));
         CHECK(keeps(widget, Qt::Key_Delete));
-        CHECK(keeps(widget, Qt::Key_PageUp));
+        CHECK(keeps(widget, Qt::Key_Home)); // the caret
         CHECK_FALSE(keeps(widget, Qt::Key_S, Qt::ControlModifier));
     }
+}
+
+TEST_CASE("Page Up and Page Down step the level from every control but a multi-line text box",
+          "[app][keys]") {
+    // QA 2026-10: after a click on the Strength slider, Page Down moved the slider 50 -> 40
+    // instead of stepping down a level (MUDBOX_PARITY §8: Page Up/Down always step levels).
+    Panel panel;
+    QPlainTextEdit* notes = new QPlainTextEdit(&panel.root);
+    cre::app::keepKeysForWidgets(&panel.root);
+    for (QWidget* widget : {static_cast<QWidget*>(panel.tool), static_cast<QWidget*>(panel.push),
+                            static_cast<QWidget*>(panel.check), static_cast<QWidget*>(panel.slider),
+                            static_cast<QWidget*>(panel.spin), static_cast<QWidget*>(panel.line),
+                            static_cast<QWidget*>(panel.list), static_cast<QWidget*>(panel.choice),
+                            static_cast<QWidget*>(panel.editable)}) {
+        INFO(widget->metaObject()->className());
+        CHECK_FALSE(keeps(widget, Qt::Key_PageUp));
+        CHECK_FALSE(keeps(widget, Qt::Key_PageDown));
+    }
+    // The spin box's own text field, which has the focus after a click.
+    CHECK_FALSE(keeps(panel.spin->findChild<QLineEdit*>(), Qt::Key_PageDown));
+    // Sliders, spin boxes and lists keep their arrows for keyboard users.
+    CHECK(keeps(panel.slider, Qt::Key_Right));
+    CHECK(keeps(panel.spin, Qt::Key_Up));
+    CHECK(keeps(panel.list, Qt::Key_Up));
+    CHECK(keeps(notes, Qt::Key_PageDown)); // it scrolls the text being typed
 }
 
 TEST_CASE("The shared rule answers for widgets the filter is not on", "[app][keys]") {

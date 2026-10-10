@@ -78,34 +78,41 @@ bool widgetTakesKey(const QWidget* widget, const QKeyEvent* event) {
     if (key == Qt::Key_Tab || key == Qt::Key_Backtab) {
         return true; // focus moves on: never a keyboard trap
     }
+    if (key == Qt::Key_PageUp || key == Qt::Key_PageDown) {
+        // §8: Page Up/Down step the subdivision level wherever the focus is (QA 2026-10: after
+        // a click on the Strength slider, Page Down moved the slider). A slider, spin box or
+        // list still moves with its arrows; only a multi-line text box, which scrolls by
+        // pages while typing, keeps them. An unbound Page key still reaches the control.
+        return takesTyping(widget) && (qobject_cast<const QTextEdit*>(widget) != nullptr ||
+                                       qobject_cast<const QPlainTextEdit*>(widget) != nullptr);
+    }
     if (takesTyping(widget)) {
         return true;
     }
     const bool press = isOneOf(key, {Qt::Key_Space, Qt::Key_Select, Qt::Key_Return, Qt::Key_Enter});
     const bool arrow = isOneOf(key, {Qt::Key_Left, Qt::Key_Right, Qt::Key_Up, Qt::Key_Down});
     const bool ends = isOneOf(key, {Qt::Key_Home, Qt::Key_End});
-    const bool pages = isOneOf(key, {Qt::Key_PageUp, Qt::Key_PageDown});
     if (qobject_cast<const QAbstractButton*>(widget) != nullptr) { // push, tool, check and radio buttons
         return press || arrow;
     }
     if (qobject_cast<const QAbstractSlider*>(widget) != nullptr) {
-        return arrow || ends || pages;
+        return arrow || ends;
     }
     if (qobject_cast<const QTabBar*>(widget) != nullptr) {
         return arrow || ends;
     }
     if (qobject_cast<const QComboBox*>(widget) != nullptr) { // not editable (see takesTyping)
-        return press || arrow || ends || pages || key == Qt::Key_F4;
+        return press || arrow || ends || key == Qt::Key_F4;
     }
     if (qobject_cast<const QAbstractItemView*>(widget) != nullptr) {
-        return press || arrow || ends || pages || key == Qt::Key_F2 || key == Qt::Key_Delete;
+        return press || arrow || ends || key == Qt::Key_F2 || key == Qt::Key_Delete;
     }
     if (qobject_cast<const QLabel*>(widget) != nullptr) { // makeKeyboardReadable: the caret moves
         return arrow || ends;
     }
     // Cré's own controls (the falloff curve editor: arrows choose a point, Insert, +, =, -,
     // Delete and Backspace add and remove points).
-    return press || arrow || ends || pages ||
+    return press || arrow || ends ||
            isOneOf(key, {Qt::Key_Insert, Qt::Key_Delete, Qt::Key_Backspace, Qt::Key_Plus, Qt::Key_Minus,
                          Qt::Key_Equal});
 }

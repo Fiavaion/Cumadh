@@ -25,9 +25,11 @@ void keepKeysForWidgets(QWidget* root);
 // True if `widget`, focused, uses `key` itself, so a hotkey bound to that key must let it
 // through: every key without Ctrl/Alt/Meta for a text box, spin box or editable combo box;
 // Tab and Shift+Tab (focus moves) for every widget; for the others only the keys that
-// operate them (Space and Enter press a button; arrows, Page Up/Down, Home and End move a
-// slider or a list; F2 and Delete in a list; and so on). Letters and digits are never kept
-// outside text boxes: a list's type-to-search gives way to the hotkeys.
+// operate them (Space and Enter press a button; arrows, Home and End move a slider or a
+// list; F2 and Delete in a list; and so on). Letters and digits are never kept outside text
+// boxes: a list's type-to-search gives way to the hotkeys. Page Up/Down (§8 level stepping)
+// are kept only by a multi-line text box; F1 (help) and the digits by no control but a text
+// box.
 bool widgetTakesKey(const QWidget* widget, const QKeyEvent* key);
 
 // Makes a read-only label a Tab stop, so keyboard and screen-reader users can reach and
