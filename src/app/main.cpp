@@ -16,6 +16,7 @@
 #include "app/smoke_test.h"
 #include "app/viewport/vulkan_viewport.h"
 #include "app/vulkan_validation.h"
+#include "app/window_placement.h"
 #include "bake/tangent_space.h"
 #include "core/log/log.h"
 #include "core/mesh/tangents.h"
@@ -220,6 +221,10 @@ int main(int argc, char* argv[]) {
         window.viewport()->setPaintBudgetOverride(budget);
     }
     window.setTabletApiInUse(cre::platform::activeTabletApi());
+    // On a screen (TD-072): scripted runs on the primary one; the app where the system puts it,
+    // moved only when that is off every screen or when a screen it was on goes away.
+    cre::app::keepOnScreen(&window, smoke ? cre::app::WindowPlacement::PrimaryScreen
+                                          : cre::app::WindowPlacement::AsPlaced);
     window.show();
     if (session != nullptr) {
         window.startSession(session.get());

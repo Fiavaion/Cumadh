@@ -27,8 +27,8 @@ cre_set_warnings(cre_help)
 
 # cre_ui_settings: the interface settings that need no main window (PRD M6 preferences):
 # the colour theme (colour_theme.h), length units and the fields that show lengths
-# (length_units.h, length_spin_box.h), and WCAG contrast (colour_contrast.h). A library so
-# that cre_app_tests (tests/app) can test them.
+# (length_units.h, length_spin_box.h), WCAG contrast (colour_contrast.h) and keeping windows on
+# a screen (window_placement.h). A library so that cre_app_tests (tests/app) can test them.
 add_library(cre_ui_settings STATIC
   colour_contrast.h
   colour_contrast.cpp
@@ -37,7 +37,9 @@ add_library(cre_ui_settings STATIC
   length_units.h
   length_units.cpp
   length_spin_box.h
-  length_spin_box.cpp)
+  length_spin_box.cpp
+  window_placement.h
+  window_placement.cpp)
 set_target_properties(cre_ui_settings PROPERTIES AUTOMOC ON)
 target_include_directories(cre_ui_settings PUBLIC "${PROJECT_SOURCE_DIR}/src")
 target_link_libraries(cre_ui_settings PUBLIC Qt6::Widgets)
