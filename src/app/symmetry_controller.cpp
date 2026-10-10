@@ -322,22 +322,43 @@ void SymmetryController::describe() {
     case Choice::Tangent:
     case Choice::Topological: break;
     }
+    // Tangent and Topological both pair the halves by topology (ADR-012); the messages name
+    // the mode chosen (QA 2026-10: Tangent said "Topological mirror found").
+    const bool tangent = m_choice == Choice::Tangent;
     const std::optional<std::size_t> object = m_levels->targetObject();
     const LevelMirrors* topology =
         object && *object < m_objects.size() ? m_objects[*object].topology.get() : nullptr;
     if (topology == nullptr) {
-        setStatus(tr("No topological mirror found"),
-                  tr("No topological mirror found for this object: strokes sculpt one side. Choose Find "
-                     "Centre Edge, or Pick Centre Edge and click an edge on the centre line."));
+        const QString how =
+            tr("Choose Find Centre Edge, or Pick Centre Edge and click an edge on the centre line.");
+        if (tangent) {
+            setStatus(tr("No tangent mirror found"),
+                      tr("No mirror found for this object: tangent mirroring pairs its two halves by their "
+                         "topology, so strokes sculpt one side.") +
+                          QLatin1Char(' ') + how);
+        } else {
+            setStatus(tr("No topological mirror found"),
+                      tr("No topological mirror found for this object: strokes sculpt one side.") +
+                          QLatin1Char(' ') + how);
+        }
         return;
     }
     const MirrorMap& map = topology->baseMap();
     const QLocale locale;
     const QString paired = locale.toString(map.mappedVertices);
     const QString total = locale.toString(qulonglong(map.vertex.size()));
-    setStatus(tr("Topological: %1 of %2 paired").arg(paired, total),
-              tr("Topological mirror found: %1 of %2 base vertices paired, %3 on the centre line.")
-                  .arg(paired, total, locale.toString(map.centreVertices)));
+    const QString centre = locale.toString(map.centreVertices);
+    if (tangent) {
+        setStatus(
+            tr("Tangent: %1 of %2 paired").arg(paired, total),
+            tr("Tangent mirror: strokes are mirrored along the surface between the halves; %1 of %2 base "
+               "vertices paired, %3 on the centre line.")
+                .arg(paired, total, centre));
+    } else {
+        setStatus(tr("Topological: %1 of %2 paired").arg(paired, total),
+                  tr("Topological mirror found: %1 of %2 base vertices paired, %3 on the centre line.")
+                      .arg(paired, total, centre));
+    }
 }
 
 } // namespace cre::app
