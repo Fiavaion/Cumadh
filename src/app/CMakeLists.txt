@@ -185,6 +185,8 @@ add_executable(cre
   camera_dock.cpp
   hotkeys.h
   hotkeys.cpp
+  hotkey_focus_checks.h
+  hotkey_focus_checks.cpp
   import_options_dialog.h
   import_options_dialog.cpp
   item_delegate.h

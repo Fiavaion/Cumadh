@@ -34,10 +34,10 @@ namespace {
 constexpr int kIdRole = Qt::UserRole;
 constexpr int kMinimumRows = 4; // the list's least height, in rows
 
-// Keeps unmodified keys with the focused list (Space toggles the current layer's
-// visibility, arrows move) instead of the viewport's single-key hotkeys, like
-// keepKeysForWidgets, except the keys bound to the panel's own commands (Delete deletes
-// the current layer), which must still reach their actions.
+// Keeps the keys the focused list uses (Space toggles the current layer's visibility,
+// arrows move) from the viewport's single-key hotkeys, like keepKeysForWidgets
+// (widget_keys.h), except the keys bound to the panel's own commands (Delete deletes the
+// current layer), which must still reach their actions.
 class ListKeys final : public QObject {
   public:
     ListKeys(QWidget* dock, QObject* parent) : QObject(parent), m_dock(dock) {}
@@ -46,10 +46,8 @@ class ListKeys final : public QObject {
     bool eventFilter(QObject* watched, QEvent* event) override {
         if (event->type() == QEvent::ShortcutOverride) {
             const auto* key = static_cast<QKeyEvent*>(event);
-            const Qt::KeyboardModifiers commandModifiers =
-                Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier;
-            if (key->modifiers() & commandModifiers) {
-                return QObject::eventFilter(watched, event);
+            if (!widgetTakesKey(qobject_cast<QWidget*>(watched), key)) {
+                return QObject::eventFilter(watched, event); // a hotkey (B, W, X...) or a command
             }
             const QKeySequence pressed(key->keyCombination());
             for (const QAction* action : m_dock->actions()) {

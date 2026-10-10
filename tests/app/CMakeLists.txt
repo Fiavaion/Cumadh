@@ -6,7 +6,8 @@
 # (cre_recovery, ADR-028: numbering and pruning, which copies a later start offers; the recovery
 # prompt's Discard), and the
 # colour theme and length units (cre_ui_settings, PRD M6 preferences) and keeping windows on a
-# screen (cre_ui_settings, TD-072). Built into
+# screen (cre_ui_settings, TD-072), and which keys a focused panel control keeps from the
+# single-key hotkeys (widget_keys.h, QA 2026-10 B1). Built into
 # cre's folder, where the build has put Qt's DLLs and platform plugin. No GPU: it runs everywhere.
 add_executable(cre_app_tests
   app_tests_main.cpp
@@ -16,6 +17,7 @@ add_executable(cre_app_tests
   recovery_folders_test.cpp
   tutorial_steps_test.cpp
   ui_settings_test.cpp
+  widget_keys_test.cpp
   window_placement_test.cpp
   # The recovery prompt (ADR-028) is part of cre, not of a library: compiled in here too, with
   # the keyboard helper it uses, so its Discard can be tested without the main window.

@@ -688,3 +688,9 @@ retrospectively.
   timer) both raised the resolution in-process; a bare probe waited 15 ms (review B1). Test short
   waits in a process with no GPU driver loaded, and keep benchmarks from raising the resolution
   themselves (their pen clock sleeps on a high-resolution waitable timer instead).
+- **LESSON-UI-018:** accepting `QEvent::ShortcutOverride` for "every key without Ctrl/Alt/Meta" on
+  panel controls, to let a focused button keep Space, also made every clicked button keep B, W, X
+  and the digits, so the first single-key hotkey after any panel click was swallowed (QA B1; the
+  tutorial's step 2 hit it). Keep only the keys each widget kind uses (text boxes everything they
+  can type; buttons Space/Enter/arrows; lists and sliders their navigation keys), and test hotkeys
+  after a real click through the platform input path, not with `QAction::trigger()`.

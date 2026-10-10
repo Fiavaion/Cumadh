@@ -6,6 +6,7 @@
 #include "app/help/help_browser.h"
 #include "app/help/tutorial_controller.h"
 #include "app/help/tutorial_dock.h"
+#include "app/hotkey_focus_checks.h"
 #include "app/hotkeys.h"
 #include "app/level_controller.h"
 #include "app/lighting_controller.h"
@@ -21,6 +22,7 @@
 #include "paint/channel.h"
 
 #include <QAction>
+#include <QApplication>
 #include <QCoreApplication>
 #include <QDir>
 #include <QElapsedTimer>
@@ -32,6 +34,7 @@
 #include <QSpinBox>
 #include <QTextBrowser>
 #include <QTimer>
+#include <QToolButton>
 #include <QWindow>
 
 // QWindowSystemInterface is Qt's (semi-public, "qpa") entry point for platform input;
@@ -269,13 +272,38 @@ bool TutorialSmokeTest::steps() {
     check(!m_window->project()->isModified(), QStringLiteral("looking around marked the scene modified"));
     m_window->viewport()->frameAll(); // the head in view again for the strokes
 
-    // The Sculpt brush, B then a drag (size), M then a drag (strength): §8.
-    trigger(QStringLiteral("brush.sculpt"));
-    trigger(QStringLiteral("brush.adjustSize"));
+    // The Sculpt brush clicked in the Sculpt Tools panel, as the step says, then B and a drag
+    // (size), M and a drag (strength): §8. The click focuses the button and the keys go through
+    // Qt's platform input path (QA 2026-10 B1: the focused button kept the first B, so the drag
+    // sculpted instead of sizing the brush).
+    QToolButton* sculptButton = trayButton(m_window, QStringLiteral("brush.sculpt"));
+    if (sculptButton == nullptr) {
+        check(false, QStringLiteral("no Sculpt button in the Sculpt Tools panel"));
+        return false;
+    }
+    clickLikeUser(sculptButton);
+    check(strokes->brush() == sculpt::BrushKind::Sculpt,
+          QStringLiteral("clicking the Sculpt button did not choose the Sculpt brush"));
+    check(QApplication::focusWidget() == sculptButton,
+          QStringLiteral(
+              "clicking the Sculpt button did not focus it, so step 2 does not test B after a click"));
+    const float sizeBefore = strokes->activePreset().size;
+    const float strengthBefore = strokes->activePreset().strength;
+    pressLikeUser(Qt::Key_B, QStringLiteral("b"));
     drag(Qt::LeftButton, Qt::NoModifier, centre(), centre() + QPointF(40, 0));
-    trigger(QStringLiteral("brush.adjustStrength"));
+    strokes->waitForStrokes();
+    check(strokes->activePreset().size != sizeBefore,
+          QStringLiteral("B then a drag after clicking the Sculpt button did not change the brush size"));
+    check(!m_window->project()->isModified(),
+          QStringLiteral(
+              "B then a drag after clicking the Sculpt button sculpted instead of sizing the brush"));
+    pressLikeUser(Qt::Key_M, QStringLiteral("m"));
     drag(Qt::LeftButton, Qt::NoModifier, centre(), centre() + QPointF(20, 0));
+    strokes->waitForStrokes();
+    check(strokes->activePreset().strength != strengthBefore,
+          QStringLiteral("M then a drag did not change the brush strength"));
     check(waitIdle(30000), QStringLiteral("not idle after sizing the brush"));
+    check(!m_window->project()->isModified(), QStringLiteral("sizing the brush marked the scene modified"));
     if (!waitForStep(2, QStringLiteral("Set up the Sculpt brush"))) {
         return false;
     }

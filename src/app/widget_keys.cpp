@@ -1,12 +1,52 @@
 #include "app/widget_keys.h"
 
+#include <QAbstractButton>
+#include <QAbstractItemView>
+#include <QAbstractSlider>
+#include <QAbstractSpinBox>
+#include <QComboBox>
 #include <QKeyEvent>
+#include <QKeySequenceEdit>
 #include <QLabel>
+#include <QLineEdit>
 #include <QObject>
+#include <QPlainTextEdit>
+#include <QTabBar>
+#include <QTextEdit>
 #include <QWidget>
+
+#include <initializer_list>
 
 namespace cre::app {
 namespace {
+
+bool isOneOf(int key, std::initializer_list<int> keys) {
+    for (const int candidate : keys) {
+        if (key == candidate) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// A widget that takes typed text or values: every printable key belongs to it.
+bool takesTyping(const QWidget* widget) {
+    if (qobject_cast<const QLineEdit*>(widget) != nullptr ||
+        qobject_cast<const QAbstractSpinBox*>(widget) != nullptr ||
+        qobject_cast<const QKeySequenceEdit*>(widget) != nullptr) {
+        return true;
+    }
+    if (const auto* combo = qobject_cast<const QComboBox*>(widget)) {
+        return combo->isEditable();
+    }
+    if (const auto* text = qobject_cast<const QTextEdit*>(widget)) {
+        return !text->isReadOnly();
+    }
+    if (const auto* text = qobject_cast<const QPlainTextEdit*>(widget)) {
+        return !text->isReadOnly();
+    }
+    return false;
+}
 
 class KeepKeysFilter final : public QObject {
   public:
@@ -16,9 +56,7 @@ class KeepKeysFilter final : public QObject {
     bool eventFilter(QObject* watched, QEvent* event) override {
         if (event->type() == QEvent::ShortcutOverride) {
             const auto* key = static_cast<QKeyEvent*>(event);
-            const Qt::KeyboardModifiers commandModifiers =
-                Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier;
-            if (!(key->modifiers() & commandModifiers)) {
+            if (widgetTakesKey(qobject_cast<QWidget*>(watched), key)) {
                 event->accept(); // the focused widget gets this key as a normal key press
                 return true;
             }
@@ -30,6 +68,47 @@ class KeepKeysFilter final : public QObject {
 constexpr const char* kFocusFrameProperty = "creFocusFrame";
 
 } // namespace
+
+bool widgetTakesKey(const QWidget* widget, const QKeyEvent* event) {
+    const Qt::KeyboardModifiers commandModifiers = Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier;
+    if (widget == nullptr || (event->modifiers() & commandModifiers)) {
+        return false;
+    }
+    const int key = event->key();
+    if (key == Qt::Key_Tab || key == Qt::Key_Backtab) {
+        return true; // focus moves on: never a keyboard trap
+    }
+    if (takesTyping(widget)) {
+        return true;
+    }
+    const bool press = isOneOf(key, {Qt::Key_Space, Qt::Key_Select, Qt::Key_Return, Qt::Key_Enter});
+    const bool arrow = isOneOf(key, {Qt::Key_Left, Qt::Key_Right, Qt::Key_Up, Qt::Key_Down});
+    const bool ends = isOneOf(key, {Qt::Key_Home, Qt::Key_End});
+    const bool pages = isOneOf(key, {Qt::Key_PageUp, Qt::Key_PageDown});
+    if (qobject_cast<const QAbstractButton*>(widget) != nullptr) { // push, tool, check and radio buttons
+        return press || arrow;
+    }
+    if (qobject_cast<const QAbstractSlider*>(widget) != nullptr) {
+        return arrow || ends || pages;
+    }
+    if (qobject_cast<const QTabBar*>(widget) != nullptr) {
+        return arrow || ends;
+    }
+    if (qobject_cast<const QComboBox*>(widget) != nullptr) { // not editable (see takesTyping)
+        return press || arrow || ends || pages || key == Qt::Key_F4;
+    }
+    if (qobject_cast<const QAbstractItemView*>(widget) != nullptr) {
+        return press || arrow || ends || pages || key == Qt::Key_F2 || key == Qt::Key_Delete;
+    }
+    if (qobject_cast<const QLabel*>(widget) != nullptr) { // makeKeyboardReadable: the caret moves
+        return arrow || ends;
+    }
+    // Cré's own controls (the falloff curve editor: arrows choose a point, Insert, +, =, -,
+    // Delete and Backspace add and remove points).
+    return press || arrow || ends || pages ||
+           isOneOf(key, {Qt::Key_Insert, Qt::Key_Delete, Qt::Key_Backspace, Qt::Key_Plus, Qt::Key_Minus,
+                         Qt::Key_Equal});
+}
 
 void keepKeysForWidgets(QWidget* root) {
     auto* filter = new KeepKeysFilter(root);

@@ -6,6 +6,7 @@
 #include "app/curve_editor_checks.h"
 #include "app/dialog_fit_checks.h"
 #include "app/dock_checks.h"
+#include "app/hotkey_focus_checks.h"
 #include "app/hotkeys.h"
 #include "app/item_delegate.h"
 #include "app/main_window.h"
@@ -626,6 +627,7 @@ QStringList runUiChecks(MainWindow* window, const QString& outputDirectory, QStr
     checkStrokeSettings(window, notes, failures);
     checkMnemonicFocusInView(window, notes, failures);
     checkPanelKeyboard(window, notes, failures);
+    checkHotkeysAfterPanelClick(window, notes, failures);
     checkDialogsFit(window, outputDirectory, notes, failures);
     checkMirrorStatus(window, failures);
     return failures;
