@@ -631,3 +631,9 @@ retrospectively.
 - **LESSON-TEST-042:** `QScreen::grabWindow` of the main window shows the Vulkan viewport (a native
   child window drawn by its swapchain) as a blank rectangle on Windows; the panels around it grab fine.
   Look at the viewport through its read-back frames (`--smoke-output`'s `nav_*.png`), not a window grab.
+- **LESSON-ARCH-013:** a start-up cleanup that deletes user data by inference ("its file was
+  saved since, so the crash copy is stale") is wrong in exactly the case it exists for: the user
+  chose Later, opened the older file and saved it, and the inference deleted the only copy of the
+  crash-lost work without a prompt (M6 review). Recovery data is offered, marked with what the app
+  inferred, and deleted by the user; automatic cleanup only for marked copies and only after a long
+  age (recovery.h, ADR-028 amendment).
