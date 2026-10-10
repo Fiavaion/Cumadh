@@ -244,8 +244,11 @@ int main(int argc, char* argv[]) {
         }
     }
 
-    if (!smoke && meshPath.isEmpty()) {
-        window.tutorial()->startIfFirstRun(); // first launch: the tutorial scene and panel
+    // First launch: the tutorial scene and panel; but not over the recovery prompt after a
+    // crash (QA 2026-10), where it would replace the scene being recovered: it then starts at
+    // the next launch, or from Help > Start Tutorial.
+    if (!smoke && meshPath.isEmpty() && !window.recoveryPending()) {
+        window.tutorial()->startIfFirstRun();
     }
     const std::unique_ptr<QObject> scriptedRun =
         cre::app::startScriptedRun(&window, run, smokeOptions, recoveryOptions, parser);

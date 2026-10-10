@@ -46,6 +46,10 @@ void MainWindow::applyAutosavePreferences(const AutosavePreferences& preferences
     }
 }
 
+bool MainWindow::recoveryPending() const {
+    return m_session != nullptr && m_session->active() && !m_session->findOrphans().empty();
+}
+
 void MainWindow::offerRecovery() {
     if (m_session == nullptr || !m_session->active()) {
         return;
