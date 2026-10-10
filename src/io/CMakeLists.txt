@@ -22,6 +22,8 @@ add_library(cre_io STATIC
   file_util.cpp
   image/image_io.h
   image/image_io.cpp
+  image/image_tiles.h
+  image/image_tiles.cpp
   image/udim.h
   image/udim.cpp
   import.h

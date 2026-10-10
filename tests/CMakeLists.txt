@@ -56,6 +56,7 @@ add_executable(cre_headless
   io/export_test.cpp
   io/fbx_test.cpp
   io/image_io_test.cpp
+  io/image_tiles_test.cpp
   io/import_test.cpp
   io/obj_test.cpp
   io/ply_test.cpp
