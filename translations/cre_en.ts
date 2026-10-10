@@ -2013,6 +2013,45 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
 </context>
 <context>
+    <name>cre::app::LengthUnits</name>
+    <message>
+        <source> cm</source>
+        <extracomment>The unit after a length&apos;s number: centimetres</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source> mm</source>
+        <extracomment>The unit after a length&apos;s number: millimetres</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source> m</source>
+        <extracomment>The unit after a length&apos;s number: metres</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source> in</source>
+        <extracomment>The unit after a length&apos;s number: inches</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Centimetres (cm)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Millimetres (mm)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Metres (m)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Inches (in)</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>cre::app::LevelController</name>
     <message>
         <source>New Paint Layer</source>
@@ -2595,6 +2634,10 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Ctrl+Tab moves the keyboard focus to the panels, Shift+Tab back; Tab brings the next tool tray to the front</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Subdivision level</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2620,6 +2663,10 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
     <message>
         <source>A remesh is still running.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A displacement map is still being imported.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3249,6 +3296,19 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
     <message>
         <source>This object has no UVs, so it cannot be painted.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Next Tool Tra&amp;y</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bring the next tool tray (Sculpt Tools, Paint Tools) to the front</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tool tray: %1</source>
+        <extracomment>%1 a panel&apos;s title, such as &quot;Paint Tools&quot;</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4308,7 +4368,43 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>System</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Light</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Dark</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Colour theme</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>System follows the light or dark setting of the operating system. The 3D viewport keeps its own colours in every theme.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Length units</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The unit for lengths such as the clipping planes and the map extraction distances. One scene unit is one centimetre, as in exported FBX files.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Autosave &amp;every:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Colour theme:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Length &amp;units:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
