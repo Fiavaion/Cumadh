@@ -1,8 +1,12 @@
 #include "app/smoke_autosave.h"
 
+#include "app/alpha_shelf.h"
 #include "app/autosave_controller.h"
+#include "app/brush_presets.h"
+#include "app/hotkeys.h"
 #include "app/level_controller.h"
 #include "app/main_window.h"
+#include "app/preferences/app_preferences.h"
 #include "app/project_controller.h"
 #include "app/recovery_checks.h"
 #include "app/recovery_dialog.h"
@@ -116,6 +120,27 @@ void AutosaveSmokeTest::buildCrashSteps() {
     StrokeController* strokes = m_window->strokes();
     const QString autosaveRoot = QDir(dataDirectory()).filePath(QStringLiteral("autosave"));
 
+    // Review F3: with --profile, every folder and file Cré keeps for the user is in the profile.
+    m_steps.push_back(
+        {QStringLiteral("every user folder and file is in the profile"), [] {},
+         [this]() -> QString {
+             if (!hasProfileDirectory()) {
+                 return QStringLiteral("there is no profile");
+             }
+             const QString profile = QFileInfo(dataDirectory()).absoluteFilePath() + QLatin1Char('/');
+             const QStringList locations{configDirectory(), HotkeyManager::filePath(),
+                                         m_window->brushPresets()->folder(), m_window->stamps()->userFolder(),
+                                         m_window->stencils()->userFolder()};
+             QStringList outside;
+             for (const QString& location : locations) {
+                 if (!QFileInfo(location).absoluteFilePath().startsWith(profile)) {
+                     outside << location;
+                 }
+             }
+             return outside.isEmpty()
+                        ? QString()
+                        : QStringLiteral("outside the profile: %1").arg(outside.join(QStringLiteral(", ")));
+         }});
     m_steps.push_back({QStringLiteral("nothing is autosaved without a change"),
                        [this] { m_quietUntil = now() + 1500; },
                        [=, this]() -> QString {

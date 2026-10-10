@@ -9,6 +9,7 @@
 #include "app/level_controller.h"
 #include "app/main_window.h"
 #include "app/objects_dock.h"
+#include "app/preferences/app_preferences.h"
 #include "app/preset_dock.h"
 #include "app/qt_paths.h"
 #include "app/stamp_dock.h"
@@ -220,7 +221,7 @@ std::vector<render::Rgb8> StampsSmokeTest::frame(const QString& name) {
 
 // A 96-quad sphere at level 2, framed, without grid; the user's folders emptied.
 bool StampsSmokeTest::load() {
-    const QDir config(QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation));
+    const QDir config(configDirectory());
     for (const QString& folder :
          {QStringLiteral("stamps"), QStringLiteral("stencils"), QStringLiteral("brushes")}) {
         QDir(config.filePath(folder)).removeRecursively();

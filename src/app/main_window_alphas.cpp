@@ -16,6 +16,7 @@
 #include "app/objects_dock.h"
 #include "app/paint_layers_dock.h"
 #include "app/paint_tools_dock.h"
+#include "app/preferences/app_preferences.h"
 #include "app/preset_dock.h"
 #include "app/stamp_dock.h"
 #include "app/stencil_controller.h"
@@ -27,14 +28,13 @@
 #include <QAction>
 #include <QDir>
 #include <QMenu>
-#include <QStandardPaths>
 #include <QStatusBar>
 
 namespace cre::app {
 namespace {
 
 QString userFolder(const QString& name) {
-    return QDir(QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation)).filePath(name);
+    return QDir(configDirectory()).filePath(name); // honours --profile
 }
 
 } // namespace

@@ -1,12 +1,12 @@
 #include "app/brush_presets.h"
 
+#include "app/preferences/app_preferences.h"
 #include "app/qt_paths.h"
 #include "core/scene/scene.h"
 
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
-#include <QStandardPaths>
 
 #include <algorithm>
 #include <string>
@@ -32,8 +32,7 @@ BrushPresets::BrushPresets(QString folder, QObject* parent)
     : QObject(parent), m_folder(std::move(folder)), m_defaults(sculpt::defaultBrushLibrary()) {}
 
 QString BrushPresets::defaultFolder() {
-    return QDir(QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation))
-        .filePath(QStringLiteral("brushes"));
+    return QDir(configDirectory()).filePath(QStringLiteral("brushes")); // honours --profile
 }
 
 bool BrushPresets::load(QString* error) {

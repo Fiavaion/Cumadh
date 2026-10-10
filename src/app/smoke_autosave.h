@@ -6,6 +6,8 @@
 // (tests/app/autosave_smoke.cmake).
 //
 // Crash (first run), on the generated recovery scene (recovery_checks.h):
+//   0. every folder and file kept for the user (configuration, hotkeys, brush presets, user
+//      stamps and stencils) is in the profile (review F3);
 //   1. the viewport draws; with no change, no autosave is taken over several intervals;
 //   2. a Sculpt stroke through the mouse path; an autosave follows (the interval is
 //      shortened to 200 ms), into the session's folder in the profile; the project is still

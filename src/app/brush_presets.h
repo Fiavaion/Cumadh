@@ -5,8 +5,8 @@
 //
 // Two libraries: the default one (sculpt::defaultBrushLibrary, the 17 brushes under
 // their MUDBOX_PARITY §3 names), which is built in and read-only, and the user's, kept
-// in <config>/brushes (QStandardPaths::AppConfigLocation; scripted runs use Qt's test
-// locations) as a cre-brush-library folder, written after every change. Names are
+// in <config>/brushes (configDirectory(), app_preferences.h: the profile's with --profile,
+// Qt's test locations in scripted runs) as a cre-brush-library folder, written after every change. Names are
 // unique across both: saving or importing a preset named like one already there gives
 // it the Object List's "_02" suffix (sculpt::BrushLibrary::add).
 //
