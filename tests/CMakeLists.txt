@@ -196,9 +196,12 @@ add_test(NAME cre_sources_include_zip_library_only_in_zip_archive
 add_executable(cre_fbx_export_sample io/fbx_export_sample.cpp)
 target_link_libraries(cre_fbx_export_sample PRIVATE cre_core cre_paint cre_io)
 cre_set_warnings(cre_fbx_export_sample)
+# Any installed Blender version (the folder is named "Blender <version>"), newest first.
+file(GLOB cre_blender_dirs LIST_DIRECTORIES true
+  "C:/Program Files/Blender Foundation/Blender*" "D:/Program Files/Blender Foundation/Blender*")
+list(SORT cre_blender_dirs COMPARE NATURAL ORDER DESCENDING)
 find_program(CRE_BLENDER NAMES blender blender.exe
-  HINTS "D:/Program Files/Blender Foundation/Blender 5.1" "C:/Program Files/Blender Foundation/Blender 5.1"
-        "/Applications/Blender.app/Contents/MacOS"
+  HINTS ${cre_blender_dirs} "/Applications/Blender.app/Contents/MacOS"
   DOC "Blender, for the FBX import check (optional)")
 add_test(NAME cre_fbx_export_imports_in_blender
   COMMAND "${CMAKE_COMMAND}"
