@@ -3,6 +3,7 @@
 #include "app/autosave_controller.h"
 #include "app/brush_dock.h"
 #include "app/camera_dock.h"
+#include "app/displacement_import_controller.h"
 #include "app/export_controller.h"
 #include "app/extract_maps_controller.h"
 #include "app/falloff_dock.h"
@@ -178,6 +179,10 @@ QString MainWindow::sceneChangeRefused() const {
     }
     if (m_remesh != nullptr && m_remesh->busy()) {
         return tr("A remesh is still running.");
+    }
+    // Its job reads the mesh and then adds a layer: no autosave copy or new scene meanwhile.
+    if (m_displacementImport != nullptr && m_displacementImport->busy()) {
+        return tr("A displacement map is still being imported.");
     }
     return {};
 }

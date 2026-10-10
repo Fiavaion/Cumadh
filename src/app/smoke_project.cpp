@@ -1,4 +1,5 @@
 #include "app/smoke_project.h"
+#include "app/autosave_controller.h"
 
 #include "app/background_job.h"
 #include "app/displacement_import_controller.h"
@@ -12,6 +13,7 @@
 #include "app/material_controller.h"
 #include "app/project_controller.h"
 #include "app/qt_paths.h"
+#include "app/recovery.h"
 #include "app/viewport/vulkan_viewport.h"
 #include "core/scene/scene.h"
 #include "core/undo/layer_commands.h"
@@ -218,13 +220,21 @@ ProjectSmokeTest::ProjectSmokeTest(MainWindow* window, QString outputDirectory)
         m_exported = ok ? 1 : 0;
         m_lastMessage = text;
     });
-    if (auto* import = window->findChild<DisplacementImportController*>()) {
-        connect(import, &DisplacementImportController::finished, this, [this](bool ok, const QString& text) {
-            m_imported = ok ? 1 : 0;
-            m_lastMessage = text;
-        });
-    }
+    connect(window->displacementImport(), &DisplacementImportController::finished, this,
+            [this](bool ok, const QString& text) {
+                m_imported = ok ? 1 : 0;
+                m_lastMessage = text;
+            });
+    // An autosave of the smoke's own (scripted runs have none), in its temporary folder, so
+    // step 6 can ask for one while the import job runs: it must be deferred (ADR-028, ADR-031).
+    m_session = std::make_unique<RecoverySession>(m_folder.filePath(QStringLiteral("profile")));
+    m_autosave = std::make_unique<AutosaveController>(
+        nullptr, window->viewport(), window->project(), window->levels(), window->materials(),
+        window->lighting(), m_session.get(), [window] { return window->sceneChangeRefused(); });
+    m_autosave->setIntervalForTesting(3'600'000); // on, but only autosaveNow() below takes one
 }
+
+ProjectSmokeTest::~ProjectSmokeTest() = default;
 
 void ProjectSmokeTest::start() {
     if (!m_folder.isValid()) {
@@ -524,7 +534,11 @@ void ProjectSmokeTest::addImportSteps() {
              request.settings.scale = 0.2f;
              request.settings.level = kLevel;
              request.layerName = layerName;
-             m_window->findChild<DisplacementImportController*>()->run(request);
+             m_window->displacementImport()->run(request);
+             // The scene changed since the last autosave (the extraction set the material's
+             // normal map) and differs from its file: only the running job may defer it.
+             m_refusedDuringImport = m_window->sceneChangeRefused();
+             m_autosavedDuringImport = m_autosave->autosaveNow(&m_autosaveWhy);
          },
          [=, this]() -> QString {
              if (m_imported < 0 || m_window->levels()->busy()) {
@@ -533,6 +547,20 @@ void ProjectSmokeTest::addImportSteps() {
              if (m_imported == 0) {
                  return m_lastMessage;
              }
+             if (m_refusedDuringImport.isEmpty() || m_autosavedDuringImport ||
+                 m_autosaveWhy != m_refusedDuringImport) {
+                 return QStringLiteral("an autosave asked for during the import was not deferred by it "
+                                       "(refusal '%1', autosave %2: '%3')")
+                     .arg(m_refusedDuringImport,
+                          m_autosavedDuringImport ? QStringLiteral("taken") : QStringLiteral("not taken"),
+                          m_autosaveWhy);
+             }
+             // Once the job has finished the same request is taken (so the import was the reason).
+             QString why;
+             if (!m_autosave->autosaveNow(&why)) {
+                 return QStringLiteral("no autosave after the import: %1").arg(why);
+             }
+             m_autosave->waitForWriteForTesting();
              const LayerStack& stack = m_window->viewport()->scene()->objects[0].mesh.layers(kLevel);
              if (stack.layers.empty() || stack.layers.back().name != layerName.toStdString()) {
                  return QStringLiteral("no layer named '%1' on level 2").arg(layerName);

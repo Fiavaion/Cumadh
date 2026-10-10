@@ -17,7 +17,8 @@
 //   6. Import Displacement Map as Layer (MUDBOX_PARITY §6, ADR-031) with that displacement
 //      map onto level 2: a new current layer of that name, level 2 moved and the frame
 //      changed; Edit > Undo brings back every position bit for bit and the frame before
-//      the import, Redo the imported positions bit for bit;
+//      the import, Redo the imported positions bit for bit; an autosave asked for while the
+//      import job runs is deferred with the window's refusal, and taken once it has finished;
 //   7. Export as FBX: the file reads back with the level's vertex count;
 //   8. the Extract Texture Maps, Import Displacement Map and Export dialogs: every control
 //      is a Tab stop with a name (its own, its label's or its text), and no two mnemonics
@@ -46,13 +47,16 @@ struct Scene;
 
 namespace cre::app {
 
+class AutosaveController;
 class MainWindow;
+class RecoverySession;
 
 class ProjectSmokeTest final : public QObject {
     Q_OBJECT
 
   public:
     ProjectSmokeTest(MainWindow* window, QString outputDirectory);
+    ~ProjectSmokeTest() override;
     void start();
 
   private:
@@ -73,6 +77,8 @@ class ProjectSmokeTest final : public QObject {
     MainWindow* m_window;
     QString m_outputDirectory;
     QTemporaryDir m_folder;
+    std::unique_ptr<RecoverySession> m_session; // after m_folder: destroyed before it
+    std::unique_ptr<AutosaveController> m_autosave;
     std::shared_ptr<Scene> m_original;
     std::vector<Step> m_steps;
     std::size_t m_step = 0;
@@ -85,6 +91,9 @@ class ProjectSmokeTest final : public QObject {
     int m_extracted = -1;
     int m_exported = -1;
     int m_imported = -1;
+    QString m_refusedDuringImport; // MainWindow::sceneChangeRefused() with the import running
+    bool m_autosavedDuringImport = false;
+    QString m_autosaveWhy;
     std::vector<Vec3> m_beforeImport; // level 2's positions
     std::vector<Vec3> m_afterImport;
     bool m_captureRequested = false;

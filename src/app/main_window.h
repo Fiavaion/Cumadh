@@ -24,6 +24,7 @@ class AutosaveController;
 class BrushDock;
 class BrushPresets;
 class CameraDock;
+class DisplacementImportController;
 class ExportController;
 class RemeshController;
 class ExtractMapsController;
@@ -122,6 +123,7 @@ class MainWindow final : public QMainWindow {
     PaintLayersDock* paintLayersDock() const { return m_paintLayersDock; }
     ProjectController* project() const { return m_project; }
     ExtractMapsController* extractMaps() const { return m_extractMaps; }
+    DisplacementImportController* displacementImport() const { return m_displacementImport; }
     RemeshController* remesh() const { return m_remesh; }
     GuideController* guides() const { return m_guides; }
     ExportController* exporter() const { return m_export; }
@@ -253,6 +255,7 @@ class MainWindow final : public QMainWindow {
     bool m_wasLit = false; // the shading before the lighting's last change
     ProjectController* m_project = nullptr;
     ExtractMapsController* m_extractMaps = nullptr;
+    DisplacementImportController* m_displacementImport = nullptr;
     ExportController* m_export = nullptr;
     UvController* m_uv = nullptr;
     UvLayoutDock* m_uvLayoutDock = nullptr;
