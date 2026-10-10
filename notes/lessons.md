@@ -620,3 +620,14 @@ retrospectively.
   page, so "Cré" arrives as "Cr?" and the run reports "No test cases matched" as a failure, although
   the test passes when run directly. Also: `LevelController::undoText()` carries the menu
   mnemonic ("&Undo …"); strip `&` before comparing it in a smoke test.
+- **LESSON-UI-015:** a widget with a style sheet keeps the palette it was polished with when the
+  application's palette changes: Cré's keyboard-readable labels (widget_keys.h) kept white text on
+  the Light theme's window (1.1:1) after starting under a dark Windows theme, while plain labels beside
+  them followed. Setting the same sheet again polishes them anew, but not from
+  `QStyleHints::colorSchemeChanged`: Qt emits it before it updates the widgets' palettes, so a repolish
+  queued from it still read the old colours. Repolish once the event loop is idle after a
+  `QEvent::ThemeChange` or `ApplicationPaletteChange` (colour_theme.cpp), and check a theme switch on
+  the real widgets' palettes, not only on `QApplication::palette()`.
+- **LESSON-TEST-042:** `QScreen::grabWindow` of the main window shows the Vulkan viewport (a native
+  child window drawn by its swapchain) as a blank rectangle on Windows; the panels around it grab fine.
+  Look at the viewport through its read-back frames (`--smoke-output`'s `nav_*.png`), not a window grab.

@@ -48,6 +48,17 @@ live, which helps to check a tablet. See [Troubleshooting](troubleshooting.md).
 by default, 1 to 60) control autosave; see
 [Saving, exporting and recovery](saving-and-exporting.md).
 
+**Colour theme**: **System** (the default) follows your computer's light or dark setting;
+**Light** and **Dark** choose one whatever the system uses. The change shows as soon as you click
+**OK**. The 3D viewport keeps its own dark background in every theme, so your model looks the
+same.
+
+**Length units**: **Centimetres** (the default), **Millimetres**, **Metres** or **Inches**, for the
+lengths Cré shows and you type: the near and far clipping planes in the Camera panel, and the
+search, occlusion and cavity distances in Extract Texture Maps. One unit of your model is one
+centimetre, as in Mudbox and Maya and in the FBX files Cré exports; the setting changes only how
+lengths are shown, never your model or its files. Brush sizes are in screen pixels, as in Mudbox.
+
 ## Where Cré keeps your settings
 
 | | Settings folder |

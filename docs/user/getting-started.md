@@ -35,6 +35,11 @@ Cré has one main window:
 **View > *name* Panel** shows any panel and moves the keyboard focus into it.
 **View > Close Panel** closes the panel that has the focus.
 
+Sculpt Tools and Paint Tools share one place, like Mudbox's tool trays: when the viewport has
+the keyboard focus (click in it), `Tab` brings the other one to the front (**View > Next Tool
+Tray**). In panels and dialogs `Tab` moves the keyboard focus as usual; from the viewport,
+`Ctrl+Tab` moves it to the panels and `Shift+Tab` back.
+
 ## Moving around the model
 
 Cré uses Mudbox's navigation by default (the Maya scheme):

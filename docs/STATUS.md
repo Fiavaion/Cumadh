@@ -1,6 +1,6 @@
 # STATUS.md: Cré
 
-Short and current. Updated 2026-10-10 (M6 under way on `m6`: installer, workflow smoke, macOS/Linux packaging (written, not yet run), autosave with its review fix pass, and the user guide and tutorial are all merged).
+Short and current. Updated 2026-10-10 (M6 under way on `m6`: installer, workflow smoke, macOS/Linux packaging (written, not yet run), autosave with its review fix pass, the user guide and tutorial, the displacement import, and theme, units and Tab are all merged).
 
 **2026-10-09: on the work desktop.** Restart notes in `000_start.md` in the repo root. Guide
 curves are merged into `m5` (below).
@@ -15,6 +15,21 @@ checks, as before. **New in the paint slice:** PRD M4's 8 k paint latency must i
 load and needed a user decision (TD-011): **resolved by GPU painting (ADR-023, below)**. **Merged since:** the export
 slice (`.cre` v1, OBJ/FBX export, Extract Texture Maps), its paint wired to
 `PaintController` as the one owner.
+
+### M6 final build slice (on `m6`, 2026-10-10)
+
+`m6-dispimport` merged (its LESSON-TEST-038 is now LESSON-TEST-041; `.ts` and `hotkeys.md`
+refreshed). **Autosave guard:** `sceneChangeRefused` also refuses while a displacement map
+imports (`MainWindow::displacementImport()`); `cre --smoke-project` asks for an autosave mid-import
+(deferred, then taken). **Preferences > General:** Colour theme (System/Light/Dark, live, Qt's
+colour scheme request; the viewport keeps its own colours) and Length units (cm/mm/m/in, display
+and entry only; one scene unit = 1 cm, as FBX export declares) for the clipping planes and
+Extract Texture Maps' distances. A theme switch left style-sheeted labels unreadable (LESSON-UI-015),
+fixed. **§8 Tab:** View > Next Tool Tray, viewport-only; Ctrl+Tab leaves the viewport. Crash files
+numbered, not clock-ordered. Verified (Windows MSVC debug, one build): non-GPU **666/666**
+(Blender check skipped), GPU **36/36** serially (`cre_smoke_freeze_scale2` passed this time);
+clang-format clean; files under 800 lines; `tools/package_windows.py`: `dist/Cre-0.0.1-x64.msi` (15.4 MiB); `tools/msi_smoke.ps1`: **PASS**. Open: TD-055 (theme fallback palette unrun off
+Windows), TD-056 (window grabs show the viewport blank).
 
 ### M6 integration: autosave and tutorial merged into `m6` (2026-10-10)
 
