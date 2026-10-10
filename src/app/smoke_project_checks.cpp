@@ -6,7 +6,9 @@
 #include "io/image/image_io.h"
 
 #include <QComboBox>
+#include <QCoreApplication>
 #include <QDir>
+#include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMessageBox>
@@ -104,6 +106,29 @@ QString checkDisplacementTypeGuess(QWidget* parent, const QString& folder) {
         return QStringLiteral("Import straight after pasting a one-channel map's path did not choose "
                               "Displacement and import (it says \"%1\")")
             .arg(typed.findChild<QLabel*>(QStringLiteral("importDisplacement.problem"))->text());
+    }
+
+    // QA 2026-10: a path from Windows 11's "Copy as path" comes in quotes and was refused as
+    // "no file". Leaving the field takes the path without its quotes and detects its type.
+    const auto samePath = [](const QString& a, const QString& b) {
+        return QDir::cleanPath(QDir::fromNativeSeparators(a)) ==
+               QDir::cleanPath(QDir::fromNativeSeparators(b));
+    };
+    DisplacementImportDialog quoted(QStringLiteral("grid"), 3, 2, folder, parent);
+    quoted.show();
+    auto* field = quoted.findChild<QLineEdit*>(QStringLiteral("importDisplacement.path"));
+    field->setText(QStringLiteral(" \"%1\" ").arg(QDir::toNativeSeparators(scalar)));
+    emit field->editingFinished();
+    if (!samePath(field->text(), scalar) ||
+        quoted.request().settings.kind != bake::DisplacementKind::Scalar) {
+        return QStringLiteral("a pasted quoted path left the field \"%1\" and did not choose Displacement")
+            .arg(field->text());
+    }
+    field->setText(QStringLiteral("\"%1\"").arg(QDir::toNativeSeparators(scalar))); // Import at once
+    quoted.accept();
+    if (quoted.result() != QDialog::Accepted || !samePath(quoted.request().path, scalar)) {
+        return QStringLiteral("Import of a quoted path was refused (it says \"%1\")")
+            .arg(quoted.findChild<QLabel*>(QStringLiteral("importDisplacement.problem"))->text());
     }
     return {};
 }

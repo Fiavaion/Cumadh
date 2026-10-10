@@ -1,6 +1,7 @@
 #include "app/extract_maps_dialog.h"
 
 #include "app/length_spin_box.h"
+#include "app/qt_paths.h"
 #include "app/scroll_focus.h"
 #include "app/widget_keys.h"
 #include "core/image/udim.h"
@@ -437,7 +438,7 @@ ExtractRequest ExtractMapsDialog::request() const {
     }
     out.depth = static_cast<MapDepth>(m_depth->currentIndex());
     out.format = static_cast<MapFormat>(m_format->currentIndex());
-    out.folder = m_folder->text().trimmed();
+    out.folder = typedPath(m_folder->text());
     out.baseName = m_baseName->text().trimmed();
     out.applyNormalToMaterial = m_applyToMaterial->isChecked() && m_normal->isChecked();
     return out;

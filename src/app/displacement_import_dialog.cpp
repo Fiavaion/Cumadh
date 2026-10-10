@@ -174,7 +174,7 @@ DisplacementImportDialog::DisplacementImportDialog(const QString& objectName, st
 
 void DisplacementImportDialog::syncControls() {
     m_baseLevel->setMaximum(m_level->value() - 1);
-    m_import->setEnabled(!m_path->text().trimmed().isEmpty());
+    m_import->setEnabled(!typedPath(m_path->text()).isEmpty());
 }
 
 void DisplacementImportDialog::browse() {
@@ -223,7 +223,10 @@ void DisplacementImportDialog::detectTypedPath() {
     // A path typed or pasted rather than browsed to: the same detection as Browse (QA 2026-10:
     // a typed vector map kept its type, a typed scalar map was refused). Not again for the
     // path already detected, so a type the user chose afterwards stays.
-    const QString typed = m_path->text().trimmed();
+    const QString typed = typedPath(m_path->text());
+    if (typed != m_path->text()) {
+        m_path->setText(typed); // a pasted "quoted path" (Windows 11 Copy as path), shown as used
+    }
     if (!typed.isEmpty() && typed != m_detectedPath) {
         setPath(typed);
     }
@@ -238,7 +241,7 @@ void DisplacementImportDialog::showProblem(const QString& text) {
 }
 
 QString DisplacementImportDialog::problem() const {
-    const QString path = m_path->text().trimmed();
+    const QString path = typedPath(m_path->text());
     if (!path.contains(QStringLiteral("<UDIM>")) && !QFileInfo(path).isFile()) {
         return tr("There is no file %1.").arg(QDir::toNativeSeparators(path));
     }
@@ -266,7 +269,7 @@ void DisplacementImportDialog::accept() {
 
 DisplacementImportRequest DisplacementImportDialog::request() const {
     DisplacementImportRequest request;
-    request.path = m_path->text().trimmed();
+    request.path = typedPath(m_path->text());
     const TypeChoice& type = kTypes[static_cast<std::size_t>(std::max(0, m_type->currentIndex()))];
     request.settings.kind = type.kind;
     request.settings.space = type.space;

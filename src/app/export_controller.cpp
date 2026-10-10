@@ -135,7 +135,7 @@ ExportDialog::ExportDialog(const QString& path, int highestLevel, QWidget* paren
 }
 
 void ExportDialog::formatChanged() {
-    QString path = m_path->text().trimmed();
+    QString path = typedPath(m_path->text());
     const QString wanted = m_format->currentIndex() == 1 ? QStringLiteral(".fbx") : QStringLiteral(".obj");
     const QFileInfo info(path);
     if (!path.isEmpty() && !path.endsWith(wanted, Qt::CaseInsensitive)) {
@@ -155,7 +155,7 @@ void ExportDialog::browse() {
 
 io::ExportOptions ExportDialog::options() const {
     io::ExportOptions out;
-    out.path = toPath(m_path->text().trimmed());
+    out.path = toPath(typedPath(m_path->text()));
     if (m_levelMode->currentIndex() == 1) {
         out.level = static_cast<std::size_t>(m_level->value());
     }
@@ -172,7 +172,10 @@ io::ExportOptions ExportDialog::options() const {
 }
 
 void ExportDialog::accept() {
-    const QString path = m_path->text().trimmed();
+    const QString path = typedPath(m_path->text());
+    if (path != m_path->text()) {
+        m_path->setText(path); // a pasted "quoted path": shown as it is used
+    }
     QString problem;
     if (path.isEmpty()) {
         problem = tr("Choose the file to export to.");

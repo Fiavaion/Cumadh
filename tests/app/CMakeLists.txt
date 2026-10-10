@@ -8,7 +8,7 @@
 # colour theme and length units (cre_ui_settings, PRD M6 preferences) and keeping windows on a
 # screen (cre_ui_settings, TD-072), and which keys a focused panel control keeps from the
 # single-key hotkeys (widget_keys.h, QA 2026-10 B1), and British spelling in the interface and
-# the guide (spelling_test.cpp). Built into
+# the guide (spelling_test.cpp), and quoted paths pasted into path fields (qt_paths.h). Built into
 # cre's folder, where the build has put Qt's DLLs and platform plugin. No GPU: it runs everywhere.
 add_executable(cre_app_tests
   app_tests_main.cpp
@@ -18,6 +18,7 @@ add_executable(cre_app_tests
   recovery_folders_test.cpp
   spelling_test.cpp
   status_bar_test.cpp
+  typed_path_test.cpp
   tutorial_steps_test.cpp
   ui_settings_test.cpp
   widget_keys_test.cpp

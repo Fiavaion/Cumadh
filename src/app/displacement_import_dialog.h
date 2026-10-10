@@ -5,7 +5,8 @@
 // ADR-031; bake/displacement_layer.h). The options of one import onto the current object:
 //
 //   Map file      an EXR, TIFF or PNG image, or one tile of a UDIM set (the set is read);
-//                 Browse… picks it, or it is typed or pasted; a file named the way
+//                 Browse… picks it, or it is typed or pasted (surrounding quotes, as
+//                 "Copy as path" adds, are dropped); a file named the way
 //                 Extract Texture Maps names its maps ("_vdm_absolute_tangent",
 //                 "_displacement") sets the type; so does its channel count (1:
 //                 Displacement; 3 or more: vector, absolute tangent, unless the name

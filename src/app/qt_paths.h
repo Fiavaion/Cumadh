@@ -18,6 +18,19 @@ inline std::filesystem::path toPath(const QString& text) {
                                                static_cast<std::size_t>(utf8.size())));
 }
 
+// A path as typed or pasted into a path field: surrounding white space and one pair of
+// surrounding quotes removed, as Windows 11's "Copy as path" and Linux file managers add
+// them ("C:\maps\head.exr"; QA 2026-10: such a path was refused as "no file"). The quotes
+// are not part of a real file name on Windows, where a name cannot hold '"'.
+inline QString typedPath(const QString& text) {
+    QString path = text.trimmed();
+    if (path.size() >= 2 && (path.front() == QLatin1Char('"') || path.front() == QLatin1Char('\'')) &&
+        path.back() == path.front()) {
+        path = path.mid(1, path.size() - 2).trimmed();
+    }
+    return path;
+}
+
 // Filesystem path -> QString, through UTF-8 for the same reason.
 inline QString toQString(const std::filesystem::path& path) {
     const std::u8string text = path.u8string();
