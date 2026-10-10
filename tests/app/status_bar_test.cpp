@@ -4,6 +4,7 @@
 
 #include "app/status_bar.h"
 
+#include <QAccessible>
 #include <QCoreApplication>
 #include <QFontMetrics>
 #include <QLabel>
@@ -42,13 +43,23 @@ TEST_CASE("A long status message is elided before the level indicator, whole in 
     CHECK(bar.fontMetrics().horizontalAdvance(shown) <= area.width());
     CHECK(bar.toolTip() == longMessage);
     CHECK(bar.currentMessage() == longMessage); // the message itself is kept whole
-    CHECK_FALSE(bar.grab().isNull());           // and drawn
+    // Screen readers get the whole message (QA 2026-10: UI Automation saw nothing of it).
+    QAccessibleInterface* accessible = QAccessible::queryAccessibleInterface(&bar);
+    REQUIRE(accessible != nullptr);
+    CHECK(accessible->text(QAccessible::Name) == longMessage);
+    CHECK(accessible->text(QAccessible::Description) == longMessage);
+    CHECK_FALSE(bar.grab().isNull()); // and drawn
 
     // A message that fits is shown whole, with no tooltip.
     bar.showMessage(QStringLiteral("Ready"));
     settle();
     CHECK(bar.shownText() == QStringLiteral("Ready"));
     CHECK(bar.toolTip().isEmpty());
+    CHECK(accessible->text(QAccessible::Name) == QStringLiteral("Ready"));
+    CHECK(accessible->text(QAccessible::Description).isEmpty());
+    bar.clearMessage();
+    settle();
+    CHECK(accessible->text(QAccessible::Name) == QStringLiteral("Status bar"));
 
     // Widening the bar lets the long message fit again.
     bar.showMessage(longMessage, 10000);

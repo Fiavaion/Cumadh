@@ -5360,6 +5360,13 @@ Press Esc to cancel.</source>
     </message>
 </context>
 <context>
+    <name>cre::app::StatusBar</name>
+    <message>
+        <source>Status bar</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>cre::app::StencilController</name>
     <message>
         <source>Choose a stencil and show it before moving it.</source>

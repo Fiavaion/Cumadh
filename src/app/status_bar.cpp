@@ -20,7 +20,8 @@ constexpr int kGap = 2; // between the message and the first permanent widget
 } // namespace
 
 StatusBar::StatusBar(QWidget* parent) : QStatusBar(parent) {
-    connect(this, &QStatusBar::messageChanged, this, &StatusBar::updateToolTip);
+    connect(this, &QStatusBar::messageChanged, this, &StatusBar::updateTexts);
+    updateTexts();
 }
 
 QRect StatusBar::messageArea() const {
@@ -77,13 +78,18 @@ void StatusBar::paintEvent(QPaintEvent* event) {
 
 void StatusBar::resizeEvent(QResizeEvent* event) {
     QStatusBar::resizeEvent(event);
-    updateToolTip();
+    updateTexts();
 }
 
-void StatusBar::updateToolTip() {
-    // The whole message when it is elided (also read by screen readers as the bar's tooltip).
+void StatusBar::updateTexts() {
+    // The whole message in the tooltip when it is elided. Screen readers (UI Automation's
+    // Name and Full Description) get the whole message whether elided or not: the bar draws
+    // it itself, so no child label carries it.
     const QString message = currentMessage();
-    setToolTip(shownText() == message ? QString() : message);
+    const bool elided = shownText() != message;
+    setToolTip(elided ? message : QString());
+    setAccessibleName(message.isEmpty() ? tr("Status bar") : message);
+    setAccessibleDescription(elided ? message : QString());
 }
 
 } // namespace cre::app
