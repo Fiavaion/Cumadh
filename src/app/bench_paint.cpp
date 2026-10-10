@@ -1,6 +1,7 @@
 #include "app/bench_paint.h"
 
 #include "app/bench_pacing.h"
+#include "app/bench_pen.h"
 #include "app/level_controller.h"
 #include "app/main_window.h"
 #include "app/material_controller.h"
@@ -113,9 +114,7 @@ PaintBenchmark::PaintBenchmark(MainWindow* window, const PaintBenchOptions& opti
     : m_window(window), m_options(options) {
     m_watchdog.setSingleShot(true);
     connect(&m_watchdog, &QTimer::timeout, this, [this] { fail(QStringLiteral("timed out")); });
-    m_ticker.setTimerType(Qt::PreciseTimer);
-    m_ticker.setInterval(1000 / kSampleRateHz);
-    connect(&m_ticker, &QTimer::timeout, this, &PaintBenchmark::tick);
+    connect(&m_pen, &BenchPenClock::tick, this, &PaintBenchmark::tick);
     connect(m_window->viewport(), &VulkanViewport::framePresented, this, &PaintBenchmark::onFramePresented);
     connect(m_window->viewport(), &VulkanViewport::renderError, this,
             [this](const QString& message) { fail(QStringLiteral("renderer: ") + message); });
@@ -134,15 +133,17 @@ void PaintBenchmark::start() {
     for (QDockWidget* dock : m_window->findChildren<QDockWidget*>()) {
         dock->hide();
     }
-    QScreen* fastest =
-        nullptr; // pacing follows the screen's rate: measure on the fastest (as --bench-stroke)
-    for (QScreen* screen : QGuiApplication::screens()) {
-        if (fastest == nullptr || screen->refreshRate() > fastest->refreshRate()) {
-            fastest = screen;
-        }
+    // Pacing follows the screen's rate: the fastest screen, or the one --bench-screen names.
+    QScreen* target = benchScreen(m_options.screen);
+    if (target == nullptr) {
+        // From the event loop: start() runs before it, where exit() would be lost.
+        const QString message = QStringLiteral("no screen matches --bench-screen %1 (screens: %2)")
+                                    .arg(m_options.screen, screenList());
+        QTimer::singleShot(0, this, [this, message] { fail(message); });
+        return;
     }
-    if (fastest != nullptr && fastest != m_window->screen()) {
-        m_window->move(fastest->availableGeometry().topLeft() + QPoint(40, 40));
+    if (target != m_window->screen()) {
+        m_window->move(target->availableGeometry().topLeft() + QPoint(40, 40));
     }
     m_window->showMaximized();
     m_window->viewport()->requestUpdate();
@@ -169,7 +170,7 @@ void PaintBenchmark::onFramePresented() {
         }
         m_refreshHz = m_window->screen() != nullptr ? m_window->screen()->refreshRate() : 0.0;
         m_stage = Stage::Stroking;
-        m_ticker.start();
+        m_pen.start(std::chrono::microseconds(1'000'000 / kSampleRateHz));
         return;
     default: return;
     }
@@ -259,7 +260,7 @@ void PaintBenchmark::tick() {
     m_sample = 0;
     if (m_stroke < 0) {
         // The warm-up stroke built the coverage map: measure from here.
-        m_ticker.stop();
+        m_pen.stop();
         m_window->strokes()->waitForStrokes();
         viewport->finishRenderJobs();
         m_afterWarmup = m_window->strokes()->totals();
@@ -270,11 +271,11 @@ void PaintBenchmark::tick() {
         viewport->takeFrameStages();
         viewport->takePaintGpuTimes();
         m_stroke = 0;
-        m_ticker.start();
+        m_pen.start(std::chrono::microseconds(1'000'000 / kSampleRateHz));
         return;
     }
     if (++m_stroke == m_options.strokes) {
-        m_ticker.stop();
+        m_pen.stop();
         QTimer::singleShot(0, this, &PaintBenchmark::strokesDone);
     }
 }
@@ -362,6 +363,7 @@ void PaintBenchmark::report() {
                       {"flushMsPerBatch", rounded(t.writeMs / batches)},
                       {"penUpMsPerStroke", rounded(t.finishMs / std::max<double>(1.0, double(t.strokes)))}}},
         {"displayRefreshHz", rounded(m_refreshHz, 1)},
+        {"screen", m_window->screen() != nullptr ? m_window->screen()->name().toStdString() : std::string()},
         {"viewportPixels", json::Array{static_cast<double>(m_window->viewport()->width()),
                                        static_cast<double>(m_window->viewport()->height())}},
         {"sampleToPatchMs", summaryJson(m_compute)},
@@ -396,7 +398,7 @@ void PaintBenchmark::fail(const QString& message) {
         return;
     }
     m_finished = true;
-    m_ticker.stop();
+    m_pen.stop();
     m_watchdog.stop();
     reportSmokeResult(SmokeResult::ImportFailed, QStringLiteral("FAIL, bench-paint: ") + message);
     QCoreApplication::exit(static_cast<int>(SmokeResult::ImportFailed));

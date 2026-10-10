@@ -35,6 +35,8 @@
 #include "app/viewport/render_thread.h"
 #include "core/math/vec.h"
 
+#include "app/bench_pen.h"
+
 #include <QObject>
 #include <QString>
 #include <QTimer>
@@ -52,6 +54,7 @@ struct StrokeBenchOptions {
     int strokes = 20;
     QString stamp;   // a stamp for the Sculpt brush, or none
     QString stencil; // a stencil shown tiled, or none
+    QString screen;  // --bench-screen: an index or part of a name; empty: the fastest screen
 };
 
 class StrokeBenchmark final : public QObject {
@@ -107,7 +110,7 @@ class StrokeBenchmark final : public QObject {
     uint64_t m_samplesSent = 0;
     float m_brushPixels = 0.0f;
     int m_undone = 0;
-    QTimer m_ticker;
+    BenchPenClock m_pen; // the pen's samples (bench_pen.h: leaves the timer resolution alone)
     QTimer m_watchdog;
     bool m_finished = false;
 };

@@ -30,6 +30,8 @@
 #include "app/viewport/render_thread.h"
 #include "render/paint_engine.h"
 
+#include "app/bench_pen.h"
+
 #include <QObject>
 #include <QString>
 #include <QTimer>
@@ -47,6 +49,7 @@ struct PaintBenchOptions {
     int side = 8192;
     float pixelsPerSample = 10.0f; // pen speed: 10 px at 200 Hz is 2000 px/s
     float spacing = 0.0f;          // dab spacing, a fraction of the radius; 0: the brush's default
+    QString screen;                // --bench-screen: an index or part of a name; empty: the fastest
 };
 
 class PaintBenchmark final : public QObject {
@@ -92,7 +95,7 @@ class PaintBenchmark final : public QObject {
     double m_refreshHz = 0.0;
     int m_undone = 0;
     StrokeController::Totals m_afterWarmup; // the worker's totals before the measured strokes
-    QTimer m_ticker;
+    BenchPenClock m_pen; // the pen's samples (bench_pen.h: leaves the timer resolution alone)
     QTimer m_watchdog;
     bool m_finished = false;
 };

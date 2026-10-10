@@ -1,6 +1,7 @@
 #include "app/bench_stroke.h"
 
 #include "app/bench_pacing.h"
+#include "app/bench_pen.h"
 #include "app/level_controller.h"
 #include "app/main_window.h"
 #include "app/smoke_test.h"
@@ -86,9 +87,7 @@ StrokeBenchmark::StrokeBenchmark(MainWindow* window, const StrokeBenchOptions& o
     : m_window(window), m_options(options) {
     m_watchdog.setSingleShot(true);
     connect(&m_watchdog, &QTimer::timeout, this, [this] { fail(QStringLiteral("timed out")); });
-    m_ticker.setTimerType(Qt::PreciseTimer);
-    m_ticker.setInterval(1000 / kSampleRateHz);
-    connect(&m_ticker, &QTimer::timeout, this, &StrokeBenchmark::tick);
+    connect(&m_pen, &BenchPenClock::tick, this, &StrokeBenchmark::tick);
     connect(m_window->viewport(), &VulkanViewport::framePresented, this, &StrokeBenchmark::onFramePresented);
     connect(m_window->viewport(), &VulkanViewport::renderError, this,
             [this](const QString& message) { fail(QStringLiteral("renderer: ") + message); });
@@ -102,15 +101,18 @@ StrokeBenchmark::StrokeBenchmark(MainWindow* window, const StrokeBenchOptions& o
 void StrokeBenchmark::start() {
     m_watchdog.start(kTimeoutMs);
     // Under FIFO presentation the display paces the render thread, and under MAILBOX the
-    // thread paces itself by the screen's rate (ADR-032): measure on the fastest screen.
-    QScreen* fastest = nullptr;
-    for (QScreen* screen : QGuiApplication::screens()) {
-        if (fastest == nullptr || screen->refreshRate() > fastest->refreshRate()) {
-            fastest = screen;
-        }
+    // thread paces itself by the screen's rate (ADR-032): measure on the fastest screen, or
+    // the one --bench-screen names.
+    QScreen* target = benchScreen(m_options.screen);
+    if (target == nullptr) {
+        // From the event loop: start() runs before it, where exit() would be lost.
+        const QString message = QStringLiteral("no screen matches --bench-screen %1 (screens: %2)")
+                                    .arg(m_options.screen, screenList());
+        QTimer::singleShot(0, this, [this, message] { fail(message); });
+        return;
     }
-    if (fastest != nullptr && fastest != m_window->screen()) {
-        const QRect area = fastest->availableGeometry();
+    if (target != m_window->screen()) {
+        const QRect area = target->availableGeometry();
         m_window->move(area.topLeft() + QPoint(40, 40));
     }
     m_refreshHz = m_window->screen() != nullptr ? m_window->screen()->refreshRate() : 0.0;
@@ -151,7 +153,7 @@ void StrokeBenchmark::onFramePresented() {
         }
         m_strokingStarted = Clock::now();
         m_stage = Stage::Stroking;
-        m_ticker.start();
+        m_pen.start(std::chrono::microseconds(1'000'000 / kSampleRateHz));
         return;
     default: return;
     }
@@ -263,7 +265,7 @@ void StrokeBenchmark::tick() {
     }
     m_sample = 0;
     if (++m_stroke == m_options.strokes) {
-        m_ticker.stop();
+        m_pen.stop();
         QTimer::singleShot(0, this, &StrokeBenchmark::strokesDone);
     }
 }
@@ -367,6 +369,7 @@ void StrokeBenchmark::report() {
                       {"residentGbAfter", rounded(static_cast<double>(m_residentAfter) / 1e9, 2)},
                       {"availableGbBefore", rounded(static_cast<double>(m_availableBefore) / 1e9, 2)}}},
         {"displayRefreshHz", rounded(m_refreshHz, 1)},
+        {"screen", m_window->screen() != nullptr ? m_window->screen()->name().toStdString() : std::string()},
         {"viewportPixels", json::Array{static_cast<double>(m_window->viewport()->width()),
                                        static_cast<double>(m_window->viewport()->height())}},
         {"sampleToPatchMs", summaryJson(m_compute)},
@@ -402,7 +405,7 @@ void StrokeBenchmark::fail(const QString& message) {
         return;
     }
     m_finished = true;
-    m_ticker.stop();
+    m_pen.stop();
     m_watchdog.stop();
     reportSmokeResult(SmokeResult::ImportFailed, QStringLiteral("FAIL, bench-stroke: ") + message);
     QCoreApplication::exit(static_cast<int>(SmokeResult::ImportFailed));

@@ -68,6 +68,7 @@ struct SmokeOptions {
     QCommandLineOption benchStrokes;
     QCommandLineOption benchStamp;
     QCommandLineOption benchStencil;
+    QCommandLineOption benchScreen;
     QCommandLineOption benchLayers;
     QCommandLineOption benchToggles;
     QCommandLineOption benchBand;
