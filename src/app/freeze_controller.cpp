@@ -9,6 +9,7 @@
 
 #include <QAction>
 #include <QInputDialog>
+#include <QLabel>
 #include <QLocale>
 #include <QMenu>
 
@@ -118,15 +119,25 @@ void FreezeController::freezeBorder() {
 }
 
 void FreezeController::freezeByCurvature() {
-    bool ok = false;
-    const double threshold = QInputDialog::getDouble(
-        m_dialogParent, tr("Freeze by Curvature"),
+    // Not QInputDialog::getDouble(): its label does not wrap, and this explanation made the
+    // dialog wider than a 1280-pixel screen (dialog_fit_checks.h).
+    QInputDialog dialog(m_dialogParent);
+    dialog.setWindowTitle(tr("Freeze by Curvature"));
+    dialog.setLabelText(
         tr("Freeze every part of the shown level that curves at least this much. 1 is as curved as a sphere "
            "the size of the object, 10 as curved as one a tenth of its size; larger values freeze only "
-           "sharper creases and ridges. What is frozen already stays frozen.\n\nRelative curvature:"),
-        m_lastCurvature, 0.1, 1000.0, 1, &ok, Qt::WindowFlags(), 0.5);
-    if (ok) {
-        freezeByCurvature(threshold);
+           "sharper creases and ridges. What is frozen already stays frozen.\n\nRelative curvature:"));
+    dialog.setInputMode(QInputDialog::DoubleInput);
+    dialog.setDoubleRange(0.1, 1000.0);
+    dialog.setDoubleDecimals(1);
+    dialog.setDoubleStep(0.5);
+    dialog.setDoubleValue(m_lastCurvature);
+    if (auto* label = dialog.findChild<QLabel*>()) {
+        label->setWordWrap(true);
+        label->setMinimumWidth(label->fontMetrics().averageCharWidth() * 60);
+    }
+    if (dialog.exec() == QDialog::Accepted) {
+        freezeByCurvature(dialog.doubleValue());
     }
 }
 

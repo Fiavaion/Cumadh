@@ -4,6 +4,7 @@
 #include "app/colour_contrast.h"
 #include "app/colour_theme.h"
 #include "app/curve_editor_checks.h"
+#include "app/dialog_fit_checks.h"
 #include "app/dock_checks.h"
 #include "app/hotkeys.h"
 #include "app/item_delegate.h"
@@ -559,6 +560,7 @@ QStringList runUiChecks(MainWindow* window, const QString& outputDirectory, QStr
     checkStrokeSettings(window, notes, failures);
     checkMnemonicFocusInView(window, notes, failures);
     checkPanelKeyboard(window, notes, failures);
+    checkDialogsFit(window, outputDirectory, notes, failures);
     return failures;
 }
 

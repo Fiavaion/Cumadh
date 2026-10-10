@@ -68,7 +68,18 @@ QComboBox* combo(QWidget* parent, const QString& name, const QStringList& items,
     box->setObjectName(name);
     box->addItems(items);
     box->setCurrentIndex(current);
+    // A long model name must not widen the dialog past a small screen (dialog_fit_checks.h).
+    box->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+    box->setMinimumContentsLength(16);
     return box;
+}
+
+// `text` with a zero-width space after each '_' and '.', so long file names can wrap
+// inside a word-wrapped label instead of widening it.
+QString breakable(QString text) {
+    text.replace(QLatin1Char('_'), QStringLiteral("_​"));
+    text.replace(QLatin1Char('.'), QStringLiteral(".​"));
+    return text;
 }
 
 QCheckBox* check(QWidget* parent, const QString& name, const QString& text, bool on) {
@@ -276,6 +287,7 @@ ExtractMapsDialog::ExtractMapsDialog(std::vector<ExtractObject> objects, std::si
     scroll->setWidget(content);
     scroll->setWidgetResizable(true);
     scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff); // the settings fit the width
     keepFocusInView(scroll);
 
     m_problem = new QLabel(this);
@@ -292,7 +304,9 @@ ExtractMapsDialog::ExtractMapsDialog(std::vector<ExtractObject> objects, std::si
     layout->addWidget(scroll, 1);
     layout->addWidget(m_problem);
     layout->addWidget(buttons);
-    resize(560, 720);
+    // The settings scroll; the frame must fit 1280×720 logical pixels (1920×1080 at
+    // 150 %, dialog_fit_checks.h), title bar included.
+    resize(560, 620);
 
     if (start < static_cast<int>(m_objects.size())) {
         m_baseName->setText(m_objects[static_cast<std::size_t>(start)].name);
@@ -357,7 +371,7 @@ void ExtractMapsDialog::syncControls() {
     for (const bake::MapRequest& map : current.settings.maps) {
         files << mapFileName(current, map);
     }
-    m_names->setText(files.isEmpty() ? tr("(none)") : files.join(QStringLiteral("\n")));
+    m_names->setText(files.isEmpty() ? tr("(none)") : breakable(files.join(QStringLiteral("\n"))));
     m_problem->setText(problem());
 }
 

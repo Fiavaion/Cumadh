@@ -58,7 +58,8 @@ HelpBrowser::HelpBrowser(QString docsDirectory, QWidget* parent)
     connect(m_browser, &QTextBrowser::sourceChanged, this, &HelpBrowser::updateTitle);
 
     // Wide enough for the hotkey table; in logical pixels, so it scales with the display.
-    resize(760, 680);
+    // With its frame it fits a 1280×720 screen (1920×1080 at 150 %, dialog_fit_checks.h).
+    resize(760, 640);
     updateTitle();
 }
 
