@@ -101,3 +101,18 @@ TEST_CASE("Import: unknown extensions and reader errors are reported", "[io][imp
     CHECK_THAT(cre::io::importScene(unknown.path().parent_path() / "cre_no_such_mesh_9e2b.fbx").error,
                ContainsSubstring("cre_no_such_mesh_9e2b.fbx"));
 }
+
+// QA 2026-10: a PNG renamed .obj, an empty file and an OBJ of points imported as an
+// empty scene ("0 vertices, 0 triangles, imported") and replaced the user's model.
+TEST_CASE("Import: a file without a single face is refused", "[io][import]") {
+    const std::string png("\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\0\x01\0\0\0\x01\x08\x02\0\0\0", 33);
+    for (const std::string_view contents :
+         {std::string_view(png), std::string_view(""), std::string_view("v 0 0 0\nv 1 0 0\nv 0 1 0\n")}) {
+        const cre::test::TempFile file("cre_import", ".obj");
+        REQUIRE(cre::test::writeFile(file.path(), contents));
+        const cre::io::SceneReadResult result = cre::io::importScene(file.path());
+        CHECK_FALSE(result.ok());
+        CHECK_THAT(result.error,
+                   ContainsSubstring("holds no polygons") && ContainsSubstring("Wavefront OBJ"));
+    }
+}

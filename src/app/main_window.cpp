@@ -716,7 +716,9 @@ bool MainWindow::importMeshFile(const QString& path, QString* error) {
 
     QApplication::restoreOverrideCursor();
     statusBar()->showMessage(message);
-    setWindowTitle(ok ? tr("%1 - Cré").arg(fileName) : QStringLiteral("Cré"));
+    if (ok) { // a refused import leaves the scene, and so the title, as it was
+        setWindowTitle(tr("%1 - Cré").arg(fileName));
+    }
     if (!ok && error != nullptr) {
         *error = message;
     }
