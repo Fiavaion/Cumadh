@@ -5,8 +5,7 @@ runs on most 64-bit (x86_64) distributions without being installed and without
 administrator rights. Cré needs no licence server, no account and no network connection.
 
 > **Status (2026-10-09):** the packaging script exists but no AppImage has been built yet:
-> CI is paused and a Linux Qt build takes hours. The first build checks everything below
-> (TECHNICAL_DEBT.md TD-036).
+> CI is paused and a Linux Qt build takes hours. The first build checks everything below.
 
 ## System requirements
 
@@ -112,4 +111,3 @@ program and library in the AppDir finds its libraries without the build machine'
 Qt's plugins are installed by CMake and their libraries deployed with linuxdeploy's
 `--deploy-deps-only`, not by linuxdeploy-plugin-qt, which needs the shipped Qt's `qmake` and
 picks plugins by its own rules: the AppImage carries exactly the plugin Cré's tests run with.
-Packaging decisions are recorded in `docs/ARCHITECTURE.md` ADR-029.

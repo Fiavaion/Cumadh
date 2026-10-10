@@ -13,7 +13,7 @@ notarised by Apple. Cré needs no licence server, no account and no network conn
 
 > **Status (2026-10-09):** the packaging scripts exist but no DMG has been built yet: there
 > is no Mac on the development desk and CI is paused. The first build on a Mac checks
-> everything below (TECHNICAL_DEBT.md TD-035).
+> everything below.
 
 ## System requirements
 
@@ -23,7 +23,7 @@ notarised by Apple. Cré needs no licence server, no account and no network conn
 | Mac | Apple silicon, or an Intel Mac that runs macOS 14 |
 | Graphics | Any GPU those Macs have. Cré draws through Vulkan, which macOS does not include, so Cré carries its own (the Khronos Vulkan loader and MoltenVK, which runs Vulkan on Apple's Metal): nothing to install |
 
-On macOS, Remesh runs on one processor core (TECHNICAL_DEBT.md TD-015), so it takes about
+On macOS, Remesh runs on one processor core, so it takes about
 twice as long as on the same machine under Windows or Linux.
 
 ## Installing
@@ -36,7 +36,7 @@ image, so this check works offline too.
 Finder and Launchpad list the app as **Cre** (its folder is `Cre.app`, an ASCII name that is
 safe in every script); its menu bar and windows say **Cré**. Double-clicking a `.cre` project
 in Finder starts Cré; opening the project itself that way is not wired up yet (use
-File > Open Project, TECHNICAL_DEBT.md TD-038).
+File > Open Project).
 
 ## Deploying to a lab (Jamf, Munki, scripts)
 
@@ -121,10 +121,9 @@ notary log is saved as `build/macos-<arch>-package/package/notarytool-log.json`.
 Useful options: `--dry-run` prints every command without running any; `--ad-hoc` makes an
 ad-hoc signed test build for your own Mac (no certificate, no notarisation);
 `--skip-build` repackages the existing build; `--no-smoke` skips the self-test (for example
-over SSH, with no desktop session). Packaging decisions are recorded in
-`docs/ARCHITECTURE.md` ADR-029.
+over SSH, with no desktop session).
 
 Then test each DMG as a student would: copy it to a Mac that has never had Cré (one Apple
 silicon, one Intel for the Intel image), open it from Finder, install, launch, import a mesh,
-sculpt, save and reopen (PRD M6: "macOS notarisation passes; app launches on Apple Silicon
-and Intel").
+sculpt, save and reopen. Notarisation must pass, and the app must launch on both Apple
+silicon and Intel.

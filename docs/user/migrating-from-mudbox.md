@@ -7,20 +7,19 @@ actually do; what it cannot do yet is listed at the end.
 
 ## Why there is no `.mud` import
 
-PRD M6 asked for `.mud` import as a "should", on condition that it be built from public
-knowledge of the format only. That knowledge does not exist:
+`.mud` import could only be built from public knowledge of the format, and that knowledge
+does not exist:
 
 - `.mud` is Mudbox's own binary scene format. Autodesk has never published a specification
   for it, and no SDK or library reads it: Autodesk's FBX SDK covers FBX, not `.mud`.
-- No open-source program reads `.mud` (Blender and the common mesh libraries Cré surveyed,
-  RESEARCH §2 and §5, do not), so there is no public description to work from either.
+- No open-source program reads `.mud` (neither Blender nor the common mesh libraries do), so
+  there is no public description to work from either.
 - The only way left would be to reverse-engineer the format from files or from Mudbox
-  itself, which Cré's rules exclude (CLAUDE.md, "Things to avoid": behavioural parity is
-  the goal; reverse-engineering binaries is not).
+  itself, which Cré does not do: Cré aims to behave like Mudbox, not to take apart
+  Autodesk's files or programs.
 
-So `.mud` import is not feasible, and Cré offers the migration path below instead
-(ARCHITECTURE ADR-029). If Autodesk ever publishes the format, this decision can be
-revisited.
+So `.mud` import is not feasible, and Cré offers the migration path below instead. If
+Autodesk ever publishes the format, this decision can be revisited.
 
 ## Before you start: export from Mudbox
 
@@ -78,7 +77,7 @@ programs smooth the base with Catmull-Clark subdivision before adding the map; w
 rules differ (open borders, corners of UV islands), the detail can sit slightly differently
 than in Mudbox. Cré's own maps (**Mesh > Extract Texture Maps…**) import back onto the same
 model exactly, and the dialog picks the type from their file names; maps written by Mudbox
-have not yet been checked against Mudbox itself (TECHNICAL_DEBT.md TD-052).
+have not yet been checked against Mudbox itself.
 
 ### Way 2: keep the UVs and textures (no levels below the detail)
 
@@ -112,8 +111,7 @@ Cré's own format, which keeps levels, sculpt layers, paint layers and materials
 
 ## What Cré cannot import yet
 
-These gaps make the migration lossier than it needs to be; each is logged as technical debt
-(TECHNICAL_DEBT.md TD-039):
+These gaps make the migration lossier than it needs to be; each is on the list for a later version:
 
 - a mesh file as a **subdivision level** of the model already open (Mudbox's level 0 and its
   higher levels as one multires model): Cré numbers a level's vertices the way OpenSubdiv

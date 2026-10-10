@@ -54,15 +54,16 @@ Properties you can set on the command line:
 | `INSTALLFOLDER` | `C:\Program Files\Cre` | Where Cré is installed, e.g. `INSTALLFOLDER="D:\Apps\Cre"` |
 
 For detection rules, use the MSI product code that your tool reads from the package, or
-the presence of `C:\Program Files\Cre\cre.exe` with its file version. Every Cré installer
+the presence of `C:\Program Files\Cre\cre.exe` with its file version, which matches the
+installer's version (`0.0.1.0` for `Cre-0.0.1-x64.msi`). Every Cré installer
 shares one **UpgradeCode**, `{B7BF5701-D4A3-41E7-8546-A462D09FA81E}`, which never
 changes.
 
 ### Upgrading
 
-Install the new `.msi` the same way. It replaces the installed version in one step
-(the old version is removed after the new one is in place); there is no need to uninstall
-first. Installing an *older* version over a newer one is refused. Users' settings,
+Install the new `.msi` the same way. It replaces the installed version in one step: the
+installer first removes the old version, then installs the new one. There is no need to
+uninstall first. Installing an *older* version over a newer one is refused. Users' settings,
 hotkeys, brush presets and logs are not touched by an upgrade (see below).
 
 ### Uninstalling
@@ -79,8 +80,20 @@ program folder, the Start-menu shortcut and the `.cre` file type.
 
 The program folder is never written to. Each user's preferences, hotkeys, brush presets
 and logs live in `%LOCALAPPDATA%\Cre` (logs in `%LOCALAPPDATA%\Cre\logs\cre.log`), and
-projects wherever the user saves them (Documents by default). Uninstalling leaves these
-in place; delete `%LOCALAPPDATA%\Cre` to reset a user's settings.
+projects wherever the user saves them (Documents by default). Two more folders there can
+grow:
+
+- `%LOCALAPPDATA%\Creutosave\` holds the recovery copies of unsaved work: up to 3 per
+  open scene, each about the size of the saved project (about 76 MB for a model of 6 million
+  vertices). Saving the project or quitting Cré normally deletes them. After a crash they
+  stay until the user recovers or discards them at the next start; a copy older than its
+  saved project is deleted automatically once it is 30 days old.
+- `%LOCALAPPDATA%\Cre\crashes\` holds a crash report (a minidump) for each crash, useful
+  for bug reports; only the newest 10 are kept.
+
+To clear them, for example in a log-off script, delete those two folders while Cré is not
+running; deleting `autosave` throws away any work a crash left unsaved. Uninstalling leaves
+all of this in place; delete `%LOCALAPPDATA%\Cre` to reset a user completely.
 
 ## Checking an install (for IT and developers)
 
@@ -134,8 +147,7 @@ anything that failed; every installer and self-test log is beside it:
 
 ## Building the installer
 
-Developers build the package with `python tools/package_windows.py` (it needs the
-build environment in `CLAUDE.md` and the WiX Toolset 5 .NET tool:
-`dotnet tool install --global wix --version 5.0.2`); the result is
-`dist/Cre-<version>-x64.msi`. Packaging decisions are recorded in
-`docs/ARCHITECTURE.md` ADR-027.
+Developers build the package with `python tools/package_windows.py` (it needs Cré's
+Windows build environment, Visual Studio 2022 with CMake and vcpkg, and the WiX Toolset 5
+.NET tool: `dotnet tool install --global wix --version 5.0.2`); the result is
+`dist/Cre-<version>-x64.msi`.
