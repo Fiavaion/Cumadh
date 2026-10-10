@@ -648,3 +648,10 @@ retrospectively.
   mark; a C++ source rewritten that way gains a BOM the format check and diffs then show. Edit
   sources with the editor tools or Python (`newline='
 '`), not `Set-Content`.
+- **LESSON-PERF-021:** a millisecond-scale wait on Windows (condition variable, sleep) wakes on
+  the 15.6 ms timer tick unless the process itself asks for 1 ms (`timeBeginPeriod`); since
+  Windows 10 2004 another process's request no longer counts. ADR-032's 4.2 ms pacing wait looked
+  right only because NVIDIA's Vulkan driver and the benchmarks' `Qt::PreciseTimer` (a multimedia
+  timer) both raised the resolution in-process; a bare probe waited 15 ms (review B1). Test short
+  waits in a process with no GPU driver loaded, and keep benchmarks from raising the resolution
+  themselves (their pen clock sleeps on a high-resolution waitable timer instead).
