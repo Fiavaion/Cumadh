@@ -92,6 +92,7 @@ RecoverySession::RecoverySession(const QString& dataDirectory)
         spdlog::error("The session marker {} could not be created; autosave is off",
                       markerPath(m_data, m_id).toStdString());
         m_marker.reset();
+        m_markerFailure = QDir::toNativeSeparators(sessionsFolder(m_data));
     }
 }
 

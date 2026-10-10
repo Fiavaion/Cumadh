@@ -128,3 +128,21 @@ TEST_CASE("An orphaned scene is dropped only if its file was saved since, not if
     CHECK_FALSE(QFileInfo::exists(savedFolder));
     session.endCleanly();
 }
+
+TEST_CASE("A session that cannot take its marker is inactive and says where", "[app][recovery]") {
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    // A file where the sessions folder should be: the marker cannot be created (review F4).
+    touch(QDir(dir.path()).filePath(QStringLiteral("sessions")), kNoon);
+    RecoverySession blocked(dir.path());
+    CHECK_FALSE(blocked.active());
+    CHECK(blocked.markerFailure() ==
+          QDir::toNativeSeparators(QDir(dir.path()).filePath(QStringLiteral("sessions"))));
+
+    QTemporaryDir fine;
+    REQUIRE(fine.isValid());
+    RecoverySession session(fine.path());
+    CHECK(session.active());
+    CHECK(session.markerFailure().isEmpty());
+    session.endCleanly();
+}

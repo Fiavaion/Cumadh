@@ -3066,6 +3066,11 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Autosave is off: Cré could not create its session file in %1.</source>
+        <extracomment>%1 a folder</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>The autosaved copies were deleted.</source>
         <translation type="unfinished"></translation>
     </message>

@@ -55,6 +55,9 @@ class RecoverySession {
     RecoverySession& operator=(const RecoverySession&) = delete;
 
     bool active() const;
+    // The folder the marker could not be created in, if it could not (empty otherwise):
+    // nothing is autosaved, and the window says so once (review F4).
+    QString markerFailure() const { return m_markerFailure; }
     QString id() const { return m_id; }
     QString dataDirectory() const { return m_data; }
     QString autosaveRoot() const;  // <data>/autosave
@@ -75,6 +78,7 @@ class RecoverySession {
     QString m_data;
     QString m_id;
     std::unique_ptr<QLockFile> m_marker;
+    QString m_markerFailure;
     QStringList m_adopted;
     bool m_ended = false;
 };

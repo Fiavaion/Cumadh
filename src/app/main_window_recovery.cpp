@@ -27,6 +27,14 @@ void MainWindow::startSession(RecoverySession* session) {
     connect(m_autosave, &AutosaveController::message, this,
             [this](const QString& text) { statusBar()->showMessage(text, 15'000); });
     m_autosave->setPreferences(loadAutosavePreferences());
+    if (session != nullptr && !session->markerFailure().isEmpty()) {
+        // Without its marker the session takes no autosaves (recovery.h): said once, not
+        // left silent (review F4).
+        //: %1 a folder
+        statusBar()->showMessage(
+            tr("Autosave is off: Cré could not create its session file in %1.").arg(session->markerFailure()),
+            60'000);
+    }
     // Once the window is shown and the event loop runs, so the prompt comes up over it.
     QTimer::singleShot(0, this, &MainWindow::offerRecovery);
 }
