@@ -9,6 +9,19 @@ add_executable(cre
   alpha_shelf.h
   alpha_shelf.cpp
   app_settings.h
+  autosave_controller.h
+  autosave_controller.cpp
+  main_window_recovery.cpp
+  recovery.h
+  recovery.cpp
+  recovery_checks.h
+  recovery_checks.cpp
+  recovery_cli.h
+  recovery_cli.cpp
+  recovery_dialog.h
+  recovery_dialog.cpp
+  smoke_autosave.h
+  smoke_autosave.cpp
   auto_uv_dialog.h
   auto_uv_dialog.cpp
   background_job.h

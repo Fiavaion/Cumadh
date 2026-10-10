@@ -1,0 +1,85 @@
+# Script mode: crash recovery across two processes (PRD M6 "Autosave + crash recovery";
+# ADR-028; TD-003).
+#
+#   cmake -DCRE=<cre executable> -DPROFILE=<scratch folder> -DMODE=crash|smoke -P recovery_test.cmake
+#
+# crash: `cre --crash-test` autosaves a generated scene and crashes on purpose; this checks
+#        the abnormal exit, the crash file (a minidump on Windows, a text report elsewhere),
+#        the stderr line, the session marker and the autosave left behind, then runs
+#        `cre --recover-test`, which must recover the copy bit for bit (exit 0) and end
+#        cleanly, leaving no marker and no autosave.
+# smoke: the same with the application running: `cre --smoke-autosave` sculpts, autosaves and
+#        crashes; `cre --smoke-autosave-recover` recovers from the prompt (smoke_autosave.h).
+
+foreach(required CRE PROFILE MODE)
+  if(NOT DEFINED ${required})
+    message(FATAL_ERROR "recovery_test: ${required} is not set")
+  endif()
+endforeach()
+if(MODE STREQUAL "crash")
+  set(first --crash-test)
+  set(second --recover-test)
+elseif(MODE STREQUAL "smoke")
+  set(first --smoke-autosave)
+  set(second --smoke-autosave-recover)
+else()
+  message(FATAL_ERROR "recovery_test: MODE must be crash or smoke")
+endif()
+
+file(REMOVE_RECURSE "${PROFILE}")
+file(MAKE_DIRECTORY "${PROFILE}")
+
+execute_process(COMMAND "${CRE}" ${first} --profile "${PROFILE}"
+  RESULT_VARIABLE crashed OUTPUT_VARIABLE first_out ERROR_VARIABLE first_err)
+message("${CRE} ${first}: ${crashed}\n${first_out}${first_err}")
+if(crashed STREQUAL "0")
+  message(FATAL_ERROR "${first} exited normally; it should have crashed")
+endif()
+if(NOT first_err MATCHES "crashed: ")
+  message(FATAL_ERROR "the crash handler did not write its stderr line")
+endif()
+if(WIN32)
+  file(GLOB crash_files "${PROFILE}/crashes/cre-*.dmp")
+else()
+  file(GLOB crash_files "${PROFILE}/crashes/cre-*.txt")
+endif()
+list(LENGTH crash_files crash_count)
+if(NOT crash_count EQUAL 1)
+  message(FATAL_ERROR "expected one crash file in ${PROFILE}/crashes, found ${crash_count}")
+endif()
+file(SIZE "${crash_files}" crash_size)
+if(crash_size LESS 16)
+  message(FATAL_ERROR "the crash file ${crash_files} is empty (${crash_size} bytes)")
+endif()
+if(WIN32)
+  file(READ "${crash_files}" signature LIMIT 4 HEX)
+  if(NOT signature STREQUAL "4d444d50") # "MDMP"
+    message(FATAL_ERROR "${crash_files} is not a minidump (it starts with 0x${signature})")
+  endif()
+endif()
+file(GLOB markers "${PROFILE}/sessions/*.lock")
+list(LENGTH markers marker_count)
+if(NOT marker_count EQUAL 1)
+  message(FATAL_ERROR "expected the crashed session's marker, found ${marker_count}")
+endif()
+file(GLOB_RECURSE autosaves "${PROFILE}/autosave/*.cre")
+if(NOT autosaves)
+  message(FATAL_ERROR "the crashed session left no autosave")
+endif()
+message("crash file ${crash_files} (${crash_size} bytes), marker ${markers}, autosaves ${autosaves}")
+
+execute_process(COMMAND "${CRE}" ${second} --profile "${PROFILE}"
+  RESULT_VARIABLE recovered OUTPUT_VARIABLE second_out ERROR_VARIABLE second_err)
+message("${CRE} ${second}: ${recovered}\n${second_out}${second_err}")
+if(NOT recovered STREQUAL "0")
+  message(FATAL_ERROR "${second} failed (${recovered})")
+endif()
+file(GLOB markers_left "${PROFILE}/sessions/*.lock")
+if(markers_left)
+  message(FATAL_ERROR "session markers left after the clean exit: ${markers_left}")
+endif()
+file(GLOB_RECURSE autosaves_left "${PROFILE}/autosave/*")
+if(autosaves_left)
+  message(FATAL_ERROR "autosaves left after recovery and a clean exit: ${autosaves_left}")
+endif()
+message("PASS: recovered, and the clean exit removed the marker and the autosaves")

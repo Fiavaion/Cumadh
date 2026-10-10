@@ -1,5 +1,6 @@
 #include "app/main_window.h"
 
+#include "app/autosave_controller.h"
 #include "app/brush_dock.h"
 #include "app/camera_dock.h"
 #include "app/export_controller.h"
@@ -149,6 +150,9 @@ void MainWindow::stopBackgroundWork() {
     m_levels->shutDown();
     if (m_uv != nullptr) {
         m_uv->shutDown(); // an unwrap reads only its own copy of the mesh
+    }
+    if (m_autosave != nullptr) {
+        m_autosave->shutDown(); // its write reads only its own copy of the scene
     }
     if (m_project != nullptr) {
         m_project->shutDown();
@@ -568,10 +572,11 @@ void MainWindow::applyFreezeDisplay(render::DisplayOptions& options) const {
 void MainWindow::showPreferences() {
     const platform::TabletApi savedTabletApi = loadTabletApi();
     PreferencesDialog dialog(m_hotkeys->map(), m_hotkeys->actions(), m_navigation, m_schemes, savedTabletApi,
-                             this);
+                             loadAutosavePreferences(), this);
     if (dialog.exec() != QDialog::Accepted) {
         return;
     }
+    applyAutosavePreferences(dialog.autosave());
     if (dialog.tabletApi() != savedTabletApi) {
         saveTabletApi(dialog.tabletApi());
         setTabletApiInUse(platform::setTabletApi(dialog.tabletApi()));

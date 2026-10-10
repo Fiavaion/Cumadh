@@ -16,6 +16,35 @@ load and needed a user decision (TD-011): **resolved by GPU painting (ADR-023, b
 slice (`.cre` v1, OBJ/FBX export, Extract Texture Maps), its paint wired to
 `PaintController` as the one owner.
 
+### M6 autosave slice: autosave, crash recovery, migration hook (ADR-028; `m6-autosave` from `m5`, merged into `m6` 2026-10-10)
+
+PRD M6 deliverables "`.cre` ... versioned schema and migration hook" and "Autosave + crash
+recovery".
+
+- **Migration hook:** older manifests go through `io/project/project_migrate.h`'s step chain
+  before the reader sees them; v1 to v2 is the first step (drops `uvControls`, keeps
+  `guideCurves`). Tests `[migrate]` (5 cases).
+- **Autosave:** Preferences > General (on, 5 min, 1-60, or off). Only when the scene changed
+  and differs from its file; copy on the UI thread under the mesh lock, written on its own
+  thread with Save's own writer into `<data>/autosave/<session>/<scene>/`, last 3 kept; undo
+  and the modified mark untouched; status bar only. **Measured** (headless, debug,
+  `[.autosave-timing]`): 6.3 M vertices at level 7, copy (the mesh-lock hold) **15.2 ms** for
+  100.7 MB, write **2.33 s** (75.9 MB file). In the app, small scene: 0.11 ms / 2.4 ms.
+- **Crash recovery:** a `QLockFile` session marker; a later start offers orphaned copies
+  newer than their files in a non-modal prompt (Recover / Discard / Later); Recover opens
+  "<name> (recovered)", unsaved, no file. Checked by hand in a scratch profile (`--profile`):
+  the prompt shows over the window with its note and the three buttons, Recover the default.
+- **Crash handler:** Windows minidump to `<data>/crashes/` (dbghelp), POSIX text report
+  (TD-030). TD-003 resolved: `cre_crash_recovery` (no GPU) and `cre_smoke_autosave` (gpu)
+  crash a first process and recover in a second.
+- **New debt:** TD-030 (POSIX: no minidump, unrun), TD-031 (abort/terminate give no dump),
+  TD-032 (paint copied as whole images under the lock). Lessons LESSON-TEST-038..040 (036..038 on the branch; renumbered at the merge).
+
+**Verified** (work desktop, Windows MSVC debug, one build): non-GPU **619/619** (`-LE gpu -j 8`;
+610 plus 9 new; Blender check skipped as before); GPU **32/33** serially (31 plus `cre_smoke_autosave`), the one failure `cre_smoke_freeze_scale2`
+as before (TD-017). clang-format clean; every
+changed source under 800 lines.
+
 ### M6 slice 3: macOS DMG, Linux AppImage, `.mud` decision (on `m6`, 2026-10-09)
 
 ADR-029. **Written, not yet run on a Mac or built on Linux** (no Mac here; CI paused): the user

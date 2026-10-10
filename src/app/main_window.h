@@ -4,6 +4,7 @@
 #include "core/scene/camera.h"
 
 #include <QMainWindow>
+#include <QPointer>
 
 #include <vector>
 
@@ -19,6 +20,7 @@ struct DisplayOptions;
 namespace cre::app {
 
 class AlphaShelf;
+class AutosaveController;
 class BrushDock;
 class BrushPresets;
 class CameraDock;
@@ -43,6 +45,9 @@ class PaintToolsDock;
 class PointerInputRecorder;
 class PresetDock;
 class ProjectController;
+class RecoveryDialog;
+class RecoverySession;
+struct RecoveryCandidate;
 class StampDock;
 class StencilController;
 class StencilDock;
@@ -121,6 +126,14 @@ class MainWindow final : public QMainWindow {
     UvController* uv() const { return m_uv; }
     UvLayoutDock* uvLayoutDock() const { return m_uvLayoutDock; }
     QLabel* levelIndicator() const { return m_levelIndicator; }
+    AutosaveController* autosave() const { return m_autosave; }
+    RecoveryDialog* recoveryDialog() const; // while it is shown
+
+    // main_window_recovery.cpp (PRD M6, ADR-028): autosave into `session`'s folders, and
+    // offer, once the window is up, what crashed sessions left (RecoveryDialog). `session`
+    // (not owned) outlives the window's background work. Without a call there is no
+    // autosave (scripted runs).
+    void startSession(RecoverySession* session);
 
     // The tablet API in effect (platform::activeTabletApi()), shown in the Tablet
     // Diagnostics panel.
@@ -184,6 +197,10 @@ class MainWindow final : public QMainWindow {
                         const QString& statusTip);
     void importMeshWithDialog();
     void showPreferences();
+    // main_window_recovery.cpp.
+    void applyAutosavePreferences(const AutosavePreferences& preferences);
+    void offerRecovery();
+    void recover(const RecoveryCandidate& candidate);
     void syncDisplayOptions();
     // The freeze overlay's part of the display options, from the Freeze menu (ADR-014).
     void applyFreezeDisplay(render::DisplayOptions& options) const;
@@ -230,6 +247,9 @@ class MainWindow final : public QMainWindow {
     UvLayoutDock* m_uvLayoutDock = nullptr;
     RemeshController* m_remesh = nullptr;
     GuideController* m_guides = nullptr;
+    AutosaveController* m_autosave = nullptr;
+    RecoverySession* m_session = nullptr;
+    QPointer<RecoveryDialog> m_recoveryDialog;
     QMenu* m_meshMenu = nullptr;
     QAction* m_litAction = nullptr;
     QAction* m_importAction = nullptr;

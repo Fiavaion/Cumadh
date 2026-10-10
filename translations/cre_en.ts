@@ -139,6 +139,48 @@
     </message>
 </context>
 <context>
+    <name>cre::app::AutosaveController</name>
+    <message>
+        <source>Autosave is off.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>An autosave is still being written.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Nothing has changed since the last autosave.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>There is nothing to autosave.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Autosave skipped: copying the scene needs about %1 of memory and only %2 is free. Save the project to keep your work.</source>
+        <extracomment>%1 and %2 amounts of memory such as &quot;3.2 GB&quot;</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The scene is busy.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Autosave skipped: there was not enough memory to copy the scene. Save the project to keep your work.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Autosaved %1 at %2</source>
+        <extracomment>%1 the scene&apos;s name, %2 a time of day</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Autosave of %1 failed (%2); Cré will try again.</source>
+        <extracomment>%1 the scene&apos;s name, %2 why (English, from the file writer)</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>cre::app::BackgroundJob</name>
     <message>
         <source>Cancel</source>
@@ -3015,6 +3057,14 @@ Use it for %3 instead, and remove it from %2?</source>
         <source>Show the guide curves over the model</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>The autosaved copies were deleted.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The autosaved copies are kept; Cré offers them again when it next starts.</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>cre::app::MaterialController</name>
@@ -3902,6 +3952,10 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>&amp;General</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>&amp;Interface</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3915,6 +3969,31 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
     <message>
         <source>Preference pages</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Aut&amp;osave a recovery copy of unsaved work</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>If Cré stops unexpectedly, it offers the copy when it starts again. The copy never replaces your project file.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source> min</source>
+        <extracomment>The unit after the autosave interval&apos;s number</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Autosave interval in minutes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>How often a recovery copy is saved while there are unsaved changes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Autosave &amp;every:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4112,6 +4191,11 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>%1 (recovered)</source>
+        <extracomment>The title of a scene recovered from an autosave after a crash; %1 its name</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>%1 was not opened: %2 Open it again when that has finished.</source>
         <extracomment>%1 file name, %2 why (a sentence)</extracomment>
         <translation type="unfinished"></translation>
@@ -4134,6 +4218,11 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
     <message>
         <source>%1 was opened without its paint: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Recovered %1. Save it to keep it.</source>
+        <extracomment>%1 the scene&apos;s name (&quot;head (recovered)&quot;) or file name</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4203,6 +4292,70 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
     <message>
         <source>there is no paint support to give it to.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>cre::app::RecoveryDialog</name>
+    <message>
+        <source>Recover Unsaved Work</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cré did not close properly last time. An autosaved copy of your work is available.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cré did not close properly last time. Autosaved copies of your work are available.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Autosaved &amp;copies:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Autosaved copies</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1, autosaved %2</source>
+        <extracomment>An autosaved copy in the list: %1 the scene&apos;s name, %2 the date and time it was saved</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A scene that was never saved</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Its project file: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Recover opens the copy as a new, unsaved scene; your project files are not changed until you save. Later keeps the copies for the next start.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Recover</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Discard</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Later</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open the selected copy as an unsaved scene</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Delete every copy listed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Keep the copies and ask again at the next start</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -5644,6 +5797,26 @@ Unwrap %1 anyway?</source>
     </message>
     <message>
         <source>Cré could not start Vulkan. Please install or update the graphics driver; Cré needs a Vulkan-capable GPU.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Keep preferences, logs, autosaves and crash files in &lt;dir&gt; instead of the user&apos;s own folders (tests, trying things out).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>With --profile: autosave a generated scene, then crash on purpose, leaving a crash file and the session marker (tests).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>With --profile: find the autosave a crashed session left, open it without a window and compare it with the scene --crash-test autosaved, then exit. Exit code 0 means pass.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>With --profile: sculpt, check the autosaves, then crash on purpose (the first half of the autosave smoke test).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>With --profile, after --smoke-autosave: recover the autosave from the prompt and compare it bit for bit, then exit. Exit code 0 means pass.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

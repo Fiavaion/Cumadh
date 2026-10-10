@@ -1,15 +1,23 @@
-// macOS and Linux crash handler: fatal-signal handlers.
+// macOS and Linux crash handler: fatal-signal handlers (crash_handler.h, ADR-028).
 //
 // A signal handler may only call async-signal-safe functions, so this one does nothing
-// but write(2) fixed strings and re-raise the signal. It runs on its own stack
-// (sigaltstack) so that a stack overflow, which arrives as SIGSEGV, can still be reported.
+// but write(2) fixed strings to stderr and to a crash report opened with open(2), whose
+// path was built when the handler was installed, and re-raise the signal. It runs on its
+// own stack (sigaltstack) so that a stack overflow, which arrives as SIGSEGV, can still be
+// reported. No minidump: the OS's core dump or macOS crash report is the full record
+// (TD-030).
 
 #include "platform/crash_handler.h"
 
+#include "platform/crash_files.h"
+
+#include <fcntl.h>
 #include <signal.h> // POSIX sigaction/sigaltstack, not only the C++ <csignal> subset
 #include <unistd.h>
 
+#include <cstdlib>
 #include <cstring>
+#include <string>
 
 namespace cre::platform {
 namespace {
@@ -18,6 +26,8 @@ constexpr int kFatalSignals[] = {SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT};
 
 // Static so the handler never allocates; 64 KiB is comfortably above MINSIGSTKSZ.
 alignas(16) char g_alternateStack[64 * 1024];
+// The crash report's path, built at install time; empty: none.
+char g_reportPath[4096] = {};
 
 const char* describe(int signalNumber) {
     switch (signalNumber) {
@@ -32,15 +42,27 @@ const char* describe(int signalNumber) {
 
 // write(2) is async-signal-safe; strlen on a string literal is too in practice
 // (it touches no global state).
-void writeToStderr(const char* text) {
-    const ssize_t ignored = write(STDERR_FILENO, text, std::strlen(text));
+void writeTo(int fd, const char* text) {
+    const ssize_t ignored = write(fd, text, std::strlen(text));
     (void)ignored;
 }
 
 void onFatalSignal(int signalNumber) {
-    writeToStderr("Cré crashed: ");
-    writeToStderr(describe(signalNumber));
-    writeToStderr("\n");
+    writeTo(STDERR_FILENO, "Cré crashed: ");
+    writeTo(STDERR_FILENO, describe(signalNumber));
+    writeTo(STDERR_FILENO, "\n");
+    if (g_reportPath[0] != '\0') {
+        const int fd = open(g_reportPath, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+        if (fd >= 0) {
+            writeTo(fd, "Cré crashed: ");
+            writeTo(fd, describe(signalNumber));
+            writeTo(fd, "\n");
+            close(fd);
+            writeTo(STDERR_FILENO, "Crash report: ");
+            writeTo(STDERR_FILENO, g_reportPath);
+            writeTo(STDERR_FILENO, "\n");
+        }
+    }
     // SA_RESETHAND restored the default action, so re-raising terminates the process
     // the normal way (core dump, macOS crash report).
     raise(signalNumber);
@@ -48,7 +70,16 @@ void onFatalSignal(int signalNumber) {
 
 } // namespace
 
-void installCrashHandler() {
+void installCrashHandler(const std::filesystem::path& crashDirectory, int keep) {
+    g_reportPath[0] = '\0';
+    if (!crashDirectory.empty()) {
+        detail::prepareCrashDirectory(crashDirectory, keep);
+        const std::string path = detail::crashFilePath(crashDirectory, ".txt").string();
+        if (path.size() < sizeof(g_reportPath)) {
+            std::memcpy(g_reportPath, path.c_str(), path.size() + 1);
+        }
+    }
+
     stack_t alternateStack{};
     alternateStack.ss_sp = g_alternateStack;
     alternateStack.ss_size = sizeof(g_alternateStack);
@@ -61,6 +92,12 @@ void installCrashHandler() {
     for (int signalNumber : kFatalSignals) {
         sigaction(signalNumber, &action, nullptr);
     }
+}
+
+void crashForTest() {
+    static volatile int* volatile nowhere = nullptr;
+    *nowhere = 1; // SIGSEGV, as a real fault would raise
+    std::abort(); // not reached
 }
 
 } // namespace cre::platform

@@ -20,6 +20,8 @@ else()
 endif()
 
 add_library(cre_platform STATIC
+  crash_files.h
+  crash_files.cpp
   crash_handler.h
   ${crash_handler_source}
   process_memory.h
@@ -30,6 +32,11 @@ add_library(cre_platform STATIC
 target_include_directories(cre_platform PUBLIC "${PROJECT_SOURCE_DIR}/src")
 target_compile_features(cre_platform PUBLIC cxx_std_20)
 cre_set_warnings(cre_platform)
+if(WIN32)
+  # MiniDumpWriteDump (crash_handler_windows.cpp): dbghelp is part of Windows and its import
+  # library part of the Windows SDK, so no new dependency (ADR-028).
+  target_link_libraries(cre_platform PRIVATE dbghelp)
+endif()
 
 # cre_platform_gui: OS-specific code that works through Qt's platform integration (on
 # Windows, Qt's native interface for the tablet API). Its headers are Qt-free; only the

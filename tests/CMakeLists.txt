@@ -61,6 +61,8 @@ add_executable(cre_headless
   io/project_file_support.h
   io/project_guides_test.cpp
   io/project_limits_test.cpp
+  io/project_migrate_test.cpp
+  io/project_snapshot_test.cpp
   io/project_test.cpp
   io/project_test_support.h
   io/project_uv_test.cpp

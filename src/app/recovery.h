@@ -1,0 +1,87 @@
+#pragma once
+
+// Sessions, autosave folders and crash recovery on disk (PRD M6 "Autosave + crash
+// recovery"; ADR-028). Qt Core only: no widgets, so the headless crash and recovery tests
+// (cre --crash-test, --recover-test) use it as the application does.
+//
+//   <data>/sessions/<session>.lock                 the running session (QLockFile: pid, host, app)
+//   <data>/autosave/<session>/<scene>/scene.json   {"name": shown name, "source": the .cre or ""}
+//   <data>/autosave/<session>/<scene>/autosave-<UTC yyyyMMdd-HHmmss-zzz>.cre
+//
+// A session takes its marker when it starts and holds it. endCleanly() (a clean exit)
+// deletes the session's autosave folder, and the folders of the copies it recovered, then
+// unlocks, which removes the marker; a crash or a kill leaves both. findOrphans() at the
+// next start treats every autosave folder whose session's marker is missing or stale (its
+// process is gone, on this host) as orphaned, removes the stale marker, deletes orphaned
+// scenes whose own file is newer than their newest autosave (saved after it), and returns
+// the rest as recovery candidates, newest first. Discard deletes a candidate; adopt() marks
+// one recovered, to be deleted at this session's clean exit (a crash meanwhile offers it
+// again); a candidate left alone (Later) is offered again at the next start.
+
+#include <QDateTime>
+#include <QString>
+#include <QStringList>
+
+#include <memory>
+#include <vector>
+
+class QLockFile;
+
+namespace cre::app {
+
+struct RecoveryCandidate {
+    QString folder; // the orphaned scene folder
+    QString file;   // its newest autosave
+    QString name;   // the scene's shown name
+    QString source; // the scene's own .cre, or empty for an unsaved scene
+    QDateTime when; // the autosave's time (local)
+};
+
+class RecoverySession {
+  public:
+    // Starts a session under `dataDirectory` (dataDirectory(), or a test's profile): takes
+    // its marker. active() says whether that worked; without it nothing is autosaved.
+    explicit RecoverySession(const QString& dataDirectory);
+    ~RecoverySession(); // keeps the marker and the autosaves unless endCleanly() ran
+    RecoverySession(const RecoverySession&) = delete;
+    RecoverySession& operator=(const RecoverySession&) = delete;
+
+    bool active() const;
+    QString id() const { return m_id; }
+    QString dataDirectory() const { return m_data; }
+    QString autosaveRoot() const;  // <data>/autosave
+    QString sessionFolder() const; // <data>/autosave/<session>
+
+    // The folder for a scene's autosaves (created), from its key (sceneKey).
+    QString sceneFolder(const QString& key) const;
+
+    // Orphaned scenes from sessions that did not end cleanly (see above), newest first.
+    std::vector<RecoveryCandidate> findOrphans();
+    void discard(const RecoveryCandidate& candidate);
+    void adopt(const RecoveryCandidate& candidate);
+
+    // A clean exit (see above). Idempotent.
+    void endCleanly();
+
+  private:
+    QString m_data;
+    QString m_id;
+    std::unique_ptr<QLockFile> m_marker;
+    QStringList m_adopted;
+    bool m_ended = false;
+};
+
+// The autosave folder name for a scene: the file's base name and a hash of its absolute
+// path, or "untitled-<n>" for a scene without a file.
+QString sceneKey(const QString& sourcePath, int untitledNumber);
+
+// A new autosave's path in `folder`, named by the current UTC time.
+QString nextAutosavePath(const QString& folder);
+// Writes the folder's scene.json. False if it could not be written.
+bool writeSceneInfo(const QString& folder, const QString& name, const QString& source);
+// Deletes all but the newest `keep` autosaves in `folder`.
+void pruneAutosaves(const QString& folder, int keep);
+// Deletes `folder` and everything in it, then its parent if that is left empty.
+void removeSceneFolder(const QString& folder);
+
+} // namespace cre::app

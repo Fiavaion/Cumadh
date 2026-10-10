@@ -242,7 +242,11 @@ QString measureSelection(PreferencesDialog& dialog, const QString& outputDirecto
         failures << QStringLiteral("the Preferences dialog has no hotkey table");
         return {};
     }
-    tabs->setCurrentIndex(1);
+    for (int i = 0; i < tabs->count(); ++i) {
+        if (tabs->widget(i)->isAncestorOf(table)) {
+            tabs->setCurrentIndex(i); // the Hotkeys page
+        }
+    }
     dialog.show();
     dialog.activateWindow();
     table->setFocus();
@@ -475,7 +479,8 @@ QStringList runUiChecks(MainWindow* window, const QString& outputDirectory, QStr
     checkItemViewFocus(window, QStringLiteral("main window"), outputDirectory, notes, failures);
 
     PreferencesDialog dialog(window->hotkeys()->map(), window->hotkeys()->actions(), NavigationPreferences{},
-                             input::builtinSchemes(), platform::TabletApi::WindowsInk, window);
+                             input::builtinSchemes(), platform::TabletApi::WindowsInk, AutosavePreferences{},
+                             window);
     for (const QString& clash : duplicateMnemonics(&dialog)) {
         failures << QStringLiteral("Preferences mnemonic clash %1").arg(clash);
     }
