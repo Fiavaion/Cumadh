@@ -22,8 +22,8 @@ QString closeOpenFailureBox(QWidget* window, const QString& plainWords);
 // one-channel and a three-channel EXR into `folder` and checks that each file chosen sets
 // the matching type (Displacement; vector, absolute tangent), and that Import with a
 // vector type for the one-channel map is refused inside the still-open dialog; a typed or
-// pasted path detects the same, also in the quotes "Copy as path" adds. Returns a failure
-// or an empty string.
+// pasted path detects the same, also in the quotes "Copy as path" adds, and Enter in the
+// path field does not import. Returns a failure or an empty string.
 QString checkDisplacementTypeGuess(QWidget* parent, const QString& folder);
 
 // The shown Import Displacement Map dialog of `window` (the controller's), or nullptr.

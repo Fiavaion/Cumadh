@@ -16,6 +16,7 @@
 #include <QFileInfo>
 #include <QFormLayout>
 #include <QHBoxLayout>
+#include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
@@ -167,6 +168,7 @@ DisplacementImportDialog::DisplacementImportDialog(const QString& objectName, st
     connect(browse, &QPushButton::clicked, this, &DisplacementImportDialog::browse);
     connect(m_path, &QLineEdit::textChanged, this, &DisplacementImportDialog::syncControls);
     connect(m_path, &QLineEdit::editingFinished, this, &DisplacementImportDialog::detectTypedPath);
+    m_path->installEventFilter(this); // Enter in it takes the path; it does not import
     connect(m_level, &QSpinBox::valueChanged, this, &DisplacementImportDialog::syncControls);
     connect(m_name, &QLineEdit::textEdited, this, [this] { m_nameTyped = true; });
     syncControls();
@@ -175,6 +177,20 @@ DisplacementImportDialog::DisplacementImportDialog(const QString& objectName, st
 void DisplacementImportDialog::syncControls() {
     m_baseLevel->setMaximum(m_level->value() - 1);
     m_import->setEnabled(!typedPath(m_path->text()).isEmpty());
+}
+
+bool DisplacementImportDialog::eventFilter(QObject* watched, QEvent* event) {
+    // QA 2026-10: Enter in the path field pressed Import, the default button, before the
+    // detected type and name could be seen. In the field it now only takes the path (the
+    // type and name follow it); Import is its button, or Enter anywhere else in the dialog.
+    if (watched == m_path && event->type() == QEvent::KeyPress) {
+        const int key = static_cast<QKeyEvent*>(event)->key();
+        if (key == Qt::Key_Return || key == Qt::Key_Enter) {
+            detectTypedPath();
+            return true;
+        }
+    }
+    return QDialog::eventFilter(watched, event);
 }
 
 void DisplacementImportDialog::browse() {

@@ -6,7 +6,8 @@
 //
 //   Map file      an EXR, TIFF or PNG image, or one tile of a UDIM set (the set is read);
 //                 Browse… picks it, or it is typed or pasted (surrounding quotes, as
-//                 "Copy as path" adds, are dropped); a file named the way
+//                 "Copy as path" adds, are dropped; Enter here takes the path and does
+//                 not import); a file named the way
 //                 Extract Texture Maps names its maps ("_vdm_absolute_tangent",
 //                 "_displacement") sets the type; so does its channel count (1:
 //                 Displacement; 3 or more: vector, absolute tangent, unless the name
@@ -68,6 +69,9 @@ class DisplacementImportDialog final : public QDialog {
     // Import: refused, with the reason shown and the dialog left open, for a file that is
     // not there or a one- or two-channel map given a vector type.
     void accept() override;
+
+  protected:
+    bool eventFilter(QObject* watched, QEvent* event) override;
 
   private:
     void browse();

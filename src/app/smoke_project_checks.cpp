@@ -118,7 +118,14 @@ QString checkDisplacementTypeGuess(QWidget* parent, const QString& folder) {
     quoted.show();
     auto* field = quoted.findChild<QLineEdit*>(QStringLiteral("importDisplacement.path"));
     field->setText(QStringLiteral(" \"%1\" ").arg(QDir::toNativeSeparators(scalar)));
-    emit field->editingFinished();
+    // QA 2026-10: Enter in the path field pressed Import at once. It now takes the path and
+    // detects its type; the dialog stays open for Import.
+    field->setFocus();
+    QKeyEvent enter(QEvent::KeyPress, Qt::Key_Return, Qt::NoModifier);
+    QCoreApplication::sendEvent(field, &enter);
+    if (!quoted.isVisible() || quoted.result() == QDialog::Accepted) {
+        return QStringLiteral("Enter in the map file field imported at once");
+    }
     if (!samePath(field->text(), scalar) ||
         quoted.request().settings.kind != bake::DisplacementKind::Scalar) {
         return QStringLiteral("a pasted quoted path left the field \"%1\" and did not choose Displacement")
