@@ -129,8 +129,8 @@ ExtractMapsDialog::ExtractMapsDialog(std::vector<ExtractObject> objects, std::si
     auto* content = new QWidget;
     auto* column = new QVBoxLayout(content);
 
-    // §6 Target and source.
-    auto* models = new QGroupBox(tr("Target and source (§6)"), content);
+    // Target and source (MUDBOX_PARITY §6).
+    auto* models = new QGroupBox(tr("Target and source"), content);
     auto* modelForm = new QFormLayout(models);
     m_target = combo(models, QStringLiteral("extract.target"), names, start);
     m_target->setAccessibleDescription(tr("The low-resolution model whose UVs the maps are written in"));

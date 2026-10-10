@@ -698,7 +698,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Target and source (§6)</source>
+        <source>Target and source</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
