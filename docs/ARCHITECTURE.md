@@ -258,6 +258,7 @@ masks (`uv_<mask>.f32`, MASK blobs over the base's vertices); version 1 files re
 | ADR-026 | 2026-10-03 | Guide curves: per object, anchored on the base (face, its level-1 child quad, a point in it), so one anchor names a spot on every level and moves with sculpting, used only while the base is the one they were drawn on (a topology hash); drawn and erased on the stroke worker (Ctrl erases, Mirror applies), undoable snapshots; an orange overlay; to the remesher as world polylines on the source level: orientation constraints hard on a half-quad band carried up QuadriFlow's hierarchy and eased out to two quads on the finest level, plus optional density along them; `.cre` key `guideCurves` (GUID blob, sized from the manifest) |
 | ADR-027 | 2026-10-09 | Windows packaging: an unsigned per-machine MSI built with WiX Toolset 5 from a flat `cmake --install` tree (cre.exe, its DLLs found by `RUNTIME_DEPENDENCY_SET`, Qt's two plugins and a `qt.conf`, assets, licence texts); the Visual C++ and OpenMP runtimes app-local via `InstallRequiredSystemLibraries`; one UpgradeCode for ever, a major upgrade every install; Start-menu shortcut and `.cre` file type, no custom actions; signing deferred to a release step |
 | ADR-029 | 2026-10-09 | macOS and Linux packaging, and no `.mud` import: two notarised DMGs (arm64, x86_64; separate builds, not universal) of a `Cre.app` assembled by `cmake --install` (dylibs by `RUNTIME_DEPENDENCY_SET`, install names fixed by Cré's own script, the Khronos Vulkan loader and MoltenVK bundled with Cré's ICD manifest, `QT_VULKAN_LIB` set by the platform layer), signed inside out with a Developer ID under the hardened runtime with no entitlements; an AppImage of an FHS `cmake --install` tree completed by linuxdeploy, with the system's Vulkan loader; `.mud` import not feasible from public knowledge, an OBJ + image migration path documented instead |
+| ADR-031 | 2026-10-10 | A displacement or vector displacement map imported as a sculpt layer: read per corner of the chosen level against the surface it was extracted against (the chosen "made on" level subdivided by Cré's Catmull-Clark, UVs as at extraction), from the UDIM tile of the corner's face, bilinear, (value − midpoint) × scale, decoded in ADR-017's spaces in that corner's frame; a vertex on a seam takes the mean of its distinct (UV, tile) corners; the result added as a new layer in the level's own frames (final + d); map tiles read within a 4 GiB budget checked from their headers; one undoable layer command after a cancellable job |
 
 ADR-009 amended 2026-10-02 (M4 slice 1, TD-006): on dense levels BVH leaves are cut below a base face into *cells* (runs of a lower level's face descendants), so a leaf never exceeds 1024 faces.
 
@@ -2355,3 +2356,66 @@ layouts and the signing set-up are hard to change once machines have the app. Co
   commands and its failure on a missing library); both scripts pass `bash -n`, shellcheck and a
   dry run under bash 3.2 (macOS's); the plists and XML parse. Nothing has run on a Mac or built
   on Linux: TD-035 (macOS) and TD-036 (Linux) hold the exact commands.
+
+### ADR-031: a displacement or vector displacement map imported as a sculpt layer
+
+**Status: accepted and implemented (2026-10-10, M6 slice: displacement import).**
+MUDBOX_PARITY §6 lists "Displacement Map → Sculpt Layer" (a scalar or vector map applied back
+to a level as a new layer) as a must, and it is the cheapest of the Mudbox migration gaps
+(TD-039; user decision 2026-10-10). What surface a map is read against, in which frame, and how
+seams and levels are treated decide whether Cré's own maps and Mudbox's come back as the detail
+they hold; they are hard to change once users rely on imported layers. Code:
+`src/bake/displacement_layer.{h,cpp}` (the offsets and the `ImportLayerCommand`),
+`src/io/image/image_tiles.{h,cpp}` (one image or a UDIM set within a memory budget),
+`src/app/displacement_import_{controller,dialog}.{h,cpp}` (Mesh > Import Displacement Map as
+Layer…); tests `tests/bake/displacement_layer_test.cpp`, `tests/io/image_tiles_test.cpp`, and
+`cre --smoke-project` steps 6.
+
+- **The inverse of extraction, with its conventions (ADR-016, ADR-017).** The map is read against
+  the surface it was extracted against: level B ("Map made on level", 0 by default, as Mudbox
+  and Cré extract) subdivided to the chosen level L by Cré's own Catmull-Clark, UVs smoothed or
+  linear as at extraction (`buildTargetSurface`). That surface has level L's topology vertex for
+  vertex (checked: corners equal), so each vertex reads the map at its own UVs; no ray casting
+  and no search distance.
+- **Per corner, then per vertex.** Each corner reads its face's UDIM tile (the tile its UV
+  centroid lies in, as extraction chose tiles) bilinearly between texel centres, clamped at the
+  tile's border; v = (value − midpoint) × scale per channel. Scalar: d = v × N, N the surface's
+  unit angle-weighted vertex normal (the normal extraction measured h along). Vector:
+  `decodeVectorDisplacement` in that corner's frame (its MikkTSpace tangent and sign and the
+  vertex normal for Absolute Tangent; its first triangle's dP/du, dP/dv for Relative Tangent;
+  Object as is; World through the object's transform, which in Cré is the identity, so the
+  dialog offers "object or world"). Channel order is ADR-017's (red tangent, green normal, blue
+  bitangent: Mudbox's layout); no swizzle or flip options yet (TD-051).
+- **Seams: the mean of the sides.** A vertex's distinct (UV, tile) corners are averaged; inside an
+  island all corners share one UV and that one value is taken as is (no rounding from averaging
+  equal values). Rejected: the first corner only, as Cycles displaces (order-dependent, and it
+  ignores the other side's padding); per-corner positions (a layer has one offset per vertex).
+- **Additive layer in the level's own frame.** The world displacement d becomes the new layer's
+  offset `frames[v].toLocal(d)` (ADR-008/ADR-013), so final' = final + d: on a level whose
+  lower levels and base detail are untouched (the migration case) that is exactly P + d, the
+  extracted surface; on a sculpted model the map's detail is added to what is there and rides
+  with lower-level edits like any layer. Rejected: an absolute layer (final' = P + d whatever is
+  there: it would silently cancel existing detail, and a layer that depends on the rest of the
+  stack at import time is not what Mudbox's layers are).
+- **Values as stored.** No colour space conversion (an 8-bit map tagged sRGB still reads v / 255:
+  displacement is data); the first channel of a scalar map, the first three of a vector map;
+  NaN and infinite samples read as 0 and are counted; corners on tiles with no image add
+  nothing and vertices left without any map are counted and reported.
+- **Memory.** `io::readImageTiles` opens every tile's header and sums the samples before reading
+  any pixels; over the budget (4 GiB, `Image::kMaxBytes`, the bound one image already has) the
+  map is refused with what it needs. The target surface at level L costs what extraction's does
+  (no pre-check yet, TD-050).
+- **Undo and threads.** The offsets are computed in a cancellable background job under the mesh
+  lock, which they only read (batches of 65 536 vertices on up to 16 threads, each vertex written
+  by one thread, so the layer does not depend on the thread count). The layer is added by one
+  `ImportLayerCommand` (a `LayerCommand`: it holds the layer while undone, restores its id on
+  redo, recomputes exactly the layer's non-zero vertices) run through
+  `LevelController::runLayerCommand`, and becomes the current layer.
+- **Measured** (`displacement_layer_test.cpp`, the ADR-016 validation asset at level 3, maps of
+  1024 × 1024, re-imported onto the same base without detail): Absolute Tangent max 0.0062 %, RMS
+  0.0018 % of the bounding-box diagonal; Object 0.0064 % / 0.0018 %; scalar (detail along the
+  normal, raw and normalised maps) 0.0060 % / 0.0019 %; Relative Tangent 0.33 % / 0.040 % (its
+  frame is per triangle, so texels near an edge blend values written in two frames, which no frame
+  at a vertex decodes exactly; within PRD M4's 0.5 %, held to it). Bars: 0.05 % max and 0.01 % RMS
+  (0.5 % and 0.05 % for Relative Tangent). Maps written by Mudbox itself are not yet checked
+  (TD-052).
