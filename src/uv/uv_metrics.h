@@ -32,8 +32,12 @@ struct OverlapReport {
 OverlapReport findOverlaps(const Mesh& mesh);
 
 struct Stretch {
-    double l2 = 0.0;         // area-weighted RMS stretch, 1 = the surface's shape kept exactly
-    double linf = 0.0;       // the worst triangle's largest stretch
+    double l2 = 0.0;   // area-weighted RMS stretch, 1 = the surface's shape kept exactly
+    double linf = 0.0; // the worst triangle's largest stretch
+    // The triangles' largest stretch at the 99th percentile of surface area: the worst stretch
+    // over all but 1 % of the surface. Unlike linf it does not swing with one sliver triangle
+    // (xatlas's charts differ in such slivers between standard libraries).
+    double p99 = 0.0;
     uint64_t degenerate = 0; // triangles with zero UV area and non-zero surface area
 };
 

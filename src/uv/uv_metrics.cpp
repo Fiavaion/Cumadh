@@ -6,6 +6,7 @@
 #include <numeric>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
 
 namespace cre::uv {
 namespace {
@@ -229,6 +230,7 @@ Stretch measureStretch(std::span<const Vec3> positions, std::span<const Vec2> uv
     double areaUv = 0.0;
     double weighted = 0.0;
     double worst = 0.0;
+    std::vector<std::pair<double, double>> largest; // per triangle: largest stretch, surface area
     for (std::size_t t = 0; t + 2 < positions.size() && t + 2 < uvs.size(); t += 3) {
         const Vec3 q1 = positions[t], q2 = positions[t + 1], q3 = positions[t + 2];
         const double s1 = uvs[t].x, s2 = uvs[t + 1].x, s3 = uvs[t + 2].x;
@@ -260,11 +262,21 @@ Stretch measureStretch(std::span<const Vec3> positions, std::span<const Vec2> uv
         areaUv += std::abs(a);
         weighted += l2 * a3;
         worst = std::max(worst, gamma);
+        largest.emplace_back(gamma, a3);
     }
     if (area3d > 0.0 && areaUv > 0.0) {
         const double scale = std::sqrt(areaUv / area3d);
         result.l2 = std::sqrt(weighted / area3d) * scale;
         result.linf = worst * scale;
+        std::sort(largest.begin(), largest.end());
+        double covered = 0.0;
+        for (const auto& [gamma, a3] : largest) {
+            covered += a3;
+            result.p99 = gamma * scale;
+            if (covered >= 0.99 * area3d) {
+                break;
+            }
+        }
     }
     return result;
 }
