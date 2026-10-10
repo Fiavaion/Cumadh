@@ -13,6 +13,7 @@
 #include "app/smoke_project.h"
 #include "app/stroke_controller.h"
 #include "app/viewport/vulkan_viewport.h"
+#include "app/vulkan_validation.h"
 #include "core/scene/scene.h"
 #include "platform/crash_handler.h"
 
@@ -236,6 +237,12 @@ void AutosaveSmokeTest::buildCrashSteps() {
                  return; // the check below fails the step
              }
              expected.close();
+             if (validationErrorCount() > 0) { // the run ends here, so check now
+                 finish(SmokeResult::ValidationErrors,
+                        QStringLiteral("FAIL, the Vulkan validation layer reported %1 error(s)")
+                            .arg(validationErrorCount()));
+                 return;
+             }
              std::printf("cre --smoke-autosave: crashing on purpose after %d autosaves\n", m_autosaves);
              std::fflush(stdout);
              platform::crashForTest();
@@ -297,6 +304,12 @@ void AutosaveSmokeTest::buildRecoverSteps() {
 
 void AutosaveSmokeTest::tick() {
     if (m_step >= m_steps.size()) {
+        if (validationErrorCount() > 0) {
+            finish(SmokeResult::ValidationErrors,
+                   QStringLiteral("FAIL, the Vulkan validation layer reported %1 error(s)")
+                       .arg(validationErrorCount()));
+            return;
+        }
         finish(SmokeResult::Pass, QStringLiteral("PASS, %1 autosave steps").arg(m_steps.size()));
         return;
     }

@@ -15,6 +15,7 @@
 #include "app/qt_paths.h"
 #include "app/recovery.h"
 #include "app/viewport/vulkan_viewport.h"
+#include "app/vulkan_validation.h"
 #include "core/scene/scene.h"
 #include "core/undo/layer_commands.h"
 #include "io/export/export_scene.h"
@@ -672,6 +673,12 @@ QString ProjectSmokeTest::capture(const QString& name) {
 
 void ProjectSmokeTest::tick() {
     if (m_step >= m_steps.size()) {
+        if (validationErrorCount() > 0) {
+            finish(SmokeResult::ValidationErrors,
+                   QStringLiteral("FAIL, the Vulkan validation layer reported %1 error(s)")
+                       .arg(validationErrorCount()));
+            return;
+        }
         finish(SmokeResult::Pass, QStringLiteral("PASS, %1 project steps").arg(m_steps.size()));
         return;
     }

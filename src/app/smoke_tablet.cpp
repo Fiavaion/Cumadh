@@ -6,6 +6,7 @@
 #include "app/tablet_dock.h"
 #include "app/viewport/pointer_input.h"
 #include "app/viewport/vulkan_viewport.h"
+#include "app/vulkan_validation.h"
 #include "platform/tablet_api.h"
 
 #include <QAccessible>
@@ -296,6 +297,12 @@ void TabletSmokeTest::run() {
     const QString api = checkTabletApiSwitch();
     if (api.startsWith(QStringLiteral("FAIL"))) {
         finish(SmokeResult::WrongInput, api);
+        return;
+    }
+    if (validationErrorCount() > 0) {
+        finish(SmokeResult::ValidationErrors,
+               QStringLiteral("FAIL, the Vulkan validation layer reported %1 error(s)")
+                   .arg(validationErrorCount()));
         return;
     }
     finish(SmokeResult::Pass,
