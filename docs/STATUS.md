@@ -1,17 +1,34 @@
 # STATUS.md: Cré
 
-Short and current. Updated 2026-10-10 (M6 build done on `m6`; review fix pass applied).
+Short and current. Updated 2026-10-10 (final integration on `m6`: QA fixes and frame pacing merged).
 
 ## Now
 
-**M6's build is done on branch `m6`** (local only, stacked on `m5`; not pushed, not merged
-to main). The end-of-M6 review's blocker and follow-ups are fixed (below), and
-`dist/Cre-0.0.1-x64.msi` is the build the user installs and tests by hand. **What remains is
-user-side:** the fresh Windows 11 image run (TD-023; `packaging/windows/sandbox` kit), the Mac
-DMG build, notarisation and launch (TD-035), the usability test (n >= 3), and pushing and merging
+**M6 is integrated on branch `m6`** (local only, stacked on `m5`; not pushed, not merged to
+main): the cross-platform pass, the 19 QA fixes (`m6-qafix`) and frame pacing (`m6-latency`,
+ADR-032) are merged, the last small items closed, and `dist/Cre-0.0.1-x64.msi` is the build
+the user installs and tests by hand. **What remains is user-side:** the manual test of that
+MSI, the fresh Windows 11 image run (TD-023; `packaging/windows/sandbox` kit), the Mac DMG
+build, notarisation and launch (TD-035), the usability test (n >= 3), and pushing and merging
 the branches (ask first). **Then the final regression pass** (CLAUDE.md "Verification tiers":
 mutation testing, every platform and benchmark, the TECHNICAL_DEBT.md backlog).
 
+### Final integration (2026-10-10)
+
+Closed: **TD-072** (windows kept on a screen: `app/window_placement.h`; scripted runs placed on
+the primary, the app moved back when off every screen or after a monitor goes; the scale-2
+freeze smoke passes again); **TD-063's dialog part** (Remesh shows the estimated memory live and
+caps the target at what the budget holds; Linux/macOS fit still unmeasured); Hotkeys > Import
+says how many shortcuts changed; an image already on the stamp/stencil shelf is not added
+twice (content hash); the not-mirrored stroke message names Tangent or Topological. Pacing
+amended (ADR-032): three frame starts per refresh while stroking, so at a real 60 Hz stroke
+p95 is 9.8-10.0 ms (was 12.6-12.7), paint 7.1-7.3 ms; 120 Hz 7.1 / 4.9 ms; idle CPU 0.
+Lessons renumbered at the merge: qafix's LESSON-BUILD-031, LESSON-TEST-044.
+
+Verified (one pass after everything): Windows MSVC debug non-GPU **689/689**, GPU **36/36**
+serially (`cre_smoke_freeze_scale2` included); clang-format clean; clang mac-flags check 320
+files, 0 diagnostics; Linux container (Ubuntu 24.04, GCC 13): debug **717/717** under xvfb (2 skipped: Blender, a locale test), debug and release builds 0 errors; MSI 15.4 MiB, FileVersion 0.0.1.0,
+`msi_smoke.ps1` PASS (install, seven installed smokes, uninstall).
 ### Final regression pass: cross-platform fixes (2026-10-10)
 
 Audits found Linux (GCC 13) and Apple clang `-Werror` breaks and platform-fragile tests; CI is
