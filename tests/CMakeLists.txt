@@ -81,6 +81,7 @@ add_executable(cre_headless
   paint/paint_persistence_test.cpp
   paint/paint_test_support.h
   paint/paint_undo_test.cpp
+  platform/crash_files_test.cpp
   platform/file_sync_test.cpp
   remesh/decimate_test.cpp
   remesh/degenerate_input_test.cpp
@@ -122,7 +123,7 @@ add_executable(cre_headless
 target_include_directories(cre_headless PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}") # test_printers.h
 # cre_ufbx: the FBX export test reads materials and texture paths through ufbx directly.
 # cre_xatlas: the Auto UV tests compare with stock xatlas's default unwrap.
-# cre_platform: the file flush test (platform/file_sync.h).
+# cre_platform: the file flush and crash file tests (platform/file_sync.h, crash_files.h).
 target_link_libraries(cre_headless PRIVATE cre_core cre_sculpt cre_bake cre_remesh cre_paint cre_uv cre_io cre_ufbx
   cre_xatlas cre_platform Catch2::Catch2WithMain)
 # The golden fixtures (PRD §7), read by the tests and rewritten only by tools/regen_golden.py.

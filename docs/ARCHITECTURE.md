@@ -2330,7 +2330,7 @@ them. Code: `io/project/project_snapshot.h`, `io/project/project_migrate.h`,
   <data>/sessions/<session>.lock                   the running session (QLockFile)
   <data>/autosave/<session>/<scene>/scene.json      {"name", "source", "sourceModified" (ms)}
   <data>/autosave/<session>/<scene>/autosave-<sequence>.cre   000001, 000002, ...
-  <data>/crashes/cre-<UTC time>-<pid>.dmp           Windows minidump (.txt report on POSIX)
+  <data>/crashes/cre-<n>-<UTC time>-<pid>.dmp       Windows minidump (.txt report on POSIX); numbered, the last few kept
   ```
   `<session>` is the start time and the process id; `<scene>` is the file's base name and a hash
   of its absolute path, or `untitled-<n>` for an unsaved scene (n counts scene replacements in
