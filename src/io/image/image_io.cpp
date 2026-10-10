@@ -225,6 +225,15 @@ ImageReadResult readImage(const std::filesystem::path& path) {
     return readOpened(*input, path);
 }
 
+int readImageChannelCount(const std::filesystem::path& path) {
+    std::error_code ec;
+    if (!std::filesystem::is_regular_file(path, ec)) {
+        return 0;
+    }
+    const std::unique_ptr<OIIO::ImageInput> input = OIIO::ImageInput::open(utf8(path)); // the header only
+    return input ? input->spec().nchannels : 0;
+}
+
 std::string writeImage(const std::filesystem::path& path, const Image& image,
                        const ImageWriteOptions& options) {
     std::string error;

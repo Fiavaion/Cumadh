@@ -105,9 +105,14 @@ void DisplacementImportController::showDialog() {
     if (folder.isEmpty()) {
         folder = QStandardPaths::writableLocation(QStandardPaths::PicturesLocation);
     }
+    // Kept until the import succeeds or the user cancels: a failed import opens it again
+    // with the reason shown and the path and settings as they were (QA 2026-10: the error
+    // went to the status bar only and the path was lost).
+    delete m_dialog;
     auto* dialog = new DisplacementImportDialog(QString::fromStdString(target.name), target.mesh.levelCount(),
                                                 target.mesh.activeLevel(), folder, m_window);
-    dialog->setAttribute(Qt::WA_DeleteOnClose);
+    m_dialog = dialog;
+    connect(dialog, &QDialog::rejected, dialog, &QObject::deleteLater);
     connect(dialog, &QDialog::accepted, this, [this, dialog, index = *object] {
         DisplacementImportRequest request = dialog->request();
         request.object = index;
@@ -118,6 +123,15 @@ void DisplacementImportController::showDialog() {
 }
 
 void DisplacementImportController::report(bool ok, const QString& text) {
+    if (m_dialog != nullptr) {
+        if (ok) {
+            m_dialog->deleteLater();
+            m_dialog = nullptr;
+        } else {
+            m_dialog->showProblem(text);
+            m_dialog->open();
+        }
+    }
     emit message(text);
     emit finished(ok, text);
 }
@@ -217,6 +231,10 @@ void DisplacementImportController::run(const DisplacementImportRequest& request)
                     const LayerStack& stack = scene->objects[request.object].mesh.layers(level);
                     if (m_levels->targetObject() == request.object && !stack.layers.empty()) {
                         m_layers->setCurrentLayer(stack.layers.back().id);
+                    }
+                    if (m_dialog != nullptr) {
+                        m_dialog->deleteLater();
+                        m_dialog = nullptr;
                     }
                     emit finished(true, done); // the level controller showed it
                 });

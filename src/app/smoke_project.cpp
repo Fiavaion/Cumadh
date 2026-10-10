@@ -14,6 +14,7 @@
 #include "app/project_controller.h"
 #include "app/qt_paths.h"
 #include "app/recovery.h"
+#include "app/smoke_project_checks.h"
 #include "app/viewport/vulkan_viewport.h"
 #include "core/scene/scene.h"
 #include "core/undo/layer_commands.h"
@@ -33,7 +34,6 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QMap>
-#include <QMessageBox>
 #include <QPushButton>
 #include <QSet>
 
@@ -125,25 +125,6 @@ QString compareMeshes(const MultiresMesh& a, const MultiresMesh& b) {
 
 QString nameOf(QWidget* widget) {
     return widget->objectName().isEmpty() ? widget->metaObject()->className() : widget->objectName();
-}
-
-// The "Could not open project" box a failed open shows (ProjectController::showOpenFailure):
-// it must be there, say `plainWords`, carry the technical reason under Details, and is
-// closed here so it does not stay over the later steps.
-QString closeOpenFailureBox(QWidget* window, const QString& plainWords) {
-    auto* box = window->findChild<QMessageBox*>(QStringLiteral("project.openFailed"));
-    if (box == nullptr || !box->isVisible()) {
-        return QStringLiteral("no \"Could not open project\" box was shown");
-    }
-    const QString problem =
-        box->windowTitle() != QStringLiteral("Could not open project")
-            ? QStringLiteral("the box is titled \"%1\"").arg(box->windowTitle())
-        : !box->informativeText().contains(plainWords)
-            ? QStringLiteral("the box does not say \"%1\": %2").arg(plainWords, box->informativeText())
-        : box->detailedText().isEmpty() ? QStringLiteral("the box has no details")
-                                        : QString();
-    box->close(); // deletes it (WA_DeleteOnClose)
-    return problem;
 }
 
 QChar mnemonicOf(const QString& text) {
@@ -583,6 +564,42 @@ void ProjectSmokeTest::addImportSteps() {
                    ? scene->objects[0].mesh.level(kLevel).positions
                    : std::vector<Vec3>{};
     };
+    m_steps.push_back({QStringLiteral("the import dialog picks the map type"), [] {},
+                       [this] { return checkDisplacementTypeGuess(m_window, m_folder.path()); }});
+    // QA 2026-10: a failed import closed the dialog, the error in the status bar only.
+    m_steps.push_back(
+        {QStringLiteral("a failed import keeps its dialog open"),
+         [this] {
+             const QString garbage = m_folder.filePath(QStringLiteral("not_an_image.exr"));
+             QFile file(garbage);
+             if (file.open(QIODevice::WriteOnly)) {
+                 file.write("not an image");
+             }
+             file.close();
+             m_window->displacementImport()->showDialog();
+             if (DisplacementImportDialog* dialog = openDisplacementDialog(m_window)) {
+                 dialog->setPath(garbage);
+                 dialog->accept(); // the file is there: the import job runs, and fails reading it
+             }
+         },
+         [this]() -> QString {
+             DisplacementImportDialog* dialog = openDisplacementDialog(m_window);
+             if (m_imported < 0 && dialog == nullptr) {
+                 return kWait; // running
+             }
+             const QString problem =
+                 dialog == nullptr ? QStringLiteral("the dialog did not open again after the failed import")
+                 : !dialog->request().path.endsWith(QStringLiteral("not_an_image.exr"))
+                     ? QStringLiteral("the dialog lost the map's path")
+                 : dialog->findChild<QLabel*>(QStringLiteral("importDisplacement.problem"))->text().isEmpty()
+                     ? QStringLiteral("the dialog does not say why the import failed")
+                     : QString();
+             if (dialog != nullptr) {
+                 dialog->reject();
+             }
+             m_imported = -1;
+             return problem;
+         }});
     m_steps.push_back({QStringLiteral("the frame before the import"), [] {},
                        [this] { return capture(QStringLiteral("before_import")); }});
     m_steps.push_back(

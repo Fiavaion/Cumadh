@@ -6,7 +6,9 @@
 //
 //   Map file      an EXR, TIFF or PNG image, or one tile of a UDIM set (the set is read);
 //                 Browse… picks it, and a file named the way Extract Texture Maps names
-//                 its maps ("_vdm_absolute_tangent", "_displacement") sets the type
+//                 its maps ("_vdm_absolute_tangent", "_displacement") sets the type; so
+//                 does its channel count (1: Displacement; 3 or more: vector, absolute
+//                 tangent, unless the name says which space)
 //   Type          Displacement (scalar, along the normal) or Vector Displacement in
 //                 absolute tangent, relative tangent (Cré's own) or object/world space
 //   Midpoint      the map value that means "no displacement": 0 for 32-bit maps, 0.5 for
@@ -30,6 +32,7 @@
 class QCheckBox;
 class QComboBox;
 class QDoubleSpinBox;
+class QLabel;
 class QLineEdit;
 class QPushButton;
 class QSpinBox;
@@ -53,16 +56,26 @@ class DisplacementImportDialog final : public QDialog {
 
     // The request for object 0 (the caller sets the object).
     DisplacementImportRequest request() const;
-    // Sets the map file as if browsed to (the type follows its name, the layer name too
-    // while not typed).
+    // Sets the map file as if browsed to (the type follows its name and its channel count,
+    // the layer name too while not typed).
     void setPath(const QString& path);
+    // Shows why the map was not imported above the buttons (empty: hides it). The
+    // controller calls it when an import from this dialog fails, then opens the dialog again.
+    void showProblem(const QString& text);
+
+    // Import: refused, with the reason shown and the dialog left open, for a file that is
+    // not there or a one- or two-channel map given a vector type.
+    void accept() override;
 
   private:
     void browse();
     void syncControls();
+    QString problem() const; // why Import cannot run, or empty
 
     QString m_folder;
     bool m_nameTyped = false;
+    int m_channels = 0; // of the file browsed to (0: not known)
+    QLabel* m_problem = nullptr;
     QLineEdit* m_path = nullptr;
     QComboBox* m_type = nullptr;
     QDoubleSpinBox* m_midpoint = nullptr;

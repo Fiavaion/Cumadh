@@ -12,6 +12,9 @@
 // (LevelController::runLayerCommand: on the level worker, then on the history, so Edit >
 // Undo removes it), and becomes the current layer.
 //
+// An import started from the dialog that fails opens the dialog again with the reason in
+// it, the path and settings kept; the dialog is deleted once an import succeeds or on Cancel.
+//
 // Refused, with a status message saying why: while another job, stroke or level command
 // runs; an object without levels above the base (layers live there) or without UVs (the
 // map is placed by them); a level waiting to be updated after an edit below it. The
@@ -71,7 +74,8 @@ class DisplacementImportController final : public QObject {
     LayerController* m_layers;
     std::function<QString()> m_refusal;
     QPointer<BackgroundJob> m_job;
-    bool m_running = false; // from the job's start until the layer command has finished
+    QPointer<DisplacementImportDialog> m_dialog; // open, or hidden while its import runs
+    bool m_running = false;                      // from the job's start until the layer command has finished
 };
 
 } // namespace cre::app

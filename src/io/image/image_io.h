@@ -68,6 +68,10 @@ bool isImageFileExtension(const std::filesystem::path& path);
 
 ImageReadResult readImage(const std::filesystem::path& path);
 
+// The channel count `path`'s header gives (1 grey, 3 RGB, 4 RGBA), read without its
+// pixels; 0 if the file is not there or cannot be read as an image.
+int readImageChannelCount(const std::filesystem::path& path);
+
 // Writes `image` to `path`. Returns an empty string on success, otherwise an error.
 std::string writeImage(const std::filesystem::path& path, const Image& image,
                        const ImageWriteOptions& options = {});

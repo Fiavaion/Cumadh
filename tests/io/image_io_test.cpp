@@ -15,6 +15,8 @@
 #include <random>
 #include <sstream>
 #include <string>
+#include <string_view>
+#include <utility>
 
 using cre::ColorSpace;
 using cre::Image;
@@ -84,6 +86,20 @@ TEST_CASE("Image files: float EXR round-trips bit for bit, ZIP and PIZ", "[io][i
         requireRoundTrip(image, ".exr", {ExrPixel::Float, ExrCompression::Zip});
         requireRoundTrip(image, ".exr", {ExrPixel::Float, ExrCompression::Piz});
     }
+}
+
+// The displacement import picks its map type from this (QA 2026-10).
+TEST_CASE("Image files: the channel count is read from the header", "[io][image]") {
+    for (const auto& [channels, extension] :
+         {std::pair{1, ".exr"}, std::pair{3, ".exr"}, std::pair{4, ".png"}}) {
+        INFO(channels << " channels, " << extension);
+        const TempFile file("cre_image", extension);
+        const PixelType type = std::string_view(extension) == ".png" ? PixelType::UInt8 : PixelType::Float32;
+        REQUIRE(cre::io::writeImage(file.path(), randomImage(8, 4, channels, type, ColorSpace::Linear, 3u))
+                    .empty());
+        CHECK(cre::io::readImageChannelCount(file.path()) == channels);
+    }
+    CHECK(cre::io::readImageChannelCount("cre_no_such_image_4f1c.exr") == 0);
 }
 
 TEST_CASE("Image files: a half EXR holds halves and reads back as floats", "[io][image]") {

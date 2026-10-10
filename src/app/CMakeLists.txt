@@ -237,6 +237,8 @@ add_executable(cre
   smoke_paint_project.cpp
   smoke_project.h
   smoke_project.cpp
+  smoke_project_checks.h
+  smoke_project_checks.cpp
   smoke_tablet.h
   smoke_tablet.cpp
   smoke_cli.h

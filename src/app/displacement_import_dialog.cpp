@@ -2,10 +2,14 @@
 
 #include "app/extract_maps_dialog.h"
 #include "app/material_controller.h"
+#include "app/qt_paths.h"
+#include "app/widget_keys.h"
+#include "io/image/image_io.h"
 
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDialogButtonBox>
+#include <QDir>
 #include <QDoubleSpinBox>
 #include <QFileDialog>
 #include <QFileInfo>
@@ -141,10 +145,19 @@ DisplacementImportDialog::DisplacementImportDialog(const QString& objectName, st
     form->addRow(tr("Layer &name:"), m_name);
     layout->addLayout(form);
 
+    // Why Import cannot run, here or after a failed import (the controller shows it again).
+    m_problem = new QLabel(this);
+    m_problem->setObjectName(QStringLiteral("importDisplacement.problem"));
+    m_problem->setWordWrap(true);
+    m_problem->setAccessibleName(tr("Why the map was not imported"));
+    makeKeyboardReadable(m_problem);
+    m_problem->hide();
+    layout->addWidget(m_problem);
+
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
     m_import = buttons->button(QDialogButtonBox::Ok);
     m_import->setText(tr("&Import"));
-    connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
+    connect(buttons, &QDialogButtonBox::accepted, this, &DisplacementImportDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     layout->addWidget(buttons);
 
@@ -173,13 +186,57 @@ void DisplacementImportDialog::setPath(const QString& path) {
     const QString chosen = MaterialController::udimPatternFor(path);
     m_path->setText(chosen);
     m_folder = QFileInfo(path).absolutePath();
-    const QString name = QFileInfo(path).fileName();
-    if (const int type = typeFromName(name); type >= 0) {
+    // The type: from the name Extract Texture Maps gave the file, else from its channels
+    // (one: displacement along the normal; three or more: vector, absolute tangent, the
+    // usual space). One channel cannot be a vector map, whatever the name says.
+    m_channels = io::readImageChannelCount(toPath(path));
+    int type = typeFromName(QFileInfo(path).fileName());
+    if (m_channels == 1) {
+        type = 0;
+    } else if (type < 0 && m_channels >= 3) {
+        type = 1;
+    }
+    if (type >= 0) {
         m_type->setCurrentIndex(type);
     }
     if (!m_nameTyped) {
         m_name->setText(QFileInfo(chosen).completeBaseName().remove(QStringLiteral(".<UDIM>")));
     }
+    showProblem(QString());
+}
+
+void DisplacementImportDialog::showProblem(const QString& text) {
+    m_problem->setText(text);
+    m_problem->setVisible(!text.isEmpty());
+    if (!text.isEmpty()) {
+        m_problem->setFocus(); // read out by screen readers; Tab goes on to the buttons
+    }
+}
+
+QString DisplacementImportDialog::problem() const {
+    const QString path = m_path->text().trimmed();
+    if (!path.contains(QStringLiteral("<UDIM>")) && !QFileInfo(path).isFile()) {
+        return tr("There is no file %1.").arg(QDir::toNativeSeparators(path));
+    }
+    // A UDIM set's channels are those of the tile browsed to.
+    const int channels =
+        path.contains(QStringLiteral("<UDIM>")) ? m_channels : io::readImageChannelCount(toPath(path));
+    if (m_type->currentIndex() > 0 && channels > 0 && channels < 3) {
+        //: %n the map's channel count (1 or 2)
+        return tr("This map has %n channel(s), so it holds displacement along the normal: choose "
+                  "Displacement as the type.",
+                  nullptr, channels);
+    }
+    return {};
+}
+
+void DisplacementImportDialog::accept() {
+    if (const QString why = problem(); !why.isEmpty()) {
+        showProblem(why);
+        return; // the dialog stays open with the path and settings
+    }
+    showProblem(QString());
+    QDialog::accept();
 }
 
 DisplacementImportRequest DisplacementImportDialog::request() const {
