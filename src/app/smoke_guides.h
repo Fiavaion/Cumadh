@@ -16,6 +16,11 @@
 // reviewer's pair), and the mean angle between the new edges near the curves and the curves
 // (remesh/guide_field.h) must be well below the unguided one. Undo of a remesh brings the old
 // base and its curves back. Fails on any Vulkan validation error.
+//
+// The two remeshed frames are compared with their goldens only in MSVC builds, where they
+// were signed off: QuadriFlow shuffles with std::shuffle, whose sequence is each standard
+// library's own, so libstdc++ and libc++ give other (equally valid) quads. There the
+// alignment check above judges those steps alone (ADR-026 amendment, 2026-10-10).
 
 #include "app/smoke_test.h"
 #include "core/math/vec.h"
@@ -64,6 +69,7 @@ class GuidesSmokeTest final : public QObject {
         std::function<QString()> check;
         bool pictureChanges = false;
         QString golden = QString(); // compare (or write) the frame as tests/golden/<golden>.png
+        bool remeshed = false;      // the frame shows a QuadriFlow result: golden on MSVC only
     };
 
     void buildSteps();

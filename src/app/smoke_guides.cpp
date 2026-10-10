@@ -50,6 +50,13 @@ constexpr uint32_t kQuads = 10000;  // as the headless guide test (tests/remesh)
 constexpr uint32_t kLoopPoints = 96;
 constexpr std::size_t kMouth = 2;
 constexpr qint64 kStrokeWaitMs = 5000;
+// Whether QuadriFlow's quads can match the signed-off goldens: their std::shuffle sequence is
+// MSVC's standard library's (smoke_guides.h).
+#if defined(_MSVC_STL_VERSION)
+constexpr bool kRemeshGoldensApply = true;
+#else
+constexpr bool kRemeshGoldensApply = false;
+#endif
 
 double changedFraction(const std::vector<render::Rgb8>& a, const std::vector<render::Rgb8>& b) {
     if (a.size() != b.size() || a.empty()) {
@@ -391,7 +398,7 @@ void GuidesSmokeTest::buildRemeshSteps() {
                            }
                            return shown;
                        },
-                       true, QStringLiteral("guides_off")});
+                       true, QStringLiteral("guides_off"), true});
     m_steps.push_back({QStringLiteral("undo-unguided"),
                        [levels, setWireframe] {
                            setWireframe(false);
@@ -414,7 +421,7 @@ void GuidesSmokeTest::buildRemeshSteps() {
                                             .arg(guided, 0, 'f', 2)
                                             .arg(m_unguided, 0, 'f', 2);
                        },
-                       true, QStringLiteral("guides_on")});
+                       true, QStringLiteral("guides_on"), true});
     m_steps.push_back({QStringLiteral("undo-guided"),
                        [levels, setWireframe] {
                            setWireframe(false);
@@ -530,7 +537,11 @@ void GuidesSmokeTest::captureDone() {
                 .filePath(
                     QStringLiteral("guides_%1_%2.png").arg(m_step, 2, 10, QLatin1Char('0')).arg(step.name)));
     }
-    if (!step.golden.isEmpty()) {
+    if (!step.golden.isEmpty() && step.remeshed && !kRemeshGoldensApply) {
+        m_log << QStringLiteral("golden %1 not compared (remeshed frames: MSVC builds only; the alignment "
+                                "check judges this step)")
+                     .arg(step.golden);
+    } else if (!step.golden.isEmpty()) {
         if (const QString wrong = checkGolden(image, step.golden); !wrong.isEmpty()) {
             finish(SmokeResult::WrongColour, QStringLiteral("FAIL, step '%1': %2").arg(step.name, wrong));
             return;
