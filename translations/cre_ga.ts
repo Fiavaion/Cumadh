@@ -3442,7 +3442,8 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>The autosaved copies were deleted.</source>
+        <source>The autosaved copy of %1 was deleted.</source>
+        <extracomment>%1 the scene&apos;s name</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4743,8 +4744,12 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>%1, autosaved %2</source>
+        <source>%1, autosaved %2 (older than your saved file)</source>
         <extracomment>An autosaved copy in the list: %1 the scene&apos;s name, %2 the date and time it was saved</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1, autosaved %2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4752,11 +4757,37 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Its project file %1 was saved after this copy. Recover it only if that save did not keep your latest work.</source>
+        <extracomment>%1 a file path</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Its project file: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Recover opens the copy as a new, unsaved scene; your project files are not changed until you save. Later keeps the copies for the next start.</source>
+        <source>Recover opens the copy as a new, unsaved scene; your project files are not changed until you save. Discard deletes the selected copy. Later keeps the copies for the next start.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Delete the selected copy (you are asked first)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Discard Autosaved Copy</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Delete the autosaved copy of %1 from %2? This cannot be undone.</source>
+        <extracomment>%1 the scene&apos;s name, %2 the date and time it was autosaved</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Delete Copy</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cancel</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4773,10 +4804,6 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
     <message>
         <source>Open the selected copy as an unsaved scene</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Delete every copy listed</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
