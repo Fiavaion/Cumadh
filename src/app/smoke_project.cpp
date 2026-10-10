@@ -24,6 +24,7 @@
 #include <QAbstractSpinBox>
 #include <QApplication>
 #include <QComboBox>
+#include <QDialogButtonBox>
 #include <QDir>
 #include <QFileInfo>
 #include <QGroupBox>
@@ -31,6 +32,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QMap>
+#include <QPushButton>
 #include <QSet>
 
 #include <algorithm>
@@ -493,6 +495,19 @@ void ProjectSmokeTest::buildSteps() {
                  }
              }
              return problems;
+         }});
+    // A target without UVs: Extract is off and the dialog says how to get UVs (QA 2026-10).
+    m_steps.push_back(
+        {QStringLiteral("extract needs UVs"), [] {},
+         [this]() -> QString {
+             ExtractMapsDialog extract({{QStringLiteral("grid"), 3, 2, false}}, 0, m_folder.path(), m_window);
+             const auto* button = extract.findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Ok);
+             const QString why = extract.findChild<QLabel*>(QStringLiteral("extract.problem"))->text();
+             if (button->isEnabled() || !why.contains(QStringLiteral("Auto UV"))) {
+                 return QStringLiteral("without UVs, Extract is %1 and the dialog says \"%2\"")
+                     .arg(button->isEnabled() ? QStringLiteral("on") : QStringLiteral("off"), why);
+             }
+             return {};
          }});
     m_steps.push_back({QStringLiteral("new project"),
                        [=, this] {

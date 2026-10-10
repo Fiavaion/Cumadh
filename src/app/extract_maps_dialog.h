@@ -21,8 +21,8 @@
 //     "Preview: Apply to material toggle").
 // Keyboard: every control has a mnemonic or is in the tab order; the dialog scrolls to
 // keep the focused control in view (scroll_focus.h); OK refuses (with a message beside
-// the buttons) a choice that cannot run: no map, an object without UVs as the target, a
-// source level not above the target, PNG at 32 bits.
+// the buttons) a choice that cannot run: no map, a source level not above the target,
+// PNG at 32 bits. A target without UVs turns Extract off, with the way to get UVs shown.
 
 #include "bake/bake_maps.h"
 
@@ -38,6 +38,7 @@ class QComboBox;
 class QDoubleSpinBox;
 class QLabel;
 class QLineEdit;
+class QPushButton;
 class QSpinBox;
 
 namespace cre::app {
@@ -130,6 +131,7 @@ class ExtractMapsDialog final : public QDialog {
     QLabel* m_names = nullptr;
     QCheckBox* m_applyToMaterial = nullptr;
     QLabel* m_problem = nullptr;
+    QPushButton* m_extract = nullptr; // off while the target has no UVs
 };
 
 } // namespace cre::app

@@ -296,7 +296,8 @@ ExtractMapsDialog::ExtractMapsDialog(std::vector<ExtractObject> objects, std::si
     m_problem->setAccessibleName(tr("Why the maps cannot be extracted"));
     makeKeyboardReadable(m_problem);
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
-    buttons->button(QDialogButtonBox::Ok)->setText(tr("E&xtract"));
+    m_extract = buttons->button(QDialogButtonBox::Ok);
+    m_extract->setText(tr("E&xtract"));
     connect(buttons, &QDialogButtonBox::accepted, this, &ExtractMapsDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
 
@@ -373,6 +374,7 @@ void ExtractMapsDialog::syncControls() {
     }
     m_names->setText(files.isEmpty() ? tr("(none)") : breakable(files.join(QStringLiteral("\n"))));
     m_problem->setText(problem());
+    m_extract->setEnabled(m_objects[target].hasUvs);
 }
 
 ExtractRequest ExtractMapsDialog::request() const {
@@ -450,7 +452,7 @@ QString ExtractMapsDialog::problem() const {
         return tr("Choose at least one map.");
     }
     if (!m_objects[r.targetObject].hasUvs) {
-        return tr("%1 has no UVs: maps are written in the target's UV space.")
+        return tr("%1 has no UVs, which the maps need. Run Mesh > UV > Auto UV first, then extract.")
             .arg(m_objects[r.targetObject].name);
     }
     if (!r.sourceIsOtherObject && r.sourceLevel <= r.targetLevel) {
