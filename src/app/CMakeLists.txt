@@ -1,3 +1,13 @@
+# cre_recovery: sessions, autosave folders and crash recovery on disk (recovery.h, ADR-028).
+# Qt Core only, so its unit tests (tests/app, cre_recovery_tests) need no window.
+add_library(cre_recovery STATIC
+  recovery.h
+  recovery.cpp)
+target_include_directories(cre_recovery PUBLIC "${PROJECT_SOURCE_DIR}/src")
+target_compile_features(cre_recovery PUBLIC cxx_std_20)
+target_link_libraries(cre_recovery PUBLIC Qt6::Core PRIVATE spdlog::spdlog)
+cre_set_warnings(cre_recovery)
+
 # cre: the Qt application, the only layer that uses Qt. Vulkan is reached through Qt's
 # QVulkanInstance, which loads the Vulkan loader at run time and gives the viewport its
 # window surface; the renderer (cre_render, cre_gpu) fetches its function pointers from
@@ -12,8 +22,6 @@ add_executable(cre
   autosave_controller.h
   autosave_controller.cpp
   main_window_recovery.cpp
-  recovery.h
-  recovery.cpp
   recovery_checks.h
   recovery_checks.cpp
   recovery_cli.h
@@ -233,7 +241,7 @@ add_custom_command(TARGET cre POST_BUILD
 # Qt6::GuiPrivate gives smoke_tablet.cpp QWindowSystemInterface, the entry point Qt's
 # platform plugins use for input: Qt has no public way to inject tablet events.
 target_link_libraries(cre PRIVATE
-  cre_core cre_sculpt cre_paint cre_bake cre_remesh cre_uv cre_io cre_render cre_platform cre_platform_gui
+  cre_core cre_sculpt cre_paint cre_bake cre_remesh cre_uv cre_io cre_render cre_platform cre_platform_gui cre_recovery
   Qt6::Gui Qt6::GuiPrivate Qt6::Widgets Vulkan::Headers)
 cre_set_warnings(cre)
 if(WIN32)

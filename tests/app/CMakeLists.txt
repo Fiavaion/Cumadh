@@ -1,5 +1,15 @@
 # Tests that need the Qt application.
 
+# cre_recovery_tests: the autosave folders' rules (src/app/recovery.h, ADR-028) without a
+# window: numbering and pruning, and which copies a later start offers. Built into cre's
+# folder, where the build has put Qt's DLLs. No GPU: it runs everywhere.
+add_executable(cre_recovery_tests recovery_folders_test.cpp)
+set_target_properties(cre_recovery_tests PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/src/app")
+add_dependencies(cre_recovery_tests cre) # its post-build step copies the Qt DLLs
+target_link_libraries(cre_recovery_tests PRIVATE cre_recovery Catch2::Catch2WithMain)
+cre_set_warnings(cre_recovery_tests)
+catch_discover_tests(cre_recovery_tests DISCOVERY_MODE PRE_TEST)
+
 # Viewport smoke tests (PRD M0: "viewport shows a Vulkan-cleared surface"; M1: a mesh
 # is rendered). They need a display and a Vulkan driver, so they carry the `gpu` label;
 # CI jobs without a GPU run ctest with `-LE gpu`.

@@ -6,7 +6,9 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLockFile>
+#include <QRegularExpression>
 #include <QSaveFile>
+#include <QTimeZone>
 
 #include <spdlog/spdlog.h>
 
@@ -18,6 +20,7 @@ namespace {
 
 const QString kSceneInfo = QStringLiteral("scene.json");
 const QString kAutosaveFilter = QStringLiteral("autosave-*.cre");
+const QString kSourceModified = QStringLiteral("sourceModified");
 
 QString sessionsFolder(const QString& data) { return data + QStringLiteral("/sessions"); }
 
@@ -44,9 +47,27 @@ bool sessionIsOver(const QString& data, const QString& id) {
     return false;
 }
 
-// The folder's autosaves, oldest first (their names start with the UTC time).
+// An autosave's sequence number, from its name ("autosave-000042.cre"), or -1 for a name
+// without one.
+qint64 sequenceOf(const QString& name) {
+    static const QRegularExpression pattern(QStringLiteral("^autosave-(\\d{1,15})\\.cre$"));
+    const QRegularExpressionMatch match = pattern.match(name);
+    return match.hasMatch() ? match.captured(1).toLongLong() : -1;
+}
+
+// The folder's autosaves, oldest first: by sequence number, never by the clock, which can
+// step backwards (review F2); names without a number first, by name.
 QStringList autosavesIn(const QString& folder) {
-    return QDir(folder).entryList({kAutosaveFilter}, QDir::Files, QDir::Name);
+    QStringList files = QDir(folder).entryList({kAutosaveFilter}, QDir::Files, QDir::Name);
+    std::stable_sort(files.begin(), files.end(),
+                     [](const QString& a, const QString& b) { return sequenceOf(a) < sequenceOf(b); });
+    return files;
+}
+
+// A file's modification time in milliseconds since the epoch, or -1 if it has none.
+qint64 modifiedMs(const QString& path) {
+    const QDateTime modified = QFileInfo(path).lastModified(QTimeZone::UTC);
+    return modified.isValid() ? modified.toMSecsSinceEpoch() : -1;
 }
 
 uint32_t fnv1a(const QByteArray& bytes) {
@@ -115,21 +136,31 @@ std::vector<RecoveryCandidate> RecoverySession::findOrphans() {
             candidate.folder = folder;
             candidate.file = QDir(folder).filePath(files.last());
             candidate.when = QFileInfo(candidate.file).lastModified();
+            qint64 sourceModified = -1;
             QFile info(QDir(folder).filePath(kSceneInfo));
             if (info.open(QIODevice::ReadOnly) && info.size() < (1 << 16)) {
                 const QJsonObject object = QJsonDocument::fromJson(info.readAll()).object();
                 candidate.name = object.value(QStringLiteral("name")).toString();
                 candidate.source = object.value(QStringLiteral("source")).toString();
+                sourceModified = static_cast<qint64>(object.value(kSourceModified).toDouble(-1.0));
             }
             info.close();
             if (candidate.name.isEmpty()) {
                 candidate.name = scene;
             }
-            // Saved after its last autosave: nothing to recover.
-            if (!candidate.source.isEmpty() && QFileInfo::exists(candidate.source) &&
-                QFileInfo(candidate.source).lastModified() >= candidate.when) {
-                removeSceneFolder(folder);
-                continue;
+            // Saved since its last autosave (by another session: this one's Save deletes its
+            // autosaves): nothing to recover. The file's time is compared with the time it had
+            // when the autosave was written, not with the autosave's, since the clock may have
+            // been set back meanwhile (review F2). A scene.json without that time falls back
+            // to comparing with the autosave's time.
+            if (!candidate.source.isEmpty() && QFileInfo::exists(candidate.source)) {
+                const bool savedSince = sourceModified >= 0
+                                            ? modifiedMs(candidate.source) != sourceModified
+                                            : QFileInfo(candidate.source).lastModified() >= candidate.when;
+                if (savedSince) {
+                    removeSceneFolder(folder);
+                    continue;
+                }
             }
             candidates.push_back(std::move(candidate));
         }
@@ -186,12 +217,9 @@ QString sceneKey(const QString& sourcePath, int untitledNumber) {
 }
 
 QString nextAutosavePath(const QString& folder) {
-    const QString stamp = QDateTime::currentDateTimeUtc().toString(QStringLiteral("yyyyMMdd-HHmmss-zzz"));
-    QString path = QDir(folder).filePath(QStringLiteral("autosave-%1.cre").arg(stamp));
-    for (int n = 1; QFileInfo::exists(path); ++n) {
-        path = QDir(folder).filePath(QStringLiteral("autosave-%1-%2.cre").arg(stamp).arg(n));
-    }
-    return path;
+    const QStringList files = autosavesIn(folder);
+    const qint64 last = files.isEmpty() ? 0 : std::max<qint64>(0, sequenceOf(files.last()));
+    return QDir(folder).filePath(QStringLiteral("autosave-%1.cre").arg(last + 1, 6, 10, QLatin1Char('0')));
 }
 
 bool writeSceneInfo(const QString& folder, const QString& name, const QString& source) {
@@ -199,7 +227,10 @@ bool writeSceneInfo(const QString& folder, const QString& name, const QString& s
     if (!file.open(QIODevice::WriteOnly)) {
         return false;
     }
-    const QJsonObject object{{QStringLiteral("name"), name}, {QStringLiteral("source"), source}};
+    QJsonObject object{{QStringLiteral("name"), name}, {QStringLiteral("source"), source}};
+    if (const qint64 modified = source.isEmpty() ? -1 : modifiedMs(source); modified >= 0) {
+        object.insert(kSourceModified, static_cast<double>(modified)); // exact below 2^53 ms
+    }
     file.write(QJsonDocument(object).toJson());
     return file.commit();
 }

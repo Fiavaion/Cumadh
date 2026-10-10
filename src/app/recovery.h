@@ -5,15 +5,21 @@
 // (cre --crash-test, --recover-test) use it as the application does.
 //
 //   <data>/sessions/<session>.lock                 the running session (QLockFile: pid, host, app)
-//   <data>/autosave/<session>/<scene>/scene.json   {"name": shown name, "source": the .cre or ""}
-//   <data>/autosave/<session>/<scene>/autosave-<UTC yyyyMMdd-HHmmss-zzz>.cre
+//   <data>/autosave/<session>/<scene>/scene.json   {"name": shown name, "source": the .cre or "",
+//                                                   "sourceModified": the .cre's time then, in ms}
+//   <data>/autosave/<session>/<scene>/autosave-<sequence>.cre   (000001, 000002, ...)
+//
+// Autosaves are numbered in their folder and ordered by that number, never by the clock: a
+// clock set back (a time-zone or time-server correction) must not make the newest copy look
+// the oldest (review F2).
 //
 // A session takes its marker when it starts and holds it. endCleanly() (a clean exit)
 // deletes the session's autosave folder, and the folders of the copies it recovered, then
 // unlocks, which removes the marker; a crash or a kill leaves both. findOrphans() at the
 // next start treats every autosave folder whose session's marker is missing or stale (its
 // process is gone, on this host) as orphaned, removes the stale marker, deletes orphaned
-// scenes whose own file is newer than their newest autosave (saved after it), and returns
+// scenes whose own file has been saved since their newest autosave (its time differs from
+// the one scene.json recorded), and returns
 // the rest as recovery candidates, newest first. Discard deletes a candidate; adopt() marks
 // one recovered, to be deleted at this session's clean exit (a crash meanwhile offers it
 // again); a candidate left alone (Later) is offered again at the next start.
@@ -75,9 +81,10 @@ class RecoverySession {
 // path, or "untitled-<n>" for a scene without a file.
 QString sceneKey(const QString& sourcePath, int untitledNumber);
 
-// A new autosave's path in `folder`, named by the current UTC time.
+// A new autosave's path in `folder`: the next sequence number after the folder's newest.
 QString nextAutosavePath(const QString& folder);
-// Writes the folder's scene.json. False if it could not be written.
+// Writes the folder's scene.json, with `source`'s modification time now. False if it could
+// not be written.
 bool writeSceneInfo(const QString& folder, const QString& name, const QString& source);
 // Deletes all but the newest `keep` autosaves in `folder`.
 void pruneAutosaves(const QString& folder, int keep);
