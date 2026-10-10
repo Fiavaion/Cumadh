@@ -9,6 +9,7 @@
 
 #include <QAction>
 #include <QFileDialog>
+#include <QFileInfo>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QKeyEvent>
@@ -305,23 +306,42 @@ void HotkeyPage::importFile() {
     if (path.isEmpty()) {
         return;
     }
+    QString report;
+    if (importFrom(path, report)) {
+        QMessageBox::information(this, tr("Import Hotkeys"), report);
+    } else {
+        QMessageBox::warning(this, tr("Import Hotkeys"), report);
+    }
+}
+
+bool HotkeyPage::importFrom(const QString& path, QString& report) {
     std::string error;
     std::vector<std::string> ignored;
     input::HotkeyMap imported = m_map;
     if (!imported.load(toPath(path), error, &ignored)) {
-        QMessageBox::warning(this, tr("Import Hotkeys"),
-                             tr("The hotkeys could not be imported: %1").arg(QString::fromStdString(error)));
-        return;
+        report = tr("The hotkeys could not be imported: %1").arg(QString::fromStdString(error));
+        return false;
+    }
+    // Said in so many words (QA 2026-10: an import that changed nothing looked like no import).
+    int changed = 0;
+    for (const std::string& id : m_map.actionIds()) {
+        changed += imported.shortcut(id) != m_map.shortcut(id) ? 1 : 0;
     }
     m_map = imported;
     refreshShortcuts();
     applyFilter();
+    const QString file = QFileInfo(path).fileName();
+    report = changed > 0
+                 ? tr("Imported the hotkeys from %1: %n shortcut(s) changed.", nullptr, changed).arg(file)
+                 : tr("Imported the hotkeys from %1: every shortcut already matched the file.").arg(file);
     if (!ignored.empty()) {
-        QMessageBox::information(this, tr("Import Hotkeys"),
-                                 tr("%n command(s) in the file do not exist in this version of Cré and were "
-                                    "skipped.",
-                                    nullptr, static_cast<int>(ignored.size())));
+        report +=
+            QStringLiteral(" ") + tr("%n command(s) in the file do not exist in this version of Cré and were "
+                                     "skipped.",
+                                     nullptr, static_cast<int>(ignored.size()));
     }
+    report += QStringLiteral(" ") + tr("Press OK to keep them, Cancel to go back.");
+    return true;
 }
 
 void HotkeyPage::exportFile() {

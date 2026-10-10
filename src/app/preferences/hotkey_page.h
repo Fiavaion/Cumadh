@@ -31,6 +31,10 @@ class HotkeyPage final : public QWidget {
     bool hasConflicts() const { return !m_map.conflicts().empty(); }
     // Shows `scheme`'s mouse bindings in the read-only navigation rows.
     void setNavigationScheme(const input::NavigationScheme& scheme);
+    // Imports the hotkeys in the file at path into the page's copy (Import..., and the smoke
+    // check). True with report confirming how many shortcuts changed and any commands the file
+    // names that this version lacks; false with report saying why nothing was imported.
+    bool importFrom(const QString& path, QString& report);
 
   protected:
     bool eventFilter(QObject* watched, QEvent* event) override;

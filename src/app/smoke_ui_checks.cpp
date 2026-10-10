@@ -10,6 +10,7 @@
 #include "app/item_delegate.h"
 #include "app/main_window.h"
 #include "app/panel_checks.h"
+#include "app/preferences/hotkey_page.h"
 #include "app/preferences/preferences_dialog.h"
 #include "app/preferences/shortcut_capture_dialog.h"
 #include "app/symmetry_controller.h"
@@ -40,6 +41,7 @@
 #include <QTabBar>
 #include <QTabWidget>
 #include <QTableWidget>
+#include <QTemporaryDir>
 
 #include <algorithm>
 #include <utility>
@@ -169,6 +171,39 @@ void checkHotkeyLoadConflicts(MainWindow* window, QStringList& failures) {
     hotkeys->setMap(before);
 }
 
+// Preferences > Hotkeys > Import says what it did (QA 2026-10: no confirmation): how many
+// shortcuts changed, the commands skipped, and that a second import changed nothing.
+void checkHotkeyImport(MainWindow* window, QStringList& failures) {
+    QTemporaryDir folder;
+    const QString path = folder.filePath(QStringLiteral("imported-hotkeys.json"));
+    QFile file(path);
+    if (!folder.isValid() || !file.open(QIODevice::WriteOnly)) {
+        failures << QStringLiteral("could not write %1").arg(path);
+        return;
+    }
+    const input::HotkeyMap& current = window->hotkeys()->map();
+    file.write(QStringLiteral(R"({"format": "cre-hotkeys", "version": 1, "hotkeys": {
+        "view.wireframe": "Ctrl+Alt+F11", "view.grid": "Ctrl+Alt+F12", "view.frameAll": "%1",
+        "no.such.command": "X"}})")
+                   .arg(QString::fromStdString(current.shortcut("view.frameAll")))
+                   .toUtf8());
+    file.close();
+    HotkeyPage page(current, window->hotkeys()->actions(), window);
+    QString report;
+    if (!page.importFrom(path, report) || !report.contains(QStringLiteral("2 shortcut")) ||
+        !report.contains(QStringLiteral("1 command")) ||
+        !report.contains(QStringLiteral("imported-hotkeys.json")) ||
+        page.map().shortcut("view.wireframe") != "Ctrl+Alt+F11") {
+        failures << QStringLiteral("Import Hotkeys did not confirm the import: '%1'").arg(report);
+    }
+    if (!page.importFrom(path, report) || report.contains(QStringLiteral("2 shortcut")) ||
+        !report.contains(QStringLiteral("already matched"))) {
+        failures << QStringLiteral("a second Import Hotkeys did not say nothing changed: '%1'").arg(report);
+    }
+    if (page.importFrom(folder.filePath(QStringLiteral("missing.json")), report) || report.isEmpty()) {
+        failures << QStringLiteral("Import Hotkeys of a missing file did not say why");
+    }
+}
 // What marks the selected row, measured against an unselected row: the row's fill
 // (WCAG 3:1 for a UI indicator; the hover fill is too faint to be mistaken for it) and
 // the command's text on that fill (4.5:1).
@@ -582,6 +617,7 @@ QStringList runUiChecks(MainWindow* window, const QString& outputDirectory, QStr
 
     checkShortcutPrompt(window, failures);
     checkHotkeyLoadConflicts(window, failures);
+    checkHotkeyImport(window, failures);
     checkCurveEditorKeyboard(window, outputDirectory, notes, failures);
     checkStrokeSettings(window, notes, failures);
     checkMnemonicFocusInView(window, notes, failures);
