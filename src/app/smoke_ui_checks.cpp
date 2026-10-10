@@ -204,6 +204,15 @@ void checkHotkeyImport(MainWindow* window, QStringList& failures) {
     if (page.importFrom(folder.filePath(QStringLiteral("missing.json")), report) || report.isEmpty()) {
         failures << QStringLiteral("Import Hotkeys of a missing file did not say why");
     }
+    // Export says so too, naming the file (QA 2026-10: it said nothing).
+    const QString exported = folder.filePath(QStringLiteral("exported-hotkeys.json"));
+    if (!page.exportTo(exported, report) || !QFile::exists(exported) ||
+        !report.contains(QStringLiteral("exported-hotkeys.json"))) {
+        failures << QStringLiteral("Export Hotkeys did not confirm the export: '%1'").arg(report);
+    }
+    if (page.exportTo(folder.path(), report) || report.isEmpty()) { // a folder, not a file: cannot write
+        failures << QStringLiteral("Export Hotkeys that could not write did not say why");
+    }
 }
 // What marks the selected row, measured against an unselected row: the row's fill
 // (WCAG 3:1 for a UI indicator; the hover fill is too faint to be mistaken for it) and

@@ -8,6 +8,7 @@
 #include "app/widget_keys.h"
 
 #include <QAction>
+#include <QDir>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QHBoxLayout>
@@ -350,11 +351,25 @@ void HotkeyPage::exportFile() {
     if (path.isEmpty()) {
         return;
     }
+    // Confirmed as Import is (QA 2026-10: Export said nothing, so it looked as if it had not run).
+    QString report;
+    if (exportTo(path, report)) {
+        QMessageBox::information(this, tr("Export Hotkeys"), report);
+    } else {
+        QMessageBox::warning(this, tr("Export Hotkeys"), report);
+    }
+}
+
+bool HotkeyPage::exportTo(const QString& path, QString& report) const {
     std::string error;
     if (!m_map.save(toPath(path), error)) {
-        QMessageBox::warning(this, tr("Export Hotkeys"),
-                             tr("The hotkeys could not be exported: %1").arg(QString::fromStdString(error)));
+        report = tr("The hotkeys could not be exported: %1").arg(QString::fromStdString(error));
+        return false;
     }
+    //: %1 the file's name, %2 its folder
+    report = tr("Exported the hotkeys to %1 in %2.")
+                 .arg(QFileInfo(path).fileName(), QDir::toNativeSeparators(QFileInfo(path).absolutePath()));
+    return true;
 }
 
 } // namespace cre::app

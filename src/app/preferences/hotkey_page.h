@@ -35,6 +35,9 @@ class HotkeyPage final : public QWidget {
     // check). True with report confirming how many shortcuts changed and any commands the file
     // names that this version lacks; false with report saying why nothing was imported.
     bool importFrom(const QString& path, QString& report);
+    // Saves the page's hotkeys to the file at path (Export..., and the smoke check). True with
+    // report confirming it, naming the file; false with report saying why it was not saved.
+    bool exportTo(const QString& path, QString& report) const;
 
   protected:
     bool eventFilter(QObject* watched, QEvent* event) override;
