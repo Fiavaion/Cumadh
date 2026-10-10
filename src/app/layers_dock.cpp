@@ -25,12 +25,14 @@
 #include <QSpinBox>
 #include <QVBoxLayout>
 
+#include <algorithm>
 #include <cmath>
 
 namespace cre::app {
 namespace {
 
 constexpr int kIdRole = Qt::UserRole;
+constexpr int kMinimumRows = 4; // the list's least height, in rows
 
 // Keeps unmodified keys with the focused list (Space toggles the current layer's
 // visibility, arrows move) instead of the viewport's single-key hotkeys, like
@@ -111,6 +113,7 @@ LayersDock::LayersDock(LayerController* layers, LevelController* levels, QMenu* 
     m_heading = new QLabel(contents);
     m_heading->setWordWrap(true);
     auto* listLabel = new QLabel(tr("Sculpt layers, top first:"), contents);
+    m_listLabel = listLabel;
     m_list = new QListWidget(contents);
     m_list->setObjectName(QStringLiteral("layers.list"));
     m_list->setAccessibleName(tr("Sculpt layers"));
@@ -209,17 +212,36 @@ LayersDock::LayersDock(LayerController* layers, LevelController* levels, QMenu* 
     grid->addWidget(button(m_rename, tr("Rename…"), "layers.rename"), 6, 0);
     keepKeysForWidgets(controls); // Space presses the focused button, not orthographic view
 
+    // The list keeps room for its rows; the controls below it scroll on their own (see the
+    // header). The whole panel still scrolls when it is shorter than even that.
+    m_contents = contents;
+    m_controls = controls;
+    m_controlsScroll = new QScrollArea(contents);
+    m_controlsScroll->setObjectName(QStringLiteral("layers.controlsScroll"));
+    m_controlsScroll->setWidget(controls);
+    m_controlsScroll->setWidgetResizable(true);
+    m_controlsScroll->setFrameShape(QFrame::NoFrame);
+    m_controlsScroll->setFocusPolicy(Qt::NoFocus); // a frame, not a stop: Tab goes to the controls
+    m_controlsScroll->setMinimumHeight(0);
+    keepFocusInView(m_controlsScroll); // the focused control in view
     auto* layout = new QVBoxLayout(contents);
     layout->addWidget(m_heading);
     layout->addWidget(listLabel);
     layout->addWidget(m_list, 1);
-    layout->addWidget(controls);
-    auto* scroll = new QScrollArea(this);
-    scroll->setWidget(contents);
-    scroll->setWidgetResizable(true);
-    scroll->setFrameShape(QFrame::NoFrame);
-    setWidget(scroll);
-    keepFocusInView(scroll); // the buttons may be below the fold in a short window
+    layout->addWidget(m_controlsScroll);
+    contents->installEventFilter(this); // balanceHeights on each resize
+    // Not widgetResizable: that sizes contents with a word-wrapped label (the heading) to
+    // their preferred height, taller than the panel, so the whole panel scrolled again.
+    // eventFilter gives them the panel's size instead, or their least height if more.
+    m_panelScroll = new QScrollArea(this);
+    m_panelScroll->setObjectName(QStringLiteral("layers.panelScroll"));
+    m_panelScroll->setWidget(contents);
+    m_panelScroll->setFrameShape(QFrame::NoFrame);
+    m_panelScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    m_panelScroll->setFocusPolicy(Qt::NoFocus); // Tab goes to the list and the controls
+    m_panelScroll->viewport()->installEventFilter(this);
+    setWidget(m_panelScroll);
+    keepFocusInView(m_panelScroll); // a panel too short even for the list and a row of controls
 
     connect(m_layers, &LayerController::layersChanged, this, &LayersDock::rebuild);
     // While a job runs the stack may be changing: every command and control waits (the
@@ -240,6 +262,7 @@ LayersDock::LayersDock(LayerController* layers, LevelController* levels, QMenu* 
     });
     connect(m_layers, &LayerController::currentLayerChanged, this, [this] {
         if (!m_levels->busy()) {
+            selectCurrentRow(); // also when another command chose it (an imported layer)
             updateControls();
         }
     });
@@ -313,8 +336,62 @@ void LayersDock::rebuild() {
         }
     }
     m_list->setCurrentRow(currentRow);
+    if (QListWidgetItem* item = m_list->currentItem()) {
+        m_list->scrollToItem(item); // the current layer in view, also in a short list
+    }
+    balanceHeights(); // the rows' height is known once there is a row
     updateControls();
     m_syncing = false;
+}
+
+bool LayersDock::eventFilter(QObject* watched, QEvent* event) {
+    if (event->type() == QEvent::Resize) {
+        if (watched == m_contents) {
+            balanceHeights();
+        } else if (m_panelScroll != nullptr && watched == m_panelScroll->viewport()) {
+            const QSize panel = m_panelScroll->viewport()->size();
+            m_contents->resize(panel.width(),
+                               std::max(panel.height(), m_contents->minimumSizeHint().height()));
+        }
+    }
+    return QDockWidget::eventFilter(watched, event);
+}
+
+void LayersDock::balanceHeights() {
+    if (m_contents == nullptr || m_contents->layout() == nullptr) {
+        return;
+    }
+    const int row = m_list->count() > 0 ? m_list->sizeHintForRow(0) : 2 * fontMetrics().height();
+    const int listWanted = kMinimumRows * row + 2 * m_list->frameWidth();
+    // What the heading (wrapped to the width) and the list's label take above the list, and
+    // the gaps between the four rows of the layout. (Called before the layout has placed
+    // the widgets for the new size, so from size hints, not geometry.)
+    const QMargins margins = m_contents->layout()->contentsMargins();
+    const int width = m_contents->width() - margins.left() - margins.right();
+    const int above = std::max(m_heading->heightForWidth(width), m_heading->sizeHint().height()) +
+                      m_listLabel->sizeHint().height();
+    const int room = m_contents->height() - margins.top() - margins.bottom() - above -
+                     3 * m_contents->layout()->spacing() - listWanted;
+    const int least = 2 * fontMetrics().height(); // a row of controls, so the focused one shows
+    m_controlsScroll->setMinimumHeight(least);
+    m_controlsScroll->setMaximumHeight(
+        std::clamp(room, least, std::max(least, m_controls->sizeHint().height())));
+}
+
+void LayersDock::selectCurrentRow() {
+    const uint32_t current = m_layers->currentLayer();
+    for (int row = 0; row < m_list->count(); ++row) {
+        if (idOfRow(row) == current) {
+            if (row != m_list->currentRow()) {
+                const bool wasSyncing = m_syncing;
+                m_syncing = true;
+                m_list->setCurrentRow(row);
+                m_syncing = wasSyncing;
+            }
+            m_list->scrollToItem(m_list->item(row));
+            return;
+        }
+    }
 }
 
 void LayersDock::updateControls() {
