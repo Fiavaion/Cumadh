@@ -122,6 +122,11 @@ TEST_CASE("Docs: the guide window shows the index and follows its links", "[docs
     CHECK(browser.currentPage() == QStringLiteral("index.md"));
     CHECK(browser.browser()->toPlainText().size() > 200);
     CHECK(browser.windowTitle().contains(QStringLiteral("User Guide")));
+    // The page's first heading names the window (QA 2026-10: Help > Hotkeys said only
+    // "Cré User Guide").
+    browser.showPage(QStringLiteral("hotkeys.md"));
+    CHECK(browser.windowTitle() == QStringLiteral("Hotkeys — Cré User Guide"));
+    browser.showPage(QStringLiteral("index.md"));
 
     const QStringList links =
         localLinkTargets(readFile(QDir(kSourceDocs).filePath(QStringLiteral("index.md"))));

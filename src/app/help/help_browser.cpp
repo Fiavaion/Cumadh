@@ -7,6 +7,7 @@
 #include <QHBoxLayout>
 #include <QKeyEvent>
 #include <QPushButton>
+#include <QTextBlock>
 #include <QTextBrowser>
 #include <QTextDocument>
 #include <QUrl>
@@ -98,9 +99,22 @@ void HelpBrowser::keyPressEvent(QKeyEvent* event) {
 }
 
 void HelpBrowser::updateTitle() {
-    const QString title = m_browser->documentTitle();
-    //: The user guide window's title; %1 the page's title
-    setWindowTitle(title.isEmpty() ? tr("Cré User Guide") : tr("%1 - Cré User Guide").arg(title));
+    // A Markdown page has no title of its own (documentTitle() is empty): its first
+    // heading is the title.
+    QString title = m_browser->documentTitle();
+    for (QTextBlock block = m_browser->document()->begin(); title.isEmpty() && block.isValid();
+         block = block.next()) {
+        if (block.blockFormat().headingLevel() > 0) {
+            title = block.text().trimmed();
+        }
+    }
+    if (title.isEmpty()) {
+        //: The user guide window's title
+        setWindowTitle(tr("Cré User Guide"));
+    } else {
+        //: The user guide window's title; %1 the page's title, from its first heading
+        setWindowTitle(tr("%1 — Cré User Guide").arg(title));
+    }
 }
 
 } // namespace cre::app
