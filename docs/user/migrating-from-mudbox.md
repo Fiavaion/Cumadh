@@ -58,7 +58,8 @@ the detail on a sculpt layer. Ways 2 and 3 need only the highest-level OBJ.
    - **Map file**: the EXR you exported. If it is one tile of a UDIM set (`name.1001.exr`,
      `name.1002.exr`, …), choosing any tile brings the whole set.
    - **Type**: *Vector displacement, absolute tangent* for a vector displacement map, or
-     *Displacement (along the normal)* for a plain one.
+     *Displacement (along the normal)* for a plain one. Choosing the file sets it from the
+     file: a one-channel (grey) map is a plain displacement, a colour map a vector one.
    - **Midpoint** 0 and **Scale** 1 for a 32-bit floating-point map. An 8 or 16-bit map
      usually puts "no displacement" at mid-grey: use midpoint 0.5 and, as the scale, the
      height the map's full range stands for.
@@ -68,7 +69,8 @@ the detail on a sculpt layer. Ways 2 and 3 need only the highest-level OBJ.
    **Import** adds a new sculpt layer that holds the detail, on top of the level's layers,
    and makes it the current layer. Fade, mute or sculpt on it like any layer; **Edit > Undo**
    takes it away again. The status bar says if parts of the model found no map (their UVs lie
-   on a UDIM tile the map does not have).
+   on a UDIM tile the map does not have). If the map cannot be used, the dialog comes back
+   with the reason under its fields and your settings kept.
 4. Load the textures into the **Material** panel's channels as in way 2, step 2: the UVs are
    Mudbox's, so they fit.
 

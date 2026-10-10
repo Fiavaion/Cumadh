@@ -637,3 +637,21 @@ retrospectively.
   crash-lost work without a prompt (M6 review). Recovery data is offered, marked with what the app
   inferred, and deleted by the user; automatic cleanup only for marked copies and only after a long
   age (recovery.h, ADR-028 amendment).
+- **LESSON-UI-016:** in dark mode Qt's Windows platform theme gives `QCheckBox` and `QRadioButton`
+  a class palette of their own with `Base` set to the accent colour (qwindowstheme.cpp,
+  `refreshPalettes`), applied when the colour scheme changes while the app runs. A custom indicator
+  that fills with the check box's own `Base` then draws every unchecked box as an accent square
+  (QA 2026-10, after Light -> Dark). Take the colours of the surface the box sits on (its parent's
+  palette) unless a palette was set on the box itself, and test a *live* switch, not only a start.
+- **LESSON-UI-017:** `QScrollArea::setWidgetResizable(true)` sizes contents that hold a word-wrapped
+  `QLabel` by `heightForWidth`, i.e. to their preferred height, not the viewport's: the area scrolls
+  even when the panel could fit everything at its minimum, and anything at the top can scroll away
+  (the Layers list looked empty). Scroll only the part that may scroll, and size contents yourself
+  when a wrapped label is among them.
+- **LESSON-BUILD-028:** restoring a file with `Copy-Item` keeps its old modification time, so MSBuild
+  thinks the object built from the temporary version is current and the restored code is never
+  compiled (a "fixed" smoke kept failing). Touch a restored file (`LastWriteTime = Get-Date`), or
+  restore it with `git checkout`, before building.
+- **LESSON-TEST-043:** piping a GUI-subsystem program's output into `Select-Object -First N` ends
+  the pipeline, and with it the program, once N lines arrived: `cre --smoke-nav` "failed" with exit
+  -1. Run smokes with `Start-Process -Wait -RedirectStandardOutput` (or ctest), then filter the file.
