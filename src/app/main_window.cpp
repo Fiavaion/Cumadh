@@ -36,6 +36,7 @@
 #include <QActionGroup>
 #include <QApplication>
 #include <QCloseEvent>
+#include <QDir>
 #include <QElapsedTimer>
 #include <QFileDialog>
 #include <QFileInfo>
@@ -669,6 +670,15 @@ bool MainWindow::importMeshFile(const QString& path, QString* error) {
         //: %1 file name, %2 why (a sentence)
         const QString message =
             tr("%1 was not imported: %2 Import it again when that has finished.").arg(fileName, busy);
+        statusBar()->showMessage(message, 10'000);
+        if (error != nullptr) {
+            *error = message;
+        }
+        return false;
+    }
+    if (!QFileInfo(path).isFile()) { // QA 2026-10: a file named on the command line that is gone
+        //: %1 the file's full path
+        const QString message = tr("Cré cannot find the file %1.").arg(QDir::toNativeSeparators(path));
         statusBar()->showMessage(message, 10'000);
         if (error != nullptr) {
             *error = message;

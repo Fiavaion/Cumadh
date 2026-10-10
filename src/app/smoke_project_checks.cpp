@@ -1,6 +1,8 @@
 #include "app/smoke_project_checks.h"
 
+#include "app/app_settings.h"
 #include "app/displacement_import_dialog.h"
+#include "app/project_controller.h"
 #include "app/qt_paths.h"
 #include "core/image/image.h"
 #include "io/image/image_io.h"
@@ -8,10 +10,12 @@
 #include <QComboBox>
 #include <QCoreApplication>
 #include <QDir>
+#include <QFileInfo>
 #include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMessageBox>
+#include <QPushButton>
 
 #include <optional>
 #include <string>
@@ -49,6 +53,40 @@ QString closeOpenFailureBox(QWidget* window, const QString& plainWords) {
     }
     box->close(); // deletes it (WA_DeleteOnClose)
     return problem;
+}
+
+QString checkMissingProject(QWidget* window, ProjectController* project, const QString& folder,
+                            const QString& current) {
+    const QString missing =
+        QFileInfo(QDir(folder).filePath(QStringLiteral("moved away.cre"))).absoluteFilePath();
+    QStringList recent = project->recentFiles();
+    recent.prepend(missing); // as if opened before, then moved
+    appSettings().setValue(QStringLiteral("project/recentFiles"), recent);
+    bool openedOk = true;
+    const QMetaObject::Connection watch =
+        QObject::connect(project, &ProjectController::opened, [&openedOk](bool ok) { openedOk = ok; });
+    project->open(missing);
+    QObject::disconnect(watch);
+    auto* box = window->findChild<QMessageBox*>(QStringLiteral("project.missingFile"));
+    auto* remove =
+        box == nullptr ? nullptr : box->findChild<QPushButton*>(QStringLiteral("project.missingFile.remove"));
+    if (openedOk || box == nullptr || !box->isVisible()) {
+        return QStringLiteral("opening a missing project showed no \"cannot find\" box");
+    }
+    if (!box->text().contains(QStringLiteral("cannot find")) ||
+        box->text().contains(QStringLiteral("damaged")) ||
+        box->informativeText().contains(QStringLiteral("damaged")) || remove == nullptr) {
+        return QStringLiteral("the missing-file box says \"%1 %2\" (or offers no Remove from List)")
+            .arg(box->text(), box->informativeText());
+    }
+    remove->click();
+    if (project->recentFiles().contains(missing)) {
+        return QStringLiteral("Remove from List left the missing file in Open Recent");
+    }
+    if (QFileInfo(project->currentPath()) != QFileInfo(current)) {
+        return QStringLiteral("the refused open changed the scene's file");
+    }
+    return {};
 }
 
 QString checkDisplacementTypeGuess(QWidget* parent, const QString& folder) {

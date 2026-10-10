@@ -12,6 +12,7 @@
 
 #include "app/app_settings.h"
 #include <QAction>
+#include <QDir>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QMenu>
@@ -192,6 +193,14 @@ void ProjectController::startOpen(const QStringList& paths, const QString& recov
         emit opened(false, text);
         return;
     }
+    if (!recovering && !QFileInfo(path).isFile()) {
+        showMissingFile(path);
+        //: %1 the file's full path
+        const QString text = tr("Cré cannot find the file %1.").arg(QDir::toNativeSeparators(path));
+        emit message(text);
+        emit opened(false, text);
+        return;
+    }
     auto result = std::make_shared<io::ProjectReadResult>();
     auto newestError = std::make_shared<std::string>(); // why paths[0] did not read, if it did not
     std::vector<std::filesystem::path> files;
@@ -333,6 +342,32 @@ void ProjectController::showOpenFailure(const QString& fileName, const QString& 
     box->setDetailedText(technical);
     box->setAttribute(Qt::WA_DeleteOnClose);
     box->open();
+}
+
+void ProjectController::showMissingFile(const QString& path) {
+    const QString absolute = QFileInfo(path).absoluteFilePath();
+    const bool listed = recentFiles().contains(absolute);
+    auto* box = new QMessageBox(QMessageBox::Warning, tr("Could not open project"),
+                                //: %1 the file's name
+                                tr("Cré cannot find the file %1.").arg(QFileInfo(path).fileName()),
+                                QMessageBox::NoButton, m_window);
+    box->setObjectName(QStringLiteral("project.missingFile"));
+    QString more = tr("It may have been moved, renamed or deleted, or be on a drive that is not connected.") +
+                   QStringLiteral(" ") + tr("The scene you had open has not changed.");
+    if (listed) {
+        more += QStringLiteral(" ") + tr("Remove it from Open Recent?");
+        QPushButton* remove = box->addButton(tr("&Remove from List"), QMessageBox::AcceptRole);
+        remove->setObjectName(QStringLiteral("project.missingFile.remove"));
+        box->addButton(tr("&Keep in List"), QMessageBox::RejectRole);
+        box->setDefaultButton(remove);
+        connect(remove, &QPushButton::clicked, this, [this, absolute] { removeRecent(absolute); });
+    } else {
+        box->addButton(QMessageBox::Ok);
+    }
+    box->setInformativeText(more);
+    box->setDetailedText(QDir::toNativeSeparators(absolute));
+    box->setAttribute(Qt::WA_DeleteOnClose);
+    box->open(); // window-modal but not blocking, as showOpenFailure
 }
 
 // ---- Save ----
@@ -481,6 +516,12 @@ void ProjectController::addRecent(const QString& path) {
     while (files.size() > kRecentFiles) {
         files.removeLast();
     }
+    appSettings().setValue(kRecentKey, files);
+}
+
+void ProjectController::removeRecent(const QString& path) {
+    QStringList files = recentFiles();
+    files.removeAll(path);
     appSettings().setValue(kRecentKey, files);
 }
 

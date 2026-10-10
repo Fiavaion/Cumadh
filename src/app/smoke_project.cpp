@@ -421,6 +421,8 @@ void ProjectSmokeTest::buildSteps() {
                            }
                            return closeOpenFailureBox(m_window, QStringLiteral("damaged or incomplete"));
                        }});
+    m_steps.push_back({QStringLiteral("a missing project says it cannot be found"), [] {},
+                       [=, this] { return checkMissingProject(m_window, project, m_folder.path(), path); }});
     m_steps.push_back({QStringLiteral("a job that runs out of memory reports it"),
                        [this] {
                            m_jobFailure.clear();

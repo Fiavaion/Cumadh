@@ -147,6 +147,11 @@ class ProjectController final : public QObject {
     // A file that did not open: a message box titled "Could not open project" saying what
     // happened in plain words, with `technical` (the reader's reason) under Details.
     void showOpenFailure(const QString& fileName, const QString& technical);
+    // A file that is not there (moved, deleted, a drive not connected; QA 2026-10: it was
+    // reported as damaged): a box saying Cré cannot find it, which for a file in Open
+    // Recent offers to remove it from the list.
+    void showMissingFile(const QString& path);
+    void removeRecent(const QString& path);
     // Gives each loaded object's paint to PaintController; empty, or why it could not.
     QString adoptPaint(std::vector<std::unique_ptr<paint::PaintDocument>>& documents);
 

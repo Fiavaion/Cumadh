@@ -2989,6 +2989,11 @@ Use it for %3 instead, and remove it from %2?</source>
         <source>Show the ground plane</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Cré cannot find the file %1.</source>
+        <extracomment>%1 the file&apos;s full path</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
     <message numerus="yes">
         <source>%Ln vertices</source>
         <translation>
@@ -4694,6 +4699,13 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Cré cannot find the file %1.</source>
+        <extracomment>%1 the file&apos;s full path
+----------
+%1 the file&apos;s name</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Opening %1…</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4749,6 +4761,22 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
     <message>
         <source>The scene you had open has not changed.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>It may have been moved, renamed or deleted, or be on a drive that is not connected.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove it from Open Recent?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Remove from List</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Keep in List</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

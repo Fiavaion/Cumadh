@@ -10,12 +10,20 @@ class QWidget;
 namespace cre::app {
 
 class DisplacementImportDialog;
+class ProjectController;
 
 // The "Could not open project" box a failed open shows (ProjectController's
 // showOpenFailure): it must be shown, say `plainWords`, carry the technical reason under
 // Details, and is closed here so it does not stay over later steps. Returns a failure or
 // an empty string.
 QString closeOpenFailureBox(QWidget* window, const QString& plainWords);
+
+// Opening a project that is not there (QA 2026-10: "damaged or incomplete ... not a Cré
+// project"): with the file in Open Recent, the box must say Cré cannot find it and offer to
+// remove it from the list, which Remove from List does; the scene and its file `current`
+// stay. Returns a failure or an empty string.
+QString checkMissingProject(QWidget* window, ProjectController* project, const QString& folder,
+                            const QString& current);
 
 // Import Displacement Map as Layer (displacement_import_dialog.h): the dialog defaulted to
 // a vector type whatever the file, and Cré's own one-channel map then failed. Writes a
