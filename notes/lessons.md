@@ -709,3 +709,19 @@ retrospectively.
   16 (its Initialize phase 27 times slower) on a 16-thread CPU, and runs started during a build
   looked hung. Time remeshes on an idle machine, and suspect contention before the algorithm when
   one input is fast in one run and minutes in another.
+- **LESSON-UI-019:** A QAbstractSpinBox gets the focus events itself and hands them to its line
+  edit by a direct `event()` call, which no event filter sees: a filter watching spin boxes'
+  line edits for FocusOut never fired in the real app, while a unit test that sent FocusOut to
+  the line edit passed. Send test events to the widget Qt sends them to, and check the real app.
+- **LESSON-UI-020:** A reflowing (height-for-width) layout's least height must follow the columns
+  it is laid out with: the most columns' height as the minimum let a narrow dock squeeze the
+  taller narrow tray and clip its last row; the fewest columns' height cost the Layers list a row
+  at 1366 x 768. The smoke run on the primary screen never showed the clip; the installed app on
+  a 150 % screen did.
+- **LESSON-PERF-023:** Seam dilation has to survive the mip levels the viewport samples, not just
+  bilinear filtering: each level halves the padding, and a 4 k paint texture is drawn at mip 1-3,
+  so 2 texels of padding showed the transparent gutter as a hairline along every UV seam. Size
+  the padding from the texture side (side / 256 here) or build the mips from covered texels.
+- **LESSON-TEST-045:** Measure the thing the user sees before choosing a fix: the paint data of
+  QA's saved project already had its 2-texel gutter, so "missing dilation" was ruled out in
+  minutes, and a 1-D model of box-filtered mips gave the padding needed per level.
