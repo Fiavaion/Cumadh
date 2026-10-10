@@ -621,9 +621,8 @@ void StrokeController::onStrokeFinished(sculpt::StrokeOutcome& outcome) {
     } else if (!outcome.started) {
         emit message(tr("The stroke was not applied: the level is not ready yet."));
     }
-    if (!outcome.stats.symmetryProblem.empty()) {
-        emit message(tr("The stroke was not mirrored: this object has no topological mirror that fits it. "
-                        "Use Find Centre Edge or Pick Centre Edge."));
+    if (!outcome.stats.symmetryProblem.empty() && m_symmetry != nullptr) {
+        emit message(m_symmetry->unmirroredStrokeMessage()); // in the words of the mode chosen
     }
     // The scene cannot be replaced while a stroke is in progress (MainWindow::
     // sceneChangeRefused), but a record must never reach the history of another scene:

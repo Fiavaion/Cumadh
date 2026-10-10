@@ -361,4 +361,15 @@ void SymmetryController::describe() {
     }
 }
 
+QString SymmetryController::unmirroredStrokeMessage() const {
+    if (m_choice == Choice::Tangent) {
+        return tr(
+            "The stroke was not mirrored: tangent mirroring found no pairing of this object's two halves "
+            "that fits it. Use Find Centre Edge or Pick Centre Edge.");
+    }
+    return tr(
+        "The stroke was not mirrored: this object has no topological mirror that fits it. Use Find Centre "
+        "Edge or Pick Centre Edge.");
+}
+
 } // namespace cre::app

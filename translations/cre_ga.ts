@@ -27,6 +27,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>%1 is already in the library as “%2”; it was not added again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>%1 could not be copied (a file of that name may already be there)</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1703,12 +1707,28 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
+        <source>Imported the hotkeys from %1: %n shortcut(s) changed.</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Imported the hotkeys from %1: every shortcut already matched the file.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
         <source>%n command(s) in the file do not exist in this version of Cré and were skipped.</source>
         <translation type="unfinished">
             <numerusform></numerusform>
             <numerusform></numerusform>
             <numerusform></numerusform>
         </translation>
+    </message>
+    <message>
+        <source>Press OK to keep them, Cancel to go back.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Export Hotkeys</source>
@@ -5571,10 +5591,6 @@ Press Esc to cancel.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>The stroke was not mirrored: this object has no topological mirror that fits it. Use Find Centre Edge or Pick Centre Edge.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Brush size: %1 px</source>
         <translation type="unfinished"></translation>
     </message>
@@ -5711,6 +5727,14 @@ Press Esc to cancel.</source>
     </message>
     <message>
         <source>Topological mirror found: %1 of %2 base vertices paired, %3 on the centre line.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The stroke was not mirrored: tangent mirroring found no pairing of this object&apos;s two halves that fits it. Use Find Centre Edge or Pick Centre Edge.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The stroke was not mirrored: this object has no topological mirror that fits it. Use Find Centre Edge or Pick Centre Edge.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

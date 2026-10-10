@@ -533,8 +533,8 @@ void checkItemViewFocus(QWidget* root, const QString& where, const QString& outp
     }
 }
 
-// The mirror status names the mode chosen: Tangent said "Topological mirror found"
-// (QA 2026-10). Leaves the mirror off.
+// The mirror status and the stroke's "not mirrored" message name the mode chosen: Tangent said
+// "Topological mirror found" (QA 2026-10). Leaves the mirror off.
 void checkMirrorStatus(MainWindow* window, QStringList& failures) {
     SymmetryController* symmetry = window->symmetry();
     const std::pair<SymmetryController::Choice, QString> modes[] = {
@@ -548,6 +548,10 @@ void checkMirrorStatus(MainWindow* window, QStringList& failures) {
             symmetry->status().contains(other)) {
             failures << QStringLiteral("mirror status for t%1: '%2' / '%3'")
                             .arg(word, symmetry->status(), symmetry->details());
+        } // So does the stroke's "not mirrored" message (QA 2026-10).
+        if (const QString unmirrored = symmetry->unmirroredStrokeMessage();
+            !unmirrored.contains(word) || unmirrored.contains(other)) {
+            failures << QStringLiteral("unmirrored stroke message for t%1: '%2'").arg(word, unmirrored);
         }
     }
     symmetry->setChoice(SymmetryController::Choice::Off);

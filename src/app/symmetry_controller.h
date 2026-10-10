@@ -77,6 +77,10 @@ class SymmetryController final : public QObject {
     // do next (the panel's tooltip and the status bar).
     const QString& status() const { return m_status; }
     const QString& details() const { return m_details; }
+    // What the status bar says after a stroke that asked for a mirror the object cannot give
+    // (StrokeStats::symmetryProblem), naming the mode chosen (QA 2026-10: Tangent was told of
+    // a missing topological mirror).
+    QString unmirroredStrokeMessage() const;
 
   signals:
     void choiceChanged(Choice choice);
