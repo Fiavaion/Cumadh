@@ -47,6 +47,19 @@ const QDateTime kNoon(QDate(2026, 10, 9), QTime(12, 0), QTimeZone::UTC);
 
 } // namespace
 
+// QA 2026-10: an imported, unsaved "sphere_2k" autosaved into "untitled-2".
+TEST_CASE("An unsaved scene's autosave folder is named after the scene", "[app][recovery]") {
+    using cre::app::sceneKey;
+    CHECK(sceneKey(QString(), 2, QStringLiteral("sphere_2k")) == QStringLiteral("sphere_2k-2"));
+    CHECK(sceneKey(QString(), 3, QStringLiteral("head (recovered)")) == QStringLiteral("head__recovered_-3"));
+    CHECK(sceneKey(QString(), 1) == QStringLiteral("untitled-1"));
+    CHECK(sceneKey(QString(), 1, QStringLiteral("  ")) == QStringLiteral("untitled-1"));
+    // A saved scene: its file's name and a hash of its path, whatever its shown name.
+    const QString saved = sceneKey(QStringLiteral("C:/work/head.cre"), 4, QStringLiteral("other"));
+    CHECK(saved.startsWith(QStringLiteral("head-")));
+    CHECK(saved.size() == QStringLiteral("head-").size() + 8);
+}
+
 TEST_CASE("Autosaves are numbered in their folder, whatever the clock says", "[app][recovery]") {
     QTemporaryDir dir;
     REQUIRE(dir.isValid());

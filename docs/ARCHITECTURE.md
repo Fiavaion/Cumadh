@@ -2333,8 +2333,9 @@ them. Code: `io/project/project_snapshot.h`, `io/project/project_migrate.h`,
   <data>/crashes/cre-<n>-<UTC time>-<pid>.dmp       Windows minidump (.txt report on POSIX); numbered, the last few kept
   ```
   `<session>` is the start time and the process id; `<scene>` is the file's base name and a hash
-  of its absolute path, or `untitled-<n>` for an unsaved scene (n counts scene replacements in
-  the session). Autosaves are numbered in their folder and ordered by that number, never by the
+  of its absolute path, or `<name>-<n>` for an unsaved scene: its shown name, such as an
+  imported mesh's, or `untitled` (n counts scene replacements in the session; QA pass 2026-10).
+  Autosaves are numbered in their folder and ordered by that number, never by the
   clock (amended at the review fix pass, F2: a clock set back made fresh copies sort oldest). The
   last 3 autosaves of a scene are kept, the lowest numbers removed after each successful write;
   the last 10 crash files are kept. `--profile` covers every per-user location: preferences,

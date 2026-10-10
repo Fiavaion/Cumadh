@@ -211,16 +211,22 @@ void RecoverySession::endCleanly() {
     }
 }
 
-QString sceneKey(const QString& sourcePath, int untitledNumber) {
-    if (sourcePath.isEmpty()) {
-        return QStringLiteral("untitled-%1").arg(untitledNumber);
-    }
-    QString base = QFileInfo(sourcePath).completeBaseName().left(40);
-    for (QChar& c : base) {
-        if (!(c.isLetterOrNumber() || c == QLatin1Char('-') || c == QLatin1Char('_'))) {
-            c = QLatin1Char('_');
+QString sceneKey(const QString& sourcePath, int untitledNumber, const QString& sceneName) {
+    // Up to 40 letters, digits, '-' and '_' (anything else becomes '_'): safe in a path.
+    const auto folderSafe = [](const QString& text) {
+        QString base = text.left(40);
+        for (QChar& c : base) {
+            if (!(c.isLetterOrNumber() || c == QLatin1Char('-') || c == QLatin1Char('_'))) {
+                c = QLatin1Char('_');
+            }
         }
+        return base;
+    };
+    if (sourcePath.isEmpty()) {
+        const QString name = sceneName.trimmed().isEmpty() ? QStringLiteral("untitled") : sceneName.trimmed();
+        return folderSafe(name) + QStringLiteral("-%1").arg(untitledNumber);
     }
+    const QString base = folderSafe(QFileInfo(sourcePath).completeBaseName());
     const QByteArray path = QFileInfo(sourcePath).absoluteFilePath().toUtf8();
     return base + QStringLiteral("-") + QStringLiteral("%1").arg(fnv1a(path), 8, 16, QLatin1Char('0'));
 }
