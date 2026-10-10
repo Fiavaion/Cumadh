@@ -15,6 +15,7 @@
 
 class QKeyEvent;
 class QLabel;
+class QObject;
 class QWidget;
 
 namespace cre::app {
@@ -31,6 +32,13 @@ void keepKeysForWidgets(QWidget* root);
 // are kept only by a multi-line text box; F1 (help) and the digits by no control but a text
 // box.
 bool widgetTakesKey(const QWidget* widget, const QKeyEvent* key);
+
+// Clears a spin box's selected text when the box loses the keyboard focus, whatever the
+// reason (installed on the application by MainWindow). Qt keeps the selection when the focus
+// goes to another window, as it does to the viewport's own window, so the box kept its accent
+// highlight after a click in the viewport and read as still being edited (QA 2026-10). A
+// context menu (Qt::PopupFocusReason) keeps it, for Copy.
+void deselectSpinBoxesOnFocusOut(QObject* application);
 
 // Makes a read-only label a Tab stop, so keyboard and screen-reader users can reach and
 // read it, with a visible focus frame in the highlight colour: a focused QLabel shows

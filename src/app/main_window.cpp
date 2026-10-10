@@ -27,6 +27,7 @@
 #include "app/viewport/pointer_input.h"
 #include "app/viewport/viewport_navigator.h"
 #include "app/viewport/vulkan_viewport.h"
+#include "app/widget_keys.h"
 #include "core/mesh/triangulate.h"
 #include "core/scene/navigation.h"
 #include "core/scene/scene.h"
@@ -82,6 +83,7 @@ MainWindow::MainWindow(QVulkanInstance* vulkan)
     container->setMinimumWidth(kViewportFloor);
     setCentralWidget(container);
     setStatusBar(new StatusBar(this)); // long messages elided, not cut off under the level
+    deselectSpinBoxesOnFocusOut(qApp); // no stale selection after a click in the viewport
     connect(m_viewport, &VulkanViewport::renderError, this, &MainWindow::showRenderError);
     connect(m_viewport, &VulkanViewport::cameraChanged, this, &MainWindow::syncProjectionAction);
     m_navigator = new ViewportNavigator(m_viewport);

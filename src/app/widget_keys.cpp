@@ -5,6 +5,7 @@
 #include <QAbstractSlider>
 #include <QAbstractSpinBox>
 #include <QComboBox>
+#include <QFocusEvent>
 #include <QKeyEvent>
 #include <QKeySequenceEdit>
 #include <QLabel>
@@ -59,6 +60,32 @@ class KeepKeysFilter final : public QObject {
             if (widgetTakesKey(qobject_cast<QWidget*>(watched), key)) {
                 event->accept(); // the focused widget gets this key as a normal key press
                 return true;
+            }
+        }
+        return QObject::eventFilter(watched, event);
+    }
+};
+
+class SpinBoxDeselect final : public QObject {
+  public:
+    using QObject::QObject;
+
+  protected:
+    bool eventFilter(QObject* watched, QEvent* event) override {
+        if (event->type() == QEvent::FocusOut &&
+            static_cast<QFocusEvent*>(event)->reason() != Qt::PopupFocusReason) {
+            // Qt sends the focus change to the spin box, which hands it to its text field by a
+            // direct call that event filters do not see; a field focused on its own gets it too.
+            QLineEdit* edit = nullptr;
+            if (auto* box = qobject_cast<QAbstractSpinBox*>(watched)) {
+                edit = box->findChild<QLineEdit*>();
+            } else if (auto* field = qobject_cast<QLineEdit*>(watched);
+                       field != nullptr &&
+                       qobject_cast<QAbstractSpinBox*>(field->parentWidget()) != nullptr) {
+                edit = field;
+            }
+            if (edit != nullptr) {
+                edit->deselect();
             }
         }
         return QObject::eventFilter(watched, event);
@@ -124,6 +151,10 @@ void keepKeysForWidgets(QWidget* root) {
             widget->installEventFilter(filter);
         }
     }
+}
+
+void deselectSpinBoxesOnFocusOut(QObject* application) {
+    application->installEventFilter(new SpinBoxDeselect(application));
 }
 
 void makeKeyboardReadable(QLabel* label) {

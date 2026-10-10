@@ -7,6 +7,7 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QCoreApplication>
+#include <QFocusEvent>
 #include <QKeyEvent>
 #include <QLineEdit>
 #include <QListWidget>
@@ -133,6 +134,31 @@ TEST_CASE("Page Up and Page Down step the level from every control but a multi-l
     CHECK(keeps(panel.spin, Qt::Key_Up));
     CHECK(keeps(panel.list, Qt::Key_Up));
     CHECK(keeps(notes, Qt::Key_PageDown)); // it scrolls the text being typed
+}
+
+TEST_CASE("A spin box's selection is cleared when it loses the focus", "[app][keys]") {
+    // QA 2026-10: after a click in the viewport (another window: Qt::ActiveWindowFocusReason)
+    // the box kept its selection highlight.
+    QSpinBox box;
+    box.setValue(42);
+    auto* edit = box.findChild<QLineEdit*>();
+    REQUIRE(edit != nullptr);
+    // Qt sends the focus change to the spin box itself, which passes it to its field by a direct
+    // call past any filter: that is the event to catch (QA 2026-10 re-check: a filter that
+    // looked at the field alone never saw it in the real app).
+    const auto loseFocus = [&box, edit](Qt::FocusReason reason) {
+        edit->selectAll();
+        REQUIRE(edit->hasSelectedText());
+        QFocusEvent out(QEvent::FocusOut, reason);
+        QCoreApplication::sendEvent(&box, &out);
+        return !edit->hasSelectedText();
+    };
+    QObject application;
+    cre::app::deselectSpinBoxesOnFocusOut(&application);       // as on qApp
+    box.installEventFilter(application.findChild<QObject*>()); // a plain QObject sees no app events
+    CHECK(loseFocus(Qt::ActiveWindowFocusReason));
+    CHECK(loseFocus(Qt::MouseFocusReason));
+    CHECK_FALSE(loseFocus(Qt::PopupFocusReason)); // a context menu: Copy still has the text
 }
 
 TEST_CASE("The shared rule answers for widgets the filter is not on", "[app][keys]") {
