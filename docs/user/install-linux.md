@@ -4,8 +4,10 @@ Cré ships for Linux as one AppImage, `Cre-<version>-x86_64.AppImage`: a single 
 runs on most 64-bit (x86_64) distributions without being installed and without
 administrator rights. Cré needs no licence server, no account and no network connection.
 
-> **Status (2026-10-09):** the packaging script exists but no AppImage has been built yet:
-> CI is paused and a Linux Qt build takes hours. The first build checks everything below.
+> **Status (2026-10-10):** an AppImage has been built (Ubuntu 24.04 container, prebuilt Qt
+> 6.11.2) and passes its own `--smoke` and `--smoke-render` under a virtual X server with
+> Mesa's CPU Vulkan driver. It has not yet been run on a Linux desktop with a GPU or on a
+> second distribution.
 
 ## System requirements
 
@@ -15,6 +17,7 @@ administrator rights. Cré needs no licence server, no account and no network co
 | Distribution | One whose C library (glibc) is at least as new as that of the machine the AppImage was built on. The release notes name it; an AppImage built on Ubuntu 24.04 needs glibc 2.39 or later (Ubuntu 24.04, Fedora 40, Debian 13 and later) |
 | Desktop | An X11 session, or Wayland with XWayland (the default on GNOME and KDE Plasma): Cré uses Qt's X11 back end |
 | Graphics | A GPU and driver with **Vulkan 1.3**, and the distribution's Vulkan loader (below) |
+| Libraries | The system's OpenGL dispatch libraries (libglvnd: `libOpenGL.so.0`, `libGL.so.1`, `libEGL.so.1`), X11/xcb, fontconfig and freetype, which desktops install; the one minimal installs often lack is `libOpenGL.so.0` (below) |
 
 The AppImage carries Qt and Cré's other libraries. It deliberately does not carry the
 Vulkan loader: the system's loader is the one that finds the GPU driver's Vulkan support, so
@@ -27,6 +30,16 @@ it must come from the distribution:
 | Arch, Manjaro | `sudo pacman -S vulkan-icd-loader` plus `vulkan-radeon`, `vulkan-intel` or `nvidia-utils` |
 
 `vulkaninfo --summary` (package `vulkan-tools`) shows whether a machine has a Vulkan 1.3 GPU.
+
+The AppImage carries Qt but takes OpenGL's dispatch libraries from the system (Qt loads them
+even though Cré draws with Vulkan). If Cré does not start and says `libOpenGL.so.0` cannot be
+found:
+
+| Distribution | OpenGL dispatch libraries |
+|---|---|
+| Ubuntu, Debian, Mint | `sudo apt install libopengl0 libgl1 libegl1` |
+| Fedora | `sudo dnf install libglvnd-opengl libglvnd-glx libglvnd-egl` |
+| Arch, Manjaro | `sudo pacman -S libglvnd` |
 
 ## Running
 
@@ -87,6 +100,15 @@ program and library in the AppDir finds its libraries without the build machine'
    forwards): the linux-gcc presets' tools (GCC, CMake 3.28 or later, Ninja, `VCPKG_ROOT`),
    the system packages vcpkg's Qt needs to build (its X11/xcb, OpenGL and fontconfig
    development files; vcpkg names any that are missing), and `file`.
+
+   Building Qt through vcpkg takes hours. A prebuilt Qt 6.7 or later for `gcc_64` (the
+   official installer, or `aqt install-qt linux desktop 6.11.2 linux_gcc_64`) does instead,
+   as CI does: set `CRE_QT_PREFIX` (or pass `--qt-prefix`) to its folder, for example
+   `export CRE_QT_PREFIX=~/Qt/6.11.2/gcc_64`. The script then configures with vcpkg's `qt`
+   feature off and that Qt on `CMAKE_PREFIX_PATH`, and gives linuxdeploy its `lib` folder.
+   Its X11 plugin needs the xcb runtime packages on the build machine too (Ubuntu:
+   `libxcb-cursor0 libxkbcommon-x11-0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1
+   libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libopengl0`).
 2. Get linuxdeploy (MIT licence), and record its SHA-256 with the release, as the
    continuous build changes:
 
@@ -102,6 +124,7 @@ program and library in the AppDir finds its libraries without the build machine'
 
    ```sh
    tools/package_linux.sh --linuxdeploy ./linuxdeploy-x86_64.AppImage --smoke
+   CRE_QT_PREFIX=~/Qt/6.11.2/gcc_64 tools/package_linux.sh --linuxdeploy ./linuxdeploy-x86_64.AppImage
    ```
 
    The result is `dist/Cre-<version>-x86_64.AppImage`. In a container without FUSE, set
