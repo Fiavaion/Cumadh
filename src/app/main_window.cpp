@@ -77,6 +77,9 @@ MainWindow::MainWindow(QVulkanInstance* vulkan)
         tr("Ctrl+Tab moves the keyboard focus to the panels, Shift+Tab back; Tab brings the next tool tray "
            "to the front"));
     container->setFocusPolicy(Qt::StrongFocus);
+    // The viewport never vanishes in a narrow window (main_window_layout.cpp; QA 2026-10: at
+    // 1000 px wide it did).
+    container->setMinimumWidth(kViewportFloor);
     setCentralWidget(container);
     setStatusBar(new StatusBar(this)); // long messages elided, not cut off under the level
     connect(m_viewport, &VulkanViewport::renderError, this, &MainWindow::showRenderError);

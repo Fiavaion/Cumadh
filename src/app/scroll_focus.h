@@ -11,9 +11,16 @@
 // would scroll only far enough to show a spin box's text cursor).
 
 class QScrollArea;
+class QWidget;
 
 namespace cre::app {
 
 void keepFocusInView(QScrollArea* area);
+
+// `contents` in a frameless scroll area that is no Tab stop and keeps the focus in view, for
+// a panel whose controls need more width than a narrow window's side column has (QA 2026-10,
+// half-screen windows; main_window_layout.cpp): the panel then scrolls sideways instead of
+// holding the column, and the viewport, to the controls' width. Give it to setWidget().
+QScrollArea* scrollingPanel(QWidget* contents);
 
 } // namespace cre::app

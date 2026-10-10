@@ -9,6 +9,7 @@
 #include "app/hotkey_focus_checks.h"
 #include "app/hotkeys.h"
 #include "app/item_delegate.h"
+#include "app/layout_checks.h"
 #include "app/main_window.h"
 #include "app/panel_checks.h"
 #include "app/preferences/hotkey_page.h"
@@ -637,6 +638,7 @@ QStringList runUiChecks(MainWindow* window, const QString& outputDirectory, QStr
     checkMnemonicFocusInView(window, notes, failures);
     checkPanelKeyboard(window, notes, failures);
     checkHotkeysAfterPanelClick(window, notes, failures);
+    checkNarrowWindows(window, outputDirectory, notes, failures);
     checkDialogsFit(window, outputDirectory, notes, failures);
     checkMirrorStatus(window, failures);
     return failures;

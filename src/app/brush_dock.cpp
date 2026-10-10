@@ -2,12 +2,12 @@
 
 #include "app/scroll_focus.h"
 #include "app/stroke_controller.h"
+#include "app/tray_layout.h"
 #include "app/widget_keys.h"
 
 #include <QAction>
 #include <QCheckBox>
 #include <QFormLayout>
-#include <QGridLayout>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QScrollArea>
@@ -25,9 +25,11 @@ namespace {
 
 // Size slider range in screen pixels (the spin box takes up to BrushPreset::kMaxSize).
 constexpr int kSliderMaxSize = 500;
-// The brush buttons' grid: 18 brushes in rows of this many (four rows), above the
-// scrolling settings so every brush stays in view at 1366 x 768.
-constexpr std::size_t kButtonColumns = 5;
+// The brush buttons: 18 brushes in rows of five (four rows), above the scrolling settings
+// so every brush stays in view at 1366 x 768; in a narrow column, rows of three
+// (tray_layout.h; QA 2026-10, half-screen windows).
+constexpr int kMostButtonColumns = 5;
+constexpr int kFewestButtonColumns = 3;
 
 } // namespace
 
@@ -41,7 +43,7 @@ BrushDock::BrushDock(StrokeController* strokes,
 
     // The brushes in §3's order, row by row (Tab follows the same order). They do not
     // scroll: only the settings below them do.
-    auto* buttons = new QGridLayout(brushes);
+    auto* buttons = new TrayLayout(brushes, kFewestButtonColumns, kMostButtonColumns);
     for (std::size_t k = 0; k < brushActions.size(); ++k) {
         QAction* action = brushActions[k];
         auto* button = new QToolButton(brushes);
@@ -50,8 +52,7 @@ BrushDock::BrushDock(StrokeController* strokes,
         button->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
         button->setFocusPolicy(Qt::StrongFocus); // a Tab stop, pressed with Space
         button->setAccessibleName(action->text().remove(QLatin1Char('&')));
-        buttons->addWidget(button, static_cast<int>(k / kButtonColumns),
-                           static_cast<int>(k % kButtonColumns));
+        buttons->addWidget(button);
     }
 
     m_sizeSlider = new QSlider(Qt::Horizontal, contents);

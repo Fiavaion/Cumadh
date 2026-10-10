@@ -117,6 +117,7 @@ add_executable(cre
   lights_dock.h
   lights_dock.cpp
   main_window_alphas.cpp
+  main_window_layout.cpp
   main_window_materials.cpp
   main_window_paint.cpp
   main_window_uv.cpp
@@ -190,6 +191,10 @@ add_executable(cre
   import_options_dialog.h
   import_options_dialog.cpp
   item_delegate.h
+  layout_checks.h
+  layout_checks.cpp
+  tray_layout.h
+  tray_layout.cpp
   item_delegate.cpp
   level_controller.h
   level_controller.cpp

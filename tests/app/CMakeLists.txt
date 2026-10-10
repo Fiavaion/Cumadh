@@ -8,7 +8,8 @@
 # colour theme and length units (cre_ui_settings, PRD M6 preferences) and keeping windows on a
 # screen (cre_ui_settings, TD-072), and which keys a focused panel control keeps from the
 # single-key hotkeys (widget_keys.h, QA 2026-10 B1), and British spelling in the interface and
-# the guide (spelling_test.cpp), and quoted paths pasted into path fields (qt_paths.h). Built into
+# the guide (spelling_test.cpp), and quoted paths pasted into path fields (qt_paths.h), and the
+# Sculpt Tools tray's reflowing grid (tray_layout.h). Built into
 # cre's folder, where the build has put Qt's DLLs and platform plugin. No GPU: it runs everywhere.
 add_executable(cre_app_tests
   app_tests_main.cpp
@@ -18,6 +19,7 @@ add_executable(cre_app_tests
   recovery_folders_test.cpp
   spelling_test.cpp
   status_bar_test.cpp
+  tray_layout_test.cpp
   typed_path_test.cpp
   tutorial_steps_test.cpp
   ui_settings_test.cpp
@@ -29,6 +31,9 @@ add_executable(cre_app_tests
   "${PROJECT_SOURCE_DIR}/src/app/recovery_dialog.cpp"
   "${PROJECT_SOURCE_DIR}/src/app/widget_keys.h"
   "${PROJECT_SOURCE_DIR}/src/app/widget_keys.cpp"
+  # The Sculpt Tools tray's reflowing grid (narrow windows, QA 2026-10).
+  "${PROJECT_SOURCE_DIR}/src/app/tray_layout.h"
+  "${PROJECT_SOURCE_DIR}/src/app/tray_layout.cpp"
   # The main window's status bar (long messages elided, QA 2026-10).
   "${PROJECT_SOURCE_DIR}/src/app/status_bar.h"
   "${PROJECT_SOURCE_DIR}/src/app/status_bar.cpp"

@@ -30,7 +30,9 @@ namespace cre::app {
 namespace {
 
 constexpr int kSliderMaxSize = 500;
-constexpr std::size_t kButtonColumns = 3;
+// Two, so the tray (its names are long: "Paint Brush", "Projection") does not hold the
+// right column wider than a half-screen window allows (QA 2026-10; main_window_layout.cpp).
+constexpr std::size_t kButtonColumns = 2;
 
 } // namespace
 

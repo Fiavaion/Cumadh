@@ -73,7 +73,9 @@ class VulkanViewport;
 // Stamps, Stencils, Brush Presets, Material and Lights as another tab group (Stamps in
 // front; Material and Lights closed until opened, so the column, and the viewport, keep
 // their width). So each list gets a usable height on a 1366 x 768 screen; every panel
-// stays one View menu command away.
+// stays one View menu command away. In a narrow window the columns give way to the viewport
+// (main_window_layout.cpp): their tab bars scroll, wide panels scroll sideways and the Sculpt
+// Tools tray reflows.
 //
 // Every command is a QAction with a stable object name (e.g. "view.wireframe")
 // registered with the hotkey system (hotkeys.h), which owns its shortcut, so every
@@ -90,6 +92,16 @@ class MainWindow final : public QMainWindow {
     Q_OBJECT
 
   public:
+    // Narrow windows (main_window_layout.cpp; QA 2026-10: half-screen windows on 1920 x 1080
+    // lab monitors, where the viewport vanished): the side panels give way so the viewport
+    // keeps at least this many logical pixels, or 45 % of the window if more, as far as the
+    // panels' least widths allow. It never goes below kViewportFloor, which leaves a window
+    // half a 1920 x 1080 screen at 150 % (640 logical pixels) room for both panel columns.
+    static constexpr int kMinimumViewportWidth = 320;
+    static constexpr int kViewportFloor = 240;
+    // How much narrower the side panel columns can still be made, in logical pixels.
+    int dockColumnsSpareWidth() const;
+
     explicit MainWindow(QVulkanInstance* vulkan);
     // stopBackgroundWork(), before any child is destroyed.
     ~MainWindow() override;
@@ -172,6 +184,9 @@ class MainWindow final : public QMainWindow {
   protected:
     bool eventFilter(QObject* watched, QEvent* event) override;
     void closeEvent(QCloseEvent* event) override;
+    // main_window_layout.cpp: narrow windows (kMinimumViewportWidth).
+    void resizeEvent(QResizeEvent* event) override;
+    void childEvent(QChildEvent* event) override;
 
   private:
     // Tab out of the viewport window into the panels (eventFilter).
@@ -210,6 +225,9 @@ class MainWindow final : public QMainWindow {
     // dock_panels.h. In main_window_alphas.cpp with the dock arrangement.
     void addPanelCommands(QMenu* viewMenu);
     void arrangeDocks();
+    // main_window_layout.cpp: shrinks the side panel columns, each no narrower than its
+    // panels allow, until the viewport has its share (kMinimumViewportWidth).
+    void fitDocksToWidth();
     QAction* addCommand(QMenu* menu, const QString& id, const QString& text, const QString& defaultShortcut,
                         const QString& statusTip);
     void importMeshWithDialog();

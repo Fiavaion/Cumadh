@@ -21,4 +21,14 @@ void keepFocusInView(QScrollArea* area) {
     });
 }
 
+QScrollArea* scrollingPanel(QWidget* contents) {
+    auto* area = new QScrollArea;
+    area->setWidget(contents);
+    area->setWidgetResizable(true);
+    area->setFrameShape(QFrame::NoFrame);
+    area->setFocusPolicy(Qt::NoFocus); // Tab goes to the controls inside
+    keepFocusInView(area);
+    return area;
+}
+
 } // namespace cre::app

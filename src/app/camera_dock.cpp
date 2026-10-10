@@ -2,6 +2,7 @@
 
 #include "app/item_delegate.h"
 #include "app/length_spin_box.h"
+#include "app/scroll_focus.h"
 #include "app/viewport/vulkan_viewport.h"
 #include "app/widget_keys.h"
 
@@ -11,6 +12,7 @@
 #include <QLabel>
 #include <QListWidget>
 #include <QPushButton>
+#include <QScrollArea>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -108,7 +110,7 @@ CameraDock::CameraDock(VulkanViewport* viewport, QWidget* parent)
     layout->addWidget(bookmarksLabel);
     layout->addWidget(m_bookmarks, 1);
     layout->addLayout(buttons);
-    setWidget(contents);
+    setWidget(scrollingPanel(contents)); // narrow windows: scrolls, not as wide as its spin boxes
     keepKeysForWidgets(contents);
 
     for (int slot = 1; slot <= CameraBookmarks::kCount; ++slot) {

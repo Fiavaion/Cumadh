@@ -2,6 +2,7 @@
 
 #include "app/brush_presets.h"
 #include "app/item_delegate.h"
+#include "app/scroll_focus.h"
 #include "app/stroke_controller.h"
 #include "app/widget_keys.h"
 
@@ -11,6 +12,7 @@
 #include <QListWidget>
 #include <QMessageBox>
 #include <QPushButton>
+#include <QScrollArea>
 #include <QSignalBlocker>
 #include <QVBoxLayout>
 
@@ -54,7 +56,7 @@ PresetDock::PresetDock(BrushPresets* presets, StrokeController* strokes, QWidget
     auto* layout = new QVBoxLayout(contents);
     layout->addWidget(m_list, 1);
     layout->addLayout(buttons);
-    setWidget(contents);
+    setWidget(scrollingPanel(contents)); // narrow windows: scrolls, not as wide as its buttons
 
     connect(m_list, &QListWidget::currentRowChanged, this, &PresetDock::updateButtons);
     connect(m_list, &QListWidget::itemActivated, this, [this] { loadCurrent(); }); // Enter, double click
