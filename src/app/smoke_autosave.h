@@ -11,13 +11,16 @@
 //      shortened to 200 ms), into the session's folder in the profile; the project is still
 //      modified, the history still away from its clean marker, the status bar says so;
 //   3. three more strokes, each autosaved: the scene's folder keeps the last three;
-//   4. the scene's bytes go to <profile>/expected.bin, then the process crashes on purpose.
+//   4. a fifth stroke, autosaved at once; the write is waited for without processing events,
+//      autosave is shut down, then events are processed: the queued finish must do nothing
+//      (review B1);
+//   5. the scene's bytes go to <profile>/expected.bin, then the process crashes on purpose.
 // Recover (second run):
-//   5. the recovery prompt is up, keyboard-operable (every control a Tab stop with a name,
+//   6. the recovery prompt is up, keyboard-operable (every control a Tab stop with a name,
 //      no mnemonic clash), listing the one copy;
-//   6. Recover opens it as "sphere (recovered)": no file, modified, every level bit for bit
+//   7. Recover opens it as "sphere (recovered)": no file, modified, every level bit for bit
 //      what the first run had (expected.bin);
-//   7. the copy stays on disk until the clean exit (the ctest script checks it is gone, and
+//   8. the copy stays on disk until the clean exit (the ctest script checks it is gone, and
 //      the marker with it).
 // Exit code 0 means pass.
 
@@ -63,10 +66,11 @@ class AutosaveSmokeTest final : public QObject {
     int m_ticks = 0;
     QTimer m_timer;
     int m_timestamp = 1000;
-    int m_autosaves = 0; // autosaves written
-    int m_failures = 0;  // autosaves that failed
-    int m_strokes = 0;   // strokes drawn
-    int m_opened = -1;   // -1 none, 0 failed, 1 ok
+    int m_autosaves = 0;             // autosaves written
+    int m_failures = 0;              // autosaves that failed
+    int m_strokes = 0;               // strokes drawn
+    int m_opened = -1;               // -1 none, 0 failed, 1 ok
+    std::size_t m_historyBefore = 0; // the history's length before step 4's stroke
     QString m_lastMessage;
     QString m_folder;        // the copy's folder (Recover)
     qint64 m_quietUntil = 0; // step 1's end

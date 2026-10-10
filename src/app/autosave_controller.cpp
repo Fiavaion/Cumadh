@@ -107,6 +107,12 @@ void AutosaveController::tick() {
 
 bool AutosaveController::autosaveNow(QString* why) { return attempt(why) == Outcome::Started; }
 
+void AutosaveController::waitForWriteForTesting() {
+    if (m_thread != nullptr) {
+        m_thread->wait();
+    }
+}
+
 AutosaveController::Outcome AutosaveController::attempt(QString* why) {
     const auto outcome = [why](Outcome result, const QString& text) {
         if (why != nullptr) {
@@ -190,7 +196,15 @@ AutosaveController::Outcome AutosaveController::attempt(QString* why) {
         });
         write->snapshot.reset(); // its memory goes back now, not on the UI thread
     });
-    connect(m_thread, &QThread::finished, this, &AutosaveController::writeFinished);
+    // The finish arrives as a queued call. shutDown() may have waited for this write and
+    // deleted its thread before that call is delivered (disconnecting does not take back a
+    // call already posted): the generation tells a stale call from the write in flight.
+    const uint64_t generation = ++m_writeGeneration;
+    connect(m_thread, &QThread::finished, this, [this, generation] {
+        if (generation == m_writeGeneration && m_thread != nullptr) {
+            writeFinished();
+        }
+    });
     m_thread->start(QThread::LowPriority);
     return outcome(Outcome::Started, QString());
 }
@@ -250,6 +264,7 @@ void AutosaveController::shutDown() {
     m_stopped = true;
     m_timer.stop();
     m_retry.stop();
+    ++m_writeGeneration; // a finish still queued for the write below is stale now
     if (m_thread != nullptr) {
         disconnect(m_thread, nullptr, this, nullptr);
         *m_cancel = true;

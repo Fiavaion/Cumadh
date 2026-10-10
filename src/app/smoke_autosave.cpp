@@ -177,6 +177,32 @@ void AutosaveSmokeTest::buildCrashSteps() {
              }
              return {};
          }});
+    // Review B1: a write's finish is a queued call; it must do nothing once shutDown() has
+    // waited for the write and deleted its thread (it used to dereference the null thread).
+    m_steps.push_back(
+        {QStringLiteral("shutting autosave down while a finished write's signal is queued is safe"),
+         [=, this] {
+             autosave->setIntervalForTesting(0); // back to the preference's minutes: no timer autosave
+             m_historyBefore = m_window->levels()->history().count();
+             stroke(m_strokes + 1);
+         },
+         [=, this]() -> QString {
+             if (strokes->strokeInProgress() || m_window->levels()->history().count() == m_historyBefore) {
+                 return kWait;
+             }
+             const int written = m_autosaves;
+             QString why;
+             if (!autosave->autosaveNow(&why)) {
+                 return QStringLiteral("no autosave started: %1").arg(why);
+             }
+             autosave->waitForWriteForTesting(); // the thread has ended; its finish is queued
+             autosave->shutDown();
+             QCoreApplication::processEvents(); // delivers the queued finish
+             if (autosave->writing() || m_autosaves != written) {
+                 return QStringLiteral("the write's finish was handled after the shutdown");
+             }
+             return {};
+         }});
     m_steps.push_back(
         {QStringLiteral("crash"),
          [=] {

@@ -27,6 +27,7 @@
 #include <QTimer>
 
 #include <atomic>
+#include <cstdint>
 #include <functional>
 #include <memory>
 
@@ -62,6 +63,9 @@ class AutosaveController final : public QObject {
 
     // Takes an autosave now if one is due (see above). False, with why, if none started.
     bool autosaveNow(QString* why = nullptr);
+    // Scripted runs: blocks until the write in flight, if any, has ended, without processing
+    // events (so its finish is still queued).
+    void waitForWriteForTesting();
 
     bool writing() const { return m_thread != nullptr; }
     // The last autosave written, and how long its copy held the mesh lock and its write took.
@@ -109,6 +113,7 @@ class AutosaveController final : public QObject {
 
     // The write in flight.
     QThread* m_thread = nullptr;
+    uint64_t m_writeGeneration = 0; // the write in flight's number; shutDown() moves it on
     std::shared_ptr<std::atomic<bool>> m_cancel = std::make_shared<std::atomic<bool>>(false);
     struct Write;
     std::shared_ptr<Write> m_write;
