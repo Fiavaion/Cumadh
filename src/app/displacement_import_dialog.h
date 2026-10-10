@@ -5,10 +5,11 @@
 // ADR-031; bake/displacement_layer.h). The options of one import onto the current object:
 //
 //   Map file      an EXR, TIFF or PNG image, or one tile of a UDIM set (the set is read);
-//                 Browse… picks it, and a file named the way Extract Texture Maps names
-//                 its maps ("_vdm_absolute_tangent", "_displacement") sets the type; so
-//                 does its channel count (1: Displacement; 3 or more: vector, absolute
-//                 tangent, unless the name says which space)
+//                 Browse… picks it, or it is typed or pasted; a file named the way
+//                 Extract Texture Maps names its maps ("_vdm_absolute_tangent",
+//                 "_displacement") sets the type; so does its channel count (1:
+//                 Displacement; 3 or more: vector, absolute tangent, unless the name
+//                 says which space)
 //   Type          Displacement (scalar, along the normal) or Vector Displacement in
 //                 absolute tangent, relative tangent (Cré's own) or object/world space
 //   Midpoint      the map value that means "no displacement": 0 for 32-bit maps, 0.5 for
@@ -69,12 +70,16 @@ class DisplacementImportDialog final : public QDialog {
 
   private:
     void browse();
+    // Detects the type of a typed or pasted path as setPath() does for a browsed one, once
+    // per path (on Enter, leaving the field, or Import).
+    void detectTypedPath();
     void syncControls();
     QString problem() const; // why Import cannot run, or empty
 
     QString m_folder;
     bool m_nameTyped = false;
-    int m_channels = 0; // of the file browsed to (0: not known)
+    QString m_detectedPath; // the path the type was last detected for
+    int m_channels = 0;     // of the file browsed to (0: not known)
     QLabel* m_problem = nullptr;
     QLineEdit* m_path = nullptr;
     QComboBox* m_type = nullptr;

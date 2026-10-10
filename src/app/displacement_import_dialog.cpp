@@ -5,6 +5,7 @@
 #include "app/qt_paths.h"
 #include "app/widget_keys.h"
 #include "io/image/image_io.h"
+#include "io/image/udim.h"
 
 #include <QCheckBox>
 #include <QComboBox>
@@ -23,6 +24,7 @@
 
 #include <algorithm>
 #include <array>
+#include <string>
 
 namespace cre::app {
 namespace {
@@ -79,6 +81,7 @@ DisplacementImportDialog::DisplacementImportDialog(const QString& objectName, st
 
     auto* form = new QFormLayout;
     m_path = new QLineEdit(this);
+    m_path->setObjectName(QStringLiteral("importDisplacement.path"));
     m_path->setAccessibleName(tr("Map file"));
     m_path->setToolTip(tr("An EXR, TIFF or PNG image, or a UDIM tile set as name.<UDIM>.exr"));
     auto* browse = new QPushButton(tr("Bro&wse…"), this);
@@ -163,6 +166,7 @@ DisplacementImportDialog::DisplacementImportDialog(const QString& objectName, st
 
     connect(browse, &QPushButton::clicked, this, &DisplacementImportDialog::browse);
     connect(m_path, &QLineEdit::textChanged, this, &DisplacementImportDialog::syncControls);
+    connect(m_path, &QLineEdit::editingFinished, this, &DisplacementImportDialog::detectTypedPath);
     connect(m_level, &QSpinBox::valueChanged, this, &DisplacementImportDialog::syncControls);
     connect(m_name, &QLineEdit::textEdited, this, [this] { m_nameTyped = true; });
     syncControls();
@@ -185,11 +189,21 @@ void DisplacementImportDialog::setPath(const QString& path) {
     // One tile of a set stands for the set (as Load Texture… takes it).
     const QString chosen = MaterialController::udimPatternFor(path);
     m_path->setText(chosen);
+    m_detectedPath = chosen;
     m_folder = QFileInfo(path).absolutePath();
     // The type: from the name Extract Texture Maps gave the file, else from its channels
     // (one: displacement along the normal; three or more: vector, absolute tangent, the
-    // usual space). One channel cannot be a vector map, whatever the name says.
-    m_channels = io::readImageChannelCount(toPath(path));
+    // usual space). One channel cannot be a vector map, whatever the name says. A typed
+    // "<UDIM>" set is read through its first tile.
+    QString sample = path;
+    if (io::isUdimPattern(toPath(path))) {
+        std::string error;
+        const auto tiles = io::findUdimTiles(toPath(path), error);
+        if (tiles && !tiles->empty()) {
+            sample = toQString(tiles->front().path);
+        }
+    }
+    m_channels = io::readImageChannelCount(toPath(sample));
     int type = typeFromName(QFileInfo(path).fileName());
     if (m_channels == 1) {
         type = 0;
@@ -203,6 +217,16 @@ void DisplacementImportDialog::setPath(const QString& path) {
         m_name->setText(QFileInfo(chosen).completeBaseName().remove(QStringLiteral(".<UDIM>")));
     }
     showProblem(QString());
+}
+
+void DisplacementImportDialog::detectTypedPath() {
+    // A path typed or pasted rather than browsed to: the same detection as Browse (QA 2026-10:
+    // a typed vector map kept its type, a typed scalar map was refused). Not again for the
+    // path already detected, so a type the user chose afterwards stays.
+    const QString typed = m_path->text().trimmed();
+    if (!typed.isEmpty() && typed != m_detectedPath) {
+        setPath(typed);
+    }
 }
 
 void DisplacementImportDialog::showProblem(const QString& text) {
@@ -231,6 +255,7 @@ QString DisplacementImportDialog::problem() const {
 }
 
 void DisplacementImportDialog::accept() {
+    detectTypedPath(); // Import pressed straight after typing the path
     if (const QString why = problem(); !why.isEmpty()) {
         showProblem(why);
         return; // the dialog stays open with the path and settings

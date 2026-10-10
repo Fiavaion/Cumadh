@@ -8,6 +8,7 @@
 #include <QComboBox>
 #include <QDir>
 #include <QLabel>
+#include <QLineEdit>
 #include <QMessageBox>
 
 #include <optional>
@@ -79,6 +80,31 @@ QString checkDisplacementTypeGuess(QWidget* parent, const QString& folder) {
             .arg(problem != nullptr ? problem->text() : QString());
     }
     dialog.reject();
+
+    // A path typed or pasted, not browsed to: the same detection, on Enter or leaving the field
+    // and when Import is pressed straight away (QA 2026-10: only Browse detected the type, so a
+    // typed one-channel map kept the vector type and Import refused it).
+    DisplacementImportDialog typed(QStringLiteral("grid"), 3, 2, folder, parent);
+    typed.show();
+    auto* path = typed.findChild<QLineEdit*>(QStringLiteral("importDisplacement.path"));
+    path->setText(QDir::toNativeSeparators(vector));
+    emit path->editingFinished();
+    if (typed.request().settings.kind != bake::DisplacementKind::Vector) {
+        return QStringLiteral("a typed three-channel map did not choose vector displacement");
+    }
+    typed.findChild<QComboBox*>()->setCurrentIndex(2); // the user's choice for the same path stays
+    emit path->editingFinished();
+    if (typed.request().settings.space != bake::VectorSpace::RelativeTangent) {
+        return QStringLiteral("leaving the path field again undid the type the user chose");
+    }
+    path->setText(scalar); // pasted, then Import at once
+    typed.accept();
+    if (typed.result() != QDialog::Accepted ||
+        typed.request().settings.kind != bake::DisplacementKind::Scalar) {
+        return QStringLiteral("Import straight after pasting a one-channel map's path did not choose "
+                              "Displacement and import (it says \"%1\")")
+            .arg(typed.findChild<QLabel*>(QStringLiteral("importDisplacement.problem"))->text());
+    }
     return {};
 }
 
