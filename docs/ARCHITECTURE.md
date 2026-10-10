@@ -263,6 +263,7 @@ ordinary `.cre` files written by the same writer.
 | ADR-028 | 2026-10-09 | Autosave, crash recovery and the migration hook: autosave copies what a `.cre` stores out of the scene on the UI thread under the mesh lock (no finals, so no `finalHash`) and writes it on a worker through Save's own entry writer, atomically, into `<data>/autosave/<session>/<scene>/` (last 3 per scene), only when the scene changed since the last copy and differs from its file; a session is a `QLockFile` in `<data>/sessions/`, removed with its autosaves on a clean exit; a later start offers the newest copy of each orphaned scene, marking one whose file was saved since as older than it and deleting nothing unasked except such a marked copy over 30 days old (Recover / Discard of the selected copy after a confirmation / Later, non-modal; amended at the M6 review), opening it as an unsaved, recovered scene; the Windows crash handler writes a minidump to `<data>/crashes/` (POSIX: a text report); the reader upgrades older manifests through an explicit chain of in-memory steps (v1 to v2 first) |
 | ADR-029 | 2026-10-09 | macOS and Linux packaging, and no `.mud` import: two notarised DMGs (arm64, x86_64; separate builds, not universal) of a `Cre.app` assembled by `cmake --install` (dylibs by `RUNTIME_DEPENDENCY_SET`, install names fixed by Cré's own script, the Khronos Vulkan loader and MoltenVK bundled with Cré's ICD manifest, `QT_VULKAN_LIB` set by the platform layer), signed inside out with a Developer ID under the hardened runtime with no entitlements; an AppImage of an FHS `cmake --install` tree completed by linuxdeploy, with the system's Vulkan loader; `.mud` import not feasible from public knowledge, an OBJ + image migration path documented instead |
 | ADR-031 | 2026-10-10 | A displacement or vector displacement map imported as a sculpt layer: read per corner of the chosen level against the surface it was extracted against (the chosen "made on" level subdivided by Cré's Catmull-Clark, UVs as at extraction), from the UDIM tile of the corner's face, bilinear, (value − midpoint) × scale, decoded in ADR-017's spaces in that corner's frame; a vertex on a seam takes the mean of its distinct (UV, tile) corners; the result added as a new layer in the level's own frames (final + d); map tiles read within a 4 GiB budget checked from their headers; one undoable layer command after a cancellable job |
+| ADR-032 | 2026-10-10 | Latency-oriented viewport pacing (amends ADR-006's "FIFO, present paces the frames"): MAILBOX presentation where the surface offers it (no tearing, present never blocks), FIFO otherwise, IMMEDIATE never by default; under MAILBOX the render thread paces itself to at most two frame starts per display refresh and draws nothing when nothing changed; one frame in flight while pen input is arriving (two otherwise); the newest patches, paint jobs, camera and cursor latched after the waits, right before recording; `--present-mode` and `--pace-hz` as test switches; `VK_KHR_present_wait` not used (it would help only the FIFO fallback, and MoltenVK lacks it) |
 
 ADR-009 amended 2026-10-02 (M4 slice 1, TD-006): on dense levels BVH leaves are cut below a base face into *cells* (runs of a lower level's face descendants), so a leaf never exceeds 1024 faces.
 
@@ -2596,3 +2597,63 @@ Layer…); tests `tests/bake/displacement_layer_test.cpp`, `tests/io/image_tiles
   at a vertex decodes exactly; within PRD M4's 0.5 %, held to it). Bars: 0.05 % max and 0.01 % RMS
   (0.5 % and 0.05 % for Relative Tangent). Maps written by Mudbox itself are not yet checked
   (TD-052).
+
+### ADR-032: latency-oriented viewport pacing: MAILBOX, self-paced, one frame in flight while stroking
+
+**Status: accepted (2026-10-10, M6 final regression fix).** ADR-006 kept FIFO presentation with
+two frames in flight and let present pace the render thread. The final regression audit found
+both latency musts failing end to end on the work desktop (RTX 5070 Ti, 120 Hz screens):
+`cre --bench-stroke 5000000` pen sample to frame submitted p95 32.6-42.9 ms (PRD M2: 16 ms;
+the stroke worker's own part 6.3-12.6 ms) and `cre --bench-paint 1000000` p95 33.5-41.8 ms at
+spacing 0.1 (PRD M4: 32 ms; the GPU paint job about 1 ms). The time went to the render thread
+waiting on the display (`renderThreadWaitMs` p95 28-35 ms): a patch that arrives while the
+thread is blocked in a FIFO present or acquire, or just after it latched the frame's patches,
+waits for the display to release an image, and the earlier PASSes were measured on a 165 Hz
+laptop. Lab PCs have 60 Hz monitors, where FIFO's wait doubles. The pipeline's pacing is
+hard to change once users and tests rely on it, so this is decided here. Code:
+`src/gpu/swapchain.{h,cpp}` (present mode), `src/app/viewport/frame_pacer.{h,cpp}` (the policy,
+unit tested in `tests/app/frame_pacer_test.cpp`), `src/app/viewport/render_thread.cpp` (the
+loop), `src/app/viewport/vulkan_viewport.cpp` (the refresh rate and the test switches).
+
+Options weighed (each feature-detected; Vulkan's FIFO is the one mode every device has):
+- **MAILBOX (chosen where offered).** The display shows the newest finished frame at each
+  refresh and drops older ones: no tearing, and neither present nor acquire waits for the
+  display (with at least three images). A patch is drawn as soon as the thread is free and is
+  on screen at the next refresh after its frame finishes. Offered by NVIDIA, AMD and Intel on
+  Windows, and by Mesa on X11 and Wayland; not by every MoltenVK version, hence the fallback.
+  Its cost: frames that finish between refreshes are drawn and thrown away, so the thread must
+  pace itself (below).
+- **FIFO (the fallback).** Kept exactly as before for presentation, plus the one-frame-in-flight
+  rule while stroking. On a surface without MAILBOX (expected: macOS through MoltenVK) latency
+  stays display-bound, about one to two refresh periods of waiting (TD-066).
+- **IMMEDIATE (rejected as a default, available as a test switch).** Lowest latency, but it
+  tears on Windows whenever the window is promoted to independent flip, which an art
+  application cannot show. Whether MoltenVK's IMMEDIATE tears in a composited macOS window is
+  unverified (TD-066).
+- **`VK_KHR_present_wait` with present ids (not used).** It lets FIFO wait until the previous
+  frame is on screen and then latch just in time, cutting FIFO's queue to one frame. It helps
+  only the FIFO fallback, needs two device extensions and their features, and is absent from
+  MoltenVK, the one platform expected to fall back. Revisit with TD-066 if a FIFO-only platform
+  matters.
+- **Frames in flight.** Two let the CPU record a frame while the GPU draws the previous one
+  (throughput when navigating a heavy scene). While pen input is arriving (a vertex or texture
+  patch or a paint job carrying a pen-sample time, within the last 100 ms) the thread waits for
+  every earlier frame before it latches and records, so the newest patch is never queued
+  behind a frame that cannot show it. The CPU part of a frame is a fraction of a millisecond, so
+  the GPU idles very little.
+- **Late latching.** After the waits (pacing, fences, acquire) and right before recording, the
+  thread takes the patches, texture patches and paint jobs that arrived meanwhile (as before)
+  and now also the newest camera and brush cursor, so the ring under the pen and the patch it
+  made are drawn in the same frame.
+- **Self-pacing under MAILBOX (and IMMEDIATE).** Nothing is drawn unless something changed (the
+  existing frame requests); when something did, a frame starts at most twice per display
+  refresh (`FramePacer::kFramesPerRefresh`; the UI thread hands over its screen's refresh rate,
+  60 Hz assumed when the screen reports none). Twice rather than once because frames are not in
+  phase with the display: a frame started the moment a patch arrives is on screen one refresh
+  later, where one held back for a whole period may miss it. An idle viewport draws nothing, as
+  before; a stroke draws at most 2 x refresh (at a 200 Hz pen, usually the batch rate).
+- **Test switches.** `--present-mode auto|fifo|mailbox|immediate` (auto: MAILBOX where offered,
+  else FIFO; an unavailable choice falls back to FIFO and says so) and `--pace-hz <hz>` (pace as
+  if the screen ran at that rate) apply to any run, so the benchmarks can measure the old path
+  and a 60 Hz lab monitor's pacing on a faster screen. The benchmarks report the present mode in
+  their JSON.
