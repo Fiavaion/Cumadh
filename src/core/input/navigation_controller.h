@@ -60,6 +60,8 @@ class NavigationController {
 
     bool m_active = false;
     bool m_moved = false; // passed the click tolerance
+    // A dolly drag follows one axis, the one it set out along (see move()).
+    bool m_dollyVertical = false;
     MouseButton m_button = MouseButton::None;
     NavAction m_dragAction = NavAction::None;
     NavAction m_clickAction = NavAction::None;

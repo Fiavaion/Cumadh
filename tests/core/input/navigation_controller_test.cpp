@@ -47,6 +47,29 @@ TEST_CASE("Maya: Alt+MMB tracks, Alt+RMB dollies", "[controller]") {
     CHECK_THAT(camera.distance, WithinRel(5.0 * std::exp(-0.5), 1e-5));
 }
 
+TEST_CASE("A diagonal dolly drag moves the camera, along the axis it set out along", "[controller]") {
+    // QA 2026-10: right (in) and down (out) summed to nothing, so a drag down and to the right
+    // did not dolly, and the tutorial's first step never counted it.
+    NavigationController controller;
+    Camera camera;
+    REQUIRE(controller.press(MouseButton::Right, Alt, {0, 0}));
+    for (int i = 1; i <= 10; ++i) {
+        controller.move({5.0f * i, 5.0f * i}, camera, kViewport);
+    }
+    controller.release(MouseButton::Right, {50, 50});
+    CHECK_THAT(camera.distance, WithinRel(5.0 * std::exp(-0.25), 1e-5)); // a tie: horizontal, right is in
+
+    // Set out mostly downwards: the vertical motion alone, down is out; the sideways part
+    // does not pull it back.
+    Camera second;
+    REQUIRE(controller.press(MouseButton::Right, Alt, {0, 0}));
+    for (int i = 1; i <= 10; ++i) {
+        controller.move({1.0f * i + (i % 2 == 0 ? 8.0f : 0.0f), 5.0f * i}, second, kViewport);
+    }
+    controller.release(MouseButton::Right, {10, 50});
+    CHECK_THAT(second.distance, WithinRel(5.0 * std::exp(0.25), 1e-5));
+}
+
 TEST_CASE("Unbound input is not navigation", "[controller]") {
     NavigationController controller;
     CHECK_FALSE(controller.press(MouseButton::Left, NoModifier, {0, 0})); // sculpting, later

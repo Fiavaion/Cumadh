@@ -264,7 +264,9 @@ bool TutorialSmokeTest::steps() {
     // Look around: §2 Alt+left (tumble), Alt+middle (track), Alt+right (dolly).
     drag(Qt::LeftButton, Qt::AltModifier, centre(), centre() + QPointF(60, 0));
     drag(Qt::MiddleButton, Qt::AltModifier, centre(), centre() + QPointF(30, 20));
-    drag(Qt::RightButton, Qt::AltModifier, centre(), centre() + QPointF(40, 0));
+    // Diagonally down and to the right, as QA dragged it (QA 2026-10: right and down cancelled
+    // out and the step never counted the dolly).
+    drag(Qt::RightButton, Qt::AltModifier, centre(), centre() + QPointF(40, 40));
     check(waitIdle(30000), QStringLiteral("not idle after navigating"));
     if (!waitForStep(1, QStringLiteral("Look around"))) {
         return false;

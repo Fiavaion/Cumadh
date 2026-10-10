@@ -1,5 +1,7 @@
 #include "core/input/navigation_controller.h"
 
+#include <cmath>
+
 namespace cre::input {
 
 bool NavigationController::press(MouseButton button, Modifiers modifiers, Vec2 position) {
@@ -31,13 +33,22 @@ bool NavigationController::move(Vec2 position, Camera& camera, Vec2 viewportPixe
         }
         m_moved = true;
         // The drag starts from the press, so the motion inside the tolerance counts.
+        // §2 dolly: right or up moves in, left or down out. A diagonal down and to the right
+        // (or up and to the left) asks for both, and with the two summed it moved nothing (QA
+        // 2026-10: the tutorial's "dolly" did not count a diagonal Alt+right drag). The drag
+        // follows the axis it set out along instead, horizontal on a tie, so every dolly
+        // drag moves the camera, steadily, in one sense.
+        const Vec2 start = position - m_pressPosition;
+        m_dollyVertical = std::abs(start.y) > std::abs(start.x);
     }
     const Vec2 delta = position - m_lastPosition;
     m_lastPosition = position;
     switch (m_dragAction) {
     case NavAction::Tumble: tumble(camera, delta, m_settings); break;
     case NavAction::Track: track(camera, delta, viewportPixels.y); break;
-    case NavAction::Dolly: dollyDrag(camera, delta, m_settings); break;
+    case NavAction::Dolly:
+        dollyDrag(camera, m_dollyVertical ? Vec2{0.0f, delta.y} : Vec2{delta.x, 0.0f}, m_settings);
+        break;
     default: break; // a click-only chord: motion does nothing
     }
     return true;
