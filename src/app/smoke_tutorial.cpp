@@ -1,12 +1,14 @@
 #include "app/smoke_tutorial.h"
 
 #include "app/app_settings.h"
+#include "app/dock_panels.h"
 #include "app/help/docs_locator.h"
 #include "app/help/help_browser.h"
 #include "app/help/tutorial_controller.h"
 #include "app/help/tutorial_dock.h"
 #include "app/hotkeys.h"
 #include "app/level_controller.h"
+#include "app/lighting_controller.h"
 #include "app/main_window.h"
 #include "app/paint_controller.h"
 #include "app/project_controller.h"
@@ -330,6 +332,11 @@ bool TutorialSmokeTest::steps() {
     // P, the Diffuse channel set up (what Paint > Set Up Channel's dialog does when accepted),
     // a colour, a stroke: §9.
     trigger(QStringLiteral("paint.mode"));
+    // Paint mode opens the Material and Lights panels; the tutorial's panel, which shares
+    // their place, must stay in front (QA 2026-10: step 7 was hidden behind Material).
+    QCoreApplication::processEvents();
+    check(panelOnScreen(m_window->tutorial()->dock()),
+          QStringLiteral("entering paint mode hid the Tutorial panel behind another panel"));
     QString error;
     PaintController* paint = m_window->paint();
     if (!paint->setupChannel(1024, paint::defaultFormat(paint::PaintChannel::Diffuse), &error)) {
