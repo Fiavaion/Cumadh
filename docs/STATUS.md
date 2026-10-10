@@ -1,17 +1,43 @@
 # STATUS.md: Cré
 
-Short and current. Updated 2026-10-10 (last fix pass on `m6` after the release-MSI QA pass).
+Short and current. Updated 2026-10-10 (polish pass on `m6` after the final QA re-check).
 
 ## Now
 
 **M6 is integrated on branch `m6`** (local only, stacked on `m5`; not pushed, not merged to
 main): the cross-platform pass, the 19 QA fixes (`m6-qafix`) and frame pacing (`m6-latency`,
-ADR-032) are merged, the last small items closed, and `dist/Cre-0.0.1-x64.msi` is the build
+ADR-032) are merged, the final QA re-check's small items fixed, and `dist/Cre-0.0.1-x64.msi` is the build
 the user installs and tests by hand. **What remains is user-side:** the manual test of that
 MSI, the fresh Windows 11 image run (TD-023; `packaging/windows/sandbox` kit), the Mac DMG
 build, notarisation and launch (TD-035), the usability test (n >= 3), and pushing and merging
 the branches (ask first). **Then the final regression pass** (CLAUDE.md "Verification tiers":
 mutation testing, every platform and benchmark, the TECHNICAL_DEBT.md backlog).
+
+### Polish pass (2026-10-10, after the final QA re-check)
+
+The re-check said "ready"; its small items are fixed, one commit each, so the manual pass finds
+new things. Page Up/Down step the level from any focused control (sliders keep their arrows);
+quoted "Copy as path" paths work in every typed path field; Enter in the displacement map field
+takes the path, not Import; a missing file says "Cré cannot find the file" (Open Recent offers
+Remove from List); no-UVs paint refusal names Auto UV; the Material panel says when paint
+covers a channel's texture; status messages reach screen readers whole; first autosave folder
+unnumbered; spin boxes drop their selection on focus loss; a diagonal dolly drag moves (and
+counts in tutorial step 1). **Seam hairline** (item 5): the cause was mips, not missing
+dilation: the 2-texel padding halves per mip level and a 4 k texture is viewed at mip 1-3, so
+the transparent gutter bled into chart edges; padding is now side / 256 (16 at 4 k; ADR-019
+seam note amended; TD-078 for coverage-aware mips). **Half-screen windows** (item 8): the side
+columns give way (viewport 320 px or 45 %, floor 240), dock tab bars scroll, Camera and Brush
+Presets scroll sideways, the Sculpt Tools tray reflows 5 -> 3 columns; installed app at half of
+1920 x 1080: 100 % viewport 424 px, 150 % 277 px with every brush in view (TD-079: 320 not
+reachable at 150 %). TD-070/TD-071 unchanged. Logged TD-078..TD-080.
+
+Verified: Windows MSVC debug non-GPU **704/704** (rerun on the final tree 703/704: TD-080's
+timer test under load, 3/3 alone), GPU **36/36** twice; clang-format clean; clang mac-flags
+check 325 files, 0 diagnostics; Linux container debug **732/732** on the final tree (2 skipped:
+Blender, a locale test); MSI 15.4 MiB, SHA-256 CDBE0627...395E472, `msi_smoke.ps1` PASS;
+release latency: stroke p95 7.1 ms (budget 16), 8 k paint p95 5.0 ms (budget 32). Installed MSI,
+unelevated: every item checked, tutorial steps 1-4, import -> Shift+D -> sculpt -> Auto UV ->
+paint -> save -> reopen intact; uninstall clean.
 
 ### Last fix pass (2026-10-10, after the release-MSI QA pass)
 
