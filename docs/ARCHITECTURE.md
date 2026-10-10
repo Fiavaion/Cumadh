@@ -2657,3 +2657,23 @@ Options weighed (each feature-detected; Vulkan's FIFO is the one mode every devi
   if the screen ran at that rate) apply to any run, so the benchmarks can measure the old path
   and a 60 Hz lab monitor's pacing on a faster screen. The benchmarks report the present mode in
   their JSON.
+- **Measured** (work desktop: RTX 5070 Ti, 120 Hz 4 k screen, release, three clean runs each,
+  no other `cre.exe` running; pen sample to submission of the frame that shows it, p95 in ms):
+
+  | Benchmark | Before (FIFO, 2 in flight) | After (MAILBOX, paced, 1 in flight while stroking) | After, paced as 60 Hz (`--pace-hz 60`) | After, forced FIFO |
+  |---|---|---|---|---|
+  | `--bench-stroke 5000000` (PRD M2: 16) | 24.0 / 24.0 / 29.8 | **9.3 / 9.2 / 9.2** | 13.5 / 13.2 / 13.6 | 30.8 / 30.2 / 29.9 |
+  | `--bench-paint 1000000`, spacing 0.1 (PRD M4: 32) | 28.0 / 32.0 / 32.2 | **5.9 / 5.7 / 6.1** | 10.2 / 10.0 / 10.1 | 27.8 / 28.2 / 27.9 |
+  | `--bench-paint 1000000`, spacing 0.25 | 28.4 / 30.0 / 27.7 | 5.6 / 5.6 / 5.6 | | |
+
+  The stroke worker's part is unchanged (sample to patch p95 5.1-5.3 ms); the render thread's
+  wait fell from p95 20-27 ms to 5.2 ms (9.2-9.3 ms paced as 60 Hz: the pacing interval is
+  8.3 ms). Under FIFO the wait is in the fences, not in present or acquire: the driver
+  (NVIDIA, Windows) hands out images at once but signals them three to four refreshes later, so
+  a frame's GPU work, and with it the next frame, waits on the display; one frame in flight does
+  not shorten that queue, only `present_wait` would (TD-066). Undo bit-exact and no validation
+  errors in every run. Frame rate (PRD M1, `--bench-render --bench-generate 20000000`):
+  off-screen 568-572 fps before and after; on screen 60.3 fps before (FIFO at 120 Hz), 108.7-109.8
+  after (the benchmark asks for the next frame when one is presented). On a real 60 Hz monitor
+  the submit latency is the `--pace-hz 60` column (MAILBOX never waits for the display); the
+  picture reaches the screen at the next refresh after its frame finishes, at most 16.7 ms later.

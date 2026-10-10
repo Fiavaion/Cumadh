@@ -637,3 +637,14 @@ retrospectively.
   crash-lost work without a prompt (M6 review). Recovery data is offered, marked with what the app
   inferred, and deleted by the user; automatic cleanup only for marked copies and only after a long
   age (recovery.h, ADR-028 amendment).
+- **LESSON-PERF-020:** a latency must measured as "pen sample to frame submitted" under FIFO
+  presentation is a measure of the display as much as of the code: the M2 and M4 latency musts
+  passed on a 165 Hz laptop and failed on a 120 Hz desktop (p95 24-43 ms) with the same build,
+  because the driver's present queue made each frame's GPU work wait three to four refreshes for
+  its image and the next frame waited on that fence. Measure latency musts at the slowest target
+  refresh rate (lab monitors: 60 Hz, `--pace-hz 60` under MAILBOX) and break the render thread's
+  wait into fence, acquire and present before guessing (ADR-032; the benchmarks' `pacing` block).
+- **LESSON-BUILD-030:** Windows PowerShell 5.1's `Set-Content -Encoding utf8` writes a byte order
+  mark; a C++ source rewritten that way gains a BOM the format check and diffs then show. Edit
+  sources with the editor tools or Python (`newline='
+'`), not `Set-Content`.

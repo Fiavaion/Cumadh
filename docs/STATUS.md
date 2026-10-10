@@ -12,6 +12,39 @@ DMG build, notarisation and launch (TD-035), the usability test (n >= 3), and pu
 the branches (ask first). **Then the final regression pass** (CLAUDE.md "Verification tiers":
 mutation testing, every platform and benchmark, the TECHNICAL_DEBT.md backlog).
 
+### M6 latency fix: viewport pacing (ADR-032; `m6-latency` from `m6` a4f5aab, 2026-10-10)
+
+The final regression audit found PRD M2 "brush latency <= 16 ms at 5 M" and M4 "8 k paint stroke
+latency <= 32 ms" failing end to end at 120 Hz (FIFO present queue). Now: MAILBOX where offered,
+the render thread paced to two frame starts per refresh, one frame in flight while pen input
+arrives, camera and cursor latched with the patches; FIFO fallback; `--present-mode`, `--pace-hz`
+test switches; benchmark JSON gains a `pacing` block. Release, RTX 5070 Ti, 120 Hz, three clean
+runs each, p95 ms (pen sample to frame submitted):
+
+| Must | Before | After | After, paced as 60 Hz |
+|---|---|---|---|
+| M2 `--bench-stroke 5000000` (16) | 24.0 / 24.0 / 29.8 FAIL | **9.3 / 9.2 / 9.2 PASS** | 13.5 / 13.2 / 13.6 PASS |
+| M4 `--bench-paint 1000000` spacing 0.1 (32) | 28.0 / 32.0 / 32.2 FAIL | **5.9 / 5.7 / 6.1 PASS** | 10.2 / 10.0 / 10.1 PASS |
+| M4 spacing 0.25 | 28.4 / 30.0 / 27.7 | 5.6 / 5.6 / 5.6 | |
+| M1 `--bench-render --bench-generate 20000000` (>= 30 fps) | 568.8 fps off screen, 60.3 on | 568-572 off, 108.7-109.8 on PASS | |
+
+Undo bit-exact and 0 validation errors in every run. 60 Hz is emulated (TD-067); FIFO-only
+platforms keep the old latency (forced FIFO: stroke p95 29.9-30.8, TD-066). TD-066..TD-068 logged.
+
+**TD-062 resolved** (`cre_smoke_dirty_upload` failing on Linux lavapipe release): a harness race, not
+a dropped patch. The 'partial' step failed if its first 50 ms poll found no patch recorded yet; the
+poll's render-thread job runs before the frame that records a patch queued with it, and lavapipe
+takes longer than a poll per frame. The step now waits up to three presented frames (asking for
+frames meanwhile). Linux release, lavapipe under Xvfb (MAILBOX offered there too), this branch: old
+check 3 of 7 runs fail (the reported rate), new check 7 of 7 pass. A posted patch always sets the
+frame request and is latched into the next frame recorded; pacing delays a frame by at most half a
+refresh, never indefinitely.
+
+Verified (Windows MSVC, one build each): non-GPU **673/673** (3 new `[frame-pacer]` tests); GPU 36/36
+serially (`cre_smoke_tutorial` failed once on its keyboard/panel checks as the first test while the
+desktop was shared, then passed twice alone); key smokes again with synchronization validation
+enabled (`VK_LAYER_ENABLES`): pass, 0 errors; clang-format clean; files under 800 lines.
+
 ### M6 review (2026-10-10)
 
 Verdict: M6 closable for a 1.0 Windows build once B1 is fixed. One fix pass:
