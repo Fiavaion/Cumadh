@@ -3375,7 +3375,7 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>This object has no UVs, so it cannot be painted.</source>
+        <source>This object has no UVs, so it cannot be painted. Run Mesh &gt; UV &gt; Auto UV first.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3927,7 +3927,7 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>This object has no UVs, so it cannot be painted (Ptex painting is not here yet).</source>
+        <source>This object has no UVs, so it cannot be painted. Run Mesh &gt; UV &gt; Auto UV first.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

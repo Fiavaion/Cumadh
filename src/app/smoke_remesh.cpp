@@ -400,6 +400,19 @@ void RemeshSmokeTest::buildUvPaintSteps() {
         const UndoStack& history = levels->history();
         return history.index() == 0 ? std::string() : history.command(history.index() - 1).label();
     };
+    // QA 2026-10: the refusal said only that the object has no UVs; it names the way out.
+    m_steps.push_back(
+        {QStringLiteral("paint-refused-without-uvs"), [] {},
+         [paint] {
+             QString error;
+             if (paint->setupChannel(1024, paint::defaultFormat(paint::PaintChannel::Diffuse), &error)) {
+                 return QStringLiteral("a channel was set up on the remeshed model without UVs");
+             }
+             return error.contains(QStringLiteral("Mesh > UV > Auto UV"))
+                        ? QString()
+                        : QStringLiteral("the no-UVs refusal does not name Auto UV: %1").arg(error);
+         },
+         Picture::Any});
     m_steps.push_back({QStringLiteral("auto-uv"),
                        [this] {
                            m_window->uv()->setConfirmation([](const QString&) { return true; });

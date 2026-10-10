@@ -350,7 +350,7 @@ bool PaintController::setupChannel(int side, const paint::TextureFormat& format,
     }
     const std::vector<int> udims = targetUdims();
     if (udims.empty()) {
-        return fail(tr("This object has no UVs, so it cannot be painted (Ptex painting is not here yet)."));
+        return fail(tr("This object has no UVs, so it cannot be painted. Run Mesh > UV > Auto UV first."));
     }
     std::string why;
     if (!paint::validFormat(format, why) || !paint::TiledTexture::validSide(side)) {

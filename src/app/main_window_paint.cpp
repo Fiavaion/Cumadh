@@ -96,7 +96,8 @@ void MainWindow::createPaintPanels(QMenu* viewMenu) {
             QMessageBox::information(this, tr("Set Up Channel"),
                                      m_paint->objectName().isEmpty()
                                          ? tr("There is no object to paint.")
-                                         : tr("This object has no UVs, so it cannot be painted."));
+                                         : tr("This object has no UVs, so it cannot be painted. Run "
+                                              "Mesh > UV > Auto UV first."));
             return;
         }
         ChannelSetupDialog dialog(m_paint->channel(), m_paint->objectName(), udims, this);
