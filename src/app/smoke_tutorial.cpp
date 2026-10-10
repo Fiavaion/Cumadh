@@ -371,6 +371,22 @@ bool TutorialSmokeTest::steps() {
           QStringLiteral("the last page has no Open the User Guide button"));
     check(!dock->skipButton()->isEnabled(), QStringLiteral("Skip Step is enabled on the last page"));
     m_notes << QStringLiteral("last page: %1").arg(dock->heading());
+
+    // Reopened in clay (matcap) shading, the painted project shows its paint: lit shading
+    // (QA 2026-10: it reopened looking unpainted until L).
+    m_window->lighting()->setShading(render::ShadingMode::Matcap);
+    int opened = -1;
+    const QMetaObject::Connection connection = connect(m_window->project(), &ProjectController::opened, this,
+                                                       [&opened](bool ok) { opened = ok ? 1 : 0; });
+    m_window->project()->open(file);
+    timer.restart();
+    while (opened < 0 && timer.elapsed() < kStepTimeoutMs) {
+        pump(10);
+    }
+    disconnect(connection);
+    check(opened == 1, QStringLiteral("the saved tutorial project did not open again"));
+    check(m_window->lighting()->shading() == render::ShadingMode::Lit,
+          QStringLiteral("the reopened painted project is not in lit shading, so its paint is not shown"));
     return m_failures.isEmpty();
 }
 

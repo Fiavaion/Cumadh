@@ -21,6 +21,7 @@
 #include <QTimer>
 #include <QWidget>
 
+#include <algorithm>
 #include <mutex>
 
 namespace cre::app {
@@ -266,6 +267,8 @@ void ProjectController::startOpen(const QStringList& paths, const QString& recov
             // The scene's paint is PaintController's (cleared by setScene above); it adopts
             // each object's loaded documents. A project whose paint cannot be shown is not
             // given its path, so Save cannot overwrite the file without the paint.
+            const bool painted = std::any_of(project.paint.begin(), project.paint.end(),
+                                             [](const auto& document) { return document != nullptr; });
             if (const QString lost = adoptPaint(project.paint); !lost.isEmpty()) {
                 const QString text = tr("%1 was opened without its paint: %2").arg(fileName, lost);
                 m_path.clear();
@@ -277,6 +280,12 @@ void ProjectController::startOpen(const QStringList& paths, const QString& recov
                 emit message(text);
                 emit opened(false, text);
                 return;
+            }
+            // Paint shows only in lit shading: a painted project opens in it, as Mudbox shows
+            // an object's paint whenever it has some (MUDBOX_PARITY §9, §10). The .cre keeps
+            // no shading mode (QA 2026-10: a painted project reopened looking unpainted).
+            if (painted) {
+                m_lighting->setShading(render::ShadingMode::Lit);
             }
             // A recovered autosave has no file of its own: it stays unsaved, and Save asks
             // where to put it (ADR-028).
