@@ -82,6 +82,10 @@ class MaterialController final : public QObject {
         std::function<std::vector<render::MaterialTextureTile>(std::size_t object, MaterialChannel)>;
     void setPaintTiles(PaintTiles tiles) { m_paintTiles = std::move(tiles); }
     void refresh(std::size_t index);
+    // Whether the current object paints `channel`: the viewport then shows the paint
+    // layers, not the channel's texture file (QA 2026-10: the panel said a loaded texture
+    // was shown when the paint covered it).
+    bool channelPainted(MaterialChannel channel) const;
 
     // Material presets (MUDBOX_PARITY §1 "Material Presets"): JSON files. Texture paths are
     // saved as they are; relative paths in a loaded file are relative to it.
@@ -96,6 +100,8 @@ class MaterialController final : public QObject {
     void message(const QString& text);
     // Texture files asked for by a binding have been read (or failed); it is shown.
     void texturesLoaded();
+    // An object was shown again after its paint channels changed (refresh()).
+    void paintedChannelsChanged();
 
   private:
     void onSceneChanged();

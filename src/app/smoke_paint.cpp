@@ -19,6 +19,7 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QImage>
+#include <QLabel>
 #include <QWindow>
 
 #include <spdlog/spdlog.h>
@@ -271,7 +272,21 @@ void PaintSmokeTest::buildSteps() {
              paint->setBrush(paint::PaintBrushKind::Paint);
              paint->setSize(40.0f);
          },
-         [this, paint] { return paint->stack() == nullptr ? m_log.join(QStringLiteral(", ")) : idle(); },
+         [this, paint] {
+             if (paint->stack() == nullptr) {
+                 return m_log.join(QStringLiteral(", "));
+             }
+             // QA 2026-10: the Material panel said a texture loaded into a painted channel
+             // was shown; the paint layers cover it (the guide: painted channels replace the
+             // texture).
+             const auto* hint = m_window->materialDock()->findChild<QLabel*>(QStringLiteral("material.hint"));
+             if (hint == nullptr || !hint->text().contains(QStringLiteral("paint layers"))) {
+                 return QStringLiteral("the Material panel does not say the painted Diffuse shows its paint "
+                                       "layers (\"%1\")")
+                     .arg(hint != nullptr ? hint->text() : QString());
+             }
+             return idle();
+         },
          Picture::Same, QStringLiteral("empty"), QStringLiteral("lit")});
     m_steps.push_back(
         {QStringLiteral("red-stroke"), [this] { stroke(pixelOf(0.2f, 0.52f), pixelOf(0.8f, 0.52f)); },

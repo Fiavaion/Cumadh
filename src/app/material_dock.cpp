@@ -99,6 +99,7 @@ MaterialDock::MaterialDock(MaterialController* materials, LightingController* li
     m_flipGreen = new QCheckBox(tr("Flip green (Y down)"), contents);
     m_flipGreen->setToolTip(tr("For normal maps made for DirectX, whose green channel points down"));
     m_hint = new QLabel(contents);
+    m_hint->setObjectName(QStringLiteral("material.hint"));
     m_hint->setWordWrap(true);
     makeKeyboardReadable(m_hint);
     auto* loadMaterial = new QPushButton(tr("Load Material…"), contents);
@@ -171,6 +172,7 @@ MaterialDock::MaterialDock(MaterialController* materials, LightingController* li
     connect(saveMaterial, &QPushButton::clicked, this, &MaterialDock::saveMaterial);
     connect(reload, &QPushButton::clicked, m_materials, &MaterialController::reloadTextures);
     connect(m_materials, &MaterialController::changed, this, &MaterialDock::sync);
+    connect(m_materials, &MaterialController::paintedChannelsChanged, this, &MaterialDock::sync);
     connect(m_lighting, &LightingController::changed, this, &MaterialDock::sync);
     sync();
     keepKeysForWidgets(contents);
@@ -231,9 +233,20 @@ void MaterialDock::sync() {
                                                       m_loadTexture}) {
         w->setEnabled(hasObject);
     }
-    m_hint->setText(m_lighting->shading() == render::ShadingMode::Lit
-                        ? tr("Shown in the viewport's lit shading.")
-                        : tr("Materials show in lit shading: View > Lit Shading."));
+    // The guide: "Painted channels replace the texture in the viewport."
+    QString hint = m_lighting->shading() == render::ShadingMode::Lit
+                       ? tr("Shown in the viewport's lit shading.")
+                       : tr("Materials show in lit shading: View > Lit Shading.");
+    if (hasObject && m_materials->channelPainted(channel)) {
+        //: %1 the material channel ("Diffuse")
+        hint = tr("%1 is painted: the viewport shows its paint layers (Paint Layers panel), not this "
+                  "texture or value.")
+                   .arg(channelName(channel)) +
+               (m_lighting->shading() == render::ShadingMode::Lit
+                    ? QString()
+                    : QStringLiteral(" ") + tr("Materials show in lit shading: View > Lit Shading."));
+    }
+    m_hint->setText(hint);
 }
 
 void MaterialDock::loadTexture() {

@@ -58,7 +58,13 @@ void MaterialController::onSceneChanged() {
 void MaterialController::refresh(std::size_t index) {
     if (index < m_materials.size()) {
         show(index);
+        emit paintedChannelsChanged();
     }
+}
+
+bool MaterialController::channelPainted(MaterialChannel channel) const {
+    const std::optional<std::size_t> current = currentObject();
+    return current && m_paintTiles && !m_paintTiles(*current, channel).empty();
 }
 
 void MaterialController::setMaterial(const Material& material) {

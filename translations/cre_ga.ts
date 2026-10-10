@@ -3753,6 +3753,11 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>%1 is painted: the viewport shows its paint layers (Paint Layers panel), not this texture or value.</source>
+        <extracomment>%1 the material channel (&quot;Diffuse&quot;)</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Load %1 Texture</source>
         <translation type="unfinished"></translation>
     </message>
