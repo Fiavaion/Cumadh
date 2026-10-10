@@ -475,7 +475,8 @@ void StampsSmokeTest::checkStencilKeyboard(const sculpt::StencilPlacement& dragg
     QStringList moved;
     for (const Field& field : fields) {
         const QString name = field.box->accessibleName();
-        check(std::fabs(field.box->value() - field.shown) <= field.tolerance,
+        // At most half the box's last decimal off, with a hair for doubles: 231.25 shows as 231.3.
+        check(std::fabs(field.box->value() - field.shown) <= field.tolerance + 1e-6,
               QStringLiteral("%1 shows %2 after the drags, not %3")
                   .arg(name)
                   .arg(field.box->value())
