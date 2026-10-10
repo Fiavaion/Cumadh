@@ -18,6 +18,8 @@
 
 #include <spdlog/spdlog.h>
 
+#include <algorithm>
+#include <climits>
 #include <exception>
 #include <memory>
 #include <new>
@@ -299,11 +301,12 @@ void LevelController::addLevel() {
             built->reset();
             show(index, newLevel, [this, scene, index, newLevel, timer] {
                 const uint32_t faces = scene->objects[index].mesh.active().faceCount();
+                //: %1 object, %2 level number, %3 "6,144 faces", %4 seconds
                 const QString text =
-                    tr("%1: added level %2 (%3 faces) in %4 s")
+                    tr("%1: added level %2 (%3) in %4 s")
                         .arg(objectName(index))
                         .arg(newLevel)
-                        .arg(QLocale().toString(static_cast<qulonglong>(faces)))
+                        .arg(tr("%Ln faces", nullptr, static_cast<int>(std::min<uint32_t>(faces, INT_MAX))))
                         .arg(QLocale().toString(static_cast<double>(timer->elapsed()) / 1000.0, 'f', 1));
                 spdlog::info("{}", text.toStdString());
                 emit message(text);

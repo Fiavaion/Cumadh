@@ -78,13 +78,21 @@ bool createVulkanInstance(QVulkanInstance& instance) {
 
 // Loads the interface translation for `locale` (English and Irish ship with Cré,
 // PRD §5), from the .qm files compiled into the binary under :/i18n.
+// Without one for `locale`, the English one is loaded: the source strings are English, but
+// their plural forms ("%n tile(s)" as "1 tile" and "2 tiles") come from cre_en.
 void installTranslation(QTranslator& translator, const QLocale& locale) {
-    if (translator.load(locale, QStringLiteral("cre"), QStringLiteral("_"), QStringLiteral(":/i18n"))) {
-        QApplication::installTranslator(&translator);
+    const auto load = [&translator](const QLocale& which) {
+        return translator.load(which, QStringLiteral("cre"), QStringLiteral("_"), QStringLiteral(":/i18n"));
+    };
+    if (load(locale)) {
         spdlog::info("Interface language: {}", translator.language().toStdString());
     } else {
         spdlog::info("No interface translation for {}; using English", locale.name().toStdString());
+        if (!load(QLocale(QLocale::English))) {
+            return;
+        }
     }
+    QApplication::installTranslator(&translator);
 }
 
 } // namespace

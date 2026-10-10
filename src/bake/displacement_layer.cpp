@@ -61,7 +61,8 @@ bool checkInput(const MultiresMesh& mesh, std::span<const DisplacementTile> tile
         }
         if (static_cast<uint32_t>(tile.image.channels()) < channels) {
             error = name + " has " + std::to_string(tile.image.channels()) +
-                    " channel(s); a vector displacement map needs three (red, green, blue)";
+                    (tile.image.channels() == 1 ? " channel" : " channels") +
+                    "; a vector displacement map needs three (red, green, blue)";
             return false;
         }
         for (std::size_t j = 0; j < i; ++j) {

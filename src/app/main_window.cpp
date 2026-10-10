@@ -55,7 +55,9 @@
 
 #include <spdlog/spdlog.h>
 
+#include <algorithm>
 #include <array>
+#include <limits>
 #include <memory>
 
 namespace cre::app {
@@ -698,19 +700,21 @@ bool MainWindow::importMeshFile(const QString& path, QString* error) {
         spdlog::info("Imported {}: {} objects, {} vertices, {} triangles; read in {:.2f} s, displayed after "
                      "{:.2f} s",
                      fileName.toStdString(), objects, vertices, triangles, readSeconds, totalSeconds);
+        // Counts with their plural forms ("1 triangle", "3,072 triangles"); %Ln takes an int.
+        const auto count = [](uint64_t n) {
+            return static_cast<int>(std::min<uint64_t>(n, std::numeric_limits<int>::max()));
+        };
+        const QString vertexText = tr("%Ln vertices", nullptr, count(vertices));
+        const QString triangleText = tr("%Ln triangles", nullptr, count(triangles));
         if (ok && objects == 1) {
-            message = tr("%1: %2 vertices, %3 triangles, imported in %4 s")
-                          .arg(fileName)
-                          .arg(QLocale().toString(static_cast<qulonglong>(vertices)))
-                          .arg(QLocale().toString(static_cast<qulonglong>(triangles)))
-                          .arg(QLocale().toString(totalSeconds, 'f', 1));
+            //: %1 file name, %2 "1,538 vertices", %3 "3,072 triangles", %4 seconds
+            message = tr("%1: %2, %3, imported in %4 s")
+                          .arg(fileName, vertexText, triangleText, QLocale().toString(totalSeconds, 'f', 1));
         } else if (ok) {
-            message = tr("%1: %2 objects, %3 vertices, %4 triangles, imported in %5 s")
-                          .arg(fileName)
-                          .arg(QLocale().toString(static_cast<qulonglong>(objects)))
-                          .arg(QLocale().toString(static_cast<qulonglong>(vertices)))
-                          .arg(QLocale().toString(static_cast<qulonglong>(triangles)))
-                          .arg(QLocale().toString(totalSeconds, 'f', 1));
+            //: %1 file name, %2 "3 objects", %3 "1,538 vertices", %4 "3,072 triangles", %5 seconds
+            message = tr("%1: %2, %3, %4, imported in %5 s")
+                          .arg(fileName, tr("%Ln objects", nullptr, count(objects)), vertexText, triangleText,
+                               QLocale().toString(totalSeconds, 'f', 1));
         }
     }
 

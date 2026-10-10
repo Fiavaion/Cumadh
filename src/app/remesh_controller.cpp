@@ -178,14 +178,16 @@ void RemeshController::run(const RemeshRequest& request, bool ask) {
                 return;
             }
             const remesh::RemeshReport& r = result.report;
-            QString done = tr("Remeshed \"%1\": %2 quads, %3 triangles, %n level(s) rebuilt.", nullptr,
-                              static_cast<int>(r.levels))
-                               .arg(QString::fromStdString(scene->objects[index].name))
-                               .arg(r.base.quads)
-                               .arg(r.base.triangles);
+            //: %1 object, %2 "1,200 quads", %3 "8 triangles", %n levels rebuilt
+            QString done =
+                tr("Remeshed \"%1\": %2, %3, %n level(s) rebuilt.", nullptr, static_cast<int>(r.levels))
+                    .arg(QString::fromStdString(scene->objects[index].name))
+                    .arg(tr("%Ln quads", nullptr, static_cast<int>(r.base.quads)))
+                    .arg(tr("%Ln triangles", nullptr, static_cast<int>(r.base.triangles)));
             if (r.limitedByMemory) {
-                done += QStringLiteral(" ") + tr("%1 level(s) were wanted; the memory budget allowed %2.")
-                                                  .arg(r.wantedLevels)
+                //: %n levels wanted, %1 levels the memory budget allowed
+                done += QStringLiteral(" ") + tr("%n level(s) were wanted; the memory budget allowed %1.",
+                                                 nullptr, static_cast<int>(r.wantedLevels))
                                                   .arg(r.levels);
             }
             auto command = std::make_unique<remesh::RemeshCommand>(scene->objects[index].mesh,

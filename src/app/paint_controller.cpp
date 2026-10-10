@@ -379,11 +379,11 @@ bool PaintController::setupChannel(int side, const paint::TextureFormat& format,
     m_current[{*object, m_channel}] = first;
     m_materials->refresh(*object); // the material now shows the channel's textures
     emit layersChanged();
-    //: %1 channel, %2 size in texels, %3 number of UDIM tiles
-    emit message(tr("The %1 channel is set up: %2 x %2 texels, %3 UDIM tile(s).")
+    //: %1 channel, %2 size in texels, %n number of UDIM tiles
+    emit message(tr("The %1 channel is set up: %2 x %2 texels, %n UDIM tile(s).", nullptr,
+                    static_cast<int>(udims.size()))
                      .arg(paintChannelTitle(m_channel))
-                     .arg(side)
-                     .arg(udims.size()));
+                     .arg(side));
     return true;
 }
 

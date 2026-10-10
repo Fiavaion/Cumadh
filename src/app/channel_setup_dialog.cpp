@@ -110,12 +110,12 @@ void ChannelSetupDialog::updateMemory() {
     const double bytes =
         static_cast<double>(side()) * side() * f.channels * static_cast<double>(bytesPerSample(f.type));
     const double perLayer = bytes * static_cast<double>(m_tiles);
-    //: %1 megabytes per fully painted layer, %2 number of tiles
+    //: %1 megabytes per fully painted layer, %n number of tiles
     m_memory->setText(
-        tr("A fully painted layer takes %1 MB (%2 tile(s)); the GPU holds the composite and its mips "
-           "(about a third more).")
-            .arg(QLocale().toString(perLayer / 1048576.0, 'f', 0))
-            .arg(m_tiles));
+        tr("A fully painted layer takes %1 MB (%n tile(s)); the GPU holds the composite and its "
+           "mips (about a third more).",
+           nullptr, static_cast<int>(m_tiles))
+            .arg(QLocale().toString(perLayer / 1048576.0, 'f', 0)));
 }
 
 } // namespace cre::app

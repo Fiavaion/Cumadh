@@ -251,10 +251,11 @@ void UvController::autoUnwrap(const uv::UnwrapOptions& options) {
                          result->repairedFaces, result->seconds);
             std::vector<Vec2> uvs = std::move(result->uvs);
             m_last = *result;
-            const QString done = tr("Unwrapped %1: %2 charts on %3 UDIM tile(s), in %4 s")
+            //: %1 object, %2 "12 charts", %n UDIM tiles, %3 seconds
+            const QString done = tr("Unwrapped %1: %2 on %n UDIM tile(s), in %3 s", nullptr,
+                                    static_cast<int>(result->tilesUsed))
                                      .arg(name)
-                                     .arg(result->charts)
-                                     .arg(result->tilesUsed)
+                                     .arg(tr("%Ln charts", nullptr, static_cast<int>(result->charts)))
                                      .arg(QLocale().toString(result->seconds, 'f', 1));
             m_levels->runLayerCommand(
                 target, std::make_unique<uv::AutoUvCommand>(scene->objects[target].mesh, std::move(uvs)),

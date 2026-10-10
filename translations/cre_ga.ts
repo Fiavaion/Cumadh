@@ -425,10 +425,14 @@
         <source>UDIM tiles (from the UVs):</source>
         <translation type="unfinished"></translation>
     </message>
-    <message>
-        <source>A fully painted layer takes %1 MB (%2 tile(s)); the GPU holds the composite and its mips (about a third more).</source>
-        <extracomment>%1 megabytes per fully painted layer, %2 number of tiles</extracomment>
-        <translation type="unfinished"></translation>
+    <message numerus="yes">
+        <source>A fully painted layer takes %1 MB (%n tile(s)); the GPU holds the composite and its mips (about a third more).</source>
+        <extracomment>%1 megabytes per fully painted layer, %n number of tiles</extracomment>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
     </message>
 </context>
 <context>
@@ -675,6 +679,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Why the map was not imported</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>&amp;Import</source>
         <translation type="unfinished"></translation>
     </message>
@@ -685,6 +693,19 @@
     <message>
         <source>Images (*.exr *.tif *.tiff *.png);;All files (*)</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>There is no file %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>This map has %n channel(s), so it holds displacement along the normal: choose Displacement as the type.</source>
+        <extracomment>%n the map&apos;s channel count (1 or 2)</extracomment>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
     </message>
 </context>
 <context>
@@ -1220,7 +1241,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>%1 has no UVs: maps are written in the target&apos;s UV space.</source>
+        <source>%1 has no UVs, which the maps need. Run Mesh &gt; UV &gt; Auto UV first, then extract.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1544,11 +1565,12 @@ Relative curvature:</source>
     </message>
     <message>
         <source>Cré User Guide</source>
-        <extracomment>The user guide window&apos;s title; %1 the page&apos;s title</extracomment>
+        <extracomment>The user guide window&apos;s title</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>%1 - Cré User Guide</source>
+        <source>%1 — Cré User Guide</source>
+        <extracomment>The user guide window&apos;s title; %1 the page&apos;s title, from its first heading</extracomment>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -2304,10 +2326,6 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>%1: added level %2 (%3 faces) in %4 s</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>%1 is at its highest level (%2).</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2375,6 +2393,19 @@ Use it for %3 instead, and remove it from %2?</source>
         <source>Level %1 of %2 was not added. It would need about %3 of memory (%4 at the peak while it is built, on top of the %5 the levels hold now and the %6 the undo history holds) and %7 of GPU memory; the budget is %8 of memory and %9 of GPU memory. The budget can be changed in preferences.ini (multires/memoryBudgetMiB, multires/gpuBudgetMiB).</source>
         <extracomment>%5 memory the levels hold, %6 memory the undo history holds</extracomment>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: added level %2 (%3) in %4 s</source>
+        <extracomment>%1 object, %2 level number, %3 &quot;6,144 faces&quot;, %4 seconds</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln faces</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
     </message>
     <message>
         <source>%1 has no level below the one shown.</source>
@@ -2946,6 +2977,40 @@ Use it for %3 instead, and remove it from %2?</source>
         <source>Show the ground plane</source>
         <translation type="unfinished"></translation>
     </message>
+    <message numerus="yes">
+        <source>%Ln vertices</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln triangles</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>%1: %2, %3, imported in %4 s</source>
+        <extracomment>%1 file name, %2 &quot;1,538 vertices&quot;, %3 &quot;3,072 triangles&quot;, %4 seconds</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: %2, %3, %4, imported in %5 s</source>
+        <extracomment>%1 file name, %2 &quot;3 objects&quot;, %3 &quot;1,538 vertices&quot;, %4 &quot;3,072 triangles&quot;, %5 seconds</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln objects</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
     <message>
         <source>Object&amp;s Panel</source>
         <translation type="unfinished"></translation>
@@ -3073,14 +3138,6 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
     <message>
         <source>Could not import %1: %2</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1: %2 vertices, %3 triangles, imported in %4 s</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1: %2 objects, %3 vertices, %4 triangles, imported in %5 s</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3871,10 +3928,14 @@ Use it for %3 instead, and remove it from %2?</source>
         <source>Paint Layer 1</source>
         <translation type="unfinished"></translation>
     </message>
-    <message>
-        <source>The %1 channel is set up: %2 x %2 texels, %3 UDIM tile(s).</source>
-        <extracomment>%1 channel, %2 size in texels, %3 number of UDIM tiles</extracomment>
-        <translation type="unfinished"></translation>
+    <message numerus="yes">
+        <source>The %1 channel is set up: %2 x %2 texels, %n UDIM tile(s).</source>
+        <extracomment>%1 channel, %2 size in texels, %n number of UDIM tiles</extracomment>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
     </message>
     <message>
         <source>Set up the %1 channel first (Paint &gt; Set Up Channel).</source>
@@ -4289,10 +4350,14 @@ Use it for %3 instead, and remove it from %2?</source>
         <extracomment>%1 channel, %2 object</extracomment>
         <translation type="unfinished"></translation>
     </message>
-    <message>
-        <source>%1: %2 x %2 texels, %3 layer(s).</source>
-        <extracomment>%1 object, %2 size in texels, %3 number of layers</extracomment>
-        <translation type="unfinished"></translation>
+    <message numerus="yes">
+        <source>%1: %2 x %2 texels, %n layer(s).</source>
+        <extracomment>%1 object, %2 size in texels, %n number of layers</extracomment>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
     </message>
 </context>
 <context>
@@ -4660,6 +4725,26 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Could not open project</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 could not be opened.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This computer does not have enough free memory for this project. Close other programs and try again, or open it on a computer with more memory.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The file is damaged or incomplete (for example, cut short while it was being saved or copied), or it is not a Cré project.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The scene you had open has not changed.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Save Project As</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4878,16 +4963,38 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
-        <source>Remeshed &quot;%1&quot;: %2 quads, %3 triangles, %n level(s) rebuilt.</source>
+        <source>Remeshed &quot;%1&quot;: %2, %3, %n level(s) rebuilt.</source>
+        <extracomment>%1 object, %2 &quot;1,200 quads&quot;, %3 &quot;8 triangles&quot;, %n levels rebuilt</extracomment>
         <translation type="unfinished">
             <numerusform></numerusform>
             <numerusform></numerusform>
             <numerusform></numerusform>
         </translation>
     </message>
-    <message>
-        <source>%1 level(s) were wanted; the memory budget allowed %2.</source>
-        <translation type="unfinished"></translation>
+    <message numerus="yes">
+        <source>%Ln quads</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln triangles</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n level(s) were wanted; the memory budget allowed %1.</source>
+        <extracomment>%n levels wanted, %1 levels the memory budget allowed</extracomment>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
     </message>
     <message>
         <source>The model was not remeshed: Cré was busy.</source>
@@ -6106,9 +6213,22 @@ Unwrap %1 anyway?</source>
         <source>Auto UV could not unwrap %1: %2</source>
         <translation type="unfinished"></translation>
     </message>
-    <message>
-        <source>Unwrapped %1: %2 charts on %3 UDIM tile(s), in %4 s</source>
-        <translation type="unfinished"></translation>
+    <message numerus="yes">
+        <source>Unwrapped %1: %2 on %n UDIM tile(s), in %3 s</source>
+        <extracomment>%1 object, %2 &quot;12 charts&quot;, %n UDIM tiles, %3 seconds</extracomment>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln charts</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
     </message>
     <message>
         <source>Auto UV was not applied: %1 changed while it was being unwrapped.</source>
@@ -6169,14 +6289,31 @@ Unwrap %1 anyway?</source>
         <source>%1 has no UVs. Mesh &gt; UV &gt; Auto UV makes them.</source>
         <translation type="unfinished"></translation>
     </message>
-    <message>
-        <source>%1: %2 UV charts on tile(s) %3.</source>
-        <extracomment>%1 object, %2 number of UV charts (islands), %3 UDIM tile numbers</extracomment>
-        <translation type="unfinished"></translation>
+    <message numerus="yes">
+        <source>%1: %2 on tile(s) %3.</source>
+        <extracomment>%1 object, %2 &quot;12 UV charts&quot; (islands), %3 UDIM tile numbers, %n how many tiles</extracomment>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
     </message>
-    <message>
+    <message numerus="yes">
+        <source>%Ln UV charts</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
         <source>%1: UVs on tile(s) %2.</source>
-        <translation type="unfinished"></translation>
+        <extracomment>%1 object, %2 UDIM tile numbers, %n how many tiles</extracomment>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
     </message>
     <message>
         <source>Last Auto UV took %1 s.</source>
