@@ -2,6 +2,7 @@
 // §8 Ctrl+N / Ctrl+O / Ctrl+S, §12; PRD M4; ADR-020, ADR-021). Each is a QAction with a
 // stable id registered with the hotkey system, so every shortcut is remappable.
 
+#include "app/displacement_import_controller.h"
 #include "app/export_controller.h"
 #include "app/extract_maps_controller.h"
 #include "app/hotkeys.h"
@@ -78,6 +79,10 @@ void MainWindow::createProjectCommands(QMenu* fileMenu) {
                    tr("Bake normal, displacement, vector displacement, ambient occlusion "
                       "and cavity maps from a higher level or another model"));
     connect(extract, &QAction::triggered, m_extractMaps, &ExtractMapsController::showDialog);
+    // MUDBOX_PARITY §6 Displacement Map -> Sculpt Layer (ADR-031): the menu item beside it.
+    auto* importMap = new DisplacementImportController(this, m_viewport, m_levels, m_layerController,
+                                                       m_meshMenu, m_hotkeys, refusal);
+    connect(importMap, &DisplacementImportController::message, this, status);
     // Cré extension, PRD M5 (ADR-024): Mudbox has no remesher.
     QAction* remeshAction =
         addCommand(m_meshMenu, QStringLiteral("mesh.remesh"), tr("&Remesh…"), QString(),
