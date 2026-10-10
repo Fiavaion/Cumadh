@@ -9,14 +9,18 @@
 namespace cre::gpu {
 
 VkPresentModeKHR choosePresentMode(PresentPreference preference,
-                                   const std::vector<VkPresentModeKHR>& available) {
+                                   const std::vector<VkPresentModeKHR>& available, uint32_t maxImageCount) {
     const auto offered = [&](VkPresentModeKHR mode) {
         return std::find(available.begin(), available.end(), mode) != available.end();
     };
+    // MAILBOX needs three images (one shown, one waiting, one drawn into); with fewer,
+    // acquire waits for the display after all, so FIFO is the honest choice.
+    const bool threeImages = maxImageCount == 0 || maxImageCount >= 3;
     switch (preference) {
     case PresentPreference::Auto:
     case PresentPreference::Mailbox:
-        return offered(VK_PRESENT_MODE_MAILBOX_KHR) ? VK_PRESENT_MODE_MAILBOX_KHR : VK_PRESENT_MODE_FIFO_KHR;
+        return offered(VK_PRESENT_MODE_MAILBOX_KHR) && threeImages ? VK_PRESENT_MODE_MAILBOX_KHR
+                                                                   : VK_PRESENT_MODE_FIFO_KHR;
     case PresentPreference::Immediate:
         return offered(VK_PRESENT_MODE_IMMEDIATE_KHR) ? VK_PRESENT_MODE_IMMEDIATE_KHR
                                                       : VK_PRESENT_MODE_FIFO_KHR;
@@ -69,20 +73,22 @@ std::unique_ptr<Swapchain> Swapchain::create(Device& device, VkSurfaceKHR surfac
     if (vki.vkGetPhysicalDeviceSurfaceCapabilitiesKHR(device.physicalDevice(), surface, &caps) ==
         VK_SUCCESS) {
         swapchain->m_transferSource = (caps.supportedUsageFlags & VK_IMAGE_USAGE_TRANSFER_SRC_BIT) != 0;
+    } else {
+        caps.maxImageCount = 2; // unknown: do not count on a third image
     }
     uint32_t modeCount = 0;
     vki.vkGetPhysicalDeviceSurfacePresentModesKHR(device.physicalDevice(), surface, &modeCount, nullptr);
     std::vector<VkPresentModeKHR> modes(modeCount);
     vki.vkGetPhysicalDeviceSurfacePresentModesKHR(device.physicalDevice(), surface, &modeCount, modes.data());
     modes.resize(modeCount);
-    swapchain->m_presentMode = choosePresentMode(preference, modes);
+    swapchain->m_presentMode = choosePresentMode(preference, modes, caps.maxImageCount);
     std::string offered;
     for (const VkPresentModeKHR mode : modes) {
         offered += offered.empty() ? "" : ", ";
         offered += presentModeName(mode);
     }
-    spdlog::info("Viewport present mode: {} (the surface offers {})",
-                 presentModeName(swapchain->m_presentMode), offered);
+    spdlog::info("Viewport present mode: {} (the surface offers {}; at most {} images, 0: no limit)",
+                 presentModeName(swapchain->m_presentMode), offered, caps.maxImageCount);
     return swapchain;
 }
 

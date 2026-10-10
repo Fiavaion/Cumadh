@@ -28,7 +28,8 @@ set_target_properties(cre_app_tests PROPERTIES
   AUTOMOC ON
   RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/src/app")
 add_dependencies(cre_app_tests cre) # its post-build steps copy the DLLs, plugins and docs
-target_link_libraries(cre_app_tests PRIVATE cre_help cre_recovery cre_ui_settings Catch2::Catch2)
+# cre_gpu: the present mode choice (gpu/swapchain.h, ADR-032), a pure function; no device is made.
+target_link_libraries(cre_app_tests PRIVATE cre_help cre_recovery cre_ui_settings cre_gpu Catch2::Catch2)
 target_compile_definitions(cre_app_tests PRIVATE
   CRE_TEST_SOURCE_DOCS_DIR="${PROJECT_SOURCE_DIR}/docs/user"
   CRE_TEST_EXE_DIR="$<TARGET_FILE_DIR:cre>")

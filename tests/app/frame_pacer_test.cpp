@@ -1,12 +1,14 @@
 // The render thread's frame pacing policy (src/app/viewport/frame_pacer.h, ADR-032): no wait
 // of its own under FIFO, at most two frame starts per refresh otherwise, and one frame in
-// flight while a stroke is under way.
+// flight while a stroke is under way; and the present mode it is given (gpu/swapchain.h).
 
 #include "app/viewport/frame_pacer.h"
+#include "gpu/swapchain.h"
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <cstdint>
+#include <vector>
 
 using cre::app::FramePacer;
 
@@ -47,4 +49,22 @@ TEST_CASE("Frame pacer: one frame in flight while a stroke is under way", "[fram
     CHECK(pacer.framesInFlight(t + 100 * kMs) == 2); // the stroke has ended
     // Input stamped by another thread just after this thread read the clock still counts.
     CHECK(pacer.framesInFlight(t - 1 * kMs) == 1);
+}
+
+TEST_CASE("Present mode: MAILBOX where offered with three images, else FIFO", "[frame-pacer]") {
+    using cre::gpu::choosePresentMode;
+    using cre::gpu::PresentPreference;
+    const std::vector<VkPresentModeKHR> all{VK_PRESENT_MODE_FIFO_KHR, VK_PRESENT_MODE_MAILBOX_KHR,
+                                            VK_PRESENT_MODE_IMMEDIATE_KHR};
+    const std::vector<VkPresentModeKHR> fifoOnly{VK_PRESENT_MODE_FIFO_KHR, VK_PRESENT_MODE_IMMEDIATE_KHR};
+    CHECK(choosePresentMode(PresentPreference::Auto, all, 0) == VK_PRESENT_MODE_MAILBOX_KHR);
+    CHECK(choosePresentMode(PresentPreference::Auto, all, 3) == VK_PRESENT_MODE_MAILBOX_KHR);
+    // Too few images for MAILBOX (review F2): FIFO.
+    CHECK(choosePresentMode(PresentPreference::Auto, all, 2) == VK_PRESENT_MODE_FIFO_KHR);
+    CHECK(choosePresentMode(PresentPreference::Mailbox, all, 1) == VK_PRESENT_MODE_FIFO_KHR);
+    CHECK(choosePresentMode(PresentPreference::Auto, fifoOnly, 0) == VK_PRESENT_MODE_FIFO_KHR);
+    CHECK(choosePresentMode(PresentPreference::Fifo, all, 0) == VK_PRESENT_MODE_FIFO_KHR);
+    CHECK(choosePresentMode(PresentPreference::Immediate, all, 2) == VK_PRESENT_MODE_IMMEDIATE_KHR);
+    CHECK(choosePresentMode(PresentPreference::Immediate, {VK_PRESENT_MODE_FIFO_KHR}, 0) ==
+          VK_PRESENT_MODE_FIFO_KHR);
 }

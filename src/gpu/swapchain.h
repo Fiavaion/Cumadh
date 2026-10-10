@@ -26,9 +26,10 @@ class Device;
 // surface does not offer falls back to FIFO.
 enum class PresentPreference { Auto, Fifo, Mailbox, Immediate };
 
-// The present mode `preference` gets among the surface's `available` modes.
+// The present mode `preference` gets among the surface's `available` modes, for a surface
+// that allows at most `maxImageCount` images (0: no limit). MAILBOX needs three.
 VkPresentModeKHR choosePresentMode(PresentPreference preference,
-                                   const std::vector<VkPresentModeKHR>& available);
+                                   const std::vector<VkPresentModeKHR>& available, uint32_t maxImageCount);
 // "fifo", "mailbox", "immediate", "fifo-relaxed" or "other", for logs and benchmark reports.
 const char* presentModeName(VkPresentModeKHR mode);
 
