@@ -346,6 +346,11 @@ void checkBothThemes(MainWindow* window, PreferencesDialog& dialog, const QStrin
             failures << QStringLiteral("%1 theme: %2").arg(inEffect, failure);
         }
         notes << QStringLiteral("%1 theme: %2").arg(inEffect, checkNote);
+        QString previewNote;
+        if (const QString failure = checkFalloffPreview(window, previewNote); !failure.isEmpty()) {
+            failures << QStringLiteral("%1 theme: %2").arg(inEffect, failure);
+        }
+        notes << QStringLiteral("%1 theme: %2").arg(inEffect, previewNote);
         if (!outputDirectory.isEmpty() && window->screen() != nullptr) {
             window->raise();
             window->activateWindow();

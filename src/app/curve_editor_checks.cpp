@@ -11,7 +11,11 @@
 #include <QDir>
 #include <QKeyEvent>
 
+#include <QImage>
+
+#include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <vector>
 
 namespace cre::app {
@@ -156,6 +160,46 @@ void checkCurveEditorKeyboard(MainWindow* window, const QString& outputDirectory
         fail(QStringLiteral("the Preset list does not show the preset the curve equals"));
     }
     strokes->setFalloff(original); // leave the brush as it was for the later steps
+}
+
+QString checkFalloffPreview(MainWindow* window, QString& note) {
+    FalloffDock* dock = window->falloffDock();
+    CurveEditor* editor = dock->editor();
+    dock->curveChooser()->setCurrentIndex(0); // the falloff, which has the disc
+    const sculpt::FalloffCurve curve = editor->curve();
+    const QRectF disc = editor->previewDiscRect();
+    if (disc.isEmpty()) {
+        return QStringLiteral("the falloff curve shows no preview disc");
+    }
+    const QImage image = editor->grab().toImage();
+    const double scale = image.devicePixelRatio();
+    // The centre, and a point a quarter of the radius in from the edge.
+    const auto at = [&](double fromCentre) {
+        const QPointF p = disc.center() + QPointF(fromCentre * disc.width() / 2.0, 0.0);
+        return QColor(image.pixel(static_cast<int>(p.x() * scale), static_cast<int>(p.y() * scale)));
+    };
+    const QColor centre = at(0.0);
+    const QColor outer = at(0.75);
+    const auto grey = [](float weight) { return static_cast<int>(std::lround(255.0f * weight)); };
+    const int expectedCentre = grey(std::clamp(curve.evaluate(0.0f), 0.0f, 1.0f));
+    const int expectedOuter = grey(std::clamp(curve.evaluate(0.75f), 0.0f, 1.0f));
+    note =
+        QStringLiteral("falloff preview: centre %1 (expected grey %2), three quarters out %3 (expected %4)")
+            .arg(centre.name())
+            .arg(expectedCentre)
+            .arg(outer.name())
+            .arg(expectedOuter);
+    // White is full weight and black none, whatever the theme; a few levels of slack for
+    // the gradient's interpolation between its 17 stops.
+    const auto near = [](const QColor& c, int value) {
+        return std::abs(c.red() - value) <= 12 && std::abs(c.green() - value) <= 12 &&
+               std::abs(c.blue() - value) <= 12;
+    };
+    return near(centre, expectedCentre) && near(outer, expectedOuter)
+               ? QString()
+               : QStringLiteral(
+                     "the falloff preview does not show the weight as white (full) to black (none): ") +
+                     note;
 }
 
 } // namespace cre::app

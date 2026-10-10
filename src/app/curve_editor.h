@@ -8,8 +8,9 @@
 // is drawn as the engine evaluates it (Catmull-Rom as y = f(x), falloff_curve.h), with
 // its control points; the first and last points stay on the left and right borders and
 // move only up and down. With a preview (falloff curves) a disc beside the graph shows
-// the brush's footprint: the weight from centre to edge as shades from the text colour
-// to the background.
+// the brush's footprint: the weight from centre to edge as shades from white (full
+// weight) to black (none), like the stamps, in every colour theme (taking the text and
+// background colours inverted it in the Light theme, QA 2026-10).
 //
 // Mouse: press a point to select and drag it; press elsewhere in the graph to add a
 // point there (up to kMaxPoints) and drag it; right-click an inner point to delete it.
@@ -57,6 +58,8 @@ class CurveEditor final : public QWidget {
     void setLabels(const QString& title, const QString& xName, const QString& yName);
     // Shows the footprint disc beside the graph (falloff curves).
     void setPreviewDisc(bool on);
+    // Where the disc is drawn, in widget coordinates (empty without it).
+    QRectF previewDiscRect() const;
 
     sculpt::FalloffCurve curve() const;
     // Replaces the curve (not an edit: curveEdited is not emitted). Keeps the selected
