@@ -6,13 +6,28 @@
 #include <QLabel>
 #include <QListWidget>
 #include <QLocale>
+#include <QMessageBox>
 #include <QPushButton>
 #include <QVBoxLayout>
 
+#include <algorithm>
+
 namespace cre::app {
 
+namespace {
+
+QString autosaveTime(const RecoveryCandidate& candidate) {
+    return QLocale().toString(candidate.when, QLocale::ShortFormat);
+}
+
+} // namespace
+
 RecoveryDialog::RecoveryDialog(std::vector<RecoveryCandidate> candidates, QWidget* parent)
-    : QDialog(parent), m_candidates(std::move(candidates)) {
+    : QDialog(parent), m_candidates(std::move(candidates)),
+      m_confirm([this](const RecoveryCandidate& candidate) {
+          const std::unique_ptr<QMessageBox> box = makeDiscardConfirmation(candidate, this);
+          return box->exec() == QMessageBox::Yes;
+      }) {
     setObjectName(QStringLiteral("dialog.recovery"));
     setWindowTitle(tr("Recover Unsaved Work"));
     setAccessibleName(windowTitle());
@@ -35,8 +50,7 @@ RecoveryDialog::RecoveryDialog(std::vector<RecoveryCandidate> candidates, QWidge
     for (const RecoveryCandidate& candidate : m_candidates) {
         //: An autosaved copy in the list: %1 the scene's name, %2 the date and time it was saved
         const QString text =
-            tr("%1, autosaved %2")
-                .arg(candidate.name, QLocale().toString(candidate.when, QLocale::ShortFormat));
+            tr("%1, autosaved %2").arg(candidate.name, autosaveTime(candidate));
         auto* item = new QListWidgetItem(text, m_list);
         item->setToolTip(candidate.source.isEmpty() ? tr("A scene that was never saved")
                                                     : tr("Its project file: %1").arg(candidate.source));
@@ -44,7 +58,8 @@ RecoveryDialog::RecoveryDialog(std::vector<RecoveryCandidate> candidates, QWidge
     m_list->setCurrentRow(0);
 
     auto* note = new QLabel(tr("Recover opens the copy as a new, unsaved scene; your project files are not "
-                               "changed until you save. Later keeps the copies for the next start."),
+                               "changed until you save. Discard deletes the selected copy. Later keeps "
+                               "the copies for the next start."),
                             this);
     note->setWordWrap(true);
     makeKeyboardReadable(note);
@@ -57,11 +72,11 @@ RecoveryDialog::RecoveryDialog(std::vector<RecoveryCandidate> candidates, QWidge
     discard->setObjectName(QStringLiteral("recovery.discard"));
     later->setObjectName(QStringLiteral("recovery.later"));
     recover->setToolTip(tr("Open the selected copy as an unsaved scene"));
-    discard->setToolTip(tr("Delete every copy listed"));
+    discard->setToolTip(tr("Delete the selected copy (you are asked first)"));
     later->setToolTip(tr("Keep the copies and ask again at the next start"));
     recover->setDefault(true);
     connect(recover, &QPushButton::clicked, this, [this] { choose(Choice::Recover); });
-    connect(discard, &QPushButton::clicked, this, [this] { choose(Choice::Discard); });
+    connect(discard, &QPushButton::clicked, this, &RecoveryDialog::discardSelected);
     connect(later, &QPushButton::clicked, this, [this] { choose(Choice::Later); });
     connect(m_list, &QListWidget::itemActivated, this, [this] { choose(Choice::Recover); });
 
@@ -76,9 +91,36 @@ RecoveryDialog::RecoveryDialog(std::vector<RecoveryCandidate> candidates, QWidge
     resize(480, 300);
 }
 
-const RecoveryCandidate& RecoveryDialog::selected() const {
+int RecoveryDialog::selectedRow() const {
     const int row = m_list->currentRow();
-    return m_candidates[row >= 0 && static_cast<std::size_t>(row) < m_candidates.size() ? row : 0];
+    return row >= 0 && static_cast<std::size_t>(row) < m_candidates.size() ? row : 0;
+}
+
+const RecoveryCandidate& RecoveryDialog::selected() const { return m_candidates[selectedRow()]; }
+
+void RecoveryDialog::setConfirmation(std::function<bool(const RecoveryCandidate&)> confirm) {
+    m_confirm = std::move(confirm);
+}
+
+void RecoveryDialog::discardSelected() {
+    if (m_done || m_candidates.empty()) {
+        return;
+    }
+    const int row = selectedRow();
+    if (!m_confirm(m_candidates[row])) {
+        return;
+    }
+    const RecoveryCandidate candidate = m_candidates[row];
+    m_candidates.erase(m_candidates.begin() + row);
+    delete m_list->takeItem(row);
+    emit discarded(candidate);
+    if (m_candidates.empty()) {
+        m_done = true;
+        accept();
+        return;
+    }
+    m_list->setCurrentRow(std::min(row, static_cast<int>(m_candidates.size()) - 1));
+    m_list->setFocus();
 }
 
 void RecoveryDialog::choose(Choice choice) {
@@ -95,5 +137,22 @@ void RecoveryDialog::choose(Choice choice) {
 }
 
 void RecoveryDialog::reject() { choose(Choice::Later); }
+
+std::unique_ptr<QMessageBox> makeDiscardConfirmation(const RecoveryCandidate& candidate, QWidget* parent) {
+    auto box = std::make_unique<QMessageBox>(parent);
+    box->setObjectName(QStringLiteral("recovery.confirmDiscard"));
+    box->setIcon(QMessageBox::Warning);
+    box->setWindowTitle(RecoveryDialog::tr("Discard Autosaved Copy"));
+    box->setAccessibleName(box->windowTitle());
+    //: %1 the scene's name, %2 the date and time it was autosaved
+    box->setText(RecoveryDialog::tr("Delete the autosaved copy of %1 from %2? This cannot be undone.")
+                     .arg(candidate.name, autosaveTime(candidate)));
+    box->setStandardButtons(QMessageBox::Yes | QMessageBox::Cancel);
+    box->button(QMessageBox::Yes)->setText(RecoveryDialog::tr("&Delete Copy"));
+    box->button(QMessageBox::Cancel)->setText(RecoveryDialog::tr("Cancel"));
+    box->setDefaultButton(QMessageBox::Cancel); // keeping the copy is the safe answer
+    box->setEscapeButton(QMessageBox::Cancel);
+    return box;
+}
 
 } // namespace cre::app

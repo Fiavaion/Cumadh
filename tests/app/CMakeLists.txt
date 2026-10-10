@@ -3,16 +3,26 @@
 # cre_app_tests: the application's parts that need no main window: the in-app help (src/app
 # cre_help, ADR-030: the tutorial's step rules, finding the user guide in each layout, the links
 # between its pages, the guide window following them) and the autosave folders' rules
-# (cre_recovery, ADR-028: numbering and pruning, which copies a later start offers), and the
+# (cre_recovery, ADR-028: numbering and pruning, which copies a later start offers; the recovery
+# prompt's Discard), and the
 # colour theme and length units (cre_ui_settings, PRD M6 preferences). Built into
 # cre's folder, where the build has put Qt's DLLs and platform plugin. No GPU: it runs everywhere.
 add_executable(cre_app_tests
   app_tests_main.cpp
   docs_test.cpp
+  recovery_dialog_test.cpp
   recovery_folders_test.cpp
   tutorial_steps_test.cpp
-  ui_settings_test.cpp)
-set_target_properties(cre_app_tests PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/src/app")
+  ui_settings_test.cpp
+  # The recovery prompt (ADR-028) is part of cre, not of a library: compiled in here too, with
+  # the keyboard helper it uses, so its Discard can be tested without the main window.
+  "${PROJECT_SOURCE_DIR}/src/app/recovery_dialog.h"
+  "${PROJECT_SOURCE_DIR}/src/app/recovery_dialog.cpp"
+  "${PROJECT_SOURCE_DIR}/src/app/widget_keys.h"
+  "${PROJECT_SOURCE_DIR}/src/app/widget_keys.cpp")
+set_target_properties(cre_app_tests PROPERTIES
+  AUTOMOC ON
+  RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/src/app")
 add_dependencies(cre_app_tests cre) # its post-build steps copy the DLLs, plugins and docs
 target_link_libraries(cre_app_tests PRIVATE cre_help cre_recovery cre_ui_settings Catch2::Catch2)
 target_compile_definitions(cre_app_tests PRIVATE

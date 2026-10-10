@@ -67,18 +67,18 @@ void MainWindow::offerRecovery() {
             }
             break;
         }
-        case RecoveryDialog::Choice::Discard:
-            for (const RecoveryCandidate& candidate : dialog->candidates()) {
-                m_session->discard(candidate);
-            }
-            statusBar()->showMessage(tr("The autosaved copies were deleted."), 15'000);
-            break;
         case RecoveryDialog::Choice::Later:
             statusBar()->showMessage(tr("The autosaved copies are kept; Cré offers them again when it next "
                                         "starts."),
                                      15'000);
             break;
         }
+    });
+    // Discard: the one copy the user confirmed (the dialog asked).
+    connect(dialog, &RecoveryDialog::discarded, this, [this](const RecoveryCandidate& candidate) {
+        m_session->discard(candidate);
+        //: %1 the scene's name
+        statusBar()->showMessage(tr("The autosaved copy of %1 was deleted.").arg(candidate.name), 15'000);
     });
     dialog->show();
     dialog->raise();
