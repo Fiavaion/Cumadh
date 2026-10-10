@@ -152,6 +152,15 @@ try {
     if ($arp) {
         Write-Host "        version $($arp.DisplayVersion), product code $($arp.PSChildName)"
     }
+    # The installed cre.exe's version resource (src/app/cre.rc.in): lab tools detect an install
+    # by this file version (docs/user/install-windows.md), so it must equal the package's.
+    $exeVersion = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($installedExe)
+    $fileVersion = "$($exeVersion.FileMajorPart).$($exeVersion.FileMinorPart).$($exeVersion.FileBuildPart)"
+    $packageVersion = if ($arp) { $arp.DisplayVersion } else { '(no Add/Remove Programs entry)' }
+    Check ($fileVersion -eq $packageVersion -and $exeVersion.FilePrivatePart -eq 0) `
+        "cre.exe file version $fileVersion.$($exeVersion.FilePrivatePart) is the package's $packageVersion"
+    Check ($exeVersion.ProductName -eq $productName -and $exeVersion.CompanyName -eq "$productName contributors") `
+        "cre.exe version resource names $productName and its contributors (got '$($exeVersion.ProductName)', '$($exeVersion.CompanyName)')"
     # ARPPRODUCTICON: Windows Installer keeps the icon under its own Products key.
     $product = Get-ChildItem 'HKLM:\SOFTWARE\Classes\Installer\Products' |
         ForEach-Object { Get-ItemProperty $_.PSPath } |

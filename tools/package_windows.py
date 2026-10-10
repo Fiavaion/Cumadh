@@ -10,7 +10,9 @@ Steps:
   2. stage a self-contained copy with `cmake --install --config Release` into
      <build>/package/stage (cmake/CreInstall.cmake deploys Qt, the other DLLs, the
      Visual C++ runtime, assets, user guide and licence texts itself; vcpkg's Qt has no windeployqt,
-     so the script only checks that Qt's DLLs and plugins are there);
+     so the script only checks that Qt's DLLs and plugins are there), and check that the
+     staged cre.exe's version resource carries the project version (lab tools detect an
+     install by that file version);
   3. write LICENSE as RTF for the installer's licence page;
   4. `wix build` packaging/windows/cre.wxs into dist/, then `wix msi validate` (ICEs).
 
@@ -21,6 +23,7 @@ download). The MSI is unsigned (docs/user/install-windows.md, "Unsigned build").
 """
 
 import argparse
+import ctypes
 import os
 import pathlib
 import re
@@ -59,6 +62,65 @@ def project_version(build_dir):
     if major > 255 or minor > 255 or patch > 65535:
         sys.exit(f"package_windows: version {major}.{minor}.{patch} does not fit an MSI ProductVersion")
     return f"{major}.{minor}.{patch}"
+
+
+def version_resource(exe):
+    """cre.exe's version resource (src/app/cre.rc.in), read with the Windows version API:
+    {"FileVersion": "a.b.c.d", "ProductVersion": "a.b.c.d"} from its fixed part and the strings
+    of its U.S. English, Unicode block. Empty if the file has none."""
+    api = ctypes.WinDLL("version")
+    api.GetFileVersionInfoSizeW.argtypes = [ctypes.c_wchar_p, ctypes.c_void_p]
+    api.GetFileVersionInfoSizeW.restype = ctypes.c_uint32
+    api.GetFileVersionInfoW.argtypes = [ctypes.c_wchar_p, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_void_p]
+    api.GetFileVersionInfoW.restype = ctypes.c_int
+    api.VerQueryValueW.argtypes = [ctypes.c_void_p, ctypes.c_wchar_p, ctypes.POINTER(ctypes.c_void_p),
+                                   ctypes.POINTER(ctypes.c_uint32)]
+    api.VerQueryValueW.restype = ctypes.c_int
+    size = api.GetFileVersionInfoSizeW(str(exe), None)
+    if size == 0:
+        return {}
+    data = ctypes.create_string_buffer(size)
+    if not api.GetFileVersionInfoW(str(exe), 0, size, data):
+        return {}
+
+    def query(name):
+        pointer = ctypes.c_void_p()
+        length = ctypes.c_uint32()
+        if not api.VerQueryValueW(data, name, ctypes.byref(pointer), ctypes.byref(length)) or not pointer:
+            return None, 0
+        return pointer, length.value
+
+    result = {}
+    fixed, length = query("\\")
+    if fixed and length >= 52:  # VS_FIXEDFILEINFO: signature, struct version, then the versions
+        words = ctypes.cast(fixed, ctypes.POINTER(ctypes.c_uint32 * 13)).contents
+        if words[0] == 0xFEEF04BD:
+            def dotted(ms, ls):
+                return f"{ms >> 16}.{ms & 0xFFFF}.{ls >> 16}.{ls & 0xFFFF}"
+            result["FileVersion"] = dotted(words[2], words[3])
+            result["ProductVersion"] = dotted(words[4], words[5])
+    for name in ("ProductName", "CompanyName", "OriginalFilename"):
+        text, length = query(f"\\StringFileInfo\\040904B0\\{name}")
+        if text:
+            result[name] = ctypes.wstring_at(text.value, max(length - 1, 0))
+    return result
+
+
+def check_version_resource(exe, version):
+    """Exits unless `exe` carries `version` (a.b.c) and Cré's names in its version resource."""
+    found = version_resource(exe)
+    expected = {
+        "FileVersion": f"{version}.0",
+        "ProductVersion": f"{version}.0",
+        "ProductName": "Cré",
+        "CompanyName": "Cré contributors",  # the MSI's Manufacturer (packaging/windows/cre.wxs)
+        "OriginalFilename": "cre.exe",
+    }
+    wrong = [f"{key} is {found.get(key)!r}, not {value!r}" for key, value in expected.items()
+             if found.get(key) != value]
+    if wrong:
+        sys.exit(f"package_windows: {exe}'s version resource: " + "; ".join(wrong))
+    print(f"package_windows: {exe.name} file version {found['FileVersion']}", flush=True)
 
 
 def license_rtf(text):
@@ -118,6 +180,7 @@ def main():
     missing = [name for name in REQUIRED_FILES if not (stage / name).exists()]
     if missing:
         sys.exit("package_windows: the staged tree lacks " + ", ".join(missing))
+    check_version_resource(stage / "cre.exe", version)
 
     # 3. Licence page.
     (package_dir / "license.rtf").write_text(

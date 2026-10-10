@@ -302,7 +302,9 @@ target_link_libraries(cre PRIVATE
   Qt6::Gui Qt6::GuiPrivate Qt6::Widgets Vulkan::Headers)
 cre_set_warnings(cre)
 if(WIN32)
-  target_sources(cre PRIVATE cre.rc) # the application icon
+  # The icon and the version resource, with the project version filled in.
+  configure_file(cre.rc.in "${CMAKE_CURRENT_BINARY_DIR}/cre.rc" @ONLY)
+  target_sources(cre PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/cre.rc")
 endif()
 
 # Interface translations (PRD §5: strings externalised from M1; English + Irish).

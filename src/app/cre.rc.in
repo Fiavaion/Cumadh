@@ -1,0 +1,40 @@
+// Windows resources of cre.exe, configured by src/app/CMakeLists.txt into the build folder
+// (configure_file: the version comes from `project(cre VERSION ...)`).
+#pragma code_page(65001) // this file is UTF-8 ("Cré")
+
+// The application icon (packaging/windows/cre.ico, drawn by tools/gen_icon.py), shown by
+// Explorer, the taskbar and the Start-menu shortcut. Qt's Windows platform plugin uses the
+// resource named IDI_ICON1 as the default window icon.
+IDI_ICON1 ICON "@PROJECT_SOURCE_DIR@/packaging/windows/cre.ico"
+
+// The version resource: Explorer's Details tab, and the file version lab deployment tools
+// (Intune, SCCM) detect an install by (docs/user/install-windows.md). CompanyName matches the
+// MSI's Manufacturer (packaging/windows/cre.wxs).
+1 VERSIONINFO
+FILEVERSION @PROJECT_VERSION_MAJOR@,@PROJECT_VERSION_MINOR@,@PROJECT_VERSION_PATCH@,0
+PRODUCTVERSION @PROJECT_VERSION_MAJOR@,@PROJECT_VERSION_MINOR@,@PROJECT_VERSION_PATCH@,0
+FILEFLAGSMASK 0x3F // VS_FFI_FILEFLAGSMASK
+FILEFLAGS 0x0
+FILEOS 0x40004 // VOS_NT_WINDOWS32
+FILETYPE 0x1 // VFT_APP
+FILESUBTYPE 0x0
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0" // U.S. English, Unicode
+        BEGIN
+            VALUE "CompanyName", "Cré contributors"
+            VALUE "FileDescription", "Cré digital sculpting"
+            VALUE "FileVersion", "@PROJECT_VERSION@"
+            VALUE "InternalName", "cre"
+            VALUE "LegalCopyright", "Copyright Cré contributors. Licensed under the Apache License, Version 2.0."
+            VALUE "OriginalFilename", "cre.exe"
+            VALUE "ProductName", "Cré"
+            VALUE "ProductVersion", "@PROJECT_VERSION@"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END
