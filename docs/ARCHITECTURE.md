@@ -244,7 +244,7 @@ ordinary `.cre` files written by the same writer.
 | ADR-009 | 2026-09-30 | One BVH over base faces (implicit median split), cut per level; level vertices keep OpenSubdiv's numbering and reach the GPU in "slot" order (by owning base face), so a BVH leaf is one buffer range; dirty leaves are patched per frame; stale levels re-smooth only where an edit reaches, bit-identical to a full re-smooth |
 | ADR-010 | 2026-09-30 | Undo stores stroke deltas as the touched vertices' offsets (finals only on the base) with finals kept derived from offsets; level operations keep what they remove; stepping levels is not undoable; memory cap merges or drops the oldest entries |
 | ADR-011 | 2026-09-30 | Strokes run on one Qt-free StrokeWorker thread fed by a queue the UI thread fills; one patch per drained batch goes straight to the render thread; the worker is the meshes' only writer from press until its undo record is back on the UI thread, and a mesh lock guards UI reads meanwhile; undo and redo run as worker jobs on a command the history lends them; workers share ownership of the scene and the lock, and the window joins them before its children die (review fixes 2026-09-30) |
-| ADR-012 | 2026-09-30 | Symmetry: world/local mirrors duplicate the dab across a plane, tangent duplicates it through the surface, topological duplicates its vertex set through a mirror map built from topology alone (flood from a centre-line edge, propagated to levels through the Catmull-Clark child layout); straddling vertices move by the nearer copy (the mean on the mirror); both sides are one write and one undo entry |
+| ADR-012 | 2026-09-30 | Symmetry: world/local mirrors duplicate the dab across a plane, tangent duplicates it through the surface, topological duplicates its vertex set through a mirror map built from topology alone (flood from a centre-line edge, propagated to levels through the Catmull-Clark child layout); overlapping copies share the dab (each 1 / (1 + overlap), summed where both reach; amended 2026-10-10, was the nearer copy); both sides are one write and one undo entry |
 | ADR-013 | 2026-09-30 | Sculpt layers: a stack per level above the base, beside the level's base detail; offsets in the level's tangent frames stored in 64-vertex blocks allocated on write; final = smoothed + frame * (detail + visible layers x opacity, bottom first, zero offsets skipped); brush writes land where aimed (the change divided by the opacity); every layer operation an undo command that recomputes only the vertices its layers touch, run on the level worker with its patch built there |
 | ADR-014 | 2026-10-01 | Freeze mask: a dense float per vertex per level on the level's `Mesh` (empty until used), carried up to finer levels linearly; every brush scales its weight by 1 − freeze; shown as a blue tinted, striped overlay with adjustable opacity |
 | ADR-015 | 2026-10-02 | Image files through OpenImageIO, linked by `cre_io` alone (a link-graph check and a source scan keep it out of core and the engines); images travel as a core `Image` value (1-4 channels of 8-bit, 16-bit or float samples, a linear/sRGB tag); samples pass through unconverted; UDIM tiles 1001 + u + 10 v named by `<UDIM>` |
@@ -820,11 +820,24 @@ symmetry (M5) will reuse, so the choices are recorded here.
   which checks the layout) and kept with a copy of the base's faces, so a changed base
   is refused rather than mirrored wrongly.
 - **Straddling dabs** (`sculpt/symmetric_dabs.h`). Both copies read the positions from
-  before the dab. A vertex both reach moves by the copy whose centre is nearer (the
-  primary on a tie), or by the mean of the two if it lies on the mirror (within a
-  tolerance of the plane, or mapped to itself), so the centre line stays on the plane
-  and a dab on the plane does exactly what it does without symmetry. Applying both
-  copies would double the dab there.
+  before the dab. While they overlap they share the dab: each brings 1 / (1 + overlap) of
+  its move and a vertex both reach takes the sum of the two, at most as far as one
+  full-strength dab moves it (no overshoot for Flatten or Smooth). The overlap is 2 H(d) /
+  H(0) - 1, clamped to [0, 1], where H is the brush's stroke cross-section (its falloff
+  summed along a line, measured once per stroke) and d each copy's distance from the
+  mirror: 1 on the mirror, so a dab there does exactly what it does without symmetry
+  (applying both copies in full would double it), and 0 once each copy's stroke is down
+  to half its height at the mirror, beyond which the copies are independent and each
+  moves its own vertices exactly as before. The sum is order-free, so the halves stay
+  mirrored bit for bit.
+  *Amended 2026-10-10 (QA: a groove along the mirror).* Until then a vertex both reached
+  moved by the nearer copy alone (the mean on the mirror). Each copy's falloff drops
+  towards the plane, so a large brush just off it left two ridges with a groove between
+  (the plane 3 %, 7 % and 16 % below the ridge for a 60 px brush 6, 10 and 15 px off).
+  Shared copies leave one ridge with its top on the plane, 0.98 to 1.05 times as high as
+  the stroke alone (`symmetry_test.cpp`). A lens-area overlap was tried first and
+  rejected: falloff-blind, it left a stroke half a radius off the plane about 30 % lower than
+  alone.
 - **One write, one undo entry.** The union of both copies' vertices is recorded
   (`StrokeRecorder::recordBefore`) and written with one `setPositions` per dab, so a
   symmetric stroke is one `StrokeDelta` holding both sides. Latching brushes (Grab,

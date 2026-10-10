@@ -19,10 +19,10 @@
 namespace cre::sculpt {
 namespace {
 
-float squaredDistance(Vec3 a, Vec3 b) {
-    const Vec3 d = a - b;
-    return dot(d, d);
-}
+// The stroke cross-section's samples (SymmetricDabs::measureSection), over 0 to 1 radius.
+constexpr std::size_t kSectionSamples = 65;
+// Steps along each line of the cross-section's integral.
+constexpr int kSectionSteps = 128;
 
 // Normal, tangent and side axis of a triangle; false if it is degenerate. `flip`
 // negates the normal: a mirrored triangle winds the other way, so its geometric normal
@@ -42,6 +42,46 @@ bool triangleFrame(Vec3 a, Vec3 b, Vec3 c, bool flip, std::array<Vec3, 3>& frame
 }
 
 } // namespace
+
+void SymmetricDabs::measureSection(const FalloffLut& falloff) {
+    // H(x): the falloff summed along the line x radii from the centre, the height a straight
+    // stroke of the brush leaves x radii to its side (in units of the dab's radius).
+    m_section.assign(kSectionSamples, 0.0f);
+    m_sectionPeak = 0.0f;
+    for (std::size_t i = 0; i < kSectionSamples; ++i) {
+        const double x = static_cast<double>(i) / static_cast<double>(kSectionSamples - 1);
+        const double half = std::sqrt(std::max(0.0, 1.0 - x * x));
+        const double step = 2.0 * half / kSectionSteps;
+        double sum = 0.0;
+        for (int k = 0; k < kSectionSteps; ++k) {
+            const double t = -half + (k + 0.5) * step;
+            sum += falloff.sample(static_cast<float>(std::sqrt(x * x + t * t)));
+        }
+        m_section[i] = static_cast<float>(sum * step);
+        m_sectionPeak = std::fmax(m_sectionPeak, m_section[i]);
+    }
+}
+
+float SymmetricDabs::overlapOf(Vec3 centre, Vec3 mirrorCentre, float radius) const {
+    // How far the two copies' strokes run into each other: 2 H(d) / H_peak - 1 for copies d
+    // from the mirror (half their distance), clamped to [0, 1]. 1 when they are one dab on
+    // the mirror; 0 from where each copy's stroke is down to half its height at the mirror,
+    // so its ridge stands on its own. With each copy bringing 1 / (1 + overlap), the ridge a
+    // straight stroke beside the mirror leaves is as high as the stroke alone (within a few
+    // per cent for every falloff preset), with no dip at the mirror.
+    if (!(radius > 0.0f) || !(m_sectionPeak > 0.0f)) {
+        return 0.0f;
+    }
+    const float u = 0.5f * length(mirrorCentre - centre) / radius;
+    if (!(u < 1.0f)) {
+        return 0.0f;
+    }
+    const float at = u * static_cast<float>(kSectionSamples - 1);
+    const auto i = static_cast<std::size_t>(at);
+    const float f = at - static_cast<float>(i);
+    const float height = m_section[i] + (m_section[std::min(i + 1, kSectionSamples - 1)] - m_section[i]) * f;
+    return std::clamp(2.0f * height / m_sectionPeak - 1.0f, 0.0f, 1.0f);
+}
 
 bool SymmetricDabs::begin(const MultiresMesh& mesh, std::size_t level, std::string& error) {
     if (m_symmetry.mode != SymmetryMode::Tangent && m_symmetry.mode != SymmetryMode::Topological) {
@@ -233,13 +273,6 @@ void SymmetricDabs::mirrorVertexSet(DabContext& context, bool latchNow) {
     }
 }
 
-bool SymmetricDabs::onMirror(uint32_t vertex, Vec3 position) const {
-    if (m_symmetry.mode == SymmetryMode::World || m_symmetry.mode == SymmetryMode::Local) {
-        return std::fabs(m_symmetry.plane.signedDistance(position)) <= m_symmetry.planeTolerance;
-    }
-    return m_map->mirrorOf(vertex) == vertex;
-}
-
 std::size_t SymmetricDabs::apply(DabContext& context, const Dab& dab, bool& mirrored) {
     mirrored = false;
     const Ray ray = rayThroughPixel(context.camera, dab.position, context.viewport);
@@ -291,6 +324,11 @@ std::size_t SymmetricDabs::apply(DabContext& context, const Dab& dab, bool& mirr
         }
         m_mirror.present = haveMirror;
         m_mirror.vertices.clear();
+        // Taken at each gather; latching brushes keep the latch's for the whole stroke.
+        if (m_section.empty()) {
+            measureSection(context.falloff); // once per stroke: its falloff does not change
+        }
+        m_overlap = haveMirror ? overlapOf(hit->point, mirrorCentre, world.radius) : 0.0f;
         if (haveMirror) {
             m_mirror.world = world;
             m_mirror.world.centre = mirrorCentre;
@@ -343,35 +381,40 @@ std::size_t SymmetricDabs::combineAndWrite(DabContext& context, bool& mirrored) 
         const auto index = static_cast<std::size_t>(entry & (kMirrorBit - 1));
         return (entry & kMirrorBit) != 0 ? m_mirror.weights[index] : m_primary.weights[index];
     };
+    // The straddle rule (symmetry.h): while the copies overlap, each brings 1 / (1 + overlap)
+    // of its move and a vertex both reach takes the sum of the two, at most as far as one
+    // full-strength dab moves it. On the mirror (overlap 1) that is the dab once; apart
+    // (overlap 0) each copy moves its own vertices exactly as before.
+    const float share = 1.0f / (1.0f + m_overlap);
+    const float strongest = std::fabs(m_primary.world.strength);
     for (std::size_t i = 0; i < m_order.size();) {
         const auto vertex = static_cast<uint32_t>(m_order[i] >> 32);
         std::size_t end = i + 1;
         while (end < m_order.size() && (m_order[end] >> 32) == vertex) {
             ++end;
         }
+        const Vec3 now = level.positions[vertex];
         Vec3 position = proposal(m_order[i]);
         float weight = weightOf(m_order[i]);
         bool fromMirror = (m_order[i] & kMirrorBit) != 0;
-        if (end - i == 2) { // both copies reach it: the straddle rule (symmetry.h)
-            const Vec3 fromPrimary = proposal(m_order[i]); // the primary sorts first
-            const Vec3 fromCopy = proposal(m_order[i + 1]);
-            const Vec3 now = level.positions[vertex];
+        if (end - i == 2) { // both copies reach it: the primary sorts first
             const float primaryWeight = weightOf(m_order[i]);
             const float copyWeight = weightOf(m_order[i + 1]);
-            if (onMirror(vertex, now)) {
-                position = (fromPrimary + fromCopy) * 0.5f;
-                weight = std::fmax(std::fabs(primaryWeight), std::fabs(copyWeight)); // 0: neither moves it
-                fromMirror = true;
-            } else if (squaredDistance(now, m_mirror.world.centre) <
-                       squaredDistance(now, m_primary.world.centre)) {
-                position = fromCopy;
-                weight = copyWeight;
-                fromMirror = true;
-            } else {
-                position = fromPrimary;
-                weight = primaryWeight;
-                fromMirror = false;
+            // Summed in an order-free way, so the mirror vertex gets the exact mirror image.
+            const Vec3 moved = (proposal(m_order[i]) - now) + (proposal(m_order[i + 1]) - now);
+            const float sum = primaryWeight + copyWeight;
+            const float most =
+                std::fmax(strongest, std::fmax(std::fabs(primaryWeight), std::fabs(copyWeight)));
+            float scale = share;
+            if (std::fabs(sum) * share > most) {
+                scale = most / std::fabs(sum); // no further than one full dab: no overshoot
             }
+            position = now + moved * scale;
+            weight = sum * scale;
+            fromMirror = copyWeight != 0.0f;
+        } else if (m_overlap > 0.0f) {
+            position = now + (position - now) * share;
+            weight *= share;
         }
         mirrored = mirrored || (fromMirror && weight != 0.0f);
         m_vertices.push_back(vertex);

@@ -30,10 +30,16 @@
 //                 same displacement carried into the mirror frame, with the same weight.
 //                 No second gather: the two sides move vertex for vertex.
 //
-// Straddling dabs (a dab whose copy overlaps it) never apply twice: within one dab a
-// vertex that both copies reach moves by the copy whose centre is nearest it (the
-// primary on a tie), except a vertex on the mirror itself (on the plane, or mapped to
-// itself), which takes the mean of the two, so it stays on the mirror.
+// Straddling dabs (a dab whose copy overlaps it) share the dab between them, so a stroke
+// near the mirror makes one smooth, symmetric ridge with no seam along the mirror, as high
+// as the stroke alone, and a dab on the mirror is applied once, not twice: while the copies
+// overlap, each brings 1 / (1 + overlap) of its move, and a vertex both reach takes the sum
+// of the two, at most as far as one full-strength dab moves it. The overlap comes from the
+// brush's stroke cross-section H (its falloff summed along a line): 2 H(d) / H(0) - 1 for
+// copies d from the mirror, clamped to [0, 1] (1 on the mirror; 0 once each copy's stroke
+// is down to half its height there). Until 2026-10 the nearer copy alone moved such a
+// vertex, which left a groove along the mirror under a large brush just off it (QA 2026-10;
+// ADR-012 amendment).
 
 #include "core/math/vec.h"
 
@@ -76,8 +82,6 @@ struct StrokeSymmetry {
     MirrorPlane plane; // World, Local
     // Tangent, Topological: the object's topological mirror. Null: those modes do nothing.
     std::shared_ptr<LevelMirrors> topology = nullptr;
-    // A vertex this close to the plane (world units) counts as on it.
-    float planeTolerance = 1e-6f;
 
     bool active() const { return mode != SymmetryMode::Off; }
 };

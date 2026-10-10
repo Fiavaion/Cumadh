@@ -694,3 +694,18 @@ retrospectively.
   tutorial's step 2 hit it). Keep only the keys each widget kind uses (text boxes everything they
   can type; buttons Space/Enter/arrows; lists and sliders their navigation keys), and test hotkeys
   after a real click through the platform input path, not with `QAction::trigger()`.
+- **LESSON-ARCH-014:** combining two overlapping mirrored dabs vertex by vertex with any rule
+  g(w1, w2) that gives a single dab on the mirror (g(w, w) = w: "the nearer copy wins", the max,
+  the mean) must leave a groove along the mirror: at the plane both copies weigh f(d), less than
+  the peak each has at its own centre. The copies have to share the dab by how far apart they
+  are, not by the weights alone (ADR-012 amendment: 1 / (1 + overlap) each, summed, with the
+  overlap from the brush's stroke cross-section).
+- **LESSON-BUILD-032:** Windows PowerShell 5.1's `Get-Content -Raw` reads a UTF-8 file without a
+  byte order mark as the ANSI code page, so a read-modify-`WriteAllText` round trip turns "§"
+  into "Â§" (tests/CMakeLists.txt, caught in the diff). Pass `-Encoding UTF8` when reading too,
+  or edit with Python or the editor tools.
+- **LESSON-PERF-022:** QuadriFlow's OpenMP phases collapse when every core is busy: a 196 k-
+  triangle remesh to 20 000 quads took 6.4 s idle, 12.7 s beside 8 busy threads and 40 s beside
+  16 (its Initialize phase 27 times slower) on a 16-thread CPU, and runs started during a build
+  looked hung. Time remeshes on an idle machine, and suspect contention before the algorithm when
+  one input is fast in one run and minutes in another.

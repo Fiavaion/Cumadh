@@ -261,7 +261,6 @@ sculpt::StrokeSymmetry SymmetryController::strokeSymmetry(std::size_t object, co
         }
         symmetry.mode = sculpt::SymmetryMode::Local;
         symmetry.plane = sculpt::MirrorPlane{*objectState.localCentre, axis};
-        symmetry.planeTolerance = 1e-5f; // 2c - x rounds once off the origin
         return symmetry;
     }
     case Choice::Tangent:

@@ -15,8 +15,9 @@
 //             latches), weighs and runs the brush on its own side. Topological: the
 //             primary's vertex set through the map, each moved by its partner's
 //             displacement carried into the mirror frame.
-//   combine   the straddle rule of symmetry.h: a vertex both reach moves by the nearer
-//             copy, or by their mean if it lies on the mirror
+//   combine   the straddle rule of symmetry.h: while the copies overlap each brings
+//             1 / (1 + overlap) of its move (overlapOf), and a vertex both reach takes
+//             the sum, at most as far as one full-strength dab
 //   write     one StrokeRecorder::recordBefore and one MultiresMesh::setPositions for
 //             the union, so a symmetric stroke is one undo entry with both sides in it.
 // Both copies read the positions from before the dab, so the order of the two does
@@ -136,7 +137,10 @@ class SymmetricDabs {
     // `travel`: the dab's screen direction of travel in world units on this copy's side.
     void runBrush(DabContext& context, Copy& copy, Vec3 travel);
     void mirrorVertexSet(DabContext& context, bool latchNow);
-    bool onMirror(uint32_t vertex, Vec3 position) const;
+    // The brush's stroke cross-section from its falloff (m_section), and from it how much two
+    // copies of a dab of `radius` at these centres overlap (the straddle rule, symmetry.h).
+    void measureSection(const FalloffLut& falloff);
+    float overlapOf(Vec3 centre, Vec3 mirrorCentre, float radius) const;
     std::size_t combineAndWrite(DabContext& context, bool& mirrored);
     // Multiplies `copy`'s weights by the stamp and stencil (DabContext::alpha): the
     // primary places the stamp for its dab (stroke direction `direction`, zero when
@@ -150,6 +154,11 @@ class SymmetricDabs {
     Copy m_mirror;
     FramePair m_frames;
     bool m_latched = false;
+    // How much the two copies overlap (overlapOf: 0 apart, 1 one dab on the mirror), taken at
+    // each gather (latching brushes: at the latch).
+    float m_overlap = 0.0f;
+    std::vector<float> m_section; // the stroke cross-section H over 0 to 1 radius
+    float m_sectionPeak = 0.0f;
     Vec3 m_anchor;
     Vec3 m_mirrorAnchor;
 

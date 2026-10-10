@@ -12,10 +12,12 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace cre;
@@ -152,9 +154,10 @@ TEST_CASE("World X: a stroke off the centre line leaves the sphere mirror-symmet
 }
 
 TEST_CASE("A dab on the mirror plane is applied once, not twice", "[sculpt][symmetry]") {
-    // The straddle rule (symmetry.h): a vertex both copies reach moves by the nearer copy,
-    // or the mean on the plane. A stroke down the centre line with X symmetry must
-    // therefore do what it does without symmetry; applying both copies would double it.
+    // The straddle rule (symmetry.h): copies that overlap share the dab, each bringing
+    // 1 / (1 + overlap) of it, and on the plane they overlap wholly. A stroke down the centre
+    // line with X symmetry must therefore do what it does without symmetry; applying both
+    // copies in full would double it.
     MultiresMesh plain = goldenSphere(2);
     MultiresMesh mirrored = plain;
     const std::vector<Vec3> before = plain.active().positions;
@@ -173,10 +176,13 @@ TEST_CASE("A dab on the mirror plane is applied once, not twice", "[sculpt][symm
     }
 }
 
-TEST_CASE("A dab straddling the plane moves each vertex by one copy", "[sculpt][symmetry]") {
+TEST_CASE("A dab straddling the plane is shared by its copies, no larger than the stroke alone",
+          "[sculpt][symmetry]") {
     // A stroke a few pixels off the centre column: both copies reach the vertices near
     // the plane. The result must still be mirrored, and no larger than the stroke alone.
-    MultiresMesh plain = goldenSphere(2);
+    // (Level 3: on level 2 this stroke runs between two vertex columns and alone moves
+    // much less than one a pixel either side, which makes a poor yardstick.)
+    MultiresMesh plain = goldenSphere(3);
     MultiresMesh mirrored = plain;
     const std::vector<Vec3> before = plain.active().positions;
     const std::vector<uint32_t> pair = cre::test::geometricMirror(before, 0, 1e-4f);
@@ -188,31 +194,74 @@ TEST_CASE("A dab straddling the plane moves each vertex by one copy", "[sculpt][
     CHECK(largestMove(before, mirrored.active().positions) <= alone * 1.05f);
 }
 
-TEST_CASE("Where both copies reach a vertex off the plane, the nearer copy moves it", "[sculpt][symmetry]") {
-    // The straddle rule (symmetry.h), on a dense level with a stroke 2 px from the
-    // centre column, so both copies reach vertices off the plane on either side (checked
-    // first: without that the rule is never exercised, as the M2 review found). The
-    // nearer copy's move keeps the result mirrored. Mutant: the primary copy always wins
-    // off the plane; a vertex on the far side then takes the primary's (weaker) move
-    // and the halves no longer mirror.
-    MultiresMesh plain = goldenSphere(3);
-    MultiresMesh mirrored = plain;
-    const std::vector<Vec3> before = plain.active().positions;
-    const std::vector<uint32_t> pair = cre::test::geometricMirror(before, 0, 1e-4f);
-    REQUIRE(asymmetry(before, pair) <= 1e-6f);
-    const auto samples = curvedStroke(Vec2{402.0f, 220.0f}, Vec2{402.0f, 300.0f}, Vec2{402.0f, 380.0f}, 30);
-    runStroke(plain, settingsFor(BrushKind::Sculpt), frontCamera(), samples);
-    std::size_t reachedAcross = 0; // vertices on the far side the primary copy alone moves
+namespace {
+
+// The radial move of each front vertex within `band` of the y = 0 plane, by x: the
+// cross-section of a vertical stroke on the sphere seen by frontCamera.
+std::vector<std::pair<float, float>> crossSection(const std::vector<Vec3>& before,
+                                                  const std::vector<Vec3>& after, float band) {
+    std::vector<std::pair<float, float>> profile;
     for (std::size_t v = 0; v < before.size(); ++v) {
-        if (before[v].x < -1e-4f && plain.active().positions[v] != before[v]) {
-            ++reachedAcross;
+        if (std::fabs(before[v].y) <= band && before[v].z > 0.5f) {
+            profile.emplace_back(before[v].x, dot(after[v] - before[v], normalize(before[v])));
         }
     }
-    REQUIRE(reachedAcross > 10);
+    std::sort(profile.begin(), profile.end());
+    return profile;
+}
 
-    runStroke(mirrored, settingsFor(BrushKind::Sculpt, SymmetryMode::World), frontCamera(), samples);
-    CHECK(asymmetry(mirrored.active().positions, pair) <= 1e-6f);
-    CHECK(largestMove(before, mirrored.active().positions) > 1e-3f);
+} // namespace
+
+TEST_CASE("A large brush just off the plane leaves one ridge as high as the stroke alone, with no groove",
+          "[sculpt][symmetry]") {
+    // QA 2026-10 (j5c, j5e): with X mirror and a large brush a stroke just off the centre line
+    // left a groove between two ridges, because the nearer copy alone moved each vertex both
+    // reached and each copy's falloff drops towards the plane. Shared copies (symmetry.h) add
+    // up there instead. Vertical strokes 2 to 15 px off the centre column with a 60 px brush
+    // (the copies' centres up to a quarter of the radius from the plane), at full pressure, on
+    // a dense level: the cross-section at mid-stroke must be mirrored, must not dip at the
+    // plane, and its ridge must be as high as the same stroke's without symmetry. (With the
+    // nearer copy alone the plane lay 3 %, 7 % and 16 % below the ridge 6, 10 and 15 px off.)
+    const MultiresMesh sphere = goldenSphere(3);
+    const std::vector<Vec3>& before = sphere.active().positions;
+    const std::vector<uint32_t> pair = cre::test::geometricMirror(before, 0, 1e-4f);
+    REQUIRE(asymmetry(before, pair) <= 1e-6f);
+    for (const float column : {402.0f, 406.0f, 410.0f, 415.0f}) {
+        StrokeSettings settings = settingsFor(BrushKind::Sculpt);
+        settings.preset.size = 60.0f;
+        std::vector<input::PointerSample> samples;
+        for (int i = 0; i <= 40; ++i) {
+            samples.push_back(penAt(0.005 * i, Vec2{column, 200.0f + 5.0f * i}, 1.0f));
+        }
+        MultiresMesh plain = sphere;
+        runStroke(plain, settings, frontCamera(), samples);
+        settings.symmetry.mode = SymmetryMode::World;
+        MultiresMesh mirrored = sphere;
+        runStroke(mirrored, settings, frontCamera(), samples);
+        CHECK(asymmetry(mirrored.active().positions, pair) <= 1e-6f);
+
+        float alone = 0.0f;
+        for (const auto& [x, moved] : crossSection(before, plain.active().positions, 0.01f)) {
+            alone = std::fmax(alone, moved);
+        }
+        const auto profile = crossSection(before, mirrored.active().positions, 0.01f);
+        REQUIRE(profile.size() > 40);
+        float peak = 0.0f;
+        float atPlane = -1.0f;
+        for (const auto& [x, moved] : profile) {
+            peak = std::fmax(peak, moved);
+            if (x == 0.0f) {
+                atPlane = std::fmax(atPlane, moved);
+            }
+        }
+        INFO("column " << column << ": ridge alone " << alone << ", mirrored " << peak << ", at the plane "
+                       << atPlane);
+        REQUIRE(alone > 1e-3f);
+        REQUIRE(atPlane >= 0.0f);       // the section has vertices on the plane
+        CHECK(atPlane >= 0.99f * peak); // no groove: the plane is the ridge's top
+        CHECK(peak >= 0.95f * alone);
+        CHECK(peak <= 1.05f * alone);
+    }
 }
 
 TEST_CASE("Grab latches both sides and pulls them mirrored", "[sculpt][symmetry][grab]") {
@@ -259,7 +308,6 @@ TEST_CASE("Local X mirrors across the object's own centre", "[sculpt][symmetry]"
 
     StrokeSettings settings = settingsFor(BrushKind::Sculpt, SymmetryMode::Local);
     settings.symmetry.plane = MirrorPlane{Vec3{2.0f, 0.0f, 0.0f}, SymmetryAxis::X};
-    settings.symmetry.planeTolerance = 1e-5f;
     Camera camera = sphereCamera();
     camera.focus = Vec3{2.0f, 0.0f, 0.0f};
     camera.pivot = camera.focus;
