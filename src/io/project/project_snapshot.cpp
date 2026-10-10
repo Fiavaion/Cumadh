@@ -6,10 +6,11 @@
 #include "io/file_util.h"
 #include "io/project/project_layout.h"
 #include "io/project/project_source.h"
+#include "paint/channel.h"
 #include "paint/paint_persistence.h"
 
-#include <new>
 #include <stdexcept>
+#include <string>
 
 namespace cre::io {
 
@@ -94,7 +95,9 @@ std::vector<PaintChannelCopy> copyPaint(std::size_t n, const paint::PaintDocumen
             std::string error;
             std::optional<std::vector<paint::UdimImage>> images = paint::layerToImages(stack, layer, error);
             if (!images) {
-                throw std::bad_alloc(); // layerToImages fails only when it cannot allocate
+                // The image code's own reason, which need not be memory (review F7).
+                throw SnapshotError("the " + std::string(paint::paintChannelName(channel)) +
+                                    " paint layer \"" + layer.name + "\" could not be copied: " + error);
             }
             for (paint::UdimImage& image : *images) {
                 copy.images.push_back(PaintImageCopy{project::paintImageEntry(n, stack, layer.id, image.udim),

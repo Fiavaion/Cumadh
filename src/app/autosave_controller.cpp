@@ -164,6 +164,11 @@ AutosaveController::Outcome AutosaveController::attempt(QString* why) {
         return outcome(Outcome::Skipped,
                        tr("Autosave skipped: there was not enough memory to copy the scene. "
                           "Save the project to keep your work."));
+    } catch (const io::SnapshotError& failure) {
+        held.unlock();
+        //: %1 why the scene could not be copied (English, from the copier)
+        return outcome(Outcome::Skipped, tr("Autosave skipped: %1. Save the project to keep your work.")
+                                             .arg(QString::fromStdString(failure.what())));
     }
     held.unlock();
     const double lockMs = static_cast<double>(timer.nsecsElapsed()) / 1e6;

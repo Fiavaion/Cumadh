@@ -170,6 +170,11 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Autosave skipped: %1. Save the project to keep your work.</source>
+        <extracomment>%1 why the scene could not be copied (English, from the copier)</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Autosaved %1 at %2</source>
         <extracomment>%1 the scene&apos;s name, %2 a time of day</extracomment>
         <translation type="unfinished"></translation>

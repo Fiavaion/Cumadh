@@ -17,6 +17,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <memory>
+#include <stdexcept>
 
 namespace cre::io {
 
@@ -41,7 +42,15 @@ class ProjectSnapshot {
 // checking it fits in memory before copying.
 uint64_t estimateSnapshotBytes(const ProjectSave& project);
 
-// Copies `project` (see above). Throws std::bad_alloc if the memory runs out.
+// Thrown by snapshotProject when a part of the scene cannot be copied for a reason it can
+// name (a paint layer's images could not be made); what() says why, in English.
+class SnapshotError : public std::runtime_error {
+  public:
+    using std::runtime_error::runtime_error;
+};
+
+// Copies `project` (see above). Throws std::bad_alloc if the memory runs out, SnapshotError
+// if a part cannot be copied for another reason it names.
 std::unique_ptr<ProjectSnapshot> snapshotProject(const ProjectSave& project);
 
 // Writes the copy to `path` as saveProject would have written the scene, through
