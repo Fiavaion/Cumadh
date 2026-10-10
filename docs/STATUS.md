@@ -16,6 +16,28 @@ load and needed a user decision (TD-011): **resolved by GPU painting (ADR-023, b
 slice (`.cre` v1, OBJ/FBX export, Extract Texture Maps), its paint wired to
 `PaintController` as the one owner.
 
+### M6 slice 4: user guide, Help menu, first-run tutorial (`m6-tutorial` from `m6` 6a72cac, 2026-10-09; merged into `m6` 2026-10-10)
+
+ADR-030. **User guide** `docs/user/` (index, getting started, sculpting, levels and layers,
+painting and materials, map extraction, remesh and UVs, saving/exporting/recovery,
+preferences, troubleshooting, hotkeys, plus the existing install and Mudbox pages), shown in
+the app by **Help > User Guide** (F1) and **Help > Hotkeys** (a non-modal `QTextBrowser`
+window), installed to `<exe>/docs`, `Cre.app/Contents/Resources/docs`, `share/cre/docs`.
+`docs/user/hotkeys.md` is generated (`cre --write-hotkeys-doc`) with a column against
+MUDBOX_PARITY §8; ctest `cre_hotkeys_doc_is_current` keeps it current. **First-run tutorial**:
+on the first launch without a file (flag `tutorial/firstRunDone` in `preferences.ini`) and from
+**Help > Start Tutorial**, the tutorial head (`assets/tutorial/tutorial_head.obj`,
+`tools/gen_tutorial_scene.py`, with UVs) and a dockable Tutorial panel with eight steps, each
+detected from real app state; Back, Skip Step, Restart. Verified (Windows MSVC debug, one
+build): non-GPU **627/627** (17 new: `cre_app_tests` and the hotkey-sheet check), GPU **34/35**
+(new `cre_smoke_tutorial` passes; `cre_smoke_freeze_scale2` fails as before, TD-017);
+clang-format clean; `tools/package_windows.py` built the MSI (15.3 MiB) with `docs/` and
+`assets/tutorial/` staged, and the staged release copy passes `cre --smoke-tutorial` with the guide
+read from its own `docs/`. **The user's check:** the M6 usability must (a Mudbox user finishes the
+tutorial unaided, n ≥ 3) on the Windows build. Open: TD-040 (autosave text to check at the
+`m6-autosave` merge), TD-041 (guide in Irish), TD-042 (no screenshots), TD-043 (tutorial text
+names default keys), TD-044 (`main.cpp` at the split threshold).
+
 ### M6 autosave slice: autosave, crash recovery, migration hook (ADR-028; `m6-autosave` from `m5`, merged into `m6` 2026-10-10)
 
 PRD M6 deliverables "`.cre` ... versioned schema and migration hook" and "Autosave + crash
@@ -43,7 +65,7 @@ recovery".
 **Review fix pass** (2026-10-10, one pass): B1 (a queued write finish after shutdown crashed the
 exit) fixed with a generation number, reproduced in `cre_smoke_autosave`; F1 temp file flushed
 before the rename and recovery falls back to older copies (`cre_crash_recovery_torn`); F2
-autosaves numbered per folder, not named by the clock (`cre_recovery_tests`); F3 brush presets and
+autosaves numbered per folder, not named by the clock (`cre_app_tests`); F3 brush presets and
 user alphas honour `--profile`; F4 status-bar note when the marker cannot be taken; F7 the real
 reason a paint copy failed. Logged: TD-045 (F5), TD-046 (F6). Lessons LESSON-API-010, LESSON-BUG-011.
 

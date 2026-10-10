@@ -596,3 +596,15 @@ retrospectively.
   `ShowWindow`: Cré's window stayed hidden, the viewport was never exposed and the smoke timed
   out waiting for frames (ctest's own launches show it). A smoke driven from a `cmake -P`
   script hides and shows its window once more; the second `ShowWindow` is honoured (ADR-028).
+- **LESSON-BUILD-027:** to have `lupdate` scan a second target's sources (here the static library
+  `cre_help`, whose strings `cre` shows), pass `SOURCE_TARGETS cre cre_help` to
+  `qt_add_translations(TARGETS cre ...)`, not the files under `SOURCES`: extra `SOURCES` are parsed
+  without that target's include paths, so `lupdate` loses the classes' namespace and files a second,
+  namespace-less context ("HelpBrowser" beside "cre::app::HelpBrowser"), and even moved an unrelated
+  `QObject::tr` string into it. `TARGETS` alone decides which targets get the `.qm` resources.
+- **LESSON-UI-014:** `QTextBrowser::setSource(QUrl("page.md"))` with a relative URL does not resolve
+  it against the page shown: `source()` stays relative (not a local file) and the page is found only
+  through `searchPaths`. A clicked link is resolved first (`source().resolved(link)`), so tests that
+  stand in for a click must resolve the same way. Every letter of "Help" was taken at the window's
+  level too (Edit, String length, Clear, Preset): like Paint, the Help menu has no mnemonic, and
+  `duplicateMnemonics` in a smoke is what caught it (LESSON-UI-008).

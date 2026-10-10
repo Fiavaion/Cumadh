@@ -6,6 +6,8 @@
 #include "app/bench_stroke.h"
 #include "app/check_indicator.h"
 #include "app/golden_brushes.h"
+#include "app/help/hotkey_sheet.h"
+#include "app/help/tutorial_controller.h"
 #include "app/main_window.h"
 #include "app/paint_controller.h"
 #include "app/preferences/app_preferences.h"
@@ -31,6 +33,7 @@
 #include "app/smoke_stamps.h"
 #include "app/smoke_tablet.h"
 #include "app/smoke_test.h"
+#include "app/smoke_tutorial.h"
 #include "app/smoke_uv.h"
 #include "app/smoke_workflow.h"
 #include "app/viewport/vulkan_viewport.h"
@@ -243,6 +246,18 @@ int main(int argc, char* argv[]) {
         QApplication::translate(
             "main", "Open the .cre given as the file argument (saved by --smoke-workflow), check it "
                     "against its fingerprint, then close the window. Exit code 0 means pass."));
+    const QCommandLineOption smokeTutorialOption(
+        QStringLiteral("smoke-tutorial"),
+        QApplication::translate(
+            "main", "Start in the first-run state, open the tutorial, do each of its steps through real "
+                    "commands and synthetic input, check the panel ends at its last page and the Help menu "
+                    "opens the guide, then exit. Exit code 0 means pass."));
+    const QCommandLineOption writeHotkeysDocOption(
+        QStringLiteral("write-hotkeys-doc"),
+        QApplication::translate(
+            "main", "Write the hotkey cheat sheet (docs/user/hotkeys.md) from the default bindings "
+                    "to <file>, then exit."),
+        QStringLiteral("file"));
     const QCommandLineOption benchShadingOption(
         QStringLiteral("bench-shading"),
         QApplication::translate("main", "With --bench-render: 'matcap' (default) or 'lit'."),
@@ -253,12 +268,13 @@ int main(int argc, char* argv[]) {
                                 "With --bench-render --bench-generate: give the torus UVs and textures."));
     const QCommandLineOption smokeOutputOption(
         QStringLiteral("smoke-output"),
-        QApplication::translate("main",
-                                "With --smoke-nav, --smoke-tablet, --smoke-multires, --smoke-layers, "
-                                "--smoke-freeze, --smoke-remesh, --smoke-guides, --smoke-stamps, "
-                                "--smoke-pbr, --smoke-paint or --smoke-uv: save the checked frames or "
-                                "panels as PNG files in <dir>. With --smoke-workflow: the folder the "
-                                "project is saved in."),
+        QApplication::translate(
+            "main", "With --smoke-nav, --smoke-tablet, --smoke-multires, --smoke-layers, "
+                    "--smoke-freeze, --smoke-remesh, --smoke-guides, --smoke-stamps, "
+                    "--smoke-pbr, --smoke-paint, --smoke-uv or --smoke-tutorial: save the checked "
+                    "frames or "
+                    "panels as PNG files in <dir>. With --smoke-workflow: the folder the "
+                    "project is saved in."),
         QStringLiteral("dir"));
     const QCommandLineOption languageOption(
         QStringLiteral("language"),
@@ -403,6 +419,8 @@ int main(int argc, char* argv[]) {
     parser.addOption(smokeUvOption);
     parser.addOption(smokeWorkflowOption);
     parser.addOption(smokeWorkflowReopenOption);
+    parser.addOption(smokeTutorialOption);
+    parser.addOption(writeHotkeysDocOption);
     parser.addOption(benchShadingOption);
     parser.addOption(benchTexturedOption);
     parser.addOption(smokeOutputOption);
@@ -455,12 +473,14 @@ int main(int argc, char* argv[]) {
     const bool smokeWorkflowReopen = parser.isSet(smokeWorkflowReopenOption);
     const bool benchLayers = parser.isSet(benchLayersOption);
     const bool goldenBrushes = parser.isSet(goldenBrushesOption);
+    const bool smokeTutorial = parser.isSet(smokeTutorialOption);
+    const bool writeHotkeysDoc = parser.isSet(writeHotkeysDocOption);
     const bool smoke = smokeClear || smokeRender || smokeNav || smokeMultires || smokeTablet ||
                        smokeRenderThread || smokeDirtyUpload || smokeConcurrency || smokeQuitMidStroke ||
                        bench || benchStroke || goldenBrushes || smokeLayers || benchLayers || smokeFreeze ||
                        smokeStamps || smokePbr || smokePaint || benchPaint || smokeProject || smokeGpuPaint ||
                        smokeUv || smokeRemesh || smokeGuides || smokeWorkflow || smokeWorkflowReopen ||
-                       recoveryOptions.smoke(parser);
+                       recoveryOptions.smoke(parser) || smokeTutorial || writeHotkeysDoc;
 
     cre::app::BenchOptions benchOptions;
     if (bench) {
@@ -577,6 +597,19 @@ int main(int argc, char* argv[]) {
                                                        : cre::app::runRecoverTest(session);
     }
 
+    // The cheat sheet comes from the default bindings, which the main window registers; in
+    // English (before any translation) and without Vulkan: the window is never shown.
+    if (writeHotkeysDoc) {
+        QVulkanInstance unused;
+        cre::app::MainWindow window(&unused);
+        QString error;
+        if (!cre::app::writeHotkeySheet(*window.hotkeys(), parser.value(writeHotkeysDocOption), &error)) {
+            std::fprintf(stderr, "cre --write-hotkeys-doc: %s\n", error.toUtf8().constData());
+            return 1;
+        }
+        return 0;
+    }
+
     QTranslator translator;
     installTranslation(translator, parser.isSet(languageOption) ? QLocale(parser.value(languageOption))
                                                                 : QLocale::system());
@@ -633,7 +666,7 @@ int main(int argc, char* argv[]) {
                              : bench || benchStroke || goldenBrushes || smokeConcurrency ||
                                      smokeQuitMidStroke || smokeLayers || benchLayers || smokeFreeze ||
                                      smokeStamps || smokePbr || smokePaint || benchPaint || smokeProject ||
-                                     smokeGpuPaint || smokeUv || smokeRemesh || smokeGuides ||
+                                     smokeGpuPaint || smokeUv || smokeRemesh || smokeGuides || smokeTutorial ||
                                      recoveryOptions.smoke(parser)
                                  ? QString() // the benchmarks and these tests make their own
                                  : parser.positionalArguments().value(0);
@@ -678,12 +711,20 @@ int main(int argc, char* argv[]) {
     std::unique_ptr<cre::app::UvSmokeTest> uvTest;
     std::unique_ptr<cre::app::WorkflowSmokeTest> workflowTest;
     std::unique_ptr<cre::app::AutosaveSmokeTest> autosaveTest;
+    std::unique_ptr<cre::app::TutorialSmokeTest> tutorialTest;
+    if (!smoke && meshPath.isEmpty()) {
+        window.tutorial()->startIfFirstRun(); // first launch: the tutorial scene and panel
+    }
     if (recoveryOptions.smoke(parser)) {
         autosaveTest = std::make_unique<cre::app::AutosaveSmokeTest>(
             &window, parser.isSet(recoveryOptions.smokeAutosave)
                          ? cre::app::AutosaveSmokeTest::Mode::Crash
                          : cre::app::AutosaveSmokeTest::Mode::Recover);
         autosaveTest->start();
+    } else if (smokeTutorial) {
+        tutorialTest =
+            std::make_unique<cre::app::TutorialSmokeTest>(&window, parser.value(smokeOutputOption));
+        tutorialTest->start();
     } else if (smokeWorkflow || smokeWorkflowReopen) {
         using Mode = cre::app::WorkflowSmokeTest::Mode;
         workflowTest = std::make_unique<cre::app::WorkflowSmokeTest>(

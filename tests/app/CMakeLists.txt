@@ -1,14 +1,40 @@
 # Tests that need the Qt application.
 
-# cre_recovery_tests: the autosave folders' rules (src/app/recovery.h, ADR-028) without a
-# window: numbering and pruning, and which copies a later start offers. Built into cre's
-# folder, where the build has put Qt's DLLs. No GPU: it runs everywhere.
-add_executable(cre_recovery_tests recovery_folders_test.cpp)
-set_target_properties(cre_recovery_tests PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/src/app")
-add_dependencies(cre_recovery_tests cre) # its post-build step copies the Qt DLLs
-target_link_libraries(cre_recovery_tests PRIVATE cre_recovery Catch2::Catch2WithMain)
-cre_set_warnings(cre_recovery_tests)
-catch_discover_tests(cre_recovery_tests DISCOVERY_MODE PRE_TEST)
+# cre_app_tests: the application's parts that need no main window: the in-app help (src/app
+# cre_help, ADR-030: the tutorial's step rules, finding the user guide in each layout, the links
+# between its pages, the guide window following them) and the autosave folders' rules
+# (cre_recovery, ADR-028: numbering and pruning, which copies a later start offers). Built into
+# cre's folder, where the build has put Qt's DLLs and platform plugin. No GPU: it runs everywhere.
+add_executable(cre_app_tests
+  app_tests_main.cpp
+  docs_test.cpp
+  recovery_folders_test.cpp
+  tutorial_steps_test.cpp)
+set_target_properties(cre_app_tests PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/src/app")
+add_dependencies(cre_app_tests cre) # its post-build steps copy the DLLs, plugins and docs
+target_link_libraries(cre_app_tests PRIVATE cre_help cre_recovery Catch2::Catch2)
+target_compile_definitions(cre_app_tests PRIVATE
+  CRE_TEST_SOURCE_DOCS_DIR="${PROJECT_SOURCE_DIR}/docs/user"
+  CRE_TEST_EXE_DIR="$<TARGET_FILE_DIR:cre>")
+cre_set_warnings(cre_app_tests)
+catch_discover_tests(cre_app_tests DISCOVERY_MODE PRE_TEST)
+
+# docs/user/hotkeys.md is generated from the default bindings (app/help/hotkey_sheet.h): it
+# must equal what `cre --write-hotkeys-doc` writes now. No window is shown and no Vulkan used.
+add_test(NAME cre_hotkeys_doc_is_current
+  COMMAND "${CMAKE_COMMAND}"
+    "-DCRE=$<TARGET_FILE:cre>"
+    "-DDOC=${PROJECT_SOURCE_DIR}/docs/user/hotkeys.md"
+    "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/hotkeys_generated.md"
+    -P "${PROJECT_SOURCE_DIR}/cmake/CheckHotkeysDoc.cmake")
+set_tests_properties(cre_hotkeys_doc_is_current PROPERTIES TIMEOUT 180)
+
+# The first-run tutorial (PRD M6 "first-run tutorial scene", ADR-030; app/smoke_tutorial.h):
+# first-run flag, the Tutorial panel's keyboard and names, Skip and Back, every step done
+# through real commands and synthetic input until the panel's last page, then Help > User
+# Guide and Hotkeys with every page the index links to.
+add_test(NAME cre_smoke_tutorial COMMAND cre --smoke-tutorial)
+set_tests_properties(cre_smoke_tutorial PROPERTIES LABELS gpu TIMEOUT 300)
 
 # Viewport smoke tests (PRD M0: "viewport shows a Vulkan-cleared surface"; M1: a mesh
 # is rendered). They need a display and a Vulkan driver, so they carry the `gpu` label;

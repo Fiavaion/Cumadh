@@ -10,7 +10,8 @@
 #   share/applications/cre.desktop     the menu entry, opening .cre files
 #   share/icons/hicolor/256x256/apps/cre.png
 #   share/mime/packages/cre.xml        the .cre type (application/x-cre)
-#   share/cre/assets, share/doc/cre    from CreInstall.cmake
+#   share/cre/assets, share/cre/docs,  from CreInstall.cmake
+#   share/doc/cre
 #
 # The libraries are left to linuxdeploy, which keeps a list of those every distribution has and
 # that must come from the system (glibc, X11 and xcb, fontconfig, the GPU's libGL and

@@ -2,18 +2,20 @@
 # a self-contained copy of Cré, the input of each platform's package:
 #
 #   Windows  flat (ADR-027): cre.exe at the prefix's root with everything it reads at run time
-#            beside it, as in the build tree: DLLs, Qt's plugins, qt.conf, assets/, licenses/.
+#            beside it, as in the build tree: DLLs, Qt's plugins, qt.conf, assets/, docs/, licenses/.
 #            Packaged by packaging/windows and tools/package_windows.py.
 #   macOS    Cre.app (ADR-029, cmake/CreInstallMacOS.cmake): Contents/MacOS/cre, the dylibs
 #            and the Vulkan loader and MoltenVK in Contents/Frameworks, Qt's plugins in
-#            Contents/PlugIns, assets, licences, icon and qt.conf in Contents/Resources.
+#            Contents/PlugIns, assets, docs, licences, icon and qt.conf in Contents/Resources.
 #            Packaged by tools/package_macos.sh.
 #   Linux    an FHS tree (ADR-029, cmake/CreInstallLinux.cmake): bin/cre, plugins/,
-#            share/cre/assets, share/doc/cre, the desktop file, icon and MIME type; the prefix
+#            share/cre/assets, share/cre/docs, share/doc/cre, the desktop file, icon and MIME type; the
+#            prefix
 #            is an AppDir's usr/, whose libraries linuxdeploy adds (tools/package_linux.sh).
 #
-# The app finds its stamps, stencils and environment through the assets folder of whichever
-# layout it runs from (app/alpha_shelf.h defaultAssetsDirectory); shaders (SPIR-V) and
+# The app finds its stamps, stencils, environment and tutorial scene through the assets folder of
+# whichever layout it runs from (app/alpha_shelf.h defaultAssetsDirectory), and the user guide
+# (docs/user, ADR-030) through the docs folder beside it (app/help/docs_locator.h); shaders (SPIR-V) and
 # interface translations (.qm) are compiled into the executable, so nothing else is looked up
 # by path. The install folder is read-only to the app: user data goes to QStandardPaths
 # locations (app/preferences/app_preferences.h). Packaging is release-only.
@@ -23,22 +25,25 @@ if(POLICY CMP0207)
   cmake_policy(SET CMP0207 NEW)
 endif()
 
-# Where each layout puts the executable, the assets, Cré's LICENSE and the third-party
-# licence texts, relative to the prefix.
+# Where each layout puts the executable, the assets, the user guide, Cré's LICENSE and the
+# third-party licence texts, relative to the prefix.
 if(WIN32)
   set(cre_bin_dir .)
   set(cre_assets_dir assets)
+  set(cre_guide_dir docs)
   set(cre_doc_dir .)
   set(cre_licenses_dir licenses)
 elseif(APPLE)
   set(cre_bundle_dir Cre.app/Contents)
   set(cre_bin_dir ${cre_bundle_dir}/MacOS)
   set(cre_assets_dir ${cre_bundle_dir}/Resources/assets)
+  set(cre_guide_dir ${cre_bundle_dir}/Resources/docs)
   set(cre_doc_dir ${cre_bundle_dir}/Resources)
   set(cre_licenses_dir ${cre_bundle_dir}/Resources/licenses)
 else()
   set(cre_bin_dir bin)
   set(cre_assets_dir share/cre/assets)
+  set(cre_guide_dir share/cre/docs)
   set(cre_doc_dir share/doc/cre)
   set(cre_licenses_dir share/doc/cre/licenses)
 endif()
@@ -56,6 +61,9 @@ install(TARGETS cre
   COMPONENT cre)
 install(DIRECTORY "${PROJECT_SOURCE_DIR}/assets/"
   DESTINATION ${cre_assets_dir}
+  COMPONENT cre)
+install(DIRECTORY "${PROJECT_SOURCE_DIR}/docs/user/"
+  DESTINATION ${cre_guide_dir}
   COMPONENT cre)
 install(FILES "${PROJECT_SOURCE_DIR}/LICENSE"
   DESTINATION ${cre_doc_dir}

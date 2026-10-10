@@ -1,5 +1,5 @@
 # cre_recovery: sessions, autosave folders and crash recovery on disk (recovery.h, ADR-028).
-# Qt Core only, so its unit tests (tests/app, cre_recovery_tests) need no window.
+# Qt Core only, so its unit tests (tests/app, cre_app_tests) need no window.
 add_library(cre_recovery STATIC
   recovery.h
   recovery.cpp)
@@ -7,6 +7,23 @@ target_include_directories(cre_recovery PUBLIC "${PROJECT_SOURCE_DIR}/src")
 target_compile_features(cre_recovery PUBLIC cxx_std_20)
 target_link_libraries(cre_recovery PUBLIC Qt6::Core PRIVATE spdlog::spdlog)
 cre_set_warnings(cre_recovery)
+
+# cre_help: the parts of the in-app help that need no main window (ADR-030): finding the user
+# guide, its window, and the tutorial's step rules. A library so that cre_app_tests
+# (tests/app) can test them without the whole application.
+add_library(cre_help STATIC
+  help/docs_locator.h
+  help/docs_locator.cpp
+  help/help_browser.h
+  help/help_browser.cpp
+  help/tutorial_steps.h
+  help/tutorial_steps.cpp)
+set_target_properties(cre_help PROPERTIES AUTOMOC ON)
+target_include_directories(cre_help PUBLIC "${PROJECT_SOURCE_DIR}/src")
+target_link_libraries(cre_help PUBLIC Qt6::Widgets)
+# The source tree's guide, for a build run in place (help/docs_locator.h).
+target_compile_definitions(cre_help PRIVATE CRE_SOURCE_DOCS_DIR="${PROJECT_SOURCE_DIR}/docs/user")
+cre_set_warnings(cre_help)
 
 # cre: the Qt application, the only layer that uses Qt. Vulkan is reached through Qt's
 # QVulkanInstance, which loads the Vulkan loader at run time and gives the viewport its
@@ -52,6 +69,15 @@ add_executable(cre
   guide_stroke_job.h
   guide_stroke_job.cpp
   main_window_guides.cpp
+  help/hotkey_sheet.h
+  help/hotkey_sheet.cpp
+  help/tutorial_controller.h
+  help/tutorial_controller.cpp
+  help/tutorial_dock.h
+  help/tutorial_dock.cpp
+  main_window_help.cpp
+  smoke_tutorial.h
+  smoke_tutorial.cpp
   smoke_guides.h
   smoke_guides.cpp
   brush_presets.h
@@ -238,10 +264,16 @@ target_compile_definitions(cre PRIVATE CRE_SOURCE_ASSETS_DIR="${PROJECT_SOURCE_D
 add_custom_command(TARGET cre POST_BUILD
   COMMAND "${CMAKE_COMMAND}" -E copy_directory_if_different "${PROJECT_SOURCE_DIR}/assets" "$<TARGET_FILE_DIR:cre>/assets"
   VERBATIM)
+# The user guide (ADR-030), beside the executable as the installed layouts have it
+# (app/help/docs_locator.h), so the build tree shows the same pages as an installed copy.
+add_custom_command(TARGET cre POST_BUILD
+  COMMAND "${CMAKE_COMMAND}" -E copy_directory_if_different "${PROJECT_SOURCE_DIR}/docs/user" "$<TARGET_FILE_DIR:cre>/docs"
+  VERBATIM)
 # Qt6::GuiPrivate gives smoke_tablet.cpp QWindowSystemInterface, the entry point Qt's
 # platform plugins use for input: Qt has no public way to inject tablet events.
 target_link_libraries(cre PRIVATE
-  cre_core cre_sculpt cre_paint cre_bake cre_remesh cre_uv cre_io cre_render cre_platform cre_platform_gui cre_recovery
+  cre_core cre_sculpt cre_paint cre_bake cre_remesh cre_uv cre_io cre_render cre_platform cre_platform_gui
+  cre_recovery cre_help
   Qt6::Gui Qt6::GuiPrivate Qt6::Widgets Vulkan::Headers)
 cre_set_warnings(cre)
 if(WIN32)
@@ -252,6 +284,7 @@ endif()
 # Build target `update_translations` runs lupdate to refresh the .ts files from tr()
 # calls; the build runs lrelease and embeds the .qm files under :/i18n.
 qt_add_translations(TARGETS cre
+  SOURCE_TARGETS cre cre_help # cre_help's strings are shown in cre, which holds the .qm files
   TS_FILES
     "${PROJECT_SOURCE_DIR}/translations/cre_en.ts"
     "${PROJECT_SOURCE_DIR}/translations/cre_ga.ts"

@@ -1,0 +1,69 @@
+# Preferences
+
+[Back to the guide](index.md)
+
+**Edit > Preferences…** (`Ctrl+,`; on a Mac it is in the application menu) opens the
+preferences. Changes
+apply when you click **OK**.
+
+## Interface
+
+- **Navigation scheme**: **Maya** (the default, as in Mudbox), **ZBrush** or **Blender**. The
+  text under the list shows the chosen scheme's mouse buttons; the [Hotkeys](hotkeys.md) page
+  lists all three.
+- **Tumble on object**: clicking with the scheme's pivot button (Maya: `Alt` + middle click)
+  makes the point under the cursor the centre you tumble around.
+- **Wheel zooms toward the cursor**: off zooms toward the middle of the view.
+
+## Hotkeys
+
+Every command in the menus can have a key.
+
+- Type in the search box to find a command or a key.
+- **Change…** (or Enter) and then press the new key; Esc cancels. **Clear** removes a key,
+  **Reset** puts back the default and **Reset All** puts back every default.
+- If the key is already used, Cré asks whether to move it. Cré will not accept the dialog while
+  two commands share a key, since then neither would work; the **Status** column shows the
+  clash.
+- **Export…** saves your keys as a file and **Import…** loads one, for example to take your
+  keys from one lab computer to another.
+
+The [Hotkeys](hotkeys.md) page lists every default key.
+
+## Tablet
+
+On Windows, **Tablet API** chooses how Cré reads your pen:
+
+- **Windows Ink** (recommended) works with most pens and tablets.
+- **Wintab** is for older Wacom-compatible drivers. Use it only if pen pressure does not work
+  with Windows Ink; it needs the tablet maker's driver.
+
+On macOS and Linux, Cré uses the system's own tablet support and there is nothing to choose.
+**View > Tablet Diagnostics** (`Ctrl+Shift+T`) shows the pen's pressure, tilt and event rate
+live, which helps to check a tablet. See [Troubleshooting](troubleshooting.md).
+
+## General
+
+Autosave's interval is set here ([Saving, exporting and recovery](saving-and-exporting.md)).
+
+## Where Cré keeps your settings
+
+| | Settings folder |
+|---|---|
+| Windows | `%LOCALAPPDATA%\Cre` |
+| macOS | `~/Library/Preferences/Cre` |
+| Linux | `~/.config/Cre` |
+
+In it: `preferences.ini` (your choices and recent projects), `hotkeys.json` (your keys),
+`navigation/` (extra navigation schemes), and `stamps/`, `stencils/` and `brushes/` (stamps,
+stencils and brush presets you added). Deleting the folder while Cré is closed puts every
+setting back to its default (it does not touch your projects).
+
+## Language
+
+Cré's interface is prepared for English and Irish and follows your system's language; the
+Irish translation is still being written, so untranslated text shows in English. To choose a
+language yourself, start Cré with `--language`, for example `cre --language ga` (Irish) or
+`cre --language en` (English). This guide is in English only for now.
+
+Next: [Hotkeys](hotkeys.md)
