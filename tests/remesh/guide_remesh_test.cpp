@@ -19,6 +19,7 @@
 #include <cmath>
 #include <cstdio>
 #include <optional>
+#include <span>
 
 using namespace cre;
 using namespace cre::remesh;
@@ -99,29 +100,48 @@ TEST_CASE("Curve density makes the quads along guide curves smaller", "[remesh][
     const Run dense = remeshHead(48, kQuads, loops, 3.0f);
     const float band = halfSide(plain.base, kQuads);
     const GuideField field(loops, 2.0f * band);
-    const auto meanEdgeNearCurves = [&](const Mesh& mesh) {
-        double sum = 0.0;
-        std::size_t count = 0;
+    // The mean edge within `band` of a curve, and beyond the field's reach (two bands).
+    struct Edges {
+        double near = 0.0;
+        double far = 0.0;
+    };
+    const auto meanEdges = [&](const Mesh& mesh) {
+        double sums[2] = {0.0, 0.0};
+        std::size_t counts[2] = {0, 0};
         for (uint32_t f = 0; f < mesh.faceCount(); ++f) {
             const std::span<const uint32_t> v = mesh.faceVertices(f);
             for (std::size_t k = 0; k < v.size(); ++k) {
                 const Vec3 a = mesh.positions[v[k]];
                 const Vec3 b = mesh.positions[v[(k + 1) % v.size()]];
                 const GuideField::Nearest closest = field.nearest((a + b) * 0.5f);
-                if (closest.found && closest.distance <= band) {
-                    sum += length(b - a);
-                    ++count;
+                const int which = !closest.found ? 1 : closest.distance <= band ? 0 : -1;
+                if (which >= 0) {
+                    sums[which] += length(b - a);
+                    ++counts[which];
                 }
             }
         }
-        return count == 0 ? 0.0 : sum / static_cast<double>(count);
+        Edges edges;
+        edges.near = counts[0] == 0 ? 0.0 : sums[0] / static_cast<double>(counts[0]);
+        edges.far = counts[1] == 0 ? 0.0 : sums[1] / static_cast<double>(counts[1]);
+        return edges;
     };
-    const double plainEdge = meanEdgeNearCurves(plain.base);
-    const double denseEdge = meanEdgeNearCurves(dense.base);
-    std::printf("guide density 3: mean edge near the curves %.4f (density 1: %.4f), %u faces (%u)\n",
-                denseEdge, plainEdge, dense.base.faceCount(), plain.base.faceCount());
-    REQUIRE(plainEdge > 0.0);
-    CHECK(denseEdge < 0.8 * plainEdge);
+    const Edges plainEdges = meanEdges(plain.base);
+    const Edges denseEdges = meanEdges(dense.base);
+    std::printf(
+        "guide density 3: mean edge near the curves %.4f, away %.4f (density 1: %.4f, %.4f), %u faces "
+        "(%u)\n",
+        denseEdges.near, denseEdges.far, plainEdges.near, plainEdges.far, dense.base.faceCount(),
+        plain.base.faceCount());
+    REQUIRE(plainEdges.near > 0.0);
+    REQUIRE(plainEdges.far > 0.0);
+    REQUIRE(denseEdges.far > 0.0);
+    // Density 3 shortens the edges near the curves, both outright and against the edges away
+    // from them. QuadriFlow's std::shuffle differs between standard libraries, and so do the
+    // quads (near: MSVC 0.78 of density 1's, libstdc++ 0.86; near over away: 0.84 and 0.87):
+    // bars both meet, where density 1 against itself measures 1.
+    CHECK(denseEdges.near < 0.9 * plainEdges.near);
+    CHECK(denseEdges.near / denseEdges.far < 0.92 * (plainEdges.near / plainEdges.far));
     CHECK(dense.base.faceCount() < 2 * kQuads); // the density is normalised: near the target
 }
 
