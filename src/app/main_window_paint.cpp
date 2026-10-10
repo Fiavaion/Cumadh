@@ -4,6 +4,7 @@
 // and what turns on with paint mode. Their place among the docks is arrangeDocks'
 // (main_window_alphas.cpp).
 
+#include "app/brush_dock.h"
 #include "app/channel_setup_dialog.h"
 #include "app/dock_panels.h"
 #include "app/hotkeys.h"
@@ -19,6 +20,7 @@
 
 #include <QAction>
 #include <QActionGroup>
+#include <QDockWidget>
 #include <QMenu>
 #include <QMenuBar>
 #include <QMessageBox>
@@ -42,8 +44,8 @@ void MainWindow::createPaintPanels(QMenu* viewMenu) {
     auto* paintMenu = new QMenu(tr("Paint"), this);
     menuBar()->insertMenu(viewMenu->menuAction(), paintMenu);
     // Paint mode: strokes paint instead of sculpting. MUDBOX_PARITY §8 lists no key for it
-    // (§8 "Tab: cycle sculpt/paint tool trays" is a should, and Tab moves the keyboard
-    // focus); P is free in the default table and remappable like every hotkey.
+    // (its Tab cycles the tool trays, below); P is free in the default table and remappable
+    // like every hotkey.
     QAction* paintMode =
         addCommand(paintMenu, QStringLiteral("paint.mode"), tr("Paint &Mode"), QStringLiteral("P"),
                    tr("Paint the current channel instead of sculpting (choose a sculpt brush to "
@@ -110,6 +112,31 @@ void MainWindow::createPaintPanels(QMenu* viewMenu) {
     m_paintLayersDock = new PaintLayersDock(m_paint, m_levels, paintMenu, m_hotkeys, setUp, this);
     addDockWidget(Qt::RightDockWidgetArea, m_paintToolsDock);
     addDockWidget(Qt::RightDockWidgetArea, m_paintLayersDock);
+
+    // MUDBOX_PARITY §8 "Tab: cycle sculpt/paint tool trays": the next tray (Sculpt Tools,
+    // Paint Tools, which share one place, arrangeDocks) to the front; the keyboard focus stays
+    // where it is, so sculpting goes on. The key belongs to the viewport alone (a widget
+    // shortcut on it, and eventFilter for keys the viewport window receives): in panels and
+    // dialogs Tab keeps moving the keyboard focus, and from the viewport Ctrl+Tab and Shift+Tab
+    // do (.claude/rules/accessibility.md, no keyboard traps).
+    m_nextTrayAction = addCommand(viewMenu, QStringLiteral("view.nextToolTray"), tr("Next Tool Tra&y"),
+                                  QStringLiteral("Tab"),
+                                  tr("Bring the next tool tray (Sculpt Tools, Paint Tools) to the front"));
+    m_nextTrayAction->setShortcutContext(Qt::WidgetShortcut);
+    centralWidget()->addAction(m_nextTrayAction);
+    connect(m_nextTrayAction, &QAction::triggered, this, [this] {
+        const std::array<QDockWidget*, 2> trays = {m_brushDock, m_paintToolsDock};
+        std::size_t next = 0; // the first tray when none is on screen
+        for (std::size_t i = 0; i < trays.size(); ++i) {
+            if (panelOnScreen(trays[i])) {
+                next = (i + 1) % trays.size();
+            }
+        }
+        trays[next]->show();
+        trays[next]->raise();
+        //: %1 a panel's title, such as "Paint Tools"
+        statusBar()->showMessage(tr("Tool tray: %1").arg(trays[next]->windowTitle()), 5'000);
+    });
 
     // Painting shows only in lit shading, with the material and lights at hand: paint mode
     // turns Lit Shading on, and Lit Shading (by either way) opens the Material and Lights

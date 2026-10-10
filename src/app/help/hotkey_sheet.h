@@ -9,8 +9,8 @@
 // The page lists the mouse and held keys (fixed in the stroke and navigation code, not in
 // the hotkey table), then every command with a default key, grouped by menu, with a column
 // saying whether it matches Mudbox's default (§8), then the commands without a default key,
-// then §8 keys Cré does not have. It is English, like the rest of the guide (docs/user is
-// English-only for now, TD-041).
+// then how Tab shares the viewport with the keyboard focus. It is English, like the rest of
+// the guide (docs/user is English-only for now, TD-041).
 
 #include <QString>
 

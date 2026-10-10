@@ -171,6 +171,7 @@ class MainWindow final : public QMainWindow {
     void closeEvent(QCloseEvent* event) override;
 
   private:
+    // Tab out of the viewport window into the panels (eventFilter).
     void focusNextWidgetFromViewport(bool backward);
     void createMenus();
     void createMeshMenu();
@@ -279,6 +280,7 @@ class MainWindow final : public QMainWindow {
     QAction* m_gridAction = nullptr;
     QAction* m_groundPlaneAction = nullptr;
     QAction* m_orthographicAction = nullptr;
+    QAction* m_nextTrayAction = nullptr; // §8 Tab, the viewport's (main_window_paint.cpp)
     QString m_lastImportDirectory;
     TutorialController* m_tutorial = nullptr;
     HelpBrowser* m_helpBrowser = nullptr;

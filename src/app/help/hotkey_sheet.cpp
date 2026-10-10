@@ -63,6 +63,7 @@ constexpr ParityKey kParity[] = {
     {"camera.storeBookmark8", "Ctrl+8"},
     {"camera.storeBookmark9", "Ctrl+9"},
     {"view.orthographic", "Space"},
+    {"view.nextToolTray", "Tab"},
     {"layer.delete", "Delete"},
     {"file.save", "Ctrl+S"},
     {"file.open", "Ctrl+O"},
@@ -289,10 +290,12 @@ QString hotkeySheetMarkdown(const HotkeyManager& hotkeys) {
     }
     out += QLatin1Char('\n');
 
-    out += QStringLiteral("## Mudbox keys Cré does not have\n\n");
+    out += QStringLiteral("## Tab and the keyboard focus\n\n");
     out += QStringLiteral(
-        "- `Tab` (cycle the sculpt and paint tool trays): in Cré, Tab moves the keyboard focus "
-        "between panels. Paint Mode is `P`.\n");
+        "- In the viewport, `Tab` brings the next tool tray (Sculpt Tools, Paint Tools) to the front, as in "
+        "Mudbox. Paint Mode is `P`.\n"
+        "- In panels and dialogs, `Tab` and `Shift+Tab` move the keyboard focus. From the viewport, "
+        "`Ctrl+Tab` moves it to the panels and `Shift+Tab` back.\n");
     return out;
 }
 

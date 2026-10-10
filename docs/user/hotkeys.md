@@ -110,6 +110,7 @@ Preferences > Interface chooses the navigation scheme. Maya is the default and w
 | `W` | Wireframe | View | Same |
 | `G` | Grid | View | Not in Mudbox |
 | `L` | Lit Shading (PBR) | View | Not in Mudbox |
+| `Tab` | Next Tool Tray | View | Same |
 | `Space` | Orthographic | View | Same |
 | `Num+1` | Front | View > Orthographic Views | Not in Mudbox |
 | `Ctrl+Num+1` | Back | View > Orthographic Views | Not in Mudbox |
@@ -168,6 +169,7 @@ These have no key until you give them one in Preferences > Hotkeys.
 - **View:** Ground Plane, Objects Panel, Layers Panel, Sculpt Tools Panel, Paint Tools Panel, Paint Layers Panel, Falloff Panel, Stamps Panel, Stencils Panel, Brush Presets Panel, Material Panel, Lights Panel, UV Layout Panel, Camera Panel, Close Panel
 - **Help:** Hotkeys, Start Tutorial
 
-## Mudbox keys Cré does not have
+## Tab and the keyboard focus
 
-- `Tab` (cycle the sculpt and paint tool trays): in Cré, Tab moves the keyboard focus between panels. Paint Mode is `P`.
+- In the viewport, `Tab` brings the next tool tray (Sculpt Tools, Paint Tools) to the front, as in Mudbox. Paint Mode is `P`.
+- In panels and dialogs, `Tab` and `Shift+Tab` move the keyboard focus. From the viewport, `Ctrl+Tab` moves it to the panels and `Shift+Tab` back.

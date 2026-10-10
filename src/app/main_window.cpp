@@ -69,12 +69,16 @@ MainWindow::MainWindow(QVulkanInstance* vulkan)
     // The container takes ownership of the viewport window and sizes it with the layout.
     QWidget* container = QWidget::createWindowContainer(m_viewport, this);
     container->setAccessibleName(tr("3D viewport"));
+    container->setAccessibleDescription(
+        tr("Ctrl+Tab moves the keyboard focus to the panels, Shift+Tab back; Tab brings the next tool tray "
+           "to the front"));
     container->setFocusPolicy(Qt::StrongFocus);
     setCentralWidget(container);
     connect(m_viewport, &VulkanViewport::renderError, this, &MainWindow::showRenderError);
     connect(m_viewport, &VulkanViewport::cameraChanged, this, &MainWindow::syncProjectionAction);
     m_navigator = new ViewportNavigator(m_viewport);
     m_viewport->installEventFilter(this); // Tab out of the viewport (eventFilter)
+    container->installEventFilter(this);  // and of its container, when the key lands there
     // Installed last, so its filter runs first and sees the input navigation consumes.
     m_pointerInput = new PointerInputRecorder(m_viewport);
 
@@ -192,12 +196,25 @@ void MainWindow::updateSceneActions() { m_importAction->setEnabled(sceneChangeRe
 bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
     // The viewport is a native child window, so Qt's Tab focus chain stops at it:
     // without this, keyboard users could not Tab from the viewport to the panels
-    // (.claude/rules/accessibility.md, no keyboard traps).
-    if (watched == m_viewport && event->type() == QEvent::KeyPress) {
+    // (.claude/rules/accessibility.md, no keyboard traps). Tab itself is the viewport's
+    // MUDBOX_PARITY §8 Next Tool Tray while that command has it (main_window_paint.cpp), so
+    // Ctrl+Tab moves the focus on from here (as from any control that takes Tab) and
+    // Shift+Tab (Ctrl+Shift+Tab too) back.
+    if ((watched == m_viewport || watched == centralWidget()) && event->type() == QEvent::KeyPress) {
         const auto* key = static_cast<QKeyEvent*>(event);
         const bool tab = key->key() == Qt::Key_Tab || key->key() == Qt::Key_Backtab;
-        if (tab && !(key->modifiers() & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier))) {
-            focusNextWidgetFromViewport(key->key() == Qt::Key_Backtab);
+        const Qt::KeyboardModifiers modifiers =
+            key->modifiers() & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier);
+        if (tab && (modifiers == Qt::NoModifier || modifiers == Qt::ControlModifier)) {
+            const bool backward = key->key() == Qt::Key_Backtab;
+            const bool trayKey = !backward && modifiers == Qt::NoModifier && m_nextTrayAction != nullptr &&
+                                 m_nextTrayAction->shortcut() == QKeySequence(Qt::Key_Tab);
+            if (trayKey) {
+                // The key reached the viewport window rather than the shortcut on its container.
+                m_nextTrayAction->trigger();
+            } else {
+                focusNextWidgetFromViewport(backward);
+            }
             return true;
         }
     }

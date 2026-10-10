@@ -10,6 +10,7 @@
 #include <QElapsedTimer>
 #include <QEventLoop>
 #include <QKeyEvent>
+#include <QMainWindow>
 #include <QSet>
 
 #include <map>
@@ -74,10 +75,16 @@ bool onScreen(const QWidget* widget) {
     return there == widget || widget->isAncestorOf(there);
 }
 
+// Moves the focus on from `target` as a keyboard user would: Tab, except from the viewport,
+// where Tab is MUDBOX_PARITY §8 Next Tool Tray and Ctrl+Tab moves on (MainWindow::eventFilter,
+// told in the viewport's accessible description).
 void pressTab(QWidget* target) {
-    QKeyEvent press(QEvent::KeyPress, Qt::Key_Tab, Qt::NoModifier);
+    const auto* window = qobject_cast<const QMainWindow*>(target->window());
+    const Qt::KeyboardModifiers modifiers =
+        window != nullptr && window->centralWidget() == target ? Qt::ControlModifier : Qt::NoModifier;
+    QKeyEvent press(QEvent::KeyPress, Qt::Key_Tab, modifiers);
     QCoreApplication::sendEvent(target, &press);
-    QKeyEvent release(QEvent::KeyRelease, Qt::Key_Tab, Qt::NoModifier);
+    QKeyEvent release(QEvent::KeyRelease, Qt::Key_Tab, modifiers);
     QCoreApplication::sendEvent(target, &release);
 }
 
