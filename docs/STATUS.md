@@ -12,6 +12,24 @@ DMG build, notarisation and launch (TD-035), the usability test (n >= 3), and pu
 the branches (ask first). **Then the final regression pass** (CLAUDE.md "Verification tiers":
 mutation testing, every platform and benchmark, the TECHNICAL_DEBT.md backlog).
 
+### Final regression pass: cross-platform fixes (2026-10-10)
+
+Audits found Linux (GCC 13) and Apple clang `-Werror` breaks and platform-fragile tests; CI is
+down, so a Linux container and a clang syntax pass stood in. Fixed: four GCC errors and six
+clang diagnostics; a POSIX file-time test bug; Auto UV stretch judged by L2 and a P99 (ADR-025
+amendment); QuadriFlow's per-library `std::shuffle` (kept, user decision) handled by remesh bars
+re-derived for MSVC and libstdc++ and the guide goldens compared on MSVC only (ADR-026
+amendment, TD-061); the Blender FBX check finds any version (5.2 runs); three smokes now fail on
+validation errors; `package_linux.sh` names each plugin folder and takes `CRE_QT_PREFIX`;
+**TD-021 closed**: remeshes whose QuadriFlow estimate (44 kB a quad + 0.8 kB a solved
+triangle) exceeds the memory budget are refused up front. LESSON-BUILD-028/029, LESSON-TEST-043.
+
+Verified: Windows MSVC debug non-GPU **672/672** (Blender check runs); clang mac-flags pass 312
+files, 0 diagnostics; clang-format clean; Linux container (Ubuntu 24.04, GCC 13, Qt 6.11.2):
+debug **700/700**, release **700/700** (2 skipped: Blender, a locale test), 0 compile errors;
+`cre_smoke_dirty_upload` flakes on lavapipe release (TD-062); AppImage built, AppDir `ldd` check
+clean, `--smoke` and `--smoke-render` pass under xvfb (TD-036 narrowed). Logged TD-061..TD-063.
+
 ### M6 review (2026-10-10)
 
 Verdict: M6 closable for a 1.0 Windows build once B1 is fixed. One fix pass:

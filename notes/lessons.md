@@ -637,3 +637,18 @@ retrospectively.
   crash-lost work without a prompt (M6 review). Recovery data is offered, marked with what the app
   inferred, and deleted by the user; automatic cleanup only for marked copies and only after a long
   age (recovery.h, ADR-028 amendment).
+- **LESSON-BUILD-028:** `std::shuffle` (like `std::uniform_int_distribution`) is specified by
+  its effect, not its algorithm, so the same `std::mt19937` seed gives a different order under
+  MSVC's library, libstdc++ and libc++. QuadriFlow shuffles its flow variables with it, so a remesh
+  is deterministic per standard library, not across platforms: an image golden or a tight bar
+  measured on Windows fails on Linux with equally valid quads (Linux check, 2026-10-10). Judge
+  remesh output by metrics with margin on every platform, and keep pixel goldens of it to the
+  library they were signed off on (ADR-026 amendment).
+- **LESSON-TEST-043:** `QFile::setFileTime` right after `QFile::write` sets the time on Windows
+  but not on POSIX: the write sits in QFile's buffer, and the flush at `close()` updates the file
+  again, so its modification time becomes "now". Flush before setting the time
+  (`recovery_folders_test.cpp`).
+- **LESSON-BUILD-029:** linuxdeploy's `--deploy-deps-only DIR` deploys the dependencies of the
+  files in DIR, not in its subfolders: given `usr/plugins` it found nothing, and the AppImage
+  lacked `libQt6XcbQpa.so.6`, which only the xcb plugin loads. Name each plugin folder
+  (`tools/package_linux.sh`), and keep the AppDir check that runs `ldd` on every ELF file.
