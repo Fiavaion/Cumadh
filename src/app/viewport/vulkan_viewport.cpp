@@ -47,6 +47,13 @@ VulkanViewport::VulkanViewport() {
     m_camera.yaw = 30.0f * kDegrees;
     m_camera.pitch = -15.0f * kDegrees;
     connect(this, &QWindow::screenChanged, this, &VulkanViewport::scaleChanged);
+    // The render thread paces by the screen's refresh rate (ADR-032): hand over the new one
+    // now, not with the next frame request.
+    connect(this, &QWindow::screenChanged, this, [this] {
+        if (m_renderThread) {
+            m_renderThread->setState(frameState(), false);
+        }
+    });
 }
 
 VulkanViewport::~VulkanViewport() { stopRendering(); }

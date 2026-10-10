@@ -149,6 +149,8 @@ add_executable(cre
   bench_layers.cpp
   bench_pacing.h
   bench_pacing.cpp
+  bench_pen.h
+  bench_pen.cpp
   bench_paint.h
   bench_paint.cpp
   bench_render.h
@@ -275,6 +277,7 @@ add_executable(cre
   viewport/render_thread.cpp
   viewport/render_thread_paint.cpp
   viewport/render_thread_readback.cpp
+  viewport/render_thread_stats.cpp
   viewport/render_thread_textures.cpp
   viewport/viewport_navigator.h
   viewport/viewport_navigator.cpp

@@ -32,7 +32,7 @@ void RenderThread::postTexturePatch(std::shared_ptr<const render::TexturePatch> 
         m_texturePatches.push_back(QueuedTexturePatch{std::move(patch), sourceNs, nowNs});
         if (sourceNs != 0) {
             m_strokeInputNs.store(nowNs); // pen input: one frame in flight (ADR-032)
-            m_patchComputeMs.push_back(nowNs > sourceNs ? static_cast<double>(nowNs - sourceNs) / 1e6 : 0.0);
+            record(m_patchComputeMs, nowNs > sourceNs ? static_cast<double>(nowNs - sourceNs) / 1e6 : 0.0);
         }
         m_frameRequested = true;
     }
@@ -92,8 +92,8 @@ uint64_t RenderThread::recordTexturePatches(FrameSlot& slot, uint64_t& earliestP
             spdlog::warn("A paint texture update of {} bytes could not be recorded and was dropped", bytes);
         }
     }
-    m_patchUploadMs.push_back(
-        std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count());
+    record(m_patchUploadMs,
+           std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count());
     return earliestSource;
 }
 

@@ -22,8 +22,10 @@ namespace {
 
 // Frame slots; while pen input arrives only one frame is in flight (ADR-032).
 constexpr uint32_t kFramesInFlight = FramePacer::kMaxFramesInFlight;
-// Frame stage records kept until a benchmark takes them; an app that never does stops at this.
-constexpr std::size_t kMaxFrameStages = 100'000;
+// How long the 1 ms timer resolution request outlives the last frame (ADR-032): long enough
+// to span the pauses of a stroke or an orbit, short enough that an idle viewport keeps the
+// default resolution and its power use.
+constexpr uint64_t kTimerResolutionHoldNs = 1'000'000'000;
 // Short, so a thread waiting for an image notices a stop request quickly.
 constexpr uint64_t kAcquireTimeoutNs = 100'000'000;
 
@@ -136,40 +138,11 @@ void RenderThread::postVertexPatch(std::size_t object, std::shared_ptr<const Ver
         m_patches.push_back(QueuedPatch{object, std::move(patch), sourceNs, nowNs});
         if (sourceNs != 0) {
             m_strokeInputNs.store(nowNs); // pen input: one frame in flight (ADR-032)
-            m_patchComputeMs.push_back(nowNs > sourceNs ? static_cast<double>(nowNs - sourceNs) / 1e6 : 0.0);
+            record(m_patchComputeMs, nowNs > sourceNs ? static_cast<double>(nowNs - sourceNs) / 1e6 : 0.0);
         }
         m_frameRequested = true; // a patch is there to be seen
     }
     m_wake.notify_all();
-}
-
-std::vector<double> RenderThread::takePatchUploadTimes() {
-    std::vector<double> times;
-    call([&](RenderContext*) { times = std::exchange(m_patchUploadMs, {}); });
-    return times;
-}
-
-std::vector<double> RenderThread::takePatchComputeTimes() {
-    const std::lock_guard lock(m_mutex);
-    return std::exchange(m_patchComputeMs, {});
-}
-
-std::vector<double> RenderThread::takePatchQueueTimes() {
-    std::vector<double> times;
-    call([&](RenderContext*) { times = std::exchange(m_patchQueueMs, {}); });
-    return times;
-}
-
-std::vector<FrameStages> RenderThread::takeFrameStages() {
-    std::vector<FrameStages> stages;
-    call([&](RenderContext*) { stages = std::exchange(m_frameStages, {}); });
-    return stages;
-}
-
-std::vector<double> RenderThread::takePatchLatencies() {
-    std::vector<double> latencies;
-    call([&](RenderContext*) { latencies = std::exchange(m_patchLatencyMs, {}); });
-    return latencies;
 }
 
 bool RenderThread::call(const Job& job, std::chrono::milliseconds timeout) {
@@ -219,39 +192,6 @@ bool RenderThread::call(const Job& job, std::chrono::milliseconds timeout) {
     return true;
 }
 
-bool RenderThread::setFrameTiming(bool on) {
-    bool ok = false;
-    call([&](RenderContext* context) {
-        m_gpuFrameTimes.clear();
-        if (context == nullptr) {
-            ok = !on;
-            return;
-        }
-        context->device.waitIdle(); // frames in flight still write to the old query pool
-        for (FrameSlot& slot : m_slots) {
-            slot.timed = false;
-        }
-        m_frameTimer.reset();
-        if (!on) {
-            ok = true;
-            return;
-        }
-        std::string error;
-        m_frameTimer = gpu::TimestampQueries::create(context->device, kFramesInFlight, error);
-        if (!m_frameTimer) {
-            spdlog::warn("Frame timing unavailable: {}", error);
-        }
-        ok = m_frameTimer != nullptr;
-    });
-    return ok;
-}
-
-std::vector<double> RenderThread::takeGpuFrameTimes() {
-    std::vector<double> times;
-    call([&](RenderContext*) { times = std::exchange(m_gpuFrameTimes, {}); });
-    return times;
-}
-
 // ---- The thread ---------------------------------------------------------------
 
 void RenderThread::run() {
@@ -268,11 +208,23 @@ void RenderThread::run() {
         // A frame waits for the pacer (ADR-032: at most two starts per refresh when present
         // does not pace); jobs, patches and paint jobs do not, so paint runs meanwhile.
         const auto frameDue = [this] { return steadyNs() >= m_pacer.nextFrameAtNs(m_state.refreshHz); };
+        // The pacing wait is a few milliseconds, which Windows only keeps with 1 ms timer
+        // resolution: hold that request while a frame is pending, drop it after a second idle.
         while (!hasWork() && !(canDraw() && frameDue())) {
+            const uint64_t now = steadyNs();
             if (canDraw()) {
+                if (!m_pacer.presentPaces()) {
+                    m_timerResolution.hold();
+                }
                 const uint64_t due = m_pacer.nextFrameAtNs(m_state.refreshHz);
-                const uint64_t now = steadyNs();
                 m_wake.wait_for(lock, std::chrono::nanoseconds(due > now ? due - now : 0));
+            } else if (m_timerResolution.held()) {
+                const uint64_t releaseAt = m_lastFrameStartNs + kTimerResolutionHoldNs;
+                if (now >= releaseAt) {
+                    m_timerResolution.release();
+                } else {
+                    m_wake.wait_for(lock, std::chrono::nanoseconds(releaseAt - now));
+                }
             } else {
                 m_wake.wait(lock);
             }
@@ -509,8 +461,8 @@ uint64_t RenderThread::recordPatches(FrameSlot& slot, uint64_t& earliestPosted) 
             spdlog::warn("A vertex update of {} bytes could not be recorded and was dropped", bytes);
         }
     }
-    m_patchUploadMs.push_back(
-        std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count());
+    record(m_patchUploadMs,
+           std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count());
     return earliestSource;
 }
 
@@ -673,16 +625,15 @@ RenderThread::FrameResult RenderThread::drawFrame(const FrameState& state, bool 
         const auto nowNs = static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(
                                                      std::chrono::steady_clock::now().time_since_epoch())
                                                      .count());
-        m_patchLatencyMs.push_back(nowNs > patchSource ? static_cast<double>(nowNs - patchSource) / 1e6
-                                                       : 0.0);
-        m_patchQueueMs.push_back(nowNs > patchPosted ? static_cast<double>(nowNs - patchPosted) / 1e6 : 0.0);
+        record(m_patchLatencyMs, nowNs > patchSource ? static_cast<double>(nowNs - patchSource) / 1e6 : 0.0);
+        record(m_patchQueueMs, nowNs > patchPosted ? static_cast<double>(nowNs - patchPosted) / 1e6 : 0.0);
     }
 
     const uint64_t presentStart = steadyNs();
     const gpu::SwapchainStatus presented = m_swapchain->present(imageIndex); // FIFO may block here
     stages.presentMs = msBetween(presentStart, steadyNs());
-    if (patchSource != 0 && m_frameStages.size() < kMaxFrameStages) { // benchmarks take them
-        m_frameStages.push_back(stages);
+    if (patchSource != 0) {
+        record(m_frameStages, stages);
     }
     switch (presented) {
     case gpu::SwapchainStatus::Ok:
@@ -761,6 +712,7 @@ void RenderThread::shutDown() {
         }
     }
     m_slots.clear();
+    m_timerResolution.release();
     m_renderer.reset();
     m_swapchain.reset(); // before the device; the surface stays with the window
     m_device.reset();

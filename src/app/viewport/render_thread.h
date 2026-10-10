@@ -43,6 +43,7 @@
 #include "core/scene/camera.h"
 #include "gpu/resources.h"
 #include "gpu/swapchain.h"
+#include "platform/timer_resolution.h"
 #include "render/paint_engine.h"
 #include "render/renderer.h"
 
@@ -297,6 +298,15 @@ class RenderThread {
     void runPaintJobs(std::vector<QueuedPaintJob>& jobs);
     void decodeReadback();
     void shutDown();
+    // Benchmark records (take*()) are kept until a benchmark takes them; a session that never
+    // does stops adding at kMaxRecords (TD-068).
+    static constexpr std::size_t kMaxRecords = 100'000;
+    template <typename T>
+    static void record(std::vector<T>& records, const T& value) {
+        if (records.size() < kMaxRecords) {
+            records.push_back(value);
+        }
+    }
 
     Setup m_setup;
     Callbacks m_callbacks;
@@ -342,6 +352,7 @@ class RenderThread {
     bool m_swapchainDirty = true;
     std::vector<double> m_gpuFrameTimes;
     FramePacer m_pacer;
+    platform::TimerResolutionRequest m_timerResolution; // held while self-paced frames are due
     uint64_t m_lastFrameStartNs = 0;
     std::vector<FrameStages> m_frameStages;
     gpu::Buffer m_readbackBuffer; // the copy of the frame that carried a readback
