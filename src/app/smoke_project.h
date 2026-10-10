@@ -14,13 +14,21 @@
 //      material, the lights and the camera, unmodified;
 //   5. Extract Texture Maps (normal and displacement, 16-bit PNG, level 0 from level 2):
 //      the tile files exist and the normal map is the material's Normal texture;
-//   6. Export as FBX: the file reads back with the level's vertex count;
-//   7. the Extract Texture Maps and Export dialogs: every control is a Tab stop with a
-//      name (its own, its label's or its text), and no two mnemonics clash;
-//   8. New Project: an empty scene, untitled and unmodified.
+//   6. Import Displacement Map as Layer (MUDBOX_PARITY §6, ADR-031) with that displacement
+//      map onto level 2: a new current layer of that name, level 2 moved and the frame
+//      changed; Edit > Undo brings back every position bit for bit and the frame before
+//      the import, Redo the imported positions bit for bit;
+//   7. Export as FBX: the file reads back with the level's vertex count;
+//   8. the Extract Texture Maps, Import Displacement Map and Export dialogs: every control
+//      is a Tab stop with a name (its own, its label's or its text), and no two mnemonics
+//      clash;
+//   9. New Project: an empty scene, untitled and unmodified.
+// With `outputDirectory` (--smoke-output) the frames of step 6 are saved there as PNG.
 // Exit code 0 means pass.
 
 #include "app/smoke_test.h"
+#include "core/math/vec.h"
+#include "render/renderer.h"
 
 #include <QObject>
 #include <QString>
@@ -28,6 +36,7 @@
 #include <QTimer>
 
 #include <functional>
+#include <map>
 #include <memory>
 #include <vector>
 
@@ -43,7 +52,7 @@ class ProjectSmokeTest final : public QObject {
     Q_OBJECT
 
   public:
-    explicit ProjectSmokeTest(MainWindow* window);
+    ProjectSmokeTest(MainWindow* window, QString outputDirectory);
     void start();
 
   private:
@@ -53,10 +62,16 @@ class ProjectSmokeTest final : public QObject {
         std::function<QString()> check; // empty: done; "wait": not yet; else the failure
     };
     void buildSteps();
+    // Step 6 (see above).
+    void addImportSteps();
+    // Asks for a frame and returns "wait" until it is read back, then keeps it as `name`
+    // (saved as PNG with an output folder) and returns empty, or the failure.
+    QString capture(const QString& name);
     void tick();
     void finish(SmokeResult result, const QString& message);
 
     MainWindow* m_window;
+    QString m_outputDirectory;
     QTemporaryDir m_folder;
     std::shared_ptr<Scene> m_original;
     std::vector<Step> m_steps;
@@ -69,6 +84,11 @@ class ProjectSmokeTest final : public QObject {
     int m_opened = -1;
     int m_extracted = -1;
     int m_exported = -1;
+    int m_imported = -1;
+    std::vector<Vec3> m_beforeImport; // level 2's positions
+    std::vector<Vec3> m_afterImport;
+    bool m_captureRequested = false;
+    std::map<QString, std::vector<render::Rgb8>> m_frames;
     QString m_jobFailure; // null until the failing job's done ran
     QString m_lastMessage;
 };

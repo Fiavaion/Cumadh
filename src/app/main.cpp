@@ -249,12 +249,12 @@ int main(int argc, char* argv[]) {
                                 "With --bench-render --bench-generate: give the torus UVs and textures."));
     const QCommandLineOption smokeOutputOption(
         QStringLiteral("smoke-output"),
-        QApplication::translate("main",
-                                "With --smoke-nav, --smoke-tablet, --smoke-multires, --smoke-layers, "
-                                "--smoke-freeze, --smoke-remesh, --smoke-guides, --smoke-stamps, "
-                                "--smoke-pbr, --smoke-paint or --smoke-uv: save the checked frames or "
-                                "panels as PNG files in <dir>. With --smoke-workflow: the folder the "
-                                "project is saved in."),
+        QApplication::translate("main", "With --smoke-nav, --smoke-tablet, --smoke-multires, --smoke-layers, "
+                                        "--smoke-freeze, --smoke-remesh, --smoke-guides, --smoke-stamps, "
+                                        "--smoke-pbr, --smoke-paint, --smoke-uv or --smoke-project: save the "
+                                        "checked frames or "
+                                        "panels as PNG files in <dir>. With --smoke-workflow: the folder the "
+                                        "project is saved in."),
         QStringLiteral("dir"));
     const QCommandLineOption languageOption(
         QStringLiteral("language"),
@@ -666,7 +666,7 @@ int main(int argc, char* argv[]) {
         paintTest = std::make_unique<cre::app::PaintSmokeTest>(&window, parser.value(smokeOutputOption));
         paintTest->start();
     } else if (smokeProject) {
-        projectTest = std::make_unique<cre::app::ProjectSmokeTest>(&window);
+        projectTest = std::make_unique<cre::app::ProjectSmokeTest>(&window, parser.value(smokeOutputOption));
         projectTest->start();
     } else if (smokePbr) {
         pbrTest = std::make_unique<cre::app::PbrSmokeTest>(&window, parser.value(smokeOutputOption),
