@@ -26,12 +26,14 @@
 #include <QComboBox>
 #include <QDialogButtonBox>
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QGroupBox>
 #include <QImage>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMap>
+#include <QMessageBox>
 #include <QPushButton>
 #include <QSet>
 
@@ -123,6 +125,25 @@ QString compareMeshes(const MultiresMesh& a, const MultiresMesh& b) {
 
 QString nameOf(QWidget* widget) {
     return widget->objectName().isEmpty() ? widget->metaObject()->className() : widget->objectName();
+}
+
+// The "Could not open project" box a failed open shows (ProjectController::showOpenFailure):
+// it must be there, say `plainWords`, carry the technical reason under Details, and is
+// closed here so it does not stay over the later steps.
+QString closeOpenFailureBox(QWidget* window, const QString& plainWords) {
+    auto* box = window->findChild<QMessageBox*>(QStringLiteral("project.openFailed"));
+    if (box == nullptr || !box->isVisible()) {
+        return QStringLiteral("no \"Could not open project\" box was shown");
+    }
+    const QString problem =
+        box->windowTitle() != QStringLiteral("Could not open project")
+            ? QStringLiteral("the box is titled \"%1\"").arg(box->windowTitle())
+        : !box->informativeText().contains(plainWords)
+            ? QStringLiteral("the box does not say \"%1\": %2").arg(plainWords, box->informativeText())
+        : box->detailedText().isEmpty() ? QStringLiteral("the box has no details")
+                                        : QString();
+    box->close(); // deletes it (WA_DeleteOnClose)
+    return problem;
 }
 
 QChar mnemonicOf(const QString& text) {
@@ -389,7 +410,34 @@ void ProjectSmokeTest::buildSteps() {
                            if (scene == nullptr || scene->objects.size() != 1) {
                                return QStringLiteral("the refused open changed the scene");
                            }
-                           return {};
+                           return closeOpenFailureBox(m_window, QStringLiteral("enough free memory"));
+                       }});
+    // QA 2026-10: a damaged file left only a terse status-bar message ("zip error -107").
+    m_steps.push_back({QStringLiteral("a damaged project is refused in plain words"),
+                       [=, this] {
+                           m_opened = -1;
+                           const QString damaged = m_folder.filePath(QStringLiteral("damaged.cre"));
+                           QFile in(path);
+                           QFile out(damaged);
+                           if (in.open(QIODevice::ReadOnly) && out.open(QIODevice::WriteOnly)) {
+                               out.write(in.read(in.size() / 2)); // cut short, as by a failed copy
+                           }
+                           out.close();
+                           project->open(damaged);
+                       },
+                       [=, this]() -> QString {
+                           if (m_opened < 0) {
+                               return kWait;
+                           }
+                           if (m_opened != 0) {
+                               return QStringLiteral("a file cut in half opened");
+                           }
+                           const Scene* scene = m_window->viewport()->scene();
+                           if (scene == nullptr || scene->objects.size() != 1 ||
+                               QFileInfo(project->currentPath()) != QFileInfo(path)) {
+                               return QStringLiteral("the refused open changed the scene or its file");
+                           }
+                           return closeOpenFailureBox(m_window, QStringLiteral("damaged or incomplete"));
                        }});
     m_steps.push_back({QStringLiteral("a job that runs out of memory reports it"),
                        [this] {
