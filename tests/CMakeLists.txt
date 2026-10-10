@@ -256,7 +256,7 @@ add_executable(cre_remesh_bench
   remesh/remesh_test_meshes.h
   remesh/remesh_test_meshes.cpp)
 target_include_directories(cre_remesh_bench PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/remesh")
-target_link_libraries(cre_remesh_bench PRIVATE cre_core cre_bake cre_remesh)
+target_link_libraries(cre_remesh_bench PRIVATE cre_core cre_bake cre_remesh cre_platform)
 cre_set_warnings(cre_remesh_bench)
 add_test(NAME cre_remesh_bench_small COMMAND cre_remesh_bench --triangles 50000 --faces 2000)
 set_tests_properties(cre_remesh_bench_small PROPERTIES LABELS bench TIMEOUT 300)

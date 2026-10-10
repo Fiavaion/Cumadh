@@ -10,10 +10,15 @@
 // time is reported beside it. The full run is by hand in a release build
 // (docs/STATUS.md); ctest runs a small mesh end to end.
 //
+// It also reports the process's peak memory through the quad remesh (steps 2-4, before
+// reprojection) above what it used before the remesh started: the measurement behind
+// remesh::estimateRemeshBytes (TD-021).
+//
 //   cre_remesh_bench [--triangles 2000000] [--faces 20000] [--seed 1] [--levels 0]
 //                    [--coarse <triangles per quad, 0: no pre-coarsening>] [--no-deviation]
 
 #include "core/math/bounds.h"
+#include "platform/process_memory.h"
 #include "remesh/remesh.h"
 #include "remesh_test_meshes.h"
 #include "remesh_test_support.h"
@@ -49,6 +54,7 @@ int main(int argc, char** argv) {
             deviation = false;
         }
     }
+    constexpr double kMiB = 1024.0 * 1024.0;
     const auto now = [] { return std::chrono::steady_clock::now(); };
     const auto seconds = [](auto a, auto b) { return std::chrono::duration<double>(b - a).count(); };
 
@@ -61,8 +67,16 @@ int main(int argc, char** argv) {
     options.seed = seed;
     options.levels = levels;
     options.coarseTrianglesPerQuad = coarse;
+    // Peak memory: the high-water mark when reprojection starts (progress 0.6) minus the
+    // memory in use before the remesh (the scan itself).
+    const auto memory = [] { return platform::processMemory().value_or(platform::ProcessMemory{}); };
+    const uint64_t startBytes = memory().usedBytes;
+    uint64_t quadPeakBytes = 0;
     remesh::RemeshControl control;
     control.progress = [&](double fraction) {
+        if (fraction >= 0.6 && quadPeakBytes == 0) {
+            quadPeakBytes = memory().peakBytes;
+        }
         std::fprintf(stderr, "%.3f s: %.3f\n", seconds(t1, now()), fraction);
     };
     const remesh::RemeshResult result = remesh::remeshSurface(source, options, {}, control);
@@ -86,7 +100,8 @@ int main(int argc, char** argv) {
     const bool detailPass = deviation && d.max < 0.002 * diagonal;
     std::printf(
         "{\"input_triangles\": %zu, \"input_vertices\": %u, \"target_faces\": %u, \"threads\": %u, "
-        "\"coarsened_triangles\": %llu, \"coarsen_s\": %.3f, "
+        "\"coarsened_triangles\": %llu, \"coarsen_s\": %.3f, \"start_mib\": %.1f, "
+        "\"quad_peak_above_start_mib\": %.1f, \"quad_estimate_mib\": %.1f, "
         "\"generate_s\": %.3f, \"quad_remesh_s\": %.3f, \"reproject_s\": %.3f, \"total_s\": %.3f, "
         "\"base\": {\"faces\": %llu, \"quads\": %llu, \"triangles\": %llu, \"quad_fraction\": %.5f, "
         "\"non_manifold_edges\": %llu, \"boundary_edges\": %llu, \"inconsistent_edges\": %llu}, "
@@ -96,7 +111,9 @@ int main(int argc, char** argv) {
         "\"pass\": {\"time_under_30_s\": %s, \"quads_98_percent\": %s, \"no_non_manifold_edges\": %s, "
         "\"detail_under_0_2_percent\": %s}}\n",
         source.surface.faces.size(), source.surface.vertexCount(), faces, std::thread::hardware_concurrency(),
-        static_cast<unsigned long long>(r.coarsenedTriangles), r.coarsenSeconds, seconds(t0, t1),
+        static_cast<unsigned long long>(r.coarsenedTriangles), r.coarsenSeconds, startBytes / kMiB,
+        quadPeakBytes > startBytes ? static_cast<double>(quadPeakBytes - startBytes) / kMiB : 0.0,
+        static_cast<double>(remesh::estimateRemeshBytes(source.surface, options)) / kMiB, seconds(t0, t1),
         r.quadSeconds, r.reprojectSeconds, seconds(t1, t2), static_cast<unsigned long long>(r.base.faces()),
         static_cast<unsigned long long>(r.base.quads), static_cast<unsigned long long>(r.base.triangles),
         r.base.quadFraction(), static_cast<unsigned long long>(r.base.nonManifoldEdges),

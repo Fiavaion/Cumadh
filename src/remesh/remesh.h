@@ -69,8 +69,16 @@ struct RemeshResult {
     RemeshReport report;
 };
 
+// The memory a remesh of `surface` with `options` is expected to take at its peak before
+// reprojection (steps 2-4: the triangulated copy, pre-coarsening and QuadriFlow, whose split
+// mesh, field hierarchy and flow graphs grow with the target), beyond the source itself. A
+// conservative linear fit of cre_remesh_bench's measured peaks (TECHNICAL_DEBT.md TD-021).
+uint64_t estimateRemeshBytes(const Mesh& surface, const RemeshOptions& options);
+
 // Remeshes `source` (see above). `levels` sets the reprojection's level count, memory budget
 // and what else the budget must cover; options.levels, when not 0, overrides its count.
+// With a CPU budget, a remesh whose estimate (estimateRemeshBytes), with the source and
+// levels.heldElsewhere, exceeds it is refused before any work, saying how much it needs.
 // Never throws: failures, out-of-memory included, come back in `error`.
 RemeshResult remeshSurface(const RemeshSource& source, const RemeshOptions& options, ReprojectSettings levels,
                            const RemeshControl& control);

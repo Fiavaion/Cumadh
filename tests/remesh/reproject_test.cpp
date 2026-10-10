@@ -17,6 +17,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <atomic>
+#include <chrono>
 #include <random>
 
 using namespace cre;
@@ -182,15 +183,51 @@ TEST_CASE("Reprojection stops at the memory budget", "[remesh]") {
     source.surface = remesh_test::makeScanLikeMesh(20000);
     RemeshOptions options;
     options.targetFaces = 500;
-    options.levels = 4;
+    options.levels = 6; // 2 M faces at the top: far over the budget
     ReprojectSettings levels;
-    levels.budget.cpuBytes = 8u << 20; // 8 MB: room for a level or two of 500 quads
+    // Room for QuadriFlow (the remesh is refused without it) and 8 MB more: after QuadriFlow
+    // has freed its memory, room for the first few levels of 500 quads, not all six.
+    levels.budget.cpuBytes = estimateRemeshBytes(source.surface, options) + (8u << 20);
     const RemeshResult result = remeshSurface(source, options, levels, {});
     INFO(result.error);
     REQUIRE(result.ok);
     CHECK(result.report.limitedByMemory);
-    CHECK(result.report.levels < 4);
+    CHECK(result.report.levels < 6);
     CHECK(result.mesh->highestLevel() == result.report.levels);
+}
+
+TEST_CASE("A remesh target the memory budget cannot hold is refused before QuadriFlow", "[remesh]") {
+    // TD-021: QuadriFlow's own peak grows with the target (tens of kB a quad), outside the
+    // reprojection's level guard.
+    RemeshSource source;
+    source.surface = remesh_test::makeScanLikeMesh(4000);
+    RemeshOptions options;
+    options.targetFaces = 200;
+    const uint64_t small = estimateRemeshBytes(source.surface, options);
+    options.targetFaces = 2'000'000; // the Remesh dialog's maximum
+    const uint64_t huge = estimateRemeshBytes(source.surface, options);
+    CHECK(huge > 50ull * 1000 * 1000 * 1000); // ~90 GB: no lab machine holds it
+    CHECK(small < 64u << 20);
+
+    ReprojectSettings levels;
+    levels.budget.cpuBytes = 1ull << 30; // 1 GiB
+    levels.heldElsewhere = 100u << 20;
+    const auto start = std::chrono::steady_clock::now();
+    const RemeshResult refused = remeshSurface(source, options, levels, {});
+    const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+    INFO(refused.error);
+    CHECK_FALSE(refused.ok);
+    CHECK_FALSE(refused.mesh.has_value());
+    CHECK(refused.error.find("2000000 quads") != std::string::npos);
+    CHECK(refused.error.find("choose fewer target quads") != std::string::npos);
+    CHECK(seconds < 1.0); // refused up front, not after QuadriFlow ran
+
+    // A target that fits the same budget runs.
+    options.targetFaces = 200;
+    options.levels = 1;
+    const RemeshResult fits = remeshSurface(source, options, levels, {});
+    INFO(fits.error);
+    CHECK(fits.ok);
 }
 
 TEST_CASE("A remeshed object saves to a project and opens the same", "[remesh][io]") {

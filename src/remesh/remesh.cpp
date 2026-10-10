@@ -12,8 +12,10 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdio>
 #include <exception>
 #include <new>
+#include <string>
 #include <utility>
 
 namespace cre::remesh {
@@ -110,6 +112,17 @@ RemeshControl part(const RemeshControl& control, double from, double to) {
     return sub;
 }
 
+uint64_t meshBytes(const Mesh& mesh) {
+    return mesh.positions.capacity() * sizeof(Vec3) + mesh.faces.capacity() * sizeof(Face) +
+           mesh.corners.capacity() * sizeof(uint32_t) + mesh.freeze.capacity() * sizeof(float);
+}
+
+std::string gigabytes(uint64_t bytes) {
+    char text[32];
+    std::snprintf(text, sizeof text, "%.1f GB", static_cast<double>(bytes) / 1e9);
+    return text;
+}
+
 RemeshResult run(const RemeshSource& source, const RemeshOptions& options, ReprojectSettings levels,
                  const RemeshControl& control) {
     using Clock = std::chrono::steady_clock;
@@ -117,6 +130,21 @@ RemeshResult run(const RemeshSource& source, const RemeshOptions& options, Repro
     RemeshReport& report = result.report;
     report.sourceFaces = source.surface.faceCount();
     const auto start = Clock::now();
+
+    // TD-021: refuse a target the memory budget cannot hold before QuadriFlow pages the
+    // machine (its own peak is not covered by the reprojection's level guard).
+    if (levels.budget.cpuBytes != 0) {
+        const uint64_t needed = estimateRemeshBytes(source.surface, options);
+        const uint64_t held = levels.heldElsewhere + meshBytes(source.surface);
+        if (held + needed > levels.budget.cpuBytes) {
+            const uint64_t left = levels.budget.cpuBytes > held ? levels.budget.cpuBytes - held : 0;
+            result.error = "a remesh to " + std::to_string(options.targetFaces) + " quads would need about " +
+                           gigabytes(needed) + " of memory, and the memory budget (" +
+                           gigabytes(levels.budget.cpuBytes) + ") leaves " + gigabytes(left) +
+                           " beside the current mesh and its undo history: choose fewer target quads";
+            return result;
+        }
+    }
 
     Mesh tri = triangulated(source.surface);
     if (tri.faceCount() == 0) {
@@ -261,6 +289,31 @@ RemeshResult run(const RemeshSource& source, const RemeshOptions& options, Repro
 }
 
 } // namespace
+
+uint64_t estimateRemeshBytes(const Mesh& surface, const RemeshOptions& options) {
+    // Fitted to cre_remesh_bench's peaks (Windows release, peak commit charge above the start;
+    // 200 to 200 000 quads on 4 k to 2 M triangles; TECHNICAL_DEBT.md TD-021): about 36 kB a
+    // target quad (QuadriFlow's split mesh, its hierarchy, the flow graphs and the output) and
+    // 0.6 kB a triangle QuadriFlow solves on, with no fixed part worth the name. Each term is
+    // rounded up by a quarter or more, so the estimate is 18-37 % above every peak measured
+    // from 2 000 quads up (7.6 GiB measured at 200 000 quads on 2 M triangles, 9.8 GiB
+    // estimated); the source term covers the triangulated copy and the decimation's quadrics.
+    constexpr uint64_t kBytesPerTargetQuad = 44'000;
+    constexpr uint64_t kBytesPerSolvedTriangle = 800;
+    constexpr uint64_t kBytesPerSourceTriangle = 64;
+    constexpr uint64_t kFixedBytes = 8u << 20;
+    uint64_t triangles = 0;
+    for (const Face& face : surface.faces) {
+        triangles += face.cornerCount >= 3 ? face.cornerCount - 2 : 0;
+    }
+    const uint64_t target = std::max<uint32_t>(options.targetFaces, 4);
+    // Pre-coarsening as run() does it (symmetry halves both the target and the triangles, so
+    // the whole mesh and target are an upper bound).
+    const uint64_t coarse = static_cast<uint64_t>(options.coarseTrianglesPerQuad) * target;
+    const uint64_t solved = coarse > 0 && triangles > 4 * coarse ? coarse : triangles;
+    return kFixedBytes + kBytesPerSourceTriangle * triangles + kBytesPerSolvedTriangle * solved +
+           kBytesPerTargetQuad * target;
+}
 
 RemeshSource takeSource(const MultiresMesh& mesh, std::size_t level) {
     RemeshSource source;
