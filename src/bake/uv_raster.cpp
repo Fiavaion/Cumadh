@@ -119,8 +119,7 @@ void nearestPoint(const double x[3], const double y[3], double px, double py, do
 } // namespace
 
 TileRaster::TileRaster(const TargetSurface& surface, UdimCoordinates tile, uint32_t width, uint32_t height)
-    : m_width(width), m_height(height), m_cellsX((width + kCell - 1) / kCell),
-      m_cellsY((height + kCell - 1) / kCell) {
+    : m_cellsX((width + kCell - 1) / kCell), m_cellsY((height + kCell - 1) / kCell) {
     const Mesh& mesh = surface.mesh;
     const double tu = tile.u;
     const double tv = tile.v;

@@ -370,7 +370,7 @@ void GuidesSmokeTest::buildRemeshSteps() {
         options.wireframe = on;
         m_window->viewport()->setDisplayOptions(options);
     };
-    const auto undoRemesh = [this, levels, mesh]() {
+    const auto undoRemesh = [this, mesh]() {
         if (const QString busy = idle(); !busy.isEmpty()) {
             return busy;
         }

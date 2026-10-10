@@ -68,8 +68,6 @@ class TileRaster {
 
     const Triangle* containing(double x, double y, uint32_t cell, Vec3& bary) const;
 
-    uint32_t m_width;
-    uint32_t m_height;
     uint32_t m_cellsX;
     uint32_t m_cellsY;
     std::vector<Triangle> m_triangles;  // those whose UV box overlaps the tile, in order

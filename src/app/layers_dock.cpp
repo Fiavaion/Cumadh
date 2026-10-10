@@ -182,7 +182,7 @@ LayersDock::LayersDock(LayerController* layers, LevelController* levels, QMenu* 
     connect(m_opacitySlider, &QSlider::valueChanged, this, applyOpacity);
     connect(m_opacitySpin, &QSpinBox::valueChanged, this, applyOpacity);
 
-    const auto button = [this, controls](QAction* action, const QString& text, const char* name) {
+    const auto button = [controls](QAction* action, const QString& text, const char* name) {
         auto* pushButton = new QPushButton(text, controls);
         pushButton->setObjectName(QLatin1String(name));
         pushButton->setToolTip(action->statusTip());

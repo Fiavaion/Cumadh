@@ -324,7 +324,7 @@ void PaintSmokeTest::buildProjectSteps() {
     // 13. Export OBJ: the MTL's diffuse map is the live composite, bit for bit.
     m_steps.push_back(
         {QStringLiteral("export-obj"),
-         [=, this] {
+         [=] {
              resetReports();
              io::ExportOptions options;
              options.path = toPath(objPath);
@@ -375,7 +375,7 @@ void PaintSmokeTest::buildProjectSteps() {
 
     // 14. Export FBX: the material's texture is the composite written beside it.
     m_steps.push_back({QStringLiteral("export-fbx"),
-                       [=, this] {
+                       [=] {
                            resetReports();
                            io::ExportOptions options;
                            options.path = toPath(fbxPath);

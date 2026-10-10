@@ -325,7 +325,7 @@ void PaintSmokeTest::buildSteps() {
          Picture::Same, QString(), QStringLiteral("red"),
          [this](const ReadbackImage&) { return checkTile(kRedBlock[0], kRedBlock[1], 0, false); }});
     m_steps.push_back({QStringLiteral("green-layer"),
-                       [this, paint] {
+                       [paint] {
                            paint->newLayer();
                            paint->setColour({0.0f, 1.0f, 0.0f});
                        },
