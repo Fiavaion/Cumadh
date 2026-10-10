@@ -124,7 +124,8 @@ Packed packCharts(const PackInput& input, const PackSettings& settings,
         }
     }
     if (fits == 0.0) {
-        result.error = "the charts do not fit in " + std::to_string(tiles) + " tile(s)";
+        result.error =
+            "the charts do not fit in " + std::to_string(tiles) + (tiles == 1 ? " tile" : " tiles");
         return result;
     }
     for (int i = 0; i < kBisections && !std::isinf(tooDense); ++i) {

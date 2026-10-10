@@ -14,6 +14,7 @@
 #include "app/project_controller.h"
 #include "app/qt_paths.h"
 #include "app/recovery.h"
+#include "app/smoke_project_checks.h"
 #include "app/viewport/vulkan_viewport.h"
 #include "app/vulkan_validation.h"
 #include "core/scene/scene.h"
@@ -25,13 +26,16 @@
 #include <QAbstractSpinBox>
 #include <QApplication>
 #include <QComboBox>
+#include <QDialogButtonBox>
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QGroupBox>
 #include <QImage>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMap>
+#include <QPushButton>
 #include <QSet>
 
 #include <algorithm>
@@ -388,7 +392,34 @@ void ProjectSmokeTest::buildSteps() {
                            if (scene == nullptr || scene->objects.size() != 1) {
                                return QStringLiteral("the refused open changed the scene");
                            }
-                           return {};
+                           return closeOpenFailureBox(m_window, QStringLiteral("enough free memory"));
+                       }});
+    // QA 2026-10: a damaged file left only a terse status-bar message ("zip error -107").
+    m_steps.push_back({QStringLiteral("a damaged project is refused in plain words"),
+                       [=, this] {
+                           m_opened = -1;
+                           const QString damaged = m_folder.filePath(QStringLiteral("damaged.cre"));
+                           QFile in(path);
+                           QFile out(damaged);
+                           if (in.open(QIODevice::ReadOnly) && out.open(QIODevice::WriteOnly)) {
+                               out.write(in.read(in.size() / 2)); // cut short, as by a failed copy
+                           }
+                           out.close();
+                           project->open(damaged);
+                       },
+                       [=, this]() -> QString {
+                           if (m_opened < 0) {
+                               return kWait;
+                           }
+                           if (m_opened != 0) {
+                               return QStringLiteral("a file cut in half opened");
+                           }
+                           const Scene* scene = m_window->viewport()->scene();
+                           if (scene == nullptr || scene->objects.size() != 1 ||
+                               QFileInfo(project->currentPath()) != QFileInfo(path)) {
+                               return QStringLiteral("the refused open changed the scene or its file");
+                           }
+                           return closeOpenFailureBox(m_window, QStringLiteral("damaged or incomplete"));
                        }});
     m_steps.push_back({QStringLiteral("a job that runs out of memory reports it"),
                        [this] {
@@ -495,6 +526,19 @@ void ProjectSmokeTest::buildSteps() {
              }
              return problems;
          }});
+    // A target without UVs: Extract is off and the dialog says how to get UVs (QA 2026-10).
+    m_steps.push_back(
+        {QStringLiteral("extract needs UVs"), [] {},
+         [this]() -> QString {
+             ExtractMapsDialog extract({{QStringLiteral("grid"), 3, 2, false}}, 0, m_folder.path(), m_window);
+             const auto* button = extract.findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Ok);
+             const QString why = extract.findChild<QLabel*>(QStringLiteral("extract.problem"))->text();
+             if (button->isEnabled() || !why.contains(QStringLiteral("Auto UV"))) {
+                 return QStringLiteral("without UVs, Extract is %1 and the dialog says \"%2\"")
+                     .arg(button->isEnabled() ? QStringLiteral("on") : QStringLiteral("off"), why);
+             }
+             return {};
+         }});
     m_steps.push_back({QStringLiteral("new project"),
                        [=, this] {
                            QString error;
@@ -521,6 +565,42 @@ void ProjectSmokeTest::addImportSteps() {
                    ? scene->objects[0].mesh.level(kLevel).positions
                    : std::vector<Vec3>{};
     };
+    m_steps.push_back({QStringLiteral("the import dialog picks the map type"), [] {},
+                       [this] { return checkDisplacementTypeGuess(m_window, m_folder.path()); }});
+    // QA 2026-10: a failed import closed the dialog, the error in the status bar only.
+    m_steps.push_back(
+        {QStringLiteral("a failed import keeps its dialog open"),
+         [this] {
+             const QString garbage = m_folder.filePath(QStringLiteral("not_an_image.exr"));
+             QFile file(garbage);
+             if (file.open(QIODevice::WriteOnly)) {
+                 file.write("not an image");
+             }
+             file.close();
+             m_window->displacementImport()->showDialog();
+             if (DisplacementImportDialog* dialog = openDisplacementDialog(m_window)) {
+                 dialog->setPath(garbage);
+                 dialog->accept(); // the file is there: the import job runs, and fails reading it
+             }
+         },
+         [this]() -> QString {
+             DisplacementImportDialog* dialog = openDisplacementDialog(m_window);
+             if (m_imported < 0 && dialog == nullptr) {
+                 return kWait; // running
+             }
+             const QString problem =
+                 dialog == nullptr ? QStringLiteral("the dialog did not open again after the failed import")
+                 : !dialog->request().path.endsWith(QStringLiteral("not_an_image.exr"))
+                     ? QStringLiteral("the dialog lost the map's path")
+                 : dialog->findChild<QLabel*>(QStringLiteral("importDisplacement.problem"))->text().isEmpty()
+                     ? QStringLiteral("the dialog does not say why the import failed")
+                     : QString();
+             if (dialog != nullptr) {
+                 dialog->reject();
+             }
+             m_imported = -1;
+             return problem;
+         }});
     m_steps.push_back({QStringLiteral("the frame before the import"), [] {},
                        [this] { return capture(QStringLiteral("before_import")); }});
     m_steps.push_back(

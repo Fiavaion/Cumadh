@@ -30,6 +30,23 @@ debug **700/700**, release **700/700** (2 skipped: Blender, a locale test), 0 co
 `cre_smoke_dirty_upload` flakes on lavapipe release (TD-062); AppImage built, AppDir `ldd` check
 clean, `--smoke` and `--smoke-render` pass under xvfb (TD-036 narrowed). Logged TD-061..TD-063.
 
+### QA fix pass (2026-10-10, branch `m6-qafix` from `a4f5aab`)
+
+The real-app QA pass (installed MSI, ~15 sessions) found no crash or data loss; its 19 items
+are fixed, each with a test or smoke check: grid drawn behind the meshes (no fogged lower
+half); every dialog fits 1280x720 logical (`dialog_fit_checks.h` in `--smoke-nav`); control
+characters fixed and refused by `check_format.py`; Tutorial panel kept in front in paint
+mode; painted projects open in lit shading; damaged projects get a "Could not open project"
+box; imports without polygons refused; displacement map type picked from the file's channels,
+a failed import keeps its dialog; Layers list always in view; unchecked boxes and the falloff
+preview right after a theme switch; English plurals (`%n`, cre_en.ts); guide window titled by
+page; Tangent mirror status; autosave folders named after the scene; no tutorial over the
+recovery prompt; remesh refuses under 12 triangles; Extract explains missing UVs. Qt's
+colour dialog spelling deferred (TD-070); very short Layers panels (TD-071).
+Verified (Windows MSVC debug): non-GPU 673/673; GPU 35/36, the one failure
+`cre_smoke_freeze_scale2` from this machine's new monitor layout (window off screen, the
+m6 build too; TD-072); clang-format clean; second real-app pass in the fix report.
+
 ### M6 review (2026-10-10)
 
 Verdict: M6 closable for a 1.0 Windows build once B1 is fixed. One fix pass:
@@ -864,7 +881,7 @@ layers, not renderers (ADR-017).
 Evidence (local, 2026-10-02, merge of `m4-bake` into `m4`):
 - Windows debug and release, MSVC warnings as errors: **434/434 ctest** each (403 on
   `m4` + 413 on `m4-bake` - 383 shared + 1 new: `A baked tile is a linear float image
-  with its coverage`). `mikktspace` installed by the manifest (`VCPKG_ROOT=D:cpkg`;
+  with its coverage`). `mikktspace` installed by the manifest (`VCPKG_ROOT=D:\vcpkg`;
   the build folders had `VCPKG_MANIFEST_INSTALL=OFF` cached, so the configure was re-run
   with it on).
 - Linux (Docker `cre-m4-merge-linux` on volume `cre-m2review-cache`, ubuntu 24.04, gcc

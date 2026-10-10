@@ -4,6 +4,7 @@
 #include "app/colour_contrast.h"
 #include "app/colour_theme.h"
 #include "app/curve_editor_checks.h"
+#include "app/dialog_fit_checks.h"
 #include "app/dock_checks.h"
 #include "app/hotkeys.h"
 #include "app/item_delegate.h"
@@ -11,6 +12,7 @@
 #include "app/panel_checks.h"
 #include "app/preferences/preferences_dialog.h"
 #include "app/preferences/shortcut_capture_dialog.h"
+#include "app/symmetry_controller.h"
 #include "app/widget_keys.h"
 
 #include <QAbstractButton>
@@ -345,6 +347,11 @@ void checkBothThemes(MainWindow* window, PreferencesDialog& dialog, const QStrin
             failures << QStringLiteral("%1 theme: %2").arg(inEffect, failure);
         }
         notes << QStringLiteral("%1 theme: %2").arg(inEffect, checkNote);
+        QString previewNote;
+        if (const QString failure = checkFalloffPreview(window, previewNote); !failure.isEmpty()) {
+            failures << QStringLiteral("%1 theme: %2").arg(inEffect, failure);
+        }
+        notes << QStringLiteral("%1 theme: %2").arg(inEffect, previewNote);
         if (!outputDirectory.isEmpty() && window->screen() != nullptr) {
             window->raise();
             window->activateWindow();
@@ -491,6 +498,26 @@ void checkItemViewFocus(QWidget* root, const QString& where, const QString& outp
     }
 }
 
+// The mirror status names the mode chosen: Tangent said "Topological mirror found"
+// (QA 2026-10). Leaves the mirror off.
+void checkMirrorStatus(MainWindow* window, QStringList& failures) {
+    SymmetryController* symmetry = window->symmetry();
+    const std::pair<SymmetryController::Choice, QString> modes[] = {
+        {SymmetryController::Choice::Tangent, QStringLiteral("angent")},
+        {SymmetryController::Choice::Topological, QStringLiteral("opological")}};
+    for (const auto& [choice, word] : modes) {
+        symmetry->setChoice(choice);
+        const QString other =
+            word == QStringLiteral("angent") ? QStringLiteral("opological") : QStringLiteral("angent");
+        if (!symmetry->status().contains(word) || symmetry->details().contains(other) ||
+            symmetry->status().contains(other)) {
+            failures << QStringLiteral("mirror status for t%1: '%2' / '%3'")
+                            .arg(word, symmetry->status(), symmetry->details());
+        }
+    }
+    symmetry->setChoice(SymmetryController::Choice::Off);
+}
+
 } // namespace
 
 QStringList duplicateMnemonics(QWidget* window) {
@@ -559,6 +586,8 @@ QStringList runUiChecks(MainWindow* window, const QString& outputDirectory, QStr
     checkStrokeSettings(window, notes, failures);
     checkMnemonicFocusInView(window, notes, failures);
     checkPanelKeyboard(window, notes, failures);
+    checkDialogsFit(window, outputDirectory, notes, failures);
+    checkMirrorStatus(window, failures);
     return failures;
 }
 

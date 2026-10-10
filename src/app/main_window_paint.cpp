@@ -7,6 +7,8 @@
 #include "app/brush_dock.h"
 #include "app/channel_setup_dialog.h"
 #include "app/dock_panels.h"
+#include "app/help/tutorial_controller.h"
+#include "app/help/tutorial_dock.h"
 #include "app/hotkeys.h"
 #include "app/lighting_controller.h"
 #include "app/lights_dock.h"
@@ -141,11 +143,16 @@ void MainWindow::createPaintPanels(QMenu* viewMenu) {
     // Painting shows only in lit shading, with the material and lights at hand: paint mode
     // turns Lit Shading on, and Lit Shading (by either way) opens the Material and Lights
     // panels in their place, in front, without taking the keyboard focus.
+    // A running tutorial's panel stays in front, though it shares their place (QA 2026-10:
+    // P at step 7, "Paint a colour", hid the step behind the Material panel).
     const auto openMaterialPanels = [this] {
         for (QDockWidget* dock :
              {static_cast<QDockWidget*>(m_lightsDock), static_cast<QDockWidget*>(m_materialDock)}) {
             dock->show();
             dock->raise();
+        }
+        if (m_tutorial != nullptr && m_tutorial->active() && m_tutorial->dock()->isVisible()) {
+            m_tutorial->dock()->raise();
         }
     };
     connect(m_paint, &PaintController::modeChanged, this, [this, openMaterialPanels](bool on) {

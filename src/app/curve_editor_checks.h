@@ -19,4 +19,9 @@ class MainWindow;
 void checkCurveEditorKeyboard(MainWindow* window, const QString& outputDirectory, QStringList& notes,
                               QStringList& failures);
 
+// The falloff curve's preview disc shows the weight as grey levels, white for full weight
+// and black for none, in whichever colour theme is in effect (it was inverted in the Light
+// theme, QA 2026-10). Returns a failure or an empty string; `note` gets the measurement.
+QString checkFalloffPreview(MainWindow* window, QString& note);
+
 } // namespace cre::app

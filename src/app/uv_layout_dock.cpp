@@ -229,13 +229,15 @@ void UvLayoutDock::refresh() {
     if (base.faceCount() <= kMaxFacesForCharts) {
         uint32_t charts = 0;
         uv::uvCharts(base, buildAdjacency(base), &charts);
-        //: %1 object, %2 number of UV charts (islands), %3 UDIM tile numbers
-        text = tr("%1: %2 UV charts on tile(s) %3.")
+        //: %1 object, %2 "12 UV charts" (islands), %3 UDIM tile numbers, %n how many tiles
+        text = tr("%1: %2 on tile(s) %3.", nullptr, static_cast<int>(tiles.size()))
                    .arg(name)
-                   .arg(charts)
+                   .arg(tr("%Ln UV charts", nullptr, static_cast<int>(charts)))
                    .arg(tileNames.join(QStringLiteral(", ")));
     } else {
-        text = tr("%1: UVs on tile(s) %2.").arg(name, tileNames.join(QStringLiteral(", ")));
+        //: %1 object, %2 UDIM tile numbers, %n how many tiles
+        text = tr("%1: UVs on tile(s) %2.", nullptr, static_cast<int>(tiles.size()))
+                   .arg(name, tileNames.join(QStringLiteral(", ")));
     }
     if (const std::optional<uv::UnwrapResult>& last = m_uv->lastResult()) {
         text +=

@@ -138,6 +138,9 @@ class MainWindow final : public QMainWindow {
     // (not owned) outlives the window's background work. Without a call there is no
     // autosave (scripted runs).
     void startSession(RecoverySession* session);
+    // Whether the session found copies a crashed session left, so the recovery prompt is
+    // coming (then the first-run tutorial waits for the next launch).
+    bool recoveryPending() const;
 
     // main_window_help.cpp: the tutorial and the user guide window (null until first shown).
     TutorialController* tutorial() const { return m_tutorial; }

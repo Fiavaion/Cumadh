@@ -7,6 +7,7 @@
 #include <QHBoxLayout>
 #include <QKeyEvent>
 #include <QPushButton>
+#include <QTextBlock>
 #include <QTextBrowser>
 #include <QTextDocument>
 #include <QUrl>
@@ -58,7 +59,8 @@ HelpBrowser::HelpBrowser(QString docsDirectory, QWidget* parent)
     connect(m_browser, &QTextBrowser::sourceChanged, this, &HelpBrowser::updateTitle);
 
     // Wide enough for the hotkey table; in logical pixels, so it scales with the display.
-    resize(760, 680);
+    // With its frame it fits a 1280×720 screen (1920×1080 at 150 %, dialog_fit_checks.h).
+    resize(760, 640);
     updateTitle();
 }
 
@@ -97,9 +99,22 @@ void HelpBrowser::keyPressEvent(QKeyEvent* event) {
 }
 
 void HelpBrowser::updateTitle() {
-    const QString title = m_browser->documentTitle();
-    //: The user guide window's title; %1 the page's title
-    setWindowTitle(title.isEmpty() ? tr("Cré User Guide") : tr("%1 - Cré User Guide").arg(title));
+    // A Markdown page has no title of its own (documentTitle() is empty): its first
+    // heading is the title.
+    QString title = m_browser->documentTitle();
+    for (QTextBlock block = m_browser->document()->begin(); title.isEmpty() && block.isValid();
+         block = block.next()) {
+        if (block.blockFormat().headingLevel() > 0) {
+            title = block.text().trimmed();
+        }
+    }
+    if (title.isEmpty()) {
+        //: The user guide window's title
+        setWindowTitle(tr("Cré User Guide"));
+    } else {
+        //: The user guide window's title; %1 the page's title, from its first heading
+        setWindowTitle(tr("%1 — Cré User Guide").arg(title));
+    }
 }
 
 } // namespace cre::app

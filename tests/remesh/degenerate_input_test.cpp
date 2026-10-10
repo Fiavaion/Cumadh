@@ -55,6 +55,20 @@ Timed remeshTimed(Mesh surface) {
 
 } // namespace
 
+// QA 2026-10: a single triangle sat at 27 % for 8 s before failing.
+TEST_CASE("A surface of a few triangles is refused before QuadriFlow", "[remesh][degenerate][.]") {
+    Mesh triangle;
+    triangle.positions = {{0, 0, 0}, {1, 0, 0}, {0, 1, 0}};
+    triangle.addFace({0, 1, 2});
+    const Timed one = remeshTimed(triangle);
+    INFO(one.result.error);
+    CHECK_FALSE(one.result.ok);
+    CHECK(one.result.error.find("only 1 triangle,") != std::string::npos);
+    CHECK(one.seconds < 1.0);
+    // A cube, six quads, is enough.
+    CHECK(2 * makeQuadSphere(1).faceCount() >= kMinimumRemeshTriangles);
+}
+
 TEST_CASE("A surface with no area is refused before QuadriFlow", "[remesh][degenerate][.]") {
     const Timed timed = remeshTimed(flattenedSphere(0.0f));
     INFO(timed.result.error);

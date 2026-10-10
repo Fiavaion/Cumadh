@@ -202,6 +202,8 @@ add_executable(cre
   preferences/shortcut_capture_dialog.cpp
   panel_checks.h
   panel_checks.cpp
+  dialog_fit_checks.h
+  dialog_fit_checks.cpp
   pressure_graph.h
   pressure_graph.cpp
   qt_paths.h
@@ -235,6 +237,8 @@ add_executable(cre
   smoke_paint_project.cpp
   smoke_project.h
   smoke_project.cpp
+  smoke_project_checks.h
+  smoke_project_checks.cpp
   smoke_tablet.h
   smoke_tablet.cpp
   smoke_cli.h

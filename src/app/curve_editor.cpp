@@ -162,6 +162,14 @@ QRectF CurveEditor::plotRect() const {
     return area;
 }
 
+QRectF CurveEditor::previewDiscRect() const {
+    if (!m_previewDisc) {
+        return {};
+    }
+    const QRectF plot = plotRect();
+    return {plot.right() + kDiscGap, plot.top(), plot.height(), plot.height()};
+}
+
 QPointF CurveEditor::toWidget(Vec2 point) const {
     const QRectF plot = plotRect();
     return {plot.left() + point.x * plot.width(), plot.bottom() - point.y * plot.height()};
@@ -393,20 +401,15 @@ void CurveEditor::paintEvent(QPaintEvent*) {
         }
     }
 
-    // The footprint: weight from the centre (1: ink) to the edge (0: background).
+    // The footprint: weight from the centre to the edge, white (1) to black (0) in every
+    // theme, as a stamp shows it.
     if (m_previewDisc) {
-        const double size = plot.height();
-        const QRectF disc(plot.right() + kDiscGap, plot.top(), size, size);
-        QRadialGradient gradient(disc.center(), size / 2.0);
-        const QColor base = palette().color(QPalette::Base);
+        const QRectF disc = previewDiscRect();
+        QRadialGradient gradient(disc.center(), disc.width() / 2.0);
         for (int k = 0; k <= 16; ++k) {
             const float d = static_cast<float>(k) / 16.0f;
-            const float w = shape.evaluate(d);
-            QColor c;
-            c.setRgbF(base.redF() + (ink.redF() - base.redF()) * w,
-                      base.greenF() + (ink.greenF() - base.greenF()) * w,
-                      base.blueF() + (ink.blueF() - base.blueF()) * w);
-            gradient.setColorAt(d, c);
+            const float w = std::clamp(shape.evaluate(d), 0.0f, 1.0f);
+            gradient.setColorAt(d, QColor::fromRgbF(w, w, w));
         }
         painter.setPen(QPen(ink, 1.0));
         painter.setBrush(gradient);

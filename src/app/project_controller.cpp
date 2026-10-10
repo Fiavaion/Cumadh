@@ -21,6 +21,7 @@
 #include <QTimer>
 #include <QWidget>
 
+#include <algorithm>
 #include <mutex>
 
 namespace cre::app {
@@ -224,9 +225,12 @@ void ProjectController::startOpen(const QStringList& paths, const QString& recov
             m_job = nullptr;
             if (!thrown.isEmpty() || !result->ok()) {
                 const QString why = !thrown.isEmpty() ? thrown : QString::fromStdString(result->error);
-                const QString text = thrown.isEmpty() && result->cancelled
-                                         ? tr("Opening %1 was cancelled.").arg(fileName)
-                                         : tr("Could not open %1: %2").arg(fileName, why);
+                const bool cancelled = thrown.isEmpty() && result->cancelled;
+                const QString text = cancelled ? tr("Opening %1 was cancelled.").arg(fileName)
+                                               : tr("Could not open %1: %2").arg(fileName, why);
+                if (!cancelled && !recovering) { // the recovery prompt has its own fallbacks
+                    showOpenFailure(fileName, why);
+                }
                 emit message(text);
                 emit opened(false, text);
                 refresh();
@@ -263,6 +267,8 @@ void ProjectController::startOpen(const QStringList& paths, const QString& recov
             // The scene's paint is PaintController's (cleared by setScene above); it adopts
             // each object's loaded documents. A project whose paint cannot be shown is not
             // given its path, so Save cannot overwrite the file without the paint.
+            const bool painted = std::any_of(project.paint.begin(), project.paint.end(),
+                                             [](const auto& document) { return document != nullptr; });
             if (const QString lost = adoptPaint(project.paint); !lost.isEmpty()) {
                 const QString text = tr("%1 was opened without its paint: %2").arg(fileName, lost);
                 m_path.clear();
@@ -274,6 +280,12 @@ void ProjectController::startOpen(const QStringList& paths, const QString& recov
                 emit message(text);
                 emit opened(false, text);
                 return;
+            }
+            // Paint shows only in lit shading: a painted project opens in it, as Mudbox shows
+            // an object's paint whenever it has some (MUDBOX_PARITY §9, §10). The .cre keeps
+            // no shading mode (QA 2026-10: a painted project reopened looking unpainted).
+            if (painted) {
+                m_lighting->setShading(render::ShadingMode::Lit);
             }
             // A recovered autosave has no file of its own: it stays unsaved, and Save asks
             // where to put it (ADR-028).
@@ -303,6 +315,24 @@ void ProjectController::startOpen(const QStringList& paths, const QString& recov
             emit opened(true, text);
         });
     refresh();
+}
+
+void ProjectController::showOpenFailure(const QString& fileName, const QString& technical) {
+    // Plain words first; the reader's own (English, technical) reason under Details. The
+    // scene shown stays as it was. Window-modal but not blocking, so scripted runs go on.
+    const bool memory = technical.contains(QStringLiteral("of memory"));
+    auto* box = new QMessageBox(QMessageBox::Warning, tr("Could not open project"),
+                                tr("%1 could not be opened.").arg(fileName), QMessageBox::Ok, m_window);
+    box->setObjectName(QStringLiteral("project.openFailed"));
+    box->setInformativeText(
+        (memory ? tr("This computer does not have enough free memory for this project. Close other programs "
+                     "and try again, or open it on a computer with more memory.")
+                : tr("The file is damaged or incomplete (for example, cut short while it was being saved or "
+                     "copied), or it is not a Cré project.")) +
+        QStringLiteral(" ") + tr("The scene you had open has not changed."));
+    box->setDetailedText(technical);
+    box->setAttribute(Qt::WA_DeleteOnClose);
+    box->open();
 }
 
 // ---- Save ----

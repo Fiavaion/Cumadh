@@ -1,12 +1,14 @@
 #include "app/smoke_tutorial.h"
 
 #include "app/app_settings.h"
+#include "app/dock_panels.h"
 #include "app/help/docs_locator.h"
 #include "app/help/help_browser.h"
 #include "app/help/tutorial_controller.h"
 #include "app/help/tutorial_dock.h"
 #include "app/hotkeys.h"
 #include "app/level_controller.h"
+#include "app/lighting_controller.h"
 #include "app/main_window.h"
 #include "app/paint_controller.h"
 #include "app/project_controller.h"
@@ -330,6 +332,11 @@ bool TutorialSmokeTest::steps() {
     // P, the Diffuse channel set up (what Paint > Set Up Channel's dialog does when accepted),
     // a colour, a stroke: §9.
     trigger(QStringLiteral("paint.mode"));
+    // Paint mode opens the Material and Lights panels; the tutorial's panel, which shares
+    // their place, must stay in front (QA 2026-10: step 7 was hidden behind Material).
+    QCoreApplication::processEvents();
+    check(panelOnScreen(m_window->tutorial()->dock()),
+          QStringLiteral("entering paint mode hid the Tutorial panel behind another panel"));
     QString error;
     PaintController* paint = m_window->paint();
     if (!paint->setupChannel(1024, paint::defaultFormat(paint::PaintChannel::Diffuse), &error)) {
@@ -364,6 +371,22 @@ bool TutorialSmokeTest::steps() {
           QStringLiteral("the last page has no Open the User Guide button"));
     check(!dock->skipButton()->isEnabled(), QStringLiteral("Skip Step is enabled on the last page"));
     m_notes << QStringLiteral("last page: %1").arg(dock->heading());
+
+    // Reopened in clay (matcap) shading, the painted project shows its paint: lit shading
+    // (QA 2026-10: it reopened looking unpainted until L).
+    m_window->lighting()->setShading(render::ShadingMode::Matcap);
+    int opened = -1;
+    const QMetaObject::Connection connection = connect(m_window->project(), &ProjectController::opened, this,
+                                                       [&opened](bool ok) { opened = ok ? 1 : 0; });
+    m_window->project()->open(file);
+    timer.restart();
+    while (opened < 0 && timer.elapsed() < kStepTimeoutMs) {
+        pump(10);
+    }
+    disconnect(connection);
+    check(opened == 1, QStringLiteral("the saved tutorial project did not open again"));
+    check(m_window->lighting()->shading() == render::ShadingMode::Lit,
+          QStringLiteral("the reopened painted project is not in lit shading, so its paint is not shown"));
     return m_failures.isEmpty();
 }
 

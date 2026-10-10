@@ -174,7 +174,8 @@ AutosaveController::Outcome AutosaveController::attempt(QString* why) {
     const double lockMs = static_cast<double>(timer.nsecsElapsed()) / 1e6;
     m_changed = false;
 
-    const QString folder = m_session->sceneFolder(sceneKey(m_project->currentPath(), m_untitledNumber));
+    const QString folder = m_session->sceneFolder(
+        sceneKey(m_project->currentPath(), m_untitledNumber, m_project->displayName()));
     if (!m_folder.isEmpty() && m_folder != folder) {
         dropSceneAutosaves(); // the scene was saved under another name meanwhile
     }

@@ -15,6 +15,11 @@
 // check boxes, its opacity (slider and spin box, applied when released or entered) and
 // the command buttons; a line says where strokes go.
 //
+// In a short panel the list keeps room for four rows and the controls below it scroll on
+// their own, so the list never scrolls out of view (QA 2026-10: with the whole panel
+// scrolled down to the buttons, the list looked empty, or showed only Base while a layer
+// was current); the current row is always scrolled into view.
+//
 // The panel reads the layers only while no layer command runs; meanwhile it is disabled
 // and shows what it showed before.
 
@@ -27,6 +32,7 @@ class QListWidget;
 class QListWidgetItem;
 class QMenu;
 class QPushButton;
+class QScrollArea;
 class QSlider;
 class QSpinBox;
 
@@ -48,7 +54,13 @@ class LayersDock final : public QDockWidget {
     // Rebuilds the list from the layers (not while a command runs).
     void rebuild();
 
+  protected:
+    bool eventFilter(QObject* watched, QEvent* event) override;
+
   private:
+    // Shares the panel's height: the list keeps kMinimumRows rows where it can, the
+    // controls take the rest up to their full height.
+    void balanceHeights();
     QAction* addCommand(QMenu* menu, HotkeyManager* hotkeys, const char* id, const QString& text,
                         const QString& shortcut, const QString& tip);
     void onItemChanged(QListWidgetItem* item);
@@ -57,11 +69,18 @@ class LayersDock final : public QDockWidget {
     // The id of `row` (kBaseDetail for the Base row).
     uint32_t idOfRow(int row) const;
     void updateControls();
+    // Makes the controller's current layer the list's current row, scrolled into view.
+    void selectCurrentRow();
 
     LayerController* m_layers;
     LevelController* m_levels;
     QLabel* m_heading = nullptr;
+    QLabel* m_listLabel = nullptr;
     QListWidget* m_list = nullptr;
+    QWidget* m_contents = nullptr;           // heading, list and the controls' scroll area
+    QWidget* m_controls = nullptr;           // the current layer's controls and the buttons
+    QScrollArea* m_controlsScroll = nullptr; // scrolls them in a short panel
+    QScrollArea* m_panelScroll = nullptr;    // scrolls everything in a very short one
     QCheckBox* m_visible = nullptr;
     QCheckBox* m_locked = nullptr;
     QSlider* m_opacitySlider = nullptr;

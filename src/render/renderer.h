@@ -3,11 +3,13 @@
 // The viewport renderer (ARCHITECTURE §6): draws the scene into a frame target.
 //
 // Passes, in order, inside one dynamic-rendering scope:
-//   1. mesh surfaces, one draw per object (MUDBOX_PARITY §10, §11), matcap shaded or lit
+//   1. ground plane and grid on y = 0, each optional     (§10). A backdrop: drawn
+//      first and writing no depth, so the meshes always cover it, even where they
+//      reach below y = 0 (no translucent plane fogging the lower half of a model)
+//   2. mesh surfaces, one draw per object (MUDBOX_PARITY §10, §11), matcap shaded or lit
 //      (PBR: materials, three lights and the environment, render/pbr_pass.h, ADR-018),
 //      with the freeze overlay: blue tint and stripes where frozen (§7, ADR-014)
-//   2. wireframe overlay of the polygon edges, optional  (§10, hotkey W in §8)
-//   3. ground plane and grid on y = 0, each optional     (§10)
+//   3. wireframe overlay of the polygon edges, optional  (§10, hotkey W in §8)
 //      then the guide curves, depth tested over the surface (Cré extension, PRD M5;
 //      ADR-026: the remesher's guides, an object's curves as a line list)
 //   4. the stencil, semi-transparent in screen space, optional (§5; stencil_overlay.h)

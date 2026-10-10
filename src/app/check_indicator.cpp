@@ -6,6 +6,7 @@
 #include <QPainterPath>
 #include <QPen>
 #include <QStyleOption>
+#include <QWidget>
 
 #include <algorithm>
 
@@ -17,6 +18,23 @@ QPalette::ColorGroup colorGroup(QStyle::State state) {
         return QPalette::Disabled;
     }
     return (state & QStyle::State_Active) ? QPalette::Active : QPalette::Inactive;
+}
+
+// The colours a plain check box's indicator is drawn in. In dark mode Qt's Windows theme
+// gives QCheckBox (and QRadioButton) a palette of their own with Base set to the accent
+// colour (qwindowstheme.cpp, refreshPalettes), applied when the scheme changes while Cré
+// runs: every unchecked box then had an accent-coloured square around it and read as
+// checked or in error (QA 2026-10, after Light -> Dark). The indicator sits on the
+// panel, so it takes the panel's (parent's) palette, unless a palette was set on the
+// check box itself. Item-view check boxes keep the option's palette (item_delegate.h
+// passes the row's colours).
+const QPalette& indicatorPalette(QStyle::PrimitiveElement element, const QStyleOption* option,
+                                 const QWidget* widget) {
+    if (element == QStyle::PE_IndicatorCheckBox && widget != nullptr && widget->parentWidget() != nullptr &&
+        !widget->testAttribute(Qt::WA_SetPalette)) {
+        return widget->parentWidget()->palette();
+    }
+    return option->palette;
 }
 
 } // namespace
@@ -71,8 +89,9 @@ void CheckIndicatorStyle::drawPrimitive(PrimitiveElement element, const QStyleOp
         state = Qt::PartiallyChecked;
     }
     const QPalette::ColorGroup group = colorGroup(option->state);
-    drawCheckIndicator(painter, option->rect, state, option->palette.color(group, QPalette::Base),
-                       option->palette.color(group, QPalette::Text), selectionFill(option->palette, group));
+    const QPalette& palette = indicatorPalette(element, option, widget);
+    drawCheckIndicator(painter, option->rect, state, palette.color(group, QPalette::Base),
+                       palette.color(group, QPalette::Text), selectionFill(palette, group));
 }
 
 } // namespace cre::app

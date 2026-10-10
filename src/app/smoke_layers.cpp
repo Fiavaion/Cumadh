@@ -14,6 +14,8 @@
 #include <QDir>
 #include <QImage>
 #include <QListWidget>
+#include <QScrollArea>
+#include <QScrollBar>
 
 #include <spdlog/spdlog.h>
 
@@ -44,6 +46,43 @@ double changedFraction(const std::vector<render::Rgb8>& a, const std::vector<ren
         changed += d > 4 ? 1 : 0;
     }
     return static_cast<double>(changed) / static_cast<double>(a.size());
+}
+
+// The Layers panel, made short (as QA had it at 1920x1080 and 150 %), lists
+// `rows` rows and shows the current one on screen, selected. QA 2026-10: in a short panel
+// the scrolled-down panel hid the list's top, so it looked empty after an undo, or showed
+// only Base while a layer was current.
+QString layersListShows(MainWindow* window, int rows) {
+    LayersDock* dock = window->layersDock();
+    dock->show();
+    dock->raise();
+    window->resizeDocks({dock}, {300}, Qt::Vertical); // QA's panel, about 350 with its tabs
+    QCoreApplication::processEvents();
+    // Scrolled to the bottom, as Tab to the lowest button, or a mnemonic, scrolls it.
+    for (QScrollArea* area : dock->findChildren<QScrollArea*>()) {
+        area->verticalScrollBar()->setValue(area->verticalScrollBar()->maximum());
+    }
+    QCoreApplication::processEvents();
+    const QListWidget* list = dock->list();
+    if (list->count() != rows) {
+        return QStringLiteral("the Layers panel lists %1 rows, not %2").arg(list->count()).arg(rows);
+    }
+    const QListWidgetItem* current = list->currentItem();
+    if (current == nullptr || !current->isSelected()) {
+        return QStringLiteral("the Layers panel has no current, selected row");
+    }
+    const QRect rect = list->visualItemRect(current);
+    if (!list->viewport()->visibleRegion().contains(rect.center())) {
+        return QStringLiteral(
+                   "the Layers panel's current row (%1) is not on screen (panel %2 high, list %3 at "
+                   "%4, %5 rows' room)")
+            .arg(current->text())
+            .arg(dock->height())
+            .arg(list->height())
+            .arg(list->mapTo(dock, QPoint(0, 0)).y())
+            .arg(list->viewport()->height() / std::max(1, list->sizeHintForRow(0)));
+    }
+    return {};
 }
 
 bool sameBits(const std::vector<Vec3>& a, const std::vector<Vec3>& b) {
@@ -142,8 +181,8 @@ void LayersSmokeTest::buildSteps() {
                            if (stack.layers.size() != 1 || layers->currentLayer() != stack.layers[0].id) {
                                return QStringLiteral("New Layer did not add a current layer");
                            }
-                           if (m_window->layersDock()->list()->count() != 2) {
-                               return QStringLiteral("the Layers panel does not list the layer and Base");
+                           if (const QString shown = layersListShows(m_window, 2); !shown.isEmpty()) {
+                               return shown;
                            }
                            m_layer = stack.layers[0].id;
                            return QString();
@@ -282,7 +321,7 @@ void LayersSmokeTest::buildSteps() {
                                return QStringLiteral(
                                    "undoing everything did not restore level 5 bit for bit");
                            }
-                           return QString();
+                           return layersListShows(m_window, 1); // Base alone, after the undo
                        },
                        Picture::Changes, QString(), QStringLiteral("level5-plain")});
 }

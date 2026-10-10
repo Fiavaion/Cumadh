@@ -42,7 +42,9 @@ struct ImportOptions {
 };
 
 // Reads a file with the reader for its extension. An unknown extension is an error, and
-// so is running out of memory ("not enough memory to import <path>"). The meshes come
+// so is running out of memory ("not enough memory to import <path>"), and so is a file
+// that gives no face at all (empty, only points, or not a mesh: a PNG renamed .obj reads
+// as an OBJ with no recognised lines), which would leave nothing to sculpt. The meshes come
 // back without adjacency; call rebuildAdjacency() if it is needed.
 SceneReadResult importScene(const std::filesystem::path& path, const ImportOptions& options = {});
 

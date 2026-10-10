@@ -271,11 +271,11 @@ void PaintToolsDock::syncChannel() {
         m_channelState->setText(
             tr("%1 is not set up on %2 yet.").arg(paintChannelTitle(m_paint->channel()), object));
     } else {
-        //: %1 object, %2 size in texels, %3 number of layers
-        m_channelState->setText(tr("%1: %2 x %2 texels, %3 layer(s).")
-                                    .arg(object)
-                                    .arg(stack->side())
-                                    .arg(stack->layers().size()));
+        //: %1 object, %2 size in texels, %n number of layers
+        m_channelState->setText(
+            tr("%1: %2 x %2 texels, %n layer(s).", nullptr, static_cast<int>(stack->layers().size()))
+                .arg(object)
+                .arg(stack->side()));
     }
 }
 

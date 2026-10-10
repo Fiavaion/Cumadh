@@ -13,7 +13,9 @@
 #include <QStyleOptionButton>
 #include <QStyleOptionViewItem>
 
+#include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <map>
 
 namespace cre::app {
@@ -94,6 +96,13 @@ QString checkPlainCheckBox(QWidget* parent, const QString& outputDirectory, QStr
     const QRect middle =
         pixels.adjusted(pixels.width() / 4, pixels.height() / 4, -pixels.width() / 4, -pixels.height() / 4);
     const QColor fill(commonest(checked, middle));
+    // An unchecked box is the panel's base colour inside (after a live switch to Dark, Qt's
+    // check box palette made it the accent colour: it read as checked, QA 2026-10).
+    const QColor empty(commonest(unchecked, middle));
+    const QColor panelBase = parent->palette().color(QPalette::Active, QPalette::Base);
+    const bool emptyIsBase =
+        std::max({std::abs(empty.red() - panelBase.red()), std::abs(empty.green() - panelBase.green()),
+                  std::abs(empty.blue() - panelBase.blue())}) <= 2;
     const int tick = pixelsAgainst(checked, middle, fill, kIndicatorRatio);
     const int outline = pixelsAgainst(unchecked, pixels, window, kIndicatorRatio);
     const double fillRatio = contrastRatio(fill, window);
@@ -105,17 +114,19 @@ QString checkPlainCheckBox(QWidget* parent, const QString& outputDirectory, QStr
         checked.save(stem + QStringLiteral("checked.png"));
         unchecked.save(stem + QStringLiteral("unchecked.png"));
     }
-    note = QStringLiteral("plain check box (%1 style, window %2): unchecked outline %3 pixels at 3:1 or more "
-                          "against the window (need %4); checked fill %5 at %6:1 against the window, tick %7 "
-                          "pixels at 3:1 or more on it (need %8)")
-               .arg(styleName(), window.name())
-               .arg(outline)
-               .arg(outlineNeeded)
-               .arg(fill.name())
-               .arg(fillRatio, 0, 'f', 2)
-               .arg(tick)
-               .arg(tickNeeded);
-    return outline >= outlineNeeded && tick >= tickNeeded && fillRatio >= kIndicatorRatio
+    note =
+        QStringLiteral("plain check box (%1 style, window %2): unchecked outline %3 pixels at 3:1 or more "
+                       "against the window (need %4), inside %9 (the panel's base %10); checked fill %5 at "
+                       "%6:1 against the window, tick %7 pixels at 3:1 or more on it (need %8)")
+            .arg(styleName(), window.name())
+            .arg(outline)
+            .arg(outlineNeeded)
+            .arg(fill.name())
+            .arg(fillRatio, 0, 'f', 2)
+            .arg(tick)
+            .arg(tickNeeded)
+            .arg(empty.name(), panelBase.name());
+    return outline >= outlineNeeded && tick >= tickNeeded && fillRatio >= kIndicatorRatio && emptyIsBase
                ? QString()
                : QStringLiteral("the plain check box's indicator is not visible enough: %1").arg(note);
 }

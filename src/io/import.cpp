@@ -6,6 +6,7 @@
 #include "io/ply.h"
 #include "io/stl.h"
 
+#include <algorithm>
 #include <array>
 #include <new>
 #include <string>
@@ -80,6 +81,14 @@ SceneReadResult importScene(const std::filesystem::path& path, const ImportOptio
     // is a failed import, not a crash.
     try {
         SceneReadResult result = format->read(path);
+        if (result.ok() && std::none_of(result.scene.objects.begin(), result.scene.objects.end(),
+                                        [](const SceneObject& o) { return o.mesh.base().faceCount() > 0; })) {
+            // The callers name the file; this says why in words a student can act on.
+            return failure(
+                "it holds no polygons, so there is nothing to sculpt: it is empty, holds only points, "
+                "or is not a " +
+                std::string(format->name) + " file");
+        }
         if (!result.ok() || !options.combineObjects || result.scene.objects.size() < 2) {
             return result;
         }
