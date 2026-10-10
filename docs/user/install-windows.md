@@ -83,7 +83,7 @@ and logs live in `%LOCALAPPDATA%\Cre` (logs in `%LOCALAPPDATA%\Cre\logs\cre.log`
 projects wherever the user saves them (Documents by default). Two more folders there can
 grow:
 
-- `%LOCALAPPDATA%\Creutosave\` holds the recovery copies of unsaved work: up to 3 per
+- `%LOCALAPPDATA%\Cre\autosave\` holds the recovery copies of unsaved work: up to 3 per
   open scene, each about the size of the saved project (about 76 MB for a model of 6 million
   vertices). Saving the project or quitting Cré normally deletes them. After a crash they
   stay until the user recovers or discards them at the next start; a copy older than its

@@ -846,7 +846,7 @@ layers, not renderers (ADR-017).
 Evidence (local, 2026-10-02, merge of `m4-bake` into `m4`):
 - Windows debug and release, MSVC warnings as errors: **434/434 ctest** each (403 on
   `m4` + 413 on `m4-bake` - 383 shared + 1 new: `A baked tile is a linear float image
-  with its coverage`). `mikktspace` installed by the manifest (`VCPKG_ROOT=D:cpkg`;
+  with its coverage`). `mikktspace` installed by the manifest (`VCPKG_ROOT=D:\vcpkg`;
   the build folders had `VCPKG_MANIFEST_INSTALL=OFF` cached, so the configure was re-run
   with it on).
 - Linux (Docker `cre-m4-merge-linux` on volume `cre-m2review-cache`, ubuntu 24.04, gcc
