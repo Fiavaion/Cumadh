@@ -1,20 +1,44 @@
 # STATUS.md: Cré
 
-Short and current. Updated 2026-10-10 (M6 under way on `m6`: installer, workflow smoke, macOS/Linux packaging (written, not yet run), autosave with its review fix pass, the user guide and tutorial, the displacement import, and theme, units and Tab are all merged).
-
-**2026-10-09: on the work desktop.** Restart notes in `000_start.md` in the repo root. Guide
-curves are merged into `m5` (below).
+Short and current. Updated 2026-10-10 (M6 build done on `m6`; review fix pass applied).
 
 ## Now
 
-**M4 (paint, materials, map extraction): in progress on branch `m4`, stacked on `m3` →
-`m2` → `m1` (none merged to main).** **Started with M3's user decisions still pending
-(user: "start m4", 2026-10-02):** the stamped-stroke cost (B2), whole-level layer toggles
-over 100 ms (F3) and what Lock to camera should do (F9), below; and M2's and M1's user
-checks, as before. **New in the paint slice:** PRD M4's 8 k paint latency must is not met at the brief's
-load and needed a user decision (TD-011): **resolved by GPU painting (ADR-023, below)**. **Merged since:** the export
-slice (`.cre` v1, OBJ/FBX export, Extract Texture Maps), its paint wired to
-`PaintController` as the one owner.
+**M6's build is done on branch `m6`** (local only, stacked on `m5`; not pushed, not merged
+to main). The end-of-M6 review's blocker and follow-ups are fixed (below), and
+`dist/Cre-0.0.1-x64.msi` is the build the user installs and tests by hand. **What remains is
+user-side:** the fresh Windows 11 image run (TD-023; `packaging/windows/sandbox` kit), the Mac
+DMG build, notarisation and launch (TD-035), the usability test (n >= 3), and pushing and merging
+the branches (ask first). **Then the final regression pass** (CLAUDE.md "Verification tiers":
+mutation testing, every platform and benchmark, the TECHNICAL_DEBT.md backlog).
+
+### M6 review (2026-10-10)
+
+Verdict: M6 closable for a 1.0 Windows build once B1 is fixed. One fix pass:
+
+- **B1** `cre.exe` had no version resource (lab detection by file version failed): `cre.rc.in`
+  configured from the project version; `package_windows.py` and `msi_smoke.ps1` check it.
+- Tutorial scene opened modified: now unmodified until the first edit (`cre_smoke_tutorial`).
+- Recovery **Discard** deleted every copy unasked: now the selected copy after a confirmation
+  (`cre_app_tests` [recovery]).
+- Orphan autosaves were deleted silently once their file was saved: now offered, marked "older
+  than your saved file"; only a marked copy over 30 days old is deleted unasked (ADR-028
+  amendment, guide, LESSON-ARCH-013).
+- User guide: upgrade order, autosave and crash folders, internal citations removed.
+- TD-057..TD-060 logged.
+
+Verified (Windows MSVC debug, one build): non-GPU **670/670** (4 new recovery tests; Blender
+check skipped), GPU **36/36** serially; clang-format clean; files under 800 lines.
+`tools/package_windows.py`: `dist/Cre-0.0.1-x64.msi` (16 093 184 bytes, SHA-256
+`EA58DA1BE37E737D51033658756AE9A9F5A12ED5E1805A24D61DB43063E82033`), cre.exe file version
+0.0.1.0; `tools/msi_smoke.ps1`: **PASS**.
+
+| PRD M6 must | State |
+|---|---|
+| 1. Fresh Windows 11 image: silent install, launch, sculpt, save, reopen, scripted | Scripted smoke (`msi_smoke.ps1`) passes on the dev machine; the fresh-image run is open (TD-023) |
+| 2. macOS notarisation; launches on Apple silicon and Intel | User-side Mac run (TD-035) |
+| 3. Every M0-M5 must still passes | Final regression pass (backlog) |
+| 4. Usability: tutorial without docs, n >= 3 | User-side |
 
 ### M6 final build slice (on `m6`, 2026-10-10)
 
