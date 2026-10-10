@@ -13,6 +13,7 @@
 
 #include <QDateTime>
 #include <QElapsedTimer>
+#include <QFileInfo>
 #include <QLocale>
 #include <QThread>
 
@@ -174,12 +175,16 @@ AutosaveController::Outcome AutosaveController::attempt(QString* why) {
     const double lockMs = static_cast<double>(timer.nsecsElapsed()) / 1e6;
     m_changed = false;
 
-    const QString folder = m_session->sceneFolder(
-        sceneKey(m_project->currentPath(), m_untitledNumber, m_project->displayName()));
-    if (!m_folder.isEmpty() && m_folder != folder) {
-        dropSceneAutosaves(); // the scene was saved under another name meanwhile
+    // The scene's folder while its key stays; a new key (a new scene, or this one saved under
+    // another name meanwhile) takes a free folder and the old one goes.
+    const QString key = sceneKey(m_project->currentPath(), m_project->displayName());
+    if (m_folder.isEmpty() || key != m_folderKey) {
+        const QString name = freeSceneKey(m_session->sessionFolder(), key);
+        dropSceneAutosaves();
+        m_folder = m_session->sceneFolder(name);
+        m_folderKey = key;
     }
-    m_folder = folder;
+    const QString folder = m_session->sceneFolder(QFileInfo(m_folder).fileName()); // made again if gone
     writeSceneInfo(folder, m_project->displayName(), m_project->currentPath());
 
     m_write = std::make_shared<Write>();
@@ -250,7 +255,6 @@ void AutosaveController::writeFinished() {
 void AutosaveController::sceneReplaced() {
     // The old scene was saved, or its changes given up when asked: its autosaves go.
     dropSceneAutosaves();
-    ++m_untitledNumber;
     m_changed = false;
 }
 

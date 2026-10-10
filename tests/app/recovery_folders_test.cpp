@@ -49,17 +49,30 @@ const QDateTime kNoon(QDate(2026, 10, 9), QTime(12, 0), QTimeZone::UTC);
 
 } // namespace
 
-// QA 2026-10: an imported, unsaved "sphere_2k" autosaved into "untitled-2".
+// QA 2026-10: an imported, unsaved "sphere_2k" autosaved into "untitled-2", then into
+// "sphere_2k-2" on the first save of the session.
 TEST_CASE("An unsaved scene's autosave folder is named after the scene", "[app][recovery]") {
     using cre::app::sceneKey;
-    CHECK(sceneKey(QString(), 2, QStringLiteral("sphere_2k")) == QStringLiteral("sphere_2k-2"));
-    CHECK(sceneKey(QString(), 3, QStringLiteral("head (recovered)")) == QStringLiteral("head__recovered_-3"));
-    CHECK(sceneKey(QString(), 1) == QStringLiteral("untitled-1"));
-    CHECK(sceneKey(QString(), 1, QStringLiteral("  ")) == QStringLiteral("untitled-1"));
+    CHECK(sceneKey(QString(), QStringLiteral("sphere_2k")) == QStringLiteral("sphere_2k"));
+    CHECK(sceneKey(QString(), QStringLiteral("head (recovered)")) == QStringLiteral("head__recovered_"));
+    CHECK(sceneKey(QString()) == QStringLiteral("untitled"));
+    CHECK(sceneKey(QString(), QStringLiteral("  ")) == QStringLiteral("untitled"));
     // A saved scene: its file's name and a hash of its path, whatever its shown name.
-    const QString saved = sceneKey(QStringLiteral("C:/work/head.cre"), 4, QStringLiteral("other"));
+    const QString saved = sceneKey(QStringLiteral("C:/work/head.cre"), QStringLiteral("other"));
     CHECK(saved.startsWith(QStringLiteral("head-")));
     CHECK(saved.size() == QStringLiteral("head-").size() + 8);
+}
+
+TEST_CASE("A scene's autosave folder takes a number only when the name is taken", "[app][recovery]") {
+    QTemporaryDir session;
+    REQUIRE(session.isValid());
+    using cre::app::freeSceneKey;
+    CHECK(freeSceneKey(session.path(), QStringLiteral("sphere_2k")) == QStringLiteral("sphere_2k"));
+    REQUIRE(QDir(session.path()).mkdir(QStringLiteral("sphere_2k"))); // an earlier scene's, still there
+    CHECK(freeSceneKey(session.path(), QStringLiteral("sphere_2k")) == QStringLiteral("sphere_2k-2"));
+    REQUIRE(QDir(session.path()).mkdir(QStringLiteral("sphere_2k-2")));
+    CHECK(freeSceneKey(session.path(), QStringLiteral("sphere_2k")) == QStringLiteral("sphere_2k-3"));
+    CHECK(freeSceneKey(session.path(), QStringLiteral("head")) == QStringLiteral("head"));
 }
 
 TEST_CASE("Autosaves are numbered in their folder, whatever the clock says", "[app][recovery]") {

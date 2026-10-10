@@ -93,7 +93,7 @@ int runCrashTest(RecoverySession& session) {
     const io::ProjectSave save{&scene, {}, {}};
     // As AutosaveController does it: copy, then write the copy into the scene's folder.
     const std::unique_ptr<io::ProjectSnapshot> snapshot = io::snapshotProject(save);
-    const QString folder = session.sceneFolder(sceneKey(QString(), 1));
+    const QString folder = session.sceneFolder(sceneKey(QString()));
     if (!writeSceneInfo(folder, QStringLiteral("sphere"), QString())) {
         return fail(QStringLiteral("scene.json could not be written"));
     }

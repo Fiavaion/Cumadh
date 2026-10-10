@@ -211,7 +211,7 @@ void RecoverySession::endCleanly() {
     }
 }
 
-QString sceneKey(const QString& sourcePath, int untitledNumber, const QString& sceneName) {
+QString sceneKey(const QString& sourcePath, const QString& sceneName) {
     // Up to 40 letters, digits, '-' and '_' (anything else becomes '_'): safe in a path.
     const auto folderSafe = [](const QString& text) {
         QString base = text.left(40);
@@ -224,11 +224,19 @@ QString sceneKey(const QString& sourcePath, int untitledNumber, const QString& s
     };
     if (sourcePath.isEmpty()) {
         const QString name = sceneName.trimmed().isEmpty() ? QStringLiteral("untitled") : sceneName.trimmed();
-        return folderSafe(name) + QStringLiteral("-%1").arg(untitledNumber);
+        return folderSafe(name);
     }
     const QString base = folderSafe(QFileInfo(sourcePath).completeBaseName());
     const QByteArray path = QFileInfo(sourcePath).absoluteFilePath().toUtf8();
     return base + QStringLiteral("-") + QStringLiteral("%1").arg(fnv1a(path), 8, 16, QLatin1Char('0'));
+}
+
+QString freeSceneKey(const QString& sessionFolder, const QString& key) {
+    QString free = key;
+    for (int number = 2; QFileInfo::exists(QDir(sessionFolder).filePath(free)); ++number) {
+        free = key + QStringLiteral("-%1").arg(number);
+    }
+    return free;
 }
 
 QString nextAutosavePath(const QString& folder) {

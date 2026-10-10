@@ -91,9 +91,13 @@ class RecoverySession {
 };
 
 // The autosave folder name for a scene: the file's base name and a hash of its absolute
-// path, or for a scene without a file its shown name and a number ("sphere_2k-2", or
-// "untitled-<n>" without a name), so the folder says which scene it holds.
-QString sceneKey(const QString& sourcePath, int untitledNumber, const QString& sceneName = QString());
+// path, or for a scene without a file its shown name ("sphere_2k", or "untitled" without a
+// name), so the folder says which scene it holds.
+QString sceneKey(const QString& sourcePath, const QString& sceneName = QString());
+// `key`, or "<key>-2", "<key>-3" ... when a folder of that name is already in
+// `sessionFolder` (an earlier scene's, still being removed): a number only on a clash (QA
+// 2026-10: the first unsaved scene's folder was "sphere_2k-2").
+QString freeSceneKey(const QString& sessionFolder, const QString& key);
 
 // A new autosave's path in `folder`: the next sequence number after the folder's newest.
 QString nextAutosavePath(const QString& folder);

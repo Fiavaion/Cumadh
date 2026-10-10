@@ -107,8 +107,8 @@ class AutosaveController final : public QObject {
     QTimer m_retry;
     bool m_changed = false;
     bool m_stopped = false;
-    int m_untitledNumber = 1;
     QString m_folder;             // the current scene's autosave folder, once written
+    QString m_folderKey;          // its sceneKey (the folder may have a number added)
     QStringList m_pendingRemoval; // folders to delete once the write in flight is done
 
     // The write in flight.
