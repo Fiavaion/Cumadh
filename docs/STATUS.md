@@ -24,7 +24,7 @@ validation errors; `package_linux.sh` names each plugin folder and takes `CRE_QT
 **TD-021 closed**: remeshes whose QuadriFlow estimate (44 kB a quad + 0.8 kB a solved
 triangle) exceeds the memory budget are refused up front. LESSON-BUILD-028/029, LESSON-TEST-043.
 
-Verified: Windows MSVC debug non-GPU **672/672** (Blender check runs); clang mac-flags pass 312
+Verified: Windows MSVC debug non-GPU **672/672** (Blender check runs), GPU **36/36** serially; clang mac-flags pass 312
 files, 0 diagnostics; clang-format clean; Linux container (Ubuntu 24.04, GCC 13, Qt 6.11.2):
 debug **700/700**, release **700/700** (2 skipped: Blender, a locale test), 0 compile errors;
 `cre_smoke_dirty_upload` flakes on lavapipe release (TD-062); AppImage built, AppDir `ldd` check
