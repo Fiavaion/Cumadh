@@ -222,7 +222,6 @@ LayersDock::LayersDock(LayerController* layers, LevelController* levels, QMenu* 
     m_controlsScroll->setWidgetResizable(true);
     m_controlsScroll->setFrameShape(QFrame::NoFrame);
     m_controlsScroll->setFocusPolicy(Qt::NoFocus); // a frame, not a stop: Tab goes to the controls
-    m_controlsScroll->setMinimumHeight(0);
     keepFocusInView(m_controlsScroll); // the focused control in view
     auto* layout = new QVBoxLayout(contents);
     layout->addWidget(m_heading);
