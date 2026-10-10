@@ -40,17 +40,23 @@ work from Mudbox, see [Moving your work from Mudbox](migrating-from-mudbox.md).
 
 ## Autosave and crash recovery
 
-Cré saves a recovery copy of your work in the background every few minutes (every 5 minutes
-unless you change it in **Edit > Preferences > General**).
+While you have unsaved changes, Cré saves a recovery copy of your work in the background
+every 5 minutes. In **Edit > Preferences > General** you can set **Autosave every** to any
+time from 1 to 60 minutes, or untick **Autosave a recovery copy of unsaved work** to turn it
+off. The copy never replaces your project file, and the status bar says when one was saved.
+Saving the project deletes its recovery copies; so does quitting Cré normally.
 
-If Cré closes unexpectedly, the next time you start it a message offers the recovery copy:
+If Cré closes unexpectedly, the next time you start it the **Recover Unsaved Work** window
+lists the autosaved copies:
 
-- **Recover** opens it, so you lose at most the last few minutes. Save it as a project
-  straight away.
-- **Discard** deletes the copy.
-- **Later** leaves the copy alone for now.
+- **Recover** opens the selected copy as a new, unsaved scene called "*name* (recovered)", so
+  you lose at most the last few minutes. Save it as a project straight away (**Save** asks
+  where). If the newest copy cannot be read, Cré opens the one before it and says so in the
+  status bar.
+- **Discard** deletes every copy listed.
+- **Later** keeps the copies and asks again the next time Cré starts.
 
-The message does not block the window: you can look at what is open before you choose.
+The window does not block Cré: you can look at what is open before you choose.
 
 Autosave is a safety net, not a replacement for saving: press `Ctrl+S` often.
 

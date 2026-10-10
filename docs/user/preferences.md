@@ -44,7 +44,9 @@ live, which helps to check a tablet. See [Troubleshooting](troubleshooting.md).
 
 ## General
 
-Autosave's interval is set here ([Saving, exporting and recovery](saving-and-exporting.md)).
+**Autosave a recovery copy of unsaved work** (on by default) and **Autosave every** (5 minutes
+by default, 1 to 60) control autosave; see
+[Saving, exporting and recovery](saving-and-exporting.md).
 
 ## Where Cré keeps your settings
 

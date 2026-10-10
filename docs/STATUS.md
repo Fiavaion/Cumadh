@@ -34,9 +34,9 @@ build): non-GPU **627/627** (17 new: `cre_app_tests` and the hotkey-sheet check)
 clang-format clean; `tools/package_windows.py` built the MSI (15.3 MiB) with `docs/` and
 `assets/tutorial/` staged, and the staged release copy passes `cre --smoke-tutorial` with the guide
 read from its own `docs/`. **The user's check:** the M6 usability must (a Mudbox user finishes the
-tutorial unaided, n ≥ 3) on the Windows build. Open: TD-040 (autosave text to check at the
-`m6-autosave` merge), TD-041 (guide in Irish), TD-042 (no screenshots), TD-043 (tutorial text
-names default keys), TD-044 (`main.cpp` at the split threshold).
+tutorial unaided, n ≥ 3) on the Windows build. Open: TD-041 (guide in Irish), TD-042 (no
+screenshots), TD-043 (tutorial text names default keys). TD-040 resolved at the merge (the guide's
+autosave text now matches the UI).
 
 ### M6 autosave slice: autosave, crash recovery, migration hook (ADR-028; `m6-autosave` from `m5`, merged into `m6` 2026-10-10)
 
