@@ -22,6 +22,8 @@ void touch(const QString& path, const QDateTime& modified) {
     QFile file(path);
     REQUIRE(file.open(QIODevice::WriteOnly));
     REQUIRE(file.write("cre") == 3);
+    // QFile buffers the write; on POSIX the flush at close() would reset the time set below.
+    REQUIRE(file.flush());
     REQUIRE(file.setFileTime(modified, QFileDevice::FileModificationTime));
 }
 
