@@ -216,6 +216,10 @@ add_executable(cre
   smoke_project.cpp
   smoke_tablet.h
   smoke_tablet.cpp
+  smoke_cli.h
+  smoke_cli.cpp
+  smoke_runs.h
+  smoke_runs.cpp
   smoke_test.h
   smoke_test.cpp
   smoke_ui_checks.h
