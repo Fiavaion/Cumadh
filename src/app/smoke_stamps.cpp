@@ -31,6 +31,7 @@
 #include <QDoubleSpinBox>
 #include <QElapsedTimer>
 #include <QEventLoop>
+#include <QFile>
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QImage>
@@ -564,6 +565,19 @@ void StampsSmokeTest::checkStrokes() {
         QFileInfo::exists(QDir(m_window->stamps()->userFolder()).filePath(QStringLiteral("smoke_black.tif"))),
         QStringLiteral("the user stamp is not in the user folder"));
     m_window->stencils()->addUserImages({stencilFile}, &error);
+    // The same image again (a copy under another name, and a default stamp such as rocks.png):
+    // said to be there already, not listed twice (QA 2026-10).
+    AlphaShelf* shelf = m_window->stamps();
+    const std::size_t listed = shelf->items().size();
+    const QString copy = QDir(m_scratch).filePath(QStringLiteral("smoke_black_copy.tif"));
+    QFile::copy(stampFile, copy);
+    const QString builtin = shelf->items().empty() ? QString() : shelf->items().front().path;
+    for (const QString& again : {copy, builtin}) {
+        const QStringList added = shelf->addUserImages({again}, &error);
+        check(added.isEmpty() && shelf->items().size() == listed && error.contains(QStringLiteral("already")),
+              QStringLiteral("adding %1 again listed it twice or did not say so: %2")
+                  .arg(QFileInfo(again).fileName(), error));
+    }
 
     StrokeController* strokes = m_window->strokes();
     strokes->setBrush(sculpt::BrushKind::Sculpt);

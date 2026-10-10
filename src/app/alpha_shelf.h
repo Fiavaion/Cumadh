@@ -69,7 +69,8 @@ class AlphaShelf final : public QObject {
     std::shared_ptr<const sculpt::AlphaImage> image(const QString& name) const;
 
     // Copies image files into the user folder (creating it) and reloads. Returns the
-    // names of the images added; `error` lists those that could not be copied or read.
+    // names of the images added; `error` lists those that could not be copied or read, and
+    // those already on the shelf (the same bytes as one of its images), which are not copied.
     QStringList addUserImages(const QStringList& files, QString* error);
 
   signals:

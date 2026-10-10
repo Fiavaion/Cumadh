@@ -5,6 +5,7 @@
 #include "io/image/image_io.h"
 
 #include <QCoreApplication>
+#include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -19,6 +20,19 @@
 #include <vector>
 
 namespace cre::app {
+namespace {
+
+// The SHA-256 of the bytes of the file at path; empty when it cannot be read.
+QByteArray contentHash(const QString& path) {
+    QFile file(path);
+    QCryptographicHash hash(QCryptographicHash::Sha256);
+    if (!file.open(QIODevice::ReadOnly) || !hash.addData(&file)) {
+        return {};
+    }
+    return hash.result();
+}
+
+} // namespace
 
 QString defaultAssetsDirectory() {
     // Where each layout puts the assets, relative to the executable's folder
@@ -186,6 +200,19 @@ QStringList AlphaShelf::addUserImages(const QStringList& files, QString* error) 
                                                                              "or EXR image")
                                        .arg(info.fileName())
                                  : problem);
+                continue;
+            }
+            // The same image as one already on the shelf (QA 2026-10: rocks.png added again was
+            // listed twice, as "Rocks (user)"): said, not copied.
+            const QByteArray hash = contentHash(file);
+            const auto same = std::find_if(m_items.begin(), m_items.end(), [&hash](const Item& item) {
+                return !hash.isEmpty() && contentHash(item.path) == hash;
+            });
+            if (same != m_items.end()) {
+                problems << QCoreApplication::translate("AlphaShelf",
+                                                        "%1 is already in the library as “%2”; it "
+                                                        "was not added again.")
+                                .arg(info.fileName(), same->name);
                 continue;
             }
             const QString target = QDir(m_userFolder).filePath(info.fileName());
