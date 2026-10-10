@@ -165,6 +165,59 @@ TEST_CASE("Seam padding: the padding is a distance from the island not a square 
     CHECK(texelOf(stack, layer, 126, 128).a > 0.0f); // straight out: 1.5 texels
 }
 
+// The alpha the viewport reads at a 4 k channel's island edge X (texel units) on row block
+// `row0`, at mip level `level` of a box-filtered pyramid (render/texture_data.h), with
+// bilinear filtering across the edge: the mean of each 2^level square, then a lerp.
+float edgeAlphaAtMip(const ChannelStack& stack, uint32_t layer, float edgeX, int row0, int level) {
+    const int block = 1 << level;
+    const auto mipTexel = [&](int i) {
+        float sum = 0.0f;
+        for (int y = row0; y < row0 + block; ++y) {
+            for (int x = i * block; x < (i + 1) * block; ++x) {
+                sum += texelOf(stack, layer, x, y).a;
+            }
+        }
+        return sum / static_cast<float>(block * block);
+    };
+    const float u = edgeX / static_cast<float>(block) - 0.5f;
+    const int i = static_cast<int>(std::floor(u));
+    const float f = u - static_cast<float>(i);
+    return (1.0f - f) * mipTexel(i) + f * mipTexel(i + 1);
+}
+
+TEST_CASE("Seam padding: a 4 k channel's padding keeps island edges painted through the viewport's mips",
+          "[paint][seam]") {
+    // QA 2026-10: a light hairline along the tutorial head's UV seams through 4 k paint. The
+    // composite is transparent past the padding, so the box-filtered mips pulled it into the
+    // islands' edges: with 2 texels of padding the edge read 10-40 % unpainted from mip 1 up.
+    constexpr int kSide4k = 4096;
+    CHECK(seamPaddingFor(512) == 2);
+    CHECK(seamPaddingFor(1024) == 4);
+    CHECK(seamPaddingFor(2048) == 8);
+    CHECK(seamPaddingFor(kSide4k) == 16);
+    CHECK(seamPaddingFor(8192) == 16);
+    const auto fixture = makeFixture(twoIslands(0.2f), kSide4k);
+    const float edgeX = 0.4f * kSide4k; // the left island ends at u = 0.4
+    const int row0 = kSide4k / 2;       // the rows just below v = 0.5
+    const auto edgeAlpha = [&](int padding, int level) {
+        ChannelStack stack(PaintChannel::Diffuse, kSide4k, test::floatRgba());
+        PaintSettings settings;
+        settings.preset.falloff = sculpt::FalloffCurve{}; // the straight line: smooth across the edge
+        settings.padding = padding;
+        const uint32_t layer = paintOneDab(stack, *fixture, settings, {0.47f, 0.5f, 0.0f}, 0.06f);
+        // Relative to the island's own last texel, so the falloff's slope does not count.
+        const float inside = texelOf(stack, layer, static_cast<int>(edgeX) - 1, row0).a;
+        REQUIRE(inside > 0.3f);
+        return edgeAlphaAtMip(stack, layer, edgeX, row0, level) / inside;
+    };
+    for (const int level : {1, 2, 3}) {
+        INFO("mip level " << level);
+        CHECK(edgeAlpha(seamPaddingFor(kSide4k), level) > 0.95f);
+    }
+    CHECK(edgeAlpha(2, 2) < 0.95f); // the old padding: the hairline
+    CHECK(edgeAlpha(2, 3) < 0.85f);
+}
+
 TEST_CASE("Coverage: covered texels are those inside a UV triangle", "[paint][seam]") {
     const auto fixture = makeFixture(twoIslands(0.2f), kSide);
     // Left island: u in [0, 0.4] -> X < 204.8; right island: u in [0.6, 1.0] -> X >= 307.2.

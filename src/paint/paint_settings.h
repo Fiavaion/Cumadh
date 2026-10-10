@@ -17,6 +17,7 @@
 #include "sculpt/dab_alpha.h"
 #include "sculpt/stencil.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -65,8 +66,16 @@ struct PaintSettings {
     std::shared_ptr<const sculpt::AlphaImage> stampImage;
     sculpt::StrokeStencil stencil;
     // Seam padding in texels: how far beyond a UV island's border a dab still paints
-    // (uv_coverage.h). 0 turns dilation off.
+    // (uv_coverage.h). 0 turns dilation off. The app gives seamPaddingFor(side).
     int padding = 2;
 };
+
+// The seam padding for a channel of `side` texels: side / 256, at least 2 and at most 16
+// (2 at 512, 4 at 1 k, 8 at 2 k, 16 at 4 k and 8 k). The viewport samples a 4 k texture
+// at mip levels 1 to 3 at usual zooms, and each level halves the padding: 2 texels left a
+// chart's edge 10-40 % unpainted from mip 1 up, a light hairline along every UV seam
+// through the paint (QA 2026-10, the tutorial head). 16 keeps the edge painted to LOD 3.5;
+// the cap bounds the gutter work per dab at 8 k (PRD M4 paint latency).
+inline int seamPaddingFor(int side) { return std::clamp(side / 256, 2, 16); }
 
 } // namespace cre::paint

@@ -1322,7 +1322,7 @@ provisional (the bake merge uses 016/017 and the PBR slice likely 018).
   whatever the UV stretch. Tiles go out over the stroke worker's `WorkerPool` (ADR-011),
   each written by one thread from its own data in a fixed order: the bits do not depend
   on the thread count (tested with 1, 2 and 7 threads and none).
-- **Seams.** Texels within `padding` (2) texels of a painted triangle but outside every
+- **Seams.** Texels within `padding` texels of a painted triangle but outside every
   UV triangle of the mesh are painted too, with the nearest point of the nearest such
   triangle: paint runs past each island's border, so bilinear filtering and the first
   mip levels do not pull unpainted colour across a seam. Whether a texel is inside any
@@ -1334,6 +1334,12 @@ provisional (the bake merge uses 016/017 and the PBR slice likely 018).
   the whole tile per dab); a per-texel owner map (32 bits per texel, 256 MB per 8 k UDIM
   tile). Left open: a gutter texel between two islands within twice the padding takes
   the nearest gathered triangle even if a nearer one of the other island was not reached.
+  *Amended (QA 2026-10):* the padding is `seamPaddingFor(side)`, side / 256 from 2 to 16
+  texels (16 at 4 k and 8 k), not a fixed 2. The composite is transparent past the padding
+  and the viewport samples a 4 k texture at mip levels 1 to 3, each halving the padding, so
+  2 texels left a light hairline along every seam through the paint; 16 keeps a chart's
+  edge painted to LOD 3.5 (tested on box-filtered mips). The cap bounds the per-dab gutter
+  and binning work at 8 k.
 - **Operators** (`paint/ops/`, one file each). Capped (Paint Brush, Dry Brush, Clone,
   Projection, Paint Erase): the stroke keeps a mask per texel, the strongest weight any
   of its dabs gave, and rebuilds the texel from its state when the stroke began, so a

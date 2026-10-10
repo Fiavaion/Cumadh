@@ -669,6 +669,7 @@ PaintController::makeStroke(std::size_t object, const Camera& camera,
     settings.cloneOffset = m_cloneOffset;
     settings.stampImage = settings.preset.stamp.enabled ? std::move(stampImage) : nullptr;
     settings.stencil = stencil;
+    settings.padding = paint::seamPaddingFor(channel->side()); // past every UV seam (paint_settings.h)
     if (m_brush == paint::PaintBrushKind::Projection) {
         settings.projection = projectionImage(refusal);
         if (!settings.projection) {
