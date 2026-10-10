@@ -220,6 +220,21 @@ int main(int argc, char* argv[]) {
         budget.poolBytes = parts.value(1).toULongLong() * kMiB;
         window.viewport()->setPaintBudgetOverride(budget);
     }
+    {
+        // Frame pacing test switches (ADR-032).
+        const QString mode = parser.value(smokeOptions.presentMode);
+        cre::gpu::PresentPreference preference = cre::gpu::PresentPreference::Auto;
+        if (mode == QStringLiteral("fifo")) {
+            preference = cre::gpu::PresentPreference::Fifo;
+        } else if (mode == QStringLiteral("mailbox")) {
+            preference = cre::gpu::PresentPreference::Mailbox;
+        } else if (mode == QStringLiteral("immediate")) {
+            preference = cre::gpu::PresentPreference::Immediate;
+        } else if (mode != QStringLiteral("auto")) {
+            spdlog::warn("Unknown --present-mode {}; using auto", mode.toStdString());
+        }
+        window.viewport()->setPacingOverride(preference, parser.value(smokeOptions.paceHz).toDouble());
+    }
     window.setTabletApiInUse(cre::platform::activeTabletApi());
     // On a screen (TD-072): scripted runs on the primary one; the app where the system puts it,
     // moved only when that is off every screen or when a screen it was on goes away.

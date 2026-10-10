@@ -44,6 +44,8 @@ struct SmokeOptions {
     QCommandLineOption smokeGpuPaint;
     QCommandLineOption paintCpu;
     QCommandLineOption paintGpuBudget;
+    QCommandLineOption presentMode;
+    QCommandLineOption paceHz;
     QCommandLineOption smokeProject;
     QCommandLineOption smokeWorkflow;
     QCommandLineOption smokeWorkflowReopen;
@@ -66,6 +68,7 @@ struct SmokeOptions {
     QCommandLineOption benchStrokes;
     QCommandLineOption benchStamp;
     QCommandLineOption benchStencil;
+    QCommandLineOption benchScreen;
     QCommandLineOption benchLayers;
     QCommandLineOption benchToggles;
     QCommandLineOption benchBand;

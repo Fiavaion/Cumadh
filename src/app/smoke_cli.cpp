@@ -95,6 +95,17 @@ SmokeOptions::SmokeOptions()
                          "Limit GPU painting to <total> MiB in all and <pool> MiB per pool (as "
                          "\"total\" or \"total:pool\"), as on a GPU with less memory (tests, benchmarks)."),
                      QStringLiteral("total[:pool]")),
+      presentMode(QStringLiteral("present-mode"),
+                  QApplication::translate(
+                      "main", "The viewport's present mode: auto (mailbox where the display offers it, else "
+                              "fifo; the default), fifo, mailbox or immediate (tears). For tests and "
+                              "benchmarks (ADR-032)."),
+                  QStringLiteral("mode"), QStringLiteral("auto")),
+      paceHz(QStringLiteral("pace-hz"),
+             QApplication::translate(
+                 "main", "Pace the viewport as if its screen refreshed <hz> times a second, e.g. 60 to "
+                         "measure a lab monitor's pacing on a faster screen (tests and benchmarks)."),
+             QStringLiteral("hz")),
       smokeProject(QStringLiteral("smoke-project"),
                    QApplication::translate(
                        "main",
@@ -208,6 +219,11 @@ SmokeOptions::SmokeOptions()
           QApplication::translate(
               "main", "With --bench-stroke: a stencil shown tiled over the viewport (default none)."),
           QStringLiteral("name")),
+      benchScreen(QStringLiteral("bench-screen"),
+                  QApplication::translate(
+                      "main", "With --bench-stroke or --bench-paint: the screen to measure on, by index or "
+                              "part of its name (default: the one with the highest refresh rate)."),
+                  QStringLiteral("screen")),
       benchLayers(QStringLiteral("bench-layers"),
                   QApplication::translate(
                       "main", "Layer visibility benchmark: generate a torus whose level 5 has at least "
@@ -248,6 +264,8 @@ void SmokeOptions::addTo(QCommandLineParser& parser) const {
     parser.addOption(smoke);
     parser.addOption(paintCpu);
     parser.addOption(paintGpuBudget);
+    parser.addOption(presentMode);
+    parser.addOption(paceHz);
     parser.addOption(smokeGpuPaint);
     parser.addOption(smokeRender);
     parser.addOption(smokeNav);
@@ -284,6 +302,7 @@ void SmokeOptions::addTo(QCommandLineParser& parser) const {
     parser.addOption(benchSpacing);
     parser.addOption(benchStamp);
     parser.addOption(benchStencil);
+    parser.addOption(benchScreen);
     parser.addOption(benchLayers);
     parser.addOption(benchToggles);
     parser.addOption(benchBand);
@@ -363,6 +382,7 @@ std::optional<ScriptedRun> readScriptedRun(const SmokeOptions& options, const Re
         run.strokeOptions.strokes = parser.value(options.benchStrokes).toInt(&strokesOk);
         run.strokeOptions.stamp = parser.value(options.benchStamp);
         run.strokeOptions.stencil = parser.value(options.benchStencil);
+        run.strokeOptions.screen = parser.value(options.benchScreen);
         if (!facesOk || !strokesOk || run.strokeOptions.minimumFaces == 0 || run.strokeOptions.strokes < 1) {
             std::fputs("cre --bench-stroke: give the level's face count (> 0) and --bench-strokes >= 1\n",
                        stderr);
@@ -380,6 +400,7 @@ std::optional<ScriptedRun> readScriptedRun(const SmokeOptions& options, const Re
         bool spacingOk = true;
         run.paintOptions.pixelsPerSample = parser.value(options.benchPenSpeed).toFloat(&speedOk);
         run.paintOptions.spacing = parser.value(options.benchSpacing).toFloat(&spacingOk);
+        run.paintOptions.screen = parser.value(options.benchScreen);
         sideOk = sideOk && speedOk && spacingOk && run.paintOptions.pixelsPerSample > 0.0f &&
                  run.paintOptions.spacing >= 0.0f;
         if (!facesOk || !strokesOk || !sideOk || run.paintOptions.faces == 0 ||

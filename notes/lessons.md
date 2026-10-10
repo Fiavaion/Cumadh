@@ -670,3 +670,21 @@ retrospectively.
 - **LESSON-TEST-044:** piping a GUI-subsystem program's output into `Select-Object -First N` ends
   the pipeline, and with it the program, once N lines arrived: `cre --smoke-nav` "failed" with exit
   -1. Run smokes with `Start-Process -Wait -RedirectStandardOutput` (or ctest), then filter the file.
+- **LESSON-PERF-020:** a latency must measured as "pen sample to frame submitted" under FIFO
+  presentation is a measure of the display as much as of the code: the M2 and M4 latency musts
+  passed on a 165 Hz laptop and failed on a 120 Hz desktop (p95 24-43 ms) with the same build,
+  because the driver's present queue made each frame's GPU work wait three to four refreshes for
+  its image and the next frame waited on that fence. Measure latency musts at the slowest target
+  refresh rate (lab monitors: 60 Hz, `--pace-hz 60` under MAILBOX) and break the render thread's
+  wait into fence, acquire and present before guessing (ADR-032; the benchmarks' `pacing` block).
+- **LESSON-BUILD-030:** Windows PowerShell 5.1's `Set-Content -Encoding utf8` writes a byte order
+  mark; a C++ source rewritten that way gains a BOM the format check and diffs then show. Edit
+  sources with the editor tools or Python (`newline='
+'`), not `Set-Content`.
+- **LESSON-PERF-021:** a millisecond-scale wait on Windows (condition variable, sleep) wakes on
+  the 15.6 ms timer tick unless the process itself asks for 1 ms (`timeBeginPeriod`); since
+  Windows 10 2004 another process's request no longer counts. ADR-032's 4.2 ms pacing wait looked
+  right only because NVIDIA's Vulkan driver and the benchmarks' `Qt::PreciseTimer` (a multimedia
+  timer) both raised the resolution in-process; a bare probe waited 15 ms (review B1). Test short
+  waits in a process with no GPU driver loaded, and keep benchmarks from raising the resolution
+  themselves (their pen clock sleeps on a high-resolution waitable timer instead).

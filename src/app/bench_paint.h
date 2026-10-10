@@ -27,7 +27,10 @@
 // JSON document and exits 0, or non-zero with a message.
 
 #include "app/stroke_controller.h"
+#include "app/viewport/render_thread.h"
 #include "render/paint_engine.h"
+
+#include "app/bench_pen.h"
 
 #include <QObject>
 #include <QString>
@@ -46,6 +49,7 @@ struct PaintBenchOptions {
     int side = 8192;
     float pixelsPerSample = 10.0f; // pen speed: 10 px at 200 Hz is 2000 px/s
     float spacing = 0.0f;          // dab spacing, a fraction of the radius; 0: the brush's default
+    QString screen;                // --bench-screen: an index or part of a name; empty: the fastest
 };
 
 class PaintBenchmark final : public QObject {
@@ -86,11 +90,12 @@ class PaintBenchmark final : public QObject {
     std::vector<double> m_latencies;
     std::vector<double> m_uploads;
     std::vector<double> m_compute;
+    std::vector<FrameStages> m_stages;                   // the frames that showed patches (ADR-032)
     std::vector<render::PaintEngine::Timing> m_gpuTimes; // GPU paint jobs (ADR-023)
     double m_refreshHz = 0.0;
     int m_undone = 0;
     StrokeController::Totals m_afterWarmup; // the worker's totals before the measured strokes
-    QTimer m_ticker;
+    BenchPenClock m_pen; // the pen's samples (bench_pen.h: leaves the timer resolution alone)
     QTimer m_watchdog;
     bool m_finished = false;
 };

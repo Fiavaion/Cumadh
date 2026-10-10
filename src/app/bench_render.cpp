@@ -355,7 +355,7 @@ void RenderBenchmark::report(const OffscreenRun& run, const std::vector<double>&
                                   {"display", m_options.lit ? "lit (PBR), grid and ground plane, no wireframe"
                                                             : "matcap, grid and ground plane, no wireframe"},
                                   {"textured", m_options.textured}}},
-        {"onScreen", json::Object{{"presentMode", "FIFO (vsync), render thread"},
+        {"onScreen", json::Object{{"presentMode", m_window->viewport()->presentMode() + ", render thread"},
                                   {"frames", static_cast<double>(m_presentIntervalsMs.size())},
                                   {"presentToPresentMs", summaryJson(m_presentIntervalsMs)},
                                   {"gpuFrameMs", summaryJson(onScreenGpu)},

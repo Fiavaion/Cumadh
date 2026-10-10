@@ -5,10 +5,12 @@ if(WIN32)
   set(file_sync_source file_sync_windows.cpp)
   set(tablet_api_source tablet_api_windows.cpp)
   set(process_memory_source process_memory_windows.cpp)
+  set(timer_resolution_source timer_resolution_windows.cpp)
 else()
   set(crash_handler_source crash_handler_posix.cpp)
   set(file_sync_source file_sync_posix.cpp)
   set(tablet_api_source tablet_api_posix.cpp)
+  set(timer_resolution_source timer_resolution_posix.cpp)
   if(APPLE)
     set(process_memory_source process_memory_macos.cpp)
   else()
@@ -30,6 +32,8 @@ add_library(cre_platform STATIC
   ${file_sync_source}
   process_memory.h
   ${process_memory_source}
+  timer_resolution.h
+  ${timer_resolution_source}
   vulkan_environment.h
   ${vulkan_environment_source})
 
@@ -40,6 +44,8 @@ if(WIN32)
   # MiniDumpWriteDump (crash_handler_windows.cpp): dbghelp is part of Windows and its import
   # library part of the Windows SDK, so no new dependency (ADR-028).
   target_link_libraries(cre_platform PRIVATE dbghelp)
+  # timeBeginPeriod (timer_resolution_windows.cpp, ADR-032): winmm is part of Windows too.
+  target_link_libraries(cre_platform PRIVATE winmm)
 endif()
 
 # cre_platform_gui: OS-specific code that works through Qt's platform integration (on
