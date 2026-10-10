@@ -5657,11 +5657,31 @@ Press Esc to cancel.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Choose Find Centre Edge, or Pick Centre Edge and click an edge on the centre line.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No tangent mirror found</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No mirror found for this object: tangent mirroring pairs its two halves by their topology, so strokes sculpt one side.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>No topological mirror found</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>No topological mirror found for this object: strokes sculpt one side. Choose Find Centre Edge, or Pick Centre Edge and click an edge on the centre line.</source>
+        <source>No topological mirror found for this object: strokes sculpt one side.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tangent: %1 of %2 paired</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tangent mirror: strokes are mirrored along the surface between the halves; %1 of %2 base vertices paired, %3 on the centre line.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
