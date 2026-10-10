@@ -15,6 +15,7 @@ add_executable(cre_app_tests
   frame_pacer_test.cpp
   recovery_dialog_test.cpp
   recovery_folders_test.cpp
+  status_bar_test.cpp
   tutorial_steps_test.cpp
   ui_settings_test.cpp
   widget_keys_test.cpp
@@ -25,6 +26,9 @@ add_executable(cre_app_tests
   "${PROJECT_SOURCE_DIR}/src/app/recovery_dialog.cpp"
   "${PROJECT_SOURCE_DIR}/src/app/widget_keys.h"
   "${PROJECT_SOURCE_DIR}/src/app/widget_keys.cpp"
+  # The main window's status bar (long messages elided, QA 2026-10).
+  "${PROJECT_SOURCE_DIR}/src/app/status_bar.h"
+  "${PROJECT_SOURCE_DIR}/src/app/status_bar.cpp"
   # The render thread's frame pacing policy (ADR-032): plain C++, tested without a GPU.
   "${PROJECT_SOURCE_DIR}/src/app/viewport/frame_pacer.h"
   "${PROJECT_SOURCE_DIR}/src/app/viewport/frame_pacer.cpp")

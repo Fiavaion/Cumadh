@@ -18,6 +18,7 @@
 #include "app/project_controller.h"
 #include "app/qt_paths.h"
 #include "app/remesh_controller.h"
+#include "app/status_bar.h"
 #include "app/stroke_controller.h"
 #include "app/symmetry_controller.h"
 #include "app/symmetry_panel.h"
@@ -76,6 +77,7 @@ MainWindow::MainWindow(QVulkanInstance* vulkan)
            "to the front"));
     container->setFocusPolicy(Qt::StrongFocus);
     setCentralWidget(container);
+    setStatusBar(new StatusBar(this)); // long messages elided, not cut off under the level
     connect(m_viewport, &VulkanViewport::renderError, this, &MainWindow::showRenderError);
     connect(m_viewport, &VulkanViewport::cameraChanged, this, &MainWindow::syncProjectionAction);
     m_navigator = new ViewportNavigator(m_viewport);

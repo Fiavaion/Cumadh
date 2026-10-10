@@ -261,6 +261,8 @@ add_executable(cre
   smoke_uv.cpp
   smoke_workflow.h
   smoke_workflow.cpp
+  status_bar.h
+  status_bar.cpp
   stroke_controller.h
   symmetry_controller.h
   symmetry_controller.cpp
