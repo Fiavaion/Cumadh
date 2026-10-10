@@ -49,11 +49,11 @@ RecoveryDialog::RecoveryDialog(std::vector<RecoveryCandidate> candidates, QWidge
     listLabel->setBuddy(m_list);
     for (const RecoveryCandidate& candidate : m_candidates) {
         //: An autosaved copy in the list: %1 the scene's name, %2 the date and time it was saved
-        const QString text =
-            candidate.olderThanSource
-                //: As "%1, autosaved %2", for a copy whose project file was saved after it
-                ? tr("%1, autosaved %2 (older than your saved file)").arg(candidate.name, autosaveTime(candidate))
-                : tr("%1, autosaved %2").arg(candidate.name, autosaveTime(candidate));
+        const QString text = candidate.olderThanSource
+                                 //: As "%1, autosaved %2", for a copy whose project file was saved after it
+                                 ? tr("%1, autosaved %2 (older than your saved file)")
+                                       .arg(candidate.name, autosaveTime(candidate))
+                                 : tr("%1, autosaved %2").arg(candidate.name, autosaveTime(candidate));
         auto* item = new QListWidgetItem(text, m_list);
         if (candidate.source.isEmpty()) {
             item->setToolTip(tr("A scene that was never saved"));

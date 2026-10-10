@@ -80,7 +80,8 @@ TEST_CASE("Recovery Discard deletes the selected copy only, after the user confi
 }
 
 TEST_CASE("Recovery Discard's question names the copy and defaults to keeping it", "[app][recovery]") {
-    const std::unique_ptr<QMessageBox> box = cre::app::makeDiscardConfirmation(candidate(QStringLiteral("head")), nullptr);
+    const std::unique_ptr<QMessageBox> box =
+        cre::app::makeDiscardConfirmation(candidate(QStringLiteral("head")), nullptr);
     CHECK(box->text().contains(QStringLiteral("head")));
     CHECK(box->icon() == QMessageBox::Warning);
     CHECK_FALSE(box->accessibleName().isEmpty());

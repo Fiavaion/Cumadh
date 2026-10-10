@@ -136,9 +136,10 @@ TEST_CASE("An orphaned scene is marked older than its file only if the file was 
     session.endCleanly();
 }
 
-TEST_CASE("Later, then the older file opened and saved: the copy from the crash is still offered, never deleted "
-          "unasked",
-          "[app][recovery]") {
+TEST_CASE(
+    "Later, then the older file opened and saved: the copy from the crash is still offered, never deleted "
+    "unasked",
+    "[app][recovery]") {
     QTemporaryDir dir;
     REQUIRE(dir.isValid());
     RecoverySession session(dir.path());
@@ -180,8 +181,7 @@ TEST_CASE("Only a copy older than its saved file is deleted unasked, and only af
     REQUIRE(dir.isValid());
     RecoverySession session(dir.path());
     REQUIRE(session.active());
-    const QDateTime longAgo =
-        QDateTime::currentDateTime().addDays(-(cre::app::kOlderCopyKeepDays + 1));
+    const QDateTime longAgo = QDateTime::currentDateTime().addDays(-(cre::app::kOlderCopyKeepDays + 1));
 
     // Older than its saved file and autosaved over a month ago: deleted at the start.
     const QString saved = QDir(dir.path()).filePath(QStringLiteral("saved.cre"));
