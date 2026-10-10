@@ -9,6 +9,7 @@
 #include "io/project/project_source.h"
 #include "io/project/zip_archive.h"
 #include "paint/paint_persistence.h"
+#include "platform/file_sync.h"
 
 #include <system_error>
 
@@ -324,6 +325,11 @@ ProjectSaveResult writeProject(const std::filesystem::path& path, const ProjectS
     }
     if (std::string failed = zip.close(); !failed.empty()) {
         return abandon(failed);
+    }
+    // The data reaches the disk before the rename makes it the file: a crash of the OS soon
+    // after could otherwise leave a renamed file with unwritten blocks (review F1).
+    if (std::string failed = platform::flushFileToDisk(temporary); !failed.empty()) {
+        return abandon("cannot save " + detail::displayPath(path) + ": " + failed);
     }
     out.step();
 

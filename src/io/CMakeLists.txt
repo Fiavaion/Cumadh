@@ -54,6 +54,8 @@ add_library(cre_io STATIC
 # project/zip_archive.cpp includes it. cre_paint is public: project.h carries paint
 # documents.
 # cre_remesh is private: export writes decimated copies (remesh/decimate.h, PRD M5).
+# cre_platform is private: the project writer flushes its file before the rename
+# (platform/file_sync.h, ADR-028).
 target_link_libraries(cre_io PUBLIC cre_core cre_paint
-  PRIVATE FastFloat::fast_float cre_ufbx cre_remesh OpenImageIO::OpenImageIO MINIZIP::minizip-ng)
+  PRIVATE FastFloat::fast_float cre_ufbx cre_remesh cre_platform OpenImageIO::OpenImageIO MINIZIP::minizip-ng)
 cre_set_warnings(cre_io)

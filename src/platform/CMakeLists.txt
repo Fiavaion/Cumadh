@@ -2,10 +2,12 @@
 # Each interface header has one implementation file per OS family.
 if(WIN32)
   set(crash_handler_source crash_handler_windows.cpp)
+  set(file_sync_source file_sync_windows.cpp)
   set(tablet_api_source tablet_api_windows.cpp)
   set(process_memory_source process_memory_windows.cpp)
 else()
   set(crash_handler_source crash_handler_posix.cpp)
+  set(file_sync_source file_sync_posix.cpp)
   set(tablet_api_source tablet_api_posix.cpp)
   if(APPLE)
     set(process_memory_source process_memory_macos.cpp)
@@ -24,6 +26,8 @@ add_library(cre_platform STATIC
   crash_files.cpp
   crash_handler.h
   ${crash_handler_source}
+  file_sync.h
+  ${file_sync_source}
   process_memory.h
   ${process_memory_source}
   vulkan_environment.h
