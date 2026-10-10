@@ -580,6 +580,17 @@ retrospectively.
   Catch2 format both for the report; in a debug build its text wrapper hits a debug-CRT
   assertion (`catch_textflow.cpp`) whose dialog hangs the test until ctest's timeout. Compare
   big containers into a `bool` and `CHECK` that, with an `INFO` naming what differed.
+- **LESSON-API-010:** disconnecting a queued connection does not take back a call already posted:
+  the event sits in the *receiver's* queue, and deleting the sender (or waiting for a thread)
+  does not remove it; only the receiver's destruction does. A slot fed by `QThread::finished`
+  must check the call is still current (a generation number, or the thread pointer) before it
+  touches state that a shutdown path has already torn down (autosave review B1, `cre_smoke_autosave`
+  step 4 reproduces it: wait for the thread without processing events, shut down, then process).
+- **LESSON-BUG-011:** never order files by wall-clock names or times when the order decides what
+  is deleted: this desktop's clock stepped back an hour on 2026-10-09, and autosaves named by UTC
+  time would have pruned the newest first. Number them per folder, and compare a file's time only
+  for equality with a time recorded earlier, never "newer than" across a possible clock step
+  (autosave review F2).
 - **LESSON-TEST-040:** CMake's `execute_process` starts a Windows program hidden
   (`STARTF_USESHOWWINDOW` with `SW_HIDE`), and Windows applies that to the program's first
   `ShowWindow`: Cré's window stayed hidden, the viewport was never exposed and the smoke timed

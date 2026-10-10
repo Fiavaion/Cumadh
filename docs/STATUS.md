@@ -40,7 +40,14 @@ recovery".
 - **New debt:** TD-030 (POSIX: no minidump, unrun), TD-031 (abort/terminate give no dump),
   TD-032 (paint copied as whole images under the lock). Lessons LESSON-TEST-038..040 (036..038 on the branch; renumbered at the merge).
 
-**Verified** (work desktop, Windows MSVC debug, one build): non-GPU **619/619** (`-LE gpu -j 8`;
+**Review fix pass** (2026-10-10, one pass): B1 (a queued write finish after shutdown crashed the
+exit) fixed with a generation number, reproduced in `cre_smoke_autosave`; F1 temp file flushed
+before the rename and recovery falls back to older copies (`cre_crash_recovery_torn`); F2
+autosaves numbered per folder, not named by the clock (`cre_recovery_tests`); F3 brush presets and
+user alphas honour `--profile`; F4 status-bar note when the marker cannot be taken; F7 the real
+reason a paint copy failed. Logged: TD-045 (F5), TD-046 (F6). Lessons LESSON-API-010, LESSON-BUG-011.
+
+**Verified on the branch** (work desktop, Windows MSVC debug, one build): non-GPU **619/619** (`-LE gpu -j 8`;
 610 plus 9 new; Blender check skipped as before); GPU **32/33** serially (31 plus `cre_smoke_autosave`), the one failure `cre_smoke_freeze_scale2`
 as before (TD-017). clang-format clean; every
 changed source under 800 lines.

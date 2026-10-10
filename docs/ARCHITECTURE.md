@@ -2317,7 +2317,9 @@ them. Code: `io/project/project_snapshot.h`, `io/project/project_migrate.h`,
   its entries"; an autosave is "copy, then write the same entries" (`io::writeProjectSnapshot`),
   so an autosave is an ordinary `.cre` that Open reads. It runs on its own thread
   (`runCatching`, no progress dialog, nothing modal) and goes through ADR-020's `<file>.tmp` and
-  rename, so a crash mid-write leaves the previous autosave intact. Undo, the clean marker and
+  rename, so a crash mid-write leaves the previous autosave intact; the temporary file is flushed
+  to the disk before the rename (`platform/file_sync.h`; amended at the review fix pass, F1), so
+  a crash of the OS just after cannot leave a renamed copy with unwritten blocks. Undo, the clean marker and
   the window's modified mark are untouched. The status bar says "Autosaved <name> at <time>" or
   why it failed (it retries at the next tick).
 - **Where the files live.** `<data>` is `QStandardPaths::AppLocalDataLocation` (%LOCALAPPDATA%\Cre
@@ -2325,14 +2327,18 @@ them. Code: `io/project/project_snapshot.h`, `io/project/project_migrate.h`,
   scratch profile, never in the user's; the preferences then live in `<dir>/config`):
   ```
   <data>/sessions/<session>.lock                   the running session (QLockFile)
-  <data>/autosave/<session>/<scene>/scene.json      {"name", "source": the .cre path or ""}
-  <data>/autosave/<session>/<scene>/autosave-<UTC yyyyMMdd-HHmmss-zzz>.cre
+  <data>/autosave/<session>/<scene>/scene.json      {"name", "source", "sourceModified" (ms)}
+  <data>/autosave/<session>/<scene>/autosave-<sequence>.cre   000001, 000002, ...
   <data>/crashes/cre-<UTC time>-<pid>.dmp           Windows minidump (.txt report on POSIX)
   ```
   `<session>` is the start time and the process id; `<scene>` is the file's base name and a hash
   of its absolute path, or `untitled-<n>` for an unsaved scene (n counts scene replacements in
-  the session). The last 3 autosaves of a scene are kept, the oldest removed after each
-  successful write; the last 10 crash files are kept. An autosave never goes near the user's
+  the session). Autosaves are numbered in their folder and ordered by that number, never by the
+  clock (amended at the review fix pass, F2: a clock set back made fresh copies sort oldest). The
+  last 3 autosaves of a scene are kept, the lowest numbers removed after each successful write;
+  the last 10 crash files are kept. `--profile` covers every per-user location: preferences,
+  hotkeys, brush presets and the user's stamp and stencil folders all go through
+  `configDirectory()` (F3). An autosave never goes near the user's
   `.cre`: its path is always inside `<data>/autosave`.
 - **Session marker and recovery** (`app/recovery.h`). At start-up a session takes a `QLockFile`
   in `<data>/sessions/` (pid, host and application name inside) and holds it. A clean exit
@@ -2340,9 +2346,12 @@ them. Code: `io/project/project_snapshot.h`, `io/project/project_migrate.h`,
   unlocks, which removes the marker. A crash or kill leaves both. At the next start, every
   autosave folder whose session's marker is missing or stale (QLockFile: its process is gone, on
   this host) is orphaned; a stale marker is removed once found, so the orphaned folder is the
-  record. Each orphaned scene whose newest autosave is newer than its source file (or that has no
-  file) is a recovery candidate; one whose file is newer was saved after its last autosave and is
-  deleted silently. Scripted runs other than the autosave and crash tests take no session and
+  record. Each orphaned scene is a recovery candidate unless its source file has been saved since
+  its last autosave, which is then deleted silently; "saved since" means the file's time differs
+  from the one `scene.json` recorded at the autosave, not that it is later than the autosave's
+  time (F2). A candidate carries all its copies, newest first, and Recover opens the first that
+  reads, so a copy left torn falls back to the one before it (F1). A session that cannot take its
+  marker autosaves nothing and says so once in the status bar (F4). Scripted runs other than the autosave and crash tests take no session and
   offer nothing, so a crashed test cannot put a prompt in front of another.
 - **The prompt** (`RecoveryDialog`, non-modal, shown once the window is up): "Cré did not close
   properly last time", a keyboard-navigable list of the copies (name, time), **Recover**
