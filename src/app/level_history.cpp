@@ -128,6 +128,10 @@ QString commandText(const Command& command) {
     if (label == "Unlock layer") {
         return LevelController::tr("Unlock Layer");
     }
+    // Displacement Map -> Sculpt Layer (bake/displacement_layer.h, ADR-031).
+    if (label == "Import displacement layer") {
+        return LevelController::tr("Import Displacement Map as Layer");
+    }
     // Freeze commands (core/undo/freeze_commands.h; the Freeze brush is a stroke above).
     if (label == "Invert freeze") {
         return LevelController::tr("Invert Freeze");

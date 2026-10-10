@@ -76,7 +76,7 @@ std::unique_ptr<QObject> startScriptedRun(MainWindow* window, const ScriptedRun&
         return started(std::make_unique<PaintSmokeTest>(window, output));
     }
     if (run.smokeProject) {
-        return started(std::make_unique<ProjectSmokeTest>(window));
+        return started(std::make_unique<ProjectSmokeTest>(window, output));
     }
     if (run.smokePbr) {
         return started(std::make_unique<PbrSmokeTest>(window, output, goldenDir, goldenWrite));

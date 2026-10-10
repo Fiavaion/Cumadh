@@ -6,6 +6,7 @@ add_executable(cre_headless
   bake/bake_maps_test.cpp
   bake/bake_test_meshes.h
   bake/bake_test_meshes.cpp
+  bake/displacement_layer_test.cpp
   bake/mikk_tangents_test.cpp
   bake/tangent_space_test.cpp
   bake/target_surface_test.cpp
@@ -55,6 +56,7 @@ add_executable(cre_headless
   io/export_test.cpp
   io/fbx_test.cpp
   io/image_io_test.cpp
+  io/image_tiles_test.cpp
   io/import_test.cpp
   io/obj_test.cpp
   io/ply_test.cpp

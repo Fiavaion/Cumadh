@@ -153,7 +153,7 @@ Preferences > Interface chooses the navigation scheme. Maya is the default and w
 
 These have no key until you give them one in Preferences > Hotkeys.
 
-- **Mesh:** Delete Highest Level, Delete Lower Levels, Extract Texture Maps, Remesh
+- **Mesh:** Delete Highest Level, Delete Lower Levels, Extract Texture Maps, Import Displacement Map as Layer, Remesh
 - **Mesh > Sculpt Layers:** New Layer, Duplicate Layer, Merge Layer Down, Move Layer Up, Move Layer Down, Rename Layer, Show or Hide Layer, Lock or Unlock Layer
 - **Mesh > Freeze:** Invert Freeze, Clear Freeze, Freeze by Curvature, Freeze Border, Show Freeze, Freeze Overlay Opacity
 - **Mesh > UV:** Auto UV

@@ -135,10 +135,9 @@ SmokeOptions::SmokeOptions()
                   QApplication::translate(
                       "main", "With --smoke-nav, --smoke-tablet, --smoke-multires, --smoke-layers, "
                               "--smoke-freeze, --smoke-remesh, --smoke-guides, --smoke-stamps, "
-                              "--smoke-pbr, --smoke-paint, --smoke-uv or --smoke-tutorial: save the checked "
-                              "frames or "
-                              "panels as PNG files in <dir>. With --smoke-workflow: the folder the "
-                              "project is saved in."),
+                              "--smoke-pbr, --smoke-paint, --smoke-uv, --smoke-project or "
+                              "--smoke-tutorial: save the checked frames or panels as PNG files in "
+                              "<dir>. With --smoke-workflow: the folder the project is saved in."),
                   QStringLiteral("dir")),
       smokeTablet(QStringLiteral("smoke-tablet"),
                   QApplication::translate(

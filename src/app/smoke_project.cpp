@@ -1,8 +1,11 @@
 #include "app/smoke_project.h"
 
 #include "app/background_job.h"
+#include "app/displacement_import_controller.h"
+#include "app/displacement_import_dialog.h"
 #include "app/export_controller.h"
 #include "app/extract_maps_controller.h"
+#include "app/layer_controller.h"
 #include "app/level_controller.h"
 #include "app/lighting_controller.h"
 #include "app/main_window.h"
@@ -22,12 +25,15 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QGroupBox>
+#include <QImage>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMap>
 #include <QSet>
 
+#include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
 #include <new>
 
@@ -191,7 +197,8 @@ QString checkDialogKeyboard(QWidget* dialog) {
     return problems.join(QStringLiteral("; "));
 }
 
-ProjectSmokeTest::ProjectSmokeTest(MainWindow* window) : m_window(window) {
+ProjectSmokeTest::ProjectSmokeTest(MainWindow* window, QString outputDirectory)
+    : m_window(window), m_outputDirectory(std::move(outputDirectory)) {
     m_timer.setInterval(kTickMs);
     connect(&m_timer, &QTimer::timeout, this, &ProjectSmokeTest::tick);
     connect(window->project(), &ProjectController::saved, this, [this](bool ok, const QString& text) {
@@ -211,6 +218,12 @@ ProjectSmokeTest::ProjectSmokeTest(MainWindow* window) : m_window(window) {
         m_exported = ok ? 1 : 0;
         m_lastMessage = text;
     });
+    if (auto* import = window->findChild<DisplacementImportController*>()) {
+        connect(import, &DisplacementImportController::finished, this, [this](bool ok, const QString& text) {
+            m_imported = ok ? 1 : 0;
+            m_lastMessage = text;
+        });
+    }
 }
 
 void ProjectSmokeTest::start() {
@@ -424,6 +437,7 @@ void ProjectSmokeTest::buildSteps() {
              }
              return {};
          }});
+    addImportSteps();
     m_steps.push_back({QStringLiteral("export FBX"),
                        [=, this] {
                            io::ExportOptions options;
@@ -447,22 +461,29 @@ void ProjectSmokeTest::buildSteps() {
                            }
                            return {};
                        }});
-    m_steps.push_back({QStringLiteral("dialogs work from the keyboard"), [] {},
-                       [this]() -> QString {
-                           std::vector<ExtractObject> objects = {{QStringLiteral("grid"), 3, 2, true}};
-                           ExtractMapsDialog extract(objects, 0, m_folder.path(), m_window);
-                           extract.show();
-                           QString problems = checkDialogKeyboard(&extract);
-                           extract.reject();
-                           ExportDialog exporter(m_folder.filePath(QStringLiteral("x.obj")), 2, m_window);
-                           exporter.show();
-                           const QString more = checkDialogKeyboard(&exporter);
-                           exporter.reject();
-                           if (!more.isEmpty()) {
-                               problems += (problems.isEmpty() ? QString() : QStringLiteral("; ")) + more;
-                           }
-                           return problems;
-                       }});
+    m_steps.push_back(
+        {QStringLiteral("dialogs work from the keyboard"), [] {},
+         [this]() -> QString {
+             std::vector<ExtractObject> objects = {{QStringLiteral("grid"), 3, 2, true}};
+             ExtractMapsDialog extract(objects, 0, m_folder.path(), m_window);
+             extract.show();
+             QString problems = checkDialogKeyboard(&extract);
+             extract.reject();
+             ExportDialog exporter(m_folder.filePath(QStringLiteral("x.obj")), 2, m_window);
+             exporter.show();
+             const QString more = checkDialogKeyboard(&exporter);
+             exporter.reject();
+             DisplacementImportDialog import(QStringLiteral("grid"), 3, 2, m_folder.path(), m_window);
+             import.show();
+             const QString imports = checkDialogKeyboard(&import);
+             import.reject();
+             for (const QString& found : {more, imports}) {
+                 if (!found.isEmpty()) {
+                     problems += (problems.isEmpty() ? QString() : QStringLiteral("; ")) + found;
+                 }
+             }
+             return problems;
+         }});
     m_steps.push_back({QStringLiteral("new project"),
                        [=, this] {
                            QString error;
@@ -478,6 +499,147 @@ void ProjectSmokeTest::buildSteps() {
                            }
                            return {};
                        }});
+}
+
+void ProjectSmokeTest::addImportSteps() {
+    constexpr std::size_t kLevel = 2;
+    const QString layerName = QStringLiteral("Imported detail");
+    const auto positions = [this] {
+        const Scene* scene = m_window->viewport()->scene();
+        return scene != nullptr && !scene->objects.empty() && scene->objects[0].mesh.levelCount() > kLevel
+                   ? scene->objects[0].mesh.level(kLevel).positions
+                   : std::vector<Vec3>{};
+    };
+    m_steps.push_back({QStringLiteral("the frame before the import"), [] {},
+                       [this] { return capture(QStringLiteral("before_import")); }});
+    m_steps.push_back(
+        {QStringLiteral("import the displacement map as a layer"),
+         [=, this] {
+             m_beforeImport = positions();
+             DisplacementImportRequest request;
+             request.object = 0;
+             request.path = m_folder.filePath(QStringLiteral("maps/grid_displacement.1001.png"));
+             request.settings.kind = bake::DisplacementKind::Scalar;
+             request.settings.midpoint = 0.5f; // the extraction normalised the 16-bit map
+             request.settings.scale = 0.2f;
+             request.settings.level = kLevel;
+             request.layerName = layerName;
+             m_window->findChild<DisplacementImportController*>()->run(request);
+         },
+         [=, this]() -> QString {
+             if (m_imported < 0 || m_window->levels()->busy()) {
+                 return kWait;
+             }
+             if (m_imported == 0) {
+                 return m_lastMessage;
+             }
+             const LayerStack& stack = m_window->viewport()->scene()->objects[0].mesh.layers(kLevel);
+             if (stack.layers.empty() || stack.layers.back().name != layerName.toStdString()) {
+                 return QStringLiteral("no layer named '%1' on level 2").arg(layerName);
+             }
+             if (m_window->layers()->currentLayer() != stack.layers.back().id) {
+                 return QStringLiteral("the imported layer is not the current one");
+             }
+             m_afterImport = positions();
+             const bool finite = std::all_of(m_afterImport.begin(), m_afterImport.end(), [](Vec3 p) {
+                 return std::isfinite(p.x) && std::isfinite(p.y) && std::isfinite(p.z);
+             });
+             if (sameBits(m_afterImport, m_beforeImport) || !finite) {
+                 return QStringLiteral("level 2 did not move, or moved to invalid positions");
+             }
+             if (m_window->levels()->undoText().remove(QLatin1Char('&')) !=
+                 QStringLiteral("Undo Import Displacement Map as Layer")) {
+                 return QStringLiteral("the history's last step is '%1'").arg(m_window->levels()->undoText());
+             }
+             return {};
+         }});
+    // The share of pixels that differ between two kept frames, checked against "the picture
+    // changed" (at least 0.5 %) or "the same picture" (at most 0.1 %).
+    const auto compareFrames = [this](const QString& a, const QString& b, bool same) -> QString {
+        const std::vector<render::Rgb8>& x = m_frames[a];
+        const std::vector<render::Rgb8>& y = m_frames[b];
+        std::size_t changed = 0;
+        for (std::size_t i = 0; i < std::min(x.size(), y.size()); ++i) {
+            const int d =
+                std::max({std::abs(x[i].r - y[i].r), std::abs(x[i].g - y[i].g), std::abs(x[i].b - y[i].b)});
+            changed += d > 4 ? 1 : 0;
+        }
+        const double fraction = x.size() == y.size() && !x.empty()
+                                    ? static_cast<double>(changed) / static_cast<double>(x.size())
+                                    : 1.0;
+        if (same ? fraction > 0.001 : fraction < 0.005) {
+            return QStringLiteral("%1 % of the frame differs between '%2' and '%3'")
+                .arg(fraction * 100.0, 0, 'f', 2)
+                .arg(a, b);
+        }
+        return {};
+    };
+    m_steps.push_back(
+        {QStringLiteral("the frame shows the layer"), [] {},
+         [=, this]() -> QString {
+             if (const QString waiting = capture(QStringLiteral("imported")); !waiting.isEmpty()) {
+                 return waiting;
+             }
+             return compareFrames(QStringLiteral("before_import"), QStringLiteral("imported"), false);
+         }});
+    m_steps.push_back(
+        {QStringLiteral("undo the import"), [this] { m_window->levels()->undo(); },
+         [=, this]() -> QString {
+             if (m_window->levels()->busy()) {
+                 return kWait;
+             }
+             if (!sameBits(positions(), m_beforeImport)) {
+                 return QStringLiteral("level 2 is not back bit for bit");
+             }
+             const LayerStack& stack = m_window->viewport()->scene()->objects[0].mesh.layers(kLevel);
+             if (!stack.layers.empty() && stack.layers.back().name == layerName.toStdString()) {
+                 return QStringLiteral("the layer is still there");
+             }
+             if (const QString waiting = capture(QStringLiteral("undone")); !waiting.isEmpty()) {
+                 return waiting;
+             }
+             return compareFrames(QStringLiteral("before_import"), QStringLiteral("undone"), true);
+         }});
+    m_steps.push_back({QStringLiteral("redo the import"), [this] { m_window->levels()->redo(); },
+                       [=, this]() -> QString {
+                           if (m_window->levels()->busy()) {
+                               return kWait;
+                           }
+                           return sameBits(positions(), m_afterImport)
+                                      ? QString()
+                                      : QStringLiteral("level 2 is not the imported one bit for bit");
+                       }});
+}
+
+QString ProjectSmokeTest::capture(const QString& name) {
+    VulkanViewport* viewport = m_window->viewport();
+    if (!m_captureRequested) {
+        m_captureRequested = true;
+        viewport->requestReadback();
+        viewport->requestUpdate();
+        return kWait;
+    }
+    if (!viewport->readbackRecorded()) {
+        viewport->requestUpdate();
+        return kWait;
+    }
+    m_captureRequested = false;
+    const ReadbackImage image = viewport->takeReadback();
+    if (!image.error.isEmpty()) {
+        return QStringLiteral("readback: %1").arg(image.error);
+    }
+    m_frames[name] = image.pixels;
+    if (!m_outputDirectory.isEmpty()) {
+        QImage png(image.width, image.height, QImage::Format_RGB888);
+        for (int y = 0; y < image.height; ++y) {
+            for (int x = 0; x < image.width; ++x) {
+                const render::Rgb8 c = image.at(x, y);
+                png.setPixel(x, y, qRgb(c.r, c.g, c.b));
+            }
+        }
+        png.save(QDir(m_outputDirectory).filePath(QStringLiteral("project_%1.png").arg(name)));
+    }
+    return {};
 }
 
 void ProjectSmokeTest::tick() {

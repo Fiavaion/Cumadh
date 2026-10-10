@@ -608,3 +608,15 @@ retrospectively.
   stand in for a click must resolve the same way. Every letter of "Help" was taken at the window's
   level too (Edit, String length, Clear, Preset): like Paint, the Help menu has no mnemonic, and
   `duplicateMnemonics` in a smoke is what caught it (LESSON-UI-008).
+- **LESSON-ARCH-012:** a map written in a per-triangle frame (ADR-017's relative tangent space)
+  cannot be decoded exactly at vertices: texels near an edge are means of samples written in two
+  triangles' frames, and bilinear reading mixes them, so whatever frame the vertex picks is wrong
+  for part of the value. Cré's re-import measured 0.33 % of the diagonal for it against 0.006 % for
+  absolute tangent (smooth, per-vertex MikkTSpace frames) and object space (ADR-031). Per-face frames
+  are fine only when the reader decodes per texel in the same triangle, as a renderer's texture
+  lookup does not.
+- **LESSON-TEST-041:** keep Catch2 test names ASCII. `catch_discover_tests` registers each case
+  under its name, and on Windows ctest hands the name back to the executable through the ANSI code
+  page, so "Cré" arrives as "Cr?" and the run reports "No test cases matched" as a failure, although
+  the test passes when run directly. Also: `LevelController::undoText()` carries the menu
+  mnemonic ("&Undo …"); strip `&` before comparing it in a smoke test.

@@ -51,6 +51,10 @@ add_executable(cre
   auto_uv_dialog.cpp
   background_job.h
   background_job.cpp
+  displacement_import_controller.h
+  displacement_import_controller.cpp
+  displacement_import_dialog.h
+  displacement_import_dialog.cpp
   export_controller.h
   export_controller.cpp
   extract_maps_controller.h

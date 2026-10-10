@@ -466,6 +466,227 @@
     </message>
 </context>
 <context>
+    <name>cre::app::DisplacementImportController</name>
+    <message>
+        <source>&amp;Import Displacement Map as Layer…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add a sculpt layer to the current object from a displacement or vector displacement map, read through its UVs</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The scene has no model to add a layer to.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sculpt layers live on the levels above the base: add a level first (Mesh &gt; Add New Subdivision Level), as many as the map was extracted from.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The model has no UVs, and a map is placed by UVs: import the mesh with the UVs the map was made for.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The chosen levels do not exist or are not in order.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Level %1 waits to be updated after an edit below it: show it (Page Up), then import again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No layer was imported: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A displacement map is already being imported.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Another job is running; import again when it has finished.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No map file was given.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Import Displacement Map as Layer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reading the map…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The import was cancelled; no layer was added.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>the scene changed meanwhile</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Imported %1 as layer &quot;%2&quot; on level %3 of %4.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The map moved nothing: check its type, midpoint and scale.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n vertices have no map: their UVs lie on tiles the map does not have.</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>The map holds invalid (NaN or infinite) values, read as 0.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No layer was imported: another job was running, or the level no longer matches the map&apos;s layer.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>cre::app::DisplacementImportDialog</name>
+    <message>
+        <source>Import Displacement Map as Layer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add a new sculpt layer to %1 that holds the detail of a displacement or vector displacement map, read through the model&apos;s UVs. Edit &gt; Undo removes it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Map file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>An EXR, TIFF or PNG image, or a UDIM tile set as name.&lt;UDIM&gt;.exr</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bro&amp;wse…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Browse for the map file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Displacement (along the normal)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Vector displacement, absolute tangent</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Vector displacement, relative tangent (Cré)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Vector displacement, object or world</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Map type</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>What the map&apos;s values mean: the type and space it was extracted with</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Midpoint</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The map value that means no displacement: 0 for 32-bit maps, 0.5 for most 8 and 16-bit maps</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Scale</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Object units per unit of the map; negative turns the detail inside out</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Level the map was made on</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The level the map was extracted against; maps from Mudbox and Cré are usually made on level 0</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Apply to level</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The level the new layer goes on: the level the map was extracted from</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Smooth &amp;UVs, as at extraction</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Whether the map was extracted with Smooth Target UVs (the default)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Layer name</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Map &amp;file:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Type:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Midpoint:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Scale:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Map made on &amp;level:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Apply to level:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Layer &amp;name:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Import</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Displacement Map</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Images (*.exr *.tif *.tiff *.png);;All files (*)</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>cre::app::ExportController</name>
     <message>
         <source>export.obj</source>
@@ -1915,6 +2136,10 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
     <message>
         <source>Unlock Layer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Import Displacement Map as Layer</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -5973,6 +6198,10 @@ Unwrap %1 anyway?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>With --smoke-nav, --smoke-tablet, --smoke-multires, --smoke-layers, --smoke-freeze, --smoke-remesh, --smoke-guides, --smoke-stamps, --smoke-pbr, --smoke-paint, --smoke-uv, --smoke-project or --smoke-tutorial: save the checked frames or panels as PNG files in &lt;dir&gt;. With --smoke-workflow: the folder the project is saved in.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>With --golden-brushes, --smoke-pbr or --smoke-guides: the tests/golden directory.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -6006,10 +6235,6 @@ Unwrap %1 anyway?</source>
     </message>
     <message>
         <source>A mesh file to import or a .cre project to open.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>With --smoke-nav, --smoke-tablet, --smoke-multires, --smoke-layers, --smoke-freeze, --smoke-remesh, --smoke-guides, --smoke-stamps, --smoke-pbr, --smoke-paint, --smoke-uv or --smoke-tutorial: save the checked frames or panels as PNG files in &lt;dir&gt;. With --smoke-workflow: the folder the project is saved in.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
