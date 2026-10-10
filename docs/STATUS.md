@@ -1,6 +1,6 @@
 # STATUS.md: Cré
 
-Short and current. Updated 2026-10-10 (final integration on `m6`: QA fixes and frame pacing merged).
+Short and current. Updated 2026-10-10 (last fix pass on `m6` after the release-MSI QA pass).
 
 ## Now
 
@@ -12,6 +12,36 @@ MSI, the fresh Windows 11 image run (TD-023; `packaging/windows/sandbox` kit), t
 build, notarisation and launch (TD-035), the usability test (n >= 3), and pushing and merging
 the branches (ask first). **Then the final regression pass** (CLAUDE.md "Verification tiers":
 mutation testing, every platform and benchmark, the TECHNICAL_DEBT.md backlog).
+
+### Last fix pass (2026-10-10, after the release-MSI QA pass)
+
+**B1 fixed** (the first single-letter hotkey after a panel click was swallowed): panel controls
+kept every key without Ctrl/Alt/Meta; now each kind keeps only what it uses (text and spin
+boxes what they type; buttons Space/Enter/arrows; lists and sliders their navigation keys; Tab
+everywhere; `widget_keys.h`, the Layers list too). Tests: `widget_keys_test.cpp`, a UI check
+that clicks the Sculpt tray button through Qt's platform input and sends B, W, X and digits
+(`hotkey_focus_checks.h`; fails with the old rule), and `cre_smoke_tutorial` step 2 now clicks
+Sculpt, presses B and drags. Release app by SendInput, fresh profile: size 15 -> 175, no
+stroke, title unmarked. Small items: typed or pasted displacement-map paths detect the type
+(Enter, leaving the field, Import); the guide's front page names itself once; Hotkeys > Export
+confirms with the file; "Randomise" (and a British-spelling test over every tr() string and
+guide page); long status messages elided before the level indicator with the whole text as
+tooltip (`app/status_bar.h`). **S6** (groove along the mirror under a large brush): overlapping
+mirror copies now share the dab, each 1 / (1 + overlap), summed where both reach, capped at one
+dab; overlap from the brush's stroke cross-section (ADR-012 amended). The ridge's top is on the
+plane, 0.98-1.05 x the stroke alone (was 3/7/16 % dip); no golden changed. **S7**: not
+reproduced idle (QA's sphere at level 3, same curves, 20 k quads: 7.1 s guided, 6.8 s not, in
+the release app); contention makes QuadriFlow 2-6 x slower (TD-075); Cancel acts between its
+phases only (TD-076). **S8**: QA's mesh is not zero-area (one real triangle; level-4 area 0.10
+x diagonal^2), its remesh is valid (24 976 quads, 10.9 s); needles wait 6.5 s for QuadriFlow's
+refusal (TD-077). `cre_smoke_stamps`' box check allowed the exact half-step rounding.
+LESSON-UI-018, LESSON-ARCH-014, LESSON-BUILD-032, LESSON-PERF-022.
+
+Verified: Windows MSVC debug non-GPU **696/696**, GPU **36/36** serially (stamps after its
+fix); clang-format clean; clang mac-flags check 322 files, 0 diagnostics; Linux container
+(Ubuntu 24.04, GCC 13) debug **724/724** under xvfb (2 skipped: Blender, a locale test); MSI
+15.4 MiB, SHA-256 31F9A5CE...C5881F, `msi_smoke.ps1` PASS; release latency once: `--bench-stroke
+5000000` p95 7.1 ms (budget 16), `--bench-paint 1000000` spacing 0.1 p95 4.8 ms (budget 32).
 
 ### Final integration (2026-10-10)
 
