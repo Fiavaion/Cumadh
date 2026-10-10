@@ -192,7 +192,7 @@ void RemeshDialog::updateEstimate() {
         return;
     }
     const QLocale locale;
-    const auto amount = [this, &locale](uint64_t bytes) {
+    const auto amount = [&locale](uint64_t bytes) {
         if (bytes >= 1'000'000'000) {
             return tr("%1 GB").arg(locale.toString(static_cast<double>(bytes) / 1e9, 'f', 1));
         }
