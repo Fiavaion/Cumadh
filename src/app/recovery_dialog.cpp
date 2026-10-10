@@ -50,10 +50,21 @@ RecoveryDialog::RecoveryDialog(std::vector<RecoveryCandidate> candidates, QWidge
     for (const RecoveryCandidate& candidate : m_candidates) {
         //: An autosaved copy in the list: %1 the scene's name, %2 the date and time it was saved
         const QString text =
-            tr("%1, autosaved %2").arg(candidate.name, autosaveTime(candidate));
+            candidate.olderThanSource
+                //: As "%1, autosaved %2", for a copy whose project file was saved after it
+                ? tr("%1, autosaved %2 (older than your saved file)").arg(candidate.name, autosaveTime(candidate))
+                : tr("%1, autosaved %2").arg(candidate.name, autosaveTime(candidate));
         auto* item = new QListWidgetItem(text, m_list);
-        item->setToolTip(candidate.source.isEmpty() ? tr("A scene that was never saved")
-                                                    : tr("Its project file: %1").arg(candidate.source));
+        if (candidate.source.isEmpty()) {
+            item->setToolTip(tr("A scene that was never saved"));
+        } else if (candidate.olderThanSource) {
+            //: %1 a file path
+            item->setToolTip(tr("Its project file %1 was saved after this copy. Recover it only if that "
+                                "save did not keep your latest work.")
+                                 .arg(candidate.source));
+        } else {
+            item->setToolTip(tr("Its project file: %1").arg(candidate.source));
+        }
     }
     m_list->setCurrentRow(0);
 

@@ -260,7 +260,7 @@ ordinary `.cre` files written by the same writer.
 | ADR-025 | 2026-10-03 | Auto UV: UVs stay per corner of the base, every level's derived by subdivision (`MultiresMesh::setBaseUvs`); xatlas vendored with a light fork (polygons kept whole, per-edge seam costs, forced seams); two passes (charts, then xatlas's packer at the densest texel density that fits N UDIM tiles with a margin); symmetry unwraps one half (ADR-012's topological mirror) and mirrors it about each tile's centre line; protect/attract/seams are base-vertex masks painted with the Freeze brush, undoable, stored in `.cre` v2; one undoable command, run as a cancellable job; paint is kept (not transferred) after a confirmation |
 | ADR-026 | 2026-10-03 | Guide curves: per object, anchored on the base (face, its level-1 child quad, a point in it), so one anchor names a spot on every level and moves with sculpting, used only while the base is the one they were drawn on (a topology hash); drawn and erased on the stroke worker (Ctrl erases, Mirror applies), undoable snapshots; an orange overlay; to the remesher as world polylines on the source level: orientation constraints hard on a half-quad band carried up QuadriFlow's hierarchy and eased out to two quads on the finest level, plus optional density along them; `.cre` key `guideCurves` (GUID blob, sized from the manifest) |
 | ADR-027 | 2026-10-09 | Windows packaging: an unsigned per-machine MSI built with WiX Toolset 5 from a flat `cmake --install` tree (cre.exe, its DLLs found by `RUNTIME_DEPENDENCY_SET`, Qt's two plugins and a `qt.conf`, assets, licence texts); the Visual C++ and OpenMP runtimes app-local via `InstallRequiredSystemLibraries`; one UpgradeCode for ever, a major upgrade every install; Start-menu shortcut and `.cre` file type, no custom actions; signing deferred to a release step |
-| ADR-028 | 2026-10-09 | Autosave, crash recovery and the migration hook: autosave copies what a `.cre` stores out of the scene on the UI thread under the mesh lock (no finals, so no `finalHash`) and writes it on a worker through Save's own entry writer, atomically, into `<data>/autosave/<session>/<scene>/` (last 3 per scene), only when the scene changed since the last copy and differs from its file; a session is a `QLockFile` in `<data>/sessions/`, removed with its autosaves on a clean exit; a later start offers the newest copy of each orphaned scene that is newer than its file (Recover / Discard / Later, non-modal), opening it as an unsaved, recovered scene; the Windows crash handler writes a minidump to `<data>/crashes/` (POSIX: a text report); the reader upgrades older manifests through an explicit chain of in-memory steps (v1 to v2 first) |
+| ADR-028 | 2026-10-09 | Autosave, crash recovery and the migration hook: autosave copies what a `.cre` stores out of the scene on the UI thread under the mesh lock (no finals, so no `finalHash`) and writes it on a worker through Save's own entry writer, atomically, into `<data>/autosave/<session>/<scene>/` (last 3 per scene), only when the scene changed since the last copy and differs from its file; a session is a `QLockFile` in `<data>/sessions/`, removed with its autosaves on a clean exit; a later start offers the newest copy of each orphaned scene, marking one whose file was saved since as older than it and deleting nothing unasked except such a marked copy over 30 days old (Recover / Discard of the selected copy after a confirmation / Later, non-modal; amended at the M6 review), opening it as an unsaved, recovered scene; the Windows crash handler writes a minidump to `<data>/crashes/` (POSIX: a text report); the reader upgrades older manifests through an explicit chain of in-memory steps (v1 to v2 first) |
 | ADR-029 | 2026-10-09 | macOS and Linux packaging, and no `.mud` import: two notarised DMGs (arm64, x86_64; separate builds, not universal) of a `Cre.app` assembled by `cmake --install` (dylibs by `RUNTIME_DEPENDENCY_SET`, install names fixed by Cré's own script, the Khronos Vulkan loader and MoltenVK bundled with Cré's ICD manifest, `QT_VULKAN_LIB` set by the platform layer), signed inside out with a Developer ID under the hardened runtime with no entitlements; an AppImage of an FHS `cmake --install` tree completed by linuxdeploy, with the system's Vulkan loader; `.mud` import not feasible from public knowledge, an OBJ + image migration path documented instead |
 | ADR-031 | 2026-10-10 | A displacement or vector displacement map imported as a sculpt layer: read per corner of the chosen level against the surface it was extracted against (the chosen "made on" level subdivided by Cré's Catmull-Clark, UVs as at extraction), from the UDIM tile of the corner's face, bilinear, (value − midpoint) × scale, decoded in ADR-017's spaces in that corner's frame; a vertex on a seam takes the mean of its distinct (UV, tile) corners; the result added as a new layer in the level's own frames (final + d); map tiles read within a 4 GiB budget checked from their headers; one undoable layer command after a cancellable job |
 
@@ -2347,10 +2347,18 @@ them. Code: `io/project/project_snapshot.h`, `io/project/project_migrate.h`,
   unlocks, which removes the marker. A crash or kill leaves both. At the next start, every
   autosave folder whose session's marker is missing or stale (QLockFile: its process is gone, on
   this host) is orphaned; a stale marker is removed once found, so the orphaned folder is the
-  record. Each orphaned scene is a recovery candidate unless its source file has been saved since
-  its last autosave, which is then deleted silently; "saved since" means the file's time differs
-  from the one `scene.json` recorded at the autosave, not that it is later than the autosave's
-  time (F2). A candidate carries all its copies, newest first, and Recover opens the first that
+  record. Each orphaned scene is a recovery candidate. One whose source file has been saved
+  since its last autosave is offered marked "older than your saved file" (`olderThanSource`);
+  "saved since" means the file's time differs from the one `scene.json` recorded at the
+  autosave, not that it is later than the autosave's time (F2). **Amended at the M6 review fix
+  pass (2026-10-10):** such copies were deleted silently at start-up, which lost crash work when
+  the user chose Later, then opened and saved the older file. Now no orphaned copy is deleted
+  without the user's Discard, with one exception that bounds disk use on lab profiles: a marked
+  copy whose newest autosave is more than `kOlderCopyKeepDays` (30) days old is deleted at
+  start-up (logged). An unmarked copy, the only record of unsaved work, is never deleted
+  unasked. Rejected: keeping marked copies forever (a copy the user has superseded would be
+  offered at every start indefinitely, and at about 76 MB a copy at 6 M vertices that adds up on
+  a lab profile); hiding marked copies from the prompt (the case above needs them shown). A candidate carries all its copies, newest first, and Recover opens the first that
   reads, so a copy left torn falls back to the one before it (F1). A session that cannot take its
   marker autosaves nothing and says so once in the status bar (F4). Scripted runs other than the autosave and crash tests take no session and
   offer nothing, so a crashed test cannot put a prompt in front of another.
@@ -2361,7 +2369,10 @@ them. Code: `io/project/project_snapshot.h`, `io/project/project_migrate.h`,
   opens the copy as an untitled scene called "<name> (recovered)", marked modified, with no file,
   so Save goes to Save As and the user's own `.cre` is only replaced if they choose it. The
   recovered folders are deleted at this session's clean exit (a crash meanwhile offers them
-  again). Discard deletes every listed copy; Later keeps them for the next start.
+  again). Discard deletes the selected copy only, after a confirmation that names it (Cancel is
+  the default and the Escape answer); the prompt stays open on the others and closes when none
+  is left (amended at the M6 review fix pass: Discard deleted every listed copy without asking).
+  Later keeps them for the next start.
 - **Crash handler** (`platform/crash_handler.h`: `installCrashHandler(crashDirectory)`).
   Windows: the dump's path is built at install time; the unhandled-exception filter starts a
   helper thread that writes a minidump (`MiniDumpWriteDump` from dbghelp, a Windows system DLL:

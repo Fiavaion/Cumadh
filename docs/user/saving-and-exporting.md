@@ -53,10 +53,18 @@ lists the autosaved copies:
   you lose at most the last few minutes. Save it as a project straight away (**Save** asks
   where). If the newest copy cannot be read, Cré opens the one before it and says so in the
   status bar.
-- **Discard** deletes every copy listed.
+- **Discard** deletes the selected copy, after asking you to confirm. The other copies stay
+  in the list.
 - **Later** keeps the copies and asks again the next time Cré starts.
 
 The window does not block Cré: you can look at what is open before you choose.
+
+A copy marked **(older than your saved file)** belongs to a project that has been saved since
+that copy was made. If you saved the project after recovering or redoing your work, you can
+discard the copy. If you chose **Later**, then opened the project and saved it without your
+lost work, the copy may still hold that work: recover it and compare. Cré never deletes a
+recovery copy without asking, with one exception: a copy older than its saved file is deleted
+when Cré starts once it is more than 30 days old.
 
 Autosave is a safety net, not a replacement for saving: press `Ctrl+S` often.
 

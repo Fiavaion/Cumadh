@@ -153,15 +153,20 @@ std::vector<RecoveryCandidate> RecoverySession::findOrphans() {
                 candidate.name = scene;
             }
             // Saved since its last autosave (by another session: this one's Save deletes its
-            // autosaves): nothing to recover. The file's time is compared with the time it had
-            // when the autosave was written, not with the autosave's, since the clock may have
-            // been set back meanwhile (review F2). A scene.json without that time falls back
-            // to comparing with the autosave's time.
+            // autosaves). Still offered, marked: that save may have been of the older file (the
+            // user chose Later, then opened and saved it), so the copy can hold the work a crash
+            // cost; only the user deletes it, or a start once it is a month old (see recovery.h).
+            // The file's time is compared with the time it had when the autosave was written,
+            // not with the autosave's, since the clock may have been set back meanwhile (review
+            // F2). A scene.json without that time falls back to comparing with the autosave's.
             if (!candidate.source.isEmpty() && QFileInfo::exists(candidate.source)) {
-                const bool savedSince = sourceModified >= 0
-                                            ? modifiedMs(candidate.source) != sourceModified
-                                            : QFileInfo(candidate.source).lastModified() >= candidate.when;
-                if (savedSince) {
+                candidate.olderThanSource =
+                    sourceModified >= 0 ? modifiedMs(candidate.source) != sourceModified
+                                        : QFileInfo(candidate.source).lastModified() >= candidate.when;
+                if (candidate.olderThanSource &&
+                    candidate.when.addDays(kOlderCopyKeepDays) < QDateTime::currentDateTime()) {
+                    spdlog::info("Deleting {}: older than its saved file and autosaved over {} days ago",
+                                 folder.toStdString(), kOlderCopyKeepDays);
                     removeSceneFolder(folder);
                     continue;
                 }

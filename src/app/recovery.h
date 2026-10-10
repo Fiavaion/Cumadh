@@ -17,12 +17,15 @@
 // deletes the session's autosave folder, and the folders of the copies it recovered, then
 // unlocks, which removes the marker; a crash or a kill leaves both. findOrphans() at the
 // next start treats every autosave folder whose session's marker is missing or stale (its
-// process is gone, on this host) as orphaned, removes the stale marker, deletes orphaned
-// scenes whose own file has been saved since their newest autosave (its time differs from
-// the one scene.json recorded), and returns
-// the rest as recovery candidates, newest first. Discard deletes a candidate; adopt() marks
-// one recovered, to be deleted at this session's clean exit (a crash meanwhile offers it
-// again); a candidate left alone (Later) is offered again at the next start.
+// process is gone, on this host) as orphaned, removes the stale marker, and returns the
+// orphaned scenes as recovery candidates, newest first. An orphaned scene whose own file has
+// been saved since its newest autosave (the file's time differs from the one scene.json
+// recorded) is still offered, marked olderThanSource: the save may have been of the older
+// file, made after the user chose Later, so the copy can hold work the file lacks (ADR-028
+// amendment, M6 review). Such a marked copy is deleted without asking only once its newest
+// autosave is more than kOlderCopyKeepDays old; an unmarked copy never is. Discard deletes a
+// candidate; adopt() marks one recovered, to be deleted at this session's clean exit (a crash
+// meanwhile offers it again); a candidate left alone (Later) is offered again at the next start.
 
 #include <QDateTime>
 #include <QString>
@@ -43,7 +46,11 @@ struct RecoveryCandidate {
     QString name;      // the scene's shown name
     QString source;    // the scene's own .cre, or empty for an unsaved scene
     QDateTime when;    // the autosave's time (local)
+    bool olderThanSource = false; // `source` was saved after this autosave (see above)
 };
+
+// How long a copy older than its saved file is kept before a start deletes it unasked.
+constexpr int kOlderCopyKeepDays = 30;
 
 class RecoverySession {
   public:
