@@ -118,7 +118,9 @@ bool near(Vec3 a, Vec3 b, float tolerance = 1e-5f) { return length(a - b) <= tol
 // validation asset at 1024 x 1024 that measures well under a tenth of the bar (logged
 // below), so the bar here is 0.05 % max and 0.01 % RMS: ten times tighter than the PRD's
 // (relative tangent space excepted, see below).
-TEST_CASE("A Cré vector displacement map re-imported as a layer gives back the extracted surface",
+// Test names stay ASCII: ctest on Windows passes them to Catch2 through the ANSI code page,
+// and "é" no longer matches (LESSON-TEST-038).
+TEST_CASE("An extracted vector displacement map re-imported as a layer gives back the surface",
           "[bake][import][vdm]") {
     const MultiresMesh source = testing::vdmAsset(kLevels);
     const std::span<const Vec3> high = source.level(kLevels).positions;
@@ -156,7 +158,7 @@ TEST_CASE("A Cré vector displacement map re-imported as a layer gives back the 
     }
 }
 
-TEST_CASE("A Cré displacement map re-imported as a layer gives back detail along the normal",
+TEST_CASE("An extracted displacement map re-imported as a layer gives back detail along the normal",
           "[bake][import][displacement]") {
     const MultiresMesh source = normalDetailAsset();
     const std::span<const Vec3> high = source.level(kLevels).positions;
