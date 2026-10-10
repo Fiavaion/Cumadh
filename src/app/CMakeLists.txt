@@ -25,6 +25,24 @@ target_link_libraries(cre_help PUBLIC Qt6::Widgets)
 target_compile_definitions(cre_help PRIVATE CRE_SOURCE_DOCS_DIR="${PROJECT_SOURCE_DIR}/docs/user")
 cre_set_warnings(cre_help)
 
+# cre_ui_settings: the interface settings that need no main window (PRD M6 preferences):
+# the colour theme (colour_theme.h), length units and the fields that show lengths
+# (length_units.h, length_spin_box.h), and WCAG contrast (colour_contrast.h). A library so
+# that cre_app_tests (tests/app) can test them.
+add_library(cre_ui_settings STATIC
+  colour_contrast.h
+  colour_contrast.cpp
+  colour_theme.h
+  colour_theme.cpp
+  length_units.h
+  length_units.cpp
+  length_spin_box.h
+  length_spin_box.cpp)
+set_target_properties(cre_ui_settings PROPERTIES AUTOMOC ON)
+target_include_directories(cre_ui_settings PUBLIC "${PROJECT_SOURCE_DIR}/src")
+target_link_libraries(cre_ui_settings PUBLIC Qt6::Widgets)
+cre_set_warnings(cre_ui_settings)
+
 # cre: the Qt application, the only layer that uses Qt. Vulkan is reached through Qt's
 # QVulkanInstance, which loads the Vulkan loader at run time and gives the viewport its
 # window surface; the renderer (cre_render, cre_gpu) fetches its function pointers from
@@ -159,8 +177,6 @@ add_executable(cre
   objects_dock.cpp
   camera_dock.h
   camera_dock.cpp
-  colour_contrast.h
-  colour_contrast.cpp
   hotkeys.h
   hotkeys.cpp
   import_options_dialog.h
@@ -207,6 +223,7 @@ add_executable(cre
   smoke_render_thread.h
   smoke_render_thread.cpp
   smoke_nav.cpp
+  smoke_nav_panels.cpp
   smoke_pbr.h
   smoke_pbr.cpp
   smoke_paint.h
@@ -281,7 +298,7 @@ add_custom_command(TARGET cre POST_BUILD
 # platform plugins use for input: Qt has no public way to inject tablet events.
 target_link_libraries(cre PRIVATE
   cre_core cre_sculpt cre_paint cre_bake cre_remesh cre_uv cre_io cre_render cre_platform cre_platform_gui
-  cre_recovery cre_help
+  cre_recovery cre_help cre_ui_settings
   Qt6::Gui Qt6::GuiPrivate Qt6::Widgets Vulkan::Headers)
 cre_set_warnings(cre)
 if(WIN32)
@@ -292,7 +309,7 @@ endif()
 # Build target `update_translations` runs lupdate to refresh the .ts files from tr()
 # calls; the build runs lrelease and embeds the .qm files under :/i18n.
 qt_add_translations(TARGETS cre
-  SOURCE_TARGETS cre cre_help # cre_help's strings are shown in cre, which holds the .qm files
+  SOURCE_TARGETS cre cre_help cre_ui_settings # their strings are shown in cre, which holds the .qm files
   TS_FILES
     "${PROJECT_SOURCE_DIR}/translations/cre_en.ts"
     "${PROJECT_SOURCE_DIR}/translations/cre_ga.ts"

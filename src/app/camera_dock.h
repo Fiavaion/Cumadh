@@ -18,6 +18,7 @@ class QPushButton;
 
 namespace cre::app {
 
+class LengthSpinBox;
 class VulkanViewport;
 
 class CameraDock final : public QDockWidget {
@@ -35,8 +36,8 @@ class CameraDock final : public QDockWidget {
 
     VulkanViewport* m_viewport;
     QDoubleSpinBox* m_fieldOfView = nullptr;
-    QDoubleSpinBox* m_nearClip = nullptr;
-    QDoubleSpinBox* m_farClip = nullptr;
+    LengthSpinBox* m_nearClip = nullptr; // world lengths, in the Preferences' units
+    LengthSpinBox* m_farClip = nullptr;
     QListWidget* m_bookmarks = nullptr;
     QPushButton* m_store = nullptr;
     QPushButton* m_recall = nullptr;

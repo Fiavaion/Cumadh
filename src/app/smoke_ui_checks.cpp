@@ -2,6 +2,7 @@
 
 #include "app/check_box_checks.h"
 #include "app/colour_contrast.h"
+#include "app/colour_theme.h"
 #include "app/curve_editor_checks.h"
 #include "app/dock_checks.h"
 #include "app/hotkeys.h"
@@ -29,10 +30,11 @@
 #include <QLabel>
 #include <QMap>
 #include <QMenuBar>
+#include <QPalette>
 #include <QPixmap>
+#include <QScreen>
 #include <QStackedWidget>
 #include <QStyle>
-#include <QStyleHints>
 #include <QTabBar>
 #include <QTabWidget>
 #include <QTableWidget>
@@ -279,27 +281,89 @@ QString measureSelection(PreferencesDialog& dialog, const QString& outputDirecto
     return note;
 }
 
-// Measures in the light and the dark colour scheme, then gives the choice back to the
-// system. Where the platform cannot switch (the scheme stays as it was), the second
-// measurement repeats the first and the note says which scheme was in effect.
-QStringList measureSelectionInBothSchemes(PreferencesDialog& dialog, const QString& outputDirectory,
-                                          QStringList& failures) {
-    QStyleHints* hints = QGuiApplication::styleHints();
-    QStringList notes;
-    const std::pair<Qt::ColorScheme, QString> schemes[] = {{Qt::ColorScheme::Light, QStringLiteral("light")},
-                                                           {Qt::ColorScheme::Dark, QStringLiteral("dark")}};
-    for (const auto& [requested, name] : schemes) {
-        hints->setColorScheme(requested);
-        for (int i = 0; i < 5; ++i) {
+// The colour theme preference (PRD M6, colour_theme.h) in the real window: Light and Dark
+// applied as Preferences applies them, each checked on the application's actual palette
+// (text 4.5:1 on window, base and button), the hotkey table's selection measured, the plain
+// check box's indicator checked, and the main window saved as main_window_<theme>.png with an
+// output folder (a screen grab, so the viewport shows too). The two themes' windows must
+// differ in lightness the right way round. Then the theme goes back to System. Where the
+// platform cannot switch, Cré's own palette stands in and the note says so.
+void checkBothThemes(MainWindow* window, PreferencesDialog& dialog, const QString& outputDirectory,
+                     QStringList& notes, QStringList& failures) {
+    const std::pair<ColourTheme, QString> themes[] = {{ColourTheme::Light, QStringLiteral("light")},
+                                                      {ColourTheme::Dark, QStringLiteral("dark")}};
+    double windowLuminance[2] = {0.0, 0.0};
+    for (int index = 0; index < 2; ++index) {
+        const auto& [theme, name] = themes[index];
+        applyColourTheme(theme);
+        for (int i = 0; i < 10; ++i) {
             QCoreApplication::processEvents();
         }
-        const QString inEffect =
-            hints->colorScheme() == requested ? name : name + QStringLiteral("-unavailable");
+        const QString inEffect = colourThemeFallbackActive() ? name + QStringLiteral("-fallback") : name;
+        const QPalette palette = QApplication::palette();
+        windowLuminance[index] = relativeLuminance(palette.color(QPalette::Window));
+        const std::pair<QPalette::ColorRole, QPalette::ColorRole> pairs[] = {
+            {QPalette::WindowText, QPalette::Window},
+            {QPalette::Text, QPalette::Base},
+            {QPalette::ButtonText, QPalette::Button},
+            {QPalette::HighlightedText, QPalette::Highlight}};
+        for (const auto& [text, background] : pairs) {
+            const double ratio = contrastRatio(palette.color(text), palette.color(background));
+            if (ratio < kTextRatio) {
+                failures << QStringLiteral("%1 theme: palette text %2 on %3 is %4:1, below 4.5:1")
+                                .arg(inEffect, palette.color(text).name(), palette.color(background).name())
+                                .arg(ratio, 0, 'f', 2);
+            }
+        }
+        notes << QStringLiteral("%1 theme: window %2, text %3 (%4:1)")
+                     .arg(inEffect, palette.color(QPalette::Window).name(),
+                          palette.color(QPalette::WindowText).name())
+                     .arg(contrastRatio(palette.color(QPalette::WindowText), palette.color(QPalette::Window)),
+                          0, 'f', 2);
+        // Labels with a style sheet (keyboard-readable ones) must take the new palette too.
+        int labels = 0;
+        for (QLabel* label : window->findChildren<QLabel*>()) {
+            if (!hasFocusFrame(label) || !label->isVisible() || !label->isEnabled() ||
+                label->text().isEmpty()) {
+                continue;
+            }
+            ++labels;
+            const QColor text = label->palette().color(QPalette::WindowText);
+            if (const double ratio = contrastRatio(text, palette.color(QPalette::Window));
+                ratio < kTextRatio) {
+                failures << QStringLiteral("%1 theme: label '%2' has text %3 on %4 (%5:1)")
+                                .arg(inEffect, label->text().left(40), text.name(),
+                                     palette.color(QPalette::Window).name())
+                                .arg(ratio, 0, 'f', 2);
+            }
+        }
+        notes << QStringLiteral("%1 theme: %2 keyboard-readable labels checked").arg(inEffect).arg(labels);
         notes << measureSelection(dialog, outputDirectory, inEffect, failures);
+        QString checkNote;
+        if (const QString failure = checkPlainCheckBox(window, outputDirectory, checkNote);
+            !failure.isEmpty()) {
+            failures << QStringLiteral("%1 theme: %2").arg(inEffect, failure);
+        }
+        notes << QStringLiteral("%1 theme: %2").arg(inEffect, checkNote);
+        if (!outputDirectory.isEmpty() && window->screen() != nullptr) {
+            window->raise();
+            window->activateWindow();
+            for (int i = 0; i < 10; ++i) {
+                QCoreApplication::processEvents();
+            }
+            window->screen()
+                ->grabWindow(window->winId())
+                .save(QDir(outputDirectory).filePath(QStringLiteral("main_window_%1.png").arg(name)));
+        }
     }
-    hints->unsetColorScheme();
+    if (!(windowLuminance[0] > windowLuminance[1] + 0.3)) {
+        failures << QStringLiteral("the Light and Dark themes did not change the window colour (luminance %1 "
+                                   "and %2)")
+                        .arg(windowLuminance[0], 0, 'f', 3)
+                        .arg(windowLuminance[1], 0, 'f', 3);
+    }
+    applyColourTheme(ColourTheme::System);
     QCoreApplication::processEvents();
-    return notes;
 }
 
 // Every item view (list, table) that Tab reaches must use ItemDelegate and show that it
@@ -480,14 +544,14 @@ QStringList runUiChecks(MainWindow* window, const QString& outputDirectory, QStr
 
     PreferencesDialog dialog(window->hotkeys()->map(), window->hotkeys()->actions(), NavigationPreferences{},
                              input::builtinSchemes(), platform::TabletApi::WindowsInk, AutosavePreferences{},
-                             window);
+                             DisplayPreferences{}, window);
     for (const QString& clash : duplicateMnemonics(&dialog)) {
         failures << QStringLiteral("Preferences mnemonic clash %1").arg(clash);
     }
     checkFocusFrames(&dialog, QStringLiteral("Preferences"), failures);
     checkItemViewFocus(&dialog, QStringLiteral("Preferences"), outputDirectory, notes, failures);
     dialog.hide();
-    notes << measureSelectionInBothSchemes(dialog, outputDirectory, failures);
+    checkBothThemes(window, dialog, outputDirectory, notes, failures);
 
     checkShortcutPrompt(window, failures);
     checkHotkeyLoadConflicts(window, failures);
@@ -495,11 +559,6 @@ QStringList runUiChecks(MainWindow* window, const QString& outputDirectory, QStr
     checkStrokeSettings(window, notes, failures);
     checkMnemonicFocusInView(window, notes, failures);
     checkPanelKeyboard(window, notes, failures);
-    QString note;
-    if (const QString failure = checkPlainCheckBox(window, outputDirectory, note); !failure.isEmpty()) {
-        failures << failure;
-    }
-    notes << note;
     return failures;
 }
 

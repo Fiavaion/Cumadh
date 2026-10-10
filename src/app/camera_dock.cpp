@@ -1,6 +1,7 @@
 #include "app/camera_dock.h"
 
 #include "app/item_delegate.h"
+#include "app/length_spin_box.h"
 #include "app/viewport/vulkan_viewport.h"
 #include "app/widget_keys.h"
 
@@ -39,8 +40,11 @@ CameraDock::CameraDock(VulkanViewport* viewport, QWidget* parent)
 
     // §2: field of view and clipping editable in camera properties.
     m_fieldOfView = makeSpinBox(contents, 5.0, 150.0, 1, tr("°"));
-    m_nearClip = makeSpinBox(contents, 0.0001, 1.0e6, 4, QString());
-    m_farClip = makeSpinBox(contents, 0.001, 1.0e9, 2, QString());
+    // Lengths, in Preferences > General's units (length_units.h).
+    m_nearClip = new LengthSpinBox(0.0001, 1.0e6, 4, contents);
+    m_farClip = new LengthSpinBox(0.001, 1.0e9, 2, contents);
+    m_nearClip->setKeyboardTracking(false);
+    m_farClip->setKeyboardTracking(false);
     m_fieldOfView->setObjectName(QStringLiteral("camera.fieldOfView"));
     m_nearClip->setObjectName(QStringLiteral("camera.nearClip"));
     m_farClip->setObjectName(QStringLiteral("camera.farClip"));
@@ -60,13 +64,13 @@ CameraDock::CameraDock(VulkanViewport* viewport, QWidget* parent)
             camera.fieldOfViewY = static_cast<float>(degrees / kDegreesPerRadian);
         });
     });
-    connect(m_nearClip, &QDoubleSpinBox::valueChanged, this, [this](double nearClip) {
+    connect(m_nearClip, &LengthSpinBox::lengthChanged, this, [this](double nearClip) {
         applyToCamera([nearClip](Camera& camera) {
             camera.nearClip = static_cast<float>(nearClip);
             camera.farClip = std::max(camera.farClip, camera.nearClip * 2.0f);
         });
     });
-    connect(m_farClip, &QDoubleSpinBox::valueChanged, this, [this](double farClip) {
+    connect(m_farClip, &LengthSpinBox::lengthChanged, this, [this](double farClip) {
         applyToCamera([farClip](Camera& camera) {
             camera.farClip = std::max(static_cast<float>(farClip), camera.nearClip * 2.0f);
         });
@@ -121,8 +125,8 @@ void CameraDock::syncFromCamera() {
     const Camera& camera = m_viewport->camera();
     m_syncing = true;
     m_fieldOfView->setValue(camera.fieldOfViewY * kDegreesPerRadian);
-    m_nearClip->setValue(camera.nearClip);
-    m_farClip->setValue(camera.farClip);
+    m_nearClip->setLength(camera.nearClip);
+    m_farClip->setLength(camera.farClip);
     m_syncing = false;
 }
 

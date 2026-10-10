@@ -1,5 +1,6 @@
 #include "app/extract_maps_dialog.h"
 
+#include "app/length_spin_box.h"
 #include "app/scroll_focus.h"
 #include "app/widget_keys.h"
 #include "core/image/udim.h"
@@ -87,6 +88,15 @@ QDoubleSpinBox* number(QWidget* parent, const QString& name, double min, double 
     return spin;
 }
 
+// A world length (length_units.h): `min`, `max`, `value` and `decimals` in scene units.
+LengthSpinBox* length(QWidget* parent, const QString& name, double min, double max, double value,
+                      int decimals) {
+    auto* spin = new LengthSpinBox(min, max, decimals, parent);
+    spin->setObjectName(name);
+    spin->setLength(value);
+    return spin;
+}
+
 QSpinBox* whole(QWidget* parent, const QString& name, int min, int max, int value) {
     auto* spin = new QSpinBox(parent);
     spin->setObjectName(name);
@@ -162,7 +172,7 @@ ExtractMapsDialog::ExtractMapsDialog(std::vector<ExtractObject> objects, std::si
     methodForm->addRow(tr("Met&hod:"), m_method);
     m_bestGuess = check(method, QStringLiteral("extract.bestGuess"), tr("Best &guess"), true);
     methodForm->addRow(QString(), m_bestGuess);
-    m_searchDistance = number(method, QStringLiteral("extract.searchDistance"), 0.0, 1.0e6, 0.1, 4);
+    m_searchDistance = length(method, QStringLiteral("extract.searchDistance"), 0.0, 1.0e6, 0.1, 4);
     methodForm->addRow(tr("Sea&rch distance:"), m_searchDistance);
     m_choice = combo(method, QStringLiteral("extract.choice"),
                      {tr("Closest"), tr("Furthest outside"), tr("Furthest inside")});
@@ -199,14 +209,14 @@ ExtractMapsDialog::ExtractMapsDialog(std::vector<ExtractObject> objects, std::si
     m_ambientRays = whole(maps, QStringLiteral("extract.ambientRays"), 4, 1024, 64);
     m_ambientRays->setAccessibleName(tr("Ambient occlusion rays"));
     mapForm->addRow(m_ambient, m_ambientRays);
-    m_ambientDistance = number(maps, QStringLiteral("extract.ambientDistance"), 0.0, 1.0e6, 0.0, 4);
+    m_ambientDistance = length(maps, QStringLiteral("extract.ambientDistance"), 0.0, 1.0e6, 0.0, 4);
     m_ambientDistance->setSpecialValueText(tr("Automatic"));
     mapForm->addRow(tr("Occlusion distance:"), m_ambientDistance);
     m_cavity = check(maps, QStringLiteral("extract.cavity"), tr("&Cavity"), false);
     m_cavityRays = whole(maps, QStringLiteral("extract.cavityRays"), 4, 1024, 64);
     m_cavityRays->setAccessibleName(tr("Cavity rays"));
     mapForm->addRow(m_cavity, m_cavityRays);
-    m_cavityDistance = number(maps, QStringLiteral("extract.cavityDistance"), 0.0, 1.0e6, 0.0, 4);
+    m_cavityDistance = length(maps, QStringLiteral("extract.cavityDistance"), 0.0, 1.0e6, 0.0, 4);
     m_cavityDistance->setSpecialValueText(tr("Automatic"));
     mapForm->addRow(tr("Cavity reach:"), m_cavityDistance);
     column->addWidget(maps);
@@ -366,7 +376,7 @@ ExtractRequest ExtractMapsDialog::request() const {
     s.method = m_method->currentIndex() == 0 ? bake::Method::Subdivision : bake::Method::RayCasting;
     s.smoothTarget = m_smoothTarget->isChecked();
     s.smoothTargetUVs = m_smoothUvs->isChecked();
-    s.searchDistance = m_bestGuess->isChecked() ? 0.0f : static_cast<float>(m_searchDistance->value());
+    s.searchDistance = m_bestGuess->isChecked() ? 0.0f : static_cast<float>(m_searchDistance->length());
     s.choice = static_cast<bake::SampleChoice>(m_choice->currentIndex());
     s.width = s.height = m_size->currentText().toUInt();
     s.supersampling =
@@ -399,14 +409,14 @@ ExtractRequest ExtractMapsDialog::request() const {
         bake::MapRequest map;
         map.kind = bake::MapKind::AmbientOcclusion;
         map.rays = static_cast<uint32_t>(m_ambientRays->value());
-        map.distance = static_cast<float>(m_ambientDistance->value());
+        map.distance = static_cast<float>(m_ambientDistance->length());
         s.maps.push_back(map);
     }
     if (m_cavity->isChecked()) {
         bake::MapRequest map;
         map.kind = bake::MapKind::Cavity;
         map.rays = static_cast<uint32_t>(m_cavityRays->value());
-        map.distance = static_cast<float>(m_cavityDistance->value());
+        map.distance = static_cast<float>(m_cavityDistance->length());
         s.maps.push_back(map);
     }
     out.depth = static_cast<MapDepth>(m_depth->currentIndex());

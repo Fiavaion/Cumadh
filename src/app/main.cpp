@@ -141,6 +141,9 @@ int main(int argc, char* argv[]) {
         // runs' changes out of them: everything goes to Qt's separate test locations.
         QStandardPaths::setTestModeEnabled(true);
     }
+    // Preferences > General's colour theme and length units (PRD M6); scripted runs read Qt's
+    // test locations, so they start with the defaults (System, centimetres).
+    cre::app::applyDisplayPreferences(cre::app::loadDisplayPreferences());
     const QString dataDir = cre::app::dataDirectory();
     cre::logging::init(cre::app::toPath(dataDir) / "logs" / "cre.log");
     cre::platform::installCrashHandler(cre::app::toPath(dataDir) / "crashes");

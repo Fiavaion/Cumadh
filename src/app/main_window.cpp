@@ -578,11 +578,13 @@ void MainWindow::applyFreezeDisplay(render::DisplayOptions& options) const {
 void MainWindow::showPreferences() {
     const platform::TabletApi savedTabletApi = loadTabletApi();
     PreferencesDialog dialog(m_hotkeys->map(), m_hotkeys->actions(), m_navigation, m_schemes, savedTabletApi,
-                             loadAutosavePreferences(), this);
+                             loadAutosavePreferences(), loadDisplayPreferences(), this);
     if (dialog.exec() != QDialog::Accepted) {
         return;
     }
     applyAutosavePreferences(dialog.autosave());
+    saveDisplayPreferences(dialog.display());
+    applyDisplayPreferences(dialog.display());
     if (dialog.tabletApi() != savedTabletApi) {
         saveTabletApi(dialog.tabletApi());
         setTabletApiInUse(platform::setTabletApi(dialog.tabletApi()));

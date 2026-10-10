@@ -1,7 +1,8 @@
 #pragma once
 
 // The Preferences dialog (MUDBOX_PARITY §1: tabs mirroring Mudbox's):
-//   General:   autosave on or off and its interval (PRD M6, ADR-028; a Cré extension)
+//   General:   autosave on or off and its interval (PRD M6, ADR-028; a Cré extension), the
+//              colour theme and the length units (PRD M6; colour_theme.h, length_units.h)
 //   Interface: navigation scheme, tumble on object, wheel zoom target (§2)
 //   Hotkeys:   the remap table (hotkey_page.h, §8)
 //   Tablet:    the Windows tablet API (platform/tablet_api.h); pressure curves in M2
@@ -35,18 +36,19 @@ class PreferencesDialog final : public QDialog {
     PreferencesDialog(const input::HotkeyMap& hotkeys, const QList<QAction*>& actions,
                       const NavigationPreferences& navigation, std::vector<input::NavigationScheme> schemes,
                       platform::TabletApi tabletApi, const AutosavePreferences& autosave,
-                      QWidget* parent = nullptr);
+                      const DisplayPreferences& display, QWidget* parent = nullptr);
 
     input::HotkeyMap hotkeys() const;
     NavigationPreferences navigation() const;
     platform::TabletApi tabletApi() const;
     AutosavePreferences autosave() const;
+    DisplayPreferences display() const;
 
     // Refuses to close while two commands share a shortcut (neither would work).
     void accept() override;
 
   private:
-    QWidget* createGeneralPage(const AutosavePreferences& autosave);
+    QWidget* createGeneralPage(const AutosavePreferences& autosave, const DisplayPreferences& display);
     QWidget* createTabletPage(platform::TabletApi tabletApi);
     void schemeChanged();
 
@@ -59,6 +61,8 @@ class PreferencesDialog final : public QDialog {
     QComboBox* m_tabletApi = nullptr; // null where the OS offers no choice
     QCheckBox* m_autosave = nullptr;
     QSpinBox* m_autosaveMinutes = nullptr;
+    QComboBox* m_theme = nullptr;
+    QComboBox* m_units = nullptr;
 };
 
 } // namespace cre::app

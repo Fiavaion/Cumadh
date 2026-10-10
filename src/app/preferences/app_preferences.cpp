@@ -25,6 +25,8 @@ const QString kMemoryBudgetKey = QStringLiteral("multires/memoryBudgetMiB");
 const QString kGpuBudgetKey = QStringLiteral("multires/gpuBudgetMiB");
 const QString kAutosaveEnabledKey = QStringLiteral("autosave/enabled");
 const QString kAutosaveMinutesKey = QStringLiteral("autosave/minutes");
+const QString kThemeKey = QStringLiteral("interface/theme");
+const QString kLengthUnitKey = QStringLiteral("interface/lengthUnit");
 
 QSettings openSettings() {
     return QSettings(configDirectory() + QStringLiteral("/preferences.ini"), QSettings::IniFormat);
@@ -77,6 +79,29 @@ void saveAutosavePreferences(const AutosavePreferences& preferences) {
     if (settings.status() != QSettings::NoError) {
         spdlog::error("Preferences could not be written to {}", settings.fileName().toStdString());
     }
+}
+
+DisplayPreferences loadDisplayPreferences() {
+    const QSettings settings = openSettings();
+    DisplayPreferences preferences;
+    preferences.theme = colourThemeFromId(settings.value(kThemeKey).toString());
+    preferences.units = lengthUnitFromId(settings.value(kLengthUnitKey).toString());
+    return preferences;
+}
+
+void saveDisplayPreferences(const DisplayPreferences& preferences) {
+    QSettings settings = openSettings();
+    settings.setValue(kThemeKey, colourThemeId(preferences.theme));
+    settings.setValue(kLengthUnitKey, lengthUnitId(preferences.units));
+    settings.sync();
+    if (settings.status() != QSettings::NoError) {
+        spdlog::error("Preferences could not be written to {}", settings.fileName().toStdString());
+    }
+}
+
+void applyDisplayPreferences(const DisplayPreferences& preferences) {
+    applyColourTheme(preferences.theme);
+    LengthUnits::instance().setUnit(preferences.units);
 }
 
 NavigationPreferences loadNavigationPreferences() {

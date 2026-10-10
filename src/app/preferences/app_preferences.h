@@ -13,6 +13,8 @@
 // on Windows). `cre --profile <dir>` moves both into <dir> (the configuration into
 // <dir>/config), so tests and manual checks never touch the user's.
 
+#include "app/colour_theme.h"
+#include "app/length_units.h"
 #include "core/input/navigation_scheme.h"
 #include "platform/tablet_api.h"
 
@@ -46,6 +48,19 @@ struct AutosavePreferences {
 };
 AutosavePreferences loadAutosavePreferences();
 void saveAutosavePreferences(const AutosavePreferences& preferences);
+
+// The colour theme and the units lengths are shown in (PRD M6; colour_theme.h,
+// length_units.h). Preferences > General.
+struct DisplayPreferences {
+    ColourTheme theme = ColourTheme::System;
+    LengthUnit units = LengthUnit::Centimetres;
+
+    friend bool operator==(const DisplayPreferences&, const DisplayPreferences&) = default;
+};
+DisplayPreferences loadDisplayPreferences();
+void saveDisplayPreferences(const DisplayPreferences& preferences);
+// Applies them to the running application: the theme at once, the units to every length field.
+void applyDisplayPreferences(const DisplayPreferences& preferences);
 
 // MUDBOX_PARITY §2 navigation preferences (Preferences > Interface).
 struct NavigationPreferences {

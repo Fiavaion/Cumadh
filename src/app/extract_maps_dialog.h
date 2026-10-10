@@ -42,6 +42,8 @@ class QSpinBox;
 
 namespace cre::app {
 
+class LengthSpinBox;
+
 // One scene object as the dialog offers it.
 struct ExtractObject {
     QString name;
@@ -99,7 +101,7 @@ class ExtractMapsDialog final : public QDialog {
     QSpinBox* m_sourceLevel = nullptr;
     QComboBox* m_method = nullptr;
     QCheckBox* m_bestGuess = nullptr;
-    QDoubleSpinBox* m_searchDistance = nullptr;
+    LengthSpinBox* m_searchDistance = nullptr; // world lengths, in the Preferences' units
     QComboBox* m_choice = nullptr;
     QCheckBox* m_normal = nullptr;
     QComboBox* m_normalSpace = nullptr;
@@ -113,10 +115,10 @@ class ExtractMapsDialog final : public QDialog {
     QComboBox* m_vectorSpace = nullptr;
     QCheckBox* m_ambient = nullptr;
     QSpinBox* m_ambientRays = nullptr;
-    QDoubleSpinBox* m_ambientDistance = nullptr;
+    LengthSpinBox* m_ambientDistance = nullptr;
     QCheckBox* m_cavity = nullptr;
     QSpinBox* m_cavityRays = nullptr;
-    QDoubleSpinBox* m_cavityDistance = nullptr;
+    LengthSpinBox* m_cavityDistance = nullptr;
     QComboBox* m_size = nullptr;
     QComboBox* m_antialiasing = nullptr;
     QSpinBox* m_padding = nullptr;

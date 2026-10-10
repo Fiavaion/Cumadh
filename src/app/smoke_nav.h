@@ -17,8 +17,8 @@
 // Ctrl+1 store, tumble, 1 recall; Blender scheme MMB tumble; F frame selected; a scene
 // of two objects (both drawn and framed by A, the pivot click picks the second one,
 // Space in the Objects panel hides it and A then frames only the first, MUDBOX_PARITY
-// §11); a field of view edit in the Camera panel; keyboard and accessibility checks
-// (smoke_ui_checks.h).
+// §11); a field of view edit in the Camera panel; the near clip shown and typed in
+// millimetres (smoke_nav_panels.cpp); keyboard and accessibility checks (smoke_ui_checks.h).
 //
 // Shortcuts only fire in the active window. If the window manager refuses to activate
 // the window (a background process on Windows), key steps trigger the bound action
@@ -71,6 +71,8 @@ class NavigationSmokeTest final : public QObject {
 
     void buildSteps();
     void buildObjectSteps();
+    // smoke_nav_panels.cpp: the length units preference.
+    void buildPanelSteps();
     // Where a world point is drawn in a read-back frame, in its (physical) pixels.
     QPoint imagePixel(const ReadbackImage& image, Vec3 point) const;
     void onFramePresented();
@@ -104,6 +106,7 @@ class NavigationSmokeTest final : public QObject {
     float m_objectRadius = 0.0f; // and its radius (both are the same sphere)
     QTimer m_watchdog;
     QStringList m_log;
+    QString m_trayProblem;    // found by the units step's act
     QStringList m_uiFailures; // from the keyboard-ui step
     QStringList m_uiNotes;
 };

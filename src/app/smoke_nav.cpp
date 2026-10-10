@@ -406,6 +406,7 @@ void NavigationSmokeTest::buildSteps() {
                               .arg(after.farClip);
          },
          Picture::Any});
+    buildPanelSteps();
     // Keyboard and accessibility checks on the real widgets (smoke_ui_checks.h).
     m_steps.push_back(
         {QStringLiteral("keyboard-ui"),
