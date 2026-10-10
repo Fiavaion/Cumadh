@@ -206,7 +206,7 @@ bool Renderer::createPipelines(std::string& error) {
     grid.vertexShader = shaders::gridVert();
     grid.fragmentShader = shaders::gridFrag();
     grid.fragmentConstants = srgbConstant;
-    grid.depthWrite = false; // translucent: the mesh below the ground stays visible through it
+    grid.depthWrite = false; // a backdrop drawn before the meshes, which then cover it
     grid.alphaBlend = true;
     grid.colorFormat = m_targetFormat;
     grid.depthFormat = m_depthFormat;
@@ -448,11 +448,13 @@ void Renderer::record(VkCommandBuffer commands, const FrameTarget& target, const
 
     const float aspect =
         static_cast<float>(target.extent.width) / std::max(1.0f, float(target.extent.height));
-    if (!m_meshes.empty()) {
-        recordMeshes(commands, camera, aspect, options, visible);
-    }
+    // The grid first, as a backdrop (it writes no depth): the meshes then cover it
+    // wherever they are, also below y = 0.
     if (options.grid || options.groundPlane) {
         recordGrid(commands, camera, aspect, options);
+    }
+    if (!m_meshes.empty()) {
+        recordMeshes(commands, camera, aspect, options, visible);
     }
     if (m_guideVertices > 0) {
         recordGuides(commands, camera, aspect);

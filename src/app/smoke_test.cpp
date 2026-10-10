@@ -290,6 +290,35 @@ QString SmokeTest::checkGround(const ReadbackImage& image) const {
             return describe(p, colour) + QStringLiteral(": the ground plane is not drawn below the mesh");
         }
     }
+    // The grid is a backdrop: the mesh (centred on the origin, so half of it is below
+    // y = 0) must look exactly as without the grid, never fogged by a plane through it.
+    // Interior mesh pixels only (all four neighbours covered), so edge anti-aliasing,
+    // which blends with whatever is behind, does not count.
+    const auto covered = [this, &image](int x, int y) {
+        return x >= 0 && y >= 0 && x < image.width && y < image.height &&
+               !isBackground(m_matcapFrame[static_cast<std::size_t>(y) * image.width + x]);
+    };
+    std::size_t interior = 0;
+    std::size_t changed = 0;
+    for (int y = 0; y < image.height && m_matcapFrame.size() == image.pixels.size(); ++y) {
+        for (int x = 0; x < image.width; ++x) {
+            if (!covered(x, y) || !covered(x - 1, y) || !covered(x + 1, y) || !covered(x, y - 1) ||
+                !covered(x, y + 1)) {
+                continue;
+            }
+            ++interior;
+            const std::size_t i = static_cast<std::size_t>(y) * image.width + x;
+            if (channelDifference(image.pixels[i], m_matcapFrame[i]) >= kDifferentAtLeast) {
+                ++changed;
+            }
+        }
+    }
+    if (interior == 0 || changed * 1000 > interior) {
+        return QStringLiteral("%1 of %2 interior mesh pixels changed when the grid and ground were "
+                              "turned on: the ground plane is drawn over the mesh")
+            .arg(changed)
+            .arg(interior);
+    }
     return {};
 }
 
