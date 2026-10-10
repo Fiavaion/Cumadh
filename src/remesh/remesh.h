@@ -69,6 +69,10 @@ struct RemeshResult {
     RemeshReport report;
 };
 
+// The fewest triangles (quads count two) a surface must have to be remeshed: fewer are
+// refused up front, with an error saying so (a cube, 12, passes).
+inline constexpr uint32_t kMinimumRemeshTriangles = 12;
+
 // Remeshes `source` (see above). `levels` sets the reprojection's level count, memory budget
 // and what else the budget must cover; options.levels, when not 0, overrides its count.
 // Never throws: failures, out-of-memory included, come back in `error`.

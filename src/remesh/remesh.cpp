@@ -123,6 +123,15 @@ RemeshResult run(const RemeshSource& source, const RemeshOptions& options, Repro
         result.error = "the level has no faces to remesh";
         return result;
     }
+    // A few triangles have no shape for quads to follow, and QuadriFlow spends seconds on
+    // them for nothing (QA 2026-10: one triangle sat at 27 % for 8 s). A cube's 12 pass.
+    if (tri.faceCount() < kMinimumRemeshTriangles) {
+        result.error = "the level has only " + std::to_string(tri.faceCount()) +
+                       (tri.faceCount() == 1 ? " triangle" : " triangles") +
+                       ", too few to remesh (at least " + std::to_string(kMinimumRemeshTriangles) +
+                       " are needed): add a subdivision level first, or remesh a larger model";
+        return result;
+    }
     const Aabb bounds = boundsOf(tri.positions);
     const float diagonal = length(bounds.size());
     // A surface with no area has nothing to place quads on, and QuadriFlow's set-up would
