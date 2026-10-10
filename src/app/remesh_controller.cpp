@@ -147,10 +147,10 @@ void RemeshController::run(const RemeshRequest& request, bool ask) {
             remesh::RemeshOptions withGuides = options;
             {
                 const std::scoped_lock held(*lock);
-                const SceneObject& object = scene->objects[index];
-                source = remesh::takeSource(object.mesh, level);
+                const SceneObject& current = scene->objects[index];
+                source = remesh::takeSource(current.mesh, level);
                 if (useGuides) { // ADR-026: the curves on the source level's surface
-                    withGuides.guideCurves = guidePolylines(object.guides, object.mesh, level);
+                    withGuides.guideCurves = guidePolylines(current.guides, current.mesh, level);
                 }
             }
             remesh::RemeshControl control;

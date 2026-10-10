@@ -203,8 +203,8 @@ OverlapReport findOverlaps(const Mesh& mesh) {
     if (members.size() < 2) {
         return report;
     }
-    const double cell = std::max(1e-6, 2.0 * size / static_cast<double>(members.size()));
-    const Grid grid(triangles, members, cell, 0.0);
+    const double cellSize = std::max(1e-6, 2.0 * size / static_cast<double>(members.size()));
+    const Grid grid(triangles, members, cellSize, 0.0);
     grid.pairs([&](uint64_t cell, uint32_t i, uint32_t j) {
         const UvTriangle& a = triangles[i];
         const UvTriangle& b = triangles[j];

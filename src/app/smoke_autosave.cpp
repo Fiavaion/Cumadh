@@ -230,7 +230,7 @@ void AutosaveSmokeTest::buildCrashSteps() {
          }});
     m_steps.push_back(
         {QStringLiteral("crash"),
-         [=] {
+         [=, this] {
              QFile expected(expectedPath());
              if (!expected.open(QIODevice::WriteOnly) || expected.write(sceneBytes(*viewport->scene())) < 0) {
                  return; // the check below fails the step

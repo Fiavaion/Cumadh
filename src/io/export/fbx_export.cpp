@@ -49,8 +49,10 @@ class NodeWriter {
         }
         Open node;
         node.start = m_out.size();
-        m_out.resize(m_out.size() + 12);
-        m_out.push_back(static_cast<uint8_t>(name.size()));
+        // One resize for the 12 header bytes (patched in end()) and the name's length byte:
+        // a resize followed by push_back trips GCC 13's -Wstringop-overflow at -O3.
+        m_out.resize(m_out.size() + 13);
+        m_out.back() = static_cast<uint8_t>(name.size());
         m_out.insert(m_out.end(), name.begin(), name.end());
         node.propertiesStart = m_out.size();
         m_open.push_back(node);
