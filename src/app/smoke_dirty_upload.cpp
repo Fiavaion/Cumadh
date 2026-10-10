@@ -26,6 +26,11 @@ constexpr int kTimeoutMs = 240'000;
 constexpr std::size_t kLevel = 3;
 constexpr float kDabRadius = 0.3f;        // on the unit quad sphere
 constexpr double kChangedAtLeast = 0.002; // of the pixels: "the dab shows"
+// A posted patch asks for a frame, and the frame after it is posted records it; a frame
+// already on its way when the dab ran may still be reported first. Counted in presented
+// frames, not time: a software renderer (lavapipe) takes longer than one poll per frame,
+// and the poll's own job then ran before the frame that records the patch (TD-062).
+constexpr int kFramesForPatch = 3;
 
 // How many pixels differ at all, as a fraction.
 double differingFraction(const std::vector<render::Rgb8>& a, const std::vector<render::Rgb8>& b) {
@@ -162,14 +167,24 @@ void DirtyUploadSmokeTest::buildSteps() {
         m_steps.push_back({QStringLiteral("before") + suffix, [options, wireframe] { options(wireframe); },
                            [] { return QString(); }});
         m_steps.push_back({QStringLiteral("partial") + suffix,
-                           [this, dabError, wireframe] { *dabError = dab(wireframe ? -0.06f : 0.08f); },
+                           [this, dabError, wireframe] {
+                               *dabError = dab(wireframe ? -0.06f : 0.08f);
+                               m_framesAtDab = m_framesSeen;
+                           },
                            [this, dabError] {
                                if (!dabError->isEmpty()) {
                                    return *dabError;
                                }
-                               return m_window->viewport()->takePatchUploadTimes().empty()
-                                          ? QStringLiteral("the render thread applied no patch")
-                                          : QString();
+                               if (!m_window->viewport()->takePatchUploadTimes().empty()) {
+                                   return QString();
+                               }
+                               if (m_framesSeen - m_framesAtDab > kFramesForPatch) {
+                                   return QStringLiteral(
+                                              "the render thread applied no patch within %1 frames")
+                                       .arg(kFramesForPatch);
+                               }
+                               m_window->viewport()->requestUpdate(); // keep frames coming meanwhile
+                               return QStringLiteral("wait");
                            }});
         m_steps.push_back({QStringLiteral("full") + suffix, uploadAgain, whenUploaded});
     }
@@ -179,6 +194,7 @@ void DirtyUploadSmokeTest::onFramePresented() {
     if (m_finished) {
         return;
     }
+    ++m_framesSeen;
     if (!m_started) {
         if (++m_warmupFrames < kWarmupFrames || m_window->viewport()->scene() == nullptr) {
             m_window->viewport()->requestUpdate();
