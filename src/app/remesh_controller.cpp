@@ -56,6 +56,12 @@ void RemeshController::showDialog() {
             offered.localX = {0, centre.x};
             offered.localY = {1, centre.y};
             offered.localZ = {2, centre.z};
+            // The dialog's memory estimate and target cap (TD-063), from what run() budgets.
+            for (std::size_t k = 0; k < object.mesh.levelCount(); ++k) {
+                offered.levelTriangles.push_back(remesh::remeshTriangleCount(object.mesh.level(k)));
+                offered.levelSourceBytes.push_back(remesh::remeshSourceBytes(object.mesh.level(k)));
+            }
+            offered.heldBytes = heldBeside(object);
             objects.push_back(offered);
         }
     }
@@ -63,10 +69,16 @@ void RemeshController::showDialog() {
         emit message(tr("There is no model to remesh."));
         return;
     }
-    auto* dialog = new RemeshDialog(std::move(objects), m_objects->currentObject().value_or(0), m_window);
+    auto* dialog = new RemeshDialog(std::move(objects), m_objects->currentObject().value_or(0),
+                                    m_levels->budget().cpuBytes, m_window);
     dialog->setAttribute(Qt::WA_DeleteOnClose);
     connect(dialog, &QDialog::accepted, this, [this, dialog] { run(dialog->request()); });
     dialog->open();
+}
+
+uint64_t RemeshController::heldBeside(const SceneObject& object) const {
+    // The old mesh stays in memory (on the history) beside the new one.
+    return object.mesh.allocatedBytes() + object.mesh.indexBytes() + m_levels->history().totalBytes();
 }
 
 void RemeshController::report(bool ok, const QString& text) {
@@ -131,9 +143,7 @@ void RemeshController::run(const RemeshRequest& request, bool ask) {
 
     remesh::ReprojectSettings levels;
     levels.budget = m_levels->budget();
-    // The old mesh stays in memory (on the history) beside the new one.
-    levels.heldElsewhere =
-        object.mesh.allocatedBytes() + object.mesh.indexBytes() + m_levels->history().totalBytes();
+    levels.heldElsewhere = heldBeside(object);
     remesh::RemeshOptions options = request.options;
     options.sourceLevel = level;
     auto outcome = std::make_shared<Outcome>();

@@ -1,11 +1,14 @@
 #include "app/remesh_dialog.h"
 
+#include "remesh/remesh.h"
+
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDialogButtonBox>
 #include <QDoubleSpinBox>
 #include <QFormLayout>
 #include <QLabel>
+#include <QLocale>
 #include <QPushButton>
 #include <QSpinBox>
 #include <QStringList>
@@ -19,10 +22,14 @@ namespace {
 // Symmetry choices, in the combo box's order: off, then world and local X, Y, Z (ADR-012).
 enum SymmetryChoice { Off, WorldX, WorldY, WorldZ, LocalX, LocalY, LocalZ };
 
+constexpr int kMinimumTarget = 100;
+constexpr int kMaximumTarget = 2'000'000;
+
 } // namespace
 
-RemeshDialog::RemeshDialog(std::vector<RemeshObject> objects, std::size_t current, QWidget* parent)
-    : QDialog(parent), m_objects(std::move(objects)) {
+RemeshDialog::RemeshDialog(std::vector<RemeshObject> objects, std::size_t current, uint64_t budgetBytes,
+                           QWidget* parent)
+    : QDialog(parent), m_objects(std::move(objects)), m_budget(budgetBytes) {
     setWindowTitle(tr("Remesh"));
     setObjectName(QStringLiteral("dialog.remesh"));
     auto* column = new QVBoxLayout(this);
@@ -46,12 +53,16 @@ RemeshDialog::RemeshDialog(std::vector<RemeshObject> objects, std::size_t curren
 
     m_faces = new QSpinBox(this);
     m_faces->setObjectName(QStringLiteral("remesh.faces"));
-    m_faces->setRange(100, 2'000'000);
+    m_faces->setRange(kMinimumTarget, kMaximumTarget);
     m_faces->setSingleStep(1000);
     m_faces->setValue(20'000);
     m_faces->setGroupSeparatorShown(true);
     m_faces->setAccessibleDescription(tr("About how many quads the new base mesh has"));
     form->addRow(tr("Target &quads:"), m_faces);
+    m_estimate = new QLabel(this);
+    m_estimate->setObjectName(QStringLiteral("remesh.estimate"));
+    m_estimate->setWordWrap(true);
+    form->addRow(QString(), m_estimate);
 
     m_adaptive = new QCheckBox(tr("&Adaptive density"), this);
     m_adaptive->setObjectName(QStringLiteral("remesh.adaptive"));
@@ -122,6 +133,8 @@ RemeshDialog::RemeshDialog(std::vector<RemeshObject> objects, std::size_t curren
     column->addWidget(buttons);
 
     connect(m_object, &QComboBox::currentIndexChanged, this, &RemeshDialog::objectChanged);
+    connect(m_level, &QSpinBox::valueChanged, this, &RemeshDialog::updateTargetCap);
+    connect(m_faces, &QSpinBox::valueChanged, this, &RemeshDialog::updateEstimate);
     objectChanged();
 }
 
@@ -146,6 +159,64 @@ void RemeshDialog::objectChanged() {
     m_guides->setToolTip(guided ? tr("%n guide curve(s)", nullptr, static_cast<int>(object.guideCurves))
                                 : tr("The model has no guide curves"));
     m_guideDensity->setEnabled(guided);
+    updateTargetCap();
+}
+
+void RemeshDialog::updateTargetCap() {
+    const int index = m_object->currentIndex();
+    const auto level = static_cast<std::size_t>(std::max(0, m_level->value()));
+    m_cap = kMaximumTarget;
+    if (m_budget != 0 && index >= 0 && static_cast<std::size_t>(index) < m_objects.size()) {
+        const RemeshObject& object = m_objects[static_cast<std::size_t>(index)];
+        if (level < object.levelTriangles.size() && level < object.levelSourceBytes.size()) {
+            const uint64_t held = object.heldBytes + object.levelSourceBytes[level];
+            const uint64_t available = m_budget > held ? m_budget - held : 0;
+            m_cap = remesh::largestRemeshTarget(object.levelTriangles[level], available,
+                                                remesh::RemeshOptions{}, kMaximumTarget);
+        }
+    }
+    // Not below the box's least target: that one is then refused by the core, and said so.
+    m_faces->setMaximum(std::max<int>(kMinimumTarget, static_cast<int>(m_cap)));
+    updateEstimate();
+}
+
+void RemeshDialog::updateEstimate() {
+    const int index = m_object->currentIndex();
+    const auto level = static_cast<std::size_t>(std::max(0, m_level->value()));
+    const RemeshObject* object = index >= 0 && static_cast<std::size_t>(index) < m_objects.size()
+                                     ? &m_objects[static_cast<std::size_t>(index)]
+                                     : nullptr;
+    if (object == nullptr || level >= object->levelTriangles.size()) {
+        m_estimate->clear();
+        m_estimate->hide();
+        return;
+    }
+    const QLocale locale;
+    const auto amount = [this, &locale](uint64_t bytes) {
+        if (bytes >= 1'000'000'000) {
+            return tr("%1 GB").arg(locale.toString(static_cast<double>(bytes) / 1e9, 'f', 1));
+        }
+        return tr("%1 MB").arg(locale.toString(std::max<qulonglong>(1, (bytes + 500'000) / 1'000'000)));
+    };
+    remesh::RemeshOptions options;
+    options.targetFaces = static_cast<uint32_t>(m_faces->value());
+    const QString needed = amount(remesh::estimateRemeshBytes(object->levelTriangles[level], options));
+    QString text;
+    if (m_budget == 0) {
+        text = tr("The remesh needs about %1 of memory.").arg(needed);
+    } else if (m_cap == 0) {
+        text = tr("The remesh needs about %1 of memory, more than the memory budget leaves beside the model "
+                  "and its undo history: it would be refused.")
+                   .arg(needed);
+    } else {
+        //: %1 memory such as "1.2 GB", %2 a number of quads
+        text = tr("The remesh needs about %1 of memory; the memory budget allows up to %2 target quads.")
+                   .arg(needed, locale.toString(m_cap));
+    }
+    m_estimate->setText(text);
+    m_estimate->show();
+    m_faces->setAccessibleDescription(tr("About how many quads the new base mesh has") +
+                                      QStringLiteral(". ") + text);
 }
 
 RemeshRequest RemeshDialog::request() const {

@@ -131,7 +131,9 @@ void checkDialogsFit(MainWindow* window, const QString& outputDirectory, QString
         object.activeLevel = 3;
         object.frozen = true;
         object.guideCurves = 3;
-        RemeshDialog dialog({object}, 0, window);
+        object.levelTriangles = {12'000, 48'000, 192'000, 768'000}; // the estimate's line shown
+        object.levelSourceBytes = {1u << 20, 4u << 20, 16u << 20, 64u << 20};
+        RemeshDialog dialog({object}, 0, uint64_t{8} << 30, window);
         measureShown(&dialog, QStringLiteral("Remesh"), fit);
     }
     {

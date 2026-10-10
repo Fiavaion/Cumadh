@@ -112,11 +112,6 @@ RemeshControl part(const RemeshControl& control, double from, double to) {
     return sub;
 }
 
-uint64_t meshBytes(const Mesh& mesh) {
-    return mesh.positions.capacity() * sizeof(Vec3) + mesh.faces.capacity() * sizeof(Face) +
-           mesh.corners.capacity() * sizeof(uint32_t) + mesh.freeze.capacity() * sizeof(float);
-}
-
 std::string gigabytes(uint64_t bytes) {
     char text[32];
     std::snprintf(text, sizeof text, "%.1f GB", static_cast<double>(bytes) / 1e9);
@@ -135,7 +130,7 @@ RemeshResult run(const RemeshSource& source, const RemeshOptions& options, Repro
     // machine (its own peak is not covered by the reprojection's level guard).
     if (levels.budget.cpuBytes != 0) {
         const uint64_t needed = estimateRemeshBytes(source.surface, options);
-        const uint64_t held = levels.heldElsewhere + meshBytes(source.surface);
+        const uint64_t held = levels.heldElsewhere + remeshSourceBytes(source.surface);
         if (held + needed > levels.budget.cpuBytes) {
             const uint64_t left = levels.budget.cpuBytes > held ? levels.budget.cpuBytes - held : 0;
             result.error = "a remesh to " + std::to_string(options.targetFaces) + " quads would need about " +
@@ -299,7 +294,25 @@ RemeshResult run(const RemeshSource& source, const RemeshOptions& options, Repro
 
 } // namespace
 
+uint64_t remeshTriangleCount(const Mesh& surface) {
+    uint64_t triangles = 0;
+    for (const Face& face : surface.faces) {
+        triangles += face.cornerCount >= 3 ? face.cornerCount - 2 : 0;
+    }
+    return triangles;
+}
+
+uint64_t remeshSourceBytes(const Mesh& surface) {
+    // takeSource copies these four arrays, so the copy holds their sizes, not capacities.
+    return surface.positions.size() * sizeof(Vec3) + surface.faces.size() * sizeof(Face) +
+           surface.corners.size() * sizeof(uint32_t) + surface.freeze.size() * sizeof(float);
+}
+
 uint64_t estimateRemeshBytes(const Mesh& surface, const RemeshOptions& options) {
+    return estimateRemeshBytes(remeshTriangleCount(surface), options);
+}
+
+uint64_t estimateRemeshBytes(uint64_t triangles, const RemeshOptions& options) {
     // Fitted to cre_remesh_bench's peaks (Windows release, peak commit charge above the start;
     // 200 to 200 000 quads on 4 k to 2 M triangles; TECHNICAL_DEBT.md TD-021): about 36 kB a
     // target quad (QuadriFlow's split mesh, its hierarchy, the flow graphs and the output) and
@@ -311,10 +324,6 @@ uint64_t estimateRemeshBytes(const Mesh& surface, const RemeshOptions& options) 
     constexpr uint64_t kBytesPerSolvedTriangle = 800;
     constexpr uint64_t kBytesPerSourceTriangle = 64;
     constexpr uint64_t kFixedBytes = 8u << 20;
-    uint64_t triangles = 0;
-    for (const Face& face : surface.faces) {
-        triangles += face.cornerCount >= 3 ? face.cornerCount - 2 : 0;
-    }
     const uint64_t target = std::max<uint32_t>(options.targetFaces, 4);
     // Pre-coarsening as run() does it (symmetry halves both the target and the triangles, so
     // the whole mesh and target are an upper bound).
@@ -322,6 +331,30 @@ uint64_t estimateRemeshBytes(const Mesh& surface, const RemeshOptions& options) 
     const uint64_t solved = coarse > 0 && triangles > 4 * coarse ? coarse : triangles;
     return kFixedBytes + kBytesPerSourceTriangle * triangles + kBytesPerSolvedTriangle * solved +
            kBytesPerTargetQuad * target;
+}
+
+uint32_t largestRemeshTarget(uint64_t triangles, uint64_t availableBytes, const RemeshOptions& options,
+                             uint32_t ceiling) {
+    // The estimate grows with the target (more quads, and pre-coarsening solves on no fewer
+    // triangles), so the largest target that fits is found by bisection.
+    RemeshOptions trial = options;
+    const auto fits = [&](uint32_t target) {
+        trial.targetFaces = target;
+        return estimateRemeshBytes(triangles, trial) <= availableBytes;
+    };
+    if (ceiling == 0 || !fits(1)) {
+        return 0;
+    }
+    if (fits(ceiling)) {
+        return ceiling;
+    }
+    uint32_t low = 1;        // fits
+    uint32_t high = ceiling; // does not
+    while (high - low > 1) {
+        const uint32_t middle = low + (high - low) / 2;
+        (fits(middle) ? low : high) = middle;
+    }
+    return low;
 }
 
 RemeshSource takeSource(const MultiresMesh& mesh, std::size_t level) {

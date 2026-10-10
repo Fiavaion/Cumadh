@@ -14,6 +14,7 @@
 #include "core/scene/scene.h"
 #include "paint/channel_stack.h"
 #include "paint/texture_format.h"
+#include "remesh/remesh.h"
 
 #include <QAction>
 #include <QCheckBox>
@@ -22,6 +23,7 @@
 #include <QDir>
 #include <QImage>
 #include <QLabel>
+#include <QLocale>
 #include <QSpinBox>
 
 #include <spdlog/spdlog.h>
@@ -58,6 +60,48 @@ double changedFraction(const std::vector<render::Rgb8>& a, const std::vector<ren
     return static_cast<double>(changed) / static_cast<double>(a.size());
 }
 
+// The Remesh dialog's memory estimate and target cap (TD-063), on a made-up object whose
+// budget holds only part of the box's range: the box stops at the largest target the core
+// accepts, a larger one typed in is clamped, and the estimate follows the target live.
+QString checkRemeshEstimate(QWidget* parent) {
+    RemeshObject object;
+    object.name = QStringLiteral("Estimate");
+    object.levelTriangles = {2'000'000};
+    object.levelSourceBytes = {64u << 20};
+    object.heldBytes = 512u << 20;
+    const uint64_t budget = uint64_t{4} << 30;
+    const uint32_t expected = remesh::largestRemeshTarget(
+        object.levelTriangles[0], budget - object.heldBytes - object.levelSourceBytes[0],
+        remesh::RemeshOptions{}, 2'000'000);
+    RemeshDialog capped({object}, 0, budget, parent);
+    auto* faces = capped.findChild<QSpinBox*>(QStringLiteral("remesh.faces"));
+    auto* estimate = capped.findChild<QLabel*>(QStringLiteral("remesh.estimate"));
+    if (faces == nullptr || estimate == nullptr) {
+        return QStringLiteral("no target box or estimate in the Remesh dialog");
+    }
+    if (expected < 1000 || expected >= 2'000'000 || faces->maximum() != static_cast<int>(expected)) {
+        return QStringLiteral("target capped at %1, expected %2").arg(faces->maximum()).arg(expected);
+    }
+    faces->setValue(2'000'000);
+    if (faces->value() != static_cast<int>(expected) ||
+        !estimate->text().contains(QLocale().toString(expected))) {
+        return QStringLiteral("a target over the cap was not clamped (%1), or the cap is not said: %2")
+            .arg(faces->value())
+            .arg(estimate->text());
+    }
+    const QString atCap = estimate->text();
+    faces->setValue(1000);
+    if (estimate->text() == atCap || estimate->text().isEmpty() ||
+        !faces->accessibleDescription().contains(estimate->text())) {
+        return QStringLiteral("the estimate did not follow the target: %1").arg(estimate->text());
+    }
+    RemeshDialog unbudgeted({object}, 0, 0, parent);
+    if (auto* box = unbudgeted.findChild<QSpinBox*>(QStringLiteral("remesh.faces"));
+        box->maximum() != 2'000'000) {
+        return QStringLiteral("without a budget the target is capped at %1").arg(box->maximum());
+    }
+    return QString();
+}
 // How much of the frame differs by more than a shading difference (24 levels): a bump
 // lost or moved shows, the new mesh's slightly different smooth normals do not.
 double differsClearly(const std::vector<render::Rgb8>& a, const std::vector<render::Rgb8>& b) {
@@ -201,13 +245,21 @@ void RemeshSmokeTest::buildSteps() {
                      problems << box->objectName();
                  }
              }
+             // The real object's estimate is shown (the levels' budget is set in every run).
+             const auto* estimate = dialog->findChild<QLabel*>(QStringLiteral("remesh.estimate"));
+             if (estimate == nullptr || estimate->isHidden() || estimate->text().isEmpty()) {
+                 problems << QStringLiteral("remesh.estimate (empty)");
+             }
              if (!m_outputDirectory.isEmpty()) {
                  dialog->grab().save(QDir(m_outputDirectory).filePath(QStringLiteral("remesh_dialog.png")));
              }
              dialog->reject();
-             return problems.isEmpty()
-                        ? QString()
-                        : QStringLiteral("unlabelled controls: %1").arg(problems.join(QStringLiteral(", ")));
+             if (const QString estimateProblem = checkRemeshEstimate(m_window); !estimateProblem.isEmpty()) {
+                 problems << estimateProblem;
+             }
+             return problems.isEmpty() ? QString()
+                                       : QStringLiteral("unlabelled controls or a wrong estimate: %1")
+                                             .arg(problems.join(QStringLiteral(", ")));
          },
          Picture::Any});
     // A Diffuse paint channel, which the remesh takes off and Undo gives back.

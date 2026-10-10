@@ -24,12 +24,14 @@
 #include <QPointer>
 #include <QString>
 
+#include <cstdint>
 #include <functional>
 
 class QWidget;
 
 namespace cre {
 class Command;
+struct SceneObject;
 } // namespace cre
 
 namespace cre::app {
@@ -65,6 +67,9 @@ class RemeshController final : public QObject {
     // was undone or redone).
     void swapPaint(Command& command);
     void report(bool ok, const QString& text);
+    // What the memory budget holds for object beside a remesh of it: its mesh, which stays on
+    // the history beside the new one, and the history itself.
+    uint64_t heldBeside(const SceneObject& object) const;
 
     QWidget* m_window;
     VulkanViewport* m_viewport;

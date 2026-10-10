@@ -230,6 +230,39 @@ TEST_CASE("A remesh target the memory budget cannot hold is refused before Quadr
     CHECK(fits.ok);
 }
 
+TEST_CASE("The largest remesh target a budget holds is the one the core accepts", "[remesh]") {
+    // TD-063: the Remesh dialog caps its target with largestRemeshTarget; the core's refusal
+    // must agree with it at the boundary.
+    RemeshSource source;
+    source.surface = remesh_test::makeScanLikeMesh(4000);
+    const uint64_t triangles = remeshTriangleCount(source.surface);
+    REQUIRE(triangles >= source.surface.faceCount());
+    RemeshOptions options;
+    CHECK(estimateRemeshBytes(triangles, options) == estimateRemeshBytes(source.surface, options));
+
+    ReprojectSettings levels;
+    levels.budget.cpuBytes = 1ull << 30;
+    levels.heldElsewhere = 100u << 20;
+    const uint64_t available =
+        levels.budget.cpuBytes - levels.heldElsewhere - remeshSourceBytes(source.surface);
+    const uint32_t largest = largestRemeshTarget(triangles, available, options, 2'000'000);
+    INFO("largest " << largest);
+    REQUIRE(largest > 1000);
+    REQUIRE(largest < 2'000'000);
+    options.targetFaces = largest;
+    CHECK(estimateRemeshBytes(triangles, options) <= available);
+    options.targetFaces = largest + 1;
+    CHECK(estimateRemeshBytes(triangles, options) > available);
+    // One over is refused up front; the core's guard and the cap agree.
+    const RemeshResult refused = remeshSurface(source, options, levels, {});
+    CHECK_FALSE(refused.ok);
+    CHECK(refused.error.find("choose fewer target quads") != std::string::npos);
+
+    // The ceiling caps a budget that holds more; no room at all gives 0.
+    CHECK(largestRemeshTarget(triangles, uint64_t{1} << 50, options, 2'000'000) == 2'000'000);
+    CHECK(largestRemeshTarget(triangles, 1u << 20, options, 2'000'000) == 0);
+}
+
 TEST_CASE("A remeshed object saves to a project and opens the same", "[remesh][io]") {
     MultiresMesh mesh = makeSculpted();
     RemeshOptions options;

@@ -5135,6 +5135,27 @@ Use it for %3 instead, and remove it from %2?</source>
         <source>The model has no guide curves</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>%1 GB</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 MB</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The remesh needs about %1 of memory.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The remesh needs about %1 of memory, more than the memory budget leaves beside the model and its undo history: it would be refused.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The remesh needs about %1 of memory; the memory budget allows up to %2 target quads.</source>
+        <extracomment>%1 memory such as &quot;1.2 GB&quot;, %2 a number of quads</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>cre::app::ShortcutCaptureDialog</name>

@@ -74,6 +74,20 @@ struct RemeshResult {
 // mesh, field hierarchy and flow graphs grow with the target), beyond the source itself. A
 // conservative linear fit of cre_remesh_bench's measured peaks (TECHNICAL_DEBT.md TD-021).
 uint64_t estimateRemeshBytes(const Mesh& surface, const RemeshOptions& options);
+// The same for a surface of `triangles` triangles (remeshTriangleCount).
+uint64_t estimateRemeshBytes(uint64_t triangles, const RemeshOptions& options);
+
+// The triangles a remesh of `surface` works on (a quad counts two).
+uint64_t remeshTriangleCount(const Mesh& surface);
+// The memory of the copy of `surface` a remesh takes (takeSource), which the budget must hold
+// beside the estimate.
+uint64_t remeshSourceBytes(const Mesh& surface);
+
+// The largest target (options.targetFaces, at most `ceiling`) whose estimate for a surface of
+// `triangles` triangles fits in `availableBytes`; 0 when not even one quad fits. The Remesh
+// dialog caps its target with it (TD-063); remeshSurface still refuses what does not fit.
+uint32_t largestRemeshTarget(uint64_t triangles, uint64_t availableBytes, const RemeshOptions& options,
+                             uint32_t ceiling);
 
 // The fewest triangles (quads count two) a surface must have to be remeshed: fewer are
 // refused up front, with an error saying so (a cube, 12, passes).

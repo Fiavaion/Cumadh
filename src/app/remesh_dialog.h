@@ -8,7 +8,9 @@
 // mesh's levels reproduce), the quads wanted, the options, and how many levels to rebuild
 // (automatic: enough for the top level to hold the source's detail), and whether to follow
 // the model's guide curves and how much denser to make the quads along them (PRD M5 "curve
-// density influence", ADR-026). A note says what a
+// density influence", ADR-026). Below the target, the memory the remesh is estimated to take,
+// updated as the target or level changes; the target is capped at the largest the memory budget
+// holds (TD-063; the core still refuses what does not fit). A note says what a
 // remesh does to sculpt layers, the freeze mask and paint, and that Undo takes it all back.
 // Keyboard: every control has a mnemonic or is in the tab order; the options' check boxes
 // say what they do in their accessible descriptions.
@@ -19,6 +21,7 @@
 #include <QString>
 
 #include <cstddef>
+#include <cstdint>
 #include <vector>
 
 class QCheckBox;
@@ -39,6 +42,12 @@ struct RemeshObject {
     remesh::MirrorPlane localX{0, 0.0f}; // the object's local planes (ADR-012: the base's centre)
     remesh::MirrorPlane localY{1, 0.0f};
     remesh::MirrorPlane localZ{2, 0.0f};
+    // Memory (TD-063), per level: the triangles a remesh works on and the bytes of its copy of
+    // the level; and what the budget already holds for the object (its mesh and the history).
+    // Without them no estimate is shown and the target is not capped.
+    std::vector<uint64_t> levelTriangles;
+    std::vector<uint64_t> levelSourceBytes;
+    uint64_t heldBytes = 0;
 };
 
 struct RemeshRequest {
@@ -53,17 +62,26 @@ class RemeshDialog final : public QDialog {
     Q_OBJECT
 
   public:
-    RemeshDialog(std::vector<RemeshObject> objects, std::size_t current, QWidget* parent);
+    // budgetBytes: the levels' CPU memory budget (0: none, nothing capped).
+    RemeshDialog(std::vector<RemeshObject> objects, std::size_t current, uint64_t budgetBytes,
+                 QWidget* parent);
 
     RemeshRequest request() const;
 
   private:
     void objectChanged();
+    // Caps the target at what the budget holds for the chosen object and level, then
+    // updateEstimate.
+    void updateTargetCap();
+    void updateEstimate();
 
     std::vector<RemeshObject> m_objects;
+    uint64_t m_budget = 0;
+    uint32_t m_cap = 0; // the largest target the budget holds (updateTargetCap); 0: none fits
     QComboBox* m_object = nullptr;
     QSpinBox* m_level = nullptr;
     QSpinBox* m_faces = nullptr;
+    QLabel* m_estimate = nullptr;
     QCheckBox* m_adaptive = nullptr;
     QCheckBox* m_sharp = nullptr;
     QComboBox* m_symmetry = nullptr;
