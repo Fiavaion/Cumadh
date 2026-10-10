@@ -29,14 +29,16 @@ QRect placeOnScreens(const QRect& frame, const QList<QRect>& available, const QR
                      const QSize& minimum = {});
 
 enum class WindowPlacement {
-    AsPlaced,      // where the system (or the window) put it, moved only when off every screen
-    PrimaryScreen, // on the primary screen, always: scripted runs (smoke tests, benches)
+    AsPlaced,      // first placed by the system
+    PrimaryScreen, // first placed on the primary screen by Cré: scripted runs (smokes, benches)
 };
 
-// Applies placeOnScreens to top-level `window` now (PrimaryScreen: also before it is first
-// shown, so the system does not choose), each time it is shown, and when a screen is added,
-// removed or changes its available geometry. Only the primary screen counts for
-// PrimaryScreen. A maximised or full-screen window is left alone. Call before show().
+// Applies placeOnScreens to top-level `window` each time it is shown and when a screen is
+// added, removed or changes its available geometry (and now, if it is already shown).
+// PrimaryScreen also puts it on the primary screen before it is first shown, so the system
+// does not choose; afterwards every screen counts, so a run may move it to another one
+// (--bench-screen). A maximised, minimised or full-screen window is left alone. Call before
+// show().
 void keepOnScreen(QWidget* window, WindowPlacement placement);
 
 } // namespace cre::app

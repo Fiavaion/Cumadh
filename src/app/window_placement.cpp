@@ -50,8 +50,7 @@ namespace {
 // screen changes (a frame later, once the system has placed the window or moved it).
 class ScreenKeeper final : public QObject {
   public:
-    ScreenKeeper(QWidget* window, WindowPlacement placement)
-        : QObject(window), m_window(window), m_placement(placement) {
+    explicit ScreenKeeper(QWidget* window) : QObject(window), m_window(window) {
         window->installEventFilter(this);
         auto* app = qobject_cast<QGuiApplication*>(QGuiApplication::instance());
         connect(app, &QGuiApplication::screenAdded, this, [this](QScreen* screen) {
@@ -75,13 +74,11 @@ class ScreenKeeper final : public QObject {
             return;
         }
         const QRect primary = primaryScreen->availableGeometry();
+        // Every screen counts, also for PrimaryScreen: a scripted run may move its window to
+        // the screen it measures on (--bench-screen) after the first placement.
         QList<QRect> available;
-        if (m_placement == WindowPlacement::PrimaryScreen) {
-            available.append(primary);
-        } else {
-            for (const QScreen* screen : QGuiApplication::screens()) {
-                available.append(screen->availableGeometry());
-            }
+        for (const QScreen* screen : QGuiApplication::screens()) {
+            available.append(screen->availableGeometry());
         }
         // Before the window is first shown its frame is not known: its geometry stands in.
         const QRect frame = m_window->frameGeometry();
@@ -112,13 +109,12 @@ class ScreenKeeper final : public QObject {
     }
 
     QPointer<QWidget> m_window;
-    WindowPlacement m_placement;
 };
 
 } // namespace
 
 void keepOnScreen(QWidget* window, WindowPlacement placement) {
-    auto* keeper = new ScreenKeeper(window, placement); // owned by the window
+    auto* keeper = new ScreenKeeper(window); // owned by the window
     if (window->isVisible()) {
         keeper->apply();
     } else if (placement == WindowPlacement::PrimaryScreen) {
