@@ -121,7 +121,9 @@ TEST_CASE("Docs: the guide window shows the index and follows its links", "[docs
     REQUIRE(browser.pageFound());
     CHECK(browser.currentPage() == QStringLiteral("index.md"));
     CHECK(browser.browser()->toPlainText().size() > 200);
-    CHECK(browser.windowTitle().contains(QStringLiteral("User Guide")));
+    // The front page is headed "Cré User Guide": the window says so once (QA 2026-10: "Cré User
+    // Guide — Cré User Guide").
+    CHECK(browser.windowTitle() == QStringLiteral("Cré User Guide"));
     // The page's first heading names the window (QA 2026-10: Help > Hotkeys said only
     // "Cré User Guide").
     browser.showPage(QStringLiteral("hotkeys.md"));

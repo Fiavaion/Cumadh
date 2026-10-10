@@ -108,9 +108,13 @@ void HelpBrowser::updateTitle() {
             title = block.text().trimmed();
         }
     }
-    if (title.isEmpty()) {
-        //: The user guide window's title
-        setWindowTitle(tr("Cré User Guide"));
+    //: The user guide window's title
+    const QString guideTitle = tr("Cré User Guide");
+    // The guide's front page is headed with the guide's own name (in English, TD-041): the
+    // window says it once, not "Cré User Guide — Cré User Guide" (QA 2026-10).
+    if (title.isEmpty() || title.compare(guideTitle, Qt::CaseInsensitive) == 0 ||
+        title.compare(QStringLiteral("Cré User Guide"), Qt::CaseInsensitive) == 0) {
+        setWindowTitle(guideTitle);
     } else {
         //: The user guide window's title; %1 the page's title, from its first heading
         setWindowTitle(tr("%1 — Cré User Guide").arg(title));
