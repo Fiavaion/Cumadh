@@ -1,6 +1,6 @@
 # STATUS.md: Cré
 
-Short and current. Updated 2026-10-09 (M5 reviewed: closable, no blockers; the review's fix pass is on `m5`. M6 under way on `m6`: installer merged, workflow smoke added, macOS and Linux packaging written but not yet run).
+Short and current. Updated 2026-10-10 (M6 under way on `m6`: installer, workflow smoke, macOS/Linux packaging (written, not yet run), autosave with its review fix pass, and the user guide and tutorial are all merged).
 
 **2026-10-09: on the work desktop.** Restart notes in `000_start.md` in the repo root. Guide
 curves are merged into `m5` (below).
@@ -15,6 +15,16 @@ checks, as before. **New in the paint slice:** PRD M4's 8 k paint latency must i
 load and needed a user decision (TD-011): **resolved by GPU painting (ADR-023, below)**. **Merged since:** the export
 slice (`.cre` v1, OBJ/FBX export, Extract Texture Maps), its paint wired to
 `PaintController` as the one owner.
+
+### M6 integration: autosave and tutorial merged into `m6` (2026-10-10)
+
+`m6-autosave` merged (its lessons became LESSON-TEST-038..040), its review fix pass applied
+(below), then `m6-tutorial` merged; TD-040 (guide's autosave text) and TD-044 (`main.cpp` split
+into `smoke_cli.*` and `smoke_runs.*`) resolved; "§6" removed from the Extract Texture Maps UI.
+Verified (Windows MSVC debug, one build): non-GPU **644/644** (610 + 9 autosave + 17 tutorial +
+8 fix-pass tests; Blender check skipped as before), GPU **35/36** serially (`cre_smoke_freeze_scale2`
+fails as before, TD-017); clang-format clean; no source file over 800 lines.
+`tools/package_windows.py`: `dist/Cre-0.0.1-x64.msi` (15.3 MiB); `tools/msi_smoke.ps1`: **PASS**.
 
 ### M6 slice 4: user guide, Help menu, first-run tutorial (`m6-tutorial` from `m6` 6a72cac, 2026-10-09; merged into `m6` 2026-10-10)
 
