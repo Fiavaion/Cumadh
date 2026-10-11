@@ -27,7 +27,7 @@ If a task conflicts with the PRD, stop and say so rather than silently deviating
 - **UI:** Qt 6.7+ (Widgets for panels/docks, `QVulkanWindow`-style viewport). Tablet
   input via `QTabletEvent`.
 - **Subdivision:** Pixar OpenSubdiv 3.6 (Catmull-Clark, multires levels).
-- **Remesh:** QuadriFlow (vendored, Apache-2). Instant Meshes as fallback/reference.
+- **Remesh:** QuadriFlow (vendored, BSD-3-Clause-LBNL). Instant Meshes as fallback/reference.
 - **UV:** xatlas (MIT).
 - **Ptex:** Disney Ptex for UV-less paint.
 - **Mesh I/O:** OBJ (own writer), FBX via ufbx (read) + OpenFBX/Assimp evaluation, USD
@@ -144,6 +144,19 @@ direct tests — do not touch shared/common code unless a failing test proves yo
 - Format check: `python tools/check_format.py`.
 - **Green tests are not done.** A viewport, brush, or any visually-observable change is
   verified by running the app and looking at it, not by test output alone.
+
+## Verification tiers (user decision 2026-10-03: avoid repeated full-matrix runs)
+
+- **Every slice:** one Windows configuration, build, full `ctest` once; a regression
+  test for each bug fixed. No mutation runs, extra platforms or benchmarks unless the
+  slice touches a PRD performance criterion.
+- **Hard-to-reverse design (threading, file format, GPU pipeline):** one focused review
+  of that change when it lands.
+- **End of milestone:** one fresh-context review; fix blockers only (crash, data loss,
+  security, a failed PRD must). Everything else goes to the TECHNICAL_DEBT.md backlog.
+- **Final regression pass (M6):** mutation testing, every platform, every benchmark,
+  real-app and accessibility checks, and the backlog.
+- CI runs the platform matrix; local Linux/clang checks only while CI is unavailable.
 
 # Continuity
 

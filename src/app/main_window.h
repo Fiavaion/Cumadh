@@ -1,25 +1,310 @@
 #pragma once
 
-#include <QMainWindow>
+#include "app/preferences/app_preferences.h"
+#include "core/scene/camera.h"
 
+#include <QMainWindow>
+#include <QPointer>
+
+#include <vector>
+
+class QAction;
+class QLabel;
+class QMenu;
 class QVulkanInstance;
+
+namespace cre::render {
+struct DisplayOptions;
+}
 
 namespace cre::app {
 
+class AlphaShelf;
+class AutosaveController;
+class BrushDock;
+class BrushPresets;
+class CameraDock;
+class DisplacementImportController;
+class ExportController;
+class RemeshController;
+class ExtractMapsController;
+class FalloffDock;
+class FreezeController;
+class GuideController;
+class HelpBrowser;
+class HotkeyManager;
+class LayerController;
+class LayersDock;
+class LevelController;
+class LightingController;
+class LightsDock;
+class MaterialController;
+class MaterialDock;
+class ObjectsDock;
+class PaintController;
+class PaintLayersDock;
+class PaintToolsDock;
+class PointerInputRecorder;
+class PresetDock;
+class ProjectController;
+class RecoveryDialog;
+class RecoverySession;
+struct RecoveryCandidate;
+class StampDock;
+class StencilController;
+class StencilDock;
+class StrokeController;
+class SymmetryController;
+class TabletDock;
+class TutorialController;
+class UvController;
+class UvLayoutDock;
+class ViewportNavigator;
 class VulkanViewport;
 
-// The application shell. In M0 it holds only the Vulkan viewport and a File menu;
-// docks, toolbars and panels arrive with the milestones that need them.
+// The application shell: the Vulkan viewport, the File, Edit, Mesh, Sculpt and View
+// menus, the Objects, Layers, Sculpt Tools, Camera and Tablet Diagnostics panels, the
+// Stamps, Stencils and Brush Presets panels (main_window_alphas.cpp) and a status bar
+// that also shows the current object's subdivision level. More docks arrive with the
+// milestones that need them.
+//
+// Dock layout (arrangeDocks): the right column holds Objects, Camera and Layers as one
+// tab group (Layers in front), then Sculpt Tools, then Falloff; the left column holds
+// Stamps, Stencils, Brush Presets, Material and Lights as another tab group (Stamps in
+// front; Material and Lights closed until opened, so the column, and the viewport, keep
+// their width). So each list gets a usable height on a 1366 x 768 screen; every panel
+// stays one View menu command away. In a narrow window the columns give way to the viewport
+// (main_window_layout.cpp): their tab bars scroll, wide panels scroll sideways and the Sculpt
+// Tools tray reflows.
+//
+// Every command is a QAction with a stable object name (e.g. "view.wireframe")
+// registered with the hotkey system (hotkeys.h), which owns its shortcut, so every
+// hotkey is remappable in Preferences.
+//
+// Background work and shutdown (ARCHITECTURE §7, ADR-011): the stroke worker and the
+// level controller's jobs write the scene the viewport shows. Closing the window, and
+// destroying it, first ends and joins them (stopBackgroundWork), so no worker outlives
+// the objects it reports to, whatever order Qt destroys the children in. A new scene
+// (Import; New and Open later) is refused while a stroke, a level command, an undo or a
+// redo is in flight: it would clear the history that job is using. The Import command
+// is disabled meanwhile, as the level commands are.
 class MainWindow final : public QMainWindow {
     Q_OBJECT
 
   public:
+    // Narrow windows (main_window_layout.cpp; QA 2026-10: half-screen windows on 1920 x 1080
+    // lab monitors, where the viewport vanished): the side panels give way so the viewport
+    // keeps at least this many logical pixels, or 45 % of the window if more, as far as the
+    // panels' least widths allow. It never goes below kViewportFloor, which leaves a window
+    // half a 1920 x 1080 screen at 150 % (640 logical pixels) room for both panel columns.
+    static constexpr int kMinimumViewportWidth = 320;
+    static constexpr int kViewportFloor = 240;
+    // How much narrower the side panel columns can still be made, in logical pixels.
+    int dockColumnsSpareWidth() const;
+
     explicit MainWindow(QVulkanInstance* vulkan);
+    // stopBackgroundWork(), before any child is destroyed.
+    ~MainWindow() override;
 
     VulkanViewport* viewport() const { return m_viewport; }
+    ViewportNavigator* navigator() const { return m_navigator; }
+    HotkeyManager* hotkeys() const { return m_hotkeys; }
+    PointerInputRecorder* pointerInput() const { return m_pointerInput; }
+    TabletDock* tabletDock() const { return m_tabletDock; }
+    ObjectsDock* objectsDock() const { return m_objectsDock; }
+    FalloffDock* falloffDock() const { return m_falloffDock; }
+    LevelController* levels() const { return m_levels; }
+    StrokeController* strokes() const { return m_strokes; }
+    SymmetryController* symmetry() const { return m_symmetry; }
+    LayerController* layers() const { return m_layerController; }
+    FreezeController* freeze() const { return m_freeze; }
+    LayersDock* layersDock() const { return m_layersDock; }
+    AlphaShelf* stamps() const { return m_stamps; }
+    AlphaShelf* stencils() const { return m_stencils; }
+    StencilController* stencil() const { return m_stencil; }
+    BrushPresets* brushPresets() const { return m_brushPresets; }
+    StampDock* stampDock() const { return m_stampDock; }
+    StencilDock* stencilDock() const { return m_stencilDock; }
+    PresetDock* presetDock() const { return m_presetDock; }
+    LightingController* lighting() const { return m_lighting; }
+    MaterialController* materials() const { return m_materials; }
+    MaterialDock* materialDock() const { return m_materialDock; }
+    LightsDock* lightsDock() const { return m_lightsDock; }
+    PaintController* paint() const { return m_paint; }
+    PaintToolsDock* paintToolsDock() const { return m_paintToolsDock; }
+    PaintLayersDock* paintLayersDock() const { return m_paintLayersDock; }
+    ProjectController* project() const { return m_project; }
+    ExtractMapsController* extractMaps() const { return m_extractMaps; }
+    DisplacementImportController* displacementImport() const { return m_displacementImport; }
+    RemeshController* remesh() const { return m_remesh; }
+    GuideController* guides() const { return m_guides; }
+    ExportController* exporter() const { return m_export; }
+    UvController* uv() const { return m_uv; }
+    UvLayoutDock* uvLayoutDock() const { return m_uvLayoutDock; }
+    QLabel* levelIndicator() const { return m_levelIndicator; }
+    AutosaveController* autosave() const { return m_autosave; }
+    RecoveryDialog* recoveryDialog() const; // while it is shown
+
+    // main_window_recovery.cpp (PRD M6, ADR-028): autosave into `session`'s folders, and
+    // offer, once the window is up, what crashed sessions left (RecoveryDialog). `session`
+    // (not owned) outlives the window's background work. Without a call there is no
+    // autosave (scripted runs).
+    void startSession(RecoverySession* session);
+    // Whether the session found copies a crashed session left, so the recovery prompt is
+    // coming (then the first-run tutorial waits for the next launch).
+    bool recoveryPending() const;
+
+    // main_window_help.cpp: the tutorial and the user guide window (null until first shown).
+    TutorialController* tutorial() const { return m_tutorial; }
+    HelpBrowser* helpBrowser() const { return m_helpBrowser; }
+    // Shows `page` of the user guide (a file name in the docs folder, docs_locator.h).
+    void showHelp(const QString& page);
+
+    // The tablet API in effect (platform::activeTabletApi()), shown in the Tablet
+    // Diagnostics panel.
+    void setTabletApiInUse(platform::TabletApi api);
+
+    // Applies navigation preferences (scheme, tumble on object, wheel target).
+    void applyNavigationPreferences(const NavigationPreferences& preferences);
+
+    // Reads a mesh file (format chosen by extension, io/import.h) and shows its objects
+    // in place of the current scene, combined into one mesh if the saved import option
+    // says so (File > Import asks and saves it). Returns false and sets `error`
+    // (user-readable) on failure, or if a job is in flight (sceneChangeRefused).
+    bool importMeshFile(const QString& path, QString* error);
+
+    // Why the scene may not be replaced now (a stroke, level command, undo or redo is in
+    // flight), or an empty string if it may.
+    QString sceneChangeRefused() const;
+
+    // Ends a stroke in progress and waits for the stroke worker and any level job to
+    // finish (recording their undo entries); nothing starts afterwards. Idempotent.
+    void stopBackgroundWork();
+
+  protected:
+    bool eventFilter(QObject* watched, QEvent* event) override;
+    void closeEvent(QCloseEvent* event) override;
+    // main_window_layout.cpp: narrow windows (kMinimumViewportWidth).
+    void resizeEvent(QResizeEvent* event) override;
+    void childEvent(QChildEvent* event) override;
 
   private:
+    // Tab out of the viewport window into the panels (eventFilter).
+    void focusNextWidgetFromViewport(bool backward);
+    void createMenus();
+    void createMeshMenu();
+    void createSculptMenu();
+    void updateHistoryActions();
+    void updateSceneActions();
+    void createViewMenu();
+    void updateLevelIndicator();
+    void createCameraMenus(QMenu* viewMenu);
+    // main_window_alphas.cpp: the stamp and stencil libraries, the stencil, brush presets
+    // and their panels and commands (MUDBOX_PARITY §5, PRD M3).
+    void createAlphaPanels(QMenu* sculptMenu);
+    // main_window_materials.cpp: View > Lit Shading and the Material and Lights panels
+    // (MUDBOX_PARITY §9, §10, PRD M4, ADR-018).
+    void createMaterialPanels(QMenu* viewMenu);
+    // main_window_paint.cpp: the Paint menu, the Paint Tools and Paint Layers panels
+    // (MUDBOX_PARITY §7, §9, PRD M4, ADR-019). After the material panels.
+    void createPaintPanels(QMenu* viewMenu);
+    // main_window_project.cpp: File > New, Open, Open Recent, Save, Save As and Export, and
+    // Mesh > Extract Texture Maps (MUDBOX_PARITY §1, §6, §12, ADR-020, ADR-021).
+    void createProjectCommands(QMenu* fileMenu);
+    // main_window_uv.cpp: Mesh > UV (Auto UV and its painted controls) and the UV Layout
+    // panel (PRD M5, ADR-025). After the paint panels (Auto UV asks before replacing UVs
+    // under paint).
+    void createUvPanels();
+    // main_window_guides.cpp: Mesh > Guide Curves (Cré extension, PRD M5, ADR-026). After the
+    // paint panels (drawing curves and painting exclude each other).
+    void createGuideCommands(QMenu* meshMenu);
+    // main_window_help.cpp: the Help menu (User Guide, Hotkeys, Start Tutorial) and the
+    // tutorial (PRD M6, ADR-030). After createMenus, before arrangeDocks.
+    void createHelpMenu();
+    // View > <panel> (show, bring to the front, focus) and View > Close Panel:
+    // dock_panels.h. In main_window_alphas.cpp with the dock arrangement.
+    void addPanelCommands(QMenu* viewMenu);
+    void arrangeDocks();
+    // main_window_layout.cpp: shrinks the side panel columns, each no narrower than its
+    // panels allow, until the viewport has its share (kMinimumViewportWidth).
+    void fitDocksToWidth();
+    QAction* addCommand(QMenu* menu, const QString& id, const QString& text, const QString& defaultShortcut,
+                        const QString& statusTip);
+    void importMeshWithDialog();
+    void showPreferences();
+    // main_window_recovery.cpp.
+    void applyAutosavePreferences(const AutosavePreferences& preferences);
+    void offerRecovery();
+    void recover(const RecoveryCandidate& candidate);
+    void syncDisplayOptions();
+    // The freeze overlay's part of the display options, from the Freeze menu (ADR-014).
+    void applyFreezeDisplay(render::DisplayOptions& options) const;
+    // Applies it to the viewport now (at start-up, on a Freeze menu change, on a new scale).
+    void refreshFreezeDisplay();
+    void syncProjectionAction();
+    void setOrthographicView(ViewAxis axis);
+    void showRenderError(const QString& message);
+
     VulkanViewport* m_viewport; // owned by its window container
+    ViewportNavigator* m_navigator = nullptr;
+    HotkeyManager* m_hotkeys = nullptr;
+    CameraDock* m_cameraDock = nullptr;
+    ObjectsDock* m_objectsDock = nullptr;
+    PointerInputRecorder* m_pointerInput = nullptr;
+    TabletDock* m_tabletDock = nullptr;
+    LevelController* m_levels = nullptr;
+    StrokeController* m_strokes = nullptr;
+    SymmetryController* m_symmetry = nullptr;
+    BrushDock* m_brushDock = nullptr;
+    FalloffDock* m_falloffDock = nullptr;
+    LayerController* m_layerController = nullptr;
+    FreezeController* m_freeze = nullptr;
+    LayersDock* m_layersDock = nullptr;
+    AlphaShelf* m_stamps = nullptr;
+    AlphaShelf* m_stencils = nullptr;
+    StencilController* m_stencil = nullptr;
+    BrushPresets* m_brushPresets = nullptr;
+    StampDock* m_stampDock = nullptr;
+    StencilDock* m_stencilDock = nullptr;
+    PresetDock* m_presetDock = nullptr;
+    LightingController* m_lighting = nullptr;
+    MaterialController* m_materials = nullptr;
+    MaterialDock* m_materialDock = nullptr;
+    LightsDock* m_lightsDock = nullptr;
+    PaintController* m_paint = nullptr;
+    PaintToolsDock* m_paintToolsDock = nullptr;
+    PaintLayersDock* m_paintLayersDock = nullptr;
+    bool m_wasLit = false; // the shading before the lighting's last change
+    ProjectController* m_project = nullptr;
+    ExtractMapsController* m_extractMaps = nullptr;
+    DisplacementImportController* m_displacementImport = nullptr;
+    ExportController* m_export = nullptr;
+    UvController* m_uv = nullptr;
+    UvLayoutDock* m_uvLayoutDock = nullptr;
+    RemeshController* m_remesh = nullptr;
+    GuideController* m_guides = nullptr;
+    AutosaveController* m_autosave = nullptr;
+    RecoverySession* m_session = nullptr;
+    QPointer<RecoveryDialog> m_recoveryDialog;
+    QMenu* m_meshMenu = nullptr;
+    QAction* m_litAction = nullptr;
+    QAction* m_importAction = nullptr;
+    QAction* m_undoAction = nullptr;
+    QAction* m_redoAction = nullptr;
+    QAction* m_redoAlternativeAction = nullptr;
+    QLabel* m_levelIndicator = nullptr;
+    std::vector<QAction*> m_levelActions; // disabled while a level is built or uploaded
+    platform::TabletApi m_tabletApiInUse = platform::TabletApi::SystemDefault;
+    std::vector<input::NavigationScheme> m_schemes;
+    NavigationPreferences m_navigation;
+    QAction* m_wireframeAction = nullptr;
+    QAction* m_gridAction = nullptr;
+    QAction* m_groundPlaneAction = nullptr;
+    QAction* m_orthographicAction = nullptr;
+    QAction* m_nextTrayAction = nullptr; // §8 Tab, the viewport's (main_window_paint.cpp)
+    QString m_lastImportDirectory;
+    TutorialController* m_tutorial = nullptr;
+    HelpBrowser* m_helpBrowser = nullptr;
 };
 
 } // namespace cre::app

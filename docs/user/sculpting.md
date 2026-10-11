@@ -1,0 +1,124 @@
+# Sculpting
+
+[Back to the guide](index.md)
+
+Drag with the left mouse button (or press with the pen) on the model to sculpt. Each brush
+moves the surface in its own way; the **Sculpt Tools** panel shows the current brush's
+settings.
+
+## Brushes
+
+Choose a brush in the Sculpt Tools panel or the **Sculpt** menu. None has a key by default;
+you can give each one a key in Edit > Preferences > Hotkeys.
+
+| Brush | What it does |
+|---|---|
+| Sculpt | Raises the surface (Ctrl digs in) |
+| Smooth | Relaxes the surface |
+| Grab | Picks up the surface under the cursor and moves it with the cursor |
+| Pinch | Pulls the surface toward the stroke's centre line |
+| Flatten | Flattens onto the plane where the stroke started |
+| Foamy | Builds soft, rounded volume |
+| Spray | Scatters small dabs at random |
+| Repeat | Presses the brush's stamp again and again along the stroke |
+| Imprint | Presses one stamp where you click |
+| Wax | Builds clay-like layers that level off softly |
+| Scrape | Cuts high points down |
+| Fill | Fills low points up |
+| Knife | Cuts a sharp crease |
+| Smear | Slides the surface along itself |
+| Bulge | Inflates the surface |
+| Amplify | Exaggerates fine detail |
+| Contrast | Pushes highs higher and lows lower |
+| Freeze | Paints frozen areas (see below) |
+
+### Keys while you sculpt
+
+- Hold **Ctrl** as you start a stroke to invert the brush (dig in instead of raising, deflate
+  instead of inflate).
+- Hold **Shift** to smooth with any brush.
+- Pressing **Alt** during a stroke ends it, so you can navigate straight away.
+
+## Size and strength
+
+- **Size** is the brush radius in screen pixels; **Strength** runs from 0 to 100.
+- Use the sliders in Sculpt Tools, or press **B** (size) or **M** (strength) and then drag
+  left or right in the viewport.
+- **Ctrl** + middle drag changes the size and **Ctrl** + right drag the strength, as in
+  Mudbox (when your navigation scheme does not use those buttons).
+- Each brush remembers its own size and strength.
+
+Sculpt Tools also has **Dab spacing** (how far apart the dabs of a stroke are),
+**Steady stroke** with its **String length** (the brush trails behind the cursor for clean,
+smooth lines) and **Stroke smoothing**.
+
+## Pen pressure and falloff
+
+The **Falloff** panel shows the brush's curves. Choose one in **Curve**:
+
+- **Falloff**: how strong the brush is from its centre (left) to its edge (right). Pick a
+  shape from **Preset** (Smooth, Linear, Soft, Dome, Sharp, Needle, Plateau, Hard Edge, Flat,
+  Terrace, Ring, Rim) or edit the curve.
+- **Strength on pressure** and **Size on pressure**: how pen pressure changes strength and
+  size. Tick the boxes of the same names to use them.
+
+To edit a curve, drag its points; click on the graph to add a point (up to eight);
+right-click an inner point to delete it. With the keyboard: Tab selects points, the arrow keys
+move them, Insert adds one and Delete removes one. **Reset** puts the preset back.
+
+## Mirror
+
+Mirror sculpts both sides at once. Press **X**, **Y** or **Z** to mirror across the world's
+X, Y or Z plane (press the same key again to turn it off), or choose a mode in
+**Sculpt > Mirror Mode** or the Mirror part of Sculpt Tools:
+
+- **X (World)**, **Y (World)**, **Z (World)**: across the scene's planes.
+- **Local X**, **Local Y**, **Local Z**: across the model's own planes.
+- **Tangent** and **Topological**: follow the mesh itself, for models that are symmetrical but
+  posed or moved. For Topological, use **Find Centre Edge**, or **Pick Centre Edge** and then
+  click an edge on the model's centre line.
+
+The status line under Mirror tells you what is mirrored, or why it is not.
+
+## Stamps
+
+A stamp is a greyscale image that shapes each dab of the brush (white is full effect, black
+none). In the **Stamps** panel, choose one from the list (or **None (no stamp)**). The panel
+also sets the stamp's **Rotation** (Fixed angle, Follow stroke or Random), **Angle**,
+**Scale**, random rotation, scale and strength, **Random flip**, **Invert stamp**, **Fade**
+and its spacing. **Add Images…** adds your own PNG, TIFF or EXR images to the list.
+
+## Stencils
+
+A stencil is an image laid over the viewport: wherever it is dark, your strokes have less
+effect. It works with sculpt and paint brushes.
+
+- Choose a stencil in the **Stencils** panel. **Q** shows or hides it; a hidden stencil does
+  nothing.
+- Hold **S** and drag in the viewport: the left button moves the stencil, the middle button
+  turns it and the right button scales it.
+- The panel also has **Invert stencil**, **Tile stencil**, **Opacity**, position, angle,
+  scale and **Fit to View**.
+
+## Brush presets
+
+The **Brush Presets** panel keeps brush settings (size, strength, falloff, stamp…) under a
+name. **Save Current Brush…** saves the brush you are using; **Load** brings a preset back;
+**Export…** and **Import…** move presets between computers as files.
+
+## Freezing (masking)
+
+Frozen parts of the model do not move, whatever brush you use. They are tinted blue and
+striped, so you can see them on any colour.
+
+- Choose the **Freeze** brush and paint over the area to freeze. Hold **Ctrl** to unfreeze,
+  **Shift** to soften the edge of the frozen area, **Ctrl+Shift** to invert it.
+- **Mesh > Freeze** has **Invert Freeze**, **Clear Freeze**, **Freeze by Curvature…**
+  (freezes the parts that curve more than a value you choose) and **Freeze Border** (freezes an
+  open mesh's edge so it stays joined).
+- **Show Freeze** hides or shows the blue overlay, and **Freeze Overlay Opacity…** sets how
+  strong it is.
+
+Freezing belongs to the level you are on.
+
+Next: [Levels and layers](levels-and-layers.md)

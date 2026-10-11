@@ -1,12 +1,301 @@
-# cre: the Qt application. The only layer (with render/ and gpu/ from M1) allowed to use
-# Qt and Vulkan. Vulkan is reached through Qt's QVulkanInstance/QVulkanWindow, which load
-# the Vulkan loader at run time, so only the Vulkan headers are linked (from vcpkg).
+# cre_recovery: sessions, autosave folders and crash recovery on disk (recovery.h, ADR-028).
+# Qt Core only, so its unit tests (tests/app, cre_app_tests) need no window.
+add_library(cre_recovery STATIC
+  recovery.h
+  recovery.cpp)
+target_include_directories(cre_recovery PUBLIC "${PROJECT_SOURCE_DIR}/src")
+target_compile_features(cre_recovery PUBLIC cxx_std_20)
+target_link_libraries(cre_recovery PUBLIC Qt6::Core PRIVATE spdlog::spdlog)
+cre_set_warnings(cre_recovery)
+
+# cre_help: the parts of the in-app help that need no main window (ADR-030): finding the user
+# guide, its window, and the tutorial's step rules. A library so that cre_app_tests
+# (tests/app) can test them without the whole application.
+add_library(cre_help STATIC
+  help/docs_locator.h
+  help/docs_locator.cpp
+  help/help_browser.h
+  help/help_browser.cpp
+  help/tutorial_steps.h
+  help/tutorial_steps.cpp)
+set_target_properties(cre_help PROPERTIES AUTOMOC ON)
+target_include_directories(cre_help PUBLIC "${PROJECT_SOURCE_DIR}/src")
+target_link_libraries(cre_help PUBLIC Qt6::Widgets)
+# The source tree's guide, for a build run in place (help/docs_locator.h).
+target_compile_definitions(cre_help PRIVATE CRE_SOURCE_DOCS_DIR="${PROJECT_SOURCE_DIR}/docs/user")
+cre_set_warnings(cre_help)
+
+# cre_ui_settings: the interface settings that need no main window (PRD M6 preferences):
+# the colour theme (colour_theme.h), length units and the fields that show lengths
+# (length_units.h, length_spin_box.h), WCAG contrast (colour_contrast.h) and keeping windows on
+# a screen (window_placement.h). A library so that cre_app_tests (tests/app) can test them.
+add_library(cre_ui_settings STATIC
+  colour_contrast.h
+  colour_contrast.cpp
+  colour_theme.h
+  colour_theme.cpp
+  length_units.h
+  length_units.cpp
+  length_spin_box.h
+  length_spin_box.cpp
+  window_placement.h
+  window_placement.cpp)
+set_target_properties(cre_ui_settings PROPERTIES AUTOMOC ON)
+target_include_directories(cre_ui_settings PUBLIC "${PROJECT_SOURCE_DIR}/src")
+target_link_libraries(cre_ui_settings PUBLIC Qt6::Widgets)
+cre_set_warnings(cre_ui_settings)
+
+# cre: the Qt application, the only layer that uses Qt. Vulkan is reached through Qt's
+# QVulkanInstance, which loads the Vulkan loader at run time and gives the viewport its
+# window surface; the renderer (cre_render, cre_gpu) fetches its function pointers from
+# there, so nothing links the loader. The viewport renders on its own thread (ADR-006).
 add_executable(cre
   main.cpp
+  alpha_list.h
+  alpha_list.cpp
+  alpha_shelf.h
+  alpha_shelf.cpp
+  app_settings.h
+  autosave_controller.h
+  autosave_controller.cpp
+  main_window_recovery.cpp
+  recovery_checks.h
+  recovery_checks.cpp
+  recovery_cli.h
+  recovery_cli.cpp
+  recovery_dialog.h
+  recovery_dialog.cpp
+  smoke_autosave.h
+  smoke_autosave.cpp
+  auto_uv_dialog.h
+  auto_uv_dialog.cpp
+  background_job.h
+  background_job.cpp
+  displacement_import_controller.h
+  displacement_import_controller.cpp
+  displacement_import_dialog.h
+  displacement_import_dialog.cpp
+  export_controller.h
+  export_controller.cpp
+  extract_maps_controller.h
+  extract_maps_controller.cpp
+  extract_maps_dialog.h
+  extract_maps_dialog.cpp
+  main_window_project.cpp
+  project_controller.h
+  project_controller.cpp
+  remesh_controller.h
+  remesh_controller.cpp
+  remesh_dialog.h
+  remesh_dialog.cpp
+  guide_controller.h
+  guide_controller.cpp
+  guide_stroke_job.h
+  guide_stroke_job.cpp
+  main_window_guides.cpp
+  help/hotkey_sheet.h
+  help/hotkey_sheet.cpp
+  help/tutorial_controller.h
+  help/tutorial_controller.cpp
+  help/tutorial_dock.h
+  help/tutorial_dock.cpp
+  main_window_help.cpp
+  smoke_tutorial.h
+  smoke_tutorial.cpp
+  smoke_guides.h
+  smoke_guides.cpp
+  brush_presets.h
+  brush_presets.cpp
+  check_box_checks.h
+  check_box_checks.cpp
+  check_indicator.h
+  check_indicator.cpp
+  colour_button.h
+  colour_button.cpp
+  lighting_controller.h
+  lighting_controller.cpp
+  lights_dock.h
+  lights_dock.cpp
+  main_window_alphas.cpp
+  main_window_layout.cpp
+  main_window_materials.cpp
+  main_window_paint.cpp
+  main_window_uv.cpp
+  paint_controller.h
+  paint_controller.cpp
+  paint_layers_dock.h
+  paint_layers_dock.cpp
+  paint_stroke_job.h
+  paint_stroke_job.cpp
+  paint_textures.h
+  paint_textures.cpp
+  paint_textures_gpu.cpp
+  paint_tools_dock.h
+  paint_tools_dock.cpp
+  channel_setup_dialog.h
+  channel_setup_dialog.cpp
+  material_controller.h
+  material_controller.cpp
+  material_dock.h
+  material_dock.cpp
+  preset_dock.h
+  preset_dock.cpp
+  smoke_stamps.h
+  smoke_stamps.cpp
+  stamp_dock.h
+  stamp_dock.cpp
+  stencil_controller.h
+  stencil_controller.cpp
+  stencil_dock.h
+  stencil_dock.cpp
+  bench_layers.h
+  bench_layers.cpp
+  bench_pacing.h
+  bench_pacing.cpp
+  bench_pen.h
+  bench_pen.cpp
+  bench_paint.h
+  bench_paint.cpp
+  bench_render.h
+  bench_render.cpp
+  bench_stroke.h
+  bench_stroke.cpp
+  brush_dock.h
+  brush_dock.cpp
+  curve_editor.h
+  curve_editor.cpp
+  curve_editor_checks.h
+  curve_editor_checks.cpp
+  dock_checks.h
+  dock_checks.cpp
+  dock_panels.h
+  dock_panels.cpp
+  falloff_dock.h
+  falloff_dock.cpp
+  freeze_controller.h
+  freeze_controller.cpp
+  golden_brushes.h
+  golden_brushes.cpp
+  golden_image.h
+  golden_image.cpp
   main_window.h
   main_window.cpp
+  objects_dock.h
+  objects_dock.cpp
+  camera_dock.h
+  camera_dock.cpp
+  hotkeys.h
+  hotkeys.cpp
+  hotkey_focus_checks.h
+  hotkey_focus_checks.cpp
+  import_options_dialog.h
+  import_options_dialog.cpp
+  item_delegate.h
+  layout_checks.h
+  layout_checks.cpp
+  tray_layout.h
+  tray_layout.cpp
+  item_delegate.cpp
+  level_controller.h
+  level_controller.cpp
+  level_history.cpp
+  layer_controller.h
+  layer_controller.cpp
+  layers_dock.h
+  layers_dock.cpp
+  preferences/app_preferences.h
+  preferences/app_preferences.cpp
+  preferences/hotkey_page.h
+  preferences/hotkey_page.cpp
+  preferences/navigation_text.h
+  preferences/navigation_text.cpp
+  preferences/preferences_dialog.h
+  preferences/preferences_dialog.cpp
+  preferences/shortcut_capture_dialog.h
+  preferences/shortcut_capture_dialog.cpp
+  panel_checks.h
+  panel_checks.cpp
+  dialog_fit_checks.h
+  dialog_fit_checks.cpp
+  pressure_graph.h
+  pressure_graph.cpp
+  qt_paths.h
+  scroll_focus.h
+  scroll_focus.cpp
+  smoke_freeze.h
+  smoke_freeze.cpp
+  smoke_remesh.h
+  smoke_remesh.cpp
+  smoke_concurrency.h
+  smoke_concurrency.cpp
+  smoke_dirty_upload.h
+  smoke_dirty_upload.cpp
+  smoke_layers.h
+  smoke_layers.cpp
+  smoke_multires.h
+  smoke_multires.cpp
+  smoke_nav.h
+  smoke_render_thread.h
+  smoke_render_thread.cpp
+  smoke_nav.cpp
+  smoke_nav_panels.cpp
+  smoke_pbr.h
+  smoke_pbr.cpp
+  smoke_paint.h
+  smoke_paint.cpp
+  smoke_gpu_paint.h
+  smoke_gpu_paint.cpp
+  smoke_gpu_paint_cases.cpp
+  smoke_gpu_paint_fallback.cpp
+  smoke_paint_project.cpp
+  smoke_project.h
+  smoke_project.cpp
+  smoke_project_checks.h
+  smoke_project_checks.cpp
+  smoke_tablet.h
+  smoke_tablet.cpp
+  smoke_cli.h
+  smoke_cli.cpp
+  smoke_runs.h
+  smoke_runs.cpp
   smoke_test.h
   smoke_test.cpp
+  smoke_ui_checks.h
+  smoke_ui_checks.cpp
+  smoke_uv.h
+  smoke_uv.cpp
+  smoke_workflow.h
+  smoke_workflow.cpp
+  status_bar.h
+  status_bar.cpp
+  stroke_controller.h
+  symmetry_controller.h
+  symmetry_controller.cpp
+  symmetry_panel.h
+  symmetry_panel.cpp
+  stroke_controller.cpp
+  tablet_dock.h
+  tablet_dock.cpp
+  uv_controller.h
+  uv_controller.cpp
+  uv_layout_dock.h
+  uv_layout_dock.cpp
+  vulkan_validation.h
+  vulkan_validation.cpp
+  widget_keys.h
+  widget_keys.cpp
+  viewport/frame_pacer.h
+  viewport/frame_pacer.cpp
+  viewport/pointer_input.h
+  viewport/pointer_input.cpp
+  viewport/render_thread.h
+  viewport/render_thread.cpp
+  viewport/render_thread_paint.cpp
+  viewport/render_thread_readback.cpp
+  viewport/render_thread_stats.cpp
+  viewport/render_thread_textures.cpp
+  viewport/viewport_navigator.h
+  viewport/viewport_navigator.cpp
   viewport/vulkan_viewport.h
   viewport/vulkan_viewport.cpp)
 
@@ -15,13 +304,47 @@ set_target_properties(cre PROPERTIES
   WIN32_EXECUTABLE ON) # no console window on Windows; smoke output still reaches pipes
 
 target_compile_definitions(cre PRIVATE CRE_VERSION="${PROJECT_VERSION}")
-target_link_libraries(cre PRIVATE cre_core cre_platform Qt6::Gui Qt6::Widgets Vulkan::Headers)
+# The default stamp and stencil libraries (MUDBOX_PARITY §5): copied next to the
+# executable after every build (assets/), with the source tree's as the fallback for a
+# build run in place (app/alpha_shelf.h defaultAssetsDirectory).
+target_compile_definitions(cre PRIVATE CRE_SOURCE_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets")
+add_custom_command(TARGET cre POST_BUILD
+  COMMAND "${CMAKE_COMMAND}" -E copy_directory_if_different "${PROJECT_SOURCE_DIR}/assets" "$<TARGET_FILE_DIR:cre>/assets"
+  VERBATIM)
+# The user guide (ADR-030), beside the executable as the installed layouts have it
+# (app/help/docs_locator.h), so the build tree shows the same pages as an installed copy.
+add_custom_command(TARGET cre POST_BUILD
+  COMMAND "${CMAKE_COMMAND}" -E copy_directory_if_different "${PROJECT_SOURCE_DIR}/docs/user" "$<TARGET_FILE_DIR:cre>/docs"
+  VERBATIM)
+# Qt6::GuiPrivate gives smoke_tablet.cpp QWindowSystemInterface, the entry point Qt's
+# platform plugins use for input: Qt has no public way to inject tablet events.
+target_link_libraries(cre PRIVATE
+  cre_core cre_sculpt cre_paint cre_bake cre_remesh cre_uv cre_io cre_render cre_platform cre_platform_gui
+  cre_recovery cre_help cre_ui_settings
+  Qt6::Gui Qt6::GuiPrivate Qt6::Widgets Vulkan::Headers)
 cre_set_warnings(cre)
+if(WIN32)
+  # The icon and the version resource, with the project version filled in.
+  configure_file(cre.rc.in "${CMAKE_CURRENT_BINARY_DIR}/cre.rc" @ONLY)
+  target_sources(cre PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/cre.rc")
+endif()
+
+# Interface translations (PRD §5: strings externalised from M1; English + Irish).
+# Build target `update_translations` runs lupdate to refresh the .ts files from tr()
+# calls; the build runs lrelease and embeds the .qm files under :/i18n.
+qt_add_translations(TARGETS cre
+  SOURCE_TARGETS cre cre_help cre_ui_settings # their strings are shown in cre, which holds the .qm files
+  TS_FILES
+    "${PROJECT_SOURCE_DIR}/translations/cre_en.ts"
+    "${PROJECT_SOURCE_DIR}/translations/cre_ga.ts"
+  RESOURCE_PREFIX /i18n
+  LUPDATE_OPTIONS -locations none) # no line numbers: code edits do not churn the .ts files
 
 # Windows build tree: copy the DLLs cre.exe needs next to it (vcpkg's applocal step
 # does this only for vcpkg-built libraries, not for a prebuilt Qt), then the platform
 # and style plugins, which Qt looks for relative to Qt6Core.dll. macOS and Linux find
-# libraries and plugins through RPATH and Qt's install prefix. Installers are M6 work.
+# libraries and plugins through RPATH and Qt's install prefix.
+# Installed copies: cmake/CreInstall.cmake.
 if(WIN32)
   add_custom_command(TARGET cre POST_BUILD
     COMMAND "${CMAKE_COMMAND}" -E copy_if_different $<TARGET_RUNTIME_DLLS:cre> "$<TARGET_FILE_DIR:cre>"

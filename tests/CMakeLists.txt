@@ -2,17 +2,145 @@
 # It links only headless targets; the configure step (cre_assert_no_qt_or_vulkan) and
 # the import check below prove it (ARCHITECTURE §1).
 add_executable(cre_headless
+  bake/bake_job_test.cpp
+  bake/bake_maps_test.cpp
+  bake/bake_test_meshes.h
+  bake/bake_test_meshes.cpp
+  bake/displacement_layer_test.cpp
+  bake/mikk_tangents_test.cpp
+  bake/tangent_space_test.cpp
+  bake/target_surface_test.cpp
+  bake/uv_raster_test.cpp
+  bake/vdm_reference.h
+  bake/vdm_reference.cpp
+  bake/vdm_reference_test.cpp
+  core/bvh/bvh_test_meshes.h
+  core/bvh/level_bvh_test.cpp
+  core/bvh/vertex_patch_test.cpp
+  core/image/image_cache_test.cpp
+  core/image/image_test.cpp
+  core/image/udim_test.cpp
+  core/material/material_test.cpp
+  core/math/run_catching_test.cpp
+  core/math/stats_test.cpp
   core/math/vec_test.cpp
+  core/math/worker_pool_test.cpp
   core/mesh/adjacency_test.cpp
-  io/obj_test.cpp)
+  core/mesh/display_topology_test.cpp
+  core/mesh/freeze_mask_test.cpp
+  core/mesh/primitives_test.cpp
+  core/mesh/topological_mirror_test.cpp
+  core/mesh/mirror_test_meshes.h
+  core/input/hotkey_map_test.cpp
+  core/input/navigation_controller_test.cpp
+  core/input/navigation_scheme_test.cpp
+  core/input/pointer_input_test.cpp
+  core/json/json_test.cpp
+  core/multires/guide_curves_test.cpp
+  core/multires/multires_mesh_test.cpp
+  core/multires/sculpt_layers_test.cpp
+  core/multires/partial_resmooth_test.cpp
+  core/multires/subdivision_test.cpp
+  core/multires/tangent_frame_test.cpp
+  core/scene/camera_test.cpp
+  core/scene/navigation_test.cpp
+  core/scene/scene_test.cpp
+  core/undo/freeze_commands_test.cpp
+  core/undo/layer_commands_test.cpp
+  core/undo/level_commands_test.cpp
+  core/undo/stroke_delta_test.cpp
+  core/undo/undo_bit_exact_test.cpp
+  core/undo/undo_stack_test.cpp
+  core/undo/undo_test_support.h
+  io/environment_asset_test.cpp
+  io/export_test.cpp
+  io/fbx_test.cpp
+  io/image_io_test.cpp
+  io/image_tiles_test.cpp
+  io/import_test.cpp
+  io/obj_test.cpp
+  io/ply_test.cpp
+  io/project_file_support.h
+  io/project_guides_test.cpp
+  io/project_limits_test.cpp
+  io/project_migrate_test.cpp
+  io/project_snapshot_test.cpp
+  io/project_test.cpp
+  io/project_test_support.h
+  io/project_uv_test.cpp
+  io/stl_test.cpp
+  io/temp_file.h
+  io/udim_test.cpp
+  paint/blend_mode_test.cpp
+  paint/channel_stack_test.cpp
+  paint/dab_texels_test.cpp
+  paint/gpu_budget_test.cpp
+  paint/gpu_paint_test.cpp
+  paint/paint_brush_test.cpp
+  paint/paint_layer_commands_test.cpp
+  paint/paint_persistence_test.cpp
+  paint/paint_test_support.h
+  paint/paint_undo_test.cpp
+  platform/crash_files_test.cpp
+  platform/file_sync_test.cpp
+  platform/timer_resolution_test.cpp
+  remesh/decimate_test.cpp
+  remesh/degenerate_input_test.cpp
+  remesh/guide_remesh_test.cpp
+  remesh/quad_remesh_test.cpp
+  remesh/remesh_options_test.cpp
+  remesh/remesh_test_meshes.h
+  remesh/remesh_test_meshes.cpp
+  remesh/remesh_test_support.h
+  remesh/remesh_uv_test.cpp
+  remesh/reproject_test.cpp
+  sculpt/alpha_library_test.cpp
+  sculpt/alpha_stroke_test.cpp
+  sculpt/alpha_symmetry_test.cpp
+  sculpt/alpha_test_support.h
+  sculpt/brush_golden_test.cpp
+  sculpt/brush_library_test.cpp
+  sculpt/brush_ops_test.cpp
+  sculpt/brush_preset_test.cpp
+  sculpt/falloff_curve_test.cpp
+  sculpt/freeze_test.cpp
+  sculpt/library_test_support.h
+  sculpt/sculpt_test_support.h
+  sculpt/stamp_golden_test.cpp
+  sculpt/stamp_test.cpp
+  sculpt/stencil_test.cpp
+  sculpt/stroke_engine_test.cpp
+  sculpt/stroke_golden_test.cpp
+  sculpt/stroke_sampler_test.cpp
+  sculpt/stroke_test_support.h
+  sculpt/stroke_worker_jobs_test.cpp
+  sculpt/stroke_worker_test.cpp
+  sculpt/symmetry_golden_test.cpp
+  sculpt/symmetry_test.cpp
+  uv/unwrap_test.cpp
+  uv/uv_commands_test.cpp
+  uv/uv_test_support.h)
 
 target_include_directories(cre_headless PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}") # test_printers.h
-target_link_libraries(cre_headless PRIVATE cre_core cre_io Catch2::Catch2WithMain)
+# cre_ufbx: the FBX export test reads materials and texture paths through ufbx directly.
+# cre_xatlas: the Auto UV tests compare with stock xatlas's default unwrap.
+# cre_platform: the file flush and crash file tests (platform/file_sync.h, crash_files.h).
+target_link_libraries(cre_headless PRIVATE cre_core cre_sculpt cre_bake cre_remesh cre_paint cre_uv cre_io cre_ufbx
+  cre_xatlas cre_platform Catch2::Catch2WithMain)
+# The golden fixtures (PRD §7), read by the tests and rewritten only by tools/regen_golden.py.
+target_compile_definitions(cre_headless PRIVATE CRE_GOLDEN_DIR="${PROJECT_SOURCE_DIR}/tests/golden")
+# The default stamp and stencil libraries (tools/gen_stamps.py), which the library tests load.
+target_compile_definitions(cre_headless PRIVATE CRE_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets")
 cre_set_warnings(cre_headless)
 
 include(Catch)
 # PRE_TEST: discover at ctest time, after the build has copied any runtime DLLs.
 catch_discover_tests(cre_headless DISCOVERY_MODE PRE_TEST)
+# The degenerate-input remesh tests are hidden from discovery ([.]) and run here with a
+# timeout: a regression there splits edges without end, and must fail, not hang the suite
+# (tests/remesh/degenerate_input_test.cpp). They take well under a second when correct.
+add_test(NAME cre_remesh_degenerate_input COMMAND cre_headless "[degenerate]")
+set_tests_properties(cre_remesh_degenerate_input PROPERTIES TIMEOUT 60)
 
 # Inspect the linked binary itself: its import table must name no Qt or Vulkan library.
 # `expected` is a library every C++ program imports, which proves the tool really read
@@ -40,5 +168,110 @@ add_test(NAME cre_headless_imports_no_qt_or_vulkan
     "-DTOOL_ARG=${import_tool_arg}"
     "-DEXPECTED=${expected_import}"
     -P "${PROJECT_SOURCE_DIR}/cmake/CheckNoQtOrVulkanImports.cmake")
+
+# The sources of the core and the engines include no Qt, Vulkan or image codec header
+# (OpenImageIO stays in src/io/image, ADR-015). The link graph above cannot show this.
+add_test(NAME cre_headless_sources_include_no_qt_vulkan_or_codecs
+  COMMAND "${CMAKE_COMMAND}"
+    "-DDIRS=${PROJECT_SOURCE_DIR}/src/core;${PROJECT_SOURCE_DIR}/src/sculpt;${PROJECT_SOURCE_DIR}/src/bake;${PROJECT_SOURCE_DIR}/src/remesh;${PROJECT_SOURCE_DIR}/src/paint;${PROJECT_SOURCE_DIR}/src/uv;${PROJECT_SOURCE_DIR}/third_party/xatlas"
+    -P "${PROJECT_SOURCE_DIR}/cmake/CheckHeadlessIncludes.cmake")
+
+# The UDIM numbering has one home, core/image/udim.h, which io, bake, paint and render use.
+add_test(NAME cre_udim_numbering_has_one_home
+  COMMAND "${CMAKE_COMMAND}" "-DSRC=${PROJECT_SOURCE_DIR}/src" -P "${PROJECT_SOURCE_DIR}/cmake/CheckUdimHome.cmake")
+
+# ADR-020: the zip library (minizip-ng) is included by src/io/project/zip_archive.cpp
+# alone, in every layer, the app included.
+add_test(NAME cre_sources_include_zip_library_only_in_zip_archive
+  COMMAND "${CMAKE_COMMAND}"
+    "-DDIRS=${PROJECT_SOURCE_DIR}/src;${PROJECT_SOURCE_DIR}/tests"
+    "-DPATTERN=mz[_.]|minizip|zip[.]h|unzip[.]h"
+    "-DWHAT=the zip library (ADR-020: only src/io/project/zip_archive.cpp)"
+    "-DALLOW=zip_archive.cpp"
+    -P "${PROJECT_SOURCE_DIR}/cmake/CheckHeadlessIncludes.cmake")
+
+# The FBX export imported in Blender (ADR-021): cre_fbx_export_sample writes a known
+# scene, Blender imports it and tests/io/blender_fbx_check.py compares counts, positions,
+# UVs, the material and its textures. Skipped where Blender is not installed. Label
+# `blender`: CI has no Blender.
+add_executable(cre_fbx_export_sample io/fbx_export_sample.cpp)
+target_link_libraries(cre_fbx_export_sample PRIVATE cre_core cre_paint cre_io)
+cre_set_warnings(cre_fbx_export_sample)
+# Any installed Blender version (the folder is named "Blender <version>"), newest first.
+file(GLOB cre_blender_dirs LIST_DIRECTORIES true
+  "C:/Program Files/Blender Foundation/Blender*" "D:/Program Files/Blender Foundation/Blender*")
+list(SORT cre_blender_dirs COMPARE NATURAL ORDER DESCENDING)
+find_program(CRE_BLENDER NAMES blender blender.exe
+  HINTS ${cre_blender_dirs} "/Applications/Blender.app/Contents/MacOS"
+  DOC "Blender, for the FBX import check (optional)")
+add_test(NAME cre_fbx_export_imports_in_blender
+  COMMAND "${CMAKE_COMMAND}"
+    "-DSAMPLE=$<TARGET_FILE:cre_fbx_export_sample>"
+    "-DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/io/blender_fbx_check.py"
+    "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/fbx_blender_check"
+    "-DBLENDER=${CRE_BLENDER}"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/io/blender_fbx_check.cmake")
+set_tests_properties(cre_fbx_export_imports_in_blender PROPERTIES
+  LABELS blender TIMEOUT 300 SKIP_REGULAR_EXPRESSION "Blender not found")
+
+# cre_multires_bench: the process's real memory against the multires estimate (PRD M2,
+# "subdivide a 10 k-quad base to level 6 ... within 10 %"). The full run is by hand in
+# a release build (docs/STATUS.md); ctest only checks that three levels run end to end.
+# Label `bench`: excluded from CI.
+add_executable(cre_multires_bench bench/multires_bench.cpp)
+target_link_libraries(cre_multires_bench PRIVATE cre_core cre_platform)
+cre_set_warnings(cre_multires_bench)
+add_test(NAME cre_multires_bench_small COMMAND cre_multires_bench --levels 3)
+set_tests_properties(cre_multires_bench_small PROPERTIES LABELS bench TIMEOUT 300)
+
+# cre_vdm_assets: writes the vector displacement validation assets (PRD M4 must) for
+# tools/vdm_validate.py, which applies them in Blender (Cycles) and Arnold. ctest only
+# checks that a small set is written; the validator runs the full size.
+add_executable(cre_vdm_assets
+  bake/vdm_assets_main.cpp
+  bake/bake_test_meshes.h
+  bake/bake_test_meshes.cpp
+  bake/vdm_reference.h
+  bake/vdm_reference.cpp)
+target_include_directories(cre_vdm_assets PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/bake")
+target_link_libraries(cre_vdm_assets PRIVATE cre_core cre_bake cre_io)
+cre_set_warnings(cre_vdm_assets)
+add_test(NAME cre_vdm_assets_small COMMAND cre_vdm_assets "${CMAKE_CURRENT_BINARY_DIR}/vdm_assets_small" 2 128)
+# cre_paint_bench: the CPU part of PRD M4's "8 k paint stroke latency <= 32 ms" (ADR-019):
+# an 8 k UDIM tile on a 1 M-face UV-mapped plane, 200-dab strokes, per-dab and per-batch
+# milliseconds. The full run is by hand in a release build (docs/STATUS.md); ctest runs a
+# small scene end to end. Label `bench`: excluded from CI.
+add_executable(cre_paint_bench bench/paint_bench.cpp)
+target_link_libraries(cre_paint_bench PRIVATE cre_core cre_sculpt cre_paint)
+cre_set_warnings(cre_paint_bench)
+add_test(NAME cre_paint_bench_small
+  COMMAND cre_paint_bench --side 1024 --quads 100 --strokes 1 --samples 20)
+set_tests_properties(cre_paint_bench_small PROPERTIES LABELS bench TIMEOUT 300)
+
+# cre_remesh_bench: PRD M5's "Remesh of a 2 M-tri scan to 20 k quads completes < 30 s;
+# output >= 98 % quads; no non-manifold edges" (ADR-024) on the generated scan. The full
+# run is by hand in a release build (docs/STATUS.md); ctest runs a small mesh end to end
+# and fails on the quad share or a non-manifold edge. Label `bench`: excluded from CI.
+add_executable(cre_remesh_bench
+  bench/remesh_bench.cpp
+  remesh/remesh_test_meshes.h
+  remesh/remesh_test_meshes.cpp)
+target_include_directories(cre_remesh_bench PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/remesh")
+target_link_libraries(cre_remesh_bench PRIVATE cre_core cre_bake cre_remesh cre_platform)
+cre_set_warnings(cre_remesh_bench)
+add_test(NAME cre_remesh_bench_small COMMAND cre_remesh_bench --triangles 50000 --faces 2000)
+set_tests_properties(cre_remesh_bench_small PROPERTIES LABELS bench TIMEOUT 300)
+
+# cre_render_tests: CPU-side tests of the renderer's module. It links Vulkan headers
+# (through cre_render) but never calls Vulkan, so it runs without a GPU.
+add_executable(cre_render_tests
+  render/display_vertices_test.cpp
+  render/ibl_test.cpp
+  render/matcap_test.cpp
+  render/texture_data_test.cpp)
+target_include_directories(cre_render_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(cre_render_tests PRIVATE cre_render cre_bake Catch2::Catch2WithMain)
+cre_set_warnings(cre_render_tests)
+catch_discover_tests(cre_render_tests DISCOVERY_MODE PRE_TEST)
 
 add_subdirectory(app)

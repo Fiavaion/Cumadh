@@ -16,15 +16,21 @@ jobs:
   build-test:
     name: ${{ matrix.preset }}
     runs-on: ${{ matrix.os }}
-    # Windows/Linux: vcpkg builds only catch2, spdlog/fmt, fast-float and vulkan-headers,
-    # a few minutes cold. macOS: vcpkg also builds Qt, hours cold, minutes once cached.
+    # Windows/Linux: vcpkg builds catch2, spdlog/fmt, fast-float, OpenSubdiv (CPU only, no
+    # port features), vulkan-headers, VMA, shaderc (glslang, SPIRV-Tools; the
+    # build-time GLSL compiler) and OpenImageIO (with OpenEXR, Imath, libtiff, libpng,
+    # libjpeg-turbo and OpenColorIO, docs/RESEARCH.md §5), up to about an hour cold,
+    # minutes once cached. macOS: vcpkg also builds Qt (qtbase + the qttools
+    # Linguist tools), hours cold, minutes once cached.
     timeout-minutes: ${{ matrix.timeout }}
     strategy:
       fail-fast: false
       matrix:
         include:
           # GitHub-hosted Windows and macOS runners have no GPU and no Vulkan driver, so
-          # the `gpu`-labelled viewport smoke test is excluded there (-LE gpu).
+          # the `gpu`-labelled viewport smoke tests are excluded there (-LE gpu). The
+          # `bench`-labelled benchmark is excluded everywhere: shared runners (and Linux's
+          # CPU Vulkan driver) measure nothing useful.
           #
           # Qt source (qt_source):
           # - prebuilt: official Qt from install-qt-action (building Qt on 2-vCPU runners
@@ -41,23 +47,24 @@ jobs:
             qt_source: prebuilt
             qt_version: "6.10.3"
             qt_arch: win64_msvc2022_64
-            ctest_args: -LE gpu
-            timeout: 60
+            ctest_args: -LE "gpu|bench"
+            timeout: 150
           - os: macos-15
             preset: macos-clang-debug
             qt_source: vcpkg
             vcpkg_triplet: arm64-osx-dynamic-release
-            ctest_args: -LE gpu
+            ctest_args: -LE "gpu|bench"
             timeout: 300
-          # Linux runs everything, including `cre --smoke`, on Mesa lavapipe (a CPU
-          # Vulkan driver) under a virtual X server.
+          # Linux runs everything but the benchmark, including `cre --smoke` and
+          # `cre --smoke-render`, on Mesa lavapipe (a CPU Vulkan driver) under a virtual X
+          # server.
           - os: ubuntu-24.04
             preset: linux-gcc-debug
             qt_source: prebuilt
             qt_version: "6.11.2"
             qt_arch: linux_gcc_64
-            ctest_args: ""
-            timeout: 60
+            ctest_args: -LE bench
+            timeout: 150
 
     steps:
       - uses: actions/checkout@v4
@@ -94,7 +101,8 @@ jobs:
         with:
           version: ${{ matrix.qt_version }}
           arch: ${{ matrix.qt_arch }}
-          # qtbase only (no extra modules): QVulkanWindow is part of Qt Gui.
+          # No extra modules: QVulkanWindow is part of Qt Gui, and the default install
+          # already includes the Linguist tools (lupdate, lrelease) for translations.
           cache: true
           install-deps: "false" # the Linux packages are installed explicitly above
 

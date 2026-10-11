@@ -1,0 +1,72 @@
+{
+  "format": "cre-alpha-library",
+  "version": 1,
+  "kind": "stencil",
+  "entries": [
+    {
+      "name": "Noise",
+      "file": "noise.png",
+      "description": "Tileable fractal noise.",
+      "tags": [
+        "noise",
+        "organic",
+        "tileable"
+      ]
+    },
+    {
+      "name": "Scales",
+      "file": "scales.png",
+      "description": "Tileable overlapping scales.",
+      "tags": [
+        "pattern",
+        "creature",
+        "scales",
+        "tileable"
+      ]
+    },
+    {
+      "name": "Fabric",
+      "file": "fabric.png",
+      "description": "A tileable plain weave.",
+      "tags": [
+        "pattern",
+        "fabric",
+        "cloth",
+        "tileable"
+      ]
+    },
+    {
+      "name": "Skin Pores",
+      "file": "skin_pores.png",
+      "description": "Tileable scattered pores.",
+      "tags": [
+        "pattern",
+        "skin",
+        "pores",
+        "tileable"
+      ]
+    },
+    {
+      "name": "Rocks",
+      "file": "rocks.png",
+      "description": "Tileable cobbles.",
+      "tags": [
+        "pattern",
+        "rock",
+        "stone",
+        "tileable"
+      ]
+    },
+    {
+      "name": "Cracks",
+      "file": "cracks.png",
+      "description": "Tileable cracked ground.",
+      "tags": [
+        "pattern",
+        "crack",
+        "stone",
+        "tileable"
+      ]
+    }
+  ]
+}

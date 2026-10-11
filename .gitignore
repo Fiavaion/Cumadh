@@ -2,6 +2,7 @@
 /build/
 /out/
 /vcpkg_installed/
+/dist/
 CMakeUserPresets.json
 
 # IDEs
@@ -13,6 +14,7 @@ CMakeUserPresets.json
 # Local-only Claude Code files
 CLAUDE.local.md
 .claude/settings.local.json
+.claude/worktrees/
 
 # OS clutter
 .DS_Store

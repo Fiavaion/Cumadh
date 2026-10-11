@@ -280,3 +280,15 @@ TEST_CASE("OBJ: 1M-vertex file round trip is bit-exact", "[io][obj][large]") {
     CHECK(loaded.faces == original.faces);
     CHECK(loaded.corners == original.corners);
 }
+
+TEST_CASE("OBJ: non-finite positions are refused", "[io][obj]") {
+    // One infinite vertex would make the bounds, and so the camera, unusable.
+    for (const char* text : {"v 0 0 0\nv inf 0 0\n", "v 0 nan 0\n", "v 0 0 -infinity\n", "v 1e39 0 0\n"}) {
+        INFO(text);
+        const auto result = cre::io::readObj(text);
+        CHECK_FALSE(result.ok());
+        CHECK(result.mesh.positions.empty());
+    }
+    CHECK_THAT(cre::io::readObj("v 0 0 0\nv inf 0 0\n").error,
+               ContainsSubstring("line 2") && ContainsSubstring("not a finite number"));
+}

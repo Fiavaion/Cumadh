@@ -1,0 +1,94 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+
+// Composite tiles (ARCHITECTURE ADR-023 (b)): paint/channel_stack.cpp compositeTile on the
+// GPU. One workgroup per tile; per texel the visible layers bottom first onto a transparent
+// backdrop with compositeLayer (paint/blend_mode.h, the W3C formulas), encoded in the
+// stack's format into the output slot. Records (paint/gpu_work.h GpuCompositeTile, packed
+// by the engine): per tile 4 words (output slot, first layer word, layer count, 0); per
+// layer 3 words (slot, blend mode, opacity).
+
+#include "paint_common.glsl"
+
+layout(local_size_x = 256) in;
+
+layout(push_constant) uniform Push {
+    uint header; // the tile records' first word
+} pc;
+
+float blendChannel(uint mode, float b, float s) {
+    precise float value;
+    switch (mode) {
+    case 0u: value = s; break;                   // Normal
+    case 1u: value = b * s; break;               // Multiply
+    case 2u: value = b + s - b * s; break;       // Screen
+    case 3u:                                     // Overlay: HardLight(s, b)
+        if (b <= 0.5) {
+            value = s * (2.0 * b);
+        } else {
+            precise float t = 2.0 * b - 1.0;
+            value = s + t - s * t;
+        }
+        break;
+    case 4u: value = b + s; break;               // Add
+    case 5u: value = b - s; break;               // Subtract
+    case 6u: value = min(b, s); break;           // Darken
+    case 7u: value = max(b, s); break;           // Lighten
+    case 8u:                                     // Hard Light
+        if (s <= 0.5) {
+            value = b * (2.0 * s);
+        } else {
+            precise float t = 2.0 * s - 1.0;
+            value = b + t - b * t;
+        }
+        break;
+    case 9u:                                     // Soft Light
+        if (s <= 0.5) {
+            value = b - (1.0 - 2.0 * s) * b * (1.0 - b);
+        } else {
+            precise float d = b <= 0.25 ? ((16.0 * b - 12.0) * b + 4.0) * b : squareRoot(b);
+            value = b + (2.0 * s - 1.0) * (d - b);
+        }
+        break;
+    case 10u: value = abs(b - s); break;         // Difference
+    default: value = s; break;
+    }
+    return value;
+}
+
+vec4 compositeLayer(uint mode, vec4 backdrop, vec4 source, float opacity) {
+    precise float as_ = source.a * opacity;
+    float ab = backdrop.a;
+    precise float ao = as_ + ab * (1.0 - as_);
+    if (!(ao > 0.0)) {
+        return vec4(0.0);
+    }
+    precise float onlySource = (1.0 - ab) * as_;
+    precise float both = ab * as_;
+    precise float onlyBackdrop = (1.0 - as_) * ab;
+    precise vec4 out_;
+    out_.r = divide(onlySource * source.r + both * blendChannel(mode, backdrop.r, source.r) + onlyBackdrop * backdrop.r, ao);
+    out_.g = divide(onlySource * source.g + both * blendChannel(mode, backdrop.g, source.g) + onlyBackdrop * backdrop.g, ao);
+    out_.b = divide(onlySource * source.b + both * blendChannel(mode, backdrop.b, source.b) + onlyBackdrop * backdrop.b, ao);
+    out_.a = ao;
+    return out_;
+}
+
+void main() {
+    uint record = pc.header + gl_WorkGroupID.x * 4u;
+    uint outSlot = job[record];
+    uint layers = job[record + 1u];
+    uint count = job[record + 2u];
+    uint lid = gl_LocalInvocationID.x;
+    for (uint pair = lid; pair < kTileTexels / 2u; pair += 256u) {
+        for (uint k = 0u; k < 2u; ++k) {
+            uint texel = 2u * pair + k;
+            vec4 backdrop = vec4(0.0);
+            for (uint l = 0u; l < count; ++l) {
+                uint entry = layers + l * 3u;
+                backdrop = compositeLayer(job[entry + 1u], backdrop, loadTexel(job[entry], texel), jobFloat(entry + 2u));
+            }
+            storeTexel(outSlot, texel, backdrop);
+        }
+    }
+}

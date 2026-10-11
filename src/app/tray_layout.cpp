@@ -1,0 +1,90 @@
+#include "app/tray_layout.h"
+
+#include <QWidget>
+
+#include <algorithm>
+
+namespace cre::app {
+
+TrayLayout::TrayLayout(QWidget* parent, int minColumns, int maxColumns)
+    : QLayout(parent), m_minColumns(std::max(1, minColumns)),
+      m_maxColumns(std::max(m_minColumns, maxColumns)), m_columns(m_maxColumns) {}
+
+TrayLayout::~TrayLayout() {
+    while (QLayoutItem* item = takeAt(0)) {
+        delete item;
+    }
+}
+
+void TrayLayout::addItem(QLayoutItem* item) { m_items.append(item); }
+
+int TrayLayout::count() const { return static_cast<int>(m_items.size()); }
+
+QLayoutItem* TrayLayout::itemAt(int index) const { return m_items.value(index); }
+
+QLayoutItem* TrayLayout::takeAt(int index) {
+    return index >= 0 && index < m_items.size() ? m_items.takeAt(index) : nullptr;
+}
+
+Qt::Orientations TrayLayout::expandingDirections() const { return Qt::Horizontal; }
+
+bool TrayLayout::hasHeightForWidth() const { return true; }
+
+QSize TrayLayout::cell() const {
+    QSize largest;
+    for (const QLayoutItem* item : m_items) {
+        if (!item->isEmpty()) {
+            largest = largest.expandedTo(item->sizeHint());
+        }
+    }
+    return largest;
+}
+
+QSize TrayLayout::sizeFor(int columns) const {
+    const QSize c = cell();
+    const int gap = std::max(0, spacing());
+    const int rows = (count() + columns - 1) / columns;
+    const QMargins m = contentsMargins();
+    return {columns * c.width() + (columns - 1) * gap + m.left() + m.right(),
+            rows * c.height() + std::max(0, rows - 1) * gap + m.top() + m.bottom()};
+}
+
+int TrayLayout::columnsFor(int width) const {
+    const QSize c = cell();
+    const int gap = std::max(0, spacing());
+    const QMargins m = contentsMargins();
+    const int inner = width - m.left() - m.right();
+    const int fit = c.width() > 0 ? (inner + gap) / (c.width() + gap) : m_maxColumns;
+    return std::clamp(fit, m_minColumns, m_maxColumns);
+}
+
+int TrayLayout::heightForWidth(int width) const { return sizeFor(columnsFor(width)).height(); }
+
+QSize TrayLayout::sizeHint() const { return sizeFor(m_maxColumns); }
+
+QSize TrayLayout::minimumSize() const { return {sizeFor(m_minColumns).width(), sizeFor(m_columns).height()}; }
+
+void TrayLayout::setGeometry(const QRect& rect) {
+    QLayout::setGeometry(rect);
+    const int columns = columnsFor(rect.width());
+    if (columns != m_columns) {
+        // The least height changes with the rows: the panel and the window lay out again.
+        m_columns = columns;
+        invalidate();
+        if (QWidget* tray = parentWidget()) {
+            tray->updateGeometry();
+        }
+    }
+    const int gap = std::max(0, spacing());
+    const QRect inner = rect.marginsRemoved(contentsMargins());
+    const int cellWidth = (inner.width() - (columns - 1) * gap) / columns;
+    const int cellHeight = cell().height();
+    for (int i = 0; i < count(); ++i) {
+        const int row = i / columns;
+        const int column = i % columns;
+        m_items[i]->setGeometry(QRect(inner.left() + column * (cellWidth + gap),
+                                      inner.top() + row * (cellHeight + gap), cellWidth, cellHeight));
+    }
+}
+
+} // namespace cre::app

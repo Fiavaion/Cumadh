@@ -1,0 +1,95 @@
+# Getting started
+
+[Back to the guide](index.md)
+
+## The window
+
+Cré has one main window:
+
+- **The viewport** in the middle shows your model. You sculpt and paint here.
+- **The menu bar**: File, Edit, Mesh, Sculpt, Paint, View and Help.
+- **Panels** down both sides. Panels that share a place appear as tabs; click a tab (or use the
+  View menu) to bring one to the front. You can drag a panel by its title to another place, or
+  float it as its own window.
+- **The status bar** at the bottom shows messages on the left and, on the right, the current
+  model's subdivision level, for example `Head: level 2 of 0–3`.
+
+### The panels
+
+| Panel | What it is for |
+|---|---|
+| Objects | The models in the scene; tick a box to show or hide one |
+| Layers | Sculpt layers of the level you are on |
+| Camera | Field of view, clipping and camera bookmarks |
+| Sculpt Tools | The sculpt brushes, Size, Strength, spacing, steady stroke and mirror |
+| Falloff | The brush's falloff curve and its pressure curves |
+| Paint Tools | Paint brushes, colour and channel |
+| Paint Layers | Paint layers of the current channel, with blend modes |
+| Stamps | Images that shape each dab of a brush |
+| Stencils | An image laid over the viewport that masks your strokes |
+| Brush Presets | Saved brush settings |
+| Material, Lights | The model's material and the lighting (for lit shading and painting) |
+| UV Layout | The model's UVs |
+| Tutorial | The first-run tutorial's steps |
+
+**View > *name* Panel** shows any panel and moves the keyboard focus into it.
+**View > Close Panel** closes the panel that has the focus.
+
+Sculpt Tools and Paint Tools share one place, like Mudbox's tool trays: when the viewport has
+the keyboard focus (click in it), `Tab` brings the other one to the front (**View > Next Tool
+Tray**). In panels and dialogs `Tab` moves the keyboard focus as usual; from the viewport,
+`Ctrl+Tab` moves it to the panels and `Shift+Tab` back.
+
+## Moving around the model
+
+Cré uses Mudbox's navigation by default (the Maya scheme):
+
+| Do this | To |
+|---|---|
+| `Alt` + left drag | Tumble (orbit) around the model |
+| `Alt` + middle drag | Track (pan) |
+| `Alt` + right drag | Dolly (zoom in and out) |
+| Mouse wheel | Zoom toward the cursor |
+| `F` | Frame the selected model |
+| `A` | Frame everything |
+| `Space` | Switch between perspective and orthographic |
+| Numeric keypad `1`, `3`, `7` | Front, right and top views (`Ctrl` for the opposite side) |
+| `Ctrl+1` … `Ctrl+9` | Store a camera bookmark |
+| `1` … `9` | Go back to a stored bookmark |
+
+If you prefer ZBrush-style or Blender-style mouse controls, choose another scheme in
+**Edit > Preferences > Interface** ([Preferences](preferences.md)). The
+[Hotkeys](hotkeys.md) page lists each scheme's mouse buttons.
+
+**Tumble on object:** with this preference on, `Alt` + middle click on the model makes that
+point the centre you tumble around.
+
+## Opening a model
+
+- **File > Import…** (`Ctrl+I`) opens a mesh: OBJ, FBX, PLY or STL. An FBX file can hold
+  several meshes; Cré asks whether to keep them as separate objects or combine them into one.
+- **File > Open Project…** (`Ctrl+O`) opens a Cré project (`.cre`) with everything you did:
+  levels, layers, paint, materials, lights and camera.
+- You can also open a file by double-clicking a `.cre` file, or by starting Cré with a file
+  name: `cre head.obj`.
+
+Importing replaces the current scene. If you have unsaved changes, Cré asks first whether to
+save them.
+
+Good meshes to sculpt are made of quads (four-sided faces) of even size. If yours is a scan or
+is made of triangles, try **Mesh > Remesh…** ([Remeshing and UVs](remesh-and-uvs.md)).
+
+## Undo
+
+**Edit > Undo** (`Ctrl+Z`) and **Edit > Redo** (`Ctrl+Y`, or `Ctrl+Shift+Z`) work for strokes,
+levels, layers, freezing, remeshing and Auto UV. The menu item names the step it will undo.
+
+## The tutorial
+
+**Help > Start Tutorial** opens a practice head and the **Tutorial** panel. Each step tells
+you what to do; when you have done it in the viewport or the panels, the panel ticks the step
+and shows the next one. **Skip Step** leaves a step you already know, **Back** returns to the
+previous one and **Restart** begins again. If you close the panel, **Help > Start Tutorial**
+brings it back where you left off.
+
+Next: [Sculpting](sculpting.md)

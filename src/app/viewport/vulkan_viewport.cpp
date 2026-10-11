@@ -1,288 +1,638 @@
 #include "app/viewport/vulkan_viewport.h"
 
-#include <QVulkanDeviceFunctions>
-#include <QVulkanFunctions>
+#include "core/bvh/level_bvh.h"
+#include "core/bvh/vertex_patch.h"
+#include "core/mesh/mesh.h"
+#include "core/scene/navigation.h"
+#include "core/scene/scene.h"
+
+#include <QExposeEvent>
+#include <QPlatformSurfaceEvent>
+#include <QResizeEvent>
+#include <QScreen>
+#include <QVulkanInstance>
 
 #include <spdlog/spdlog.h>
 
 #include <cmath>
-#include <cstring>
+#include <exception>
+#include <new>
+#include <string>
+#include <utility>
 
 namespace cre::app {
 namespace {
 
-bool isSrgb(VkFormat format) {
-    return format == VK_FORMAT_B8G8R8A8_SRGB || format == VK_FORMAT_R8G8B8A8_SRGB;
-}
+constexpr float kDegrees = 3.14159265359f / 180.0f;
 
-// An sRGB-encoded 8-bit value to the linear value the GPU must write so that, after the
-// swapchain's sRGB encoding, the stored byte is the original one again.
-float srgbToLinear(uint8_t value) {
-    const float c = value / 255.0f;
-    return c <= 0.04045f ? c / 12.92f : std::pow((c + 0.055f) / 1.055f, 2.4f);
+// The mesh each object shows, its active level, with that level's BVH (the vertex
+// order of its buffers). Both are shared, so a render-thread job keeps what it uploads
+// alive even if the level is deleted.
+std::vector<MeshUpload> meshesOf(const std::shared_ptr<Scene>& scene) {
+    std::vector<MeshUpload> meshes;
+    if (scene) {
+        for (const SceneObject& object : scene->objects) {
+            const std::size_t level = object.mesh.activeLevel();
+            meshes.push_back({object.mesh.sharedLevel(level), object.mesh.sharedBvh(level)});
+        }
+    }
+    return meshes;
 }
 
 } // namespace
 
-// Records one render pass per frame whose only job is the attachment clear, plus an
-// optional copy of the presented image into host-visible memory for the smoke test.
-class ClearRenderer final : public QVulkanWindowRenderer {
-  public:
-    explicit ClearRenderer(VulkanViewport* window) : m_window(window) {}
-
-    void initResources() override {
-        m_device = m_window->vulkanInstance()->deviceFunctions(m_window->device());
-
-        const VkPhysicalDeviceProperties* props = m_window->physicalDeviceProperties();
-        spdlog::info("Vulkan device: {} (API {}.{}.{})", props->deviceName,
-                     VK_API_VERSION_MAJOR(props->apiVersion), VK_API_VERSION_MINOR(props->apiVersion),
-                     VK_API_VERSION_PATCH(props->apiVersion));
-        if (props->apiVersion < VK_API_VERSION_1_3) {
-            spdlog::warn("This GPU driver supports only Vulkan {}.{}; Cré requires 1.3 (PRD D3)",
-                         VK_API_VERSION_MAJOR(props->apiVersion), VK_API_VERSION_MINOR(props->apiVersion));
-        }
-    }
-
-    void initSwapChainResources() override {
-        spdlog::info("Viewport swapchain: {}x{}, colour format {}", m_window->swapChainImageSize().width(),
-                     m_window->swapChainImageSize().height(), static_cast<int>(m_window->colorFormat()));
-    }
-
-    void releaseSwapChainResources() override { destroyReadbackBuffer(); }
-
-    void startNextFrame() override {
-        VkCommandBuffer commands = m_window->currentCommandBuffer();
-        recordClear(commands);
-        if (m_readbackRequested) {
-            m_readbackRequested = false;
-            recordReadback(commands);
-        }
-        m_window->frameReady();
-        m_window->notifyFramePresented();
-    }
-
-    void requestReadback() { m_readbackRequested = true; }
-    bool readbackRecorded() const { return m_readbackBuffer != VK_NULL_HANDLE; }
-
-    ReadbackImage takeReadback() {
-        ReadbackImage image;
-        if (!readbackRecorded()) {
-            image.error = QStringLiteral("no readback was recorded");
-            return image;
-        }
-        // The copy was submitted with the frame; wait until the GPU has executed it.
-        m_device->vkDeviceWaitIdle(m_window->device());
-
-        void* mapped = nullptr;
-        if (m_device->vkMapMemory(m_window->device(), m_readbackMemory, 0, VK_WHOLE_SIZE, 0, &mapped) !=
-            VK_SUCCESS) {
-            image.error = QStringLiteral("vkMapMemory failed");
-            destroyReadbackBuffer();
-            return image;
-        }
-
-        // Decode by channel order ourselves: which byte is red depends on the format.
-        const VkFormat format = m_window->colorFormat();
-        int redByte = 0;
-        int blueByte = 0;
-        if (format == VK_FORMAT_B8G8R8A8_UNORM || format == VK_FORMAT_B8G8R8A8_SRGB) {
-            redByte = 2;
-            blueByte = 0;
-        } else if (format == VK_FORMAT_R8G8B8A8_UNORM || format == VK_FORMAT_R8G8B8A8_SRGB) {
-            redByte = 0;
-            blueByte = 2;
-        } else {
-            image.error = QStringLiteral("unsupported swapchain format %1").arg(static_cast<int>(format));
-        }
-
-        if (image.error.isEmpty()) {
-            image.width = m_readbackSize.width();
-            image.height = m_readbackSize.height();
-            image.pixels.resize(static_cast<std::size_t>(image.width) * image.height);
-            const auto* bytes = static_cast<const uint8_t*>(mapped);
-            for (std::size_t i = 0; i < image.pixels.size(); ++i) {
-                const uint8_t* pixel = bytes + i * 4;
-                image.pixels[i] = Rgb8{pixel[redByte], pixel[1], pixel[blueByte]};
-            }
-        }
-        m_device->vkUnmapMemory(m_window->device(), m_readbackMemory);
-        destroyReadbackBuffer();
-        return image;
-    }
-
-  private:
-    void recordClear(VkCommandBuffer commands) {
-        // With an sRGB swapchain the GPU encodes what we write, so write linear values.
-        const bool srgb = isSrgb(m_window->colorFormat());
-        const auto channel = [srgb](uint8_t value) { return srgb ? srgbToLinear(value) : value / 255.0f; };
-
-        // The default render pass has a colour and a depth-stencil attachment, plus a
-        // multisample colour attachment when MSAA is on; each needs a clear value.
-        VkClearValue clearValues[3] = {};
-        clearValues[0].color = {{channel(kViewportClearColor.r), channel(kViewportClearColor.g),
-                                 channel(kViewportClearColor.b), 1.0f}};
-        clearValues[1].depthStencil = {1.0f, 0};
-        clearValues[2].color = clearValues[0].color;
-
-        const QSize size = m_window->swapChainImageSize();
-        VkRenderPassBeginInfo beginInfo = {};
-        beginInfo.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
-        beginInfo.renderPass = m_window->defaultRenderPass();
-        beginInfo.framebuffer = m_window->currentFramebuffer();
-        beginInfo.renderArea.extent.width = static_cast<uint32_t>(size.width());
-        beginInfo.renderArea.extent.height = static_cast<uint32_t>(size.height());
-        beginInfo.clearValueCount = m_window->sampleCountFlagBits() > VK_SAMPLE_COUNT_1_BIT ? 3 : 2;
-        beginInfo.pClearValues = clearValues;
-
-        m_device->vkCmdBeginRenderPass(commands, &beginInfo, VK_SUBPASS_CONTENTS_INLINE);
-        m_device->vkCmdEndRenderPass(commands);
-    }
-
-    // Copies the swapchain image (left in PRESENT_SRC layout by the default render pass)
-    // into a new host-visible buffer. Requires TRANSFER_SRC usage on the swapchain,
-    // which QVulkanWindow enables when supportsGrab() is true.
-    void recordReadback(VkCommandBuffer commands) {
-        destroyReadbackBuffer();
-        const VkDevice device = m_window->device();
-        m_readbackSize = m_window->swapChainImageSize();
-        const VkDeviceSize byteCount =
-            static_cast<VkDeviceSize>(m_readbackSize.width()) * m_readbackSize.height() * 4;
-
-        VkBufferCreateInfo bufferInfo = {};
-        bufferInfo.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
-        bufferInfo.size = byteCount;
-        bufferInfo.usage = VK_BUFFER_USAGE_TRANSFER_DST_BIT;
-        bufferInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
-        if (m_device->vkCreateBuffer(device, &bufferInfo, nullptr, &m_readbackBuffer) != VK_SUCCESS) {
-            spdlog::error("Readback: vkCreateBuffer failed");
-            m_readbackBuffer = VK_NULL_HANDLE;
-            return;
-        }
-
-        VkMemoryRequirements requirements = {};
-        m_device->vkGetBufferMemoryRequirements(device, m_readbackBuffer, &requirements);
-        const uint32_t memoryType = findHostCoherentMemoryType(requirements.memoryTypeBits);
-        VkMemoryAllocateInfo allocInfo = {};
-        allocInfo.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
-        allocInfo.allocationSize = requirements.size;
-        allocInfo.memoryTypeIndex = memoryType;
-        if (memoryType == UINT32_MAX ||
-            m_device->vkAllocateMemory(device, &allocInfo, nullptr, &m_readbackMemory) != VK_SUCCESS ||
-            m_device->vkBindBufferMemory(device, m_readbackBuffer, m_readbackMemory, 0) != VK_SUCCESS) {
-            spdlog::error("Readback: no host-visible memory for {} bytes", byteCount);
-            destroyReadbackBuffer();
-            return;
-        }
-
-        const VkImage image = m_window->swapChainImage(m_window->currentSwapChainImageIndex());
-        VkImageMemoryBarrier toTransfer = {};
-        toTransfer.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
-        toTransfer.srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
-        toTransfer.dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
-        toTransfer.oldLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
-        toTransfer.newLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
-        toTransfer.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-        toTransfer.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-        toTransfer.image = image;
-        toTransfer.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
-        m_device->vkCmdPipelineBarrier(commands, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
-                                       VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 0, nullptr, 1,
-                                       &toTransfer);
-
-        VkBufferImageCopy region = {};
-        region.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
-        region.imageExtent = {static_cast<uint32_t>(m_readbackSize.width()),
-                              static_cast<uint32_t>(m_readbackSize.height()), 1};
-        m_device->vkCmdCopyImageToBuffer(commands, image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
-                                         m_readbackBuffer, 1, &region);
-
-        // Hand the image back for presentation and make the copy visible to the host.
-        VkImageMemoryBarrier toPresent = toTransfer;
-        toPresent.srcAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
-        toPresent.dstAccessMask = 0;
-        toPresent.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
-        toPresent.newLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
-        VkBufferMemoryBarrier toHost = {};
-        toHost.sType = VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER;
-        toHost.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
-        toHost.dstAccessMask = VK_ACCESS_HOST_READ_BIT;
-        toHost.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-        toHost.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-        toHost.buffer = m_readbackBuffer;
-        toHost.size = VK_WHOLE_SIZE;
-        m_device->vkCmdPipelineBarrier(commands, VK_PIPELINE_STAGE_TRANSFER_BIT,
-                                       VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT | VK_PIPELINE_STAGE_HOST_BIT, 0,
-                                       0, nullptr, 1, &toHost, 1, &toPresent);
-    }
-
-    // Host-visible and host-coherent, so mapped reads need no explicit invalidation.
-    uint32_t findHostCoherentMemoryType(uint32_t allowedTypes) const {
-        VkPhysicalDeviceMemoryProperties properties = {};
-        m_window->vulkanInstance()->functions()->vkGetPhysicalDeviceMemoryProperties(
-            m_window->physicalDevice(), &properties);
-        const VkMemoryPropertyFlags wanted =
-            VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
-        for (uint32_t i = 0; i < properties.memoryTypeCount; ++i) {
-            if ((allowedTypes & (1u << i)) != 0 &&
-                (properties.memoryTypes[i].propertyFlags & wanted) == wanted) {
-                return i;
-            }
-        }
-        return UINT32_MAX;
-    }
-
-    void destroyReadbackBuffer() {
-        const VkDevice device = m_window->device();
-        if (m_readbackBuffer != VK_NULL_HANDLE) {
-            m_device->vkDestroyBuffer(device, m_readbackBuffer, nullptr);
-            m_readbackBuffer = VK_NULL_HANDLE;
-        }
-        if (m_readbackMemory != VK_NULL_HANDLE) {
-            m_device->vkFreeMemory(device, m_readbackMemory, nullptr);
-            m_readbackMemory = VK_NULL_HANDLE;
-        }
-    }
-
-    VulkanViewport* m_window;
-    QVulkanDeviceFunctions* m_device = nullptr;
-    bool m_readbackRequested = false;
-    VkBuffer m_readbackBuffer = VK_NULL_HANDLE;
-    VkDeviceMemory m_readbackMemory = VK_NULL_HANDLE;
-    QSize m_readbackSize;
-};
-
 VulkanViewport::VulkanViewport() {
-    // Prefer UNORM formats; sRGB ones also work (the renderer compensates).
-    setPreferredColorFormats({VK_FORMAT_B8G8R8A8_UNORM, VK_FORMAT_R8G8B8A8_UNORM});
+    setSurfaceType(QSurface::VulkanSurface);
+    // The default view looks at the model from the front right, slightly from above.
+    m_camera.yaw = 30.0f * kDegrees;
+    m_camera.pitch = -15.0f * kDegrees;
+    connect(this, &QWindow::screenChanged, this, &VulkanViewport::scaleChanged);
+    // The render thread paces by the screen's refresh rate (ADR-032): hand over the new one
+    // now, not with the next frame request.
+    connect(this, &QWindow::screenChanged, this, [this] {
+        if (m_renderThread) {
+            m_renderThread->setState(frameState(), false);
+        }
+    });
 }
 
-QVulkanWindowRenderer* VulkanViewport::createRenderer() {
-    m_renderer = new ClearRenderer(this);
-    return m_renderer;
+VulkanViewport::~VulkanViewport() { stopRendering(); }
+
+bool VulkanViewport::event(QEvent* event) {
+    switch (event->type()) {
+    case QEvent::UpdateRequest: scheduleFrame(); return true;
+    case QEvent::DevicePixelRatioChange: emit scaleChanged(); break;
+    case QEvent::PlatformSurface:
+        // The swapchain must go before the surface Qt is about to destroy.
+        if (static_cast<QPlatformSurfaceEvent*>(event)->surfaceEventType() ==
+            QPlatformSurfaceEvent::SurfaceAboutToBeDestroyed) {
+            stopRendering();
+        }
+        break;
+    default: break;
+    }
+    return QWindow::event(event);
 }
 
-void VulkanViewport::notifyFramePresented() {
-    ++m_framesPresented;
-    emit framePresented(m_framesPresented);
+void VulkanViewport::exposeEvent(QExposeEvent*) {
+    if (isExposed()) {
+        startRendering();
+        frameIfPending();
+        scheduleFrame();
+    } else if (m_renderThread) {
+        m_renderThread->setState(frameState(), false); // hidden or minimised: stop drawing
+    }
+}
+
+void VulkanViewport::resizeEvent(QResizeEvent*) {
+    frameIfPending();
+    scheduleFrame();
+}
+
+double VulkanViewport::pacingRefreshHz() const {
+    if (m_paceHz > 0.0) {
+        return m_paceHz;
+    }
+    return screen() != nullptr ? screen()->refreshRate() : 0.0;
+}
+
+FrameState VulkanViewport::frameState() const {
+    FrameState state;
+    state.camera = m_camera;
+    state.options = m_displayOptions;
+    const double scale = devicePixelRatio();
+    state.pixelSize = {static_cast<uint32_t>(std::lround(width() * scale)),
+                       static_cast<uint32_t>(std::lround(height() * scale))};
+    state.exposed = isExposed();
+    state.refreshHz = pacingRefreshHz();
+    state.cursor.visible = m_cursorShown;
+    state.cursor.x = static_cast<float>(m_cursorCentre.x() * scale);
+    state.cursor.y = static_cast<float>(m_cursorCentre.y() * scale);
+    state.cursor.radius = static_cast<float>(m_cursorRadius * scale);
+    state.cursor.scale = static_cast<float>(scale);
+    state.stencil = m_stencil; // to physical pixels: positions scale up, per-pixel rates down
+    for (int i = 0; i < 2; ++i) {
+        state.stencil.centre[i] = static_cast<float>(m_stencil.centre[i] * scale);
+        state.stencil.axisU[i] = static_cast<float>(m_stencil.axisU[i] / scale);
+        state.stencil.axisV[i] = static_cast<float>(m_stencil.axisV[i] / scale);
+    }
+    if (m_scene) {
+        for (const SceneObject& object : m_scene->objects) {
+            state.visible.push_back(object.visible);
+        }
+    }
+    state.environment = m_environment;
+    state.materials = m_materials;
+    state.guideLines = m_guideLines;
+    return state;
+}
+
+void VulkanViewport::showBrushCursor(QPointF centre, float radius) {
+    if (m_cursorShown && centre == m_cursorCentre && radius == m_cursorRadius) {
+        return;
+    }
+    m_cursorShown = true;
+    m_cursorCentre = centre;
+    m_cursorRadius = radius;
+    scheduleFrame();
+}
+
+void VulkanViewport::setStencilOverlay(const render::StencilOverlay& overlay) {
+    if (!(overlay == m_stencil)) {
+        m_stencil = overlay;
+        scheduleFrame();
+    }
+}
+
+void VulkanViewport::setGuideLines(std::shared_ptr<const std::vector<Vec3>> lines) {
+    m_guideLines = std::move(lines);
+    scheduleFrame();
+}
+
+void VulkanViewport::setEnvironment(std::shared_ptr<const render::EnvironmentMaps> maps) {
+    m_environment = std::move(maps);
+    scheduleFrame();
+}
+
+void VulkanViewport::setMaterial(std::size_t index, std::shared_ptr<const render::MaterialBinding> material) {
+    if (!m_scene || index >= m_scene->objects.size()) {
+        return;
+    }
+    m_materials.resize(m_scene->objects.size());
+    m_materials[index] = std::move(material);
+    scheduleFrame();
+}
+
+std::shared_ptr<const render::MaterialBinding> VulkanViewport::material(std::size_t index) const {
+    return index < m_materials.size() ? m_materials[index] : nullptr;
+}
+
+void VulkanViewport::hideBrushCursor() {
+    if (m_cursorShown) {
+        m_cursorShown = false;
+        scheduleFrame();
+    }
+}
+
+void VulkanViewport::scheduleFrame() {
+    if (m_renderThread) {
+        m_renderThread->setState(frameState(), true);
+    }
+}
+
+void VulkanViewport::startRendering() {
+    QVulkanInstance* instance = vulkanInstance();
+    if (m_renderThread || m_renderFailed || instance == nullptr) {
+        return;
+    }
+    const VkSurfaceKHR surface = QVulkanInstance::surfaceForWindow(this);
+    if (surface == VK_NULL_HANDLE) {
+        onRenderFailure(RenderFailure::Start, QStringLiteral("no Vulkan surface for the window"));
+        return;
+    }
+    RenderThread::Setup setup;
+    setup.getInstanceProcAddr =
+        reinterpret_cast<PFN_vkGetInstanceProcAddr>(instance->getInstanceProcAddr("vkGetInstanceProcAddr"));
+    setup.instance = instance->vkInstance();
+    setup.surface = surface;
+    setup.meshes = meshesOf(m_scene);
+    setup.meshLock = m_meshLock; // a stroke or an undo may be writing them (ADR-011)
+    setup.state = frameState();
+    setup.paintBudget = m_paintBudgetOverride;
+    setup.presentPreference = m_presentPreference;
+
+    // The callbacks run on the render thread: forward each to the UI thread. The
+    // thread is joined (or, if it hangs, disarmed) before this object goes, and Qt
+    // drops queued calls to a deleted object. A message from a thread that has since
+    // been stopped is dropped (m_threadGeneration).
+    const uint64_t generation = ++m_threadGeneration;
+    RenderThread::Callbacks callbacks;
+    callbacks.started = [this, generation](const RenderInfo& info) {
+        QMetaObject::invokeMethod(
+            this,
+            [this, generation, info] {
+                if (generation == m_threadGeneration) {
+                    m_info = info;
+                    m_rendererRunning = true;
+                    emit rendererStarted();
+                }
+            },
+            Qt::QueuedConnection);
+    };
+    callbacks.framePresented = [this, generation] {
+        QMetaObject::invokeMethod(
+            this,
+            [this, generation] {
+                if (generation != m_threadGeneration) {
+                    return;
+                }
+                vulkanInstance()->presentQueued(this); // Qt's hook after a present (Wayland)
+                ++m_framesPresented;
+                emit framePresented(m_framesPresented);
+            },
+            Qt::QueuedConnection);
+    };
+    callbacks.failed = [this, generation](RenderFailure failure, const std::string& detail) {
+        QMetaObject::invokeMethod(
+            this,
+            [this, generation, failure, text = QString::fromStdString(detail)] {
+                if (generation == m_threadGeneration) {
+                    onRenderFailure(failure, text);
+                }
+            },
+            Qt::QueuedConnection);
+    };
+    m_renderThread = std::make_unique<RenderThread>(std::move(setup), std::move(callbacks));
+    const std::lock_guard gate(m_patchGate->mutex);
+    m_patchGate->thread = m_renderThread.get();
+}
+
+void VulkanViewport::stopRendering() {
+    ++m_threadGeneration; // messages the old thread has queued are now stale
+    m_rendererRunning = false;
+    if (!m_renderThread) {
+        return;
+    }
+    {
+        const std::lock_guard gate(m_patchGate->mutex);
+        m_patchGate->thread = nullptr;
+    }
+    if (m_renderThread->stop()) {
+        m_renderThread.reset(); // joined: the GPU is idle and the swapchain is gone
+        return;
+    }
+    // The thread is stuck in the driver and has been detached. It still uses the
+    // RenderThread object, so that is leaked on purpose, with its device (ADR-006
+    // "Bounded waits"). Do not start another on this window.
+    static_cast<void>(m_renderThread.release());
+    m_renderFailed = true;
+}
+
+void VulkanViewport::onRenderFailure(RenderFailure failure, const QString& detail) {
+    switch (failure) {
+    case RenderFailure::Start:
+        m_renderFailed = true;
+        m_rendererRunning = false;
+        emit renderError(tr("The 3D viewport could not start: %1").arg(detail));
+        return;
+    case RenderFailure::Upload:
+        emit renderError(tr("The mesh could not be displayed: %1").arg(detail));
+        return;
+    case RenderFailure::Memory:
+        m_renderFailed = true;
+        m_rendererRunning = false;
+        emit renderError(tr("The 3D viewport ran out of GPU memory for its render targets."));
+        return;
+    case RenderFailure::Lost:
+        m_renderFailed = true;
+        m_rendererRunning = false;
+        emit renderError(tr("The 3D viewport stopped: %1").arg(detail));
+        return;
+    }
+}
+
+bool VulkanViewport::setScene(std::shared_ptr<Scene> scene, QString* error) {
+    // Transactional: the panel, framing and picking never see a scene that is not drawn.
+    QString failure;
+    bool buffersFreed = false;
+    if (m_renderThread) {
+        failure = uploadScene(scene, buffersFreed);
+    }
+    if (failure.isEmpty()) {
+        m_scene = std::move(scene);
+        m_materials.clear(); // the new objects start on the default material
+    } else {
+        spdlog::error("{}", failure.toStdString());
+        if (buffersFreed) {
+            m_scene.reset(); // the previous scene is no longer on the GPU either
+        }
+        if (error != nullptr) {
+            *error = failure;
+        }
+    }
+    m_framePending = true;
+    emit sceneChanged();
+    frameIfPending();
+    scheduleFrame();
+    return failure.isEmpty();
+}
+
+QString VulkanViewport::uploadScene(const std::shared_ptr<Scene>& scene, bool& buffersFreed) {
+    buffersFreed = false;
+    bool uploaded = true;
+    std::string uploadError;
+    try {
+        const std::vector<MeshUpload> shown = meshesOf(scene);
+        // One job for every object: the old buffers are freed, then each object gets
+        // its own. Waits for it; an exception from it is rethrown here.
+        const bool answered = m_renderThread->call([&](RenderContext* context) {
+            if (context == nullptr) {
+                return; // no renderer: nothing to upload to
+            }
+            buffersFreed = true;
+            std::vector<render::MeshSource> meshes;
+            for (const MeshUpload& mesh : shown) {
+                meshes.push_back({mesh.mesh.get(), mesh.order.get()});
+            }
+            uploaded = context->renderer.setMeshes(meshes, uploadError);
+        });
+        if (!answered) {
+            return tr("The mesh could not be displayed: the 3D viewport is not responding.");
+        }
+    } catch (const std::bad_alloc&) {
+        // Display needs triangulated copies of the mesh; a huge one can exhaust memory.
+        return tr("There is not enough memory to display the mesh.");
+    } catch (const std::exception& e) {
+        return tr("The mesh could not be displayed: %1").arg(QString::fromUtf8(e.what()));
+    }
+    if (!uploaded) {
+        return tr("The mesh could not be displayed: %1").arg(QString::fromStdString(uploadError));
+    }
+    return {};
+}
+
+void VulkanViewport::showLevel(std::size_t index, std::size_t level,
+                               std::function<void(const QString& error)> done) {
+    if (!m_scene || index >= m_scene->objects.size() || level >= m_scene->objects[index].mesh.levelCount()) {
+        done(tr("There is no such subdivision level."));
+        return;
+    }
+    // Filled in by the job on the render thread, read in `finished` on this one.
+    struct Upload {
+        bool ok = true;
+        std::string error;
+    };
+    auto upload = std::make_shared<Upload>();
+    const std::shared_ptr<Scene> scene = m_scene;
+    // The level's BVH is its vertex order on the GPU (LevelController prepares it on a
+    // worker; built here only if something skipped that).
+    MultiresMesh& multires = scene->objects[index].mesh;
+    if (multires.levelBvh(level) == nullptr) {
+        multires.prepareLevel(level);
+    }
+    MeshUpload shown{multires.sharedLevel(level), multires.sharedBvh(level)};
+    auto job = [index, shown = std::move(shown), upload](RenderContext* context) {
+        if (context == nullptr) {
+            return; // no renderer: the next one uploads the active level when it starts
+        }
+        try {
+            upload->ok =
+                context->renderer.replaceMesh(index, {shown.mesh.get(), shown.order.get()}, upload->error);
+        } catch (const std::bad_alloc&) {
+            upload->ok = false;
+            upload->error = "there is not enough memory";
+        } catch (const std::exception& e) {
+            upload->ok = false;
+            upload->error = e.what();
+        }
+    };
+    auto finished = [this, scene, index, level, upload, done = std::move(done)] {
+        if (scene != m_scene) {
+            done(tr("The scene was replaced before the level could be shown."));
+            return;
+        }
+        if (!upload->ok) {
+            done(tr("The level could not be displayed: %1").arg(QString::fromStdString(upload->error)));
+            return;
+        }
+        scene->objects[index].mesh.setActiveLevel(level); // current, so nothing is re-smoothed here
+        emit objectLevelChanged(static_cast<int>(index));
+        scheduleFrame();
+        done(QString());
+    };
+    postToRenderThread(std::move(job), std::move(finished));
+}
+
+void VulkanViewport::markDirty(std::size_t object, std::size_t level, std::span<const uint32_t> leaves) {
+    if (!m_scene || object >= m_scene->objects.size() || leaves.empty()) {
+        return;
+    }
+    const MultiresMesh& mesh = m_scene->objects[object].mesh;
+    const LevelBvh* bvh = mesh.levelBvh(level);
+    if (level != mesh.activeLevel() || bvh == nullptr) {
+        return; // not shown: it is uploaded whole when it is
+    }
+    postVertexPatch(object,
+                    std::make_shared<const VertexPatch>(makeVertexPatch(mesh.level(level), *bvh, leaves)));
+}
+
+void VulkanViewport::postVertexPatch(std::size_t object, std::shared_ptr<const VertexPatch> patch) {
+    if (m_renderThread) {
+        m_renderThread->postVertexPatch(object, std::move(patch));
+    }
+    scheduleFrame();
+}
+
+std::vector<double> VulkanViewport::takePatchUploadTimes() {
+    return m_renderThread ? m_renderThread->takePatchUploadTimes() : std::vector<double>{};
+}
+
+std::vector<double> VulkanViewport::takePatchComputeTimes() {
+    return m_renderThread ? m_renderThread->takePatchComputeTimes() : std::vector<double>{};
+}
+
+std::vector<double> VulkanViewport::takePatchQueueTimes() {
+    return m_renderThread ? m_renderThread->takePatchQueueTimes() : std::vector<double>{};
+}
+
+std::vector<FrameStages> VulkanViewport::takeFrameStages() {
+    return m_renderThread ? m_renderThread->takeFrameStages() : std::vector<FrameStages>{};
+}
+
+std::vector<double> VulkanViewport::takePatchLatencies() {
+    return m_renderThread ? m_renderThread->takePatchLatencies() : std::vector<double>{};
+}
+
+VulkanViewport::PatchSink VulkanViewport::patchSink() const {
+    return [gate = m_patchGate](std::size_t object, std::shared_ptr<const VertexPatch> patch,
+                                uint64_t sourceNs) {
+        const std::lock_guard lock(gate->mutex); // the thread cannot be stopped meanwhile
+        if (gate->thread != nullptr) {
+            gate->thread->postVertexPatch(object, std::move(patch), sourceNs);
+        }
+    };
+}
+
+VulkanViewport::TexturePatchSink VulkanViewport::texturePatchSink() const {
+    return [gate = m_patchGate](std::shared_ptr<const render::TexturePatch> patch, uint64_t sourceNs) {
+        const std::lock_guard lock(gate->mutex); // the thread cannot be stopped meanwhile
+        if (gate->thread != nullptr) {
+            gate->thread->postTexturePatch(std::move(patch), sourceNs);
+        }
+    };
+}
+
+VulkanViewport::PaintJobSink VulkanViewport::paintJobSink() const {
+    return [gate = m_patchGate](std::shared_ptr<render::PaintJob> job, uint64_t sourceNs) {
+        const std::lock_guard lock(gate->mutex); // the thread cannot be stopped meanwhile
+        if (gate->thread != nullptr) {
+            gate->thread->postPaintJob(std::move(job), sourceNs);
+        }
+    };
+}
+
+std::vector<render::PaintEngine::Timing> VulkanViewport::takePaintGpuTimes() {
+    return m_renderThread ? m_renderThread->takePaintGpuTimes() : std::vector<render::PaintEngine::Timing>{};
+}
+
+bool VulkanViewport::readLiveTexture(const std::shared_ptr<const render::LiveTexture>& texture, int level,
+                                     int x, int y, int width, int height, std::vector<std::byte>& out,
+                                     QString* error) {
+    std::string why = "the renderer is not running";
+    bool ok = false;
+    if (m_renderThread && texture) {
+        m_renderThread->call([&](RenderContext* context) {
+            if (context != nullptr) {
+                ok = context->renderer.liveTextures().read(texture.get(), level, x, y, width, height, out,
+                                                           why);
+            }
+        });
+    }
+    if (!ok && error != nullptr) {
+        *error = QString::fromStdString(why);
+    }
+    return ok;
+}
+
+std::shared_ptr<MultiresMesh> VulkanViewport::sharedMesh(std::size_t index) const {
+    if (!m_scene || index >= m_scene->objects.size()) {
+        return nullptr;
+    }
+    return std::shared_ptr<MultiresMesh>(m_scene, &m_scene->objects[index].mesh);
+}
+
+std::unique_lock<std::timed_mutex> VulkanViewport::tryLockMeshes() const {
+    // Long enough for a stroke worker's batch or a small undo, short enough that the
+    // UI does not stall behind a long one.
+    constexpr std::chrono::milliseconds kWait{100};
+    std::unique_lock<std::timed_mutex> lock(*m_meshLock, std::defer_lock);
+    if (!lock.try_lock_for(kWait)) {
+        spdlog::debug("The meshes are being written; the UI skipped reading them");
+    }
+    return lock;
+}
+
+bool VulkanViewport::finishRenderJobs() {
+    return !m_renderThread || m_renderThread->call([](RenderContext*) {});
+}
+
+void VulkanViewport::setObjectVisible(std::size_t index, bool visible) {
+    if (!m_scene || index >= m_scene->objects.size() || m_scene->objects[index].visible == visible) {
+        return;
+    }
+    m_scene->objects[index].visible = visible;
+    emit objectVisibilityChanged(static_cast<int>(index));
+    scheduleFrame();
+}
+
+Aabb VulkanViewport::visibleBounds() const {
+    Aabb bounds;
+    if (m_scene) {
+        for (const SceneObject& object : m_scene->objects) {
+            if (object.visible) {
+                for (const Vec3& p : object.mesh.active().positions) {
+                    bounds.extend(p);
+                }
+            }
+        }
+    }
+    return bounds;
+}
+
+float VulkanViewport::aspectRatio() const {
+    if (width() <= 0 || height() <= 0) {
+        return 1.0f;
+    }
+    return static_cast<float>(width()) / static_cast<float>(height());
+}
+
+void VulkanViewport::notifyCameraChanged() {
+    emit cameraChanged();
+    scheduleFrame();
+}
+
+void VulkanViewport::frameIfPending() {
+    // Framing needs the final aspect ratio, known once the window has a size.
+    if (m_framePending && width() > 0 && height() > 0) {
+        m_framePending = false;
+        frameAll();
+    }
+}
+
+void VulkanViewport::frameAll() {
+    const std::unique_lock<std::timed_mutex> meshes = tryLockMeshes();
+    if (!meshes.owns_lock()) {
+        return; // a stroke or an undo is writing them: framing waits for the next press
+    }
+    frameBox(m_camera, visibleBounds(), aspectRatio()); // an empty box frames the unit cube
+    notifyCameraChanged();
+}
+
+void VulkanViewport::frameSelection() { frameAll(); }
+
+void VulkanViewport::storeBookmark(int slot) {
+    m_bookmarks.store(slot, m_camera);
+    emit bookmarksChanged();
+}
+
+bool VulkanViewport::recallBookmark(int slot) {
+    const std::optional<Camera> stored = m_bookmarks.recall(slot);
+    if (!stored) {
+        return false;
+    }
+    m_camera = *stored;
+    notifyCameraChanged();
+    return true;
+}
+
+void VulkanViewport::setDisplayOptions(const render::DisplayOptions& options) {
+    m_displayOptions = options;
+    scheduleFrame();
 }
 
 void VulkanViewport::requestReadback() {
-    if (m_renderer != nullptr) {
-        m_renderer->requestReadback();
+    if (m_renderThread) {
+        m_renderThread->requestReadback();
     }
 }
 
-bool VulkanViewport::readbackRecorded() const {
-    return m_renderer != nullptr && m_renderer->readbackRecorded();
-}
+bool VulkanViewport::readbackRecorded() const { return m_renderThread && m_renderThread->readbackReady(); }
 
 ReadbackImage VulkanViewport::takeReadback() {
-    if (m_renderer == nullptr) {
-        ReadbackImage image;
+    ReadbackImage image;
+    if (!m_renderThread) {
         image.error = QStringLiteral("the viewport has no renderer yet");
         return image;
     }
-    return m_renderer->takeReadback();
+    FrameReadback frame = m_renderThread->takeReadback();
+    image.width = frame.width;
+    image.height = frame.height;
+    image.pixels = std::move(frame.pixels);
+    image.error = QString::fromStdString(frame.error);
+    return image;
+}
+
+void VulkanViewport::postToRenderThread(RenderThread::Job job, std::function<void()> done) {
+    auto finish = [this, done = std::move(done)] {
+        QMetaObject::invokeMethod(this, done, Qt::QueuedConnection);
+    };
+    if (!m_renderThread) {
+        job(nullptr);
+        finish();
+        return;
+    }
+    m_renderThread->post([job = std::move(job), finish = std::move(finish)](RenderContext* context) {
+        job(context);
+        finish();
+    });
+}
+
+bool VulkanViewport::setFrameTiming(bool on) {
+    return m_renderThread ? m_renderThread->setFrameTiming(on) : !on;
+}
+
+std::vector<double> VulkanViewport::takeGpuFrameTimes() {
+    return m_renderThread ? m_renderThread->takeGpuFrameTimes() : std::vector<double>{};
 }
 
 } // namespace cre::app

@@ -15,6 +15,11 @@ set(VCPKG_BUILD_TYPE release)
 # <MoltenVK/mvk_vulkan.h>. vcpkg has no MoltenVK port, so qtbase takes the header from
 # Homebrew (`brew install molten-vk`). Only the header: Qt still loads the Vulkan loader
 # at run time and links no MoltenVK library.
+#
+# qtbase's `network` feature (required by qttools[linguist]) uses res_ninit/res_nclose
+# from the system libresolv in QHostInfo, but on the GitHub macOS runner libQt6Network
+# was linked without -lresolv ("_res_9_ninit" undefined). Link it explicitly.
 if(PORT STREQUAL "qtbase")
   set(VCPKG_CMAKE_CONFIGURE_OPTIONS "-DCMAKE_OBJCXX_FLAGS=-I/opt/homebrew/opt/molten-vk/include")
+  set(VCPKG_LINKER_FLAGS "-lresolv")
 endif()

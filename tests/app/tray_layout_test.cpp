@@ -1,0 +1,47 @@
+// The Sculpt Tools tray's grid (src/app/tray_layout.h; QA 2026-10: its fixed five columns kept
+// a half-screen window from having a viewport): five columns when wide, three when narrow,
+// the height following the width, the buttons in the order added.
+
+#include "app/tray_layout.h"
+
+#include <QToolButton>
+#include <QWidget>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <vector>
+
+TEST_CASE("The tray reflows from five columns to three as it narrows", "[app][layout]") {
+    QWidget tray;
+    auto* layout = new cre::app::TrayLayout(&tray, 3, 5);
+    std::vector<QToolButton*> buttons;
+    for (int i = 0; i < 18; ++i) { // the 18 sculpt brushes
+        auto* button = new QToolButton(&tray);
+        button->setText(QStringLiteral("Contrast"));
+        layout->addWidget(button);
+        buttons.push_back(button);
+    }
+    const QSize wide = layout->sizeHint();
+    const QSize least = layout->minimumSize();
+    REQUIRE(least.width() < wide.width());
+    CHECK(layout->columnsFor(wide.width()) == 5);
+    CHECK(layout->columnsFor(least.width()) == 3);
+    CHECK(layout->columnsFor(least.width() / 2) == 3); // never fewer
+    CHECK(layout->columnsFor(wide.width() * 2) == 5);  // never more
+    // Four rows at five columns, six at three: the narrow tray is taller.
+    CHECK(layout->heightForWidth(least.width()) > layout->heightForWidth(wide.width()));
+    CHECK(least.height() == wide.height()); // before it is laid out: the most columns' rows
+
+    // Laid out narrow, the buttons go row by row in the order added (the Tab order).
+    tray.resize(least.width(), layout->heightForWidth(least.width()));
+    layout->setGeometry(tray.rect());
+    CHECK(buttons[1]->x() > buttons[0]->x());
+    CHECK(buttons[3]->x() == buttons[0]->x()); // the fourth starts the second row
+    CHECK(buttons[3]->y() > buttons[0]->y());
+    CHECK(buttons[17]->geometry().bottom() <= tray.height());
+    CHECK(buttons[2]->geometry().right() <= tray.width());
+    // Laid out narrow, its least height is the six rows', so a short panel cannot clip them.
+    CHECK(layout->minimumSize().height() == layout->heightForWidth(least.width()));
+    layout->setGeometry(QRect(0, 0, wide.width(), wide.height()));
+    CHECK(layout->minimumSize().height() == wide.height());
+}

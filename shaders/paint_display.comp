@@ -1,0 +1,126 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+
+// A composite tile's block of the display texture (ARCHITECTURE ADR-023 (b)):
+// render::blockLevels on the GPU. One workgroup per tile: level 0 (8-bit stacks: the samples
+// themselves; others: half floats of the decoded values), levels 1-6 as 2 x 2 averages of
+// the decoded linear floats in textureFromImage's order, each encoded into the display
+// scratch, and the block's 1 x 1 value into the UDIM tile's pyramid (paint_pyramid.comp
+// makes the levels above). Records, 6 words per tile: composite slot (kNone: an empty tile,
+// all zero), block x, block y, the pyramid's first word for this UDIM tile, blocks per side,
+// the scratch word of the block's level 0 (levels 1-6 follow, tightly packed).
+
+#include "paint_common.glsl"
+#include "paint_display_common.glsl"
+
+layout(local_size_x = 256) in;
+
+layout(constant_id = 8) const uint DECODE = 0; // 8-bit colour samples are sRGB: decode them
+
+layout(push_constant) uniform Push {
+    uint header;
+} pc;
+
+shared vec4 sLevel[1024]; // the previous level's floats (level 1: 32 x 32)
+
+// render::decodeRows for one texel of the composite tile (slot kNone: all zero).
+vec4 decodedTexel(uint slot, uint texel) {
+    if (slot == kNone) {
+        return vec4(0.0);
+    }
+    uint base = slot * tileWords();
+    uint first = texel * CHANNELS;
+    vec4 v;
+    if (TYPE == 0u) {
+        uint colourTable = DECODE != 0u ? T_SRGB_DISPLAY : T_UNORM8;
+        v.r = jobFloat(colourTable + readSample(base, first));
+        if (CHANNELS == 4u) {
+            v.g = jobFloat(colourTable + readSample(base, first + 1u));
+            v.b = jobFloat(colourTable + readSample(base, first + 2u));
+        } else {
+            v.g = v.r;
+            v.b = v.r;
+        }
+        v.a = jobFloat(T_UNORM8 + readSample(base, first + CHANNELS - 1u));
+        return v;
+    }
+    v = loadTexel(slot, texel); // 16-bit: code / 65535; float as stored (never sRGB)
+    return v;
+}
+
+// Level 0 of texel `texel` into the scratch at word `at`.
+void writeLevel0(uint at, uint slot, uint texel) {
+    if (TYPE == 0u) {
+        uint r = 0u, g = 0u, b = 0u, a = 0u;
+        if (slot != kNone) {
+            uint base = slot * tileWords();
+            uint first = texel * CHANNELS;
+            r = readSample(base, first);
+            g = CHANNELS == 4u ? readSample(base, first + 1u) : r;
+            b = CHANNELS == 4u ? readSample(base, first + 2u) : r;
+            a = readSample(base, first + CHANNELS - 1u);
+        }
+        scratch[at] = r | (g << 8u) | (b << 16u) | (a << 24u);
+        return;
+    }
+    vec4 v = decodedTexel(slot, texel);
+    scratch[at] = floatToHalf(v.r) | (floatToHalf(v.g) << 16u);
+    scratch[at + 1u] = floatToHalf(v.b) | (floatToHalf(v.a) << 16u);
+}
+
+void main() {
+    uint record = pc.header + gl_WorkGroupID.x * 6u;
+    uint slot = job[record];
+    uint bx = job[record + 1u];
+    uint by = job[record + 2u];
+    uint pyramidBase = job[record + 3u];
+    uint blocksPerSide = job[record + 4u];
+    uint at = job[record + 5u];
+    uint words = displayTexelWords();
+    uint lid = gl_LocalInvocationID.x;
+
+    // Level 0.
+    for (uint texel = lid; texel < kTileTexels; texel += 256u) {
+        writeLevel0(at + texel * words, slot, texel);
+    }
+    // Level 1 from level 0's decoded floats.
+    uint levelAt = at + kTileTexels * words;
+    for (uint t = lid; t < 1024u; t += 256u) {
+        uint x = t % 32u;
+        uint y = t / 32u;
+        vec4 value = average4(decodedTexel(slot, (2u * y) * 64u + 2u * x), decodedTexel(slot, (2u * y) * 64u + 2u * x + 1u),
+                              decodedTexel(slot, (2u * y + 1u) * 64u + 2u * x),
+                              decodedTexel(slot, (2u * y + 1u) * 64u + 2u * x + 1u));
+        sLevel[t] = value;
+        writeLevelTexel(levelAt + t * words, value);
+    }
+    levelAt += 1024u * words;
+    // Levels 2-6, each from the one before in shared memory.
+    for (uint size = 16u; size >= 1u; size /= 2u) {
+        barrier();
+        uint previous = size * 2u;
+        vec4 value = vec4(0.0);
+        if (lid < size * size) {
+            uint x = lid % size;
+            uint y = lid / size;
+            value = average4(sLevel[(2u * y) * previous + 2u * x], sLevel[(2u * y) * previous + 2u * x + 1u],
+                             sLevel[(2u * y + 1u) * previous + 2u * x], sLevel[(2u * y + 1u) * previous + 2u * x + 1u]);
+        }
+        barrier();
+        if (lid < size * size) {
+            sLevel[lid] = value;
+            writeLevelTexel(levelAt + lid * words, value);
+        }
+        levelAt += size * size * words;
+        if (size == 1u) {
+            if (lid == 0u) {
+                uint top = pyramidBase + (by * blocksPerSide + bx) * 4u;
+                pyramid[top] = value.r;
+                pyramid[top + 1u] = value.g;
+                pyramid[top + 2u] = value.b;
+                pyramid[top + 3u] = value.a;
+            }
+            break;
+        }
+    }
+}
