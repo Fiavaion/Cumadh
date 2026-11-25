@@ -475,6 +475,12 @@ QString ExtractMapsDialog::problem() const {
     if (r.baseName.isEmpty()) {
         return tr("Give the files a base name.");
     }
+    // The base name is joined to the folder: path characters would put the maps somewhere
+    // else, or fail after the whole bake (audit 2026-11-25 M6).
+    static const QRegularExpression pathCharacters(QStringLiteral(R"([/\\:*?"<>|])"));
+    if (r.baseName.contains(pathCharacters) || r.baseName.startsWith(QLatin1Char('.'))) {
+        return tr("The base name cannot start with a dot or contain / \\ : * ? \" < > |");
+    }
     return {};
 }
 

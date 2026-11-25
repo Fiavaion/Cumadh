@@ -56,6 +56,7 @@ class ExportDialog final : public QDialog {
     void formatChanged();
 
     QLineEdit* m_path = nullptr;
+    QString m_confirmed; // the path Browse returned: its dialog already asked about replacing
     QComboBox* m_format = nullptr;
     QComboBox* m_levelMode = nullptr;
     QSpinBox* m_level = nullptr;

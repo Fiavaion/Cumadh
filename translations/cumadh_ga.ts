@@ -874,6 +874,10 @@
         <source>The folder %1 does not exist.</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>%1 already exists. Replace it?</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>cumadh::app::ExtractMapsController</name>
@@ -1270,6 +1274,10 @@
     </message>
     <message>
         <source>Give the files a base name.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The base name cannot start with a dot or contain / \ : * ? &quot; &lt; &gt; |</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
