@@ -61,6 +61,16 @@ std::optional<BrushLibraryLoad> loadBrushLibrary(const std::filesystem::path& fo
 // needed. Files in the folder that the new index does not list are left alone.
 bool saveBrushLibrary(const BrushLibrary& library, const std::filesystem::path& folder, std::string& error);
 
+// The file names saveBrushLibrary gives `library`'s presets, in order.
+std::vector<std::string> brushLibraryFileNames(const BrushLibrary& library);
+
+// Replaces the library in `folder`, which holds `previous`, with `next`, so that a failed
+// write (a full disk, a profile quota) leaves the old library readable: `next` is written
+// whole to a staging folder beside `folder`, its files are then moved in (the index last),
+// and only then are the files only `previous` listed removed.
+bool replaceBrushLibrary(const BrushLibrary& previous, const BrushLibrary& next,
+                         const std::filesystem::path& folder, std::string& error);
+
 // Export: writes one preset to `file`. Import reads one (version 1 or 2).
 bool exportBrushPreset(const BrushPreset& preset, const std::filesystem::path& file, std::string& error);
 std::optional<BrushPreset> readBrushPresetFile(const std::filesystem::path& file, std::string& error);

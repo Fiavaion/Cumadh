@@ -168,3 +168,52 @@ TEST_CASE("Brush library: export and import one preset", "[brush][library]") {
     CHECK_FALSE(importBrushPreset(library, file.path().string() + ".absent", error));
     CHECK_THAT(error, ContainsSubstring("could not open"));
 }
+
+TEST_CASE("Brush library: replacing it removes the files of presets that are gone", "[brush][library]") {
+    BrushLibrary previous;
+    BrushPreset a = defaultBrushPreset(BrushKind::Wax);
+    a.name = "First";
+    previous.add(a);
+    a.name = "Second";
+    previous.add(a);
+    test::TempFolder folder("cumadh_brush_library_replace");
+    const std::filesystem::path brushes = folder.path() / "brushes";
+    std::string error;
+    REQUIRE(replaceBrushLibrary({}, previous, brushes, error));
+
+    BrushLibrary next = previous;
+    next.presets.erase(next.presets.begin());
+    REQUIRE(replaceBrushLibrary(previous, next, brushes, error));
+    CHECK_FALSE(std::filesystem::exists(brushes / "first.json"));
+    CHECK_FALSE(std::filesystem::exists(folder.path() / "brushes.saving"));
+    const std::optional<BrushLibraryLoad> load = loadBrushLibrary(brushes, error);
+    REQUIRE(load);
+    REQUIRE(load->library.presets.size() == 1);
+    CHECK(load->library.presets[0] == next.presets[0]);
+}
+
+// Audit 2026-11-25 H2: the old files were deleted before the new ones were written.
+TEST_CASE("Brush library: a replace that fails leaves the old library readable", "[brush][library]") {
+    BrushLibrary previous;
+    BrushPreset a = defaultBrushPreset(BrushKind::Wax);
+    a.name = "Kept";
+    previous.add(a);
+    test::TempFolder folder("cumadh_brush_library_replace_fails");
+    const std::filesystem::path brushes = folder.path() / "brushes";
+    std::string error;
+    REQUIRE(replaceBrushLibrary({}, previous, brushes, error));
+
+    // A folder where the new preset's file must go: the move into place fails.
+    std::filesystem::create_directories(brushes / "blocked.json" / "inside");
+    BrushLibrary next = previous;
+    a.name = "Blocked";
+    next.add(a);
+    CHECK_FALSE(replaceBrushLibrary(previous, next, brushes, error));
+    CHECK_FALSE(error.empty());
+    CHECK_FALSE(std::filesystem::exists(folder.path() / "brushes.saving"));
+
+    const std::optional<BrushLibraryLoad> load = loadBrushLibrary(brushes, error);
+    REQUIRE(load);
+    REQUIRE(load->library.presets.size() == 1);
+    CHECK(load->library.presets[0] == previous.presets[0]);
+}
