@@ -431,7 +431,16 @@ void StrokeController::handleSample(const input::PointerSample& sample, Qt::Keyb
             endStroke();
         }
         return;
-    case input::PointerPhase::Hover: return;
+    case input::PointerPhase::Hover:
+        // A move with no button down while a stroke or an adjustment is open: the release
+        // was lost (the pen left the tablet's range, a driver hiccup). End it here, or
+        // undo, save and the level commands stay refused (audit 2026-11-25 M1).
+        if (m_adjusting != Adjust::None) {
+            m_adjusting = Adjust::None;
+        } else if (m_pressed) {
+            endStroke();
+        }
+        return;
     }
 }
 
