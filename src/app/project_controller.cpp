@@ -402,6 +402,7 @@ bool ProjectController::saveAs() {
     if (path.isEmpty()) {
         return false;
     }
+    path = withCurrentExtension(path); // a typed "x.cre" saves "x.cumadh", not "x.cre.cumadh"
     if (!path.endsWith(QStringLiteral(".cumadh"), Qt::CaseInsensitive)) {
         path += QStringLiteral(".cumadh");
     }
