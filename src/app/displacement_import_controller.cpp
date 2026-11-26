@@ -42,12 +42,7 @@ DisplacementImportController::DisplacementImportController(QWidget* window, Vulk
     setObjectName(QStringLiteral("displacementImport"));
     // The job only reads the mesh, but it must not outlive the window it reports to: the
     // application quits (and the window is destroyed) after this.
-    connect(qApp, &QCoreApplication::aboutToQuit, this, [this] {
-        if (m_job != nullptr) {
-            m_job->cancelAndWait();
-            m_job = nullptr;
-        }
-    });
+    connect(qApp, &QCoreApplication::aboutToQuit, this, &DisplacementImportController::shutDown);
     // MUDBOX_PARITY §6: the inverse of Extract Texture Maps, beside it in the Mesh menu.
     QAction* action = meshMenu->addAction(tr("&Import Displacement Map as Layer…"));
     action->setObjectName(QStringLiteral("mesh.importDisplacementLayer"));
@@ -57,9 +52,12 @@ DisplacementImportController::DisplacementImportController(QWidget* window, Vulk
     connect(action, &QAction::triggered, this, &DisplacementImportController::showDialog);
 }
 
-DisplacementImportController::~DisplacementImportController() {
+DisplacementImportController::~DisplacementImportController() { shutDown(); }
+
+void DisplacementImportController::shutDown() {
     if (m_job != nullptr) {
         m_job->cancelAndWait();
+        m_job = nullptr;
     }
 }
 

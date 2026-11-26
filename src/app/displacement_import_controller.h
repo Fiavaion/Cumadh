@@ -49,8 +49,11 @@ class DisplacementImportController final : public QObject {
     DisplacementImportController(QWidget* window, VulkanViewport* viewport, LevelController* levels,
                                  LayerController* layers, QMenu* meshMenu, HotkeyManager* hotkeys,
                                  std::function<QString()> refusal);
-    // Stops a running job and waits for it (also done when the application is about to quit).
     ~DisplacementImportController() override;
+
+    // Stops a running job and waits for it. The main window calls it with the other jobs'
+    // when it closes; also done when the application is about to quit and on destruction.
+    void shutDown();
 
     // Opens the dialog for the current object (window-modal, not blocking); Import runs it.
     void showDialog();
