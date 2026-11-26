@@ -21,7 +21,7 @@ using cumadh::app::RecoverySession;
 void touch(const QString& path, const QDateTime& modified) {
     QFile file(path);
     REQUIRE(file.open(QIODevice::WriteOnly));
-    REQUIRE(file.write("cumadh") == 3);
+    REQUIRE(file.write("cumadh") == 6);
     // QFile buffers the write; on POSIX the flush at close() would reset the time set below.
     REQUIRE(file.flush());
     REQUIRE(file.setFileTime(modified, QFileDevice::FileModificationTime));
@@ -45,7 +45,9 @@ QString orphanFolder(const RecoverySession& session, const QString& scene) {
     return folder;
 }
 
-const QDateTime kNoon(QDate(2026, 10, 9), QTime(12, 0), QTimeZone::UTC);
+// Yesterday, not a fixed date: recovery deletes some copies once they are a month old by the
+// real clock, so tests written around 2026-10-09 began to fail a month later.
+const QDateTime kNoon(QDate::currentDate().addDays(-1), QTime(12, 0), QTimeZone::UTC);
 
 } // namespace
 
