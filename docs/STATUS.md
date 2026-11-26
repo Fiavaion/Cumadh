@@ -48,6 +48,9 @@ debug build of `573f363`): `cumadh_fbx_export_imports_in_blender`; `tools/vdm_va
 VDM in Cycles max 0.0159 % of the diagonal, in Arnold 0.0306 % (must: 0.5 %); normal map
 against Blender's bake 99.983 % of interior texels within 1 LSB, max 4. The audit's last open
 rows are closed (map-folder refusal checked in `cumadh_smoke_project`; PRD musts re-checked).
+The next run (on `d078e08`) failed on Linux only, in `cumadh_smoke_uv`, a frame-comparison
+race on lavapipe: the smokes now wait for the environment (`9bcf712`), and it is a known
+Linux issue, not a merge blocker (TD-085, user decision 2026-11-26).
 
 **Lesson (LESSON-BUILD, to add to the ledger):** this repository is worked on from more than
 one machine: `git fetch` and compare with `origin/main` before starting any session's work.
