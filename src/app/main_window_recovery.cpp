@@ -39,11 +39,12 @@ void MainWindow::startSession(RecoverySession* session) {
     QTimer::singleShot(0, this, &MainWindow::offerRecovery);
 }
 
-void MainWindow::applyAutosavePreferences(const AutosavePreferences& preferences) {
-    saveAutosavePreferences(preferences);
+bool MainWindow::applyAutosavePreferences(const AutosavePreferences& preferences) {
+    const bool saved = saveAutosavePreferences(preferences);
     if (m_autosave != nullptr) {
         m_autosave->setPreferences(preferences);
     }
+    return saved;
 }
 
 bool MainWindow::recoveryPending() const {

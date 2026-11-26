@@ -609,11 +609,11 @@ void MainWindow::showPreferences() {
     if (dialog.exec() != QDialog::Accepted) {
         return;
     }
-    applyAutosavePreferences(dialog.autosave());
-    saveDisplayPreferences(dialog.display());
+    bool saved = applyAutosavePreferences(dialog.autosave());
+    saved = saveDisplayPreferences(dialog.display()) && saved;
     applyDisplayPreferences(dialog.display());
     if (dialog.tabletApi() != savedTabletApi) {
-        saveTabletApi(dialog.tabletApi());
+        saved = saveTabletApi(dialog.tabletApi()) && saved;
         setTabletApiInUse(platform::setTabletApi(dialog.tabletApi()));
         if (dialog.tabletApi() == platform::TabletApi::Wintab &&
             m_tabletApiInUse != platform::TabletApi::Wintab) {
@@ -629,7 +629,12 @@ void MainWindow::showPreferences() {
         QMessageBox::warning(this, tr("Preferences"), tr("The hotkeys could not be saved: %1").arg(error));
     }
     applyNavigationPreferences(dialog.navigation());
-    saveNavigationPreferences(m_navigation);
+    saved = saveNavigationPreferences(m_navigation) && saved;
+    if (!saved) { // audit 2026-11-25 M8: a failed write was only logged
+        QMessageBox::warning(this, tr("Preferences"),
+                             tr("The preferences could not be saved to disk. They apply until Cumadh "
+                                "closes, and the earlier ones return the next time it starts."));
+    }
 }
 
 void MainWindow::importMeshWithDialog() {

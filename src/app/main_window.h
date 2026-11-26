@@ -233,7 +233,8 @@ class MainWindow final : public QMainWindow {
     void importMeshWithDialog();
     void showPreferences();
     // main_window_recovery.cpp.
-    void applyAutosavePreferences(const AutosavePreferences& preferences);
+    // Whether the preferences file was written.
+    bool applyAutosavePreferences(const AutosavePreferences& preferences);
     void offerRecovery();
     void recover(const RecoveryCandidate& candidate);
     void syncDisplayOptions();

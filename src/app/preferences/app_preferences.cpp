@@ -42,6 +42,15 @@ QString created(const QString& directory) {
     return directory;
 }
 
+// Whether everything set on `settings` reached its file; logs when it did not.
+bool written(const QSettings& settings) {
+    if (settings.status() == QSettings::NoError) {
+        return true;
+    }
+    spdlog::error("Preferences could not be written to {}", settings.fileName().toStdString());
+    return false;
+}
+
 } // namespace
 
 void setProfileDirectory(const QString& directory) { profileDirectory() = QDir(directory).absolutePath(); }
@@ -71,14 +80,12 @@ AutosavePreferences loadAutosavePreferences() {
     return preferences;
 }
 
-void saveAutosavePreferences(const AutosavePreferences& preferences) {
+bool saveAutosavePreferences(const AutosavePreferences& preferences) {
     QSettings settings = openSettings();
     settings.setValue(kAutosaveEnabledKey, preferences.enabled);
     settings.setValue(kAutosaveMinutesKey, preferences.minutes);
     settings.sync();
-    if (settings.status() != QSettings::NoError) {
-        spdlog::error("Preferences could not be written to {}", settings.fileName().toStdString());
-    }
+    return written(settings);
 }
 
 DisplayPreferences loadDisplayPreferences() {
@@ -89,14 +96,12 @@ DisplayPreferences loadDisplayPreferences() {
     return preferences;
 }
 
-void saveDisplayPreferences(const DisplayPreferences& preferences) {
+bool saveDisplayPreferences(const DisplayPreferences& preferences) {
     QSettings settings = openSettings();
     settings.setValue(kThemeKey, colourThemeId(preferences.theme));
     settings.setValue(kLengthUnitKey, lengthUnitId(preferences.units));
     settings.sync();
-    if (settings.status() != QSettings::NoError) {
-        spdlog::error("Preferences could not be written to {}", settings.fileName().toStdString());
-    }
+    return written(settings);
 }
 
 void applyDisplayPreferences(const DisplayPreferences& preferences) {
@@ -114,15 +119,13 @@ NavigationPreferences loadNavigationPreferences() {
     return preferences;
 }
 
-void saveNavigationPreferences(const NavigationPreferences& preferences) {
+bool saveNavigationPreferences(const NavigationPreferences& preferences) {
     QSettings settings = openSettings();
     settings.setValue(kSchemeKey, preferences.schemeId);
     settings.setValue(kTumbleOnObjectKey, preferences.tumbleOnObject);
     settings.setValue(kWheelTowardCursorKey, preferences.wheelTowardCursor);
     settings.sync();
-    if (settings.status() != QSettings::NoError) {
-        spdlog::error("Preferences could not be written to {}", settings.fileName().toStdString());
-    }
+    return written(settings);
 }
 
 platform::TabletApi loadTabletApi() {
@@ -130,25 +133,21 @@ platform::TabletApi loadTabletApi() {
     return platform::tabletApiFromId(settings.value(kTabletApiKey).toString().toStdString());
 }
 
-void saveTabletApi(platform::TabletApi api) {
+bool saveTabletApi(platform::TabletApi api) {
     QSettings settings = openSettings();
     const std::string_view id = platform::tabletApiId(api);
     settings.setValue(kTabletApiKey, QString::fromUtf8(id.data(), static_cast<qsizetype>(id.size())));
     settings.sync();
-    if (settings.status() != QSettings::NoError) {
-        spdlog::error("Preferences could not be written to {}", settings.fileName().toStdString());
-    }
+    return written(settings);
 }
 
 bool loadCombineImportedObjects() { return openSettings().value(kCombineObjectsKey, false).toBool(); }
 
-void saveCombineImportedObjects(bool combine) {
+bool saveCombineImportedObjects(bool combine) {
     QSettings settings = openSettings();
     settings.setValue(kCombineObjectsKey, combine);
     settings.sync();
-    if (settings.status() != QSettings::NoError) {
-        spdlog::error("Preferences could not be written to {}", settings.fileName().toStdString());
-    }
+    return written(settings);
 }
 
 MultiresBudgetPreferences loadMultiresBudget() {

@@ -47,7 +47,7 @@ struct AutosavePreferences {
     friend bool operator==(const AutosavePreferences&, const AutosavePreferences&) = default;
 };
 AutosavePreferences loadAutosavePreferences();
-void saveAutosavePreferences(const AutosavePreferences& preferences);
+bool saveAutosavePreferences(const AutosavePreferences& preferences);
 
 // The colour theme and the units lengths are shown in (PRD M6; colour_theme.h,
 // length_units.h). Preferences > General.
@@ -58,7 +58,7 @@ struct DisplayPreferences {
     friend bool operator==(const DisplayPreferences&, const DisplayPreferences&) = default;
 };
 DisplayPreferences loadDisplayPreferences();
-void saveDisplayPreferences(const DisplayPreferences& preferences);
+bool saveDisplayPreferences(const DisplayPreferences& preferences);
 // Applies them to the running application: the theme at once, the units to every length field.
 void applyDisplayPreferences(const DisplayPreferences& preferences);
 
@@ -72,17 +72,17 @@ struct NavigationPreferences {
 };
 
 NavigationPreferences loadNavigationPreferences();
-void saveNavigationPreferences(const NavigationPreferences& preferences);
+bool saveNavigationPreferences(const NavigationPreferences& preferences);
 
 // MUDBOX_PARITY §1 Tablet preferences (RESEARCH §3.8): which tablet API Qt uses on
 // Windows (platform/tablet_api.h). Applied at start-up and when Preferences change it.
 platform::TabletApi loadTabletApi();
-void saveTabletApi(platform::TabletApi api);
+bool saveTabletApi(platform::TabletApi api);
 
 // The import options last chosen in File > Import (MUDBOX_PARITY §12 import options):
 // whether a multi-object file is combined into one mesh. Off unless the user chose it.
 bool loadCombineImportedObjects();
-void saveCombineImportedObjects(bool combine);
+bool saveCombineImportedObjects(bool combine);
 
 // The memory budget for adding subdivision levels (level_controller.h), in MiB; 0 means
 // automatic. Set by hand in preferences.ini (multires/memoryBudgetMiB, gpuBudgetMiB)
