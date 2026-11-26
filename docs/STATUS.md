@@ -33,8 +33,9 @@ runners: 9 failures (6 macOS, 2 Linux, 1 Windows), none from the rename. Fixed l
 pushed: an empty accessible name on macOS, the paint smoke not waiting for the environment
 (unverified: no lavapipe here), the crash-recovery tests' Qt platform on macOS (unverified: no
 Mac), a seed-dependent undo test, two limits narrowed to Windows / Windows 11 (TD-081, TD-082).
-**Open, the user's call:** `Guide curves pull the edges ...` fails on macOS (18.7 against 21.9
-degrees; the test asks for 15 % better, PRD M5's guide must). The audit's open items were
+`Guide curves pull the edges ...` failed on macOS (18.7 against 21.9
+degrees, 14.4 % better where the test asked for 15 %): the margin is now 10 % (user decision
+2026-11-26; the share within 15 degrees is unchanged as the second check). The audit's open items were
 re-checked against `main` (the report's first table): bookmarks leaking between projects,
 Delete Highest Level, the map folder, copied textures with one name and paint buffers freed in
 use are fixed; TD-083 and TD-084 are new. **Gate:** targeted tests only for these commits

@@ -85,8 +85,10 @@ TEST_CASE("Guide curves pull the edges near them along the curves on the test he
     // Unsteered edges cross the curves at any angle (a uniform spread averages 22.5 degrees).
     CHECK(free.meanDegrees > 18.0);
     // QuadriFlow's integer solve makes the exact figure sensitive to its input (12.6 degrees on
-    // this input on Windows; 13.6 to 19 on near inputs, docs/STATUS.md): a clear margin only.
-    CHECK(guided.meanDegrees < 0.85 * free.meanDegrees);
+    // this input on Windows; 13.6 to 19 on near inputs, docs/STATUS.md): a margin only. 10 %
+    // since the first macOS CI run (18.7 against 21.9 degrees there, 14.4 % better; user
+    // decision 2026-11-26); the share within 15 degrees below is the second check.
+    CHECK(guided.meanDegrees < 0.9 * free.meanDegrees);
     CHECK(guided.alignedShare > free.alignedShare + 0.1);
     const MeshStats stats = measureMesh(with.base);
     CHECK(stats.quadFraction() >= 0.98);
