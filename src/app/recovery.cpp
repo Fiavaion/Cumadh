@@ -22,6 +22,9 @@ const QString kSceneInfo = QStringLiteral("scene.json");
 const QString kAutosaveFilter = QStringLiteral("autosave-*.cumadh");
 const QString kSourceModified = QStringLiteral("sourceModified");
 
+// A session's claim on an orphaned scene folder while it offers it (recovery.h).
+const QString kClaimFile = QStringLiteral("claim.lock");
+
 QString sessionsFolder(const QString& data) { return data + QStringLiteral("/sessions"); }
 
 QString markerPath(const QString& data, const QString& session) {
@@ -128,9 +131,17 @@ std::vector<RecoveryCandidate> RecoverySession::findOrphans() {
         for (const QString& scene :
              QDir(sessionPath).entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name)) {
             const QString folder = QDir(sessionPath).filePath(scene);
+            if (!m_claims.contains(folder)) {
+                auto claim = std::make_unique<QLockFile>(QDir(folder).filePath(kClaimFile));
+                claim->setStaleLockTime(0); // stale only when its process is gone
+                if (!claim->tryLock(0)) {
+                    continue; // another running session is offering this one
+                }
+                m_claims.emplace(folder, std::move(claim));
+            }
             const QStringList files = autosavesIn(folder);
             if (files.isEmpty()) {
-                removeSceneFolder(folder);
+                discardFolder(folder);
                 continue;
             }
             RecoveryCandidate candidate;
@@ -167,7 +178,7 @@ std::vector<RecoveryCandidate> RecoverySession::findOrphans() {
                     candidate.when.addDays(kOlderCopyKeepDays) < QDateTime::currentDateTime()) {
                     spdlog::info("Deleting {}: older than its saved file and autosaved over {} days ago",
                                  folder.toStdString(), kOlderCopyKeepDays);
-                    removeSceneFolder(folder);
+                    discardFolder(folder);
                     continue;
                 }
             }
@@ -188,7 +199,12 @@ std::vector<RecoveryCandidate> RecoverySession::findOrphans() {
     return candidates;
 }
 
-void RecoverySession::discard(const RecoveryCandidate& candidate) { removeSceneFolder(candidate.folder); }
+void RecoverySession::discard(const RecoveryCandidate& candidate) { discardFolder(candidate.folder); }
+
+void RecoverySession::discardFolder(const QString& folder) {
+    m_claims.erase(folder); // unlocks: the claim's file is open while held, and is in the folder
+    removeSceneFolder(folder);
+}
 
 void RecoverySession::adopt(const RecoveryCandidate& candidate) {
     if (!m_adopted.contains(candidate.folder)) {
@@ -201,6 +217,7 @@ void RecoverySession::endCleanly() {
         return;
     }
     m_ended = true;
+    m_claims.clear(); // before the adopted folders go: each claim's file is in its folder
     QDir(sessionFolder()).removeRecursively();
     for (const QString& folder : m_adopted) {
         removeSceneFolder(folder);

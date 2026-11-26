@@ -7,7 +7,9 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QSysInfo>
 #include <QTemporaryDir>
+#include <QThread>
 #include <QTimeZone>
 
 #include <catch2/catch_test_macros.hpp>
@@ -233,6 +235,54 @@ TEST_CASE("Only a copy older than its saved file is deleted unasked, and only af
     CHECK_FALSE(QFileInfo::exists(savedFolder));
     CHECK(QFileInfo::exists(untitled));
     session.endCleanly();
+}
+
+// TD-046: two windows started together after a crash both found the same orphan; one could
+// discard what the other had just opened.
+TEST_CASE("An orphaned scene is offered to one running session at a time", "[app][recovery]") {
+    QTemporaryDir data;
+    REQUIRE(data.isValid());
+    RecoverySession first(data.path());
+    REQUIRE(first.active());
+    const QString folder = orphanFolder(first, QStringLiteral("head"));
+    touch(folder + QStringLiteral("/autosave-000001.cumadh"), kNoon);
+    QThread::msleep(2); // a session's name has its start to the millisecond
+    RecoverySession second(data.path());
+    REQUIRE(second.active());
+
+    // Asked twice, as the window does (is there anything, then the list): still the first's.
+    REQUIRE(first.findOrphans().size() == 1);
+    REQUIRE(first.findOrphans().size() == 1);
+    CHECK(second.findOrphans().empty());
+    CHECK(QFileInfo::exists(folder + QStringLiteral("/autosave-000001.cumadh")));
+
+    SECTION("left for later, it is the next session's once the first has ended") {
+        first.endCleanly();
+        REQUIRE(second.findOrphans().size() == 1);
+        CHECK(QFileInfo::exists(folder + QStringLiteral("/autosave-000001.cumadh")));
+    }
+    SECTION("discarded, it is gone for both") {
+        first.discard(first.findOrphans().front());
+        CHECK_FALSE(QFileInfo::exists(folder));
+        CHECK(second.findOrphans().empty());
+    }
+    SECTION("recovered, it goes at the first's clean exit") {
+        first.adopt(first.findOrphans().front());
+        CHECK(second.findOrphans().empty());
+        first.endCleanly();
+        CHECK_FALSE(QFileInfo::exists(folder));
+        CHECK(second.findOrphans().empty());
+    }
+    SECTION("a session that crashed while offering it leaves a claim the next start takes over") {
+        // What a crash leaves: the claim file, naming a process that is gone. QLockFile reads
+        // "pid\napp\nhost\n..." and takes a lock over when that process is not running.
+        first.endCleanly();
+        QFile stale(folder + QStringLiteral("/claim.lock"));
+        REQUIRE(stale.open(QIODevice::WriteOnly));
+        stale.write("2147483646\ncumadh\n" + QSysInfo::machineHostName().toUtf8() + "\n");
+        stale.close();
+        CHECK(second.findOrphans().size() == 1);
+    }
 }
 
 TEST_CASE("A session that cannot take its marker is inactive and says where", "[app][recovery]") {
