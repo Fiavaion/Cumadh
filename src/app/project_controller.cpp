@@ -274,13 +274,11 @@ void ProjectController::startOpen(const QStringList& paths, const QString& recov
                 }
             }
             m_lighting->setRig(project.settings.lights ? *project.settings.lights : defaultLightRig());
+            // Every slot, the empty ones too: the bookmarks of the project that was open
+            // stayed in the slots this file does not fill, and were saved into it (audit
+            // 2026-11-25).
+            m_viewport->setBookmarks(project.settings.bookmarks);
             if (project.settings.camera) {
-                for (int slot = 1; slot <= CameraBookmarks::kCount; ++slot) {
-                    if (const std::optional<Camera> bookmark = project.settings.bookmarks.recall(slot)) {
-                        m_viewport->camera() = *bookmark;
-                        m_viewport->storeBookmark(slot);
-                    }
-                }
                 m_viewport->camera() = *project.settings.camera;
                 m_viewport->notifyCameraChanged();
             }

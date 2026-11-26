@@ -366,7 +366,9 @@ void LevelController::stepDown() {
 void LevelController::deleteHighestLevel() {
     std::size_t index = 0;
     MultiresMesh* mesh = targetMesh(&index);
-    if (mesh == nullptr || refuseWhileBusy()) {
+    // An upload may still read the levels (as deleteLowerLevels): with another level shown
+    // the command runs here, with no show() before it to wait for the render thread.
+    if (mesh == nullptr || refuseWhileBusy() || !m_viewport->finishRenderJobs()) {
         return;
     }
     const std::size_t highest = mesh->highestLevel();

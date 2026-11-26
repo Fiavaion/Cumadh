@@ -184,6 +184,8 @@ class VulkanViewport final : public QWindow {
     // and returns false.
     const CameraBookmarks& bookmarks() const { return m_bookmarks; }
     void storeBookmark(int slot);
+    // Replaces every slot (a project being opened brings its own, or none).
+    void setBookmarks(const CameraBookmarks& bookmarks);
     bool recallBookmark(int slot);
 
     const render::DisplayOptions& displayOptions() const { return m_displayOptions; }

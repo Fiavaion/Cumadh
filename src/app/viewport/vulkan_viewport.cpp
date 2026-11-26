@@ -575,6 +575,11 @@ void VulkanViewport::storeBookmark(int slot) {
     emit bookmarksChanged();
 }
 
+void VulkanViewport::setBookmarks(const CameraBookmarks& bookmarks) {
+    m_bookmarks = bookmarks;
+    emit bookmarksChanged();
+}
+
 bool VulkanViewport::recallBookmark(int slot) {
     const std::optional<Camera> stored = m_bookmarks.recall(slot);
     if (!stored) {

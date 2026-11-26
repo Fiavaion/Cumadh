@@ -288,6 +288,7 @@ void ProjectSmokeTest::buildSteps() {
                            materials->setMaterialOf(0, skin);
                            m_window->lighting()->setRig(rig);
                            m_window->viewport()->camera().yaw = 0.4f;
+                           m_window->viewport()->storeBookmark(2); // saved with the project
                            m_window->viewport()->notifyCameraChanged();
                            if (!project->isModified() || !m_window->isWindowModified()) {
                                m_lastMessage = QStringLiteral("a new scene is not marked modified");
@@ -340,7 +341,12 @@ void ProjectSmokeTest::buildSteps() {
                            m_opened = -1;
                            return {};
                        }});
-    m_steps.push_back({QStringLiteral("open brings everything back"), [=] { project->open(path); },
+    m_steps.push_back({QStringLiteral("open brings everything back"),
+                       [=, this] {
+                           // Stored after the save: not the file's, so the open must clear it.
+                           m_window->viewport()->storeBookmark(5);
+                           project->open(path);
+                       },
                        [=, this]() -> QString {
                            if (m_opened < 0) {
                                return kWait;
@@ -365,6 +371,10 @@ void ProjectSmokeTest::buildSteps() {
                            }
                            if (m_window->viewport()->camera().yaw != 0.4f) {
                                return QStringLiteral("the camera is not the saved one");
+                           }
+                           const CameraBookmarks& bookmarks = m_window->viewport()->bookmarks();
+                           if (!bookmarks.isStored(2) || bookmarks.isStored(5)) {
+                               return QStringLiteral("the camera bookmarks are not the saved ones");
                            }
                            if (project->isModified()) {
                                return QStringLiteral("modified right after opening");

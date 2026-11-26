@@ -114,6 +114,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source> %</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Protect and attract strength</source>
         <translation type="unfinished"></translation>
     </message>
@@ -899,6 +903,10 @@
     </message>
     <message>
         <source>No maps were extracted: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No maps were extracted: the folder %1 could not be created.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

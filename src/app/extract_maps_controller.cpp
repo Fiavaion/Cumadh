@@ -103,7 +103,13 @@ void ExtractMapsController::run(const ExtractRequest& request) {
         emit finished(false, text, {});
         return;
     }
-    QDir().mkpath(request.folder);
+    if (!QDir().mkpath(request.folder)) { // before the bake, not after it
+        const QString text = tr("No maps were extracted: the folder %1 could not be created.")
+                                 .arg(QDir::toNativeSeparators(request.folder));
+        emit message(text);
+        emit finished(false, text, {});
+        return;
+    }
     auto outcome = std::make_shared<Outcome>();
     const std::shared_ptr<std::timed_mutex> lock = m_viewport->sharedMeshLock();
     m_job = BackgroundJob::start(

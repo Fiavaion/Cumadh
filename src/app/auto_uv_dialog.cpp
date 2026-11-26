@@ -62,7 +62,7 @@ AutoUvDialog::AutoUvDialog(const QString& objectName, const uv::UnwrapOptions& o
     m_strength->setRange(0, 400);
     m_strength->setSingleStep(25);
     m_strength->setValue(static_cast<int>(std::lround(options.controlStrength * 100.0f)));
-    m_strength->setSuffix(QStringLiteral(" %"));
+    m_strength->setSuffix(tr(" %"));
     m_strength->setAccessibleName(tr("Protect and attract strength"));
     m_strength->setToolTip(
         tr("How strongly painted Protect keeps seams away and painted Attract draws them in"));
