@@ -279,6 +279,15 @@ std::vector<PaintEngine::Timing> PaintEngine::takeTimings() {
 }
 
 void PaintEngine::collect() {
+    // A channel or image whose owner let go (a stroke that fell back resets the tile cache)
+    // may still be read by the last submissions: its buffers go only once those are done.
+    const bool expired = std::any_of(m_channels.begin(), m_channels.end(),
+                                     [](const auto& entry) { return entry.second->source.expired(); }) ||
+                         std::any_of(m_images.begin(), m_images.end(),
+                                     [](const auto& entry) { return entry.second.source.expired(); });
+    if (expired) {
+        waitIdle();
+    }
     std::erase_if(m_channels, [](const auto& entry) { return entry.second->source.expired(); });
     std::erase_if(m_images, [](const auto& entry) { return entry.second.source.expired(); });
 }
