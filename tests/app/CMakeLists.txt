@@ -296,7 +296,10 @@ add_test(NAME cumadh_crash_recovery_torn
   COMMAND "${CMAKE_COMMAND}" "-DCUMADH=$<TARGET_FILE:cumadh>" "-DPROFILE=${CMAKE_CURRENT_BINARY_DIR}/crash_recovery_torn_profile"
     -DMODE=torn -P "${CMAKE_CURRENT_SOURCE_DIR}/recovery_test.cmake")
 set_tests_properties(cumadh_crash_recovery cumadh_crash_recovery_torn PROPERTIES TIMEOUT 180)
-if(NOT WIN32)
+if(APPLE)
+  # The macOS Qt build has the cocoa and minimal plugins only.
+  set_property(TEST cumadh_crash_recovery cumadh_crash_recovery_torn APPEND PROPERTY ENVIRONMENT "QT_QPA_PLATFORM=minimal")
+elseif(NOT WIN32)
   # No display on the CI runners: Qt needs a platform plugin even without a window.
   set_property(TEST cumadh_crash_recovery cumadh_crash_recovery_torn APPEND PROPERTY ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 endif()

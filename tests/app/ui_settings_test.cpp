@@ -9,6 +9,7 @@
 
 #include <QApplication>
 #include <QLabel>
+#include <QOperatingSystemVersion>
 #include <QPalette>
 #include <QStyleHints>
 
@@ -144,7 +145,16 @@ TEST_CASE("Colour theme: Light and Dark change the application's palette at once
     applyColourTheme(ColourTheme::Dark);
     settle();
     QPalette palette = QApplication::palette();
-    CHECK(relativeLuminance(palette.color(QPalette::Window)) < 0.2);
+#ifdef Q_OS_WIN
+    // Before Windows 11 (the CI runner is Windows Server 2022) Qt reports the Dark scheme but
+    // the native style keeps its light palette: TD-081. Windows 11 is the PRD's target.
+    const bool darkPalette = QOperatingSystemVersion::current() >= QOperatingSystemVersion::Windows11;
+#else
+    const bool darkPalette = true;
+#endif
+    if (darkPalette) {
+        CHECK(relativeLuminance(palette.color(QPalette::Window)) < 0.2);
+    }
     CHECK(contrastRatio(palette.color(QPalette::WindowText), palette.color(QPalette::Window)) >= 4.5);
     CHECK(contrastRatio(palette.color(QPalette::Text), palette.color(QPalette::Base)) >= 4.5);
 #ifdef Q_OS_WIN

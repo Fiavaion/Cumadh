@@ -254,7 +254,13 @@ TEST_CASE("Undoing 50 mixed layer operations and strokes is bit-exact, and so is
     int operations = 0;
     int strokes = 0;
     int kinds[9] = {};
-    while (operations + strokes < 50) {
+    // At least 50, and on until every kind has run: the strokes draw from a standard
+    // distribution, so the sequence differs between standard libraries (libc++ reached 50
+    // without a Merge Down). The cap only stops a broken command from looping for ever.
+    const auto everyKind = [&kinds] {
+        return std::all_of(kinds + 2, kinds + 9, [](int n) { return n > 0; });
+    };
+    while (operations + strokes < 50 || (!everyKind() && operations + strokes < 500)) {
         if (stack.count() > states.size() - 1) {
             states.push_back(mesh);
         }

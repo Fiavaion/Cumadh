@@ -153,8 +153,11 @@ std::unique_ptr<QMessageBox> makeDiscardConfirmation(const RecoveryCandidate& ca
     auto box = std::make_unique<QMessageBox>(parent);
     box->setObjectName(QStringLiteral("recovery.confirmDiscard"));
     box->setIcon(QMessageBox::Warning);
-    box->setWindowTitle(RecoveryDialog::tr("Discard Autosaved Copy"));
-    box->setAccessibleName(box->windowTitle());
+    // macOS shows no title on a message box and windowTitle() comes back empty there: the
+    // accessible name is the title's text itself.
+    const QString title = RecoveryDialog::tr("Discard Autosaved Copy");
+    box->setWindowTitle(title);
+    box->setAccessibleName(title);
     //: %1 the scene's name, %2 the date and time it was autosaved
     box->setText(RecoveryDialog::tr("Delete the autosaved copy of %1 from %2? This cannot be undone.")
                      .arg(candidate.name, autosaveTime(candidate)));

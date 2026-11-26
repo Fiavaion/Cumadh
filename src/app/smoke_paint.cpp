@@ -1,6 +1,7 @@
 #include "app/smoke_paint.h"
 
 #include "app/level_controller.h"
+#include "app/lighting_controller.h"
 #include "app/main_window.h"
 #include "app/material_controller.h"
 #include "app/material_dock.h"
@@ -128,8 +129,10 @@ bool PaintSmokeTest::load() {
 }
 
 QString PaintSmokeTest::idle() const {
+    // The default environment is prefiltered on a thread (5 s on a software Vulkan): a frame
+    // kept before it arrived differs from every frame after it (CI, Linux, 2026-11-26).
     return m_window->levels()->busy() || m_window->strokes()->strokeInProgress() ||
-                   m_window->materials()->loading()
+                   m_window->materials()->loading() || m_window->lighting()->environmentBusy()
                ? QStringLiteral("wait")
                : QString();
 }
