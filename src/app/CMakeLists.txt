@@ -252,6 +252,7 @@ add_executable(cumadh
   smoke_project.cpp
   smoke_project_checks.h
   smoke_project_checks.cpp
+  smoke_project_import.cpp
   smoke_tablet.h
   smoke_tablet.cpp
   smoke_cli.h
