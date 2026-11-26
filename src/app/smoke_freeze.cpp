@@ -2,6 +2,7 @@
 
 #include "app/freeze_controller.h"
 #include "app/level_controller.h"
+#include "app/lighting_controller.h"
 #include "app/main_window.h"
 #include "app/viewport/vulkan_viewport.h"
 #include "app/vulkan_validation.h"
@@ -99,8 +100,10 @@ bool FreezeSmokeTest::load() {
 }
 
 QString FreezeSmokeTest::idle() const {
-    return m_window->levels()->busy() || m_window->viewport()->scene() == nullptr ? QStringLiteral("wait")
-                                                                                  : QString();
+    return m_window->levels()->busy() || m_window->lighting()->environmentBusy() ||
+                   m_window->viewport()->scene() == nullptr
+               ? QStringLiteral("wait")
+               : QString();
 }
 
 double FreezeSmokeTest::stripedFraction(const ReadbackImage& image) const {

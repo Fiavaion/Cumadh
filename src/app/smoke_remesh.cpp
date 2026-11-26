@@ -1,6 +1,7 @@
 #include "app/smoke_remesh.h"
 
 #include "app/level_controller.h"
+#include "app/lighting_controller.h"
 #include "app/main_window.h"
 #include "app/paint_controller.h"
 #include "app/remesh_controller.h"
@@ -180,7 +181,8 @@ bool RemeshSmokeTest::load() {
 
 QString RemeshSmokeTest::idle() const {
     return m_window->levels()->busy() || m_window->remesh()->busy() || m_window->uv()->busy() ||
-                   m_window->strokes()->strokeInProgress() || m_window->viewport()->scene() == nullptr
+                   m_window->strokes()->strokeInProgress() || m_window->lighting()->environmentBusy() ||
+                   m_window->viewport()->scene() == nullptr
                ? QStringLiteral("wait")
                : QString();
 }
