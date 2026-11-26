@@ -6,7 +6,7 @@
 #include <cmath>
 #include <limits>
 
-namespace cre::remesh {
+namespace cumadh::remesh {
 namespace {
 
 constexpr double kDegreesPerRadian = 57.29577951308232;
@@ -130,4 +130,4 @@ GuideAlignment measureGuideAlignment(const Mesh& mesh, const GuideField& field, 
     return result;
 }
 
-} // namespace cre::remesh
+} // namespace cumadh::remesh

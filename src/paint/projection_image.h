@@ -1,7 +1,7 @@
 #pragma once
 
 // The colour image the Projection brush lays onto the surface (MUDBOX_PARITY §9
-// "Projection (image stamp with screen-space projection)"; ADR-019): a cre::Image
+// "Projection (image stamp with screen-space projection)"; ADR-019): a cumadh::Image
 // decoded once to linear colour and alpha, so each texel's lookup is a bilinear fetch.
 //
 // Decoding: sRGB-tagged samples go through the sRGB curve (8-bit codes through the
@@ -19,7 +19,7 @@
 #include <memory>
 #include <vector>
 
-namespace cre::paint {
+namespace cumadh::paint {
 
 class ProjectionImage {
   public:
@@ -40,4 +40,4 @@ class ProjectionImage {
     std::vector<Rgba> m_texels;
 };
 
-} // namespace cre::paint
+} // namespace cumadh::paint

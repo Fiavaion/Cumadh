@@ -16,7 +16,7 @@
 #include <memory>
 #include <mutex>
 
-namespace cre::app {
+namespace cumadh::app {
 
 namespace {
 
@@ -41,7 +41,7 @@ void RemeshController::showDialog() {
         // The stroke worker writes the meshes and guide curves under the mesh lock.
         const std::unique_lock<std::timed_mutex> meshes = m_viewport->tryLockMeshes();
         if (!meshes.owns_lock()) {
-            emit message(tr("Cré is still working on the last command; try again when it has finished."));
+            emit message(tr("Cumadh is still working on the last command; try again when it has finished."));
             return;
         }
         for (const SceneObject& object : scene->objects) {
@@ -208,7 +208,7 @@ void RemeshController::run(const RemeshRequest& request, bool ask) {
                 [this, done](bool recorded) {
                     m_applying = false;
                     if (!recorded) {
-                        report(false, tr("The model was not remeshed: Cré was busy."));
+                        report(false, tr("The model was not remeshed: Cumadh was busy."));
                         return;
                     }
                     emit finished(true, done);
@@ -237,4 +237,4 @@ void RemeshController::shutDown() {
     }
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

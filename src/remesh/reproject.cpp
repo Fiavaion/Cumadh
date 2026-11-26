@@ -10,7 +10,7 @@
 #include <utility>
 #include <vector>
 
-namespace cre::remesh {
+namespace cumadh::remesh {
 
 uint64_t quadEquivalent(const Mesh& mesh) {
     uint64_t halves = 0;
@@ -143,4 +143,4 @@ ReprojectResult reproject(Mesh base, const Mesh& source, const ReprojectSettings
     return result;
 }
 
-} // namespace cre::remesh
+} // namespace cumadh::remesh

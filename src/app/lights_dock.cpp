@@ -20,7 +20,7 @@
 #include <QSignalBlocker>
 #include <QVBoxLayout>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 QDoubleSpinBox* numberBox(QWidget* parent, const QString& name, double minimum, double maximum, int decimals,
@@ -63,7 +63,7 @@ LightsDock::LightsDock(LightingController* lighting, QAction* litAction, QWidget
     auto* load = new QPushButton(tr("Load Environment…"), environment);
     load->setToolTip(tr("Light the model with a panorama image (an equirectangular EXR or HDR TIFF)"));
     auto* studio = new QPushButton(tr("Default Studio"), environment);
-    studio->setToolTip(tr("Use the studio environment that comes with Cré"));
+    studio->setToolTip(tr("Use the studio environment that comes with Cumadh"));
     m_rotation = numberBox(environment, tr("Environment rotation"), -180.0, 180.0, 1, 5.0, tr("°"));
     m_rotation->setWrapping(true);
     m_environmentIntensity =
@@ -220,7 +220,7 @@ void LightsDock::loadEnvironment() {
 
 void LightsDock::loadRig() {
     const QString path =
-        QFileDialog::getOpenFileName(this, tr("Load Lights"), m_lastDirectory, tr("Cré lights (*.json)"));
+        QFileDialog::getOpenFileName(this, tr("Load Lights"), m_lastDirectory, tr("Cumadh lights (*.json)"));
     if (path.isEmpty()) {
         return;
     }
@@ -233,7 +233,7 @@ void LightsDock::loadRig() {
 
 void LightsDock::saveRig() {
     const QString path =
-        QFileDialog::getSaveFileName(this, tr("Save Lights"), m_lastDirectory, tr("Cré lights (*.json)"));
+        QFileDialog::getSaveFileName(this, tr("Save Lights"), m_lastDirectory, tr("Cumadh lights (*.json)"));
     if (path.isEmpty()) {
         return;
     }
@@ -244,4 +244,4 @@ void LightsDock::saveRig() {
     }
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

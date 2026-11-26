@@ -8,7 +8,7 @@
 #include <chrono>
 #include <utility>
 
-namespace cre::app {
+namespace cumadh::app {
 
 std::shared_ptr<const paint::UvCoverage> PaintObject::coverageFor(const MultiresMesh& mesh, std::size_t level,
                                                                   int side, WorkerPool* pool) {
@@ -194,4 +194,4 @@ sculpt::StrokeStats PaintStrokeJob::stats() const {
     return stats;
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

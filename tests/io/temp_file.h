@@ -10,7 +10,7 @@
 #include <string_view>
 #include <system_error>
 
-namespace cre::test {
+namespace cumadh::test {
 
 // A temp-file path no other test run (or build configuration running in parallel) uses.
 // `extension` includes the dot, e.g. ".obj".
@@ -46,4 +46,4 @@ class TempFile {
     std::filesystem::path m_path;
 };
 
-} // namespace cre::test
+} // namespace cumadh::test

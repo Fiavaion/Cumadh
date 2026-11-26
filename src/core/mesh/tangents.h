@@ -25,7 +25,7 @@
 #include <span>
 #include <vector>
 
-namespace cre {
+namespace cumadh {
 
 struct Mesh;
 
@@ -44,4 +44,4 @@ std::shared_ptr<const TangentGenerator> tangentGenerator();
 // Registers `generator` for later uploads; null unregisters.
 void setTangentGenerator(std::shared_ptr<const TangentGenerator> generator);
 
-} // namespace cre
+} // namespace cumadh

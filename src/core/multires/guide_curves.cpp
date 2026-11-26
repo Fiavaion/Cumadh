@@ -6,7 +6,7 @@
 #include <cmath>
 #include <limits>
 
-namespace cre {
+namespace cumadh {
 namespace {
 
 // A quad's own frame: corner r of its face sits at kCorner[r].
@@ -312,4 +312,4 @@ std::vector<std::vector<Vec3>> guidePolylines(const GuideCurves& guides, const M
     return lines;
 }
 
-} // namespace cre
+} // namespace cumadh

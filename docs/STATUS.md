@@ -1,12 +1,65 @@
-# STATUS.md: Cré
+# STATUS.md: Cumadh
 
-Short and current. Updated 2026-10-10 (polish pass on `m6` after the final QA re-check).
+Short and current. Updated 2026-11-26 (rename and audit fixes on `cumadh-rename`; before that 2026-10-10, the polish pass on `m6`).
+
+**2026-11-26: renamed from Cré to Cumadh (ADR-033, user decision: full rename), on branch
+`cumadh-rename` off `main` (local, not pushed).** Namespace `cumadh::`, targets `cumadh_*`,
+executable `cumadh`, `.cumadh` projects, `cumadh-*` format names, installers' names. `.cre`
+projects and `cre-*` files still open; preferences and autosaves under the old name are not
+migrated; the installers register `.cumadh` only. The text below this note predates the
+rename but has had the name replaced by the script.
+
+**Audit of 2026-11-25** (`docs/AUDIT-2026-11-25.md`): made on a stale local `m5`
+(157 commits behind `main`; read the report's first section). Ported to this branch: preset
+loss on a failed save, non-finite offsets, a stroke stuck after a lost pen release, atomic
+material and light saves, the UV layout's tile grid, preferences write failures, export
+overwrite and map base names, an empty bake reported as success, Merge Down onto a locked
+layer, two fence failure paths in the GPU paint engine. The report's open items were not
+re-checked against `main`. The stale branch is kept locally as `m5-stale-2026-11-25`.
+
+**Gate record:** `ctest --preset windows-msvc-debug` | `bc65486` + refreshed translations |
+**734 passed, 11 failed of 745** (1747 s). All 11 then fixed and re-run (18 recovery, autosave
+and hotkeys-doc tests pass; the full suite was not run again): nine were the rename's (the
+test scripts' `-DCRE=` argument, which the script's rule missed, and a test that expected the
+three bytes of "cre"); two were date bombs in `tests/app/recovery_folders_test.cpp`, whose fixed
+date of 2026-10-09 passed the recovery code's one-month rule on 2026-11-09 and fails on `main`
+too. `cumadh_smoke_freeze_scale2` passes here (it failed on the stale branch, TD-017).
+**Final gate:** `ctest --preset windows-msvc-debug` | `40cdd6c` | **745 passed, 0 failed of 745**
+(1779 s).
+
+**2026-11-26, later: first CI run and the audit's open items.** No CI job had started since M0
+(the account's billing stopped them), so PR #5's run was the first of the M1-M6 tests on the
+runners: 9 failures (6 macOS, 2 Linux, 1 Windows), none from the rename. Fixed: an empty accessible name on macOS, the paint smoke not waiting for the environment
+(unverified: no lavapipe here), the crash-recovery tests' Qt platform on macOS (unverified: no
+Mac), a seed-dependent undo test, two limits narrowed to Windows / Windows 11 (TD-081, TD-082).
+`Guide curves pull the edges ...` failed on macOS (18.7 against 21.9
+degrees, 14.4 % better where the test asked for 15 %): the margin is now 10 % (user decision
+2026-11-26; the share within 15 degrees is unchanged as the second check). The audit's open items were
+re-checked against `main` (the report's first table): bookmarks leaking between projects,
+Delete Highest Level, the map folder, copied textures with one name and paint buffers freed in
+use are fixed; TD-083 and TD-084 are new. **Gate:** targeted tests only for these commits
+(user decision 2026-11-26: no full suite unless asked); the last full run is `40cdd6c` below.
+
+**2026-11-26, evening: CI is green for the first time since M0.** Run 45859193401 on
+`1707ce4` (PR #5): clang-format, Windows, macOS and Linux all pass, so the macOS and Linux
+fixes above are confirmed and "macOS CI green" is met for M1-M6 for the first time. The
+Blender checks, which CI cannot run, pass on this PC (Blender 5.1.2, Arnold for Maya 2026,
+debug build of `573f363`): `cumadh_fbx_export_imports_in_blender`; `tools/vdm_validate.py`:
+VDM in Cycles max 0.0159 % of the diagonal, in Arnold 0.0306 % (must: 0.5 %); normal map
+against Blender's bake 99.983 % of interior texels within 1 LSB, max 4. The audit's last open
+rows are closed (map-folder refusal checked in `cumadh_smoke_project`; PRD musts re-checked).
+The next run (on `d078e08`) failed on Linux only, in `cumadh_smoke_uv`, a frame-comparison
+race on lavapipe: the smokes now wait for the environment (`9bcf712`), and it is a known
+Linux issue, not a merge blocker (TD-085, user decision 2026-11-26).
+
+**Lesson (LESSON-BUILD, to add to the ledger):** this repository is worked on from more than
+one machine: `git fetch` and compare with `origin/main` before starting any session's work.
 
 ## Now
 
 **M6 is integrated on branch `m6`** (local only, stacked on `m5`; not pushed, not merged to
 main): the cross-platform pass, the 19 QA fixes (`m6-qafix`) and frame pacing (`m6-latency`,
-ADR-032) are merged, the final QA re-check's small items fixed, and `dist/Cre-0.0.1-x64.msi` is the build
+ADR-032) are merged, the final QA re-check's small items fixed, and `dist/Cumadh-0.0.1-x64.msi` is the build
 the user installs and tests by hand. **What remains is user-side:** the manual test of that
 MSI, the fresh Windows 11 image run (TD-023; `packaging/windows/sandbox` kit), the Mac DMG
 build, notarisation and launch (TD-035), the usability test (n >= 3), and pushing and merging
@@ -18,7 +71,7 @@ mutation testing, every platform and benchmark, the TECHNICAL_DEBT.md backlog).
 The re-check said "ready"; its small items are fixed, one commit each, so the manual pass finds
 new things. Page Up/Down step the level from any focused control (sliders keep their arrows);
 quoted "Copy as path" paths work in every typed path field; Enter in the displacement map field
-takes the path, not Import; a missing file says "Cré cannot find the file" (Open Recent offers
+takes the path, not Import; a missing file says "Cumadh cannot find the file" (Open Recent offers
 Remove from List); no-UVs paint refusal names Auto UV; the Material panel says when paint
 covers a channel's texture; status messages reach screen readers whole; first autosave folder
 unnumbered; spin boxes drop their selection on focus loss; a diagonal dolly drag moves (and
@@ -46,7 +99,7 @@ kept every key without Ctrl/Alt/Meta; now each kind keeps only what it uses (tex
 boxes what they type; buttons Space/Enter/arrows; lists and sliders their navigation keys; Tab
 everywhere; `widget_keys.h`, the Layers list too). Tests: `widget_keys_test.cpp`, a UI check
 that clicks the Sculpt tray button through Qt's platform input and sends B, W, X and digits
-(`hotkey_focus_checks.h`; fails with the old rule), and `cre_smoke_tutorial` step 2 now clicks
+(`hotkey_focus_checks.h`; fails with the old rule), and `cumadh_smoke_tutorial` step 2 now clicks
 Sculpt, presses B and drags. Release app by SendInput, fresh profile: size 15 -> 175, no
 stroke, title unmarked. Small items: typed or pasted displacement-map paths detect the type
 (Enter, leaving the field, Import); the guide's front page names itself once; Hotkeys > Export
@@ -60,7 +113,7 @@ reproduced idle (QA's sphere at level 3, same curves, 20 k quads: 7.1 s guided, 
 the release app); contention makes QuadriFlow 2-6 x slower (TD-075); Cancel acts between its
 phases only (TD-076). **S8**: QA's mesh is not zero-area (one real triangle; level-4 area 0.10
 x diagonal^2), its remesh is valid (24 976 quads, 10.9 s); needles wait 6.5 s for QuadriFlow's
-refusal (TD-077). `cre_smoke_stamps`' box check allowed the exact half-step rounding.
+refusal (TD-077). `cumadh_smoke_stamps`' box check allowed the exact half-step rounding.
 LESSON-UI-018, LESSON-ARCH-014, LESSON-BUILD-032, LESSON-PERF-022.
 
 Verified: Windows MSVC debug non-GPU **696/696**, GPU **36/36** serially (stamps after its
@@ -82,7 +135,7 @@ p95 is 9.8-10.0 ms (was 12.6-12.7), paint 7.1-7.3 ms; 120 Hz 7.1 / 4.9 ms; idle 
 Lessons renumbered at the merge: qafix's LESSON-BUILD-031, LESSON-TEST-044.
 
 Verified (one pass after everything): Windows MSVC debug non-GPU **689/689**, GPU **36/36**
-serially (`cre_smoke_freeze_scale2` included); clang-format clean; clang mac-flags check 320
+serially (`cumadh_smoke_freeze_scale2` included); clang-format clean; clang mac-flags check 320
 files, 0 diagnostics; Linux container (Ubuntu 24.04, GCC 13): debug **717/717** under xvfb (2 skipped: Blender, a locale test), debug and release builds 0 errors; MSI 15.4 MiB, FileVersion 0.0.1.0,
 `msi_smoke.ps1` PASS (install, seven installed smokes, uninstall).
 ### Final regression pass: cross-platform fixes (2026-10-10)
@@ -93,14 +146,14 @@ clang diagnostics; a POSIX file-time test bug; Auto UV stretch judged by L2 and 
 amendment); QuadriFlow's per-library `std::shuffle` (kept, user decision) handled by remesh bars
 re-derived for MSVC and libstdc++ and the guide goldens compared on MSVC only (ADR-026
 amendment, TD-061); the Blender FBX check finds any version (5.2 runs); three smokes now fail on
-validation errors; `package_linux.sh` names each plugin folder and takes `CRE_QT_PREFIX`;
+validation errors; `package_linux.sh` names each plugin folder and takes `CUMADH_QT_PREFIX`;
 **TD-021 closed**: remeshes whose QuadriFlow estimate (44 kB a quad + 0.8 kB a solved
 triangle) exceeds the memory budget are refused up front. LESSON-BUILD-028/029, LESSON-TEST-043.
 
 Verified: Windows MSVC debug non-GPU **672/672** (Blender check runs), GPU **36/36** serially; clang mac-flags pass 312
 files, 0 diagnostics; clang-format clean; Linux container (Ubuntu 24.04, GCC 13, Qt 6.11.2):
 debug **700/700**, release **700/700** (2 skipped: Blender, a locale test), 0 compile errors;
-`cre_smoke_dirty_upload` flakes on lavapipe release (TD-062); AppImage built, AppDir `ldd` check
+`cumadh_smoke_dirty_upload` flakes on lavapipe release (TD-062); AppImage built, AppDir `ldd` check
 clean, `--smoke` and `--smoke-render` pass under xvfb (TD-036 narrowed). Logged TD-061..TD-063.
 
 ### QA fix pass (2026-10-10, branch `m6-qafix` from `a4f5aab`)
@@ -112,12 +165,12 @@ characters fixed and refused by `check_format.py`; Tutorial panel kept in front 
 mode; painted projects open in lit shading; damaged projects get a "Could not open project"
 box; imports without polygons refused; displacement map type picked from the file's channels,
 a failed import keeps its dialog; Layers list always in view; unchecked boxes and the falloff
-preview right after a theme switch; English plurals (`%n`, cre_en.ts); guide window titled by
+preview right after a theme switch; English plurals (`%n`, cumadh_en.ts); guide window titled by
 page; Tangent mirror status; autosave folders named after the scene; no tutorial over the
 recovery prompt; remesh refuses under 12 triangles; Extract explains missing UVs. Qt's
 colour dialog spelling deferred (TD-070); very short Layers panels (TD-071).
 Verified (Windows MSVC debug): non-GPU 673/673; GPU 35/36, the one failure
-`cre_smoke_freeze_scale2` from this machine's new monitor layout (window off screen, the
+`cumadh_smoke_freeze_scale2` from this machine's new monitor layout (window off screen, the
 m6 build too; TD-072); clang-format clean; second real-app pass in the fix report.
 ### M6 latency fix: viewport pacing (ADR-032; `m6-latency` from `m6` a4f5aab, 2026-10-10)
 
@@ -150,7 +203,7 @@ stroke 12.7 / 18.2 / 12.6 ms (the 18.2 run's worker part doubled; three more run
 10.1 / 10.0 / 10.1 ms; at 120 Hz stroke 8.5-8.7, paint 5.4-6.1; forced FIFO at 60 Hz stroke 20.3-21.1
 (TD-066). 20 M triangles: 592.5 fps off screen.
 
-**TD-062 resolved** (`cre_smoke_dirty_upload` failing on Linux lavapipe release): a harness race, not
+**TD-062 resolved** (`cumadh_smoke_dirty_upload` failing on Linux lavapipe release): a harness race, not
 a dropped patch. The 'partial' step failed if its first 50 ms poll found no patch recorded yet; the
 poll's render-thread job runs before the frame that records a patch queued with it, and lavapipe
 takes longer than a poll per frame. The step now waits up to three presented frames (asking for
@@ -160,7 +213,7 @@ frame request and is latched into the next frame recorded; pacing delays a frame
 refresh, never indefinitely.
 
 Verified (Windows MSVC, one build each): non-GPU **673/673** (3 new `[frame-pacer]` tests); GPU 36/36
-serially (`cre_smoke_tutorial` failed once on its keyboard/panel checks as the first test while the
+serially (`cumadh_smoke_tutorial` failed once on its keyboard/panel checks as the first test while the
 desktop was shared, then passed twice alone); key smokes again with synchronization validation
 enabled (`VK_LAYER_ENABLES`): pass, 0 errors; clang-format clean; files under 800 lines.
 
@@ -168,11 +221,11 @@ enabled (`VK_LAYER_ENABLES`): pass, 0 errors; clang-format clean; files under 80
 
 Verdict: M6 closable for a 1.0 Windows build once B1 is fixed. One fix pass:
 
-- **B1** `cre.exe` had no version resource (lab detection by file version failed): `cre.rc.in`
+- **B1** `cumadh.exe` had no version resource (lab detection by file version failed): `cumadh.rc.in`
   configured from the project version; `package_windows.py` and `msi_smoke.ps1` check it.
-- Tutorial scene opened modified: now unmodified until the first edit (`cre_smoke_tutorial`).
+- Tutorial scene opened modified: now unmodified until the first edit (`cumadh_smoke_tutorial`).
 - Recovery **Discard** deleted every copy unasked: now the selected copy after a confirmation
-  (`cre_app_tests` [recovery]).
+  (`cumadh_app_tests` [recovery]).
 - Orphan autosaves were deleted silently once their file was saved: now offered, marked "older
   than your saved file"; only a marked copy over 30 days old is deleted unasked (ADR-028
   amendment, guide, LESSON-ARCH-013).
@@ -181,8 +234,8 @@ Verdict: M6 closable for a 1.0 Windows build once B1 is fixed. One fix pass:
 
 Verified (Windows MSVC debug, one build): non-GPU **670/670** (4 new recovery tests; Blender
 check skipped), GPU **36/36** serially; clang-format clean; files under 800 lines.
-`tools/package_windows.py`: `dist/Cre-0.0.1-x64.msi` (16 093 184 bytes, SHA-256
-`EA58DA1BE37E737D51033658756AE9A9F5A12ED5E1805A24D61DB43063E82033`), cre.exe file version
+`tools/package_windows.py`: `dist/Cumadh-0.0.1-x64.msi` (16 093 184 bytes, SHA-256
+`EA58DA1BE37E737D51033658756AE9A9F5A12ED5E1805A24D61DB43063E82033`), cumadh.exe file version
 0.0.1.0; `tools/msi_smoke.ps1`: **PASS**.
 
 | PRD M6 must | State |
@@ -196,15 +249,15 @@ check skipped), GPU **36/36** serially; clang-format clean; files under 800 line
 
 `m6-dispimport` merged (its LESSON-TEST-038 is now LESSON-TEST-041; `.ts` and `hotkeys.md`
 refreshed). **Autosave guard:** `sceneChangeRefused` also refuses while a displacement map
-imports (`MainWindow::displacementImport()`); `cre --smoke-project` asks for an autosave mid-import
+imports (`MainWindow::displacementImport()`); `cumadh --smoke-project` asks for an autosave mid-import
 (deferred, then taken). **Preferences > General:** Colour theme (System/Light/Dark, live, Qt's
 colour scheme request; the viewport keeps its own colours) and Length units (cm/mm/m/in, display
 and entry only; one scene unit = 1 cm, as FBX export declares) for the clipping planes and
 Extract Texture Maps' distances. A theme switch left style-sheeted labels unreadable (LESSON-UI-015),
 fixed. **§8 Tab:** View > Next Tool Tray, viewport-only; Ctrl+Tab leaves the viewport. Crash files
 numbered, not clock-ordered. Verified (Windows MSVC debug, one build): non-GPU **666/666**
-(Blender check skipped), GPU **36/36** serially (`cre_smoke_freeze_scale2` passed this time);
-clang-format clean; files under 800 lines; `tools/package_windows.py`: `dist/Cre-0.0.1-x64.msi` (15.4 MiB); `tools/msi_smoke.ps1`: **PASS**. Open: TD-055 (theme fallback palette unrun off
+(Blender check skipped), GPU **36/36** serially (`cumadh_smoke_freeze_scale2` passed this time);
+clang-format clean; files under 800 lines; `tools/package_windows.py`: `dist/Cumadh-0.0.1-x64.msi` (15.4 MiB); `tools/msi_smoke.ps1`: **PASS**. Open: TD-055 (theme fallback palette unrun off
 Windows), TD-056 (window grabs show the viewport blank).
 
 ### M6 integration: autosave and tutorial merged into `m6` (2026-10-10)
@@ -213,9 +266,9 @@ Windows), TD-056 (window grabs show the viewport blank).
 (below), then `m6-tutorial` merged; TD-040 (guide's autosave text) and TD-044 (`main.cpp` split
 into `smoke_cli.*` and `smoke_runs.*`) resolved; "§6" removed from the Extract Texture Maps UI.
 Verified (Windows MSVC debug, one build): non-GPU **644/644** (610 + 9 autosave + 17 tutorial +
-8 fix-pass tests; Blender check skipped as before), GPU **35/36** serially (`cre_smoke_freeze_scale2`
+8 fix-pass tests; Blender check skipped as before), GPU **35/36** serially (`cumadh_smoke_freeze_scale2`
 fails as before, TD-017); clang-format clean; no source file over 800 lines.
-`tools/package_windows.py`: `dist/Cre-0.0.1-x64.msi` (15.3 MiB); `tools/msi_smoke.ps1`: **PASS**.
+`tools/package_windows.py`: `dist/Cumadh-0.0.1-x64.msi` (15.3 MiB); `tools/msi_smoke.ps1`: **PASS**.
 
 ### M6 slice 4: user guide, Help menu, first-run tutorial (`m6-tutorial` from `m6` 6a72cac, 2026-10-09; merged into `m6` 2026-10-10)
 
@@ -223,17 +276,17 @@ ADR-030. **User guide** `docs/user/` (index, getting started, sculpting, levels 
 painting and materials, map extraction, remesh and UVs, saving/exporting/recovery,
 preferences, troubleshooting, hotkeys, plus the existing install and Mudbox pages), shown in
 the app by **Help > User Guide** (F1) and **Help > Hotkeys** (a non-modal `QTextBrowser`
-window), installed to `<exe>/docs`, `Cre.app/Contents/Resources/docs`, `share/cre/docs`.
-`docs/user/hotkeys.md` is generated (`cre --write-hotkeys-doc`) with a column against
-MUDBOX_PARITY §8; ctest `cre_hotkeys_doc_is_current` keeps it current. **First-run tutorial**:
+window), installed to `<exe>/docs`, `Cumadh.app/Contents/Resources/docs`, `share/cumadh/docs`.
+`docs/user/hotkeys.md` is generated (`cumadh --write-hotkeys-doc`) with a column against
+MUDBOX_PARITY §8; ctest `cumadh_hotkeys_doc_is_current` keeps it current. **First-run tutorial**:
 on the first launch without a file (flag `tutorial/firstRunDone` in `preferences.ini`) and from
 **Help > Start Tutorial**, the tutorial head (`assets/tutorial/tutorial_head.obj`,
 `tools/gen_tutorial_scene.py`, with UVs) and a dockable Tutorial panel with eight steps, each
 detected from real app state; Back, Skip Step, Restart. Verified (Windows MSVC debug, one
-build): non-GPU **627/627** (17 new: `cre_app_tests` and the hotkey-sheet check), GPU **34/35**
-(new `cre_smoke_tutorial` passes; `cre_smoke_freeze_scale2` fails as before, TD-017);
+build): non-GPU **627/627** (17 new: `cumadh_app_tests` and the hotkey-sheet check), GPU **34/35**
+(new `cumadh_smoke_tutorial` passes; `cumadh_smoke_freeze_scale2` fails as before, TD-017);
 clang-format clean; `tools/package_windows.py` built the MSI (15.3 MiB) with `docs/` and
-`assets/tutorial/` staged, and the staged release copy passes `cre --smoke-tutorial` with the guide
+`assets/tutorial/` staged, and the staged release copy passes `cumadh --smoke-tutorial` with the guide
 read from its own `docs/`. **The user's check:** the M6 usability must (a Mudbox user finishes the
 tutorial unaided, n ≥ 3) on the Windows build. Open: TD-041 (guide in Irish), TD-042 (no
 screenshots), TD-043 (tutorial text names default keys). TD-040 resolved at the merge (the guide's
@@ -241,7 +294,7 @@ autosave text now matches the UI).
 
 ### M6 autosave slice: autosave, crash recovery, migration hook (ADR-028; `m6-autosave` from `m5`, merged into `m6` 2026-10-10)
 
-PRD M6 deliverables "`.cre` ... versioned schema and migration hook" and "Autosave + crash
+PRD M6 deliverables "`.cumadh` ... versioned schema and migration hook" and "Autosave + crash
 recovery".
 
 - **Migration hook:** older manifests go through `io/project/project_migrate.h`'s step chain
@@ -258,20 +311,20 @@ recovery".
   "<name> (recovered)", unsaved, no file. Checked by hand in a scratch profile (`--profile`):
   the prompt shows over the window with its note and the three buttons, Recover the default.
 - **Crash handler:** Windows minidump to `<data>/crashes/` (dbghelp), POSIX text report
-  (TD-030). TD-003 resolved: `cre_crash_recovery` (no GPU) and `cre_smoke_autosave` (gpu)
+  (TD-030). TD-003 resolved: `cumadh_crash_recovery` (no GPU) and `cumadh_smoke_autosave` (gpu)
   crash a first process and recover in a second.
 - **New debt:** TD-030 (POSIX: no minidump, unrun), TD-031 (abort/terminate give no dump),
   TD-032 (paint copied as whole images under the lock). Lessons LESSON-TEST-038..040 (036..038 on the branch; renumbered at the merge).
 
 **Review fix pass** (2026-10-10, one pass): B1 (a queued write finish after shutdown crashed the
-exit) fixed with a generation number, reproduced in `cre_smoke_autosave`; F1 temp file flushed
-before the rename and recovery falls back to older copies (`cre_crash_recovery_torn`); F2
-autosaves numbered per folder, not named by the clock (`cre_app_tests`); F3 brush presets and
+exit) fixed with a generation number, reproduced in `cumadh_smoke_autosave`; F1 temp file flushed
+before the rename and recovery falls back to older copies (`cumadh_crash_recovery_torn`); F2
+autosaves numbered per folder, not named by the clock (`cumadh_app_tests`); F3 brush presets and
 user alphas honour `--profile`; F4 status-bar note when the marker cannot be taken; F7 the real
 reason a paint copy failed. Logged: TD-045 (F5), TD-046 (F6). Lessons LESSON-API-010, LESSON-BUG-011.
 
 **Verified on the branch** (work desktop, Windows MSVC debug, one build): non-GPU **619/619** (`-LE gpu -j 8`;
-610 plus 9 new; Blender check skipped as before); GPU **32/33** serially (31 plus `cre_smoke_autosave`), the one failure `cre_smoke_freeze_scale2`
+610 plus 9 new; Blender check skipped as before); GPU **32/33** serially (31 plus `cumadh_smoke_autosave`), the one failure `cumadh_smoke_freeze_scale2`
 as before (TD-017). clang-format clean; every
 changed source under 800 lines.
 ### M6 slice: displacement map as a sculpt layer (`m6-dispimport`, merged into `m6` 2026-10-10)
@@ -281,15 +334,15 @@ User decision 2026-10-10: close the cheapest Mudbox migration gap (TD-039; MUDBO
 Layer…**: a scalar or vector displacement map (EXR/TIFF/PNG, one image or a UDIM set, read within
 a 4 GiB budget checked from the headers, `io/image/image_tiles.h`) applied to a level as a new,
 current sculpt layer (`bake/displacement_layer.h`): read per corner against the surface it was
-extracted against (the "made on" level subdivided by Cré's Catmull-Clark), (value − midpoint) ×
+extracted against (the "made on" level subdivided by Cumadh's Catmull-Clark), (value − midpoint) ×
 scale, decoded in ADR-017's spaces in the corner's frame, seams averaged; one undoable command
-after a cancellable job. Re-importing Cré's own maps onto the same base: absolute tangent max
+after a cancellable job. Re-importing Cumadh's own maps onto the same base: absolute tangent max
 **0.0062 %**, RMS 0.0018 % of the diagonal (object and scalar alike; relative tangent 0.33 %, per
-triangle by design, LESSON-ARCH-012); undo/redo bit for bit. `cre --smoke-project` imports the
+triangle by design, LESSON-ARCH-012); undo/redo bit for bit. `cumadh --smoke-project` imports the
 map it extracted (frames saved with `--smoke-output`; looked at: the layer's detail shows, undo
 restores the frame). `docs/user/migrating-from-mudbox.md` now leads with the real workflow
 (level-0 OBJ + map, add levels, import). Verified (Windows MSVC debug, one build): non-GPU
-**622/622** (12 new), GPU **33/34** (`cre_smoke_project` with its new steps passes; `cre_smoke_freeze_scale2` fails as before, TD-017); clang-format clean. Open: TD-050 (no memory estimate for the target
+**622/622** (12 new), GPU **33/34** (`cumadh_smoke_project` with its new steps passes; `cumadh_smoke_freeze_scale2` fails as before, TD-017); clang-format clean. Open: TD-050 (no memory estimate for the target
 surface), TD-051 (no channel swizzle for non-Mudbox maps), **TD-052 (no Mudbox-written map
 checked yet)**; TD-039 narrowed. At the merge: `.ts` files refreshed, `hotkeys.md` regenerated,
 the branch's LESSON-TEST-038 renumbered LESSON-TEST-041.
@@ -298,44 +351,44 @@ the branch's LESSON-TEST-038 renumbered LESSON-TEST-041.
 
 ADR-029. **Written, not yet run on a Mac or built on Linux** (no Mac here; CI paused): the user
 runs the macOS scripts with their Apple ID (user decision 2026-10-09). macOS: `cmake --install`
-assembles `Cre.app` (`cmake/CreInstallMacOS.cmake`, `packaging/macos/`: dylibs by runtime
+assembles `Cumadh.app` (`cmake/CumadhInstallMacOS.cmake`, `packaging/macos/`: dylibs by runtime
 dependency set, `fixup_bundle.cmake`, the Vulkan loader + MoltenVK from the LunarG SDK or
-Homebrew with Cré's ICD manifest, `QT_VULKAN_LIB` set by the platform layer);
+Homebrew with Cumadh's ICD manifest, `QT_VULKAN_LIB` set by the platform layer);
 `tools/package_macos.sh` builds one DMG per architecture (arm64, x86_64; packaging triplets for
 macOS 14), signs with a Developer ID under the hardened runtime, notarises, staples, verifies
-(`--ad-hoc` and `--dry-run` for tests). Linux: FHS install tree (`cmake/CreInstallLinux.cmake`,
+(`--ad-hoc` and `--dry-run` for tests). Linux: FHS install tree (`cmake/CumadhInstallLinux.cmake`,
 `packaging/linux/`) and `tools/package_linux.sh` (linuxdeploy, system Vulkan loader). Icons for
 both from `tools/gen_icon.py`; assets found in all three layouts. `.mud` import: not feasible from
 public knowledge; `docs/user/migrating-from-mudbox.md`. User docs `docs/user/install-macos.md`,
-`install-linux.md`. Verified here: Windows debug build, non-GPU **610/610**, GPU **33/34 (cre_smoke_freeze_scale2 fails as before, TD-017)**;
+`install-linux.md`. Verified here: Windows debug build, non-GPU **610/610**, GPU **33/34 (cumadh_smoke_freeze_scale2 fails as before, TD-017)**;
 `tools/package_windows.py` rebuilt the MSI (15.2 MiB) with an identical staged file list; the
 macOS/Linux install rules run in a Linux container with stand-ins and fake Apple tools;
 shellcheck, `bash -n` and bash 3.2 dry runs; plists/XML parse; clang-format clean. Open:
 **TD-035** (macOS run, the M6 must), **TD-036** (AppImage build), TD-037 (licence texts per
-package), TD-038 (Finder open of `.cre`), TD-039 (Mudbox migration gaps). **User decisions:**
-bundle identifier `com.fiavaion.cre`; shipping the LunarG/Homebrew Vulkan libraries in the app;
+package), TD-038 (Finder open of `.cumadh`), TD-039 (Mudbox migration gaps). **User decisions:**
+bundle identifier `com.fiavaion.cumadh`; shipping the LunarG/Homebrew Vulkan libraries in the app;
 the AppImage runtime's embedded libfuse (LGPL-2.1, aggregated, not linked).
 
 ### M6 slice 2: workflow smoke and fresh-image kit (on `m6`, 2026-10-09)
 
-`cre --smoke-workflow <mesh> --smoke-output <dir>` (import, Shift+D x2, three Sculpt strokes
+`cumadh --smoke-workflow <mesh> --smoke-output <dir>` (import, Shift+D x2, three Sculpt strokes
 through the stroke worker, Save, fingerprint of every level, close the window) and
-`cre --smoke-workflow-reopen <dir>/workflow.cre` (a second process opens it on the command-line
-`.cre` path and compares): ctest `cre_smoke_workflow` + `_reopen` (gpu, a fixture pair) and
+`cumadh --smoke-workflow-reopen <dir>/workflow.cumadh` (a second process opens it on the command-line
+`.cumadh` path and compares): ctest `cumadh_smoke_workflow` + `_reopen` (gpu, a fixture pair) and
 `tools/msi_smoke.ps1` on the installed copy: **PASS**. Fresh-image kit
 `packaging/windows/sandbox` (`prepare_kit.ps1`, `.wsb`, `run_fresh_image_smoke.ps1`): PASS run
 from outside the checkout here; Windows Sandbox is off on this desktop (no restart taken), so
-TD-023 is narrowed to the run on a fresh lab image. Verified (Windows MSVC debug, one build): non-GPU **610/610**, GPU **33/34** (the 2 new tests pass; `cre_smoke_freeze_scale2` fails as before, TD-017); clang-format clean. MSI rebuilt: `dist/Cre-0.0.1-x64.msi`, 15.2 MiB.
+TD-023 is narrowed to the run on a fresh lab image. Verified (Windows MSVC debug, one build): non-GPU **610/610**, GPU **33/34** (the 2 new tests pass; `cumadh_smoke_freeze_scale2` fails as before, TD-017); clang-format clean. MSI rebuilt: `dist/Cumadh-0.0.1-x64.msi`, 15.2 MiB.
 
 ### M6 slice 1: Windows installer (`m6-installer`, merged into `m6` from `m5` 3553420, 2026-10-09)
 
 Unsigned per-machine MSI (user decision 2026-10-09; signing is TD-024), ADR-027:
 `python tools/package_windows.py` builds release, stages with `cmake --install`
-(`cmake/CreInstall.cmake`: DLLs by `RUNTIME_DEPENDENCY_SET`, Qt's two plugins + `qt.conf`, the
-VC++/OpenMP runtime app-local, assets, `licenses/`) and runs WiX 5 (`packaging/windows/cre.wxs`)
-into `dist/Cre-0.0.1-x64.msi` (15.2 MiB). Start-menu shortcut, `.cre` file type (a `.cre`
+(`cmake/CumadhInstall.cmake`: DLLs by `RUNTIME_DEPENDENCY_SET`, Qt's two plugins + `qt.conf`, the
+VC++/OpenMP runtime app-local, assets, `licenses/`) and runs WiX 5 (`packaging/windows/cumadh.wxs`)
+into `dist/Cumadh-0.0.1-x64.msi` (15.2 MiB). Start-menu shortcut, `.cumadh` file type (a `.cumadh`
 argument now opens the project, `main.cpp`), Add/Remove Programs icon (`tools/gen_icon.py`, also
-embedded in `cre.exe`). `tools/msi_smoke.ps1` (elevated): silent install, the installed app's
+embedded in `cumadh.exe`). `tools/msi_smoke.ps1` (elevated): silent install, the installed app's
 `--smoke`, `--smoke-render`, `--smoke-concurrency`, `--smoke-tablet`, `--smoke-project` with a
 minimal PATH, silent uninstall: **PASS** on the work desktop. Not yet: a clean lab image
 (TD-023; the single run is slice 2). Lab IT doc: `docs/user/install-windows.md`.
@@ -346,16 +399,16 @@ minimal PATH, silent uninstall: **PASS** on the work desktop. Not yet: a clean l
 a remesh of a surface with no area (every vertex on one line) made QuadriFlow split edges
 until memory ran out, and Cancel could not stop it. The remesh now refuses a surface of area
 at most 1e-10 x diagonal^2, and QuadriFlow's set-up throws on a zero target length and past
-64 x (area / target^2 + input triangles) edge splits (`third_party/quadriflow/README.cre.md`);
-`cre_remesh_degenerate_input` (60 s timeout) times out on the old code. Also fixed: guide
+64 x (area / target^2 + input triangles) edge splits (`third_party/quadriflow/README.cumadh.md`);
+`cumadh_remesh_degenerate_input` (60 s timeout) times out on the old code. Also fixed: guide
 curves read on the UI thread without the mesh lock, and the Auto UV masks missing from the
 open's memory account. Logged: TD-021 (QuadriFlow memory guard), TD-022 (the 30 s must in
-ctest); `cre_smoke_freeze_scale2` on this desktop amended into TD-017.
+ctest); `cumadh_smoke_freeze_scale2` on this desktop amended into TD-017.
 
 | PRD M5 must | Result | Evidence |
 |---|---|---|
-| 1. 2 M-tri scan to 20 k quads < 30 s; >= 98 % quads; no non-manifold | **PASS** | `cre_remesh_bench`, release, work desktop (Ryzen 7 9850X3D): quad remesh 9.4-10.1 s, 10.5-11.4 s with reprojection; 20 228 quads, 0 triangles, 0 non-manifold edges |
-| 2. Guide curves steer edge flow (golden, reviewer sign-off) | **PASS** | user sign-off 2026-10-09; `cre_smoke_guides` guards the signed-off pair |
+| 1. 2 M-tri scan to 20 k quads < 30 s; >= 98 % quads; no non-manifold | **PASS** | `cumadh_remesh_bench`, release, work desktop (Ryzen 7 9850X3D): quad remesh 9.4-10.1 s, 10.5-11.4 s with reprojection; 20 228 quads, 0 triangles, 0 non-manifold edges |
+| 2. Guide curves steer edge flow (golden, reviewer sign-off) | **PASS** | user sign-off 2026-10-09; `cumadh_smoke_guides` guards the signed-off pair |
 | 3. Reprojected detail < 0.2 % of the diagonal | **PASS** | max 0.00491 %, mean 0.000261 % against the full 2 M source |
 | 4. Auto UV of the test head | **PASS** | `Auto UV of the test head…` test: zero overlaps, stretch <= 1.05 x stock xatlas, mirrored halves within 1e-6 |
 
@@ -364,7 +417,7 @@ desktops (11.4 s with it) and still open for the dev laptop (27.0-30.5 s with it
 
 **Verified** (work desktop, Windows MSVC debug, one build): non-GPU **610/610** (`-LE gpu -j 8`;
 608 plus the two new tests; the Blender check skipped as before); GPU **31/32** serially, the
-one failure `cre_smoke_freeze_scale2` timing out in step 0 as before the fix pass (TD-017).
+one failure `cumadh_smoke_freeze_scale2` timing out in step 0 as before the fix pass (TD-017).
 clang-format clean; every changed source under 800 lines.
 
 ### M5 on `m5`: guide curves merged (2026-10-09)
@@ -377,18 +430,18 @@ still wait on the user's decisions); next is the end-of-M5 review.
 
 Merge notes: the guide-curve debt is TD-018..TD-020 (TD-015..017 were taken on `m5`); the
 guides lessons LESSON-API-008 and LESSON-TEST-032 became LESSON-API-009 and LESSON-TEST-034
-(the numbers were taken on `m5`); ADR-026 was free. The `.cre` file stays at format version 2
+(the numbers were taken on `m5`); ADR-026 was free. The `.cumadh` file stays at format version 2
 and carries both optional per-object keys, `uvControls` (ADR-025) and `guideCurves` (ADR-026).
 
 **Verified** (work desktop, Windows MSVC debug, warnings as errors; one configure and build):
 non-GPU **608/608** (`-LE gpu -j 8`; the Blender import check skipped as before), with a new
 case `Guide curves and Auto UV controls on one object both survive a round trip`. GPU **30/32**
-serially, then: (1) `cre_smoke_guides` failed the same way every run under ctest (guides_off
+serially, then: (1) `cumadh_smoke_guides` failed the same way every run under ctest (guides_off
 mean 4.8) and passed exactly (mean 0.000) when started by hand: edb4095 set
 `QT_ENABLE_HIGHDPI_SCALING=0` for it but the goldens (e633078) were taken at scale 1.5
 (1200 x 900, reduced to 600 x 450). Fixed in the next commit by pinning the test (and
 `tools/regen_golden.py guides`) to scale 1.5 with HiDPI scaling off, so the signed-off images stay
-valid on any screen. (2) `cre_smoke_freeze_scale2` times out in step 0 (no swapchain) on this
+valid on any screen. (2) `cumadh_smoke_freeze_scale2` times out in step 0 (no swapchain) on this
 desktop, alone too, **and on the pre-merge `m5` (cd237b6) built here**: `QT_SCALE_FACTOR=2` on
 top of the 150 % screens (three monitors, one portrait); with HiDPI scaling off it runs and fails
 TD-017's way ('by-curvature' 0.48 %). Not caused by the merge; open for the end-of-M5 review.
@@ -398,10 +451,10 @@ clang-format clean; every source under 800 lines.
 
 ### M5 slice 3b: guide curves (ADR-026; branch `m5-guides` on `m5-remesh`, 2026-10-03, merged 2026-10-09)
 
-Mesh > Guide Curves (Cré extension, PRD M5): Draw Guide Curves (a mode; Ctrl erases), Clear
+Mesh > Guide Curves (Cumadh extension, PRD M5): Draw Guide Curves (a mode; Ctrl erases), Clear
 Guide Curves, Show Guide Curves. Curves are stored per object, anchored on the base (face, child
 quad, point), so they hold on every level and move with sculpting; drawn on the stroke worker
-with Mirror (all four kinds), undoable, drawn as an orange overlay; saved in `.cre` under the
+with Mirror (all four kinds), undoable, drawn as an orange overlay; saved in `.cumadh` under the
 optional key `guideCurves` (`GUID` blob, sized from the manifest, ADR-020's bounded reading).
 Remesh dialog: "Follow the guide curves" and "Density along curves" (1-4 x). Constraints:
 QuadriFlow orientation constraints, hard on half a quad, carried up its hierarchy, eased out to
@@ -419,7 +472,7 @@ curves and the curves; a uniform spread is 22.5):
 | Run | Without guides | With guides |
 |---|---|---|
 | `[guides]` headless, 80-cell head, 10 000 quads | 22.0 deg (35 % within 15 deg) | **12.6 deg (69 % within 15 deg)** |
-| `cre --smoke-guides`, curves drawn through the pen path | 22.0 deg | **16.7 deg** |
+| `cumadh --smoke-guides`, curves drawn through the pen path | 22.0 deg | **16.7 deg** |
 
 The figure moves by several degrees with small input changes (QuadriFlow's integer solve:
 13.6-19 on near inputs while tuning), so the tests check a margin (with < 0.85 x without), not a
@@ -438,7 +491,7 @@ not loops placed exactly on the curves, so TD-016 now waits for M6 with TD-019.
 `m5` holds remesh (slice 1, ADR-024) and Auto UV (slice 2, ADR-025), merged with `--no-ff`;
 guide curves are being built in a worktree off `m5-remesh` and are not here yet.
 
-**PRD M5 musts, as of this merge** (`cre_remesh_bench`, release, Ryzen 7 5800H laptop, 8 cores /
+**PRD M5 musts, as of this merge** (`cumadh_remesh_bench`, release, Ryzen 7 5800H laptop, 8 cores /
 16 threads, 32 GB; not quiet: 26-43 % CPU from other processes, WSL/Docker and a long-running
 Python, during the runs):
 
@@ -464,12 +517,12 @@ remeshed mesh's first Auto UV matched the old mesh's and paint's UV-coverage cac
 reused: now one process-wide atomic counter (every construction, copy and `setBaseUvs`);
 tests `A remeshed mesh given Auto UVs has a UV generation no earlier mesh had` and `A copy
 of a multires mesh gets a UV generation of its own` fail on the old code (1 == 1, 0 == 0).
-(b) `cre --smoke-remesh` now goes on after the remesh: Auto UV, a new Diffuse channel, a red
+(b) `cumadh --smoke-remesh` now goes on after the remesh: Auto UV, a new Diffuse channel, a red
 dab (seen in the frame: one round dab where the stroke went), then Undo through the dab (frame
 equal to before it), Auto UV and the remesh (the old mesh and its own paint back). LevelController's
 whole-mesh and layer commands share one `uploadWhole` helper.
 
-**Verified**: Windows MSVC debug, warnings as errors: one full build after everything, then ctest: non-GPU **596/596** (`-LE gpu -j 8`; 7 `[decimate]` cases, the two UV-generation cases and the export decimation case among them), GPU **30/31** serially: `cre_smoke_freeze_scale2` failed once ('by-curvature': the picture did not change, 0.44 %) and passed alone; it and `cre_smoke_freeze` are flaky on this machine, **on the pre-merge commit fc218c3 too** (2 of 10 runs there, 2 of 10 here, a 0.1-0.16 % frame difference in a "same picture" step): TD-017. `cre_smoke_remesh` (with the new Auto UV / paint / undo steps) and `cre_smoke_project` (export dialog keyboard check with the new controls) pass; frames looked at. Release: `cre_remesh_bench` 3 runs above. clang-format 23 on every changed source; every source under 800 lines (decimate.cpp 715). `.ts` regenerated (1 334 texts).
+**Verified**: Windows MSVC debug, warnings as errors: one full build after everything, then ctest: non-GPU **596/596** (`-LE gpu -j 8`; 7 `[decimate]` cases, the two UV-generation cases and the export decimation case among them), GPU **30/31** serially: `cumadh_smoke_freeze_scale2` failed once ('by-curvature': the picture did not change, 0.44 %) and passed alone; it and `cumadh_smoke_freeze` are flaky on this machine, **on the pre-merge commit fc218c3 too** (2 of 10 runs there, 2 of 10 here, a 0.1-0.16 % frame difference in a "same picture" step): TD-017. `cumadh_smoke_remesh` (with the new Auto UV / paint / undo steps) and `cumadh_smoke_project` (export dialog keyboard check with the new controls) pass; frames looked at. Release: `cumadh_remesh_bench` 3 runs above. clang-format 23 on every changed source; every source under 800 lines (decimate.cpp 715). `.ts` regenerated (1 334 texts).
 
 **Not done / left**: guide curves (other slice); Mesh > Decimate as a menu command (export
 covers the PRD's "for export"); vcomp140.dll must ship with M6's installer; on macOS QuadriFlow
@@ -477,18 +530,18 @@ is single-threaded (TD-015), so the 30 s must is unmeasured there.
 
 ### M5 slice 1: remesh and reprojection (ADR-024; branch `m5-remesh`, 2026-10-03, merged)
 
-Mesh > Remesh… (Cré extension, PRD M5): QuadriFlow vendored in `third_party/quadriflow`
+Mesh > Remesh… (Cumadh extension, PRD M5): QuadriFlow vendored in `third_party/quadriflow`
 (BSD-3-Clause-LBNL, not Apache-2 as RESEARCH said; no Boost, no `exit()`, no minisat;
-`README.cre.md`, `patches/cre.patch`), `src/remesh` (`cre_remesh`, headless and in the
+`README.cumadh.md`, `patches/cumadh.patch`), `src/remesh` (`cumadh_remesh`, headless and in the
 isolation checks): options (target quads, adaptive density, sharp edges, World/Local
 symmetry, keep the frozen region as a boundary, source level, levels to rebuild),
 reprojection of the source level's detail onto new multires levels through the bake's ray
 casting correspondence, one undoable whole-mesh swap with the paint riding along, a
-cancellable background job, the dialog and `cre --smoke-remesh`. New dependency: Eigen
+cancellable background job, the dialog and `cumadh --smoke-remesh`. New dependency: Eigen
 (vcpkg `eigen3` 5.0.1, MPL-2), plus LEMON headers (BSL-1.0) and Blender's MIT
 Boykov-Kolmogorov header vendored with QuadriFlow (RESEARCH §5).
 
-**PRD M5 musts this slice owns** (`cre_remesh_bench`, release, Ryzen 7 5800H laptop, 8 cores /
+**PRD M5 musts this slice owns** (`cumadh_remesh_bench`, release, Ryzen 7 5800H laptop, 8 cores /
 16 threads, 32 GB, quiet but for other agents' idle processes; the generated 1 997 568-triangle
 scan, `tests/remesh/remesh_test_meshes.h`, to 20 000 quads):
 
@@ -499,7 +552,7 @@ scan, `tests/remesh/remesh_test_meshes.h`, to 20 000 quads):
 | no non-manifold edges | **PASS**: 0 (and 0 boundary edges, 0 flipped) | bench; `[remesh]` tests |
 | reprojected detail differs from source < 0.2 % bbox diagonal | **PASS**: max 0.0054 %, mean 0.0003 % (both ways, nearest points; top level 1.2 M faces) | bench; test `Reprojected detail differs ... less than 0.2 % ...` (60 k triangles: max under 0.2 % while the same levels without detail miss by more than 0.5 %) |
 
-**The time must (resolved by slice 3a's pre-coarsening, above).** From 106 s (QuadriFlow as upstream, one thread) Cré's
+**The time must (resolved by slice 3a's pre-coarsening, above).** From 106 s (QuadriFlow as upstream, one thread) Cumadh's
 changes reached 31-32 s: OpenMP for the field solves (58 s), SimplicialLLT instead of SparseLU
 under `EIGEN_MPL2_ONLY` (35 s), the two-step flow (31 s). Tried and rejected, measured: LEMON
 Preflow (wrong quads), Dinic (index map 70 s), a widening region cascade (37 s), reusing the
@@ -523,13 +576,13 @@ without); the frozen border is followed within 0.06 quad sides on average, 0.16 
 edges 0.57 of the faces' in area (1.0 without; QuadriFlow's own adaptive mode changed nothing,
 LESSON-API-007).
 
-**Seen in the app** (`cre --smoke-remesh --smoke-output`, debug, validation layer on): the
+**Seen in the app** (`cumadh --smoke-remesh --smoke-output`, debug, validation layer on): the
 dialog (every field labelled), a Diffuse channel and a bump on a sphere, Remesh (866 quads, 0
 triangles, 2 levels; the new level 2 differs clearly from the old in 0.03 % of the frame), the
 new base's wireframe looked at (clean quads, edge flow bending round the bump), undo and redo
 pixel for pixel with the paint going and coming back.
 
-**Verified**: Windows MSVC debug, warnings as errors: one configure and full build, then ctest: non-GPU **570/570** (`-LE gpu -j 8`, 16 `[remesh]` cases and `cre_remesh_bench_small` among them), GPU **29/30** serially: `cre_smoke_multires` timed out in its step 16 after 243 s while the machine was loaded (other agents' processes), then **passed alone in 116 s** unchanged; `cre_smoke_remesh` passed. Release: `cre_remesh_bench` as above. clang-format 23 on every
+**Verified**: Windows MSVC debug, warnings as errors: one configure and full build, then ctest: non-GPU **570/570** (`-LE gpu -j 8`, 16 `[remesh]` cases and `cumadh_remesh_bench_small` among them), GPU **29/30** serially: `cumadh_smoke_multires` timed out in its step 16 after 243 s while the machine was loaded (other agents' processes), then **passed alone in 116 s** unchanged; `cumadh_smoke_remesh` passed. Release: `cumadh_remesh_bench` as above. clang-format 23 on every
 changed source; every source under 800 lines. `.ts` refreshed (1 243 source texts, 50 new).
 
 **Not done / left**: guide curves (the next slice; `FieldConstraints` is its hook); the vcomp140.dll OpenMP runtime must ship with M6's installer (the VC++ redistributable
@@ -538,10 +591,10 @@ has it); Irish strings untranslated as before.
 ### M5 slice 2: Auto UV (ADR-025; 2026-10-03, branch `m5-uv`, merged)
 
 xatlas (MIT, vendored with a light fork, `third_party/xatlas/FORK.md`) in a new headless
-`src/uv` (`cre_uv`): auto unwrap, protect/attract and seam masks painted with the Freeze
+`src/uv` (`cumadh_uv`): auto unwrap, protect/attract and seam masks painted with the Freeze
 brush (Mesh > UV), symmetry unwrap (ADR-012's topological mirror), packing with a margin
 into N UDIM tiles, one undoable command run as a cancellable job, the view-only UV Layout
-panel, `.cre` format version 2 (`uvControls`; v1 files still open), `cre --smoke-uv`.
+panel, `.cumadh` format version 2 (`uvControls`; v1 files still open), `cumadh --smoke-uv`.
 
 | PRD M5 must (this slice's) | Result | Evidence |
 |---|---|---|
@@ -552,7 +605,7 @@ doubled the texel density of 1 (194 -> 384 per unit); crown protect / attract mo
 length there from 7.4 to 3.2 / 11.5; a painted seam's 30 edges all cut; undo and redo
 bit-exact on every level. Timing (debug build, xatlas optimised): 3.9 s for the test head at
 2 k, mostly the packing's density search; 0.6 s for the smoke's 600-face head at 1 k.
-`cre --smoke-uv` (seen: frames and UV Layout pictures in the smoke output) passes.
+`cumadh --smoke-uv` (seen: frames and UV Layout pictures in the smoke output) passes.
 Open: TD-012 (paint is kept, not transferred, after a confirmation), TD-013 (a paint
 channel's display tiles do not grow with a re-unwrap). Not done: guide/QuadriFlow work is the
 parallel remesh slice's.
@@ -570,11 +623,11 @@ Laptop, viewport 1707 x 883; logs in the review's scratch folder):
 | VDM from a known asset reproduces the surface in Cycles and Arnold within 0.5 % of the diagonal | **PASS** | review: Cycles max 0.0159 %, rms 0.0022 %; Arnold max 0.0306 %, rms 0.0111 % (`tools/vdm_validate.py`) |
 | Normal map matches a reference bake within LSB tolerance | **PASS against a proposed threshold** | review: 99.983 % of interior texels within 1 LSB, max 4 LSB against Blender's bake. `vdm_validate.py` now fails below 99.9 % within 1 LSB or above 4 LSB: **a threshold proposed by the review for the user to confirm** |
 | 8 k paint stroke latency <= 32 ms | **PASS** (GPU path, ADR-023) | review: p95 20.0 / 18.8 ms at spacing 0.1, 21.2 / 14.5 ms at 0.25 (CPU path 2269 / 2701 and 219 / 308 ms), undo bit-exact, 0 validation errors |
-| Paint layers survive `.cre` save/load bit-exactly | **PASS** | `a project round-trips every level...` and `cre_smoke_paint` steps 9-12, on both paint paths |
+| Paint layers survive `.cumadh` save/load bit-exactly | **PASS** | `a project round-trips every level...` and `cumadh_smoke_paint` steps 9-12, on both paint paths |
 
 **Blockers**
 
-- **B1, hostile or large `.cre` exhausts memory: FIXED** (ADR-020 "Bounded reading", ADR-011
+- **B1, hostile or large `.cumadh` exhausts memory: FIXED** (ADR-020 "Bounded reading", ADR-011
   amendment). Levels are estimated from the manifest's counts against the levels' memory
   budget before any is built (the review's 2 kB probe asked for 12 GB at level 13; now
   refused in milliseconds: "it needs about N GB of memory to open (level k of "q"), more than
@@ -588,7 +641,7 @@ Laptop, viewport 1707 x 883; logs in the review's scratch folder):
   it is refused by name`, `The shown level's GPU memory is checked against the GPU budget`, `A
   level past 32-bit vertex indices is refused without a budget`, `runCatching turns what a
   thread's work throws into a failure`, `A stroke that runs out of memory is ended with the
-  failure and the worker goes on`; `cre --smoke-project` steps 'an open over the memory budget
+  failure and the worker goes on`; `cumadh --smoke-project` steps 'an open over the memory budget
   is refused' and 'a job that runs out of memory reports it' (a job that throws
   `std::bad_alloc` becomes an error message).
 - **B2, the GPU paint budgets disagree: FIXED** (ADR-023 "Memory budget" amendment). One
@@ -597,7 +650,7 @@ Laptop, viewport 1707 x 883; logs in the review's scratch folder):
   refused growth changes nothing; a cache gives its pools back; budget refusals are reported
   as such ("This stroke needed more GPU memory than the paint budget; it was painted on the
   CPU."), and a refusal stops the channel's later works until a fresh one. The review's probe
-  shape, `cre --bench-paint 1000000 --bench-strokes 10 --bench-spacing 0.25
+  shape, `cumadh --bench-paint 1000000 --bench-strokes 10 --bench-spacing 0.25
   --paint-gpu-budget <total[:pool]>` (release): at 2048 (pool = budget, a 4 GB card), 512
   and 512:256 MB: **0 fallbacks, 0 refused jobs**, undo bit-exact, p95 23.3 / 13.9 / 18.7 ms;
   at 64 MB, where one 8 k stroke's ~125 MB cannot fit, each stroke falls back once with the
@@ -605,10 +658,10 @@ Laptop, viewport 1707 x 883; logs in the review's scratch folder):
   Tests: `GPU budget: ...` (4: the headroom and every byte back, two channels on one ledger
   and a refused growth, a stroke on a pool-equals-budget GPU and at pool = budget / 2, budget
   versus lost failures), masks released after a GPU stroke (in the stroke-vs-CPU test),
-  `cre_paint_pool_equals_budget` (ctest, fails on any fallback or refused job).
-- **B3, `cre_smoke_freeze` 'show-overlay' at DPR != 1: FIXED** (ADR-014 amendment). The freeze
-  display is applied at start-up and on `VulkanViewport::scaleChanged`. `cre_smoke_freeze`
-  passes at the native 150 % and `cre_smoke_freeze_scale2` (new ctest, `QT_SCALE_FACTOR=2`).
+  `cumadh_paint_pool_equals_budget` (ctest, fails on any fallback or refused job).
+- **B3, `cumadh_smoke_freeze` 'show-overlay' at DPR != 1: FIXED** (ADR-014 amendment). The freeze
+  display is applied at start-up and on `VulkanViewport::scaleChanged`. `cumadh_smoke_freeze`
+  passes at the native 150 % and `cumadh_smoke_freeze_scale2` (new ctest, `QT_SCALE_FACTOR=2`).
   Moving the window to another monitor at run time was not driven by a test (the signal path
   is the Qt one, `screenChanged` and `DevicePixelRatioChange`).
 
@@ -629,7 +682,7 @@ Laptop, viewport 1707 x 883; logs in the review's scratch folder):
   comment is gone. A forced render-thread restart during a stroke in the real app was not
   added as a smoke: the worker test drives the same queue order deterministically.
 - **F4, `touchedKeys()` unused: FIXED** (used: a fallback marks every touched tile dirty, so the
-  CPU replay shows them again). `cre --smoke-gpu-paint`'s budget fallback now compares all 256
+  CPU replay shows them again). `cumadh --smoke-gpu-paint`'s budget fallback now compares all 256
   blocks of the display with the document. Its mutant survives on the RTX 3080 and is
   equivalent there: the replay repaints every tile the GPU painted, and a touched-but-unpainted
   tile's GPU composite equals the CPU's bit for bit on this GPU (LESSON-ARCH-009).
@@ -655,17 +708,17 @@ paint layers not held, entry cap x1024, trailing bytes ignored, layer id = nextL
 order, corner = vertex count, block order, masks never released, no tile headroom, masks take
 all, growth unreserved, cache keeps its reservation, budget failure reported as lost, abandon
 keeps the pools, jobs run mid-stroke, far plane fixed, cache evicts held images, cache never
-evicts. App (6): no start-up freeze refresh (`cre --smoke-freeze`: 10.33 % differs, the
-review's failure), job thread uncaught and open budget not passed (`cre --smoke-project`), far
-plane fixed (`cre --smoke-nav`: distance 1899, far 1732), F4's re-display (survives:
+evicts. App (6): no start-up freeze refresh (`cumadh --smoke-freeze`: 10.33 % differs, the
+review's failure), job thread uncaught and open budget not passed (`cumadh --smoke-project`), far
+plane fixed (`cumadh --smoke-nav`: distance 1899, far 1732), F4's re-display (survives:
 equivalent, above).
 
 **Verified**: Windows MSVC debug and release, warnings as errors: **582/582 each** (553 non-GPU with
-`-j 8`, then 29 GPU serially; the baseline's failing `cre_smoke_freeze` now passes, plus
-`cre_smoke_freeze_scale2`, `cre_paint_pool_equals_budget` and 23 new headless tests). Linux
+`-j 8`, then 29 GPU serially; the baseline's failing `cumadh_smoke_freeze` now passes, plus
+`cumadh_smoke_freeze_scale2`, `cumadh_paint_pool_equals_budget` and 23 new headless tests). Linux
 (Docker `cre-m4-fix-linux`, volume `cre-m2review-cache`, ubuntu 24.04, gcc 13 -Werror, Qt
 6.11.2, xvfb + lavapipe): `ctest -LE bench` **575/575** (skipped by design: the C-locale JSON
-case, Blender), `cre_smoke_freeze_scale2` and `cre_smoke_gpu_paint` included. clang 18 + libc++
+case, Blender), `cumadh_smoke_freeze_scale2` and `cumadh_smoke_gpu_paint` included. clang 18 + libc++
 18 `-fsyntax-only -Wall -Wextra -Wshadow -Werror` of 130 core, sculpt, paint, io and bake
 sources: 0 failures. Strawberry gcc -Wshadow of every changed headless source: clean.
 clang-format 23 clean on every changed file; every source under 800 lines. `.ts` refreshed
@@ -681,11 +734,11 @@ User decision for TD-011: "GPU painting + recommend NVIDIA". Painting runs on th
 default (compute passes over 64 x 64 texel tiles, composite, display blocks and mips; the CPU
 document authoritative between strokes, tiles read back while a stroke goes on and at pen-up);
 the CPU path stays as reference, as fallback (budget full, a lost readback: the stroke is
-replayed on the CPU, with a message) and as `cre --paint-cpu`. README's system requirements
+replayed on the CPU, with a message) and as `cumadh --paint-cpu`. README's system requirements
 now say "NVIDIA RTX-class GPU highly recommended (other Vulkan 1.3 GPUs supported, including
 Apple Silicon via MoltenVK)"; the PRD is unchanged.
 
-**PRD M4 must "8 k paint stroke latency <= 32 ms": PASS (ADR-023 (e)).** `cre --bench-paint
+**PRD M4 must "8 k paint stroke latency <= 32 ms": PASS (ADR-023 (e)).** `cumadh --bench-paint
 1000000 --bench-strokes 10 --bench-spacing <s> [--paint-cpu]` (release, RTX 3080 Laptop at 165
 Hz, viewport 1707 x 883, 1 M faces, one 8192 x 8192 Diffuse tile, Paint Brush 50 px, 200 Hz pen
 moving 10 px a sample; machine idle, runs in the order CPU, GPU, CPU, GPU per spacing; every run
@@ -704,12 +757,12 @@ undo bit-exact, 0 validation errors):
 
 GPU "per dab" is the paint jobs' GPU time (timestamps) over their dabs, composite and display
 included (fewer dabs per job at 0.25). The worker's batch is the CPU front half (faces gathered
-per dab on the pool, triangles binned, the pass packed: `cre_paint_bench --gpu-front 1`: 3.3 ms
+per dab on the pool, triangles binned, the pass packed: `cumadh_paint_bench --gpu-front 1`: 3.3 ms
 p50 per two-sample batch at 1920 x 1080). Optimisations measured on the way: gather and packing
 on the pool (5.6 -> 3.3 ms a batch), tiles read back while the stroke goes on (pen-up wait 40
 -> 18 ms of 77 MB), pen-up copies on the pool (apply 40-50 -> ~10 ms); p95 30.1 -> 20-22 ms.
 
-- **Equivalence with the CPU** (`cre --smoke-gpu-paint`, 64 cases: six brushes, a stamp and
+- **Equivalence with the CPU** (`cumadh --smoke-gpu-paint`, 64 cases: six brushes, a stamp and
   a stencil in five formats; eleven blend modes in 8-bit sRGB and float; Paint and Airbrush on
   64 islands shuffled in UV 1 texel apart; two fallbacks through the app's PaintStrokeJob):
   bit-identical to the CPU reference on the RTX 3080 (largest difference 0 in every layer and
@@ -726,15 +779,15 @@ on the pool (5.6 -> 3.3 ms a batch), tiles read back while the stroke goes on (p
   budget; it was painted on the CPU." (tested by the smoke's budget case).
 - **Tests**: headless `[paint][gpu]` (9: tile cache, pass layout, a GPU stroke's readbacks
   against the CPU stroke through a stand-in GPU, abandon, budget, lost readback);
-  `cre --smoke-gpu-paint` (gpu); `cre --smoke-paint` now checks the channel paints on the path
-  the app chose with no fallback, and runs twice (`cre_smoke_paint` GPU, `cre_smoke_paint_cpu`):
+  `cumadh --smoke-gpu-paint` (gpu); `cumadh --smoke-paint` now checks the channel paints on the path
+  the app chose with no fallback, and runs twice (`cumadh_smoke_paint` GPU, `cumadh_smoke_paint_cpu`):
   Save -> Open bit-exact on both paths.
 - **Mutants: 20, 19 killed** (release, executable deleted before each build; rig and log in the
   session scratchpad `mutants/`): gutter ignoring the UV coverage, padding too narrow, no gutter,
   paintOver ignoring alpha, no stroke mask, falloff index, Multiply as Screen, display not sRGB,
   division unrefined, stamp fade ignored, stencil never tiled, Clone reading fresh paint, no
   stroke-start copy, a repainted tile not read again, readbacks applied newest first, flush
-  keeping a stale cache, the channel not put on the GPU (`cre --smoke-paint`), eviction of
+  keeping a stale cache, the channel not put on the GPU (`cumadh --smoke-paint`), eviction of
   pinned tiles and an empty work clearing freshness (headless). **Survived**: a tile touched but
   never painted keeping the GPU's composite (LESSON-ARCH-009): with correctly rounded division
   `(a x c) / a` gives `c` back on this GPU, so the mutant is equivalent here; before that fix it
@@ -742,32 +795,32 @@ on the pool (5.6 -> 3.3 ms a batch), tiles read back while the stroke goes on (p
   division fix). Two seam mutants first survived the original plane (no island
   close enough): the islands fixture was added and kills them.
 - **Verified**: Windows MSVC debug and release, warnings as errors: 557 of 558 each (531
-  non-GPU with -j 8, 26 of 27 GPU serially; +11 since 547: 9 headless, `cre_smoke_paint_cpu`,
-  `cre_smoke_gpu_paint`); the failure, `cre_smoke_freeze` step 'show-overlay' (10.33 % of the
+  non-GPU with -j 8, 26 of 27 GPU serially; +11 since 547: 9 headless, `cumadh_smoke_paint_cpu`,
+  `cumadh_smoke_gpu_paint`); the failure, `cumadh_smoke_freeze` step 'show-overlay' (10.33 % of the
   frame), fails the same way on the baseline 087ee60 built from a worktree: not this slice
   (open below). Linux (Docker `cre-m4-gpupaint-linux`, volume `cre-m2review-cache`, ubuntu 24.04,
   gcc 13 -Werror, Qt 6.11.2, xvfb + lavapipe): `ctest -LE bench` 551/551 (skipped by design: the
-  C-locale JSON case, Blender), `cre_smoke_gpu_paint` and both paint smokes included. clang 18 +
+  C-locale JSON case, Blender), `cumadh_smoke_gpu_paint` and both paint smokes included. clang 18 +
   libc++ 18 `-fsyntax-only -Wall -Wextra -Wshadow -Werror` of 148 core, sculpt, paint, io, bake,
   gpu and render sources: 0 failures. gcc 13 (Strawberry) -Wshadow of every new source: clean
   after one fix (a reference to a temporary, LESSON-BUG-007). clang-format 23 clean; every
   source under 800 lines; scans pass. Vulkan validation layer on in every debug GPU test: 0
   errors.
-- **Open**: `cre_smoke_freeze` 'show-overlay' fails on this machine at the baseline too (passes
+- **Open**: `cumadh_smoke_freeze` 'show-overlay' fails on this machine at the baseline too (passes
   on Linux): needs a look outside this slice. MoltenVK not run here (no Mac): see ADR-023 and
   the report's concerns (fast math, storage buffer limits). Opacity and Incandescence paint on
   the CPU (no material shows them).
 
-### M4 export slice: `.cre` v1, OBJ/FBX export, Extract Texture Maps (ADR-020, ADR-021; merged 2026-10-02)
+### M4 export slice: `.cumadh` v1, OBJ/FBX export, Extract Texture Maps (ADR-020, ADR-021; merged 2026-10-02)
 
-- **`.cre` v1** (ADR-020, `src/io/project`; minizip-ng linked by `cre_io` alone and
+- **`.cumadh` v1** (ADR-020, `src/io/project`; minizip-ng linked by `cumadh_io` alone and
   included by `zip_archive.cpp` alone, both checked): a zip of a versioned manifest,
   versioned little-endian blobs (base mesh, 64-vertex offset blocks for base detail and
   sculpt layers, freeze masks), material and light rig JSON, camera and bookmarks, and each
   paint layer as PNG/EXR per UDIM tile (`io::encodeImage`/`decodeImage`, in memory).
   Levels are rebuilt by subdivision on load with their offsets put back; newer versions and
   damaged, truncated or foreign files are refused; written via a temp file and rename.
-- **Export** (ADR-021): OBJ + MTL and Cré's own binary FBX 7.4 writer: the shown or a
+- **Export** (ADR-021): OBJ + MTL and Cumadh's own binary FBX 7.4 writer: the shown or a
   chosen level, UVs, a material per object with its textures copied beside the file, paint
   channels as their composite (and each layer when asked) per UDIM tile, sculpt layers
   flattened or one mesh file per layer.
@@ -775,13 +828,13 @@ on the pool (5.6 -> 3.3 ms a batch), tiles read back while the stroke goes on (p
   (Ctrl+S), Save Project As, Export (Ctrl+E), all remappable; the unsaved-changes prompt
   (also before Import and on closing); Mesh > Extract Texture Maps with every
   MUDBOX_PARITY §6 option, baking on a worker with progress and cancel.
-- **PRD M4 "Paint layers survive `.cre` save/load bit-exactly": PASS.** Headless: `a
+- **PRD M4 "Paint layers survive `.cumadh` save/load bit-exactly": PASS.** Headless: `a
   project round-trips every level, layer, mask, material and paint layer bit for bit`
   (`[io][project]`; 8-bit, 16-bit and float channels, two UDIM tiles). In the app:
-  `cre_smoke_paint` steps 9-12 (strokes painted through Qt's input path, Save, New, Open:
+  `cumadh_smoke_paint` steps 9-12 (strokes painted through Qt's input path, Save, New, Open:
   every layer's properties and texels and every composite tile bit-identical, the frame
   pixel-identical to the one before saving, GPU blocks equal to the composite).
-- **FBX re-import in Blender**: `cre_fbx_export_imports_in_blender` (label `blender`)
+- **FBX re-import in Blender**: `cumadh_fbx_export_imports_in_blender` (label `blender`)
   passes with Blender 5.1.2 in Windows debug and release (counts, positions and UVs within
   1e-6, the material, each texture on its Principled BSDF input); skipped on Linux (no
   Blender), as CI.
@@ -791,14 +844,14 @@ on the pool (5.6 -> 3.3 ms a batch), tiles read back while the stroke goes on (p
   paint tiles past 1001 dropped, FBX UV index all zero, MTL map_Bump missing, layer opacity
   ignored per layer, FBX last corner not negated). The 14th, "paint composite not
   exported", did not compile there (C4100) and proved nothing; at the merge it was re-run
-  in a compiling form and is killed by `[export]` (2 of 6 cases fail) and by `cre
+  in a compiling form and is killed by `[export]` (2 of 6 cases fail) and by `cumadh
   --smoke-paint` (step 13).
 
 ### m4 merge of the export slice (2026-10-02)
 
 - **Conflicts** (six files, all "both added"): `docs/ARCHITECTURE.md` (ADR-018's paint
   amendment, then ADR-020 and ADR-021 from export, then ADR-022 from paint; numbering
-  kept), `src/app/CMakeLists.txt` (both smokes; `cre_paint` linked), `src/app/main.cpp`
+  kept), `src/app/CMakeLists.txt` (both smokes; `cumadh_paint` linked), `src/app/main.cpp`
   (`--smoke-paint`, `--bench-paint` and `--smoke-project` side by side),
   `src/app/main_window.h` (both sets of accessors and members), `tests/CMakeLists.txt` (the
   UDIM home scan and the zip include scan with the Blender check), `tests/app/CMakeLists.txt`
@@ -811,11 +864,11 @@ on the pool (5.6 -> 3.3 ms a batch), tiles read back while the stroke goes on (p
   Import clear paint by replacing the scene. The temporary `project()->paint(i)` holder and
   `setPaintSource` are gone. Save, Open, New and Export are refused while a paint stroke is
   held (B2).
-- **Tests**: `cre --smoke-paint` steps 8-14 (smoke_paint.h): refusals during a held paint
+- **Tests**: `cumadh --smoke-paint` steps 8-14 (smoke_paint.h): refusals during a held paint
   stroke, Save, New (no paint left), a fresh plane without paint, Open (bit-identical
   paint, pixel-identical frame, GPU = composite), OBJ export (`map_Kd` is the composite,
   read back bit for bit) and FBX export (names it).
-- **Mutants: 16, all killed** by `cre --smoke-paint` (debug; `cre.exe` deleted before each
+- **Mutants: 16, all killed** by `cumadh --smoke-paint` (debug; `cumadh.exe` deleted before each
   build; rig and log in the session scratchpad `m4merge2/`): save ignores the live document;
   open does not adopt; adopts onto the wrong object; export ignores the live document; the
   project or the exporter not given the paint owner (2); `sceneDocuments` hands out no
@@ -870,11 +923,11 @@ on the pool (5.6 -> 3.3 ms a batch), tiles read back while the stroke goes on (p
   `core/image/udim.h` only (a ctest scans `src`). Brush goldens moved by at most 0.02
   levels on average (Flatten), no pixel over 24; the PBR golden by 0.01; brush behaviour
   untouched (vertex counts identical).
-- **One paint owner** for the `.cre` / export branch: `PaintController::document(object)`
+- **One paint owner** for the `.cumadh` / export branch: `PaintController::document(object)`
   and `adoptDocument(object, document)`.
 
 **TD-009 resolved** (TECHNICAL_DEBT.md): the "phase outside the timers" was an accounting
-error: a batch of several strokes timed each from the batch's start (`cre --bench-stroke
+error: a batch of several strokes timed each from the batch's start (`cumadh --bench-stroke
 40000000`: 14.0 ms "per dab" against 5.0 ms of timed phases, 49 s of worker time in 18 s of
 wall time). Fixed and tested; after the fix, two runs: 4.94 / 5.22 ms per dab = samples 4.84
 / 5.11 + stroke end 0.10 + lock wait 0.0001. Not paging: resident 5.8 -> 6.1 GB, 275 k soft
@@ -882,7 +935,7 @@ faults in 18 s, 3.9-4.1 GB free. The real 40 M lag is throughput (1.47 dabs per 
 ms per dab > 5 ms), costed as TD-010 (non-critical).
 
 **PRD M4 must "8 k paint stroke latency <= 32 ms": not met at the brief's load; user
-decision asked (TD-011).** `cre --bench-paint 1000000 --bench-strokes 10` (release, RTX 3080
+decision asked (TD-011).** `cumadh --bench-paint 1000000 --bench-strokes 10` (release, RTX 3080
 Laptop at 165 Hz, viewport 1707 x 883 maximised without panels, 1 M-face plane with four UV
 islands filling the viewport's height, one 8192 x 8192 Diffuse tile, Paint Brush 50 px, 200
 Hz pen, 10 strokes of 120 samples; machine idle, configurations interleaved A B A B; undo of
@@ -901,7 +954,7 @@ backlog: about 2 dabs per pen sample at ~8 ms a dab of CPU work cannot keep up w
 samples, so batches grow to whole strokes. In B the worker runs ~19 ms batches of ~3.6
 samples: latency = waiting for the batch (~10 ms) + the batch (~19 ms) + the frame.
 Optimisations made: (1) capped strokes resolved per worker batch (one texel pass with the
-largest weight of the batch's dabs; per-face dab lists; `cre_paint_bench --batch`: per pen
+largest weight of the batch's dabs; per-face dab lists; `cumadh_paint_bench --batch`: per pen
 sample 10.0 ms at batch 1, 7.0 at 2, 5.5 at 4, against 14 ms before at 1080 px); (2) the undo
 record built per batch (pen-up 13 ms in B, was 16-24 ms + the whole stroke's copies); (3)
 only dirty 64 x 64 blocks uploaded, with their mip texels, recorded into the frame, never a
@@ -912,7 +965,7 @@ triangles at 8 k. Options for the user: accept p95 ~65 ms at 1000 px/s with spac
 fund GPU painting (3-5 d, ADR-002's deferred GPU compute).
 
 **PBR slice evidence** (m4-pbr, merged before this slice; from its report and ADR-018, not
-re-run here): `cre --bench-render --bench-generate 20000000` release, RTX 3080 Laptop, 640 x
+re-run here): `cumadh --bench-render --bench-generate 20000000` release, RTX 3080 Laptop, 640 x
 746 viewport, 4x MSAA, interleaved runs:
 
 | 20 M triangles, off screen | fps | GPU p50 |
@@ -923,7 +976,7 @@ re-run here): `cre --bench-render --bench-generate 20000000` release, RTX 3080 L
 
 Its ctest counts as reported: 439 and 434 (the split between builds is in that report).
 
-Real-app check (release, scratch profile, no other cre.exe, SendInput with the window in
+Real-app check (release, scratch profile, no other cumadh.exe, SendInput with the window in
 front; screenshots in the scratchpad's `paint-ui`, inspected): a UV sphere imported; P
 turned paint mode and lit shading on and opened the Material and Lights panels (Paint
 Tools in front); Paint > Set Up Channel (keyboard: Alt+F, Right x 4, S, Enter) made a 4096
@@ -934,10 +987,10 @@ window size (it scrolls; the menu command reaches it); the lower hemisphere show
 through it in lit shading (as before this slice).
 
 Evidence (local, 2026-10-02):
-- Windows debug and release, MSVC warnings as errors: **530/530 ctest** each (506 non-GPU + 24 GPU; the baseline was 517 = 495 + 22: +2 GPU `cre_smoke_paint`, `cre_bench_paint_small`; +11 non-GPU: TD-009 timing, UDIM numbering and agreement, the UDIM home scan, angle-weighted normals, MikkTSpace equality, partial upload equals full, the sRGB encoder, two paint layer command tests, the per-batch undo record, batching inside islands; the old area-weighting and built-in tangent tests were replaced).
+- Windows debug and release, MSVC warnings as errors: **530/530 ctest** each (506 non-GPU + 24 GPU; the baseline was 517 = 495 + 22: +2 GPU `cumadh_smoke_paint`, `cumadh_bench_paint_small`; +11 non-GPU: TD-009 timing, UDIM numbering and agreement, the UDIM home scan, angle-weighted normals, MikkTSpace equality, partial upload equals full, the sRGB encoder, two paint layer command tests, the per-batch undo record, batching inside islands; the old area-weighting and built-in tangent tests were replaced).
 - Linux (Docker `cre-m4-paintui-linux` on volume `cre-m2review-cache`, ubuntu 24.04, gcc
   13.3 `-Werror`, Qt 6.11.2, xvfb + lavapipe): **523/523 `ctest -LE bench`** (the C-locale
-  JSON case skipped by design), including `cre_smoke_paint` on lavapipe. Its first run found
+  JSON case skipped by design), including `cumadh_smoke_paint` on lavapipe. Its first run found
   a gcc `-Wshadow` error in the batch path, fixed.
 - clang 18.1.3 + libc++ 18 (`-fsyntax-only -Wall -Wextra -Wshadow -Werror`, Docker
   `cre-m4-paintui-clang`): all **127** `src/core`, `src/sculpt`, `src/io`, `src/bake`,
@@ -956,12 +1009,12 @@ Evidence (local, 2026-10-02):
   Delete's undo on top; Merge's undo leaving the lower layer merged; the properties command
   forgetting the blend (survived first: the test now checks what redo set); Duplicate's redo
   with a new id; the UDIM numbering defined elsewhere (scan ctest); and three on the GPU path
-  through `cre --smoke-paint`: the shader ignoring coverage, paint flush not sending, the
+  through `cumadh --smoke-paint`: the shader ignoring coverage, paint flush not sending, the
   undo job skipping the paint flush.
 
 ### M4 bake slice: map extraction (ADR-016, ADR-017; merged 2026-10-02)
 
-- **`src/bake` (`cre_bake`)**, Qt-, Vulkan- and codec-free (in both isolation checks and
+- **`src/bake` (`cumadh_bake`)**, Qt-, Vulkan- and codec-free (in both isolation checks and
   the include scan): normal (tangent, object), displacement, vector displacement
   (Absolute Tangent, Relative Tangent, Object, World), AO and cavity, per UDIM tile,
   against the smoothed target in MikkTSpace frames (vcpkg `mikktspace`, zlib); source
@@ -969,8 +1022,8 @@ Evidence (local, 2026-10-02):
   / Furthest inside); supersampling, conservative coverage, edge padding, progress,
   cancellation; bit-identical for any thread count (a deterministic `WorkerPool`).
 - **One image type.** A baked tile is a `BakedTile` (`bake/baked_tile.h`): a core
-  `cre::Image` (32-bit float, linear) plus its UDIM tile and per-texel coverage; the
-  bake's own float buffer is gone. Files are io's: `cre_vdm_assets` writes each tile with
+  `cumadh::Image` (32-bit float, linear) plus its UDIM tile and per-texel coverage; the
+  bake's own float buffer is gone. Files are io's: `cumadh_vdm_assets` writes each tile with
   `io::writeImage` as a float EXR named by `io::udimTilePath` (`vdm.<UDIM>.exr` ->
   `vdm.1001.exr`); the PFM files and Blender's PFM-to-EXR conversion step are gone.
   Blender reads the VDM as a tiled (UDIM) image, Arnold through `vdm.<udim>.exr`.
@@ -985,10 +1038,10 @@ PRD M4 musts, `python tools/vdm_validate.py --build build/windows-msvc-release`
 | 1. VDM from a known asset reproduces the high-res surface in Blender (Cycles) and Maya (Arnold), absolute tangent, within 0.5 % of the bbox diagonal | **pass** | Blender 5.1.2 Cycles (Vector Displacement node, Tangent, midlevel 0, scale 1; Subdivision Surface 4 levels, Keep Corners): max **0.0159 %**, RMS 0.0022 % (705 964 rendered points from 14 views; undisplaced control 2.83 %). Arnold 7.4.3.2 (`kick` from MtoA for Maya 2026; catclark 4, pin_corners, vector_map tangent XZY): max **0.0306 %**, RMS 0.0111 % (1 263 848 points; control 2.84 %). In-house applier 0.0103 %. Same as before the merge (0.016 %, 0.031 %) |
 | 2. Normal map matches a reference bake within LSB tolerance after MikkTSpace alignment | **pass** (interior) | Against Blender 5.1.2's Cycles selected-to-active bake, same cage: **99.983 %** of interior texels (844 560) within 1 LSB, max 4 LSB at three island corners; all texels including island rims 99.33 % within 1 LSB (max 34). Same as before the merge |
 
-**Open defaults** (Cré's choice, for the user to confirm or to check against Mudbox): cavity reach 2 % and AO distance 25 % of the source's
+**Open defaults** (Cumadh's choice, for the user to confirm or to check against Mudbox): cavity reach 2 % and AO distance 25 % of the source's
 bounding-box diagonal; displacement written raw (midpoint 0, scale 1: object units,
 what renderers read with midlevel 0; Normalise is an option). **Relative Tangent is
-Cré-defined** (Mudbox keeps its relative frame private): R along dP/du, G along the
+Cumadh-defined** (Mudbox keeps its relative frame private): R along dP/du, G along the
 normal scaled by sqrt(|dP/du x dP/dv|), B along dP/dv, in UV units, for stamps and
 layers, not renderers (ADR-017).
 
@@ -1008,25 +1061,25 @@ Evidence (local, 2026-10-02, merge of `m4-bake` into `m4`):
   sources clean.
 - gcc 13.2 `-Wpedantic -Wshadow -Werror` syntax check of every `src/bake` and `tests/bake`
   source (17) clean; clang-format 23.1.1 clean; every source under 800 lines; the
-  isolation checks (`cre_bake` and `cre_vdm_assets` Qt/Vulkan-free, `cre_bake` codec-free
+  isolation checks (`cumadh_bake` and `cumadh_vdm_assets` Qt/Vulkan-free, `cumadh_bake` codec-free
   at configure) and the include scan pass.
 
 ### M4 slice 1: image I/O, TD-006, the M3 test gap (2026-10-02)
 
 - **Image files** (ADR-015): OpenImageIO 3.1.14 from vcpkg, no port features
   (`tiff` pinned to ZIP + JPEG, `minizip-ng` to zlib; licences in RESEARCH §5, none GPL
-  or LGPL), linked privately by `cre_io` alone. `io/image/image_io.h` reads and writes
+  or LGPL), linked privately by `cumadh_io` alone. `io/image/image_io.h` reads and writes
   EXR (float or half; ZIP or PIZ), TIFF (8/16-bit, float; ZIP), PNG (8/16-bit), JPEG
   (8-bit); samples unconverted (alpha left unassociated); a linear/sRGB tag (TIFF has
-  no linear tag: a linear integer TIFF reads back as sRGB, documented). `cre::Image`
+  no linear tag: a linear integer TIFF reads back as sRGB, documented). `cumadh::Image`
   (`core/image/image.h`) carries images to and from bake and paint. UDIM
   (`io/image/udim.h`): tile 1001 + u + 10 v, `<UDIM>` patterns, discovery by listing.
-- **Isolation**: `cre_core` and `cre_sculpt` fail the configure step if their link
-  graph reaches an image codec; the ctest `cre_headless_sources_include_no_qt_vulkan_or_codecs`
+- **Isolation**: `cumadh_core` and `cumadh_sculpt` fail the configure step if their link
+  graph reaches an image codec; the ctest `cumadh_headless_sources_include_no_qt_vulkan_or_codecs`
   scans `src/core`, `src/sculpt`, `src/bake`, `src/paint` for Qt, Vulkan or codec includes.
 - **Stamps and stencils** are decoded by io/image (`app/alpha_shelf.cpp`); QImage no
   longer reads image files. 8-bit files keep their exact bytes (stamp goldens unchanged);
-  16-bit and float files go through floats. `cre --smoke-stamps` now adds a 16-bit TIFF
+  16-bit and float files go through floats. `cumadh --smoke-stamps` now adds a 16-bit TIFF
   stamp and a float EXR stencil and checks both hold strokes back: closes M3's open
   §5 item (TIFF needed an undeployed Qt plugin, EXR was not read).
 - **TD-006 resolved** (ADR-009 amended): on dense levels a base face is cut into cells
@@ -1061,7 +1114,7 @@ have 1 024 faces, so nothing is cut; `--bench-stroke 5000000` (3 pairs) patched 
 ~23 k vertices per batch and latency p95 15.4-23.1 before against 20.1-23.8 after, noise
 of the shared machine.
 
-`cre --bench-stroke 40000000` (3 interleaved pairs; 200 Hz pen, 20 strokes): at 40 M the
+`cumadh --bench-stroke 40000000` (3 interleaved pairs; 200 Hz pen, 20 strokes): at 40 M the
 worker falls seconds behind the pen in both builds, so the end-to-end latency is
 backlog, not dab cost (p95 12.8-25.7 s before, 6.0-13.6 s after). Per editing dab: find
 3.2-5.2 -> 2.7-3.9 ms, write 4.1-5.6 -> 2.5-3.4 ms; worker time per dab 31-55 -> 15-31 ms;
@@ -1074,7 +1127,7 @@ here) costs more than the patches did. **Open**, not chased in this slice: TD-00
 Evidence (local, 2026-10-02):
 - Windows debug and release, MSVC warnings as errors: **403/403 ctest** each (383 before:
   +4 image type, +10 image files, +3 UDIM, +1 BVH cells, +1 layer command, +1 include
-  scan). Debug was run `-j 4`: `cre_smoke_nav` lost
+  scan). Debug was run `-j 4`: `cumadh_smoke_nav` lost
   focus to a parallel GUI test once and passed alone; release ran the GPU tests serially.
 - Linux (Docker `cre-m4-s1-linux` on volume `cre-m2review-cache`, ubuntu 24.04, gcc 13.3
   `-Werror`, Qt 6.11.2, xvfb + lavapipe; OpenImageIO built into the volume's vcpkg cache
@@ -1112,7 +1165,7 @@ follow-ups). What changed:
   hidden controls. A panel's content is now disabled while it is off screen. View >
   <panel> shows the panel, brings its tab to the front and focuses its first control
   (same command ids, so saved hotkeys still apply); View > Close Panel closes the focused
-  one. `cre --smoke-nav` triggers every panel command and walks a full Tab round from each
+  one. `cumadh --smoke-nav` triggers every panel command and walks a full Tab round from each
   panel: every stop must be shown, have a visible region and be the topmost widget there
   (54-64 stops per round).
 - **B2 stamped-stroke latency** (`core/math/worker_pool.h`, `sculpt/dab_alpha.h`): the
@@ -1124,19 +1177,19 @@ follow-ups). What changed:
   platform style, draws every check box indicator with the item delegate's code: a
   1.5-pixel text-coloured outline (84 pixels at 3:1 or more against the #f3f3f3 window;
   the Windows 11 style's own box reached 1) and a black or white tick on the selection
-  fill (#0067c0, 5.11:1 on the window; 18 tick pixels). `cre --smoke-nav` measures a plain
+  fill (#0067c0, 5.11:1 on the window; 18 tick pixels). `cumadh --smoke-nav` measures a plain
   QCheckBox.
 - **F2 stencil from the keyboard**: Position X/Y, Angle and Scale spin boxes in the
-  Stencils panel, in step with the S+drags both ways. `cre --smoke-stamps` checks they show
+  Stencils panel, in step with the S+drags both ways. `cumadh --smoke-stamps` checks they show
   the dragged placement and that Up in each moves, turns and scales the stencil.
 - **F3 whole-level layer toggle**: listing a layer's vertices, flagging their BVH leaves
-  and allocating the patch now run in parallel; `cre --bench-layers --bench-band <percent>`
+  and allocating the patch now run in parallel; `cumadh --bench-layers --bench-band <percent>`
   measures any coverage. Still over 100 ms at full coverage: **user decision** (below).
 - **F4 commands during a job**: every layer command and Freeze's whole-level commands
   refuse before reading the stack when a job or stroke runs (`refuseWhileBusy`, now
   public); the Layers panel disables its commands and controls on `busyChanged`;
-  `toggleVisible`/`toggleLocked` null-check the layer. `cre --smoke-concurrency` fires all
-  14 during a layer job: each only says Cré is busy, the stack is unchanged, every panel
+  `toggleVisible`/`toggleLocked` null-check the layer. `cumadh --smoke-concurrency` fires all
+  14 during a layer job: each only says Cumadh is busy, the stack is unchanged, every panel
   command is disabled.
 - **F5 docs**: this block; ADR-014's stale "stamps and stencils do not modulate it yet"
   replaced; ADR-011 gains the pool; TD-001/004/005/006 re-owned (TECHNICAL_DEBT.md).
@@ -1168,7 +1221,7 @@ follow-ups). What changed:
   `std::atomic_ref`, which libc++ before 19 lacks.
 - Also: `.ts` refreshed (26 new strings, Irish untranslated); `level_controller.cpp`'s
   non-ASCII strings had been double-encoded by a PowerShell edit during the split and
-  were repaired (LESSON-BUILD-015; Linux `cre_smoke_multires` caught it).
+  were repaired (LESSON-BUILD-015; Linux `cumadh_smoke_multires` caught it).
 
 Evidence (local, 2026-10-02, HEAD after the fixes):
 - Windows debug and release, MSVC warnings as errors: **383/383 ctest** each (375 before:
@@ -1195,7 +1248,7 @@ Evidence (local, 2026-10-02, HEAD after the fixes):
   LESSON-TEST-017); the reviewer's `refreshFinals_not_written` survivor was not in this
   list and is still open.
 
-Stamped strokes (B2; `cre --bench-stroke 5000000`, release, RTX 3080 Laptop, 165 Hz,
+Stamped strokes (B2; `cumadh --bench-stroke 5000000`, release, RTX 3080 Laptop, 165 Hz,
 200 Hz synthetic pen, Scales stamp following the stroke, Noise stencil tiled; worker ms
 per editing dab and end-to-end latency p95 in ms; the five rounds whose plain run was not
 disturbed by other load, each round all configurations back to back):
@@ -1220,7 +1273,7 @@ in the factors. **User decision**: accept this, or plan a deeper change (an 8-bi
 read through a 256-entry table, which keeps the bits, and one matrix multiply for the
 stencil's projection, which changes its rounding and the stencil golden).
 
-Whole-level layer toggle (F3): `cre --bench-layers 5000000 [--bench-band
+Whole-level layer toggle (F3): `cumadh --bench-layers 5000000 [--bench-band
 100]`, release, 165 Hz, 40 toggles a run, toggle request to submission of the frame showing
 it (and to the command back on the history), p50 / p95 / max ms, rounds back to back:
 
@@ -1269,13 +1322,13 @@ whole-level layers miss 100 ms by about a factor of three.
 
 Evidence (local, 2026-10-01):
 - Windows debug, MSVC warnings as errors: **363/363 ctest** (347 before: +15 headless
-  cases, `cre_smoke_freeze`). Release: **363/363 ctest**.
+  cases, `cumadh_smoke_freeze`). Release: **363/363 ctest**.
 - Linux (Docker `cre-m3-freeze-linux` on volume `cre-m2review-cache`, ubuntu 24.04, gcc
   13.3 `-Werror`, Qt 6.11.2, xvfb + lavapipe): **359/359 `ctest -LE bench`** at commit
-  a2d7bec (before the test-only commit 5251883), `cre_smoke_freeze` included.
+  a2d7bec (before the test-only commit 5251883), `cumadh_smoke_freeze` included.
 - gcc `-Wshadow -Werror` syntax check of every changed C++ file; clang-format 23 clean;
-  every file under 800 lines (largest `level_controller.cpp`, 721); `cre_core` /
-  `cre_sculpt` Qt- and Vulkan-free (`cre_headless_imports_no_qt_or_vulkan`).
+  every file under 800 lines (largest `level_controller.cpp`, 721); `cumadh_core` /
+  `cumadh_sculpt` Qt- and Vulkan-free (`cumadh_headless_imports_no_qt_or_vulkan`).
 - PRD M3 must: `Frozen vertices move exactly 0.0 under every brush with and without
   symmetry and layers`: 18 brushes x {off, World X, Topological} x {base detail, layer}
   = 108 runs on a half-frozen relief sphere (level 2): every frozen vertex's position,
@@ -1290,15 +1343,15 @@ Evidence (local, 2026-10-01):
   re-recording; no propagation, Catmull-Clark propagation; no dirty leaves, patch without
   the mask; border, curvature union and scale; Invert command; the worker routing Freeze
   to the engine; GPU patch without the mask, overlay without stripes, Show Freeze ignored
-  (the last three by `cre --smoke-freeze`). Two first survived (the write filter, engine
+  (the last three by `cumadh --smoke-freeze`). Two first survived (the write filter, engine
   and symmetric) because a zero weight already kept every bit; the must test now also
   checks the undo record (LESSON-TEST-024). One first failed to build (an unused
   variable) and was rewritten.
-- Screenshots (`cre --smoke-freeze --smoke-output`, session scratchpad `freeze/`, looked
+- Screenshots (`cumadh --smoke-freeze --smoke-output`, session scratchpad `freeze/`, looked
   at): `freeze_01_all-frozen.png` the whole sphere blue with diagonal stripes;
   `freeze_08_curvature.png` the rim of a bump frozen and striped, the rest plain.
 - Real app (release, fresh scratch profile, real keyboard and mouse input, no other
-  `cre.exe`; frames in the session scratchpad `freeze/real/`, looked at): quad_sphere.obj,
+  `cumadh.exe`; frames in the session scratchpad `freeze/real/`, looked at): quad_sphere.obj,
   Shift+D x2, Alt+M F I (Invert Freeze: the sphere blue and striped, "Inverted the freeze
   of quad_sphere at level 2"), a Sculpt drag across it: nothing moved; Alt+M F C (Clear),
   the same drag raised a ridge; Ctrl+Z x3 back to the plain sphere ("Undid Invert
@@ -1307,7 +1360,7 @@ Evidence (local, 2026-10-01):
   default key); headless tests and the worker cover it.
 
 Open (M3 slice 3): whether Mudbox carries a mask between existing levels when stepping
-(Cré: per level, inherited only when a level is added); Mudbox's default Freeze
+(Cumadh: per level, inherited only when a level is added); Mudbox's default Freeze
 strength; "freeze border of level" read as the mesh's open border; Ctrl+F freeze from
 selection (§7 should; no selection yet). (The Freeze brush ignoring stamps and stencils,
 TD-008, is resolved in M3 slice 2.)
@@ -1340,22 +1393,22 @@ M3 acceptance (PRD §6):
 
 | # | Criterion | Status |
 |---|---|---|
-| 1 | 10 layers at level 5 on a 5 M mesh: toggling visibility < 100 ms | **pass** (release, RTX 3080 Laptop, 165 Hz, `cre --bench-layers 5000000`): toggle request to submission of the frame showing it, 40 toggles of layers of ~750 k vertices each on a 5 017 600-face level: p50 66.4 / p95 87.2 / max 91.1 ms and p50 64.9 / p95 69.2 / max 71.6 ms (two runs); after every layer is shown again the level is bit-identical to before. The first version took p50 241 / p95 1036 ms (ADR-013 "Performance"). Layers: 99 MB (dense would be 602 MB). Re-measured after the review fixes (2026-10-02): p95 60.9-84.3 ms; whole-level layers (`--bench-band 100`) p95 291-313 ms, over budget (**user decision**, M3 review fixes above) |
-| 2 | Editing level 1 with a layer at level 5 preserves the layer's detail (visual + numeric) | **pass**: numeric, `Editing level 1 with a layer at level 5 preserves the layer's detail (numeric)` (partial and full re-smoothing: every layer offset bit-identical, every level-5 final exactly the new smoothed surface plus the same layered offsets); in the app, `cre --smoke-layers` checks the same and saves frames (`layers_15_level5-after-level1-edit.png`: the level-1 bulge on the right with the level-5 ripples running across it unchanged; looked at) |
+| 1 | 10 layers at level 5 on a 5 M mesh: toggling visibility < 100 ms | **pass** (release, RTX 3080 Laptop, 165 Hz, `cumadh --bench-layers 5000000`): toggle request to submission of the frame showing it, 40 toggles of layers of ~750 k vertices each on a 5 017 600-face level: p50 66.4 / p95 87.2 / max 91.1 ms and p50 64.9 / p95 69.2 / max 71.6 ms (two runs); after every layer is shown again the level is bit-identical to before. The first version took p50 241 / p95 1036 ms (ADR-013 "Performance"). Layers: 99 MB (dense would be 602 MB). Re-measured after the review fixes (2026-10-02): p95 60.9-84.3 ms; whole-level layers (`--bench-band 100`) p95 291-313 ms, over budget (**user decision**, M3 review fixes above) |
+| 2 | Editing level 1 with a layer at level 5 preserves the layer's detail (visual + numeric) | **pass**: numeric, `Editing level 1 with a layer at level 5 preserves the layer's detail (numeric)` (partial and full re-smoothing: every layer offset bit-identical, every level-5 final exactly the new smoothed surface plus the same layered offsets); in the app, `cumadh --smoke-layers` checks the same and saves frames (`layers_15_level5-after-level1-edit.png`: the level-1 bulge on the right with the level-5 ripples running across it unchanged; looked at) |
 | 3 | Frozen vertices move 0.0 under any brush | **pass**: `Frozen vertices move exactly 0.0 under every brush with and without symmetry and layers` (18 brushes x 3 symmetry modes x base/layer, positions, base detail and layer offsets bit-identical, frozen vertices absent from the undo record; Windows debug and release, Linux); real app: a Sculpt drag over an inverted (fully frozen) sphere moved nothing (M3 slice 3) |
 | 4 | Stamp/stencil behaviours (§5) | **pass except one item** (branch `m3-integrate`): 14 of §5's 15 items automated (checklist below); "Lock to camera" is not implemented and no longer stored (§5 does not say what it does: **user decision**, M3 review fixes); the Mudbox feel of the drags, overlay and default stamps needs the user's check |
 | deliverable | create, delete, duplicate, merge, opacity, mute, lock, per-level stacks, offsets per D7 | **in**; §7's Merge Visible, Flatten, solo, drag reordering and per-level tabs are not (open) |
 
 Evidence (local, 2026-10-01):
 - Windows debug and release, MSVC warnings as errors: **308/308 ctest** each (291 before:
-  +13 headless test cases, `cre_smoke_layers`, `cre_bench_layers_small`, and the
+  +13 headless test cases, `cumadh_smoke_layers`, `cumadh_bench_layers_small`, and the
   concurrency smoke's new layer part).
 - Linux (Docker `cre-m3-layers-linux` on volume `cre-m2review-cache`, ubuntu 24.04, gcc
   13.3 `-Werror`, Qt 6.11.2, xvfb + lavapipe): **304/304 `ctest -LE bench`** (the C-locale
-  JSON case skipped by design), `cre_smoke_layers` and the concurrency smoke included.
+  JSON case skipped by design), `cumadh_smoke_layers` and the concurrency smoke included.
 - gcc `-Wshadow -Werror` syntax check of every changed file; clang-format 23 clean; every
-  file under 800 lines (largest `level_controller.cpp`, 708); `cre_core` / `cre_sculpt`
-  Qt- and Vulkan-free (`cre_headless_imports_no_qt_or_vulkan`).
+  file under 800 lines (largest `level_controller.cpp`, 708); `cumadh_core` / `cumadh_sculpt`
+  Qt- and Vulkan-free (`cumadh_headless_imports_no_qt_or_vulkan`).
 - Mutants (14, debug, executables and `.ilk` deleted before each build), all killed: a
   layer write not divided by the opacity; hidden layers still summed; hiding recomputing
   no vertex; merge ignoring the lower opacity; strokes of different layers merged by the
@@ -1363,13 +1416,13 @@ Evidence (local, 2026-10-01):
   taking writes; undoing a delete putting the layer on top; undoing a duplicate keeping
   the used id; a parallel patch group summing the next group's vertices; a stroke into a
   layer writing the base detail; a layer command ignoring a stroke in flight
-  (`cre_smoke_concurrency`); a layer command sending no GPU patch (`cre_smoke_layers`).
+  (`cumadh_smoke_concurrency`); a layer command sending no GPU patch (`cumadh_smoke_layers`).
   Three first survived and made the tests stronger: the preservation test now uses a
   base where the level-1 edit re-smooths in part (and checks it did), the 50-operation
   undo test compares every intermediate state, and the duplicate/delete test checks the
   restored order. Rig and results: session scratchpad `layers/mutate.py`,
   `layers/mutants*.json`.
-- Real app (release, fresh scratch profile, real input, no other `cre.exe`; frames in the
+- Real app (release, fresh scratch profile, real input, no other `cumadh.exe`; frames in the
   session scratchpad `layers/real/`): quad_sphere.obj, Shift+D x3, Mesh > Sculpt Layers >
   New Layer three times with a stroke on each (Ctrl on the second), Show or Hide (the
   third ridge goes and comes back), Merge Down ("Merged sculpt layer “Layer 3” into
@@ -1381,7 +1434,7 @@ Evidence (local, 2026-10-01):
 Open (M3 slice 1): the right dock column now holds five panels and the Layers panel gets
 about one list row at the default window size (layout decision); MUDBOX_PARITY §7's Merge
 Visible, Flatten, solo, drag reordering and per-level tabs; layers on level 0; whether
-Mudbox scales strokes on a faded layer (Cré lands them where aimed); TD-006.
+Mudbox scales strokes on a faded layer (Cumadh lands them where aimed); TD-006.
 
 ### M3 slice 2: stamps, stencils, brush presets in the stroke engine and the UI (2026-10-01)
 
@@ -1415,13 +1468,13 @@ Mudbox scales strokes on a faded layer (Cré lands them where aimed); TD-006.
   so all stay in view (smoke-checked at 1366 x 768 and 1920 x 1080).
 - **UI fix**: a selected row's visibility check box (Objects, Layers) is drawn by the item
   delegate on Base with a tick; the Windows 11 style's tick did not show there (an
-  accent box on the accent selection: "empty box"). `cre --smoke-stamps` measures the tick.
+  accent box on the accent selection: "empty box"). `cumadh --smoke-stamps` measures the tick.
 
 MUDBOX_PARITY §5 checklist:
 
 | §5 item | Status | Evidence |
 |---|---|---|
-| Stamp library panel of image alphas | pass (PNG, TIFF, EXR; M4 slice 1) | `cre --smoke-stamps` libraries: every default image listed with a thumbnail; a 16-bit TIFF user stamp and a float EXR user stencil are listed and hold strokes back (decoded by io/image, ADR-015). A file that cannot be decoded is skipped with a warning |
+| Stamp library panel of image alphas | pass (PNG, TIFF, EXR; M4 slice 1) | `cumadh --smoke-stamps` libraries: every default image listed with a thumbnail; a 16-bit TIFF user stamp and a float EXR user stencil are listed and hold strokes back (decoded by io/image, ADR-015). A file that cannot be decoded is skipped with a warning |
 | Stamp user folders | pass | smoke: an image added to `<config>/stamps` is listed and used by a stroke |
 | Rotate fixed / follow stroke / random | pass | `stamp_test.cpp` (core); golden `brush_sculpt_stamp.json` (follow stroke); determinism test (random) |
 | Scale | pass | `stamp_test.cpp`; `A stamp multiplies each vertex's weight by the alpha under it` (scale 1.5) |
@@ -1452,34 +1505,34 @@ results are in the session scratchpad (`fix/mutate.py`, `fix/mutants.json`).
 
 | Item | Fix | Test (fails on the mutant) |
 |---|---|---|
-| B1 quit during or just after a stroke (use-after-free or hang) | workers share ownership of the scene (aliasing `shared_ptr`) and the mesh lock; the undo job too; `MainWindow::stopBackgroundWork` (close, destructor, `main()` after `exec()`) ends, waits for and joins the stroke worker and level job before any child dies (ADR-011 "Lifetime") | `cre_smoke_quit_mid_stroke_1`..`_5` (the event loop ends right after a release, the worker held behind the lock; no stroke may be in flight when the viewport goes; each run exits 0 in about 2 s, timeout 60 s) - mutant "window does not stop the workers": FAIL "a stroke was still in flight when the viewport was destroyed"; `The worker keeps the mesh and its lock alive while it uses them` - mutant "non-owning mesh pointer" |
-| B2 Import during undo/redo or a level job | Import refused with a status message and disabled while a stroke, level command, undo or redo is in flight (`sceneChangeRefused`); undo/redo lend their command (`UndoStack::beginUndo`/`finishStep`), and a lent stack refuses every change, clear included (ADR-010 "Threads") | `cre_smoke_concurrency` (undo held behind the lock, then Import: refused, history intact, undo bit-exact, Import works once idle) - mutant "no busy check"; `A lent command blocks every change of the stack until it is settled` - mutant "clear while lent" |
-| F1 one-writer tests | new headless and app tests | `The worker writes the mesh only while it holds the mesh lock` - mutant "never takes the lock" (survived the review); `A stroke is in progress until its finished callback has returned` - mutant "counter dropped before the callback" (survived the review); `cre_smoke_concurrency` part 1 (undo, Add Level, Import during a held stroke) - mutant "level commands ignore a stroke" |
+| B1 quit during or just after a stroke (use-after-free or hang) | workers share ownership of the scene (aliasing `shared_ptr`) and the mesh lock; the undo job too; `MainWindow::stopBackgroundWork` (close, destructor, `main()` after `exec()`) ends, waits for and joins the stroke worker and level job before any child dies (ADR-011 "Lifetime") | `cumadh_smoke_quit_mid_stroke_1`..`_5` (the event loop ends right after a release, the worker held behind the lock; no stroke may be in flight when the viewport goes; each run exits 0 in about 2 s, timeout 60 s) - mutant "window does not stop the workers": FAIL "a stroke was still in flight when the viewport was destroyed"; `The worker keeps the mesh and its lock alive while it uses them` - mutant "non-owning mesh pointer" |
+| B2 Import during undo/redo or a level job | Import refused with a status message and disabled while a stroke, level command, undo or redo is in flight (`sceneChangeRefused`); undo/redo lend their command (`UndoStack::beginUndo`/`finishStep`), and a lent stack refuses every change, clear included (ADR-010 "Threads") | `cumadh_smoke_concurrency` (undo held behind the lock, then Import: refused, history intact, undo bit-exact, Import works once idle) - mutant "no busy check"; `A lent command blocks every change of the stack until it is settled` - mutant "clear while lent" |
+| F1 one-writer tests | new headless and app tests | `The worker writes the mesh only while it holds the mesh lock` - mutant "never takes the lock" (survived the review); `A stroke is in progress until its finished callback has returned` - mutant "counter dropped before the callback" (survived the review); `cumadh_smoke_concurrency` part 1 (undo, Add Level, Import during a held stroke) - mutant "level commands ignore a stroke" |
 | F2 straddle "nearer copy wins" | test on level 3 with a stroke 2 px from the plane, checking first that vertices on the far side are reached | `Where both copies reach a vertex off the plane, the nearer copy moves it` - mutant "always the primary" (survived the review) |
 | F3 Grab/Smear under Topological and Tangent | tests | `Grab and Smear with Topological symmetry pull a posed head's partners as far` - mutant "live instead of latched positions" (survived the review); `... with Tangent symmetry leave the sphere mirrored` |
-| F4 Alt mnemonics into scrolling panels | `keepFocusInView` on the Sculpt Tools and Falloff scroll areas scrolls the whole focused control into view (ensureWidgetVisible showed only a spin box's caret, LESSON-UI-010) | `cre --smoke-nav` UI checks: every labelled panel control reached by its Alt mnemonic from the panel's far end, in view and under no other dock; 6 of 6 needed a scroll |
-| F5 memory guard and the history | the history's bytes count against the new-level budget (`fitsBudget(..., heldElsewhere)`); the refusal says what the history holds; chosen over trimming or offering to drop history (ADR-010) | `The memory guard counts the level a deleted level's history entry holds` - mutant "ignores the history"; `cre --smoke-multires` step `budget-counts-history` |
-| F6 curve editor announcements | QAccessibleValueInterface (the selected point) and QAccessibleValueChangeEvent on every edit and selection; the description stays | `cre --smoke-nav` curve editor check: an arrow key raises ValueChanged and DescriptionChanged for the editor; the value is the selected point |
+| F4 Alt mnemonics into scrolling panels | `keepFocusInView` on the Sculpt Tools and Falloff scroll areas scrolls the whole focused control into view (ensureWidgetVisible showed only a spin box's caret, LESSON-UI-010) | `cumadh --smoke-nav` UI checks: every labelled panel control reached by its Alt mnemonic from the panel's far end, in view and under no other dock; 6 of 6 needed a scroll |
+| F5 memory guard and the history | the history's bytes count against the new-level budget (`fitsBudget(..., heldElsewhere)`); the refusal says what the history holds; chosen over trimming or offering to drop history (ADR-010) | `The memory guard counts the level a deleted level's history entry holds` - mutant "ignores the history"; `cumadh --smoke-multires` step `budget-counts-history` |
+| F6 curve editor announcements | QAccessibleValueInterface (the selected point) and QAccessibleValueChangeEvent on every edit and selection; the description stays | `cumadh --smoke-nav` curve editor check: an arrow key raises ValueChanged and DescriptionChanged for the editor; the value is the selected point |
 | F7 Preset follows the curve | the matching preset, or Custom | curve editor check: Custom after an edit, the preset's own index after setting it |
 | F8 dead code | removed `pickArmed`, `choiceBox`, `statusLabel`, `brushCursorShown`, `isDirty`, `leafOfRank`, `baseFaceCount`, `facesScanned`, `CommandGroup`/`beginGroup`/`endGroup`, `VulkanViewport::meshLock()`; `undoBudgetForRam` now sets the history's cap (an eighth of RAM); `setListener` drives the Edit menu | build |
-| F9 bench_dab | retired; its per-phase cost (find, brush, write per editing dab) is in `--bench-stroke`'s `worker.msPerEditingDab`; `--smoke-dirty-upload` records its dab on the history; stale comments fixed | `cre_bench_stroke_small`, `cre_smoke_dirty_upload` |
-| F10 steady stroke, smoothing, spacing UI | Sculpt Tools: Dab spacing (% of radius), Steady stroke + String length, Stroke smoothing, per brush, `tr()`, .ts refreshed | `cre --smoke-nav` UI checks: controls are Tab stops, set the brush, follow the brush |
+| F9 bench_dab | retired; its per-phase cost (find, brush, write per editing dab) is in `--bench-stroke`'s `worker.msPerEditingDab`; `--smoke-dirty-upload` records its dab on the history; stale comments fixed | `cumadh_bench_stroke_small`, `cumadh_smoke_dirty_upload` |
+| F10 steady stroke, smoothing, spacing UI | Sculpt Tools: Dab spacing (% of radius), Steady stroke + String length, Stroke smoothing, per brush, `tr()`, .ts refreshed | `cumadh --smoke-nav` UI checks: controls are Tab stops, set the brush, follow the brush |
 | F11 docs | this section, the symmetry section and the M2 table below; TD-006 re-owned to M3 | - |
-| F12 plausible races | `LevelMirrors` keeps the base map apart (read by the panel while the worker extends levels); a starting render thread uploads under the mesh lock | `The topological mirror propagates to subdivision level 2` (addresses stable) - mutant "levels in a vector"; `cre_smoke_concurrency` part 3 (no frame while the lock is held) - mutant "no lock at start-up" |
+| F12 plausible races | `LevelMirrors` keeps the base map apart (read by the panel while the worker extends levels); a starting render thread uploads under the mesh lock | `The topological mirror propagates to subdivision level 2` (addresses stable) - mutant "levels in a vector"; `cumadh_smoke_concurrency` part 3 (no frame while the lock is held) - mutant "no lock at start-up" |
 
 Evidence (RTX 3080 Laptop, local, 2026-09-30):
 - Windows debug and release, MSVC warnings as errors: **291/291 ctest** each (281 before:
   +8 headless test cases, -3 removed with the unused group API, +6 smoke entries
-  (concurrency, quit x5), -1 `cre_bench_dab_small`).
+  (concurrency, quit x5), -1 `cumadh_bench_dab_small`).
 - Linux (Docker volume `cre-m2review-cache`, ubuntu 24.04, gcc 13.3, `-Werror`, xvfb +
   lavapipe, Qt 6.11.2 via aqt): **288/288 ctest -LE bench** (one test case skipped by
   design: the C-locale JSON case), including the concurrency and five quit smokes.
 - Mutants (12, each built after deleting the executable and every `.ilk`): all killed,
   the review's four survivors included (never taking the lock, finishing before the
   callback, always-primary straddle, live instead of latched positions).
-- clang-format clean; every source file under 800 lines; `cre_core` / `cre_sculpt` stay
-  Qt- and Vulkan-free (`cre_headless_imports_no_qt_or_vulkan`).
-- Real app (release, fresh scratch profile per run, real input, no other `cre.exe`):
+- clang-format clean; every source file under 800 lines; `cumadh_core` / `cumadh_sculpt` stay
+  Qt- and Vulkan-free (`cumadh_headless_imports_no_qt_or_vulkan`).
+- Real app (release, fresh scratch profile per run, real input, no other `cumadh.exe`):
   quad_sphere.obj, Shift+D to level 4 (393 k faces), a drag across the viewport and
   Alt+F4 at once, five times: exit 0 each, 268-312 ms after Alt+F4. Alt+Y, Alt+Z, Alt+G,
   Alt+Y at the default window size: the focused Mirror list, Size and Strength sliders
@@ -1514,7 +1567,7 @@ Evidence (RTX 3080 Laptop, local, 2026-09-30):
   from a per-stroke splitmix64 seed (Spray); latching brushes get the latched set's
   normal (Smear). Ctrl inverts every brush but Grab and Smear; Shift smooths with any.
 
-  | Brush | Behaviour (Cré's reading of §3) | Defaults (Size, Strength; other) |
+  | Brush | Behaviour (Cumadh's reading of §3) | Defaults (Size, Strength; other) |
   |---|---|---|
   | Pinch | toward the stroke's centre line in the dab's plane, min(1, 0.5 w) per dab | 15, 25 |
   | Flatten | toward the first dab's plane (locked), both sides, min(1, w) | 15, 25 |
@@ -1538,7 +1591,7 @@ Evidence (RTX 3080 Laptop, local, 2026-09-30):
   Grab along normal, Ctrl+Shift.
 - **Golden tests**: `tests/golden/brush_<id>.json` and `.png` for the 14; relief brushes
   run on the Sculpt ridge (`"after"`), Fill fills the Knife groove (LESSON-TEST-015),
-  Smear drags across the ridge, Imprint is one click. `cre --golden-brushes` shows each
+  Smear drags across the ridge, Imprint is one click. `cumadh --golden-brushes` shows each
   fixture after its baseline and hides the panels first (LESSON-UI-009). References
   looked at: Pinch sharpens the ridge; Flatten raises a planar shelf along it; Foamy a
   soft rounded ridge; Spray a scatter of bumps; Repeat a row of beads; Imprint one round
@@ -1565,11 +1618,11 @@ Evidence (RTX 3080 Laptop, local, 2026-09-30):
 Evidence (RTX 3080 Laptop, local):
 - Debug and release 261/261 ctest (253 before; +8 operator and engine-hook test cases),
   MSVC warnings as errors; gcc 15 `-Wshadow -Werror` syntax check of every changed
-  file; clang-format; every file under 800 lines; `cre_core` / `cre_sculpt` untouched
+  file; clang-format; every file under 800 lines; `cumadh_core` / `cumadh_sculpt` untouched
   by Qt or Vulkan.
 - Mutations (executables deleted before each build): of 16 brush mutants, 15 are killed
   by the position golden; the 16th (Imprint applying every dab) survives it, because
-  its fixture is one click, and is killed by the Imprint operator test. The image half (`cre
+  its fixture is one click, and is killed by the Imprint operator test. The image half (`cumadh
   --golden-brushes`) killed none of the 5 mutants tried with it (Pinch pushing, Flatten
   per dab, Spray scattering 2, Imprint every dab, Fill at half gain): its tolerance
   (mean ≤ 2 levels, ≤ 1 % of pixels over 24) is far above what a changed brush shape
@@ -1625,16 +1678,16 @@ Evidence (RTX 3080 Laptop, local):
   while the render thread waits for its fence and image go into that frame.
 - **Golden tests** (PRD M2 criterion 1): `tests/golden/brush_<id>.json` (a recorded
   stroke, camera, preset and the positions it leaves on the level-3 quad sphere;
-  `sculpt/stroke_fixture.h`), checked per vertex in `cre_headless` (tolerance 1e-5 world
-  units, a thousandth of an edge; bit-exact locally), and `cre --golden-brushes`
-  (ctest `cre_golden_brushes`, gpu) renders them and compares with
+  `sculpt/stroke_fixture.h`), checked per vertex in `cumadh_headless` (tolerance 1e-5 world
+  units, a thousandth of an edge; bit-exact locally), and `cumadh --golden-brushes`
+  (ctest `cumadh_golden_brushes`, gpu) renders them and compares with
   `tests/golden/brush_<id>.png` (200x150 reduction of the central 4:3 frame; mean
   difference ≤ 2 levels, ≤ 1 % of pixels over 24). `tools/regen_golden.py brushes
   [--images]`. Smooth's fixture smooths the Sculpt ridge (`"after"`).
 
 Evidence (RTX 3080 Laptop, 32 GB, local):
 - Debug and release 253/253 ctest (201 before the slice; +34 undo tests from the
-  branch, +4 merge tests, +11 sculpt tests, `cre_golden_brushes`, `cre_bench_stroke_small`).
+  branch, +4 merge tests, +11 sculpt tests, `cumadh_golden_brushes`, `cumadh_bench_stroke_small`).
 - Mutations, each killed (executables deleted before each build): undo writes skipping
   `verticesWritten`, `setPositions` storing the brush position, a stale restored level
   not re-smoothed in full, undo of Delete Lower Levels keeping the new base's order, the
@@ -1646,9 +1699,9 @@ Evidence (RTX 3080 Laptop, 32 GB, local):
 - PRD M2 criterion 4 end to end: 200 random strokes (all three brushes, random levels
   of a 384-quad sphere, level steps between them) through the `StrokeWorker`, pushed on
   the `UndoStack`, all undone: every level bit-exact; all redone: the end state
-  bit-exact. `cre --bench-stroke` also undoes its 20 strokes on the 5 M-face level and
+  bit-exact. `cumadh --bench-stroke` also undoes its 20 strokes on the 5 M-face level and
   compares bit for bit: restored in every run.
-- Latency (`cre --bench-stroke 5000000`, release, level 5 of a 4 900-quad torus, 5.0 M
+- Latency (`cumadh --bench-stroke 5000000`, release, level 5 of a 4 900-quad torus, 5.0 M
   faces, 20 Sculpt strokes of 120 synthetic mouse samples at 200 Hz through Qt's input
   path, brush radius 2 % of the diagonal, 165 Hz panel, two runs):
 
@@ -1690,7 +1743,7 @@ Evidence (RTX 3080 Laptop, 32 GB, local):
   queues a patch that the render thread merges per frame and copies with
   `gpu::Device::uploadRegions` (one `vkCmdCopyBuffer` per buffer, a region per leaf).
   The level controller builds a level's BVH on its worker before uploading it.
-- Floating point: `cre_core` and `cre_sculpt` compile with `-ffp-contract=off` (gcc,
+- Floating point: `cumadh_core` and `cumadh_sculpt` compile with `-ffp-contract=off` (gcc,
   clang) and `/fp:precise` (MSVC; the release libraries disassemble to no FMA). The
   golden stroke's float fields now match exactly on all three CI platforms; the time (a
   double through `std::hypot`) differs by 1-2 ulp on macOS and Linux, so it keeps a
@@ -1698,8 +1751,8 @@ Evidence (RTX 3080 Laptop, 32 GB, local):
 
 Evidence (RTX 3080 Laptop, 32 GB, local, release unless stated):
 - Debug and release 201/201 ctest (187 before: 3 linear-raycast tests replaced by 15
-  BVH, patch and re-smoothing test cases, `cre_smoke_dirty_upload`, `cre_bench_dab_small`).
-  `cre --smoke-dirty-upload`: a dab patched in and the whole level uploaded again give
+  BVH, patch and re-smoothing test cases, `cumadh_smoke_dirty_upload`, `cumadh_bench_dab_small`).
+  `cumadh --smoke-dirty-upload`: a dab patched in and the whole level uploaded again give
   identical frames (no pixel differs, shaded and with the wireframe) that differ
   from the frame before by 2.2 % and 1.9 %; the patch covered 17.7 % of level 3. It also
   passes on CI Linux (lavapipe).
@@ -1710,7 +1763,7 @@ Evidence (RTX 3080 Laptop, 32 GB, local, release unless stated):
   new small-leaf test: the first refit test's two big leaves never shared a vertex);
   patches without neighbours; patches never applied, positions not in slot order (both
   fail the GPU smoke).
-- Dab latency (`cre --bench-dab`, torus, dab radius 2 % of the diagonal, 200 dabs, one
+- Dab latency (`cumadh --bench-dab`, torus, dab radius 2 % of the diagonal, 200 dabs, one
   per frame; the work runs on the UI thread where the stroke worker will run it):
 
   | Level (faces) | Moved / patched vertices (p50) | Raycast | Gather | Displace | Apply | Normals | Upload | CPU edit + upload | GPU frame |
@@ -1724,10 +1777,10 @@ Evidence (RTX 3080 Laptop, 32 GB, local, release unless stated):
   the dab moves 8 times as many vertices, and patches and normals work on whole
   4096-face leaves, five times the moved set (TD-006). The upload includes the wait for
   frames still reading the buffers.
-- Re-smoothing after a level-1 edit (`cre_multires_bench`, 10 000-quad torus): levels
+- Re-smoothing after a level-1 edit (`cumadh_multires_bench`, 10 000-quad torus): levels
   2-5 in 0.015 s instead of 3.71 s (34 332 vertices recomputed); levels 2-6 in 0.044 s
   instead of 17.9 s (137 373 of 41 M). Results bit-identical (tests).
-- Memory (`cre_multires_bench --levels 6 --ignore-available 1`, 8.6 GB free): each level
+- Memory (`cumadh_multires_bench --levels 6 --ignore-available 1`, 8.6 GB free): each level
   grew by 94.6-97.7 % of its estimate (arrays plus BVH; the previous level's BVH is
   freed as the new one is built), all six levels by 99.8 %. The build's peak came in at
   72.5 % of estimate plus transient at every level in this run, where slice 1 measured
@@ -1758,12 +1811,12 @@ Evidence (RTX 3080 Laptop, 32 GB, local, release unless stated):
 
 Evidence (RTX 3080 Laptop, 32 GB, local):
 - Debug and release 166/166 ctest (144 before, plus 19 multires tests, the naming test,
-  `cre_smoke_multires` and `cre_multires_bench_small`). Each multires test was shown to
+  `cumadh_smoke_multires` and `cumadh_multires_bench_small`). Each multires test was shown to
   fail under a mutation: world-space detail, frames not recomputed, no re-smoothing,
   step-wise propagation, EDGE_ONLY boundaries, bilinear UVs, tangent from the last face,
-  the estimate without frames, the budget without the transient peak. `cre
+  the estimate without frames, the budget without the transient peak. `cumadh
   --smoke-multires` fails when the level upload is skipped.
-- Memory (`cre_multires_bench`, release, 10 000-quad torus, private bytes):
+- Memory (`cumadh_multires_bench`, release, 10 000-quad torus, private bytes):
 
   | Level | Quads | Estimate (MiB) | Process grew (MiB) | Estimate + transient | Peak grew | Build |
   |---|---|---|---|---|---|---|
@@ -1778,7 +1831,7 @@ Evidence (RTX 3080 Laptop, 32 GB, local):
   19.9 s. Quad, triangle and UV bases (1 M faces, level 1): peak within 1.3 % of the
   estimate. The refiner's transient (about 500 bytes per vertex of the level below)
   makes the peak while adding level 6 2.5 times the level's own size.
-- Propagation (PRD M2 criterion 5): the core test and `cre --smoke-multires` sculpt
+- Propagation (PRD M2 criterion 5): the core test and `cumadh --smoke-multires` sculpt
   ripples at level 5, bump level 2 and step back up: the level-5 offsets in their frames
   change by 6e-8, the bump rises 0.1992 of 0.2 at level 5, nothing changes beyond its
   reach, and the steepest change across a level-5 edge (0.513 per unit) is the bump's
@@ -1800,7 +1853,7 @@ M2 acceptance (PRD §6):
 
 | # | Criterion | Status |
 |---|---|---|
-| 1 | Golden-image test per brush | **pass locally for all 17** (slices 5 and 6): positions per vertex (cre_headless, tolerance 1e-5) and rendered images (`cre_golden_brushes`, gpu). The image half is loose (see slice 6 mutations); CI has not run slice 6 (billing) |
+| 1 | Golden-image test per brush | **pass locally for all 17** (slices 5 and 6): positions per vertex (cumadh_headless, tolerance 1e-5) and rendered images (`cumadh_golden_brushes`, gpu). The image half is loose (see slice 6 mutations); CI has not run slice 6 (billing) |
 | 2 | Brush latency ≤ 16 ms at 5 M polys | **borderline end to end, pending the user's reading of PRD §5**: the stroke worker's part passes (pen sample to patch p95 6-7 ms in the review's run, 8.4-8.7 ms in slice 5); pen sample to the submission of the frame that shows it p95 15.7-16.5 ms at 165 Hz, display-bound at 60 Hz (p95 34 ms). Whether the 16 ms includes waiting for the display is the user's call. "CI-reported on Windows" is not possible yet: the Windows runners have no GPU |
 | 3 | 10 k-quad base to level 6 within 10 % of the estimate | **pass**, measured: +0.19 % retained, +0.08 % peak (slice 1); with BVHs (slice 3) −3.4 % retained at level 6, −0.2 % all levels, peak −27.5 % |
 | 4 | Undo of 200 strokes bit-exact | **pass**: 200 random strokes through the stroke worker, undone and redone, bit-exact on every level (headless); 20 strokes at 5 M faces in the real app, bit-exact (`--bench-stroke`) |
@@ -1809,7 +1862,7 @@ M2 acceptance (PRD §6):
 | deliverables | Symmetry X/Y/Z world, local, tangent, topological; steady stroke, spacing, smoothing | **in**: symmetry (ADR-012); steady stroke, spacing and smoothing in the sampler (slice 5) and, since the review fixes, in the Sculpt Tools panel |
 
 Open in M2: "Recompute subdivision" (§7), creases, a Preferences page for the level
-memory budget, levels in `.cre` (M6). Open questions (user): every brush
+memory budget, levels in `.cumadh` (M6). Open questions (user): every brush
 default but Sculpt's, and the Smooth gain, were chosen without Mudbox numbers (§3 gives
 none; slice 6 table); whether the image goldens should be tightened to catch brush
 shape changes (they need cross-GPU data first); whether PRD §5's 16 ms includes waiting
@@ -1828,20 +1881,20 @@ input, viewport benchmark):
   RFC 8259 reader/writer; no new dependency), CPU ray-mesh pick (`core/mesh/raycast.h`).
 - App: `ViewportNavigator` (Qt events -> controller), `HotkeyManager` (every command a
   QAction, persisted to `<AppConfigLocation>/hotkeys.json`), Preferences (Interface +
-  Hotkeys pages), Camera panel (FOV, clipping, bookmarks), `cre --smoke-nav`.
+  Hotkeys pages), Camera panel (FOV, clipping, bookmarks), `cumadh --smoke-nav`.
 - Tablet: Qt-free `core/input/pointer_sample.h` + `input_recorder.h` (ring buffer the
   UI thread records into; M2's stroke queue reads it), `app/viewport/pointer_input.h`
   (QTabletEvent/mouse -> samples, mouse = pressure 1.0), Tablet Diagnostics panel
   (Ctrl+Shift+T), Preferences > Tablet (Windows Ink / Wintab, `platform/tablet_api.h`),
-  `cre --smoke-tablet`.
-- Benchmark: `cre --bench-render [--bench-generate N] [--bench-frames N] [mesh]`, JSON
-  on stdout; ctest `cre_bench_render_small` (label `bench`, not run in CI).
+  `cumadh --smoke-tablet`.
+- Benchmark: `cumadh --bench-render [--bench-generate N] [--bench-frames N] [mesh]`, JSON
+  on stdout; ctest `cumadh_bench_render_small` (label `bench`, not run in CI).
 
 All M1 code is in. What remains is the user's hands-on checks (below): tablet hardware,
 the §2 feel check, and a Mac.
 
 **M1 started before M0 closed (user exception, 2026-09-27):** M0 criterion 3 still needs
-one manual `cre --smoke` on a real Mac. Everything else in M0 passes (below).
+one manual `cumadh --smoke` on a real Mac. Everything else in M0 passes (below).
 
 ## Multi-object import (ADR-007, 2026-09-28)
 
@@ -1856,7 +1909,7 @@ Objects Panel): names and a visibility check box, Space toggles (§11). Each obj
 its own GPU buffers and draw call; A/F frame the visible objects; tumble-on-object picks
 any visible object.
 
-Evidence (RTX 3080 Laptop, local): debug and release 141/141 ctest; `cre --smoke-nav`
+Evidence (RTX 3080 Laptop, local): debug and release 141/141 ctest; `cumadh --smoke-nav`
 now also checks a two-object scene (both drawn, A frames both, the pivot click lands on
 the second, Space in the panel hides it and A frames the first), each check shown to
 fail under a mutation (draw one object, frame hidden objects, pick only the first, no
@@ -1873,7 +1926,7 @@ check shown to fail without its fix:
 - **Focus on item views.** Windows 11 draws no focus frame on list/table items (Tab into
   the Objects panel changed 0 pixels). `ItemDelegate` (`app/item_delegate.h`) draws a
   2 px black-or-white frame on the Objects list, Camera bookmarks and hotkey table;
-  `cre --smoke-nav` checks every Tab-reachable item view: Objects 2430 px changed at
+  `cumadh --smoke-nav` checks every Tab-reachable item view: Objects 2430 px changed at
   5.67:1, bookmarks 2322, hotkeys 3930 (without the frame: 0, fails). Real app, scratch
   profile, real Tab key: frame seen on Objects and Bookmarks.
 - **Object naming O(1).** `NameAllocator` replaces `uniqueObjectName` (4 000 same-named
@@ -1885,16 +1938,16 @@ Follow-ups, all done: transactional `setScene`, fresh frame state after jobs, st
 render-thread reports dropped, bounded waits (10 s; a stuck thread is detached and
 leaked, ADR-006), a stop check between objects in start-up uploads, luminance-based
 selection fill, a separate "too many face corners" combine error, an `indexFit` test,
-neutral Import Options text. New ctest `cre_smoke_render_thread` (gpu): 12-object
+neutral Import Options text. New ctest `cumadh_smoke_render_thread` (gpu): 12-object
 upload stopped after 423 ms of 6.1 s (5 s without the fix). The review's stress harness,
 run against this code: PASS, 0 check failures, 0 validation errors (single 3 M-triangle
 object: closing joined after 139 ms here because the stop landed before the upload;
 mid-object it still takes the object's full upload, TD-001). Debug and release 144/144
 ctest.
 
-**Hands-on Mac check (user):** on a real Mac (`macos-clang-debug`), run `cre
---smoke-render-thread` and `cre tests/data/quad_sphere.obj`; minimise the window, cover
-it with another window for a minute, restore it, then close it. Cré must keep drawing
+**Hands-on Mac check (user):** on a real Mac (`macos-clang-debug`), run `cumadh
+--smoke-render-thread` and `cumadh tests/data/quad_sphere.obj`; minimise the window, cover
+it with another window for a minute, restore it, then close it. Cumadh must keep drawing
 after restore and quit within a few seconds with no "did not stop within" error in the
 log. Whether MoltenVK blocks present for an occluded window is unverified (ADR-006).
 
@@ -1927,7 +1980,7 @@ hotkey and scheme files, non-finite positions refused by every reader, `Camera::
 safe on non-finite boxes, bounded PLY reserve and "not enough memory" instead of a
 crash, comma key bindable, canonical key names in conflict checks, conflicts in a saved
 `hotkeys.json` cleared on load (first binding kept, warning logged), unique mnemonics
-(checked in `cre --smoke-nav`), the shortcut prompt refusing Tab/Shift+Tab, focus
+(checked in `cumadh --smoke-nav`), the shortcut prompt refusing Tab/Shift+Tab, focus
 frames on keyboard-readable labels, Camera panel edits writing back only their own
 field, and dead code removed. Debug and release: 132/132 ctest. The deferred items are
 costed in `TECHNICAL_DEBT.md` (TD-001..005).
@@ -1936,7 +1989,7 @@ Hotkey table selection (user decision 2026-09-28: strengthen it). Windows 11 dre
 `#f5f5f5` on `#ffffff` (1.09:1, the same as hover) and `#393939` on `#2d2d2d` in dark
 (1.19:1). `SelectionDelegate` (now `ItemDelegate`) fills selected rows with the palette Highlight
 (lightness-adjusted to reach 3:1 against Base if an accent is too faint) and black or
-white text. Measured by `cre --smoke-nav` in both schemes, which now fails below a 3:1
+white text. Measured by `cumadh --smoke-nav` in both schemes, which now fails below a 3:1
 fill or 4.5:1 text: light `#0067c0` on `#ffffff` 5.67:1, white text 5.67:1; dark
 `#0078d4` on `#2d2d2d` 3.04:1, black text 4.64:1. Hover stays faint.
 
@@ -1947,9 +2000,9 @@ Debug and release: 135/135 ctest.
 
 ## M1 slice 4 evidence (Windows, RTX 3080 Laptop, local, 2026-09-28)
 
-- Debug and release, `/W4 /WX`: 119/119 ctest each, including `cre_smoke_tablet` and
-  `cre_bench_render_small`.
-- `cre --smoke-tablet`: 69 synthetic pen/eraser/mouse events through
+- Debug and release, `/W4 /WX`: 119/119 ctest each, including `cumadh_smoke_tablet` and
+  `cumadh_bench_render_small`.
+- `cumadh --smoke-tablet`: 69 synthetic pen/eraser/mouse events through
   `QWindowSystemInterface` recorded exactly as sent (pressure 1.7 and -0.2 clamped to
   1 and 0; no duplicate mouse samples from Qt's pen-to-mouse synthesis), 200 events/s,
   panel opened by its hotkey and showing the latest pressure; Wintab switch tried and
@@ -1971,9 +2024,9 @@ Debug and release: 135/135 ctest.
 
 ## M1 slice 3 evidence (Windows, RTX 3080 Laptop, local, 2026-09-28)
 
-- Debug and release, `/W4 /WX`: 105/105 ctest each, including `cre_smoke_nav` (gpu).
+- Debug and release, `/W4 /WX`: 105/105 ctest each, including `cumadh_smoke_nav` (gpu).
   CI run 36387892710 green on all four jobs (clang-format, Windows, macOS, Linux).
-- `cre --smoke-nav tests/data/quad_sphere.obj`: 13 steps through Qt's input pipeline
+- `cumadh --smoke-nav tests/data/quad_sphere.obj`: 13 steps through Qt's input pipeline
   and shortcut map; camera checked numerically and every frame read back (tumble,
   track, dolly, wheel, A, Alt+MMB pivot, Num+1, Space, Ctrl+1/tumble/1 restores the
   identical picture, Blender MMB tumble, F).
@@ -1994,7 +2047,7 @@ Debug and release: 135/135 ctest.
 | `F` frames selected, `A` frames all | **auto** via hotkeys. No selection until M3, so F frames the one object (same as A) |
 | Alt+MMB click sets pivot on surface ("Tumble on object") | **auto**: pivot lands on the surface and the frame does not change (0 % of pixels); the next tumble keeps the picked point on its pixel (≤ 1 px). Works the same in ortho. Track/dolly/wheel leave the pivot in place; `F`/`A` reset it to the framed centre; bookmarks store it. **User**: side-by-side feel |
 | Ortho presets (numpad / View menu); Space toggles | **auto**: six axes, Num+1/3/7 (Ctrl = opposite), Space |
-| Bookmarks Ctrl+1..9 store, 1..9 recall; panel lists them | **auto**: round-trip, identical picture; Camera panel lists 1..9. Not saved with the scene until `.cre` (M6) |
+| Bookmarks Ctrl+1..9 store, 1..9 recall; panel lists them | **auto**: round-trip, identical picture; Camera panel lists 1..9. Not saved with the scene until `.cumadh` (M6) |
 | FOV and clipping editable in camera properties | Camera panel spin boxes; **user**: not covered by an automated test |
 | Navigation works outside strokes; Alt mid-stroke ends the stroke | **auto** (M2 slice 5): the navigation scheme's bindings win at the press; Alt pressed during a stroke (key event, or a sample with Alt held) ends it. **User**: feel with a pen |
 | ZBrush / Blender presets in Preferences > Interface; hotkey table follows | **auto**: scheme parsing/matching, Blender MMB tumble in smoke; table rows follow the chosen scheme |
@@ -2011,21 +2064,21 @@ Debug and release: 135/135 ctest.
 ## Hands-on checks for the user (M1 criteria 1 and 3)
 
 Tablet, Windows (a Wacom, or any Windows Ink pen), release build:
-1. `build\windows-msvc-release\src\app\Release\cre.exe tests\data\quad_sphere.obj`,
+1. `build\windows-msvc-release\src\app\Release\cumadh.exe tests\data\quad_sphere.obj`,
    then Ctrl+Shift+T (View > Tablet Diagnostics).
 2. Hover the pen over the viewport: Device "Stylus", Pointer "Pen tip, hovering",
    tilt changes as you lean the pen. Press lightly, then hard: Pressure runs from about
    0.0 to 1.000 and the graph follows; lifting shows "released" and 0.000.
 3. Flip to the eraser end: Pointer "Eraser". Event rate: 100-250 per second is typical.
 4. Edit > Preferences > Tablet: choose Wintab, OK. With the Wacom driver installed the
-   panel's Tablet API line reads "Wintab" (no restart); repeat step 2. Without it Cré
+   panel's Tablet API line reads "Wintab" (no restart); repeat step 2. Without it Cumadh
    warns and stays on Windows Ink. Set it back to Windows Ink afterwards.
 5. Alt+pen drags must still tumble/track/dolly (pen input also reaches navigation).
 
 Apple Pencil-class device on a Mac (Sidecar iPad, or a Wacom): build `macos-clang-release`,
 run as in step 1, repeat steps 2-3 (Preferences > Tablet says there is nothing to choose).
 
-Benchmark on an M2 (and an RTX 4060 if one is available): `cre --bench-render
+Benchmark on an M2 (and an RTX 4060 if one is available): `cumadh --bench-render
 --bench-generate 20000000` in a release build; `offScreen.fps` and `onScreen.fps` must be
 at least 30.
 
@@ -2050,7 +2103,7 @@ at least 30.
   builds enable the Khronos validation layer when installed and `--smoke*` fail on its
   errors.
 - **Shaders:** GLSL in `shaders/`, compiled by vcpkg's `glslc` (host tool) and embedded.
-- **Dynamic triplets** so Qt is LGPL-dynamic. Warnings are errors on Cré targets.
+- **Dynamic triplets** so Qt is LGPL-dynamic. Warnings are errors on Cumadh targets.
 - **macOS MoltenVK:** `brew install molten-vk`; untried on a real Mac.
 
 ## Smoke tests by platform
@@ -2065,12 +2118,12 @@ at least 30.
 
 - §2 feel check with Mudbox side by side: tumble 0.5°/px, dolly direction and rate,
   wheel 0.9x/notch (all in `NavigationSettings`); whether Mudbox also keeps a picked
-  pivot fixed in the world when tracking (Cré does, per §2 "last framed / clicked").
-- Irish (`cre_ga.ts`): the navigation, hotkey, preferences, tablet and benchmark
+  pivot fixed in the world when tracking (Cumadh does, per §2 "last framed / clicked").
+- Irish (`cumadh_ga.ts`): the navigation, hotkey, preferences, tablet and benchmark
   strings are untranslated (lupdate marks them unfinished).
 - Tablet API switch and tablet-event injection use Qt private API (`Qt6::GuiPrivate`);
   recheck both when moving to a new Qt minor version.
-- macOS manual `cre --smoke` / `--smoke-render` on a real Mac (M0 #3).
+- macOS manual `cumadh --smoke` / `--smoke-render` on a real Mac (M0 #3).
 - Import on the UI thread, no crash-handler test, untranslated core error strings:
   `TECHNICAL_DEBT.md` TD-001, TD-003, TD-004 (TD-002, the render thread, and TD-005, the far
   clip, are resolved).

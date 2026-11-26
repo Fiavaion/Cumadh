@@ -2,7 +2,7 @@
 
 #include "core/mesh/topological_mirror.h"
 
-namespace cre::uv {
+namespace cumadh::uv {
 namespace {
 
 constexpr uint32_t kNone = MirrorMap::kNone;
@@ -97,4 +97,4 @@ MirrorHalves splitHalves(const Mesh& mesh, const Adjacency& adjacency, int axis)
     return halves;
 }
 
-} // namespace cre::uv
+} // namespace cumadh::uv

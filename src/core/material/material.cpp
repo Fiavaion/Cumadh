@@ -1,12 +1,14 @@
 #include "core/material/material.h"
 
+#include "core/json/format_name.h"
+
 #include <algorithm>
 #include <cmath>
 
-namespace cre {
+namespace cumadh {
 namespace {
 
-constexpr std::string_view kFormat = "cre-material";
+constexpr std::string_view kFormat = "cumadh-material";
 constexpr const char* kChannelIds[kMaterialChannelCount] = {"diffuse", "specular",   "gloss",   "bump",
                                                             "normal",  "reflection", "emissive"};
 
@@ -195,15 +197,15 @@ json::Value materialToJson(const Material& material) {
 
 std::optional<Material> materialFromJson(const json::Value& document, std::string& error) {
     const json::Value* format = document.find("format");
-    if (format == nullptr || !format->isString() || format->asString() != kFormat) {
-        error = "not a material file (\"format\" must be \"cre-material\")";
+    if (format == nullptr || !format->isString() || !json::isFormatName(format->asString(), kFormat)) {
+        error = "not a material file (\"format\" must be \"cumadh-material\")";
         return std::nullopt;
     }
     const json::Value* version = document.find("version");
     if (version == nullptr || !version->isNumber() || version->asNumber() < 1 ||
         version->asNumber() > kMaterialFormatVersion ||
         std::floor(version->asNumber()) != version->asNumber()) {
-        error = "unsupported material file version (this Cré reads version 1)";
+        error = "unsupported material file version (this Cumadh reads version 1)";
         return std::nullopt;
     }
     Material material = defaultMaterial();
@@ -240,4 +242,4 @@ std::optional<Material> materialFromJson(const json::Value& document, std::strin
     return material;
 }
 
-} // namespace cre
+} // namespace cumadh

@@ -4,7 +4,7 @@
 #include <atomic>
 #include <cstring>
 
-namespace cre::paint {
+namespace cumadh::paint {
 namespace {
 
 std::atomic<uint64_t> g_nextSerial{1};
@@ -213,4 +213,4 @@ uint32_t GpuTileCache::maskSlot(GpuWork& work) {
     return slot;
 }
 
-} // namespace cre::paint
+} // namespace cumadh::paint

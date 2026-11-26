@@ -26,7 +26,7 @@
 
 #include <memory>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 constexpr int kModalWaitMs = 400; // a modal dialog is measured this long after its command
@@ -159,7 +159,7 @@ void checkDialogsFit(MainWindow* window, const QString& outputDirectory, QString
     {
         RecoveryCandidate candidate;
         candidate.folder = folder;
-        candidate.file = QDir(folder).filePath(QStringLiteral("autosave-1.cre"));
+        candidate.file = QDir(folder).filePath(QStringLiteral("autosave-1.cumadh"));
         candidate.files = {candidate.file};
         candidate.name = name;
         candidate.when = QDateTime::currentDateTime();
@@ -178,4 +178,4 @@ void checkDialogsFit(MainWindow* window, const QString& outputDirectory, QString
     measureModal(window, "freeze.overlayOpacity", QStringLiteral("Freeze Overlay Opacity"), fit);
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

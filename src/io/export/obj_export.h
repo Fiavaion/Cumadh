@@ -5,7 +5,7 @@
 //
 // `<name>.obj` holds every mesh as an `o` group with its positions, one `vt` per face
 // corner and its faces; `<name>.mtl` beside it holds the materials:
-//   Kd, Ks         diffuse and specular colours (linear, as Cré keeps them)
+//   Kd, Ks         diffuse and specular colours (linear, as Cumadh keeps them)
 //   Ns             1000 x gloss^2 (Blender reads roughness = 1 - sqrt(Ns / 1000))
 //   map_Kd         diffuse            map_Ks   specular        map_Ns   gloss
 //   norm, map_Bump normal map (map_Bump is where Blender and most viewers look for it)
@@ -22,7 +22,7 @@
 #include <filesystem>
 #include <string>
 
-namespace cre::io {
+namespace cumadh::io {
 
 // Writes `path` (.obj) and the .mtl of the same name beside it (only when the scene has
 // materials). Returns an error message, empty on success.
@@ -31,4 +31,4 @@ std::string writeObjScene(const std::filesystem::path& path, const ExportScene& 
 // The material library alone, as text (for the tests).
 std::string mtlText(const ExportScene& scene, const std::filesystem::path& folder);
 
-} // namespace cre::io
+} // namespace cumadh::io

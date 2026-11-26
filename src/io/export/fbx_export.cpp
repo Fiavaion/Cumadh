@@ -12,7 +12,7 @@
 #include <system_error>
 #include <vector>
 
-namespace cre::io {
+namespace cumadh::io {
 
 namespace {
 
@@ -213,13 +213,13 @@ void writeHeader(NodeWriter& w) {
     w.leaf("Second", int32_t{0});
     w.leaf("Millisecond", int32_t{0});
     w.end();
-    w.leaf("Creator", "Cré");
+    w.leaf("Creator", "Cumadh");
     w.end();
     w.begin("FileId");
     w.raw(kFileId);
     w.end();
     w.leaf("CreationTime", kCreationTime);
-    w.leaf("Creator", "Cré");
+    w.leaf("Creator", "Cumadh");
 
     // Y up, -Z forward... in FBX terms: up Y (+), front Z (+), coordinate X (+).
     w.begin("GlobalSettings");
@@ -504,4 +504,4 @@ std::string writeFbxScene(const std::filesystem::path& path, const ExportScene& 
     return {};
 }
 
-} // namespace cre::io
+} // namespace cumadh::io

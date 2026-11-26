@@ -18,7 +18,7 @@
 #include <QMenu>
 #include <QStatusBar>
 
-namespace cre::app {
+namespace cumadh::app {
 
 void MainWindow::createProjectCommands(QMenu* fileMenu) {
     const auto refusal = [this] { return sceneChangeRefused(); };
@@ -43,7 +43,7 @@ void MainWindow::createProjectCommands(QMenu* fileMenu) {
     QAction* newAction = addCommand(fileMenu, QStringLiteral("file.new"), tr("&New Project"),
                                     QStringLiteral("Ctrl+N"), tr("Start an empty project"));
     QAction* openAction = addCommand(fileMenu, QStringLiteral("file.open"), tr("&Open Project…"),
-                                     QStringLiteral("Ctrl+O"), tr("Open a Cré project (.cre)"));
+                                     QStringLiteral("Ctrl+O"), tr("Open a Cumadh project (.cumadh)"));
     QMenu* recent = new QMenu(tr("Open &Recent"), fileMenu);
     recent->setObjectName(QStringLiteral("file.recentMenu"));
     QAction* saveAction = addCommand(fileMenu, QStringLiteral("file.save"), tr("&Save Project"),
@@ -83,7 +83,7 @@ void MainWindow::createProjectCommands(QMenu* fileMenu) {
     m_displacementImport = new DisplacementImportController(this, m_viewport, m_levels, m_layerController,
                                                             m_meshMenu, m_hotkeys, refusal);
     connect(m_displacementImport, &DisplacementImportController::message, this, status);
-    // Cré extension, PRD M5 (ADR-024): Mudbox has no remesher.
+    // Cumadh extension, PRD M5 (ADR-024): Mudbox has no remesher.
     QAction* remeshAction =
         addCommand(m_meshMenu, QStringLiteral("mesh.remesh"), tr("&Remesh…"), QString(),
                    tr("Rebuild the model as an all-quad base mesh with new levels that keep its detail"));
@@ -91,4 +91,4 @@ void MainWindow::createProjectCommands(QMenu* fileMenu) {
     createGuideCommands(m_meshMenu); // the curves the remesher follows, beside it
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

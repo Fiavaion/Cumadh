@@ -18,7 +18,7 @@
 #include <string>
 #include <utility>
 
-namespace cre::remesh {
+namespace cumadh::remesh {
 namespace {
 
 // `mesh`'s polygons as fan triangles, with its positions and freeze mask.
@@ -313,7 +313,7 @@ uint64_t estimateRemeshBytes(const Mesh& surface, const RemeshOptions& options) 
 }
 
 uint64_t estimateRemeshBytes(uint64_t triangles, const RemeshOptions& options) {
-    // Fitted to cre_remesh_bench's peaks (Windows release, peak commit charge above the start;
+    // Fitted to cumadh_remesh_bench's peaks (Windows release, peak commit charge above the start;
     // 200 to 200 000 quads on 4 k to 2 M triangles; TECHNICAL_DEBT.md TD-021): about 36 kB a
     // target quad (QuadriFlow's split mesh, its hierarchy, the flow graphs and the output) and
     // 0.6 kB a triangle QuadriFlow solves on, with no fixed part worth the name. Each term is
@@ -383,4 +383,4 @@ RemeshResult remeshSurface(const RemeshSource& source, const RemeshOptions& opti
     }
 }
 
-} // namespace cre::remesh
+} // namespace cumadh::remesh

@@ -6,7 +6,7 @@
 
 #include <algorithm>
 
-namespace cre::gpu {
+namespace cumadh::gpu {
 
 VkPresentModeKHR choosePresentMode(PresentPreference preference,
                                    const std::vector<VkPresentModeKHR>& available, uint32_t maxImageCount) {
@@ -269,4 +269,4 @@ SwapchainStatus Swapchain::present(uint32_t imageIndex) {
     return statusOf(m_fn.vkQueuePresentKHR(m_device.queue(), &info));
 }
 
-} // namespace cre::gpu
+} // namespace cumadh::gpu

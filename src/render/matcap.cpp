@@ -5,7 +5,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace cre::render {
+namespace cumadh::render {
 namespace {
 
 // Linear light -> 8-bit sRGB, the encoding the image is stored in.
@@ -66,4 +66,4 @@ MatcapImage generateClayMatcap(uint32_t size) {
     return image;
 }
 
-} // namespace cre::render
+} // namespace cumadh::render

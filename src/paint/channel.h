@@ -30,7 +30,7 @@
 #include <optional>
 #include <string_view>
 
-namespace cre::paint {
+namespace cumadh::paint {
 
 enum class PaintChannel : uint8_t {
     Diffuse,
@@ -46,7 +46,7 @@ enum class PaintChannel : uint8_t {
 
 // Every channel, in the order above.
 const std::array<PaintChannel, 9>& allPaintChannels();
-// "diffuse", "specular", ...: stored in files and in .cre paths
+// "diffuse", "specular", ...: stored in files and in .cumadh paths
 // (objects/<id>/paint/<channel>/..., ARCHITECTURE §8).
 std::string_view paintChannelId(PaintChannel channel);
 std::optional<PaintChannel> paintChannelFromId(std::string_view id);
@@ -55,4 +55,4 @@ std::string_view paintChannelName(PaintChannel channel);
 
 TextureFormat defaultFormat(PaintChannel channel);
 
-} // namespace cre::paint
+} // namespace cumadh::paint

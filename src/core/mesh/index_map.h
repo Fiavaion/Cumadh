@@ -12,7 +12,7 @@
 #include <utility>
 #include <vector>
 
-namespace cre {
+namespace cumadh {
 
 class IndexMap {
   public:
@@ -97,4 +97,4 @@ class IndexMap {
     uint32_t m_size = 0;
 };
 
-} // namespace cre
+} // namespace cumadh

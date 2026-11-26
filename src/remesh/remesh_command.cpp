@@ -2,7 +2,7 @@
 
 #include <utility>
 
-namespace cre::remesh {
+namespace cumadh::remesh {
 
 RemeshCommand::RemeshCommand(MultiresMesh& mesh, MultiresMesh remeshed)
     : m_mesh(&mesh), m_held(std::move(remeshed)) {}
@@ -37,4 +37,4 @@ void RemeshCommand::collectChanges(std::vector<MeshChange>& out) const {
     out.push_back(MeshChange{m_mesh, m_mesh->activeLevel(), {}, true});
 }
 
-} // namespace cre::remesh
+} // namespace cumadh::remesh

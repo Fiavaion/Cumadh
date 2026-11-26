@@ -1,19 +1,19 @@
 # Script mode: crash recovery across two processes (PRD M6 "Autosave + crash recovery";
 # ADR-028; TD-003).
 #
-#   cmake -DCRE=<cre executable> -DPROFILE=<scratch folder> -DMODE=crash|torn|smoke -P recovery_test.cmake
+#   cmake -DCUMADH=<cumadh executable> -DPROFILE=<scratch folder> -DMODE=crash|torn|smoke -P recovery_test.cmake
 #
-# crash: `cre --crash-test` autosaves a generated scene and crashes on purpose; this checks
+# crash: `cumadh --crash-test` autosaves a generated scene and crashes on purpose; this checks
 #        the abnormal exit, the crash file (a minidump on Windows, a text report elsewhere),
 #        the stderr line, the session marker and the autosave left behind, then runs
-#        `cre --recover-test`, which must recover the copy bit for bit (exit 0) and end
+#        `cumadh --recover-test`, which must recover the copy bit for bit (exit 0) and end
 #        cleanly, leaving no marker and no autosave.
 # torn:  as crash, with a newer autosave beside the good one that does not open (a copy a
 #        crash left torn, review F1): the recovery must fall back to the good one.
-# smoke: the same with the application running: `cre --smoke-autosave` sculpts, autosaves and
-#        crashes; `cre --smoke-autosave-recover` recovers from the prompt (smoke_autosave.h).
+# smoke: the same with the application running: `cumadh --smoke-autosave` sculpts, autosaves and
+#        crashes; `cumadh --smoke-autosave-recover` recovers from the prompt (smoke_autosave.h).
 
-foreach(required CRE PROFILE MODE)
+foreach(required CUMADH PROFILE MODE)
   if(NOT DEFINED ${required})
     message(FATAL_ERROR "recovery_test: ${required} is not set")
   endif()
@@ -31,9 +31,9 @@ endif()
 file(REMOVE_RECURSE "${PROFILE}")
 file(MAKE_DIRECTORY "${PROFILE}")
 
-execute_process(COMMAND "${CRE}" ${first} --profile "${PROFILE}"
+execute_process(COMMAND "${CUMADH}" ${first} --profile "${PROFILE}"
   RESULT_VARIABLE crashed OUTPUT_VARIABLE first_out ERROR_VARIABLE first_err)
-message("${CRE} ${first}: ${crashed}\n${first_out}${first_err}")
+message("${CUMADH} ${first}: ${crashed}\n${first_out}${first_err}")
 if(crashed STREQUAL "0")
   message(FATAL_ERROR "${first} exited normally; it should have crashed")
 endif()
@@ -41,9 +41,9 @@ if(NOT first_err MATCHES "crashed: ")
   message(FATAL_ERROR "the crash handler did not write its stderr line")
 endif()
 if(WIN32)
-  file(GLOB crash_files "${PROFILE}/crashes/cre-*.dmp")
+  file(GLOB crash_files "${PROFILE}/crashes/cumadh-*.dmp")
 else()
-  file(GLOB crash_files "${PROFILE}/crashes/cre-*.txt")
+  file(GLOB crash_files "${PROFILE}/crashes/cumadh-*.txt")
 endif()
 list(LENGTH crash_files crash_count)
 if(NOT crash_count EQUAL 1)
@@ -64,7 +64,7 @@ list(LENGTH markers marker_count)
 if(NOT marker_count EQUAL 1)
   message(FATAL_ERROR "expected the crashed session's marker, found ${marker_count}")
 endif()
-file(GLOB_RECURSE autosaves "${PROFILE}/autosave/*.cre")
+file(GLOB_RECURSE autosaves "${PROFILE}/autosave/*.cumadh")
 if(NOT autosaves)
   message(FATAL_ERROR "the crashed session left no autosave")
 endif()
@@ -72,12 +72,12 @@ message("crash file ${crash_files} (${crash_size} bytes), marker ${markers}, aut
 if(MODE STREQUAL "torn")
   list(GET autosaves 0 good_copy)
   get_filename_component(scene_folder "${good_copy}" DIRECTORY)
-  file(WRITE "${scene_folder}/autosave-999999.cre" "PK, torn by a crash")
+  file(WRITE "${scene_folder}/autosave-999999.cumadh" "PK, torn by a crash")
 endif()
 
-execute_process(COMMAND "${CRE}" ${second} --profile "${PROFILE}"
+execute_process(COMMAND "${CUMADH}" ${second} --profile "${PROFILE}"
   RESULT_VARIABLE recovered OUTPUT_VARIABLE second_out ERROR_VARIABLE second_err)
-message("${CRE} ${second}: ${recovered}\n${second_out}${second_err}")
+message("${CUMADH} ${second}: ${recovered}\n${second_out}${second_err}")
 if(NOT recovered STREQUAL "0")
   message(FATAL_ERROR "${second} failed (${recovered})")
 endif()

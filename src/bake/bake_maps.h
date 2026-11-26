@@ -47,12 +47,12 @@
 #include <string>
 #include <vector>
 
-namespace cre {
+namespace cumadh {
 struct Mesh;
 class MultiresMesh;
-} // namespace cre
+} // namespace cumadh
 
-namespace cre::bake {
+namespace cumadh::bake {
 
 enum class MapKind : uint8_t {
     TangentNormal,
@@ -132,4 +132,4 @@ struct BakeControl {
 
 BakeResult bakeMaps(const BakeInput& input, const BakeSettings& settings, const BakeControl& control = {});
 
-} // namespace cre::bake
+} // namespace cumadh::bake

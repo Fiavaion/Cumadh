@@ -28,7 +28,7 @@
 #include <string>
 #include <vector>
 
-namespace cre {
+namespace cumadh {
 
 class MultiresMesh;
 
@@ -69,4 +69,4 @@ class LevelMirrors {
     std::deque<MirrorMap> m_above;
 };
 
-} // namespace cre
+} // namespace cumadh

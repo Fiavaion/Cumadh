@@ -1,4 +1,4 @@
-// The cases of `cre --smoke-gpu-paint` (smoke_gpu_paint.h; ARCHITECTURE ADR-023 (c)).
+// The cases of `cumadh --smoke-gpu-paint` (smoke_gpu_paint.h; ARCHITECTURE ADR-023 (c)).
 
 #include "app/paint_textures.h"
 #include "app/smoke_gpu_paint.h"
@@ -30,7 +30,7 @@
 #include <string>
 #include <vector>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 using paint::BlendMode;
@@ -650,8 +650,8 @@ std::vector<GpuPaintCaseResult> runGpuPaintCases(VulkanViewport& viewport) {
     const std::unique_ptr<Fixture> fixture = makeFixture(false);
     const std::unique_ptr<Fixture> tight = makeFixture(true);
     std::vector<GpuPaintCaseResult> results;
-    // CRE_GPU_PAINT_CASES=<text>: only the cases whose name holds it (diagnosis).
-    const QString only = qEnvironmentVariable("CRE_GPU_PAINT_CASES");
+    // CUMADH_GPU_PAINT_CASES=<text>: only the cases whose name holds it (diagnosis).
+    const QString only = qEnvironmentVariable("CUMADH_GPU_PAINT_CASES");
     for (const Case& c : cases()) {
         if (!only.isEmpty() && !c.name.contains(only)) {
             continue;
@@ -669,4 +669,4 @@ std::vector<GpuPaintCaseResult> runGpuPaintCases(VulkanViewport& viewport) {
     return results;
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

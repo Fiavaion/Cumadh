@@ -14,8 +14,8 @@
 #include <string>
 #include <vector>
 
-using namespace cre;
-using namespace cre::sculpt;
+using namespace cumadh;
+using namespace cumadh::sculpt;
 using Catch::Matchers::ContainsSubstring;
 
 namespace {

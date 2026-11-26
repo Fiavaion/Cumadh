@@ -1,4 +1,4 @@
-// cre_fbx_export_sample <folder>: exports a known scene as FBX with its maps into
+// cumadh_fbx_export_sample <folder>: exports a known scene as FBX with its maps into
 // <folder> (sample.fbx, its textures) and writes expected.json, what an importer must
 // find: the object, its vertex and polygon counts, positions and UVs per face corner,
 // the material and the texture file of each slot. tests/io/blender_fbx_check.py imports
@@ -18,7 +18,7 @@
 
 namespace {
 
-using namespace cre;
+using namespace cumadh;
 
 // An n x n grid of quads on z = 0.1 sin(x) cos(y) over [0, 1]^2, UVs (x, y).
 Mesh makeGrid(uint32_t n) {
@@ -58,7 +58,7 @@ std::string utf8(const std::filesystem::path& path) {
 
 int main(int argc, char** argv) {
     if (argc != 2) {
-        std::fprintf(stderr, "usage: cre_fbx_export_sample <folder>\n");
+        std::fprintf(stderr, "usage: cumadh_fbx_export_sample <folder>\n");
         return 2;
     }
     const std::filesystem::path folder = argv[1];

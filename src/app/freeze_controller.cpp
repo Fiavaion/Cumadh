@@ -17,7 +17,7 @@
 #include <memory>
 #include <optional>
 
-namespace cre::app {
+namespace cumadh::app {
 
 FreezeController::FreezeController(VulkanViewport* viewport, LevelController* levels, QMenu* meshMenu,
                                    HotkeyManager* hotkeys, QWidget* dialogParent, QObject* parent)
@@ -148,4 +148,4 @@ void FreezeController::freezeByCurvature(double threshold) {
             .arg(QStringLiteral("%1"), QStringLiteral("%2"), QLocale().toString(threshold, 'f', 1)));
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

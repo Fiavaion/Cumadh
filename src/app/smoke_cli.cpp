@@ -7,7 +7,7 @@
 
 #include <cstdio>
 
-namespace cre::app {
+namespace cumadh::app {
 
 SmokeOptions::SmokeOptions()
     : smoke(QStringLiteral("smoke"),
@@ -116,13 +116,13 @@ SmokeOptions::SmokeOptions()
                     QApplication::translate(
                         "main",
                         "Import <mesh>, add two subdivision levels, sculpt strokes, save the project as "
-                        "workflow.cre in the --smoke-output folder with its fingerprint, then close the "
+                        "workflow.cumadh in the --smoke-output folder with its fingerprint, then close the "
                         "window. Exit code 0 means pass."),
                     QStringLiteral("mesh")),
       smokeWorkflowReopen(
           QStringLiteral("smoke-workflow-reopen"),
           QApplication::translate(
-              "main", "Open the .cre given as the file argument (saved by --smoke-workflow), check it "
+              "main", "Open the .cumadh given as the file argument (saved by --smoke-workflow), check it "
                       "against its fingerprint, then close the window. Exit code 0 means pass.")),
       smokeTutorial(
           QStringLiteral("smoke-tutorial"),
@@ -367,7 +367,7 @@ std::optional<ScriptedRun> readScriptedRun(const SmokeOptions& options, const Re
             (run.benchOptions.meshPath.isEmpty() == (run.benchOptions.generateTriangles == 0)) ||
             (!run.benchOptions.lit && shading != QStringLiteral("matcap")) ||
             (run.benchOptions.textured && run.benchOptions.generateTriangles == 0)) {
-            std::fputs("cre --bench-render: give either a mesh file or --bench-generate <triangles>, "
+            std::fputs("cumadh --bench-render: give either a mesh file or --bench-generate <triangles>, "
                        "--bench-frames >= 1, --bench-shading matcap or lit, and --bench-textured only with "
                        "--bench-generate\n",
                        stderr);
@@ -384,7 +384,7 @@ std::optional<ScriptedRun> readScriptedRun(const SmokeOptions& options, const Re
         run.strokeOptions.stencil = parser.value(options.benchStencil);
         run.strokeOptions.screen = parser.value(options.benchScreen);
         if (!facesOk || !strokesOk || run.strokeOptions.minimumFaces == 0 || run.strokeOptions.strokes < 1) {
-            std::fputs("cre --bench-stroke: give the level's face count (> 0) and --bench-strokes >= 1\n",
+            std::fputs("cumadh --bench-stroke: give the level's face count (> 0) and --bench-strokes >= 1\n",
                        stderr);
             return std::nullopt;
         }
@@ -405,7 +405,7 @@ std::optional<ScriptedRun> readScriptedRun(const SmokeOptions& options, const Re
                  run.paintOptions.spacing >= 0.0f;
         if (!facesOk || !strokesOk || !sideOk || run.paintOptions.faces == 0 ||
             run.paintOptions.strokes < 1 || !paint::TiledTexture::validSide(run.paintOptions.side)) {
-            std::fputs("cre --bench-paint: give the plane's quad count (> 0), --bench-strokes >= 1 and "
+            std::fputs("cumadh --bench-paint: give the plane's quad count (> 0), --bench-strokes >= 1 and "
                        "--bench-side a power of two from 512 to 8192\n",
                        stderr);
             return std::nullopt;
@@ -421,24 +421,25 @@ std::optional<ScriptedRun> readScriptedRun(const SmokeOptions& options, const Re
         if (!facesOk || !togglesOk || !bandOk || run.layerOptions.minimumFaces == 0 ||
             run.layerOptions.toggles < 1 ||
             !(run.layerOptions.band > 0.0f && run.layerOptions.band <= 1.0f)) {
-            std::fputs("cre --bench-layers: give the level's face count (> 0), --bench-toggles >= 1 and "
+            std::fputs("cumadh --bench-layers: give the level's face count (> 0), --bench-toggles >= 1 and "
                        "--bench-band in (0, 100]\n",
                        stderr);
             return std::nullopt;
         }
     }
     if (run.smokeWorkflow && !parser.isSet(options.smokeOutput)) {
-        std::fputs("cre --smoke-workflow: give --smoke-output <dir>, the folder to save the project in\n",
+        std::fputs("cumadh --smoke-workflow: give --smoke-output <dir>, the folder to save the project in\n",
                    stderr);
         return std::nullopt;
     }
     if (run.smokeWorkflowReopen &&
-        !parser.positionalArguments().value(0).endsWith(QStringLiteral(".cre"), Qt::CaseInsensitive)) {
-        std::fputs("cre --smoke-workflow-reopen: give the .cre file saved by --smoke-workflow\n", stderr);
+        !parser.positionalArguments().value(0).endsWith(QStringLiteral(".cumadh"), Qt::CaseInsensitive)) {
+        std::fputs("cumadh --smoke-workflow-reopen: give the .cumadh file saved by --smoke-workflow\n",
+                   stderr);
         return std::nullopt;
     }
     if (run.goldenBrushes && !parser.isSet(options.goldenDir)) {
-        std::fputs("cre --golden-brushes: give --golden-dir <tests/golden>\n", stderr);
+        std::fputs("cumadh --golden-brushes: give --golden-dir <tests/golden>\n", stderr);
         return std::nullopt;
     }
 
@@ -457,4 +458,4 @@ std::optional<ScriptedRun> readScriptedRun(const SmokeOptions& options, const Re
     return run;
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

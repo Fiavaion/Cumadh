@@ -4,7 +4,7 @@
 
 #include <utility>
 
-namespace cre::paint {
+namespace cumadh::paint {
 namespace {
 
 std::unique_ptr<Tile> copyOf(const std::unique_ptr<Tile>& tile) {
@@ -78,4 +78,4 @@ std::unique_ptr<Command> PaintStrokeDelta::coalescedWith(const Command& newer) c
     return std::make_unique<PaintStrokeDelta>(*m_stack, m_layer, std::move(merged), next->m_label);
 }
 
-} // namespace cre::paint
+} // namespace cumadh::paint

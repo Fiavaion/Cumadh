@@ -20,7 +20,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 // Size slider range in screen pixels (the spin box takes up to BrushPreset::kMaxSize).
@@ -182,4 +182,4 @@ void BrushDock::sync() {
     m_smoothing->setValue(static_cast<int>(std::lround(preset.smoothing)));
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

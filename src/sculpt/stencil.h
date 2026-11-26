@@ -35,7 +35,7 @@
 #include <cstdint>
 #include <string>
 
-namespace cre::sculpt {
+namespace cumadh::sculpt {
 
 struct StencilPlacement {
     Vec2 centre;
@@ -120,4 +120,4 @@ Vec2 stencilUv(const StencilFrame& frame, Vec2 screen);
 // The stencil's weight at screen position `screen`, in [0, 1]. No allocation.
 float stencilWeight(const StencilFrame& frame, Vec2 screen);
 
-} // namespace cre::sculpt
+} // namespace cumadh::sculpt

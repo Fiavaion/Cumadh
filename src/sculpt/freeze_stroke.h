@@ -54,12 +54,12 @@
 #include <string>
 #include <vector>
 
-namespace cre {
+namespace cumadh {
 class MultiresMesh;
 struct MirrorMap;
-} // namespace cre
+} // namespace cumadh
 
-namespace cre::sculpt {
+namespace cumadh::sculpt {
 
 class FreezeStroke {
   public:
@@ -123,4 +123,4 @@ class FreezeStroke {
     std::vector<uint32_t> m_count;
 };
 
-} // namespace cre::sculpt
+} // namespace cumadh::sculpt

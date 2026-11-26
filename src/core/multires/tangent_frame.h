@@ -32,7 +32,7 @@
 #include <span>
 #include <vector>
 
-namespace cre {
+namespace cumadh {
 
 struct Mesh;
 
@@ -71,4 +71,4 @@ void finishFrame(TangentFrame& frame);
 // `normal` is least aligned with (ties go to X, then Y).
 Vec3 anyPerpendicular(Vec3 normal);
 
-} // namespace cre
+} // namespace cumadh

@@ -7,7 +7,7 @@
 #include <QScreen>
 #include <QStringList>
 
-namespace cre::app {
+namespace cumadh::app {
 
 void BenchPenClock::start(std::chrono::microseconds interval) {
     stop();
@@ -79,4 +79,4 @@ QString screenList() {
     return lines.join(QStringLiteral("; "));
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

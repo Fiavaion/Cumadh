@@ -3,14 +3,14 @@
 // Persisted application preferences and where they live.
 //
 // Files are in the per-user configuration directory Qt reports for this platform
-// (QStandardPaths::AppConfigLocation: %LOCALAPPDATA%\Cre on Windows, ~/Library/
-// Preferences/Cre on macOS, ~/.config/Cre on Linux):
+// (QStandardPaths::AppConfigLocation: %LOCALAPPDATA%\Cumadh on Windows, ~/Library/
+// Preferences/Cumadh on macOS, ~/.config/Cumadh on Linux):
 //   preferences.ini   these settings (QSettings, INI format)
 //   hotkeys.json      the hotkey map (app/hotkeys.h)
 //   navigation/*.json extra navigation schemes (core/input/navigation_scheme.h)
-// What Cré keeps for itself (the log, autosaves, session markers, crash dumps; ADR-028) is
-// in the local data directory (QStandardPaths::AppLocalDataLocation: %LOCALAPPDATA%\Cre
-// on Windows). `cre --profile <dir>` moves both into <dir> (the configuration into
+// What Cumadh keeps for itself (the log, autosaves, session markers, crash dumps; ADR-028) is
+// in the local data directory (QStandardPaths::AppLocalDataLocation: %LOCALAPPDATA%\Cumadh
+// on Windows). `cumadh --profile <dir>` moves both into <dir> (the configuration into
 // <dir>/config), so tests and manual checks never touch the user's.
 
 #include "app/colour_theme.h"
@@ -24,10 +24,10 @@
 #include <cstdint>
 #include <vector>
 
-namespace cre::app {
+namespace cumadh::app {
 
 // Puts the configuration and data directories under `directory` for this process
-// (cre --profile). Call before anything reads them.
+// (cumadh --profile). Call before anything reads them.
 void setProfileDirectory(const QString& directory);
 bool hasProfileDirectory();
 
@@ -36,7 +36,7 @@ QString configDirectory();
 // The per-user local data directory (created on first use).
 QString dataDirectory();
 
-// Autosave (PRD M6, ADR-028; a Cré extension, Mudbox has none): on by default, every five
+// Autosave (PRD M6, ADR-028; a Cumadh extension, Mudbox has none): on by default, every five
 // minutes. Preferences > General.
 struct AutosavePreferences {
     static constexpr int kMinMinutes = 1;
@@ -47,7 +47,7 @@ struct AutosavePreferences {
     friend bool operator==(const AutosavePreferences&, const AutosavePreferences&) = default;
 };
 AutosavePreferences loadAutosavePreferences();
-void saveAutosavePreferences(const AutosavePreferences& preferences);
+bool saveAutosavePreferences(const AutosavePreferences& preferences);
 
 // The colour theme and the units lengths are shown in (PRD M6; colour_theme.h,
 // length_units.h). Preferences > General.
@@ -58,7 +58,7 @@ struct DisplayPreferences {
     friend bool operator==(const DisplayPreferences&, const DisplayPreferences&) = default;
 };
 DisplayPreferences loadDisplayPreferences();
-void saveDisplayPreferences(const DisplayPreferences& preferences);
+bool saveDisplayPreferences(const DisplayPreferences& preferences);
 // Applies them to the running application: the theme at once, the units to every length field.
 void applyDisplayPreferences(const DisplayPreferences& preferences);
 
@@ -72,17 +72,17 @@ struct NavigationPreferences {
 };
 
 NavigationPreferences loadNavigationPreferences();
-void saveNavigationPreferences(const NavigationPreferences& preferences);
+bool saveNavigationPreferences(const NavigationPreferences& preferences);
 
 // MUDBOX_PARITY §1 Tablet preferences (RESEARCH §3.8): which tablet API Qt uses on
 // Windows (platform/tablet_api.h). Applied at start-up and when Preferences change it.
 platform::TabletApi loadTabletApi();
-void saveTabletApi(platform::TabletApi api);
+bool saveTabletApi(platform::TabletApi api);
 
 // The import options last chosen in File > Import (MUDBOX_PARITY §12 import options):
 // whether a multi-object file is combined into one mesh. Off unless the user chose it.
 bool loadCombineImportedObjects();
-void saveCombineImportedObjects(bool combine);
+bool saveCombineImportedObjects(bool combine);
 
 // The memory budget for adding subdivision levels (level_controller.h), in MiB; 0 means
 // automatic. Set by hand in preferences.ini (multires/memoryBudgetMiB, gpuBudgetMiB)
@@ -102,4 +102,4 @@ std::vector<input::NavigationScheme> availableSchemes(QStringList* warnings);
 const input::NavigationScheme& schemeById(const std::vector<input::NavigationScheme>& schemes,
                                           const QString& id);
 
-} // namespace cre::app
+} // namespace cumadh::app

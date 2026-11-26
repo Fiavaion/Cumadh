@@ -1,5 +1,6 @@
 #include "sculpt/brush_library.h"
 
+#include "core/json/format_name.h"
 #include "core/json/json.h"
 #include "core/scene/scene.h"
 #include "sculpt/ops/brush_op.h"
@@ -9,10 +10,10 @@
 #include <fstream>
 #include <system_error>
 
-namespace cre::sculpt {
+namespace cumadh::sculpt {
 namespace {
 
-constexpr std::string_view kFormat = "cre-brush-library";
+constexpr std::string_view kFormat = "cumadh-brush-library";
 constexpr int kVersion = 1;
 constexpr std::string_view kIndexName = "index.json";
 
@@ -113,8 +114,8 @@ std::optional<BrushLibraryLoad> loadBrushLibrary(const std::filesystem::path& fo
         return std::nullopt;
     }
     const json::Value* format = document->find("format");
-    if (format == nullptr || !format->isString() || format->asString() != kFormat) {
-        error = "index.json: not a brush library (\"format\" must be \"cre-brush-library\")";
+    if (format == nullptr || !format->isString() || !json::isFormatName(format->asString(), kFormat)) {
+        error = "index.json: not a brush library (\"format\" must be \"cumadh-brush-library\")";
         return std::nullopt;
     }
     const json::Value* version = document->find("version");
@@ -158,18 +159,59 @@ bool saveBrushLibrary(const BrushLibrary& library, const std::filesystem::path& 
         error = "could not create the folder " + utf8(folder) + ": " + ec.message();
         return false;
     }
-    NameAllocator stems; // stems are lowercase, so this keeps them unique ignoring case
+    const std::vector<std::string> fileNames = brushLibraryFileNames(library);
     json::Array index;
-    for (const BrushPreset& preset : library.presets) {
-        const std::string fileName = stems.allocate(presetFileStem(preset.name)) + ".json";
-        if (!exportBrushPreset(preset, folder / fileName, error)) {
+    for (std::size_t i = 0; i < library.presets.size(); ++i) {
+        if (!exportBrushPreset(library.presets[i], folder / fileNames[i], error)) {
             return false;
         }
-        index.emplace_back(fileName);
+        index.emplace_back(fileNames[i]);
     }
     const json::Value document =
         json::Object{{"format", std::string(kFormat)}, {"version", kVersion}, {"presets", std::move(index)}};
     return writeTextFile(folder / kIndexName, json::write(document), error);
+}
+
+std::vector<std::string> brushLibraryFileNames(const BrushLibrary& library) {
+    NameAllocator stems; // stems are lowercase, so this keeps them unique ignoring case
+    std::vector<std::string> names;
+    names.reserve(library.presets.size());
+    for (const BrushPreset& preset : library.presets) {
+        names.push_back(stems.allocate(presetFileStem(preset.name)) + ".json");
+    }
+    return names;
+}
+
+bool replaceBrushLibrary(const BrushLibrary& previous, const BrushLibrary& next,
+                         const std::filesystem::path& folder, std::string& error) {
+    std::filesystem::path staging = folder;
+    staging += ".saving";
+    std::error_code ec;
+    std::filesystem::remove_all(staging, ec); // left by a save that was cut short
+    if (!saveBrushLibrary(next, staging, error)) {
+        std::filesystem::remove_all(staging, ec);
+        return false;
+    }
+    std::filesystem::create_directories(folder, ec);
+    // The index goes last: until it is replaced, the old one still lists the old library.
+    std::vector<std::string> moved = brushLibraryFileNames(next);
+    const std::vector<std::string> kept = moved;
+    moved.emplace_back(kIndexName);
+    for (const std::string& name : moved) {
+        std::filesystem::rename(staging / name, folder / name, ec);
+        if (ec) {
+            error = "could not write " + name + ": " + ec.message();
+            std::filesystem::remove_all(staging, ec);
+            return false;
+        }
+    }
+    for (const std::string& name : brushLibraryFileNames(previous)) {
+        if (std::find(kept.begin(), kept.end(), name) == kept.end()) {
+            std::filesystem::remove(folder / name, ec); // a file left behind is not listed, so harmless
+        }
+    }
+    std::filesystem::remove_all(staging, ec);
+    return true;
 }
 
 bool exportBrushPreset(const BrushPreset& preset, const std::filesystem::path& file, std::string& error) {
@@ -193,4 +235,4 @@ std::optional<std::string> importBrushPreset(BrushLibrary& library, const std::f
     return library.add(std::move(*preset));
 }
 
-} // namespace cre::sculpt
+} // namespace cumadh::sculpt

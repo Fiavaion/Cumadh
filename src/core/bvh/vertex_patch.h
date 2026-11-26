@@ -24,7 +24,7 @@
 #include <span>
 #include <vector>
 
-namespace cre {
+namespace cumadh {
 
 struct Mesh;
 class LevelBvh;
@@ -57,4 +57,4 @@ VertexPatch makeVertexPatch(const Mesh& level, const LevelBvh& bvh, std::span<co
 // order than the newest one's are skipped: their slots mean different vertices.
 VertexPatch mergeVertexPatches(std::span<const VertexPatch* const> patches);
 
-} // namespace cre
+} // namespace cumadh

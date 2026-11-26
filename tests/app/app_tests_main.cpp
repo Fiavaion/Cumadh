@@ -1,4 +1,4 @@
-// cre_app_tests' main: Catch2 inside a QApplication, so the help window's widgets can be made
+// cumadh_app_tests' main: Catch2 inside a QApplication, so the help window's widgets can be made
 // (they are never shown).
 
 #include <QApplication>

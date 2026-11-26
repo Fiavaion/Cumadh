@@ -1,11 +1,11 @@
 #pragma once
 
-// Paint layers to and from images and JSON (PRD M4 "Paint layers survive .cre save/load
+// Paint layers to and from images and JSON (PRD M4 "Paint layers survive .cumadh save/load
 // bit-exactly"; ARCHITECTURE §8 objects/<id>/paint/<channel>/<layer>.exr; ADR-019).
 // This is the engine half: the io layer writes the images to files (ADR-015) and the
-// .cre container (M6) stores them with the metadata; neither is in this slice.
+// .cumadh container (M6) stores them with the metadata; neither is in this slice.
 //
-// Images. A layer becomes one cre::Image per UDIM tile it has paint in: `side` x
+// Images. A layer becomes one cumadh::Image per UDIM tile it has paint in: `side` x
 // `side`, the stack's channels and sample type, tagged with its colour space, its
 // unallocated tiles all zero. Reading an image back allocates exactly the tiles holding
 // a sample whose bits are not zero, so the round trip gives the same content bit for bit
@@ -13,7 +13,7 @@
 // float EXR do).
 //
 // Metadata (channelToJson), version 1:
-//   { "format": "cre-paint-channel", "version": 1,
+//   { "format": "cumadh-paint-channel", "version": 1,
 //     "channel": "diffuse", "size": 4096,
 //     "pixel": "uint8" | "uint16" | "float32", "channels": 4, "colorSpace": "srgb" | "linear",
 //     "nextLayerId": 3,
@@ -34,7 +34,7 @@
 #include <string>
 #include <vector>
 
-namespace cre::paint {
+namespace cumadh::paint {
 
 struct UdimImage {
     int udim = kFirstUdim;
@@ -59,4 +59,4 @@ std::vector<int> layerUdims(const json::Value& document, uint32_t id);
 // "paint/<channel>/layer<id>.<udim>.<png|exr>".
 std::string paintLayerFile(const ChannelStack& stack, uint32_t layerId, int udim);
 
-} // namespace cre::paint
+} // namespace cumadh::paint

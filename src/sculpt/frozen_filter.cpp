@@ -2,7 +2,7 @@
 
 #include <cstddef>
 
-namespace cre::sculpt {
+namespace cumadh::sculpt {
 
 void WriteFilter::keepWeighted(std::span<const uint32_t> vertices, std::span<const Vec3> positions,
                                std::span<const float> weights) {
@@ -27,4 +27,4 @@ void WriteFilter::keepWeighted(std::span<const uint32_t> vertices, std::span<con
     m_positionSpan = m_positions;
 }
 
-} // namespace cre::sculpt
+} // namespace cumadh::sculpt

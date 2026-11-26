@@ -1,6 +1,6 @@
 #pragma once
 
-// `cre --bench-layers <faces> [--bench-toggles <n>] [--bench-band <percent>]`: PRD M3
+// `cumadh --bench-layers <faces> [--bench-toggles <n>] [--bench-band <percent>]`: PRD M3
 // "Layer stack of 10 layers at level 5 on a 5 M mesh: toggling visibility < 100 ms",
 // measured end to end.
 //
@@ -30,7 +30,7 @@
 #include <cstdint>
 #include <vector>
 
-namespace cre::app {
+namespace cumadh::app {
 
 class MainWindow;
 
@@ -84,4 +84,4 @@ class LayerBenchmark final : public QObject {
     bool m_finished = false;
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

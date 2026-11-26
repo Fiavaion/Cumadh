@@ -22,14 +22,14 @@
 #include <random>
 #include <vector>
 
-using cre::BaseBvh;
-using cre::GatherHit;
-using cre::LevelBvh;
-using cre::Mesh;
-using cre::MultiresMesh;
-using cre::Ray;
-using cre::RayHit;
-using cre::Vec3;
+using cumadh::BaseBvh;
+using cumadh::GatherHit;
+using cumadh::LevelBvh;
+using cumadh::Mesh;
+using cumadh::MultiresMesh;
+using cumadh::Ray;
+using cumadh::RayHit;
+using cumadh::Vec3;
 
 namespace {
 
@@ -40,7 +40,7 @@ std::optional<RayHit> bruteForceRaycast(const Mesh& mesh, const Ray& ray) {
     for (uint32_t f = 0; f < mesh.faceCount(); ++f) {
         const std::span<const uint32_t> v = mesh.faceVertices(f);
         for (uint32_t i = 1; i + 1 < v.size(); ++i) {
-            const cre::TriangleHit hit = cre::intersectTriangle(
+            const cumadh::TriangleHit hit = cumadh::intersectTriangle(
                 ray, mesh.positions[v[0]], mesh.positions[v[i]], mesh.positions[v[i + 1]]);
             if (hit.distance > 0.0f && (!best || hit.distance < best->distance)) {
                 best = RayHit{hit.distance,
@@ -77,21 +77,23 @@ void sortByVertex(std::vector<GatherHit>& hits) {
 // Rays from a sphere around the mesh towards random points of its box (most hit, some
 // graze), plus rays in random directions from inside the box.
 std::vector<Ray> randomRays(const Mesh& mesh, std::mt19937& random, int count) {
-    const cre::Aabb box = cre::boundsOf(mesh.positions);
+    const cumadh::Aabb box = cumadh::boundsOf(mesh.positions);
     std::uniform_real_distribution<float> unit(0.0f, 1.0f);
     std::normal_distribution<float> gauss(0.0f, 1.0f);
     const auto inBox = [&] {
         const Vec3 s = box.size();
         return box.min + Vec3{s.x * unit(random), s.y * unit(random), s.z * unit(random)};
     };
-    const auto direction = [&] { return cre::normalize(Vec3{gauss(random), gauss(random), gauss(random)}); };
+    const auto direction = [&] {
+        return cumadh::normalize(Vec3{gauss(random), gauss(random), gauss(random)});
+    };
     std::vector<Ray> rays;
     for (int i = 0; i < count; ++i) {
         if (i % 4 == 3) {
             rays.push_back({inBox(), direction()});
         } else {
             const Vec3 origin = box.center() + direction() * (box.radius() * 3.0f);
-            rays.push_back({origin, cre::normalize(inBox() - origin)});
+            rays.push_back({origin, cumadh::normalize(inBox() - origin)});
         }
     }
     return rays;
@@ -118,7 +120,7 @@ void checkRaycasts(const LevelBvh& bvh, const Mesh& mesh, std::mt19937& random, 
 }
 
 void checkGathers(const LevelBvh& bvh, const Mesh& mesh, std::mt19937& random, int count) {
-    const cre::Aabb box = cre::boundsOf(mesh.positions);
+    const cumadh::Aabb box = cumadh::boundsOf(mesh.positions);
     std::uniform_real_distribution<float> unit(0.0f, 1.0f);
     std::size_t found = 0;
     for (int i = 0; i < count; ++i) {
@@ -145,7 +147,7 @@ struct Level {
 Level levelOf(Mesh baseMesh, int levels, uint32_t leafFaces) {
     Level level{MultiresMesh(std::move(baseMesh)), nullptr, nullptr};
     for (int k = 0; k < levels; ++k) {
-        REQUIRE(level.multires.addLevel().status == cre::AddLevelStatus::Added);
+        REQUIRE(level.multires.addLevel().status == cumadh::AddLevelStatus::Added);
     }
     level.base = std::make_shared<const BaseBvh>(level.multires.base());
     level.bvh = LevelBvh::build(level.base, level.multires.base(), level.multires.active(),
@@ -158,7 +160,7 @@ Level levelOf(Mesh baseMesh, int levels, uint32_t leafFaces) {
 
 TEST_CASE("BVH: raycast equals brute force on random rays", "[core][bvh]") {
     std::mt19937 random(12345);
-    for (const cre::test::NamedMesh& named : cre::test::manifoldMeshes()) {
+    for (const cumadh::test::NamedMesh& named : cumadh::test::manifoldMeshes()) {
         for (const int levels : {0, 1, 2}) {
             for (const uint32_t leafFaces : {1u, 16u, LevelBvh::kDefaultLeafFaces}) {
                 INFO(named.name << ", level " << levels << ", leaves of " << leafFaces << " faces");
@@ -171,7 +173,7 @@ TEST_CASE("BVH: raycast equals brute force on random rays", "[core][bvh]") {
 
 TEST_CASE("BVH: gather equals brute force", "[core][bvh]") {
     std::mt19937 random(777);
-    for (const cre::test::NamedMesh& named : cre::test::manifoldMeshes()) {
+    for (const cumadh::test::NamedMesh& named : cumadh::test::manifoldMeshes()) {
         for (const int levels : {0, 2}) {
             for (const uint32_t leafFaces : {1u, 16u, LevelBvh::kDefaultLeafFaces}) {
                 INFO(named.name << ", level " << levels << ", leaves of " << leafFaces << " faces");
@@ -228,7 +230,7 @@ TEST_CASE("BVH: nearest face, back faces, misses (tumble on object)", "[core][bv
 }
 
 TEST_CASE("BVH: every vertex has one owner, leaves own slot ranges, neighbours cover faces", "[core][bvh]") {
-    for (const cre::test::NamedMesh& named : cre::test::manifoldMeshes()) {
+    for (const cumadh::test::NamedMesh& named : cumadh::test::manifoldMeshes()) {
         for (const int levels : {0, 1, 2}) {
             INFO(named.name << ", level " << levels);
             const Level level = levelOf(named.mesh, levels, 8);
@@ -265,7 +267,7 @@ TEST_CASE("BVH: every vertex has one owner, leaves own slot ranges, neighbours c
                     return std::find(around.begin(), around.end(), other) != around.end();
                 };
                 for (uint32_t cell = leaf.cellBegin; cell < leaf.cellEnd; ++cell) {
-                    const cre::FaceRun run = bvh.faceRun(cell);
+                    const cumadh::FaceRun run = bvh.faceRun(cell);
                     for (uint32_t f = run.first; f < run.first + run.count; ++f) {
                         ++faceSeen[f];
                         for (const uint32_t v : mesh.faceVertices(f)) {
@@ -290,9 +292,9 @@ TEST_CASE("BVH: every vertex has one owner, leaves own slot ranges, neighbours c
 
 TEST_CASE("BVH: after moving vertices the boxes are refit and queries stay exact", "[core][bvh]") {
     std::mt19937 random(99);
-    MultiresMesh mesh(cre::makeQuadSphere(4));
-    REQUIRE(mesh.addLevel().status == cre::AddLevelStatus::Added);
-    REQUIRE(mesh.addLevel().status == cre::AddLevelStatus::Added);
+    MultiresMesh mesh(cumadh::makeQuadSphere(4));
+    REQUIRE(mesh.addLevel().status == cumadh::AddLevelStatus::Added);
+    REQUIRE(mesh.addLevel().status == cumadh::AddLevelStatus::Added);
     REQUIRE(mesh.levelBvh(2) != nullptr);
     const Mesh& level = mesh.active();
 
@@ -328,7 +330,7 @@ TEST_CASE("BVH: after moving vertices the boxes are refit and queries stay exact
 TEST_CASE("BVH: moving a vertex refits the boxes of the neighbour leaves whose faces use it", "[core][bvh]") {
     // Leaves of 4 faces, so the faces around a vertex fall in several leaves.
     std::mt19937 random(5);
-    Level level = levelOf(cre::makeQuadSphere(4), 1, 4);
+    Level level = levelOf(cumadh::makeQuadSphere(4), 1, 4);
     Mesh mesh = level.multires.active();
     LevelBvh& bvh = *level.bvh;
     // Pull every tenth vertex far out along its position: spikes whose faces reach well
@@ -351,7 +353,7 @@ TEST_CASE("BVH: moving a vertex refits the boxes of the neighbour leaves whose f
                 (mesh.positions[corners[i]] + mesh.positions[corners[(i + 1) % corners.size()]] * 2.0f +
                  mesh.positions[corners[(i + 2) % corners.size()]] * 2.0f) /
                 5.0f;
-            const Ray ray{target * 3.0f, cre::normalize(target * -1.0f)};
+            const Ray ray{target * 3.0f, cumadh::normalize(target * -1.0f)};
             const std::optional<RayHit> expected = bruteForceRaycast(mesh, ray);
             const std::optional<RayHit> actual = bvh.raycast(mesh, ray);
             REQUIRE(actual.has_value() == expected.has_value());
@@ -369,9 +371,9 @@ TEST_CASE("BVH: moving a vertex refits the boxes of the neighbour leaves whose f
 
 TEST_CASE("BVH: any number of threads builds the same BVH", "[core][bvh]") {
     // Large enough (> 65 536 faces) that the automatic count would use several threads.
-    const Mesh base = cre::makeTorus(150, 120, 1.0f, 0.35f);
+    const Mesh base = cumadh::makeTorus(150, 120, 1.0f, 0.35f);
     MultiresMesh multires(base);
-    REQUIRE(multires.addLevel().status == cre::AddLevelStatus::Added);
+    REQUIRE(multires.addLevel().status == cumadh::AddLevelStatus::Added);
     const auto one = std::make_shared<const BaseBvh>(base, 1);
     const auto many = std::make_shared<const BaseBvh>(base, 8);
     for (uint32_t rank = 0; rank < base.faceCount(); ++rank) {
@@ -401,7 +403,7 @@ TEST_CASE("BVH: any number of threads builds the same BVH", "[core][bvh]") {
 }
 
 TEST_CASE("BVH: the base order is a median split along the longest axis", "[core][bvh]") {
-    const Mesh mesh = cre::makeTorus(24, 12, 1.0f, 0.35f);
+    const Mesh mesh = cumadh::makeTorus(24, 12, 1.0f, 0.35f);
     const BaseBvh bvh(mesh);
     const BaseBvh again(mesh);
     std::vector<Vec3> centroids(mesh.faceCount());
@@ -423,7 +425,7 @@ TEST_CASE("BVH: the base order is a median split along the longest axis", "[core
     while (!pending.empty() && checked < 63) {
         const auto [begin, end] = pending.front();
         pending.erase(pending.begin());
-        cre::Aabb box;
+        cumadh::Aabb box;
         for (uint32_t r = begin; r < end; ++r) {
             box.extend(centroids[bvh.faceOfRank(r)]);
         }
@@ -451,9 +453,9 @@ TEST_CASE("BVH: the base order is a median split along the longest axis", "[core
 // no leaf holds more than maxLeafFaces faces, and a small edit's patch carries a few
 // cells, not every face of its base face.
 TEST_CASE("BVH: dense levels cut base faces into cells no larger than a leaf", "[core][bvh]") {
-    MultiresMesh multires(cre::makeQuadSphere(2)); // 24 quads
+    MultiresMesh multires(cumadh::makeQuadSphere(2)); // 24 quads
     for (int k = 0; k < 4; ++k) {
-        REQUIRE(multires.addLevel().status == cre::AddLevelStatus::Added);
+        REQUIRE(multires.addLevel().status == cumadh::AddLevelStatus::Added);
     }
     const auto base = std::make_shared<const BaseBvh>(multires.base());
     const Mesh& level = multires.level(4); // 64 x 4 = 256 faces per base face

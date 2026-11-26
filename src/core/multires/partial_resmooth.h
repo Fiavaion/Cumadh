@@ -39,7 +39,7 @@
 #include <span>
 #include <vector>
 
-namespace cre {
+namespace cumadh {
 
 struct Mesh;
 
@@ -74,4 +74,4 @@ bool resmoothRegion(const Mesh& base, const CompressedRows& vertexFaces, std::si
                     const Mesh& coarse, std::span<const uint8_t> region, const LevelArrays& level,
                     uint64_t* recomputed = nullptr);
 
-} // namespace cre
+} // namespace cumadh

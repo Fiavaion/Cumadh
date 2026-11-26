@@ -15,13 +15,13 @@
 
 namespace {
 
-using cre::app::RecoveryCandidate;
-using cre::app::RecoveryDialog;
+using cumadh::app::RecoveryCandidate;
+using cumadh::app::RecoveryDialog;
 
 RecoveryCandidate candidate(const QString& name) {
     RecoveryCandidate copy;
     copy.folder = QStringLiteral("autosave/20200101-000000-000-1/") + name;
-    copy.file = copy.folder + QStringLiteral("/autosave-000001.cre");
+    copy.file = copy.folder + QStringLiteral("/autosave-000001.cumadh");
     copy.files = {copy.file};
     copy.name = name;
     copy.when = QDateTime(QDate(2026, 10, 9), QTime(12, 0));
@@ -81,7 +81,7 @@ TEST_CASE("Recovery Discard deletes the selected copy only, after the user confi
 
 TEST_CASE("Recovery Discard's question names the copy and defaults to keeping it", "[app][recovery]") {
     const std::unique_ptr<QMessageBox> box =
-        cre::app::makeDiscardConfirmation(candidate(QStringLiteral("head")), nullptr);
+        cumadh::app::makeDiscardConfirmation(candidate(QStringLiteral("head")), nullptr);
     CHECK(box->text().contains(QStringLiteral("head")));
     CHECK(box->icon() == QMessageBox::Warning);
     CHECK_FALSE(box->accessibleName().isEmpty());

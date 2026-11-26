@@ -1,6 +1,6 @@
 #pragma once
 
-// `cre --smoke-concurrency <mesh>` and `cre --smoke-quit-mid-stroke`: the one-writer rule
+// `cumadh --smoke-concurrency <mesh>` and `cumadh --smoke-quit-mid-stroke`: the one-writer rule
 // and the shutdown order of the threads that write the scene (ARCHITECTURE §7, ADR-011;
 // the M2 review's B1, B2, F1 and F12).
 //
@@ -33,7 +33,7 @@
 #include <cstdint>
 #include <memory>
 
-namespace cre::app {
+namespace cumadh::app {
 
 class MainWindow;
 class MeshLockHolder;
@@ -76,4 +76,4 @@ class ConcurrencySmokeTest final : public QObject {
     QStringList m_notes;
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

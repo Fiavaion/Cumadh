@@ -27,17 +27,19 @@
 #include <string>
 #include <vector>
 
-using namespace cre;
-using namespace cre::sculpt;
+using namespace cumadh;
+using namespace cumadh::sculpt;
 
 namespace {
 
-constexpr std::string_view kFormat = "cre-golden-stamp";
+constexpr std::string_view kFormat = "cumadh-golden-stamp";
 constexpr int kGrid = 21;        // kGrid x kGrid points
 constexpr float kExtent = 1.25f; // the grid spans +-kExtent dab radii
 constexpr float kTolerance = 2e-5f;
 
-std::filesystem::path fixturePath() { return std::filesystem::path(CRE_GOLDEN_DIR) / "stamp_weights.json"; }
+std::filesystem::path fixturePath() {
+    return std::filesystem::path(CUMADH_GOLDEN_DIR) / "stamp_weights.json";
+}
 
 // 32 x 32: a ramp to the right plus a bowl downwards, with a black notch in the top-left
 // corner, so any mirror or turn of the mapping changes the grid.

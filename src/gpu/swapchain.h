@@ -18,7 +18,7 @@
 #include <string>
 #include <vector>
 
-namespace cre::gpu {
+namespace cumadh::gpu {
 
 class Device;
 
@@ -104,4 +104,4 @@ class Swapchain {
     std::vector<VkSemaphore> m_renderFinished;
 };
 
-} // namespace cre::gpu
+} // namespace cumadh::gpu

@@ -25,7 +25,7 @@ class QCheckBox;
 class QComboBox;
 class QPushButton;
 
-namespace cre::app {
+namespace cumadh::app {
 
 class CurveEditor;
 class StrokeController;
@@ -58,4 +58,4 @@ class FalloffDock final : public QDockWidget {
     QCheckBox* m_sizeOnPressure = nullptr;
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

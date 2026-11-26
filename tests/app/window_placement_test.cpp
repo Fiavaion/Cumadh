@@ -10,7 +10,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-using cre::app::placeOnScreens;
+using cumadh::app::placeOnScreens;
 
 namespace {
 
@@ -85,7 +85,7 @@ TEST_CASE("Window placement: keepOnScreen brings a lost window back when shown",
     QWidget window;
     window.resize(320, 240);
     window.move(everything.left() - 5000, everything.top() - 5000); // off every screen
-    cre::app::keepOnScreen(&window, cre::app::WindowPlacement::AsPlaced);
+    cumadh::app::keepOnScreen(&window, cumadh::app::WindowPlacement::AsPlaced);
     window.show();
     QElapsedTimer waited;
     waited.start();

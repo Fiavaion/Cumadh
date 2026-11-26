@@ -17,7 +17,7 @@
 #include <utility>
 #include <vector>
 
-namespace cre::io {
+namespace cumadh::io {
 
 // The texture slots both formats can name. Mudbox's channels (MUDBOX_PARITY §9) plus the
 // extracted displacement map (§6).
@@ -49,4 +49,4 @@ struct ExportScene {
 // otherwise absolute; always with forward slashes.
 std::string mapReference(const std::filesystem::path& map, const std::filesystem::path& folder);
 
-} // namespace cre::io
+} // namespace cumadh::io

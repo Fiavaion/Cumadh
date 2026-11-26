@@ -12,7 +12,7 @@
 #include <mutex>
 #include <utility>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 uint64_t nowNs() {
@@ -83,4 +83,4 @@ std::vector<render::PaintEngine::Timing> RenderThread::takePaintGpuTimes() {
     return times;
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

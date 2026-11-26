@@ -1,6 +1,6 @@
 #pragma once
 
-// QuadriFlow behind a Cré interface (PRD D6, ADR-024): a triangle surface in, a quad mesh
+// QuadriFlow behind a Cumadh interface (PRD D6, ADR-024): a triangle surface in, a quad mesh
 // out. The one file that includes QuadriFlow's headers is quad_remesh.cpp.
 //
 // The steps are QuadriFlow's own (its main.cpp, which is not vendored): the mesh is
@@ -19,8 +19,8 @@
 // orientation constraints, ADR-026) set soft direction constraints on every level.
 //
 // The output may hold a few triangles and degenerate faces; cleanQuadMesh
-// (mesh_cleanup.h) tidies it. Calls on different threads are independent: Cré's changes
-// removed QuadriFlow's one global state, rand() (third_party/quadriflow/README.cre.md).
+// (mesh_cleanup.h) tidies it. Calls on different threads are independent: Cumadh's changes
+// removed QuadriFlow's one global state, rand() (third_party/quadriflow/README.cumadh.md).
 
 #include "core/mesh/adjacency.h"
 #include "core/mesh/mesh.h"
@@ -30,7 +30,7 @@
 #include <string>
 #include <vector>
 
-namespace cre::remesh {
+namespace cumadh::remesh {
 
 struct FieldConstraints {
     struct Direction {
@@ -90,4 +90,4 @@ struct QuadRemeshOutput {
 // included, come back as `error`.
 QuadRemeshOutput quadRemesh(const QuadRemeshInput& input, const RemeshControl& control);
 
-} // namespace cre::remesh
+} // namespace cumadh::remesh

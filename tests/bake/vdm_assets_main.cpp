@@ -1,4 +1,4 @@
-// cre_vdm_assets: writes the vector displacement validation assets (PRD M4 must, "golden
+// cumadh_vdm_assets: writes the vector displacement validation assets (PRD M4 must, "golden
 // assets in tests/assets/vdm/"; MUDBOX_PARITY §6) into a folder, for tools/vdm_validate.py:
 //
 //   low.obj             the target: tests/bake's UV quad sphere (level 0), with UVs
@@ -13,7 +13,7 @@
 // Images are 32-bit float EXR, one file per UDIM tile named by io/image/udim.h (the UV
 // sphere uses tile 1001 only), written by io/image (ADR-015) as the bake holds them.
 //
-// Usage: cre_vdm_assets <folder> [levels=4] [size=1024]
+// Usage: cumadh_vdm_assets <folder> [levels=4] [size=1024]
 
 #include "bake/bake_maps.h"
 #include "bake_test_meshes.h"
@@ -30,8 +30,8 @@
 #include <string>
 #include <vector>
 
-using namespace cre;
-using namespace cre::bake;
+using namespace cumadh;
+using namespace cumadh::bake;
 
 namespace {
 
@@ -73,7 +73,7 @@ bool writeCoverage(const std::filesystem::path& pattern, const BakedMap& map, st
 
 int main(int argc, char** argv) {
     if (argc < 2) {
-        std::cerr << "usage: cre_vdm_assets <folder> [levels=4] [size=1024]\n";
+        std::cerr << "usage: cumadh_vdm_assets <folder> [levels=4] [size=1024]\n";
         return 2;
     }
     const std::filesystem::path folder = argv[1];

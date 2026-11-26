@@ -22,7 +22,7 @@
 class QListWidget;
 class QWidget;
 
-namespace cre::app {
+namespace cumadh::app {
 
 QString checkSelectedCheckBoxes(QListWidget* view, const QString& name, const QString& outputDirectory,
                                 QString& note);
@@ -38,4 +38,4 @@ QString checkSelectedCheckBoxes(QListWidget* view, const QString& name, const QS
 // check_plain_{checked,unchecked}.png.
 QString checkPlainCheckBox(QWidget* parent, const QString& outputDirectory, QString& note);
 
-} // namespace cre::app
+} // namespace cumadh::app

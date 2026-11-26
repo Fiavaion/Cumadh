@@ -6,7 +6,7 @@
 
 #include <cstdint>
 
-using cre::render::MatcapImage;
+using cumadh::render::MatcapImage;
 
 namespace {
 
@@ -23,17 +23,17 @@ Texel texelAt(const MatcapImage& image, uint32_t column, uint32_t row) {
 } // namespace
 
 TEST_CASE("Matcap: size, opacity and determinism", "[render][matcap]") {
-    const MatcapImage image = cre::render::generateClayMatcap(64);
+    const MatcapImage image = cumadh::render::generateClayMatcap(64);
     REQUIRE(image.size == 64);
     REQUIRE(image.rgba.size() == 64u * 64u * 4u);
     for (std::size_t i = 3; i < image.rgba.size(); i += 4) {
         REQUIRE(image.rgba[i] == 255);
     }
-    CHECK(cre::render::generateClayMatcap(64).rgba == image.rgba);
+    CHECK(cumadh::render::generateClayMatcap(64).rgba == image.rgba);
 }
 
 TEST_CASE("Matcap: lit from the upper left, darker below, never black", "[render][matcap]") {
-    const MatcapImage image = cre::render::generateClayMatcap(128);
+    const MatcapImage image = cumadh::render::generateClayMatcap(128);
     const Texel upperLeft = texelAt(image, 40, 40);
     const Texel centre = texelAt(image, 64, 64);
     const Texel bottom = texelAt(image, 64, 120);
@@ -46,7 +46,7 @@ TEST_CASE("Matcap: lit from the upper left, darker below, never black", "[render
 }
 
 TEST_CASE("Matcap: outside the disc repeats the rim", "[render][matcap]") {
-    const MatcapImage image = cre::render::generateClayMatcap(128);
+    const MatcapImage image = cumadh::render::generateClayMatcap(128);
     // Texels outside the unit disc on one diagonal all take the rim's colour there, and
     // it is not black.
     const Texel corner = texelAt(image, 127, 127);

@@ -3,7 +3,7 @@
 #include <mutex>
 #include <utility>
 
-namespace cre {
+namespace cumadh {
 namespace {
 
 std::mutex g_generatorMutex;
@@ -21,4 +21,4 @@ void setTangentGenerator(std::shared_ptr<const TangentGenerator> generator) {
     g_generator = std::move(generator);
 }
 
-} // namespace cre
+} // namespace cumadh

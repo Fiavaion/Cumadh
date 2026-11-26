@@ -25,7 +25,7 @@
 #include "core/math/mat4.h"
 #include "core/math/vec.h"
 
-namespace cre {
+namespace cumadh {
 
 enum class ProjectionMode { Perspective, Orthographic };
 
@@ -92,4 +92,4 @@ struct Camera {
     void setViewAxis(ViewAxis axis);
 };
 
-} // namespace cre
+} // namespace cumadh

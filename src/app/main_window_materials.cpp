@@ -15,7 +15,7 @@
 #include <QSignalBlocker>
 #include <QStatusBar>
 
-namespace cre::app {
+namespace cumadh::app {
 
 void MainWindow::createMaterialPanels(QMenu* viewMenu) {
     m_lighting = new LightingController(m_viewport, this);
@@ -45,4 +45,4 @@ void MainWindow::createMaterialPanels(QMenu* viewMenu) {
     addDockWidget(Qt::LeftDockWidgetArea, m_lightsDock);
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

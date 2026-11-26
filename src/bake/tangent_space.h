@@ -12,7 +12,7 @@
 //     normalised; Maya's default "angle weighted" normals are the same);
 //   - triangles: every polygon fan-triangulated from its first corner, (0, 1, 2),
 //     (0, 2, 3), ..., which is how Blender splits convex quads (corner_tris) and how
-//     Cré draws (core/mesh/triangulate.h); MikkTSpace is given triangles, as Cycles
+//     Cumadh draws (core/mesh/triangulate.h); MikkTSpace is given triangles, as Cycles
 //     and Blender's baker give it;
 //   - texture coordinates: the per-corner UVs as stored (u right, v up).
 // MikkTSpace returns, per triangle corner, a unit tangent (orthogonal to that corner's
@@ -31,7 +31,7 @@
 //
 // Green channel conventions (MUDBOX_PARITY §6 "flip Y/normal channels toggles"):
 //   OpenGL  (+Y): green grows along +bitangent, i.e. towards +v. Blender, Maya, Mudbox,
-//           Substance's OpenGL preset, Unity. Cré's default.
+//           Substance's OpenGL preset, Unity. Cumadh's default.
 //   DirectX (-Y): green grows along -bitangent. Unreal, 3ds Max, Substance's DirectX
 //           preset. The same map with its green channel inverted (g -> 1 - g once
 //           encoded to [0, 1]).
@@ -44,11 +44,11 @@
 #include <string>
 #include <vector>
 
-namespace cre {
+namespace cumadh {
 struct Mesh;
 }
 
-namespace cre::bake {
+namespace cumadh::bake {
 
 enum class GreenChannel : uint8_t { OpenGL, DirectX };
 
@@ -107,4 +107,4 @@ class MikkTangentGenerator final : public TangentGenerator {
     std::vector<Vec4> cornerTangents(const Mesh& mesh, std::span<const Vec3> normals) const override;
 };
 
-} // namespace cre::bake
+} // namespace cumadh::bake

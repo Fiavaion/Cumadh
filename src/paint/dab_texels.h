@@ -28,7 +28,7 @@
 // Cost: about one texel test per texel of a triangle's bounding rectangle plus, for
 // padding, a nearest-point query per uncovered texel near the island borders; at 8 k
 // with a 50-pixel brush on a unit plane filling a 1080-pixel view (about 360
-// texels of radius) that is some 420 k texels per dab (cre_paint_bench measures it).
+// texels of radius) that is some 420 k texels per dab (cumadh_paint_bench measures it).
 
 #include "core/math/vec.h"
 #include "paint/tiled_texture.h"
@@ -43,12 +43,12 @@
 #include <span>
 #include <vector>
 
-namespace cre {
+namespace cumadh {
 struct Mesh;
 class WorkerPool;
-} // namespace cre
+} // namespace cumadh
 
-namespace cre::paint {
+namespace cumadh::paint {
 
 class DabTriangles {
   public:
@@ -196,4 +196,4 @@ void forEachTexel(const DabTriangles& dab, std::size_t slot, const UvCoverage& c
     }
 }
 
-} // namespace cre::paint
+} // namespace cumadh::paint

@@ -10,7 +10,7 @@
 
 #include <algorithm>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 QPalette::ColorGroup colorGroup(QStyle::State state) {
@@ -22,7 +22,7 @@ QPalette::ColorGroup colorGroup(QStyle::State state) {
 
 // The colours a plain check box's indicator is drawn in. In dark mode Qt's Windows theme
 // gives QCheckBox (and QRadioButton) a palette of their own with Base set to the accent
-// colour (qwindowstheme.cpp, refreshPalettes), applied when the scheme changes while Cré
+// colour (qwindowstheme.cpp, refreshPalettes), applied when the scheme changes while Cumadh
 // runs: every unchecked box then had an accent-coloured square around it and read as
 // checked or in error (QA 2026-10, after Light -> Dark). The indicator sits on the
 // panel, so it takes the panel's (parent's) palette, unless a palette was set on the
@@ -94,4 +94,4 @@ void CheckIndicatorStyle::drawPrimitive(PrimitiveElement element, const QStyleOp
                        palette.color(group, QPalette::Text), selectionFill(palette, group));
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

@@ -32,7 +32,7 @@
 #include <string>
 #include <vector>
 
-namespace cre::io {
+namespace cumadh::io {
 
 enum class LayerExport { Flattened, PerLayer };
 
@@ -76,4 +76,4 @@ std::vector<Vec3> levelPositionsWithLayer(const MultiresMesh& mesh, std::size_t 
 // `name` made safe for a file name: letters, digits, '-' and '_' kept, others '_'.
 std::string fileNamePart(std::string_view name);
 
-} // namespace cre::io
+} // namespace cumadh::io

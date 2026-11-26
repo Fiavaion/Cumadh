@@ -19,7 +19,7 @@
 
 #include <cstdint>
 
-namespace cre::input {
+namespace cumadh::input {
 
 // Which end or kind of tool produced the sample.
 enum class PointerKind : uint8_t {
@@ -75,4 +75,4 @@ PointerSample normalized(PointerSample sample);
 // A mouse sample: pressure 1.0, no tilt or rotation.
 PointerSample mouseSample(double timeSeconds, Vec2 position, PointerPhase phase, uint8_t buttons);
 
-} // namespace cre::input
+} // namespace cumadh::input

@@ -9,7 +9,7 @@
 // corner; it changes nothing. Applying them is the Auto UV command's (uv_commands.h), one
 // undoable step. It runs in two passes:
 //   1. charts  xatlas segments the mesh into charts and flattens each (LSCM, its default
-//              chart options), on the mesh fan-triangulated as the viewport draws it. Cré's
+//              chart options), on the mesh fan-triangulated as the viewport draws it. Cumadh's
 //              fork of xatlas (third_party/xatlas/FORK.md) keeps every polygon in one chart,
 //              forces painted seams into the cut and adds the protect / attract costs to
 //              chart growing.
@@ -34,7 +34,7 @@
 #include <string>
 #include <vector>
 
-namespace cre::uv {
+namespace cumadh::uv {
 
 struct UnwrapOptions {
     int resolution = 2048; // texels per tile side, for the margin and the packing
@@ -72,4 +72,4 @@ struct UnwrapResult {
 UnwrapResult unwrap(const Mesh& base, const UvControls& controls, const UnwrapOptions& options,
                     const std::function<bool(double)>& progress = nullptr);
 
-} // namespace cre::uv
+} // namespace cumadh::uv

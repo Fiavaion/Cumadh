@@ -3,7 +3,7 @@
 // What the user asks of a remesh (PRD M5 "QuadriFlow integration: target polycount,
 // adaptive density, preserve sharp edges, symmetry, keep-freeze-as-boundary", "Guide curves
 // ... curve density influence"; ADR-024, ADR-026).
-// Cré extension, PRD M5: Mudbox has no remesher, so no MUDBOX_PARITY section applies.
+// Cumadh extension, PRD M5: Mudbox has no remesher, so no MUDBOX_PARITY section applies.
 
 #include "core/math/vec.h"
 
@@ -15,7 +15,7 @@
 #include <optional>
 #include <vector>
 
-namespace cre::remesh {
+namespace cumadh::remesh {
 
 // A mirror plane perpendicular to a world axis: the points whose coordinate `axis` (0 = X,
 // 1 = Y, 2 = Z) equals `offset`. World symmetry has offset 0; local symmetry (ADR-012)
@@ -100,4 +100,4 @@ struct RemeshControl {
     }
 };
 
-} // namespace cre::remesh
+} // namespace cumadh::remesh

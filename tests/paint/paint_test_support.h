@@ -19,7 +19,7 @@
 #include <utility>
 #include <vector>
 
-namespace cre::paint::test {
+namespace cumadh::paint::test {
 
 // The UV of a quad corner: the quad's column (0 .. n - 1) and the corner's position.
 using UvOf = std::function<Vec2(uint32_t column, Vec3 position)>;
@@ -129,4 +129,4 @@ inline bool compositeIsFull(const ChannelStack& stack) {
     return true;
 }
 
-} // namespace cre::paint::test
+} // namespace cumadh::paint::test

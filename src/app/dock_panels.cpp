@@ -7,7 +7,7 @@
 #include <QMainWindow>
 #include <QTimer>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 // Enables a panel's content exactly while the panel is on screen.
@@ -113,4 +113,4 @@ void closeFocusedPanel(QMainWindow* window) {
     }
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

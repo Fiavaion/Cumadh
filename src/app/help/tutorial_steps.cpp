@@ -1,6 +1,6 @@
 #include "app/help/tutorial_steps.h"
 
-namespace cre::app::tutorial {
+namespace cumadh::app::tutorial {
 
 bool stepComplete(Step step, const State& baseline, const State& now) {
     switch (step) {
@@ -64,4 +64,4 @@ void Progress::advance(Status status, const State& now) {
     m_baseline = now;
 }
 
-} // namespace cre::app::tutorial
+} // namespace cumadh::app::tutorial

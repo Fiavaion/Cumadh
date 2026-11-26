@@ -12,11 +12,11 @@
 
 #include <vector>
 
-namespace cre::input {
+namespace cumadh::input {
 class InputRecorder;
 }
 
-namespace cre::app {
+namespace cumadh::app {
 
 class PressureGraph final : public QWidget {
     Q_OBJECT
@@ -47,4 +47,4 @@ class PressureGraph final : public QWidget {
     std::vector<Point> m_points; // oldest first
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

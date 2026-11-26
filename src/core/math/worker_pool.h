@@ -23,7 +23,7 @@
 #include <type_traits>
 #include <vector>
 
-namespace cre {
+namespace cumadh {
 
 class WorkerPool {
   public:
@@ -87,4 +87,4 @@ class WorkerPool {
     std::exception_ptr m_error;
 };
 
-} // namespace cre
+} // namespace cumadh

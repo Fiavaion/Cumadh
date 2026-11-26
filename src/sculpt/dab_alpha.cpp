@@ -8,7 +8,7 @@
 #include <limits>
 #include <utility>
 
-namespace cre::sculpt {
+namespace cumadh::sculpt {
 namespace {
 
 // Keeps the stamp's sequence apart from Spray's scatter, which starts from the same seed.
@@ -103,4 +103,4 @@ float DabAlpha::stencilAt(Vec3 p) const {
     return stencilWeight(m_stencilFrame, pixel ? *pixel : Vec2{kNaN, kNaN});
 }
 
-} // namespace cre::sculpt
+} // namespace cumadh::sculpt

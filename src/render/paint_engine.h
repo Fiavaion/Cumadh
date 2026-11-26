@@ -34,12 +34,12 @@
 #include <string>
 #include <vector>
 
-namespace cre::gpu {
+namespace cumadh::gpu {
 class Device;
 class TimestampQueries;
-} // namespace cre::gpu
+} // namespace cumadh::gpu
 
-namespace cre::render {
+namespace cumadh::render {
 
 // A job as the render thread takes it: the work, and the textures that show it.
 struct PaintJob {
@@ -64,7 +64,7 @@ struct PaintEngineInfo {
 };
 
 // Smaller limits than the device's, for tests and benchmarks that reproduce a GPU with less
-// memory (`cre --paint-gpu-budget`). Zero: the device's own.
+// memory (`cumadh --paint-gpu-budget`). Zero: the device's own.
 struct PaintBudgetOverride {
     VkDeviceSize budgetBytes = 0;
     VkDeviceSize poolBytes = 0;
@@ -141,4 +141,4 @@ class PaintEngine {
     std::vector<Timing> m_timings;
 };
 
-} // namespace cre::render
+} // namespace cumadh::render

@@ -13,9 +13,9 @@
 #include <vector>
 
 using Catch::Matchers::ContainsSubstring;
-using cre::Mesh;
-using cre::Vec2;
-using cre::Vec3;
+using cumadh::Mesh;
+using cumadh::Vec2;
+using cumadh::Vec3;
 
 namespace {
 
@@ -80,7 +80,7 @@ std::string binaryQuadWithDoubles(std::endian order) {
     return out;
 }
 
-void checkBinaryQuad(const cre::io::MeshReadResult& result) {
+void checkBinaryQuad(const cumadh::io::MeshReadResult& result) {
     REQUIRE(result.ok());
     const Mesh& mesh = result.mesh;
     REQUIRE(mesh.positions.size() == 4);
@@ -120,7 +120,7 @@ TEST_CASE("PLY: ASCII with an extra property, a quad and u/v coordinates", "[io]
                              "4 0 1 2 3\r\n"
                              "3 2 4 3\r\n";
 
-    const auto result = cre::io::readPly(text);
+    const auto result = cumadh::io::readPly(text);
     REQUIRE(result.ok());
     const Mesh& mesh = result.mesh;
     REQUIRE(mesh.positions.size() == 5);
@@ -134,11 +134,11 @@ TEST_CASE("PLY: ASCII with an extra property, a quad and u/v coordinates", "[io]
 }
 
 TEST_CASE("PLY: binary little endian with double coordinates", "[io][ply]") {
-    checkBinaryQuad(cre::io::readPly(binaryQuadWithDoubles(std::endian::little)));
+    checkBinaryQuad(cumadh::io::readPly(binaryQuadWithDoubles(std::endian::little)));
 }
 
 TEST_CASE("PLY: binary big endian with double coordinates", "[io][ply]") {
-    checkBinaryQuad(cre::io::readPly(binaryQuadWithDoubles(std::endian::big)));
+    checkBinaryQuad(cumadh::io::readPly(binaryQuadWithDoubles(std::endian::big)));
 }
 
 TEST_CASE("PLY: binary big endian with float coordinates and int/uint face lists", "[io][ply]") {
@@ -162,7 +162,7 @@ TEST_CASE("PLY: binary big endian with float coordinates and int/uint face lists
         put(data, index, order);
     }
 
-    const auto result = cre::io::readPly(data);
+    const auto result = cumadh::io::readPly(data);
     REQUIRE(result.ok());
     CHECK(result.mesh.positions[2] == Vec3{0, 1, 0.25f});
     REQUIRE(result.mesh.faceCount() == 1);
@@ -183,7 +183,7 @@ TEST_CASE("PLY: per-face texcoord lists become per-corner UVs", "[io][ply]") {
                              "end_header\n"
                              "0 0 0\n1 0 0\n0 1 0\n"
                              "3 0 1 2 6 0 0 0.75 0 0 0.25\n";
-    const auto result = cre::io::readPly(text);
+    const auto result = cumadh::io::readPly(text);
     REQUIRE(result.ok());
     REQUIRE(result.mesh.uvs.size() == 3);
     CHECK(result.mesh.uvs[1] == Vec2{0.75f, 0});
@@ -193,7 +193,7 @@ TEST_CASE("PLY: per-face texcoord lists become per-corner UVs", "[io][ply]") {
 TEST_CASE("PLY: truncated data is an error, not a partial mesh", "[io][ply]") {
     std::string data = binaryQuadWithDoubles(std::endian::little);
     data.resize(data.size() - 10); // cuts into the second face (the edge element is 8 bytes)
-    const auto result = cre::io::readPly(data);
+    const auto result = cumadh::io::readPly(data);
     CHECK_FALSE(result.ok());
     CHECK_THAT(result.error,
                ContainsSubstring("element 'face' item 1") && ContainsSubstring("unexpected end of data"));
@@ -201,7 +201,7 @@ TEST_CASE("PLY: truncated data is an error, not a partial mesh", "[io][ply]") {
 
     const std::string ascii = "ply\nformat ascii 1.0\nelement vertex 2\nproperty float x\n"
                               "property float y\nproperty float z\nend_header\n0 0 0\n1 1\n";
-    CHECK_THAT(cre::io::readPly(ascii).error,
+    CHECK_THAT(cumadh::io::readPly(ascii).error,
                ContainsSubstring("element 'vertex' item 1") && ContainsSubstring("unexpected end of data"));
 }
 
@@ -210,64 +210,66 @@ TEST_CASE("PLY: malformed headers and data report what is wrong", "[io][ply]") {
                                      "property float y\nproperty float z\n";
     const std::string triangle = "0 0 0\n1 0 0\n0 1 0\n";
 
-    CHECK_THAT(cre::io::readPly("").error, ContainsSubstring("not a PLY file"));
-    CHECK_THAT(cre::io::readPly("plx\nformat ascii 1.0\nend_header\n").error,
+    CHECK_THAT(cumadh::io::readPly("").error, ContainsSubstring("not a PLY file"));
+    CHECK_THAT(cumadh::io::readPly("plx\nformat ascii 1.0\nend_header\n").error,
                ContainsSubstring("not a PLY file"));
-    CHECK_THAT(cre::io::readPly(vertexHeader).error, ContainsSubstring("end_header"));
-    CHECK_THAT(cre::io::readPly("ply\nformat ascii 2.0\nend_header\n").error,
+    CHECK_THAT(cumadh::io::readPly(vertexHeader).error, ContainsSubstring("end_header"));
+    CHECK_THAT(cumadh::io::readPly("ply\nformat ascii 2.0\nend_header\n").error,
                ContainsSubstring("header line 2") && ContainsSubstring("version"));
-    CHECK_THAT(cre::io::readPly("ply\nformat ebcdic 1.0\nend_header\n").error,
+    CHECK_THAT(cumadh::io::readPly("ply\nformat ebcdic 1.0\nend_header\n").error,
                ContainsSubstring("unknown format"));
     CHECK_THAT(
-        cre::io::readPly("ply\nformat ascii 1.0\nelement vertex 1\nproperty flaot x\nend_header\n").error,
+        cumadh::io::readPly("ply\nformat ascii 1.0\nelement vertex 1\nproperty flaot x\nend_header\n").error,
         ContainsSubstring("header line 4") && ContainsSubstring("unknown property type 'flaot'"));
-    CHECK_THAT(cre::io::readPly("ply\nformat ascii 1.0\nproperty float x\nend_header\n").error,
+    CHECK_THAT(cumadh::io::readPly("ply\nformat ascii 1.0\nproperty float x\nend_header\n").error,
                ContainsSubstring("property before any element"));
-    CHECK_THAT(cre::io::readPly("ply\nformat ascii 1.0\nelement vertex many\nend_header\n").error,
+    CHECK_THAT(cumadh::io::readPly("ply\nformat ascii 1.0\nelement vertex many\nend_header\n").error,
                ContainsSubstring("element <name> <count>"));
-    CHECK_THAT(cre::io::readPly("ply\nelement vertex 0\nend_header\n").error, ContainsSubstring("format"));
-    CHECK_THAT(cre::io::readPly("ply\nformat ascii 1.0\nelement face 0\n"
-                                "property list uchar int vertex_indices\nend_header\n")
+    CHECK_THAT(cumadh::io::readPly("ply\nelement vertex 0\nend_header\n").error, ContainsSubstring("format"));
+    CHECK_THAT(cumadh::io::readPly("ply\nformat ascii 1.0\nelement face 0\n"
+                                   "property list uchar int vertex_indices\nend_header\n")
                    .error,
                ContainsSubstring("no vertex element"));
     CHECK_THAT(
-        cre::io::readPly("ply\nformat ascii 1.0\nelement vertex 1\nproperty float x\nend_header\n0\n").error,
+        cumadh::io::readPly("ply\nformat ascii 1.0\nelement vertex 1\nproperty float x\nend_header\n0\n")
+            .error,
         ContainsSubstring("x, y and z"));
 
     const std::string faceHeader = "element face 1\nproperty list uchar int vertex_indices\nend_header\n";
-    CHECK_THAT(cre::io::readPly(vertexHeader + faceHeader + triangle + "3 0 1 7\n").error,
+    CHECK_THAT(cumadh::io::readPly(vertexHeader + faceHeader + triangle + "3 0 1 7\n").error,
                ContainsSubstring("out of range"));
-    CHECK_THAT(cre::io::readPly(vertexHeader + faceHeader + triangle + "3 0 1 -1\n").error,
+    CHECK_THAT(cumadh::io::readPly(vertexHeader + faceHeader + triangle + "3 0 1 -1\n").error,
                ContainsSubstring("invalid vertex index"));
-    CHECK_THAT(cre::io::readPly(vertexHeader + faceHeader + triangle + "2 0 1\n").error,
+    CHECK_THAT(cumadh::io::readPly(vertexHeader + faceHeader + triangle + "2 0 1\n").error,
                ContainsSubstring("three vertices"));
-    CHECK_THAT(cre::io::readPly(vertexHeader + faceHeader + "0 0 0\n1 x 0\n0 1 0\n3 0 1 2\n").error,
+    CHECK_THAT(cumadh::io::readPly(vertexHeader + faceHeader + "0 0 0\n1 x 0\n0 1 0\n3 0 1 2\n").error,
                ContainsSubstring("element 'vertex' item 1") && ContainsSubstring("invalid number 'x'"));
-    CHECK_THAT(cre::io::readPly(vertexHeader + "element face 1\nproperty int vertex_indices\nend_header\n" +
-                                triangle + "0\n")
+    CHECK_THAT(cumadh::io::readPly(vertexHeader +
+                                   "element face 1\nproperty int vertex_indices\nend_header\n" + triangle +
+                                   "0\n")
                    .error,
                ContainsSubstring("vertex_indices"));
 }
 
 TEST_CASE("PLY: loads from a file", "[io][ply]") {
-    const cre::test::TempFile file("cre_ply_load", ".ply");
-    REQUIRE(cre::test::writeFile(file.path(), binaryQuadWithDoubles(std::endian::little)));
-    checkBinaryQuad(cre::io::loadPlyFile(file.path()));
+    const cumadh::test::TempFile file("cumadh_ply_load", ".ply");
+    REQUIRE(cumadh::test::writeFile(file.path(), binaryQuadWithDoubles(std::endian::little)));
+    checkBinaryQuad(cumadh::io::loadPlyFile(file.path()));
 
-    CHECK_THAT(cre::io::loadPlyFile(file.path().parent_path() / "cre_no_such_file_5d1c.ply").error,
-               ContainsSubstring("cre_no_such_file_5d1c.ply"));
+    CHECK_THAT(cumadh::io::loadPlyFile(file.path().parent_path() / "cumadh_no_such_file_5d1c.ply").error,
+               ContainsSubstring("cumadh_no_such_file_5d1c.ply"));
 }
 
 TEST_CASE("PLY: non-finite positions are refused", "[io][ply]") {
     const std::string header = "ply\nformat ascii 1.0\nelement vertex 3\nproperty float x\nproperty float y\n"
                                "property double z\nelement face 1\nproperty list uchar int vertex_indices\n"
                                "end_header\n";
-    CHECK_THAT(cre::io::readPly(header + "0 0 0\n1 inf 0\n0 1 0\n3 0 1 2\n").error,
+    CHECK_THAT(cumadh::io::readPly(header + "0 0 0\n1 inf 0\n0 1 0\n3 0 1 2\n").error,
                ContainsSubstring("item 1") && ContainsSubstring("not a finite number"));
-    CHECK_THAT(cre::io::readPly(header + "0 0 0\n1 0 nan\n0 1 0\n3 0 1 2\n").error,
+    CHECK_THAT(cumadh::io::readPly(header + "0 0 0\n1 0 nan\n0 1 0\n3 0 1 2\n").error,
                ContainsSubstring("not a finite number"));
     // A double beyond the float range would become infinity.
-    const auto result = cre::io::readPly(header + "0 0 0\n1 0 1e300\n0 1 0\n3 0 1 2\n");
+    const auto result = cumadh::io::readPly(header + "0 0 0\n1 0 1e300\n0 1 0\n3 0 1 2\n");
     CHECK_THAT(result.error, ContainsSubstring("not a finite number"));
     CHECK(result.mesh.positions.empty());
 }

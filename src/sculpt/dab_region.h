@@ -11,7 +11,7 @@
 // belongs to L or to a neighbour of L (level_bvh.h), so the scan visits the leaves
 // owning the dab's vertices and their neighbours, in ascending leaf order, and each of
 // their faces once (a face belongs to one leaf). Sums therefore run in a fixed order and
-// give the same bits on every platform (cre_sculpt compiles without floating-point
+// give the same bits on every platform (cumadh_sculpt compiles without floating-point
 // contraction), which the brushes' golden tests rely on.
 //
 //   average normal   the sum of the Newell normals (normal x twice the area) of every
@@ -34,12 +34,12 @@
 #include <span>
 #include <vector>
 
-namespace cre {
+namespace cumadh {
 struct Mesh;
 class LevelBvh;
-} // namespace cre
+} // namespace cumadh
 
-namespace cre::sculpt {
+namespace cumadh::sculpt {
 
 class DabRegion {
   public:
@@ -72,4 +72,4 @@ class DabRegion {
     Vec3 m_position;
 };
 
-} // namespace cre::sculpt
+} // namespace cumadh::sculpt

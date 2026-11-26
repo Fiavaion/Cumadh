@@ -10,7 +10,7 @@
 #include <optional>
 #include <vector>
 
-namespace cre::gpu {
+namespace cumadh::gpu {
 namespace {
 
 struct Candidate {
@@ -74,9 +74,10 @@ std::optional<Candidate> chooseGpu(const InstanceFunctions& vki, VkInstance inst
         }
     }
     if (!chosen) {
-        error = count == 0
-                    ? "no Vulkan GPU was found"
-                    : "no GPU supports Vulkan 1.3 with a queue that can draw to this window; Cré needs 1.3";
+        error =
+            count == 0
+                ? "no Vulkan GPU was found"
+                : "no GPU supports Vulkan 1.3 with a queue that can draw to this window; Cumadh needs 1.3";
     }
     return chosen;
 }
@@ -171,4 +172,4 @@ std::unique_ptr<Device> Device::createForSurface(const SurfaceDeviceCreateInfo& 
     return device;
 }
 
-} // namespace cre::gpu
+} // namespace cumadh::gpu

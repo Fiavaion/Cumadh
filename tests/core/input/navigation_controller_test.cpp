@@ -8,9 +8,9 @@
 
 using Catch::Matchers::WithinAbs;
 using Catch::Matchers::WithinRel;
-using cre::Camera;
-using cre::Vec2;
-using namespace cre::input;
+using cumadh::Camera;
+using cumadh::Vec2;
+using namespace cumadh::input;
 
 namespace {
 
@@ -84,7 +84,7 @@ TEST_CASE("A press without motion is a click; with motion it is a drag", "[contr
     Camera camera;
     REQUIRE(controller.press(MouseButton::Middle, Alt, {50, 50}));
     controller.move({51, 51}, camera, kViewport); // inside the click tolerance
-    CHECK(camera.focus == cre::Vec3{});
+    CHECK(camera.focus == cumadh::Vec3{});
     CHECK(controller.release(MouseButton::Middle, {51, 51}) == NavAction::Pivot);
 
     REQUIRE(controller.press(MouseButton::Middle, Alt, {50, 50}));

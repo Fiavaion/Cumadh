@@ -11,7 +11,7 @@
 // faces keep facing outward. io::importScene can combine the objects into one mesh.
 //
 // Polygons stay polygons. UVs are kept per corner from the first UV set of each mesh.
-// The scene is converted to right-handed Y-up (the Cré and Mudbox convention); units
+// The scene is converted to right-handed Y-up (the Cumadh and Mudbox convention); units
 // are left as the file has them. Point and line "faces" (fewer than three corners) are
 // dropped, and a node left with no faces gives no object. Normals, materials, skinning,
 // blend shapes and animation are ignored.
@@ -21,7 +21,7 @@
 #include <filesystem>
 #include <string_view>
 
-namespace cre::io {
+namespace cumadh::io {
 
 // Parses FBX file contents. The meshes have no adjacency; call rebuildAdjacency() if
 // needed. A file with no polygon meshes is an error.
@@ -30,4 +30,4 @@ SceneReadResult readFbx(std::string_view data);
 // Reads and parses a file. Errors include I/O failures.
 SceneReadResult loadFbxFile(const std::filesystem::path& path);
 
-} // namespace cre::io
+} // namespace cumadh::io

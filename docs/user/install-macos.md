@@ -1,15 +1,15 @@
-# Installing Cré on macOS
+# Installing Cumadh on macOS
 
-Cré ships for macOS as two disk images, one per kind of Mac:
+Cumadh ships for macOS as two disk images, one per kind of Mac:
 
 | Disk image | For |
 |---|---|
-| `Cre-<version>-macos-arm64.dmg` | Macs with Apple silicon (M1 and later) |
-| `Cre-<version>-macos-x86_64.dmg` | Macs with an Intel processor |
+| `Cumadh-<version>-macos-arm64.dmg` | Macs with Apple silicon (M1 and later) |
+| `Cumadh-<version>-macos-x86_64.dmg` | Macs with an Intel processor |
 
 To see which you have, choose Apple menu > **About This Mac**: "Chip Apple M…" means Apple
 silicon, "Processor … Intel" means Intel. Both images are signed with a Developer ID and
-notarised by Apple. Cré needs no licence server, no account and no network connection.
+notarised by Apple. Cumadh needs no licence server, no account and no network connection.
 
 > **Status (2026-10-09):** the packaging scripts exist but no DMG has been built yet: there
 > is no Mac on the development desk and CI is paused. The first build on a Mac checks
@@ -21,21 +21,21 @@ notarised by Apple. Cré needs no licence server, no account and no network conn
 |---|---|
 | macOS | macOS 14 Sonoma or later |
 | Mac | Apple silicon, or an Intel Mac that runs macOS 14 |
-| Graphics | Any GPU those Macs have. Cré draws through Vulkan, which macOS does not include, so Cré carries its own (the Khronos Vulkan loader and MoltenVK, which runs Vulkan on Apple's Metal): nothing to install |
+| Graphics | Any GPU those Macs have. Cumadh draws through Vulkan, which macOS does not include, so Cumadh carries its own (the Khronos Vulkan loader and MoltenVK, which runs Vulkan on Apple's Metal): nothing to install |
 
 On macOS, Remesh runs on one processor core, so it takes about
 twice as long as on the same machine under Windows or Linux.
 
 ## Installing
 
-Open the `.dmg`, drag **Cre** onto the **Applications** folder beside it, then eject the
-disk image. The first time Cré is opened, macOS says it was downloaded from the internet and
+Open the `.dmg`, drag **Cumadh** onto the **Applications** folder beside it, then eject the
+disk image. The first time Cumadh is opened, macOS says it was downloaded from the internet and
 asks whether to open it: choose **Open**. The notarisation ticket is stapled to the disk
 image, so this check works offline too.
 
-Finder and Launchpad list the app as **Cre** (its folder is `Cre.app`, an ASCII name that is
-safe in every script); its menu bar and windows say **Cré**. Double-clicking a `.cre` project
-in Finder starts Cré; opening the project itself that way is not wired up yet (use
+Finder and Launchpad list the app as **Cumadh** (its folder is `Cumadh.app`, an ASCII name that is
+safe in every script); its menu bar and windows say **Cumadh**. Double-clicking a `.cumadh` project
+in Finder starts Cumadh; opening the project itself that way is not wired up yet (use
 File > Open Project).
 
 ## Deploying to a lab (Jamf, Munki, scripts)
@@ -43,28 +43,28 @@ File > Open Project).
 The app is self-contained: copy it into `/Applications` and it runs for every user.
 
 ```sh
-hdiutil attach -nobrowse -readonly -mountpoint /tmp/cre-dmg Cre-0.0.1-macos-arm64.dmg
-sudo ditto /tmp/cre-dmg/Cre.app /Applications/Cre.app
-hdiutil detach /tmp/cre-dmg
+hdiutil attach -nobrowse -readonly -mountpoint /tmp/cumadh-dmg Cumadh-0.0.1-macos-arm64.dmg
+sudo ditto /tmp/cumadh-dmg/Cumadh.app /Applications/Cumadh.app
+hdiutil detach /tmp/cumadh-dmg
 ```
 
-- Detection: `/Applications/Cre.app`, bundle identifier `com.fiavaion.cre`, version in
-  `CFBundleShortVersionString` (`defaults read /Applications/Cre.app/Contents/Info.plist CFBundleShortVersionString`).
-- Upgrading: replace `Cre.app` with the new one (quit Cré first).
-- Uninstalling: delete `/Applications/Cre.app`.
+- Detection: `/Applications/Cumadh.app`, bundle identifier `com.fiavaion.cumadh`, version in
+  `CFBundleShortVersionString` (`defaults read /Applications/Cumadh.app/Contents/Info.plist CFBundleShortVersionString`).
+- Upgrading: replace `Cumadh.app` with the new one (quit Cumadh first).
+- Uninstalling: delete `/Applications/Cumadh.app`.
 - Mixed fleets: deploy the arm64 image to Apple silicon and the x86_64 image to Intel. The
   Intel build also runs on Apple silicon through Rosetta 2, more slowly.
 
-## Where Cré keeps your data
+## Where Cumadh keeps your data
 
 The app is never written to. Each user's preferences, hotkeys and brush presets live in
-`~/Library/Preferences/Cre`, logs in `~/Library/Application Support/Cre/logs/cre.log`, and
+`~/Library/Preferences/Cumadh`, logs in `~/Library/Application Support/Cumadh/logs/cumadh.log`, and
 projects wherever the user saves them. Deleting the app leaves these in place; delete both
 folders to reset a user's settings.
 
 ## Checking an install
 
-From Terminal, `/Applications/Cre.app/Contents/MacOS/cre --smoke` starts Cré's Vulkan
+From Terminal, `/Applications/Cumadh.app/Contents/MacOS/cumadh --smoke` starts Cumadh's Vulkan
 self-test: exit code 0 means Vulkan started (through the bundled MoltenVK) and the viewport
 drew. It uses a separate scratch profile, so it leaves the user's settings alone.
 
@@ -84,7 +84,7 @@ source for each architecture; later runs reuse vcpkg's binary cache).
    `libvulkan` and `libMoltenVK` are universal and built for old macOS versions, so they serve
    both DMGs. The alternative, `brew install vulkan-loader molten-vk`, gives Apple-silicon-only
    libraries built for your own macOS version, which the script refuses if that is later than
-   macOS 14. To use another copy, configure with `-DCRE_MACOS_VULKAN_LIBRARY_DIR=<folder>`.
+   macOS 14. To use another copy, configure with `-DCUMADH_MACOS_VULKAN_LIBRARY_DIR=<folder>`.
 3. **A Developer ID Application certificate** in your login keychain (Xcode > Settings >
    Accounts > Manage Certificates > +, or developer.apple.com > Certificates). Its name is what
    `security find-identity -v -p codesigning` prints, for example
@@ -93,7 +93,7 @@ source for each architecture; later runs reuse vcpkg's binary cache).
    app-specific password at account.apple.com, then:
 
    ```sh
-   xcrun notarytool store-credentials cre-notary --apple-id you@example.com --team-id TEAMID
+   xcrun notarytool store-credentials cumadh-notary --apple-id you@example.com --team-id TEAMID
    ```
 
    (it asks for the app-specific password and keeps it in the keychain).
@@ -104,18 +104,18 @@ source for each architecture; later runs reuse vcpkg's binary cache).
 ```sh
 export VCPKG_ROOT=~/vcpkg VULKAN_SDK=~/VulkanSDK/<version>/macOS
 ID="Developer ID Application: Your Name (TEAMID)"
-tools/package_macos.sh --arch arm64  --identity "$ID" --notary-profile cre-notary
-tools/package_macos.sh --arch x86_64 --identity "$ID" --notary-profile cre-notary
+tools/package_macos.sh --arch arm64  --identity "$ID" --notary-profile cumadh-notary
+tools/package_macos.sh --arch x86_64 --identity "$ID" --notary-profile cumadh-notary
 ```
 
-Each run builds `cre` in `build/macos-<arch>-package` with the release-only packaging triplet,
-assembles `Cre.app` with `cmake --install` (checking that every file is there and that every
+Each run builds `cumadh` in `build/macos-<arch>-package` with the release-only packaging triplet,
+assembles `Cumadh.app` with `cmake --install` (checking that every file is there and that every
 library holds the right architecture and needs nothing newer than macOS 14), signs every
 library and plugin and then the app with your Developer ID under the hardened runtime
-(`packaging/macos/cre.entitlements`, which asks for no exceptions), makes
-`dist/Cre-<version>-macos-<arch>.dmg`, signs it, submits it to Apple's notary service and
+(`packaging/macos/cumadh.entitlements`, which asks for no exceptions), makes
+`dist/Cumadh-<version>-macos-<arch>.dmg`, signs it, submits it to Apple's notary service and
 waits (usually minutes), staples the ticket, and verifies the result with Gatekeeper
-(`spctl`) and by running `cre --smoke` from the mounted image. If Apple rejects it, the
+(`spctl`) and by running `cumadh --smoke` from the mounted image. If Apple rejects it, the
 notary log is saved as `build/macos-<arch>-package/package/notarytool-log.json`.
 
 Useful options: `--dry-run` prints every command without running any; `--ad-hoc` makes an
@@ -123,7 +123,7 @@ ad-hoc signed test build for your own Mac (no certificate, no notarisation);
 `--skip-build` repackages the existing build; `--no-smoke` skips the self-test (for example
 over SSH, with no desktop session).
 
-Then test each DMG as a student would: copy it to a Mac that has never had Cré (one Apple
+Then test each DMG as a student would: copy it to a Mac that has never had Cumadh (one Apple
 silicon, one Intel for the Intel image), open it from Finder, install, launch, import a mesh,
 sculpt, save and reopen. Notarisation must pass, and the app must launch on both Apple
 silicon and Intel.

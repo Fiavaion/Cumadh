@@ -1,6 +1,6 @@
 #pragma once
 
-// Cré's check box indicator, drawn the same way everywhere (.claude/rules/
+// Cumadh's check box indicator, drawn the same way everywhere (.claude/rules/
 // accessibility.md: 3:1 for UI components, "no colour-only cues"): plain QCheckBoxes and
 // item-view check boxes through CheckIndicatorStyle, and check boxes on selected list
 // rows through ItemDelegate (item_delegate.h), which passes the view's colours from
@@ -18,7 +18,7 @@
 // Why not the style's own box: the Windows 11 style draws an unchecked box with a
 // #a5a5a5-ish outline (2.2:1 on its #f3f3f3 window, below 3:1), and its checked box is
 // the accent colour with a tick of the Segoe Fluent Icons font that it animates per
-// widget; in Cré's builds the tick did not show, so a checked box read as an empty
+// widget; in Cumadh's builds the tick did not show, so a checked box read as an empty
 // accent square.
 
 #include <QColor>
@@ -27,7 +27,7 @@
 
 class QPainter;
 
-namespace cre::app {
+namespace cumadh::app {
 
 void drawCheckIndicator(QPainter* painter, const QRect& area, Qt::CheckState state, const QColor& base,
                         const QColor& outline, const QColor& fill);
@@ -45,4 +45,4 @@ class CheckIndicatorStyle final : public QProxyStyle {
                        const QWidget* widget = nullptr) const override;
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

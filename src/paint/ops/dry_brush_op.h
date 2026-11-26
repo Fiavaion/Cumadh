@@ -15,7 +15,7 @@
 
 #include "paint/ops/paint_op.h"
 
-namespace cre::paint {
+namespace cumadh::paint {
 
 class DryBrushOp final : public PaintOp {
   public:
@@ -36,4 +36,4 @@ class DryBrushOp final : public PaintOp {
     float m_scale = 0.0f; // 1 / (dryDepth x radius); 0 when that is not positive
 };
 
-} // namespace cre::paint
+} // namespace cumadh::paint

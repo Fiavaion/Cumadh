@@ -5,7 +5,7 @@
 #include <algorithm>
 #include <utility>
 
-namespace cre {
+namespace cumadh {
 namespace {
 
 template <typename T>
@@ -133,4 +133,4 @@ std::size_t MultiresUndoAccess::levelBytes(const MultiresLevel& level) {
            level.layers.byteSize();
 }
 
-} // namespace cre
+} // namespace cumadh

@@ -4,11 +4,11 @@
 
 #include "core/math/vec.h"
 
-namespace cre {
+namespace cumadh {
 
 struct Ray {
     Vec3 origin;
     Vec3 direction; // unit length
 };
 
-} // namespace cre
+} // namespace cumadh

@@ -11,7 +11,7 @@
 #include <cmath>
 #include <utility>
 
-namespace cre::app {
+namespace cumadh::app {
 
 LayerController::LayerController(VulkanViewport* viewport, LevelController* levels, QObject* parent)
     : QObject(parent), m_viewport(viewport), m_levels(levels) {
@@ -359,4 +359,4 @@ std::optional<uint32_t> LayerController::strokeLayer(std::size_t object, QString
     return std::nullopt;
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

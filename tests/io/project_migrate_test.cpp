@@ -1,4 +1,4 @@
-// The .cre migration hook (io/project/project_migrate.h, ADR-028): older manifests are
+// The .cumadh migration hook (io/project/project_migrate.h, ADR-028): older manifests are
 // upgraded by an explicit chain of steps, oldest first, before anything else is read; the
 // format's own chain has a step for every older version; a version 1 file goes through the
 // 1-to-2 step and opens as a format 1 reader read it.
@@ -10,8 +10,8 @@
 
 #include <algorithm>
 
-using namespace cre;
-using namespace cre::project_test;
+using namespace cumadh;
+using namespace cumadh::project_test;
 
 namespace {
 
@@ -36,7 +36,7 @@ bool refuse(json::Value&, std::string& error) {
 }
 
 json::Value manifestOfVersion(int version) {
-    return json::Object{{"format", "cre-project"}, {"version", version}, {"objects", json::Array{}}};
+    return json::Object{{"format", "cumadh-project"}, {"version", version}, {"objects", json::Array{}}};
 }
 
 std::string logOf(const json::Value& manifest) {
@@ -123,7 +123,7 @@ TEST_CASE("A version 1 file is upgraded on opening and reads as format 1 wrote i
     Scene scene = makeScene();
     const std::size_t count = scene.objects[0].mesh.base().vertexCount();
     scene.objects[0].uvControls.protect.assign(count, 1.0f);
-    TempFile file("cre_project_migrate", ".cre");
+    TempFile file("cumadh_project_migrate", ".cumadh");
     REQUIRE(io::saveProject(file.path(), io::ProjectSave{&scene, makeSettings(), {}}).ok());
     const io::ProjectReadResult current = io::loadProject(file.path());
     INFO(current.error);
@@ -134,7 +134,7 @@ TEST_CASE("A version 1 file is upgraded on opening and reads as format 1 wrote i
     json::Value manifest = manifestOf(file.path());
     REQUIRE(hasKey(manifest.find("objects")->asArray()[0], "uvControls"));
     memberOf(manifest, "version") = json::Value(1);
-    TempFile old("cre_project_migrate_v1", ".cre");
+    TempFile old("cumadh_project_migrate_v1", ".cumadh");
     rewrite(file.path(), old.path(), {{"manifest.json", bytesOf(json::write(manifest))}});
 
     const io::ProjectReadResult read = io::loadProject(old.path());

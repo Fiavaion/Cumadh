@@ -75,7 +75,7 @@ struct Mesh
 	uint32_t vertexCount;
 };
 
-// Cré fork: an edge cost at or above this is a forced seam (MeshDecl::edgeCostData).
+// Cumadh fork: an edge cost at or above this is a forced seam (MeshDecl::edgeCostData).
 static const float kForcedSeamCost = 1e30f;
 
 static const uint32_t kImageChartIndexMask = 0x1FFFFFFF;
@@ -128,7 +128,7 @@ struct MeshDecl
 	// Polygon / n-gon support. Faces are assumed to be triangles if this is null.
 	const uint8_t *faceVertexCount = nullptr;
 
-	// Cré fork (see FORK.md). Triangle input only (faceVertexCount must be null).
+	// Cumadh fork (see FORK.md). Triangle input only (faceVertexCount must be null).
 	// Optional. Must be faceCount in length. Triangles with the same polygon id that share an edge
 	// are never split between charts: chart growing treats them as one unit, as it treats a
 	// coplanar region. UINT32_MAX: the triangle is on its own.

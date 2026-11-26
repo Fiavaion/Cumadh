@@ -3,7 +3,7 @@
 #include <QApplication>
 #include <QScrollArea>
 
-namespace cre::app {
+namespace cumadh::app {
 
 void keepFocusInView(QScrollArea* area) {
     // The connection goes with the area (its context object).
@@ -31,4 +31,4 @@ QScrollArea* scrollingPanel(QWidget* contents) {
     return area;
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

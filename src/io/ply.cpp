@@ -16,7 +16,7 @@
 #include <utility>
 #include <vector>
 
-namespace cre::io {
+namespace cumadh::io {
 namespace {
 
 // ---- Header ------------------------------------------------------------------
@@ -542,4 +542,4 @@ MeshReadResult loadPlyFile(const std::filesystem::path& path) {
     return readPly(data);
 }
 
-} // namespace cre::io
+} // namespace cumadh::io

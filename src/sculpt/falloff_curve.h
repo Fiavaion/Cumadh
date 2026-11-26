@@ -36,7 +36,7 @@
 #include <string_view>
 #include <vector>
 
-namespace cre::sculpt {
+namespace cumadh::sculpt {
 
 class FalloffCurve {
   public:
@@ -82,7 +82,7 @@ struct FalloffLut {
 
 // MUDBOX_PARITY §4: the Falloff panel offers 12 preset shapes. These are recreated from
 // the described shapes (linear, smooth, sharp, hard-edged, ring, ...); names and exact
-// control points are Cré's own.
+// control points are Cumadh's own.
 struct FalloffPreset {
     std::string_view id;   // stable, stored in files ("smooth")
     std::string_view name; // shown in the UI
@@ -108,4 +108,4 @@ json::Value toJson(const FalloffCurve& curve);
 // that is not an array of two-number arrays.
 std::optional<FalloffCurve> falloffCurveFromJson(const json::Value& value, std::string& error);
 
-} // namespace cre::sculpt
+} // namespace cumadh::sculpt

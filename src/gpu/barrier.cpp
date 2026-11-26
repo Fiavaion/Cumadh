@@ -1,6 +1,6 @@
 #include "gpu/barrier.h"
 
-namespace cre::gpu {
+namespace cumadh::gpu {
 
 void transitionImage(const DeviceFunctions& vk, VkCommandBuffer commands, const ImageTransition& transition) {
     VkImageMemoryBarrier2 barrier = {};
@@ -39,4 +39,4 @@ void memoryBarrier(const DeviceFunctions& vk, VkCommandBuffer commands, VkPipeli
     vk.vkCmdPipelineBarrier2(commands, &dependency);
 }
 
-} // namespace cre::gpu
+} // namespace cumadh::gpu

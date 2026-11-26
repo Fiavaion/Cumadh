@@ -36,7 +36,7 @@ Q_GUI_EXPORT void qt_handleKeyEvent(QWindow* window, QEvent::Type type, int key,
                                     Qt::KeyboardModifiers modifiers, const QString& text = QString(),
                                     bool autorepeat = false, ushort count = 1);
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 constexpr int kWarmupFrames = 5;
@@ -510,4 +510,4 @@ void MultiresSmokeTest::finish(SmokeResult result, const QString& message) {
     QCoreApplication::exit(static_cast<int>(result));
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

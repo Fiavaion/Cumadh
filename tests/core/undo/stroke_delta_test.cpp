@@ -11,8 +11,8 @@
 #include <random>
 #include <vector>
 
-using namespace cre;
-using namespace cre::undo_test;
+using namespace cumadh;
+using namespace cumadh::undo_test;
 
 TEST_CASE("A stroke keeps each vertex's value from before the stroke, however many dabs touch it", "[undo]") {
     MultiresMesh mesh = makeMesh(1);

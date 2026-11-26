@@ -2,7 +2,7 @@
 
 // A long file job (open, save, map extraction, export) on a worker thread with a progress
 // dialog (ARCHITECTURE §7 "Job pool: ... baking ... cancellable jobs with progress"; PRD
-// M4 map extraction; the .cre format, ADR-020).
+// M4 map extraction; the .cumadh format, ADR-020).
 //
 // The work runs on its own QThread and reports a fraction through JobProgress; the
 // dialog (window-modal, so the window takes no commands, strokes or shortcuts meanwhile)
@@ -29,7 +29,7 @@ class QProgressDialog;
 class QThread;
 class QWidget;
 
-namespace cre::app {
+namespace cumadh::app {
 
 struct JobProgress {
     std::atomic<bool> cancel = false;
@@ -70,4 +70,4 @@ class BackgroundJob final : public QObject {
     bool m_abandoned = false;
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

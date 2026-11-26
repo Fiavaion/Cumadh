@@ -10,7 +10,7 @@
 
 class QCommandLineParser;
 
-namespace cre::app {
+namespace cumadh::app {
 
 class MainWindow;
 struct RecoveryOptions;
@@ -23,4 +23,4 @@ std::unique_ptr<QObject> startScriptedRun(MainWindow* window, const ScriptedRun&
                                           const SmokeOptions& options, const RecoveryOptions& recovery,
                                           const QCommandLineParser& parser);
 
-} // namespace cre::app
+} // namespace cumadh::app

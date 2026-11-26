@@ -1,8 +1,8 @@
 {
   "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/docs/vcpkg.schema.json",
-  "name": "cre",
+  "name": "cumadh",
   "version-string": "0.0.1",
-  "description": "Cré: free, open-source digital sculpting.",
+  "description": "Cumadh: free, open-source digital sculpting.",
   "license": "Apache-2.0",
   "builtin-baseline": "07f4812200df3d3c931c0c8a6081d3b21fe2bf9f",
   "dependencies": [
@@ -19,7 +19,7 @@
     },
     {
       "name": "minizip-ng",
-      "$comment": "The .cre project's zip container (src/io/project, ADR-020); also pulled in by OpenColorIO, which OpenImageIO requires. Only zlib: the port's defaults add bzip2, lzma, zstd and, on Linux, OpenSSL for WinZip AES, none of which Cre uses.",
+      "$comment": "The .cumadh project's zip container (src/io/project, ADR-020); also pulled in by OpenColorIO, which OpenImageIO requires. Only zlib: the port's defaults add bzip2, lzma, zstd and, on Linux, OpenSSL for WinZip AES, none of which Cumadh uses.",
       "default-features": false,
       "features": [
         "zlib"

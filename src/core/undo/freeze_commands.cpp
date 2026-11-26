@@ -10,7 +10,7 @@
 #include <numeric>
 #include <utility>
 
-namespace cre {
+namespace cumadh {
 namespace {
 
 const char* labelOf(FreezeOperation operation) {
@@ -222,4 +222,4 @@ void FreezeLevelCommand::collectChanges(std::vector<MeshChange>& out) const {
     }
 }
 
-} // namespace cre
+} // namespace cumadh

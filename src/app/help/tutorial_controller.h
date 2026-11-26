@@ -1,6 +1,6 @@
 #pragma once
 
-// The first-run tutorial (PRD M6 "first-run tutorial scene"; ADR-030): on Cré's first launch,
+// The first-run tutorial (PRD M6 "first-run tutorial scene"; ADR-030): on Cumadh's first launch,
 // or from Help > Start Tutorial, it opens the tutorial scene (assets/tutorial/tutorial_head.obj,
 // written by tools/gen_tutorial_scene.py) and shows the Tutorial panel (TutorialDock), whose
 // steps a Mudbox user recognises: navigate, choose and size the Sculpt brush, sculpt with
@@ -28,7 +28,7 @@
 
 class QEvent;
 
-namespace cre::app {
+namespace cumadh::app {
 
 class MainWindow;
 class TutorialDock;
@@ -102,4 +102,4 @@ class TutorialController final : public QObject {
     std::size_t m_lastShownLevel = 0;
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

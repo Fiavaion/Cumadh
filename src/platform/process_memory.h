@@ -1,7 +1,7 @@
 #pragma once
 
 // How much memory this process and the machine have (PRD M2 "max level guard with
-// memory estimate"; the measurement behind cre_multires_bench, docs/STATUS.md M2).
+// memory estimate"; the measurement behind cumadh_multires_bench, docs/STATUS.md M2).
 //
 // Each OS counts memory its own way; the fields below name the closest match:
 //   Windows  used = private bytes (commit charge), peak = peak commit charge;
@@ -13,7 +13,7 @@
 #include <cstdint>
 #include <optional>
 
-namespace cre::platform {
+namespace cumadh::platform {
 
 struct ProcessMemory {
     uint64_t usedBytes = 0;
@@ -34,4 +34,4 @@ struct SystemMemory {
 std::optional<ProcessMemory> processMemory();
 std::optional<SystemMemory> systemMemory();
 
-} // namespace cre::platform
+} // namespace cumadh::platform

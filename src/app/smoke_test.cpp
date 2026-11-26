@@ -15,7 +15,7 @@
 #include <initializer_list>
 #include <set>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 using render::kBackgroundColor;
@@ -67,7 +67,7 @@ QString requireBackground(const ReadbackImage& image, std::initializer_list<QPoi
 
 void reportSmokeResult(SmokeResult result, const QString& message) {
     const QByteArray text = message.toUtf8();
-    std::printf("cre --smoke: %s (exit %d)\n", text.constData(), static_cast<int>(result));
+    std::printf("cumadh --smoke: %s (exit %d)\n", text.constData(), static_cast<int>(result));
     std::fflush(stdout);
     if (result == SmokeResult::Pass) {
         spdlog::info("Smoke test passed: {}", text.constData());
@@ -157,7 +157,7 @@ void SmokeTest::checkPresentedImage() {
     m_checkScheduled = false;
     const VkPhysicalDeviceProperties* props = m_viewport->physicalDeviceProperties();
     if (props->apiVersion < VK_API_VERSION_1_3) {
-        finish(SmokeResult::VulkanTooOld, QStringLiteral("FAIL, %1 supports Vulkan %2.%3; Cré needs 1.3")
+        finish(SmokeResult::VulkanTooOld, QStringLiteral("FAIL, %1 supports Vulkan %2.%3; Cumadh needs 1.3")
                                               .arg(QString::fromUtf8(props->deviceName))
                                               .arg(VK_API_VERSION_MAJOR(props->apiVersion))
                                               .arg(VK_API_VERSION_MINOR(props->apiVersion)));
@@ -332,4 +332,4 @@ void SmokeTest::finish(SmokeResult result, const QString& message) {
     QCoreApplication::exit(static_cast<int>(result));
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

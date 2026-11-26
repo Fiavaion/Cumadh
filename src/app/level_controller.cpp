@@ -28,7 +28,7 @@
 #include <utility>
 #include <vector>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 constexpr uint64_t kMiB = 1024ull * 1024ull;
@@ -133,7 +133,7 @@ bool LevelController::refuseWhileBusy() {
         return true; // the window is closing
     }
     if (m_busy) {
-        emit message(tr("Cré is still working on the last command; try again when it has finished."));
+        emit message(tr("Cumadh is still working on the last command; try again when it has finished."));
         return true;
     }
     if (m_strokeBusy && m_strokeBusy()) {
@@ -366,7 +366,9 @@ void LevelController::stepDown() {
 void LevelController::deleteHighestLevel() {
     std::size_t index = 0;
     MultiresMesh* mesh = targetMesh(&index);
-    if (mesh == nullptr || refuseWhileBusy()) {
+    // An upload may still read the levels (as deleteLowerLevels): with another level shown
+    // the command runs here, with no show() before it to wait for the render thread.
+    if (mesh == nullptr || refuseWhileBusy() || !m_viewport->finishRenderJobs()) {
         return;
     }
     const std::size_t highest = mesh->highestLevel();
@@ -412,4 +414,4 @@ void LevelController::deleteLowerLevels() {
     });
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

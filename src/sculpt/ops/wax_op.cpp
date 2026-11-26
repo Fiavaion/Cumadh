@@ -4,7 +4,7 @@
 
 #include <algorithm>
 
-namespace cre::sculpt {
+namespace cumadh::sculpt {
 
 void WaxOp::apply(const BrushInput& input, std::span<Vec3> positions) const {
     const float sign = input.dab.invert ? -1.0f : 1.0f;
@@ -20,4 +20,4 @@ void WaxOp::apply(const BrushInput& input, std::span<Vec3> positions) const {
     }
 }
 
-} // namespace cre::sculpt
+} // namespace cumadh::sculpt

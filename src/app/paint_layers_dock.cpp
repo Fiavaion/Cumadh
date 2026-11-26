@@ -28,7 +28,7 @@
 
 #include <cmath>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 constexpr int kIdRole = Qt::UserRole;
@@ -348,4 +348,4 @@ void PaintLayersDock::renameCurrent() {
     }
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

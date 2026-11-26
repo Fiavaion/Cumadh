@@ -10,7 +10,7 @@
 #include <functional>
 #include <mutex>
 
-namespace cre::uv {
+namespace cumadh::uv {
 
 // Sends xatlas's messages (warnings about charts it had to re-grow, and so on) to the log
 // at debug level instead of stdout. Idempotent and thread-safe.
@@ -66,4 +66,4 @@ class ProgressRange {
     std::atomic<bool> m_cancelled = false;
 };
 
-} // namespace cre::uv
+} // namespace cumadh::uv

@@ -25,7 +25,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 // A wheel event this recent still owns the camera changes it caused.
@@ -271,4 +271,4 @@ void TutorialController::evaluate() {
     }
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

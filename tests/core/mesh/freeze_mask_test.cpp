@@ -10,7 +10,7 @@
 #include <cmath>
 #include <vector>
 
-using namespace cre;
+using namespace cumadh;
 
 namespace {
 

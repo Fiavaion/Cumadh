@@ -12,7 +12,7 @@
 
 #include <cstdint>
 
-namespace cre::remesh {
+namespace cumadh::remesh {
 
 // The part of triangle mesh `tri` on the positive side of `plane` (distance >= 0), with
 // every triangle the plane crosses clipped at it. Vertices within `snap` of the plane are
@@ -28,4 +28,4 @@ Mesh cutAtPlane(const Mesh& tri, const MirrorPlane& plane, float snap);
 // border vertices that were too far from the plane to weld (0 when the seam closed).
 uint64_t mirrorAndWeld(Mesh& half, const MirrorPlane& plane, float snap);
 
-} // namespace cre::remesh
+} // namespace cumadh::remesh

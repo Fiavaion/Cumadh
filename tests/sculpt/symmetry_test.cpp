@@ -20,9 +20,9 @@
 #include <utility>
 #include <vector>
 
-using namespace cre;
-using namespace cre::sculpt;
-using namespace cre::sculpt::test;
+using namespace cumadh;
+using namespace cumadh::sculpt;
+using namespace cumadh::sculpt::test;
 
 namespace {
 
@@ -56,7 +56,7 @@ Vec3 reflectX(Vec3 p, float centre = 0.0f) { return {2.0f * centre - p.x, p.y, p
 float asymmetry(const std::vector<Vec3>& p, const std::vector<uint32_t>& pair, float centre = 0.0f) {
     float worst = 0.0f;
     for (std::size_t v = 0; v < p.size(); ++v) {
-        REQUIRE(pair[v] != cre::test::kUnpaired);
+        REQUIRE(pair[v] != cumadh::test::kUnpaired);
         worst = std::fmax(worst, length(reflectX(p[v], centre) - p[pair[v]]));
     }
     return worst;
@@ -127,7 +127,7 @@ TEST_CASE("Symmetry ids round-trip and a plane reflects exactly", "[sculpt][symm
 TEST_CASE("World X: a stroke off the centre line leaves the sphere mirror-symmetric", "[sculpt][symmetry]") {
     MultiresMesh mesh = goldenSphere(2);
     const std::vector<Vec3> before = mesh.active().positions;
-    const std::vector<uint32_t> pair = cre::test::geometricMirror(before, 0, 1e-4f);
+    const std::vector<uint32_t> pair = cumadh::test::geometricMirror(before, 0, 1e-4f);
     const float baseline = asymmetry(before, pair); // subdivision rounding, about 1e-7
     REQUIRE(baseline < 1e-6f);
 
@@ -185,7 +185,7 @@ TEST_CASE("A dab straddling the plane is shared by its copies, no larger than th
     MultiresMesh plain = goldenSphere(3);
     MultiresMesh mirrored = plain;
     const std::vector<Vec3> before = plain.active().positions;
-    const std::vector<uint32_t> pair = cre::test::geometricMirror(before, 0, 1e-4f);
+    const std::vector<uint32_t> pair = cumadh::test::geometricMirror(before, 0, 1e-4f);
     const auto samples = curvedStroke(Vec2{406.0f, 220.0f}, Vec2{406.0f, 300.0f}, Vec2{406.0f, 380.0f}, 30);
     runStroke(plain, settingsFor(BrushKind::Sculpt), frontCamera(), samples);
     runStroke(mirrored, settingsFor(BrushKind::Sculpt, SymmetryMode::World), frontCamera(), samples);
@@ -224,7 +224,7 @@ TEST_CASE("A large brush just off the plane leaves one ridge as high as the stro
     // nearer copy alone the plane lay 3 %, 7 % and 16 % below the ridge 6, 10 and 15 px off.)
     const MultiresMesh sphere = goldenSphere(3);
     const std::vector<Vec3>& before = sphere.active().positions;
-    const std::vector<uint32_t> pair = cre::test::geometricMirror(before, 0, 1e-4f);
+    const std::vector<uint32_t> pair = cumadh::test::geometricMirror(before, 0, 1e-4f);
     REQUIRE(asymmetry(before, pair) <= 1e-6f);
     for (const float column : {402.0f, 406.0f, 410.0f, 415.0f}) {
         StrokeSettings settings = settingsFor(BrushKind::Sculpt);
@@ -267,7 +267,7 @@ TEST_CASE("A large brush just off the plane leaves one ridge as high as the stro
 TEST_CASE("Grab latches both sides and pulls them mirrored", "[sculpt][symmetry][grab]") {
     MultiresMesh mesh = goldenSphere(2);
     const std::vector<Vec3> before = mesh.active().positions;
-    const std::vector<uint32_t> pair = cre::test::geometricMirror(before, 0, 1e-4f);
+    const std::vector<uint32_t> pair = cumadh::test::geometricMirror(before, 0, 1e-4f);
     std::vector<input::PointerSample> samples;
     for (int i = 0; i <= 30; ++i) { // press inside the right silhouette, pull it outward and up
         samples.push_back(penAt(0.005 * i, Vec2{540.0f + 2.0f * i, 300.0f - 1.0f * i}, 1.0f));
@@ -291,7 +291,7 @@ TEST_CASE("Grab latches both sides and pulls them mirrored", "[sculpt][symmetry]
 }
 
 TEST_CASE("Local X mirrors across the object's own centre", "[sculpt][symmetry]") {
-    Mesh shifted = cre::makeQuadSphere(16);
+    Mesh shifted = cumadh::makeQuadSphere(16);
     for (Vec3& p : shifted.positions) {
         p.x += 2.0f;
     }
@@ -303,7 +303,7 @@ TEST_CASE("Local X mirrors across the object's own centre", "[sculpt][symmetry]"
     for (Vec3& p : centred) {
         p.x -= 2.0f;
     }
-    const std::vector<uint32_t> pair = cre::test::geometricMirror(centred, 0, 1e-4f);
+    const std::vector<uint32_t> pair = cumadh::test::geometricMirror(centred, 0, 1e-4f);
     const float baseline = asymmetry(before, pair, 2.0f);
 
     StrokeSettings settings = settingsFor(BrushKind::Sculpt, SymmetryMode::Local);
@@ -324,7 +324,7 @@ TEST_CASE("Topological and tangent modes on a symmetric sphere match the world m
           "[sculpt][symmetry][mirror]") {
     MultiresMesh mesh = goldenSphere(2);
     const std::vector<Vec3> before = mesh.active().positions;
-    const std::vector<uint32_t> pair = cre::test::geometricMirror(before, 0, 1e-4f);
+    const std::vector<uint32_t> pair = cumadh::test::geometricMirror(before, 0, 1e-4f);
     const std::shared_ptr<LevelMirrors> topology = topologyOf(mesh);
 
     for (const SymmetryMode mode : {SymmetryMode::Topological, SymmetryMode::Tangent}) {
@@ -349,7 +349,7 @@ TEST_CASE("Topological and tangent modes on a symmetric sphere match the world m
 
 TEST_CASE("Topological symmetry on a posed head moves each vertex's partner by as much",
           "[sculpt][symmetry][mirror]") {
-    const cre::test::HeadProxy head = cre::test::makeHeadProxy(10, true);
+    const cumadh::test::HeadProxy head = cumadh::test::makeHeadProxy(10, true);
     MultiresMesh mesh(head.mesh);
     REQUIRE(mesh.addLevel().status == AddLevelStatus::Added);
     REQUIRE(mesh.addLevel().status == AddLevelStatus::Added);
@@ -429,7 +429,7 @@ TEST_CASE("Every brush with World X symmetry leaves the sphere mirror-symmetric"
     // Spray's scattered dabs and Imprint's single press are mirrored whole.
     const MultiresMesh sphere = goldenSphere(2);
     const std::vector<Vec3> before = sphere.active().positions;
-    const std::vector<uint32_t> pair = cre::test::geometricMirror(before, 0, 1e-4f);
+    const std::vector<uint32_t> pair = cumadh::test::geometricMirror(before, 0, 1e-4f);
     for (std::size_t k = 0; k < kBrushKindCount; ++k) {
         const auto kind = static_cast<BrushKind>(k);
         if (kind == BrushKind::Freeze) {
@@ -459,7 +459,7 @@ void checkCopyActsAlone(BrushKind kind, const std::vector<input::PointerSample>&
     MultiresMesh plain = goldenSphere(2);
     MultiresMesh mirrored = plain;
     const std::vector<Vec3> before = plain.active().positions;
-    const std::vector<uint32_t> pair = cre::test::geometricMirror(before, 0, 1e-4f);
+    const std::vector<uint32_t> pair = cumadh::test::geometricMirror(before, 0, 1e-4f);
     runStroke(plain, settingsFor(kind), sphereCamera(), samples);
     StrokeStats stats;
     runStroke(mirrored, settingsFor(kind, SymmetryMode::World), sphereCamera(), samples, &stats);
@@ -501,7 +501,7 @@ namespace {
 // Topological symmetry: the largest difference between how far a moved vertex and its
 // partner moved; `moved` counts the moved vertices.
 float partnerMismatch(BrushKind kind, std::size_t* moved) {
-    const cre::test::HeadProxy head = cre::test::makeHeadProxy(10, true);
+    const cumadh::test::HeadProxy head = cumadh::test::makeHeadProxy(10, true);
     MultiresMesh mesh(head.mesh);
     REQUIRE(mesh.addLevel().status == AddLevelStatus::Added);
     REQUIRE(mesh.addLevel().status == AddLevelStatus::Added);
@@ -558,7 +558,7 @@ TEST_CASE("Grab and Smear with Tangent symmetry leave the sphere mirrored", "[sc
     // copy's set and pull the mirror copy by the frame-carried pull.
     const MultiresMesh sphere = goldenSphere(2);
     const std::vector<Vec3> before = sphere.active().positions;
-    const std::vector<uint32_t> pair = cre::test::geometricMirror(before, 0, 1e-4f);
+    const std::vector<uint32_t> pair = cumadh::test::geometricMirror(before, 0, 1e-4f);
     const std::shared_ptr<LevelMirrors> topology = topologyOf(sphere);
     for (const BrushKind kind : {BrushKind::Grab, BrushKind::Smear}) {
         DYNAMIC_SECTION("brush " << brushId(kind)) {

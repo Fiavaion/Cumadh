@@ -9,7 +9,7 @@
 #include <utility>
 #include <vector>
 
-namespace cre::remesh {
+namespace cumadh::remesh {
 namespace {
 
 uint64_t edgeKey(uint32_t a, uint32_t b) {
@@ -196,4 +196,4 @@ CleanupStats cleanQuadMesh(Mesh& mesh) {
     return stats;
 }
 
-} // namespace cre::remesh
+} // namespace cumadh::remesh

@@ -9,7 +9,7 @@
 #include <numeric>
 #include <unordered_map>
 
-namespace cre::render {
+namespace cumadh::render {
 namespace {
 
 // What makes a corner its own display vertex: its vertex, UV (bit for bit) and handedness.
@@ -186,4 +186,4 @@ ExtraPatch extraPatch(std::span<const uint32_t> extraSource, const VertexPatch& 
     return result;
 }
 
-} // namespace cre::render
+} // namespace cumadh::render

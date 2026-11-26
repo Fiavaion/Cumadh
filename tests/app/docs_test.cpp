@@ -15,13 +15,13 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-using cre::app::findDocsDirectory;
-using cre::app::HelpBrowser;
-using cre::app::localLinkTargets;
+using cumadh::app::findDocsDirectory;
+using cumadh::app::HelpBrowser;
+using cumadh::app::localLinkTargets;
 
 namespace {
 
-const QString kSourceDocs = QStringLiteral(CRE_TEST_SOURCE_DOCS_DIR);
+const QString kSourceDocs = QStringLiteral(CUMADH_TEST_SOURCE_DOCS_DIR);
 
 bool writeFile(const QString& path, const QByteArray& text) {
     QDir().mkpath(QFileInfo(path).absolutePath());
@@ -54,8 +54,8 @@ TEST_CASE("Docs: each install layout's docs folder is found next to the executab
     };
     const Layout layouts[] = {
         {"windows", "windows/docs"},
-        {"Cre.app/Contents/MacOS", "Cre.app/Contents/Resources/docs"},
-        {"usr/bin", "usr/share/cre/docs"},
+        {"Cumadh.app/Contents/MacOS", "Cumadh.app/Contents/Resources/docs"},
+        {"usr/bin", "usr/share/cumadh/docs"},
     };
     for (const Layout& layout : layouts) {
         const QString executable = root.filePath(QLatin1String(layout.executable));
@@ -70,8 +70,8 @@ TEST_CASE("Docs: each install layout's docs folder is found next to the executab
     CHECK(findDocsDirectory(bare, QStringLiteral("fallback")) == QStringLiteral("fallback"));
 }
 
-TEST_CASE("Docs: the build tree has the guide beside cre", "[docs]") {
-    const QString found = findDocsDirectory(QStringLiteral(CRE_TEST_EXE_DIR), QStringLiteral("fallback"));
+TEST_CASE("Docs: the build tree has the guide beside cumadh", "[docs]") {
+    const QString found = findDocsDirectory(QStringLiteral(CUMADH_TEST_EXE_DIR), QStringLiteral("fallback"));
     CHECK(found != QStringLiteral("fallback"));
     CHECK(QFileInfo::exists(QDir(found).filePath(QStringLiteral("hotkeys.md"))));
 }
@@ -121,13 +121,13 @@ TEST_CASE("Docs: the guide window shows the index and follows its links", "[docs
     REQUIRE(browser.pageFound());
     CHECK(browser.currentPage() == QStringLiteral("index.md"));
     CHECK(browser.browser()->toPlainText().size() > 200);
-    // The front page is headed "Cré User Guide": the window says so once (QA 2026-10: "Cré User
-    // Guide — Cré User Guide").
-    CHECK(browser.windowTitle() == QStringLiteral("Cré User Guide"));
+    // The front page is headed "Cumadh User Guide": the window says so once (QA 2026-10: "Cumadh User
+    // Guide — Cumadh User Guide").
+    CHECK(browser.windowTitle() == QStringLiteral("Cumadh User Guide"));
     // The page's first heading names the window (QA 2026-10: Help > Hotkeys said only
-    // "Cré User Guide").
+    // "Cumadh User Guide").
     browser.showPage(QStringLiteral("hotkeys.md"));
-    CHECK(browser.windowTitle() == QStringLiteral("Hotkeys — Cré User Guide"));
+    CHECK(browser.windowTitle() == QStringLiteral("Hotkeys — Cumadh User Guide"));
     browser.showPage(QStringLiteral("index.md"));
 
     const QStringList links =

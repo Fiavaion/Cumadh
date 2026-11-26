@@ -16,7 +16,7 @@
 
 #include <algorithm>
 
-namespace cre::app {
+namespace cumadh::app {
 
 PreferencesDialog::PreferencesDialog(const input::HotkeyMap& hotkeys, const QList<QAction*>& actions,
                                      const NavigationPreferences& navigation,
@@ -78,12 +78,13 @@ PreferencesDialog::PreferencesDialog(const input::HotkeyMap& hotkeys, const QLis
 
 QWidget* PreferencesDialog::createGeneralPage(const AutosavePreferences& autosave,
                                               const DisplayPreferences& display) {
-    // Autosave (PRD M6, ADR-028; a Cré extension, Mudbox has none).
+    // Autosave (PRD M6, ADR-028; a Cumadh extension, Mudbox has none).
     auto* page = new QWidget(this);
     m_autosave = new QCheckBox(tr("Aut&osave a recovery copy of unsaved work"), page);
     m_autosave->setChecked(autosave.enabled);
-    m_autosave->setToolTip(tr("If Cré stops unexpectedly, it offers the copy when it starts again. The copy "
-                              "never replaces your project file."));
+    m_autosave->setToolTip(
+        tr("If Cumadh stops unexpectedly, it offers the copy when it starts again. The copy "
+           "never replaces your project file."));
     m_autosaveMinutes = new QSpinBox(page);
     m_autosaveMinutes->setRange(AutosavePreferences::kMinMinutes, AutosavePreferences::kMaxMinutes);
     m_autosaveMinutes->setValue(autosave.minutes);
@@ -128,7 +129,7 @@ QWidget* PreferencesDialog::createTabletPage(platform::TabletApi tabletApi) {
     note->setWordWrap(true);
     makeKeyboardReadable(note);
     if (!platform::tabletApiSelectable()) {
-        note->setText(tr("Cré reads pen pressure and tilt through the system's own tablet support "
+        note->setText(tr("Cumadh reads pen pressure and tilt through the system's own tablet support "
                          "(macOS: the system pen events, including Apple Pencil through Sidecar; "
                          "Linux: XInput2 or the Wayland tablet protocol). There is nothing to choose."));
     } else {
@@ -140,7 +141,7 @@ QWidget* PreferencesDialog::createTabletPage(platform::TabletApi tabletApi) {
                              QString::fromUtf8(platform::tabletApiId(platform::TabletApi::Wintab).data()));
         m_tabletApi->setCurrentIndex(tabletApi == platform::TabletApi::Wintab ? 1 : 0);
         m_tabletApi->setAccessibleName(tr("Tablet API"));
-        m_tabletApi->setToolTip(tr("How Windows passes pen pressure and tilt to Cré"));
+        m_tabletApi->setToolTip(tr("How Windows passes pen pressure and tilt to Cumadh"));
         note->setText(tr("Use Wintab only if pressure does not work with Windows Ink; it needs the tablet "
                          "maker's driver."));
         auto* form = new QFormLayout;
@@ -207,4 +208,4 @@ void PreferencesDialog::accept() {
     QDialog::accept();
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

@@ -8,13 +8,13 @@
 #include <cstdint>
 #include <string>
 
-namespace cre::platform {
+namespace cumadh::platform {
 
 namespace {
 
 // <folder of the running executable>/../Frameworks/libvulkan.1.dylib if that file exists, else
-// "". In an installed Cre.app the executable is Contents/MacOS/cre and the Vulkan loader is in
-// Contents/Frameworks (cmake/CreInstall.cmake, ADR-029); a build tree has none.
+// "". In an installed Cumadh.app the executable is Contents/MacOS/cumadh and the Vulkan loader is in
+// Contents/Frameworks (cmake/CumadhInstall.cmake, ADR-029); a build tree has none.
 std::string bundledVulkanLoader() {
     char path[PATH_MAX];
     uint32_t size = sizeof(path);
@@ -52,4 +52,4 @@ const char* prepareVulkanEnvironment() {
     return set.c_str();
 }
 
-} // namespace cre::platform
+} // namespace cumadh::platform

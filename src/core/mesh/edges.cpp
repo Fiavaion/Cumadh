@@ -4,7 +4,7 @@
 
 #include <algorithm>
 
-namespace cre {
+namespace cumadh {
 
 std::vector<Edge> uniqueEdges(const Mesh& mesh) {
     // Bucket every edge under its lower vertex ("compressed rows", as in adjacency.h):
@@ -50,4 +50,4 @@ std::vector<Edge> uniqueEdges(const Mesh& mesh) {
     return edges;
 }
 
-} // namespace cre
+} // namespace cumadh

@@ -13,8 +13,8 @@
 #include <string>
 #include <vector>
 
-using namespace cre;
-using namespace cre::bake;
+using namespace cumadh;
+using namespace cumadh::bake;
 
 namespace {
 
@@ -75,6 +75,22 @@ TEST_CASE("Ambient occlusion beside a wall matches the cosine-weighted disk segm
     // Next to the wall half the sky is gone; far from it, none.
     CHECK(std::fabs(result.maps[0].tiles[0].texel(15, 0)[0] - 0.5f) < 0.05f);
     CHECK(result.maps[0].tiles[0].texel(0, 0)[0] > 0.95f);
+}
+
+// Audit 2026-11-25: the bake used to "succeed" with no tile and no file.
+TEST_CASE("A target whose UVs lie outside every UDIM tile is an error, not an empty bake", "[bake]") {
+    Mesh target = testing::uvPlane(1, 1.0f);
+    for (Vec2& uv : target.uvs) {
+        uv.x -= 5.0f; // all of it left of u = 0
+    }
+    const Mesh source = floorAndWall();
+    MapRequest ao;
+    ao.kind = MapKind::AmbientOcclusion;
+    ao.rays = 16;
+    ao.distance = 1.0f;
+    const BakeResult result = bakeMaps({&target, &source}, raySettings(4, 4, ao));
+    CHECK_FALSE(result.ok);
+    CHECK(result.error.find("outside every UDIM tile") != std::string::npos);
 }
 
 TEST_CASE("Cavity is one half on flat ground and brighter on a convex sphere", "[bake][cavity]") {

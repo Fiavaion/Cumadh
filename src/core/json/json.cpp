@@ -12,7 +12,7 @@
 #include <system_error>
 #include <unordered_set>
 
-namespace cre::json {
+namespace cumadh::json {
 
 const Value* Value::find(std::string_view key) const {
     if (!isObject()) {
@@ -473,4 +473,4 @@ bool readSettingsFile(const std::filesystem::path& path, std::string& text, std:
     return true;
 }
 
-} // namespace cre::json
+} // namespace cumadh::json

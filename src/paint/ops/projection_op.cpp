@@ -2,7 +2,7 @@
 
 #include <utility>
 
-namespace cre::paint {
+namespace cumadh::paint {
 
 ProjectionOp::ProjectionOp(std::shared_ptr<const ProjectionImage> image,
                            const sculpt::StencilPlacement& placement, const Camera& camera)
@@ -35,4 +35,4 @@ Rgba ProjectionOp::source(const TexelPoint& texel) const {
     return m_image->sampleClamped(sculpt::stencilUv(m_frame, *pixel));
 }
 
-} // namespace cre::paint
+} // namespace cumadh::paint

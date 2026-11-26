@@ -46,7 +46,7 @@
 #include <string>
 #include <string_view>
 
-namespace cre::sculpt {
+namespace cumadh::sculpt {
 
 // §5 "Rotate (fixed / follow stroke / random)".
 enum class StampRotation : uint8_t { Fixed, FollowStroke, Random };
@@ -142,4 +142,4 @@ StampDabFrame makeStampDabFrame(const StampOptions& options, const AlphaImage& i
 // The stamp's weight at world position `p`, in [0, 1] (step 5 above). No allocation.
 float stampWeight(const StampDabFrame& frame, Vec3 p);
 
-} // namespace cre::sculpt
+} // namespace cumadh::sculpt

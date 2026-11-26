@@ -21,7 +21,7 @@
 #include <span>
 #include <string>
 
-namespace cre::gpu {
+namespace cumadh::gpu {
 
 // One piece of a partial buffer update (Device::recordRegionCopies).
 struct BufferWrite {
@@ -147,4 +147,4 @@ class Device {
     bool m_nonUniformTextureIndexing = false;
 };
 
-} // namespace cre::gpu
+} // namespace cumadh::gpu

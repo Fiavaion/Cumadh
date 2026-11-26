@@ -63,7 +63,7 @@
 #include <span>
 #include <vector>
 
-namespace cre {
+namespace cumadh {
 
 struct Mesh;
 class BaseBvh;
@@ -187,4 +187,4 @@ class LevelBvh {
     std::vector<uint8_t> m_dirty; // per leaf
 };
 
-} // namespace cre
+} // namespace cumadh

@@ -10,7 +10,7 @@
 
 #include <psapi.h>
 
-namespace cre::platform {
+namespace cumadh::platform {
 
 std::optional<ProcessMemory> processMemory() {
     PROCESS_MEMORY_COUNTERS_EX counters = {};
@@ -32,4 +32,4 @@ std::optional<SystemMemory> systemMemory() {
     return SystemMemory{status.ullTotalPhys, status.ullAvailPhys};
 }
 
-} // namespace cre::platform
+} // namespace cumadh::platform

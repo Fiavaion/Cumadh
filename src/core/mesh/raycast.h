@@ -13,7 +13,7 @@
 #include <array>
 #include <cstdint>
 
-namespace cre {
+namespace cumadh {
 
 // The nearest hit of a ray on a polygon mesh. Polygons are fan-triangulated from
 // their first corner, as for display (core/mesh/triangulate.h).
@@ -35,4 +35,4 @@ struct TriangleHit {
 };
 TriangleHit intersectTriangle(const Ray& ray, Vec3 a, Vec3 b, Vec3 c);
 
-} // namespace cre
+} // namespace cumadh

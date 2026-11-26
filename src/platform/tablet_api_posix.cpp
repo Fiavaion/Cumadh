@@ -3,7 +3,7 @@
 
 #include "platform/tablet_api.h"
 
-namespace cre::platform {
+namespace cumadh::platform {
 
 bool tabletApiSelectable() { return false; }
 
@@ -11,4 +11,4 @@ TabletApi setTabletApi(TabletApi) { return TabletApi::SystemDefault; }
 
 TabletApi activeTabletApi() { return TabletApi::SystemDefault; }
 
-} // namespace cre::platform
+} // namespace cumadh::platform

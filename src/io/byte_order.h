@@ -9,7 +9,7 @@
 #include <bit>
 #include <cstring>
 
-namespace cre::io::detail {
+namespace cumadh::io::detail {
 
 // Precondition: `bytes` points at at least sizeof(T) readable bytes.
 template <typename T>
@@ -22,4 +22,4 @@ T loadScalar(const char* bytes, std::endian order) {
     return std::bit_cast<T>(buffer);
 }
 
-} // namespace cre::io::detail
+} // namespace cumadh::io::detail

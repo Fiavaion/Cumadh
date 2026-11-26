@@ -1,6 +1,6 @@
 #pragma once
 
-// File helpers shared by the readers and writers in cre_io.
+// File helpers shared by the readers and writers in cumadh_io.
 
 #include "core/math/vec.h"
 
@@ -9,7 +9,7 @@
 #include <string>
 #include <string_view>
 
-namespace cre::io::detail {
+namespace cumadh::io::detail {
 
 // The path as UTF-8, for error messages. path::string() would use the Windows code
 // page and can throw for characters outside it.
@@ -28,4 +28,4 @@ inline bool isFinitePosition(const Vec3& p) {
 inline constexpr std::string_view kNonFinitePosition =
     "a vertex position is not a finite number (infinity, NaN, or beyond the range of a 32-bit float)";
 
-} // namespace cre::io::detail
+} // namespace cumadh::io::detail

@@ -4,7 +4,7 @@
 
 #include <algorithm>
 
-namespace cre {
+namespace cumadh {
 namespace {
 
 // Chunks per participating thread: several, so a thread the system preempts (the
@@ -118,4 +118,4 @@ void WorkerPool::takeChunks(const Job& job) {
     }
 }
 
-} // namespace cre
+} // namespace cumadh

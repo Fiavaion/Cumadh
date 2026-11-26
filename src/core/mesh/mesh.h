@@ -14,7 +14,7 @@
 #include <span>
 #include <vector>
 
-namespace cre {
+namespace cumadh {
 
 struct Face {
     uint32_t firstCorner = 0;
@@ -57,4 +57,4 @@ struct Mesh {
 // Vertex v's freeze value: 0 where the mesh has no mask.
 inline float freezeAt(const Mesh& mesh, uint32_t v) { return mesh.freeze.empty() ? 0.0f : mesh.freeze[v]; }
 
-} // namespace cre
+} // namespace cumadh

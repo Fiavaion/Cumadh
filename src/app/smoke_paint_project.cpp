@@ -1,6 +1,6 @@
-// The paint smoke's project steps (smoke_paint.h, steps 8-14): the .cre round trip and
+// The paint smoke's project steps (smoke_paint.h, steps 8-14): the .cumadh round trip and
 // export of what was painted in the app, through the one owner of the scene's paint,
-// PaintController (PRD M4 "Paint layers survive .cre save/load bit-exactly", "Export
+// PaintController (PRD M4 "Paint layers survive .cumadh save/load bit-exactly", "Export
 // OBJ/FBX with maps"; MUDBOX_PARITY §1, §9 "export flattened or per layer", §12;
 // ADR-020 "Paint source", ADR-021).
 
@@ -29,7 +29,7 @@
 #include <utility>
 #include <vector>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 const QString kWait = QStringLiteral("wait");
@@ -134,7 +134,7 @@ void PaintSmokeTest::buildProjectSteps() {
         m_project.exported = ok ? 1 : 0;
         m_project.message = text;
     });
-    const QString path = m_project.folder.filePath(QStringLiteral("painted.cre"));
+    const QString path = m_project.folder.filePath(QStringLiteral("painted.cumadh"));
     const QString objPath = m_project.folder.filePath(QStringLiteral("painted.obj"));
     const QString fbxPath = m_project.folder.filePath(QStringLiteral("painted.fbx"));
     const auto resetReports = [this] {
@@ -401,4 +401,4 @@ void PaintSmokeTest::buildProjectSteps() {
                        Picture::Same, QString(), QStringLiteral("before-save")});
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

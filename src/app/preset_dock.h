@@ -21,7 +21,7 @@
 class QListWidget;
 class QPushButton;
 
-namespace cre::app {
+namespace cumadh::app {
 
 class BrushPresets;
 class StrokeController;
@@ -59,4 +59,4 @@ class PresetDock final : public QDockWidget {
     QPushButton* m_import = nullptr;
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

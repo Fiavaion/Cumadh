@@ -18,7 +18,7 @@
 #include <span>
 #include <vector>
 
-namespace cre::undo_test {
+namespace cumadh::undo_test {
 
 // A 24-quad sphere with `levels` levels above its base, the highest active.
 inline MultiresMesh makeMesh(int levels) {
@@ -170,4 +170,4 @@ inline std::unique_ptr<StrokeDelta> randomStroke(MultiresMesh& mesh, StrokeRecor
     return recorder.endStroke();
 }
 
-} // namespace cre::undo_test
+} // namespace cumadh::undo_test

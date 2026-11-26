@@ -1,4 +1,4 @@
-// `cre --smoke-nav`'s steps for MUDBOX_PARITY §8 Tab (Next Tool Tray) and the length units
+// `cumadh --smoke-nav`'s steps for MUDBOX_PARITY §8 Tab (Next Tool Tray) and the length units
 // preference (PRD M6; length_units.h), in the real application: see smoke_nav.h.
 
 #include "app/dock_panels.h"
@@ -15,7 +15,7 @@
 
 #include <cmath>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 void settle() {
@@ -166,4 +166,4 @@ void NavigationSmokeTest::buildPanelSteps() {
          Picture::Any});
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

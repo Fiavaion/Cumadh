@@ -1,7 +1,7 @@
 #pragma once
 
-// Entry names and manifest helpers of the .cre format (v1, v2; project.h, ADR-020), shared by
-// the writer and the reader. Internal to cre_io.
+// Entry names and manifest helpers of the .cumadh format (v1, v2; project.h, ADR-020), shared by
+// the writer and the reader. Internal to cumadh_io.
 
 #include "core/json/json.h"
 #include "core/scene/camera.h"
@@ -13,9 +13,9 @@
 #include <string>
 #include <string_view>
 
-namespace cre::io::project {
+namespace cumadh::io::project {
 
-inline constexpr std::string_view kFormatName = "cre-project";
+inline constexpr std::string_view kFormatName = "cumadh-project";
 inline constexpr std::string_view kManifestEntry = "manifest.json";
 inline constexpr std::string_view kLightsEntry = "lights.json";
 
@@ -50,4 +50,4 @@ std::optional<uint64_t> countField(const json::Value& object, std::string_view k
 // A number that is a finite float.
 std::optional<float> floatField(const json::Value& object, std::string_view key, std::string& error);
 
-} // namespace cre::io::project
+} // namespace cumadh::io::project

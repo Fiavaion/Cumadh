@@ -8,7 +8,7 @@
 #include <QCommandLineOption>
 #include <QCommandLineParser>
 
-namespace cre::app {
+namespace cumadh::app {
 
 struct RecoveryOptions {
     RecoveryOptions();
@@ -26,4 +26,4 @@ struct RecoveryOptions {
     QCommandLineOption smokeAutosaveRecover;
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

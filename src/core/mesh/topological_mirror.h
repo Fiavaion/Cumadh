@@ -40,7 +40,7 @@
 #include <string>
 #include <vector>
 
-namespace cre {
+namespace cumadh {
 
 struct MirrorMap {
     static constexpr uint32_t kNone = 0xffffffffu;
@@ -73,4 +73,4 @@ MirrorResult buildTopologicalMirror(const Mesh& mesh, uint32_t a, uint32_t b);
 // `seed` receives the edge used.
 MirrorResult detectCentreEdge(const Mesh& mesh, int axis, Edge* seed = nullptr, uint32_t maxCandidates = 24);
 
-} // namespace cre
+} // namespace cumadh

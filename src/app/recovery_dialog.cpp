@@ -12,7 +12,7 @@
 
 #include <algorithm>
 
-namespace cre::app {
+namespace cumadh::app {
 
 namespace {
 
@@ -36,9 +36,9 @@ RecoveryDialog::RecoveryDialog(std::vector<RecoveryCandidate> candidates, QWidge
     auto* intro = new QLabel(this);
     intro->setWordWrap(true);
     intro->setText(m_candidates.size() == 1
-                       ? tr("Cré did not close properly last time. An autosaved copy of your work is "
+                       ? tr("Cumadh did not close properly last time. An autosaved copy of your work is "
                             "available.")
-                       : tr("Cré did not close properly last time. Autosaved copies of your work are "
+                       : tr("Cumadh did not close properly last time. Autosaved copies of your work are "
                             "available."));
     makeKeyboardReadable(intro);
 
@@ -153,8 +153,11 @@ std::unique_ptr<QMessageBox> makeDiscardConfirmation(const RecoveryCandidate& ca
     auto box = std::make_unique<QMessageBox>(parent);
     box->setObjectName(QStringLiteral("recovery.confirmDiscard"));
     box->setIcon(QMessageBox::Warning);
-    box->setWindowTitle(RecoveryDialog::tr("Discard Autosaved Copy"));
-    box->setAccessibleName(box->windowTitle());
+    // macOS shows no title on a message box and windowTitle() comes back empty there: the
+    // accessible name is the title's text itself.
+    const QString title = RecoveryDialog::tr("Discard Autosaved Copy");
+    box->setWindowTitle(title);
+    box->setAccessibleName(title);
     //: %1 the scene's name, %2 the date and time it was autosaved
     box->setText(RecoveryDialog::tr("Delete the autosaved copy of %1 from %2? This cannot be undone.")
                      .arg(candidate.name, autosaveTime(candidate)));
@@ -166,4 +169,4 @@ std::unique_ptr<QMessageBox> makeDiscardConfirmation(const RecoveryCandidate& ca
     return box;
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

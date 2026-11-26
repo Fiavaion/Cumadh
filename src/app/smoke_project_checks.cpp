@@ -20,7 +20,7 @@
 #include <optional>
 #include <string>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 // A small linear float EXR of `channels` channels, all 0.5; empty on success.
@@ -58,7 +58,7 @@ QString closeOpenFailureBox(QWidget* window, const QString& plainWords) {
 QString checkMissingProject(QWidget* window, ProjectController* project, const QString& folder,
                             const QString& current) {
     const QString missing =
-        QFileInfo(QDir(folder).filePath(QStringLiteral("moved away.cre"))).absoluteFilePath();
+        QFileInfo(QDir(folder).filePath(QStringLiteral("moved away.cumadh"))).absoluteFilePath();
     QStringList recent = project->recentFiles();
     recent.prepend(missing); // as if opened before, then moved
     appSettings().setValue(QStringLiteral("project/recentFiles"), recent);
@@ -183,4 +183,4 @@ DisplacementImportDialog* openDisplacementDialog(QWidget* window) {
     return dialog != nullptr && dialog->isVisible() ? dialog : nullptr;
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

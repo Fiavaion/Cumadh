@@ -1,6 +1,6 @@
 ---
-name: cre-project-setup
-description: Non-obvious local environment facts for building and formatting Cré on this machine.
+name: cumadh-project-setup
+description: Non-obvious local environment facts for building and formatting Cumadh on this machine.
 metadata:
   node_type: memory
   type: project
@@ -8,7 +8,7 @@ metadata:
   modified: 2026-09-27T15:15:30.508Z
 ---
 
-# Cré project setup — environment facts
+# Cumadh project setup — environment facts
 
 - **vcpkg:** installed at `D:\vcpkg`. `VCPKG_ROOT` is set as a user environment
   variable pointing there — required by the `windows-msvc*` CMake presets.

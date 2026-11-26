@@ -1,4 +1,4 @@
-// cre_paint_bench: the CPU cost of painting at 8 k (PRD M4 "8 k paint stroke latency
+// cumadh_paint_bench: the CPU cost of painting at 8 k (PRD M4 "8 k paint stroke latency
 // <= 32 ms"; ADR-019). Headless: no window, no GPU upload (that comes with the viewport
 // slice), so the numbers are the CPU part of the latency.
 //
@@ -14,7 +14,7 @@
 // and per-batch milliseconds (dabs + composite) as p50 / p95 / max, texels per dab, the
 // tiles a stroke touched and its undo record's size, per brush.
 //
-//   cre_paint_bench [--side 8192] [--quads 1000] [--strokes 5] [--samples 100]
+//   cumadh_paint_bench [--side 8192] [--quads 1000] [--strokes 5] [--samples 100]
 //                   [--size 50] [--threads 0] [--brush paint|airbrush|all] [--batch 0]
 //
 // --batch k > 0 resolves the dabs of k pen samples together, as the stroke worker does per
@@ -43,8 +43,8 @@
 #include <string>
 #include <vector>
 
-using namespace cre;
-using namespace cre::paint;
+using namespace cumadh;
+using namespace cumadh::paint;
 
 namespace {
 

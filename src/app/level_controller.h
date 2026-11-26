@@ -5,7 +5,7 @@
 // (§8 Ctrl+Z / Ctrl+Y; PRD M2 "Undo/redo with level-aware history; memory-capped").
 //
 // Which object: the one current in the Objects panel (its highlighted row), or the
-// first object if the panel has no current row. Cré has no object selection yet; when
+// first object if the panel has no current row. Cumadh has no object selection yet; when
 // M3 brings it, the selected object replaces the panel's current row.
 //
 // History (ARCHITECTURE §2.5, ADR-010). The controller owns the UndoStack and is the
@@ -62,13 +62,13 @@
 class QThread;
 class QWidget;
 
-namespace cre {
+namespace cumadh {
 class MultiresMesh;
 class Command;
 struct Scene;
-} // namespace cre
+} // namespace cumadh
 
-namespace cre::app {
+namespace cumadh::app {
 
 class ObjectsDock;
 class VulkanViewport;
@@ -174,7 +174,7 @@ class LevelController final : public QObject {
     // active level's index) and shows the result. Recorded in the history like a stroke
     // (a StrokeRecorder records the old values first, CLAUDE.md "All mesh edits go
     // through the undo system"), so it can be undone. A stand-in for sculpting that
-    // `cre --smoke-multires` uses to make exact edits. False if busy, there is no object
+    // `cumadh --smoke-multires` uses to make exact edits. False if busy, there is no object
     // or the level is stale.
     bool
     editActiveLevel(const std::function<ScriptedEdit(const MultiresMesh& mesh, std::size_t level)>& edit);
@@ -234,4 +234,4 @@ class LevelController final : public QObject {
 // "Add Level".
 QString commandText(const Command& command);
 
-} // namespace cre::app
+} // namespace cumadh::app

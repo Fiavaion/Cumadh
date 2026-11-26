@@ -2,8 +2,8 @@
 
 // The hotkey cheat sheet, docs/user/hotkeys.md, generated from the app's real default
 // bindings so that it cannot drift from them (PRD M6 "Full hotkey parity table with Mudbox",
-// MUDBOX_PARITY §8). `cre --write-hotkeys-doc <file>` writes it; the ctest
-// cre_hotkeys_doc_is_current fails when the committed page differs from what the app would
+// MUDBOX_PARITY §8). `cumadh --write-hotkeys-doc <file>` writes it; the ctest
+// cumadh_hotkeys_doc_is_current fails when the committed page differs from what the app would
 // write (cmake/CheckHotkeysDoc.cmake), and says how to regenerate it.
 //
 // The page lists the mouse and held keys (fixed in the stroke and navigation code, not in
@@ -14,7 +14,7 @@
 
 #include <QString>
 
-namespace cre::app {
+namespace cumadh::app {
 
 class HotkeyManager;
 
@@ -25,4 +25,4 @@ QString hotkeySheetMarkdown(const HotkeyManager& hotkeys);
 // file could not be written.
 bool writeHotkeySheet(const HotkeyManager& hotkeys, const QString& path, QString* error);
 
-} // namespace cre::app
+} // namespace cumadh::app

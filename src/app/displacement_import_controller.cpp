@@ -21,7 +21,7 @@
 #include <utility>
 #include <vector>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 const QString kFolderKey = QStringLiteral("displacementImport/folder");
@@ -241,4 +241,4 @@ void DisplacementImportController::run(const DisplacementImportRequest& request)
         });
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

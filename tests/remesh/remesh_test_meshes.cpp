@@ -5,7 +5,7 @@
 #include <functional>
 #include <unordered_map>
 
-namespace cre::remesh_test {
+namespace cumadh::remesh_test {
 namespace {
 
 // splitmix64: a small, portable generator (the standard engines' distributions differ
@@ -110,4 +110,4 @@ Mesh makeBoxMesh(uint32_t n) {
     return cubeGrid(n, 7, 0.0f, [](Vec3 c) { return c; });
 }
 
-} // namespace cre::remesh_test
+} // namespace cumadh::remesh_test

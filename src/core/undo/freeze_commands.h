@@ -28,7 +28,7 @@
 #include <string>
 #include <vector>
 
-namespace cre {
+namespace cumadh {
 
 class MultiresMesh;
 
@@ -121,4 +121,4 @@ class FreezeLevelCommand final : public Command {
     std::unique_ptr<FreezeDelta> m_delta; // after the first redo()
 };
 
-} // namespace cre
+} // namespace cumadh

@@ -24,7 +24,7 @@
 #include <atomic>
 #include <cstdint>
 
-namespace cre::paint {
+namespace cumadh::paint {
 
 class GpuMemoryBudget {
   public:
@@ -62,4 +62,4 @@ class GpuMemoryBudget {
     std::atomic<uint64_t> m_used{0};
 };
 
-} // namespace cre::paint
+} // namespace cumadh::paint

@@ -20,7 +20,7 @@ The status bar shows the level you are on, for example `Head: level 2 of 0–3`
 ("(working…)" while a level is being built). The Objects panel shows the same.
 
 Each level has four times as many faces as the one below it, so memory runs out quickly. If
-a new level would not fit in memory, Cré says so and does not add it.
+a new level would not fit in memory, Cumadh says so and does not add it.
 
 ## Sculpt layers
 

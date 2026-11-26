@@ -14,14 +14,14 @@
 
 namespace {
 
-using cre::app::RecoveryCandidate;
-using cre::app::RecoverySession;
+using cumadh::app::RecoveryCandidate;
+using cumadh::app::RecoverySession;
 
 // Creates `path` with a little content and the given modification time.
 void touch(const QString& path, const QDateTime& modified) {
     QFile file(path);
     REQUIRE(file.open(QIODevice::WriteOnly));
-    REQUIRE(file.write("cre") == 3);
+    REQUIRE(file.write("cumadh") == 6);
     // QFile buffers the write; on POSIX the flush at close() would reset the time set below.
     REQUIRE(file.flush());
     REQUIRE(file.setFileTime(modified, QFileDevice::FileModificationTime));
@@ -35,7 +35,7 @@ void setModified(const QString& path, const QDateTime& modified) {
 }
 
 QStringList autosaves(const QString& folder) {
-    return QDir(folder).entryList({QStringLiteral("autosave-*.cre")}, QDir::Files, QDir::Name);
+    return QDir(folder).entryList({QStringLiteral("autosave-*.cumadh")}, QDir::Files, QDir::Name);
 }
 
 // A scene folder of a session that crashed (no marker), under `session`'s data folder.
@@ -45,20 +45,22 @@ QString orphanFolder(const RecoverySession& session, const QString& scene) {
     return folder;
 }
 
-const QDateTime kNoon(QDate(2026, 10, 9), QTime(12, 0), QTimeZone::UTC);
+// Yesterday, not a fixed date: recovery deletes some copies once they are a month old by the
+// real clock, so tests written around 2026-10-09 began to fail a month later.
+const QDateTime kNoon(QDate::currentDate().addDays(-1), QTime(12, 0), QTimeZone::UTC);
 
 } // namespace
 
 // QA 2026-10: an imported, unsaved "sphere_2k" autosaved into "untitled-2", then into
 // "sphere_2k-2" on the first save of the session.
 TEST_CASE("An unsaved scene's autosave folder is named after the scene", "[app][recovery]") {
-    using cre::app::sceneKey;
+    using cumadh::app::sceneKey;
     CHECK(sceneKey(QString(), QStringLiteral("sphere_2k")) == QStringLiteral("sphere_2k"));
     CHECK(sceneKey(QString(), QStringLiteral("head (recovered)")) == QStringLiteral("head__recovered_"));
     CHECK(sceneKey(QString()) == QStringLiteral("untitled"));
     CHECK(sceneKey(QString(), QStringLiteral("  ")) == QStringLiteral("untitled"));
     // A saved scene: its file's name and a hash of its path, whatever its shown name.
-    const QString saved = sceneKey(QStringLiteral("C:/work/head.cre"), QStringLiteral("other"));
+    const QString saved = sceneKey(QStringLiteral("C:/work/head.cumadh"), QStringLiteral("other"));
     CHECK(saved.startsWith(QStringLiteral("head-")));
     CHECK(saved.size() == QStringLiteral("head-").size() + 8);
 }
@@ -66,7 +68,7 @@ TEST_CASE("An unsaved scene's autosave folder is named after the scene", "[app][
 TEST_CASE("A scene's autosave folder takes a number only when the name is taken", "[app][recovery]") {
     QTemporaryDir session;
     REQUIRE(session.isValid());
-    using cre::app::freeSceneKey;
+    using cumadh::app::freeSceneKey;
     CHECK(freeSceneKey(session.path(), QStringLiteral("sphere_2k")) == QStringLiteral("sphere_2k"));
     REQUIRE(QDir(session.path()).mkdir(QStringLiteral("sphere_2k"))); // an earlier scene's, still there
     CHECK(freeSceneKey(session.path(), QStringLiteral("sphere_2k")) == QStringLiteral("sphere_2k-2"));
@@ -80,32 +82,33 @@ TEST_CASE("Autosaves are numbered in their folder, whatever the clock says", "[a
     REQUIRE(dir.isValid());
     const QString folder = dir.path();
 
-    const QString first = cre::app::nextAutosavePath(folder);
-    CHECK(QFileInfo(first).fileName() == QStringLiteral("autosave-000001.cre"));
+    const QString first = cumadh::app::nextAutosavePath(folder);
+    CHECK(QFileInfo(first).fileName() == QStringLiteral("autosave-000001.cumadh"));
     touch(first, kNoon);
     // The clock was set back an hour before the next one (review F2): the number still goes up.
-    const QString second = cre::app::nextAutosavePath(folder);
-    CHECK(QFileInfo(second).fileName() == QStringLiteral("autosave-000002.cre"));
+    const QString second = cumadh::app::nextAutosavePath(folder);
+    CHECK(QFileInfo(second).fileName() == QStringLiteral("autosave-000002.cumadh"));
     touch(second, kNoon.addSecs(-3600));
-    const QString third = cre::app::nextAutosavePath(folder);
+    const QString third = cumadh::app::nextAutosavePath(folder);
     touch(third, kNoon.addSecs(-3500));
 
     // Pruning keeps the highest numbers, not the newest times.
-    cre::app::pruneAutosaves(folder, 2);
+    cumadh::app::pruneAutosaves(folder, 2);
     CHECK(autosaves(folder) ==
-          QStringList{QStringLiteral("autosave-000002.cre"), QStringLiteral("autosave-000003.cre")});
+          QStringList{QStringLiteral("autosave-000002.cumadh"), QStringLiteral("autosave-000003.cumadh")});
 }
 
 TEST_CASE("Autosave numbers are compared as numbers past six digits", "[app][recovery]") {
     QTemporaryDir dir;
     REQUIRE(dir.isValid());
     const QString folder = dir.path();
-    touch(QDir(folder).filePath(QStringLiteral("autosave-999999.cre")), kNoon);
-    touch(QDir(folder).filePath(QStringLiteral("autosave-1000000.cre")), kNoon);
-    touch(QDir(folder).filePath(QStringLiteral("autosave-unnumbered.cre")), kNoon);
-    CHECK(QFileInfo(cre::app::nextAutosavePath(folder)).fileName() == QStringLiteral("autosave-1000001.cre"));
-    cre::app::pruneAutosaves(folder, 1);
-    CHECK(autosaves(folder) == QStringList{QStringLiteral("autosave-1000000.cre")});
+    touch(QDir(folder).filePath(QStringLiteral("autosave-999999.cumadh")), kNoon);
+    touch(QDir(folder).filePath(QStringLiteral("autosave-1000000.cumadh")), kNoon);
+    touch(QDir(folder).filePath(QStringLiteral("autosave-unnumbered.cumadh")), kNoon);
+    CHECK(QFileInfo(cumadh::app::nextAutosavePath(folder)).fileName() ==
+          QStringLiteral("autosave-1000001.cumadh"));
+    cumadh::app::pruneAutosaves(folder, 1);
+    CHECK(autosaves(folder) == QStringList{QStringLiteral("autosave-1000000.cumadh")});
 }
 
 TEST_CASE("A later start offers the highest-numbered autosave, whatever its time", "[app][recovery]") {
@@ -114,19 +117,19 @@ TEST_CASE("A later start offers the highest-numbered autosave, whatever its time
     RecoverySession session(dir.path());
     REQUIRE(session.active());
     const QString folder = orphanFolder(session, QStringLiteral("untitled-1"));
-    REQUIRE(cre::app::writeSceneInfo(folder, QStringLiteral("head"), QString()));
-    touch(QDir(folder).filePath(QStringLiteral("autosave-000001.cre")), kNoon);
-    touch(QDir(folder).filePath(QStringLiteral("autosave-000002.cre")),
+    REQUIRE(cumadh::app::writeSceneInfo(folder, QStringLiteral("head"), QString()));
+    touch(QDir(folder).filePath(QStringLiteral("autosave-000001.cumadh")), kNoon);
+    touch(QDir(folder).filePath(QStringLiteral("autosave-000002.cumadh")),
           kNoon.addSecs(-3600)); // clock set back
 
     const std::vector<RecoveryCandidate> candidates = session.findOrphans();
     REQUIRE(candidates.size() == 1);
     CHECK(candidates.front().name == QStringLiteral("head"));
-    CHECK(QFileInfo(candidates.front().file).fileName() == QStringLiteral("autosave-000002.cre"));
+    CHECK(QFileInfo(candidates.front().file).fileName() == QStringLiteral("autosave-000002.cumadh"));
     // Every copy, newest first: an older one stands in if the newest does not open (review F1).
     CHECK(candidates.front().files ==
-          QStringList{QDir(folder).filePath(QStringLiteral("autosave-000002.cre")),
-                      QDir(folder).filePath(QStringLiteral("autosave-000001.cre"))});
+          QStringList{QDir(folder).filePath(QStringLiteral("autosave-000002.cumadh")),
+                      QDir(folder).filePath(QStringLiteral("autosave-000001.cumadh"))});
     session.endCleanly(); // releases the marker, so the temporary folder can go
 }
 
@@ -140,18 +143,18 @@ TEST_CASE("An orphaned scene is marked older than its file only if the file was 
 
     // Its file was last saved at noon; the clock was then set back and the autosave written
     // "before" noon. The file is untouched since: the copy is newer work, offered unmarked.
-    const QString kept = QDir(dir.path()).filePath(QStringLiteral("kept.cre"));
+    const QString kept = QDir(dir.path()).filePath(QStringLiteral("kept.cumadh"));
     touch(kept, kNoon);
     const QString keptFolder = orphanFolder(session, QStringLiteral("kept"));
-    REQUIRE(cre::app::writeSceneInfo(keptFolder, QStringLiteral("kept"), kept));
-    touch(QDir(keptFolder).filePath(QStringLiteral("autosave-000001.cre")), kNoon.addSecs(-1800));
+    REQUIRE(cumadh::app::writeSceneInfo(keptFolder, QStringLiteral("kept"), kept));
+    touch(QDir(keptFolder).filePath(QStringLiteral("autosave-000001.cumadh")), kNoon.addSecs(-1800));
 
     // Its file was saved again after the autosave: still offered, marked older than the file.
-    const QString saved = QDir(dir.path()).filePath(QStringLiteral("saved.cre"));
+    const QString saved = QDir(dir.path()).filePath(QStringLiteral("saved.cumadh"));
     touch(saved, kNoon);
     const QString savedFolder = orphanFolder(session, QStringLiteral("saved"));
-    REQUIRE(cre::app::writeSceneInfo(savedFolder, QStringLiteral("saved"), saved));
-    touch(QDir(savedFolder).filePath(QStringLiteral("autosave-000001.cre")), kNoon.addSecs(60));
+    REQUIRE(cumadh::app::writeSceneInfo(savedFolder, QStringLiteral("saved"), saved));
+    touch(QDir(savedFolder).filePath(QStringLiteral("autosave-000001.cumadh")), kNoon.addSecs(60));
     setModified(saved, kNoon.addSecs(120));
 
     const std::vector<RecoveryCandidate> candidates = session.findOrphans();
@@ -173,19 +176,19 @@ TEST_CASE(
     RecoverySession session(dir.path());
     REQUIRE(session.active());
 
-    // A session crashed with unsaved work on head.cre autosaved.
-    const QString file = QDir(dir.path()).filePath(QStringLiteral("head.cre"));
+    // A session crashed with unsaved work on head.cumadh autosaved.
+    const QString file = QDir(dir.path()).filePath(QStringLiteral("head.cumadh"));
     touch(file, kNoon);
     const QString folder = orphanFolder(session, QStringLiteral("head"));
-    REQUIRE(cre::app::writeSceneInfo(folder, QStringLiteral("head"), file));
-    touch(QDir(folder).filePath(QStringLiteral("autosave-000001.cre")), kNoon.addSecs(600));
+    REQUIRE(cumadh::app::writeSceneInfo(folder, QStringLiteral("head"), file));
+    touch(QDir(folder).filePath(QStringLiteral("autosave-000001.cumadh")), kNoon.addSecs(600));
 
     // The next start offers it; the user chooses Later (nothing is deleted).
     std::vector<RecoveryCandidate> candidates = session.findOrphans();
     REQUIRE(candidates.size() == 1);
     CHECK_FALSE(candidates.front().olderThanSource);
 
-    // They open the older head.cre and save it, then start again: the copy, which may hold
+    // They open the older head.cumadh and save it, then start again: the copy, which may hold
     // the work the crash cost, is offered again, marked, and its files are still there.
     setModified(file, kNoon.addSecs(3600));
     candidates = session.findOrphans();
@@ -195,8 +198,8 @@ TEST_CASE(
 
     // Discarding it deletes that copy alone.
     const QString other = orphanFolder(session, QStringLiteral("untitled-1"));
-    REQUIRE(cre::app::writeSceneInfo(other, QStringLiteral("sketch"), QString()));
-    touch(QDir(other).filePath(QStringLiteral("autosave-000001.cre")), kNoon);
+    REQUIRE(cumadh::app::writeSceneInfo(other, QStringLiteral("sketch"), QString()));
+    touch(QDir(other).filePath(QStringLiteral("autosave-000001.cumadh")), kNoon);
     session.discard(candidates.front());
     CHECK_FALSE(QFileInfo::exists(folder));
     CHECK(QFileInfo::exists(other));
@@ -209,20 +212,20 @@ TEST_CASE("Only a copy older than its saved file is deleted unasked, and only af
     REQUIRE(dir.isValid());
     RecoverySession session(dir.path());
     REQUIRE(session.active());
-    const QDateTime longAgo = QDateTime::currentDateTime().addDays(-(cre::app::kOlderCopyKeepDays + 1));
+    const QDateTime longAgo = QDateTime::currentDateTime().addDays(-(cumadh::app::kOlderCopyKeepDays + 1));
 
     // Older than its saved file and autosaved over a month ago: deleted at the start.
-    const QString saved = QDir(dir.path()).filePath(QStringLiteral("saved.cre"));
+    const QString saved = QDir(dir.path()).filePath(QStringLiteral("saved.cumadh"));
     touch(saved, longAgo);
     const QString savedFolder = orphanFolder(session, QStringLiteral("saved"));
-    REQUIRE(cre::app::writeSceneInfo(savedFolder, QStringLiteral("saved"), saved));
-    touch(QDir(savedFolder).filePath(QStringLiteral("autosave-000001.cre")), longAgo.addSecs(60));
+    REQUIRE(cumadh::app::writeSceneInfo(savedFolder, QStringLiteral("saved"), saved));
+    touch(QDir(savedFolder).filePath(QStringLiteral("autosave-000001.cumadh")), longAgo.addSecs(60));
     setModified(saved, longAgo.addSecs(120));
 
     // A never-saved scene autosaved as long ago: kept and offered, however old.
     const QString untitled = orphanFolder(session, QStringLiteral("untitled-1"));
-    REQUIRE(cre::app::writeSceneInfo(untitled, QStringLiteral("sketch"), QString()));
-    touch(QDir(untitled).filePath(QStringLiteral("autosave-000001.cre")), longAgo);
+    REQUIRE(cumadh::app::writeSceneInfo(untitled, QStringLiteral("sketch"), QString()));
+    touch(QDir(untitled).filePath(QStringLiteral("autosave-000001.cumadh")), longAgo);
 
     const std::vector<RecoveryCandidate> candidates = session.findOrphans();
     REQUIRE(candidates.size() == 1);

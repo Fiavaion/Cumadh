@@ -20,18 +20,18 @@
 #include <map>
 #include <set>
 
-using cre::Mesh;
-using cre::Vec2;
-using cre::Vec3;
-using cre::Vec4;
-using namespace cre::render;
+using cumadh::Mesh;
+using cumadh::Vec2;
+using cumadh::Vec3;
+using cumadh::Vec4;
+using namespace cumadh::render;
 
 namespace {
 
 // A cube whose six sides are separate UV islands (each side the unit square, laid out
 // in a row), so each corner vertex has three UVs.
 Mesh islandCube() {
-    Mesh cube = cre::makeQuadSphere(1);
+    Mesh cube = cumadh::makeQuadSphere(1);
     for (uint32_t f = 0; f < cube.faceCount(); ++f) {
         const Vec2 corners[4] = {{0.0f, 0.0f}, {1.0f, 0.0f}, {1.0f, 1.0f}, {0.0f, 1.0f}};
         for (const Vec2 uv : corners) {
@@ -49,18 +49,18 @@ uint32_t vertexOf(const DisplayVertices& display, uint32_t d) {
 } // namespace
 
 TEST_CASE("Display vertices: without UVs the triangles index the vertices", "[render][display]") {
-    Mesh sphere = cre::makeQuadSphere(3);
+    Mesh sphere = cumadh::makeQuadSphere(3);
     const DisplayVertices display = buildDisplayVertices(sphere, nullptr, {});
     CHECK(display.extraSource.empty());
     CHECK(display.uvs.empty());
     CHECK(display.tangents.empty());
-    CHECK(display.triangles == cre::triangulateFaces(sphere));
+    CHECK(display.triangles == cumadh::triangulateFaces(sphere));
 }
 
 TEST_CASE("Display vertices: every corner shows its own vertex and UV", "[render][display]") {
     const Mesh cube = islandCube();
     const std::vector<Vec4> tangents =
-        cre::bake::MikkTangentGenerator().cornerTangents(cube, cre::computeVertexNormals(cube));
+        cumadh::bake::MikkTangentGenerator().cornerTangents(cube, cumadh::computeVertexNormals(cube));
     const DisplayVertices display = buildDisplayVertices(cube, nullptr, tangents);
     // 8 vertices, each on three islands: 24 display vertices.
     CHECK(display.baseCount == 8);
@@ -71,7 +71,7 @@ TEST_CASE("Display vertices: every corner shows its own vertex and UV", "[render
     // The fan triangles of each face, corner by corner.
     std::size_t t = 0;
     for (uint32_t f = 0; f < cube.faceCount(); ++f) {
-        const cre::Face& face = cube.faces[f];
+        const cumadh::Face& face = cube.faces[f];
         for (uint32_t i = 1; i + 1 < face.cornerCount; ++i) {
             const uint32_t corners[3] = {face.firstCorner, face.firstCorner + i, face.firstCorner + i + 1};
             for (const uint32_t corner : corners) {
@@ -97,7 +97,7 @@ TEST_CASE("Display vertices: mirrored corners with one UV are split by handednes
     mesh.addFace({1, 3, 2});
     mesh.uvs = {{0.0f, 0.0f}, {1.0f, 0.0f}, {0.0f, 1.0f}, {1.0f, 0.0f}, {0.0f, 0.0f}, {0.0f, 1.0f}};
     const std::vector<Vec4> tangents =
-        cre::bake::MikkTangentGenerator().cornerTangents(mesh, cre::computeVertexNormals(mesh));
+        cumadh::bake::MikkTangentGenerator().cornerTangents(mesh, cumadh::computeVertexNormals(mesh));
     CHECK(tangents[0].w == 1.0f);
     CHECK(tangents[3].w == -1.0f);
     const DisplayVertices display = buildDisplayVertices(mesh, nullptr, tangents);
@@ -110,7 +110,7 @@ TEST_CASE("Display vertices: a patch of slots also moves their extras", "[render
     const DisplayVertices display = buildDisplayVertices(cube, nullptr, {});
     REQUIRE(display.extraSource.size() == 16);
     // A patch of slots 2..5 (two ranges, as two leaves would give).
-    cre::VertexPatch patch;
+    cumadh::VertexPatch patch;
     patch.orderId = 1;
     patch.ranges = {{0, 2, 2, 0}, {1, 4, 2, 2}};
     for (uint32_t i = 0; i < 4; ++i) {
@@ -151,27 +151,27 @@ TEST_CASE("Display vertices: a mesh's patch writes reach its extras", "[render][
     mesh.vertexCount = display.baseCount;
     mesh.orderId = 7;
     mesh.extraSource = display.extraSource;
-    cre::VertexPatch patch;
+    cumadh::VertexPatch patch;
     patch.orderId = 7;
     patch.ranges = {{0, 3, 2, 0}};
     patch.positions = {{1.0f, 2.0f, 3.0f}, {4.0f, 5.0f, 6.0f}};
     patch.normals = {{0.0f, 1.0f, 0.0f}, {0.0f, 0.0f, 1.0f}};
     patch.freeze = {0.5f, 1.0f};
-    std::vector<cre::gpu::BufferWrite> writes;
+    std::vector<cumadh::gpu::BufferWrite> writes;
     std::deque<ExtraPatch> extras;
     REQUIRE(mesh.patchWrites(patch, writes, extras));
     // Per buffer: the slots, then their extras (slots 3 and 4 have two each).
     REQUIRE(writes.size() == 6);
-    const auto extraOffset = [&](const cre::gpu::Buffer* buffer, std::size_t element) {
-        for (const cre::gpu::BufferWrite& write : writes) {
+    const auto extraOffset = [&](const cumadh::gpu::Buffer* buffer, std::size_t element) {
+        for (const cumadh::gpu::BufferWrite& write : writes) {
             if (write.destination == buffer && write.offset >= VkDeviceSize{display.baseCount} * element) {
                 return write;
             }
         }
-        return cre::gpu::BufferWrite{};
+        return cumadh::gpu::BufferWrite{};
     };
-    const cre::gpu::BufferWrite positions = extraOffset(&mesh.positions, sizeof(Vec3));
-    const cre::gpu::BufferWrite freeze = extraOffset(&mesh.freeze, sizeof(float));
+    const cumadh::gpu::BufferWrite positions = extraOffset(&mesh.positions, sizeof(Vec3));
+    const cumadh::gpu::BufferWrite freeze = extraOffset(&mesh.freeze, sizeof(float));
     REQUIRE(positions.data.size() == 4 * sizeof(Vec3));
     REQUIRE(freeze.data.size() == 4 * sizeof(float));
     const auto first = static_cast<std::size_t>(

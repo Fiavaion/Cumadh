@@ -7,7 +7,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace cre::bake::testing {
+namespace cumadh::bake::testing {
 
 std::vector<Vec3> displaceLikeCycles(const TargetSurface& surface, const BakedTile& vdm, float scale) {
     const Mesh& mesh = surface.mesh;
@@ -44,4 +44,4 @@ VdmError compareVertices(std::span<const Vec3> displaced, std::span<const Vec3> 
     return error;
 }
 
-} // namespace cre::bake::testing
+} // namespace cumadh::bake::testing

@@ -6,7 +6,7 @@
 #include <algorithm>
 #include <utility>
 
-namespace cre::uv {
+namespace cumadh::uv {
 
 AutoUvCommand::AutoUvCommand(MultiresMesh& mesh, std::vector<Vec2> uvs)
     : m_mesh(&mesh), m_after(std::move(uvs)) {}
@@ -106,4 +106,4 @@ std::unique_ptr<Command> loadMaskIntoFreeze(MultiresMesh& mesh, std::span<const 
                                          std::string("Load UV ") + name + " into freeze");
 }
 
-} // namespace cre::uv
+} // namespace cumadh::uv

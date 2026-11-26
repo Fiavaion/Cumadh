@@ -11,8 +11,8 @@
 
 #include <string>
 
-using namespace cre;
-using namespace cre::bake;
+using namespace cumadh;
+using namespace cumadh::bake;
 
 TEST_CASE("The validation asset's VDM applied like Cycles reproduces the high level",
           "[bake][vdm][reference]") {

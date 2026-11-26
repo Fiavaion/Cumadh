@@ -19,7 +19,7 @@
 #include <span>
 #include <vector>
 
-namespace cre::render {
+namespace cumadh::render {
 namespace {
 
 template <typename T>
@@ -193,4 +193,4 @@ bool GpuMesh::patchWrites(const VertexPatch& patch, std::vector<gpu::BufferWrite
     return true;
 }
 
-} // namespace cre::render
+} // namespace cumadh::render

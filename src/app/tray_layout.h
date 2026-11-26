@@ -12,7 +12,7 @@
 #include <QLayout>
 #include <QList>
 
-namespace cre::app {
+namespace cumadh::app {
 
 class TrayLayout final : public QLayout {
   public:
@@ -48,4 +48,4 @@ class TrayLayout final : public QLayout {
     int m_columns; // as last laid out (the most until then)
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

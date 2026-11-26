@@ -10,7 +10,7 @@
 #include <cstdint>
 #include <vector>
 
-using cre::app::FramePacer;
+using cumadh::app::FramePacer;
 
 namespace {
 constexpr uint64_t kMs = 1'000'000;
@@ -72,8 +72,8 @@ TEST_CASE("Frame pacer: one frame in flight while a stroke is under way", "[fram
 }
 
 TEST_CASE("Present mode: MAILBOX where offered with three images, else FIFO", "[frame-pacer]") {
-    using cre::gpu::choosePresentMode;
-    using cre::gpu::PresentPreference;
+    using cumadh::gpu::choosePresentMode;
+    using cumadh::gpu::PresentPreference;
     const std::vector<VkPresentModeKHR> all{VK_PRESENT_MODE_FIFO_KHR, VK_PRESENT_MODE_MAILBOX_KHR,
                                             VK_PRESENT_MODE_IMMEDIATE_KHR};
     const std::vector<VkPresentModeKHR> fifoOnly{VK_PRESENT_MODE_FIFO_KHR, VK_PRESENT_MODE_IMMEDIATE_KHR};

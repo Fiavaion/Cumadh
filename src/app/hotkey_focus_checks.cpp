@@ -31,7 +31,7 @@ Q_GUI_EXPORT void qt_handleKeyEvent(QWindow* window, QEvent::Type type, int key,
                                     Qt::KeyboardModifiers modifiers, const QString& text = QString(),
                                     bool autorepeat = false, ushort count = 1);
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 int g_timestamp = 1000000; // increasing, and far apart, so no two clicks read as a double click
@@ -67,8 +67,9 @@ void checkPageKeysAfterSliderClick(MainWindow* window, QDockWidget* dock, const 
     QAction* stepUp = window->hotkeys()->action(QStringLiteral("mesh.stepUp"));
     QSlider* strength = nullptr;
     for (QSlider* slider : dock->findChildren<QSlider*>()) {
-        if (slider->isVisible() && slider->accessibleName() ==
-                                       QCoreApplication::translate("cre::app::BrushDock", "Brush strength")) {
+        if (slider->isVisible() &&
+            slider->accessibleName() ==
+                QCoreApplication::translate("cumadh::app::BrushDock", "Brush strength")) {
             strength = slider;
             break;
         }
@@ -283,4 +284,4 @@ void checkHotkeysAfterPanelClick(MainWindow* window, QStringList& notes, QString
                  .arg(where);
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

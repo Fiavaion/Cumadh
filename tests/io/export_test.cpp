@@ -20,7 +20,7 @@
 #include <map>
 #include <sstream>
 
-namespace cre {
+namespace cumadh {
 namespace {
 
 using namespace project_test;
@@ -28,7 +28,7 @@ using namespace project_test;
 // A folder removed with everything in it when the test ends.
 class TempFolder {
   public:
-    TempFolder() : m_path(test::uniqueTempPath("cre_export", "")) {
+    TempFolder() : m_path(test::uniqueTempPath("cumadh_export", "")) {
         std::filesystem::create_directories(m_path);
     }
     ~TempFolder() {
@@ -175,6 +175,37 @@ TEST_CASE("OBJ export writes the shown level, its UVs and an MTL naming every ma
     CHECK_FALSE(std::filesystem::exists(fixture.out.path() / "tile_Tile_Fine_detail.obj"));
 }
 
+TEST_CASE("two textures with one file name are both copied, the second under another name", "[io][export]") {
+    Fixture fixture;
+    const std::filesystem::path other = fixture.sources.path() / "other";
+    std::filesystem::create_directories(other);
+    { // not the first albedo.png's bytes
+        std::string error;
+        Image image = *Image::create(16, 16, 3, PixelType::UInt8, error, ColorSpace::Srgb);
+        REQUIRE(io::writeImage(other / "albedo.png", image).empty());
+    }
+    const std::u8string u = (other / "albedo.png").u8string();
+    fixture.materials[0]->channel(MaterialChannel::Normal).texture = std::string(u.begin(), u.end());
+    const io::ExportResult result =
+        fixture.run("tile.obj", io::LayerExport::Flattened, io::LayerExport::Flattened);
+    INFO(result.error);
+    REQUIRE(result.ok());
+    const auto mtl = parseMtl(readText(fixture.out.path() / "tile.mtl"));
+    const auto& clay = mtl.at("Tile_Clay");
+    CHECK(clay.at("map_Ks") == "albedo.png");
+    CHECK(clay.at("norm") == "albedo_2.png");
+    const auto size = [&](const char* name) { return std::filesystem::file_size(fixture.out.path() / name); };
+    CHECK(size("albedo.png") == std::filesystem::file_size(fixture.sources.path() / "albedo.png"));
+    CHECK(size("albedo_2.png") == std::filesystem::file_size(other / "albedo.png"));
+    CHECK(size("albedo.png") != size("albedo_2.png"));
+
+    // The same file named by two channels is one copy.
+    fixture.materials[0]->channel(MaterialChannel::Normal).texture =
+        fixture.materials[0]->channel(MaterialChannel::Specular).texture;
+    REQUIRE(fixture.run("again.obj", io::LayerExport::Flattened, io::LayerExport::Flattened).ok());
+    CHECK(parseMtl(readText(fixture.out.path() / "again.mtl")).at("Tile_Clay").at("norm") == "albedo.png");
+}
+
 TEST_CASE("exported paint is the composite bit for bit, and each layer when asked", "[io][export]") {
     Fixture fixture;
     const io::ExportResult result =
@@ -298,7 +329,7 @@ TEST_CASE("FBX export reads back through ufbx: counts, UVs, material and texture
     REQUIRE(result.ok());
     const std::filesystem::path fbx = fixture.out.path() / "tile.fbx";
 
-    // Cré's own reader (ufbx inside) gives the same mesh back.
+    // Cumadh's own reader (ufbx inside) gives the same mesh back.
     const io::SceneReadResult read = io::loadFbxFile(fbx);
     REQUIRE(read.ok());
     REQUIRE(read.scene.objects.size() == 1);
@@ -345,4 +376,4 @@ TEST_CASE("map references are relative inside the export folder, absolute outsid
     CHECK(io::fileNamePart("Créatúr") == "Créatúr");
 }
 
-} // namespace cre
+} // namespace cumadh

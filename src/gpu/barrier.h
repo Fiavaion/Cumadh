@@ -8,7 +8,7 @@
 
 #include "gpu/vulkan_functions.h"
 
-namespace cre::gpu {
+namespace cumadh::gpu {
 
 struct ImageTransition {
     VkImage image = VK_NULL_HANDLE;
@@ -28,4 +28,4 @@ void transitionImage(const DeviceFunctions& vk, VkCommandBuffer commands, const 
 void memoryBarrier(const DeviceFunctions& vk, VkCommandBuffer commands, VkPipelineStageFlags2 srcStage,
                    VkAccessFlags2 srcAccess, VkPipelineStageFlags2 dstStage, VkAccessFlags2 dstAccess);
 
-} // namespace cre::gpu
+} // namespace cumadh::gpu

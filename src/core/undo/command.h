@@ -17,7 +17,7 @@
 #include <string>
 #include <vector>
 
-namespace cre {
+namespace cumadh {
 
 class MultiresMesh;
 
@@ -56,4 +56,4 @@ class Command {
     virtual std::unique_ptr<Command> coalescedWith(const Command& /*newer*/) const { return nullptr; }
 };
 
-} // namespace cre
+} // namespace cumadh

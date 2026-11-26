@@ -20,7 +20,7 @@
 #include <string>
 #include <vector>
 
-namespace cre::uv {
+namespace cumadh::uv {
 
 struct MirrorHalves {
     static constexpr uint32_t kUnwrapped = 0xffffffffu;
@@ -42,4 +42,4 @@ struct MirrorHalves {
 // (0, 1, 2 = X, Y, Z) through its bounds' centre.
 MirrorHalves splitHalves(const Mesh& mesh, const Adjacency& adjacency, int axis);
 
-} // namespace cre::uv
+} // namespace cumadh::uv

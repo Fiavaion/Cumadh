@@ -31,7 +31,7 @@ class QPushButton;
 class QSlider;
 class QSpinBox;
 
-namespace cre::app {
+namespace cumadh::app {
 
 class AlphaShelf;
 class StencilController;
@@ -77,4 +77,4 @@ class StencilDock final : public QDockWidget {
     QLabel* m_hint = nullptr;
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

@@ -4,7 +4,7 @@
 
 #include <cmath>
 
-namespace cre::sculpt {
+namespace cumadh::sculpt {
 
 void KnifeOp::apply(const BrushInput& input, std::span<Vec3> positions) const {
     const Vec3 n = input.dab.averageNormal;
@@ -20,4 +20,4 @@ void KnifeOp::apply(const BrushInput& input, std::span<Vec3> positions) const {
     }
 }
 
-} // namespace cre::sculpt
+} // namespace cumadh::sculpt

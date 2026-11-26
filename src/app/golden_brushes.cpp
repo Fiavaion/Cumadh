@@ -28,7 +28,7 @@
 #include <utility>
 #include <vector>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 constexpr int kWarmupFrames = 5;
@@ -153,7 +153,7 @@ QString GoldenBrushTest::show(int index) {
         if (sculpt::replayStroke(mesh, *fixture) == nullptr) {
             return QStringLiteral("the %1 stroke moved nothing").arg(idOf(brush));
         }
-        // The same edit the CPU golden test checks (cre_headless): here only its size.
+        // The same edit the CPU golden test checks (cumadh_headless): here only its size.
         const std::size_t moved = sculpt::movedVertices(before, mesh.active().positions).size();
         m_log << QStringLiteral("%1: %2 vertices moved (fixture %3)")
                      .arg(idOf(brush))
@@ -315,4 +315,4 @@ void GoldenBrushTest::finish(SmokeResult result, const QString& message) {
     QCoreApplication::exit(static_cast<int>(result));
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

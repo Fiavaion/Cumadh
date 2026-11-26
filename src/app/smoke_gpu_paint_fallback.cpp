@@ -1,4 +1,4 @@
-// The fallback cases of `cre --smoke-gpu-paint` (smoke_gpu_paint.h; ARCHITECTURE ADR-023 (a)):
+// The fallback cases of `cumadh --smoke-gpu-paint` (smoke_gpu_paint.h; ARCHITECTURE ADR-023 (a)):
 // a GPU stroke that cannot go on is painted on the CPU, through the app's own PaintStrokeJob,
 // and the document is then exactly what the CPU path paints.
 
@@ -19,7 +19,7 @@
 #include <optional>
 #include <vector>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 constexpr int kSide = 1024;
@@ -225,4 +225,4 @@ std::vector<GpuPaintCaseResult> runGpuPaintFallbacks(VulkanViewport& viewport) {
     return {fallback(true, viewport), fallback(false, viewport)};
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

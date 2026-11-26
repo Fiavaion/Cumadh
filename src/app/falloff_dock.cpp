@@ -16,7 +16,7 @@
 #include <QSignalBlocker>
 #include <QVBoxLayout>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 // The preset's name in the interface language (falloffPresets() names are English ids).
@@ -215,4 +215,4 @@ void FalloffDock::reset() {
     }
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

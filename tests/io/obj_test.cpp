@@ -16,9 +16,9 @@
 #include <vector>
 
 using Catch::Matchers::ContainsSubstring;
-using cre::Mesh;
-using cre::Vec2;
-using cre::Vec3;
+using cumadh::Mesh;
+using cumadh::Vec2;
+using cumadh::Vec3;
 
 namespace {
 
@@ -104,7 +104,7 @@ TEST_CASE("OBJ: reads vertices and faces, skipping what it does not use", "[io][
                              "s off\r\n"
                              "f 1 2 3\r\n";
 
-    const auto result = cre::io::readObj(text);
+    const auto result = cumadh::io::readObj(text);
     REQUIRE(result.ok());
     const Mesh& mesh = result.mesh;
     REQUIRE(mesh.positions.size() == 3);
@@ -128,7 +128,7 @@ TEST_CASE("OBJ: all face index forms, negative indices and per-corner UVs", "[io
                              "f 1//1 3//1 4//1\n"       // v//n: no UVs on this face
                              "f 1/1 2/2 3/3 4/2\n";     // v/t
 
-    const auto result = cre::io::readObj(text);
+    const auto result = cumadh::io::readObj(text);
     REQUIRE(result.ok());
     const Mesh& mesh = result.mesh;
     REQUIRE(mesh.faceCount() == 3);
@@ -143,13 +143,13 @@ TEST_CASE("OBJ: all face index forms, negative indices and per-corner UVs", "[io
 }
 
 TEST_CASE("OBJ: malformed input reports the line", "[io][obj]") {
-    CHECK_THAT(cre::io::readObj("v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 9\n").error,
+    CHECK_THAT(cumadh::io::readObj("v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 9\n").error,
                ContainsSubstring("line 4") && ContainsSubstring("vertex index"));
-    CHECK_THAT(cre::io::readObj("v 0 0 0\nv 1 0 0\nf 1 2\n").error, ContainsSubstring("three vertices"));
-    CHECK_THAT(cre::io::readObj("v 1 x 2\n").error, ContainsSubstring("line 1"));
-    CHECK_THAT(cre::io::readObj("v 0 0 0\nf 0 1 1\n").error,
+    CHECK_THAT(cumadh::io::readObj("v 0 0 0\nv 1 0 0\nf 1 2\n").error, ContainsSubstring("three vertices"));
+    CHECK_THAT(cumadh::io::readObj("v 1 x 2\n").error, ContainsSubstring("line 1"));
+    CHECK_THAT(cumadh::io::readObj("v 0 0 0\nf 0 1 1\n").error,
                ContainsSubstring("vertex index")); // 0 is invalid
-    CHECK_THAT(cre::io::readObj("v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1/4 2/1 3/1\nvt 0 0\n").error,
+    CHECK_THAT(cumadh::io::readObj("v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1/4 2/1 3/1\nvt 0 0\n").error,
                ContainsSubstring("texture coordinate"));
 }
 
@@ -160,7 +160,7 @@ TEST_CASE("OBJ: byte-order mark and trailing comments", "[io][obj]") {
                              "v 0 1 0#no space before the comment\n"
                              "vt 0.5 0.5 # centre\n"
                              "f 1/1 2/1 3/1 # the only face\n";
-    const auto result = cre::io::readObj(text);
+    const auto result = cumadh::io::readObj(text);
     REQUIRE(result.ok());
     CHECK(result.mesh.positions.size() == 3);
     CHECK(result.mesh.positions[2] == Vec3{0.0f, 1.0f, 0.0f});
@@ -170,22 +170,22 @@ TEST_CASE("OBJ: byte-order mark and trailing comments", "[io][obj]") {
 
 TEST_CASE("OBJ: extra numbers on v and vt lines", "[io][obj]") {
     // Accepted: w, or an RGB colour, after x y z; w after u v.
-    CHECK(cre::io::readObj("v 1 2 3 1\n").ok());
-    CHECK(cre::io::readObj("v 1 2 3 0.5 0.25 1\n").ok());
-    CHECK(cre::io::readObj("vt 0.5 0.5 0\n").ok());
+    CHECK(cumadh::io::readObj("v 1 2 3 1\n").ok());
+    CHECK(cumadh::io::readObj("v 1 2 3 0.5 0.25 1\n").ok());
+    CHECK(cumadh::io::readObj("vt 0.5 0.5 0\n").ok());
 
     // Rejected: anything that is neither, or is not a number at all.
-    CHECK_THAT(cre::io::readObj("v 1 2 3 x\n").error,
+    CHECK_THAT(cumadh::io::readObj("v 1 2 3 x\n").error,
                ContainsSubstring("line 1") && ContainsSubstring("'v'"));
-    CHECK_THAT(cre::io::readObj("v 1 2 3 4 5\n").error, ContainsSubstring("'v'"));
-    CHECK_THAT(cre::io::readObj("v 1 2 3 0.5 0.25 1 1\n").error, ContainsSubstring("'v'"));
-    CHECK_THAT(cre::io::readObj("vt 0 0 0 0\n").error, ContainsSubstring("'vt'"));
-    CHECK_THAT(cre::io::readObj("vt 0 0 z\n").error, ContainsSubstring("'vt'"));
+    CHECK_THAT(cumadh::io::readObj("v 1 2 3 4 5\n").error, ContainsSubstring("'v'"));
+    CHECK_THAT(cumadh::io::readObj("v 1 2 3 0.5 0.25 1 1\n").error, ContainsSubstring("'v'"));
+    CHECK_THAT(cumadh::io::readObj("vt 0 0 0 0\n").error, ContainsSubstring("'vt'"));
+    CHECK_THAT(cumadh::io::readObj("vt 0 0 z\n").error, ContainsSubstring("'vt'"));
 }
 
 TEST_CASE("OBJ: subnormal and extreme values parse exactly", "[io][obj]") {
     // Parsed text must give the correctly rounded float on every standard library.
-    const auto result = cre::io::readObj("v 1e-45 1e-39 -1.4e-45\nv 3.4028235e38 1.17549435e-38 -0\n");
+    const auto result = cumadh::io::readObj("v 1e-45 1e-39 -1.4e-45\nv 3.4028235e38 1.17549435e-38 -0\n");
     REQUIRE(result.ok());
     const Vec3& tiny = result.mesh.positions[0];
     CHECK(std::bit_cast<uint32_t>(tiny.x) ==
@@ -201,14 +201,14 @@ TEST_CASE("OBJ: subnormal and extreme values parse exactly", "[io][obj]") {
 
 TEST_CASE("OBJ: file errors name the path in UTF-8", "[io][obj]") {
     const std::filesystem::path missing =
-        std::filesystem::temp_directory_path() / std::u8string(u8"cre_missing_cré_ábhar.obj");
-    const auto result = cre::io::loadObjFile(missing);
+        std::filesystem::temp_directory_path() / std::u8string(u8"cumadh_missing_cré_ábhar.obj");
+    const auto result = cumadh::io::loadObjFile(missing);
     CHECK_FALSE(result.ok());
-    CHECK_THAT(result.error, ContainsSubstring(fromUtf8(u8"cre_missing_cré_ábhar.obj")));
+    CHECK_THAT(result.error, ContainsSubstring(fromUtf8(u8"cumadh_missing_cré_ábhar.obj")));
 }
 
 TEST_CASE("OBJ: saving replaces the file and leaves no temporary behind", "[io][obj]") {
-    const std::filesystem::path path = uniqueTempPath("cre_obj_save");
+    const std::filesystem::path path = uniqueTempPath("cumadh_obj_save");
     std::filesystem::path tempPath = path;
     tempPath += ".tmp";
 
@@ -220,20 +220,20 @@ TEST_CASE("OBJ: saving replaces the file and leaves no temporary behind", "[io][
     second.addFace({1, 3, 2});
 
     std::string error;
-    REQUIRE(cre::io::saveObjFile(path, first, error));
-    REQUIRE(cre::io::saveObjFile(path, second, error)); // overwrites an existing file
+    REQUIRE(cumadh::io::saveObjFile(path, first, error));
+    REQUIRE(cumadh::io::saveObjFile(path, second, error)); // overwrites an existing file
     CHECK_FALSE(std::filesystem::exists(tempPath));
 
-    const auto loaded = cre::io::loadObjFile(path);
+    const auto loaded = cumadh::io::loadObjFile(path);
     std::filesystem::remove(path);
     REQUIRE(loaded.ok());
     CHECK(loaded.mesh.positions == second.positions);
     CHECK(loaded.mesh.faceCount() == 2);
 
     // A directory that does not exist: the save fails cleanly and says where.
-    const std::filesystem::path impossible = path.parent_path() / "cre_no_such_dir_7f3a" / "mesh.obj";
-    CHECK_FALSE(cre::io::saveObjFile(impossible, first, error));
-    CHECK_THAT(error, ContainsSubstring("cre_no_such_dir_7f3a"));
+    const std::filesystem::path impossible = path.parent_path() / "cumadh_no_such_dir_7f3a" / "mesh.obj";
+    CHECK_FALSE(cumadh::io::saveObjFile(impossible, first, error));
+    CHECK_THAT(error, ContainsSubstring("cumadh_no_such_dir_7f3a"));
 }
 
 TEST_CASE("OBJ: write then read reproduces a mesh with UVs", "[io][obj]") {
@@ -243,7 +243,7 @@ TEST_CASE("OBJ: write then read reproduces a mesh with UVs", "[io][obj]") {
     mesh.addFace({0, 2, 3});
     mesh.uvs = {{0, 0}, {1, 0}, {1, 1}, {0.25f, 0.75f}, {0.5f, 0.5f}, {1.0f / 3.0f, 0.1f}};
 
-    const auto result = cre::io::readObj(cre::io::writeObj(mesh));
+    const auto result = cumadh::io::readObj(cumadh::io::writeObj(mesh));
     REQUIRE(result.ok());
     CHECK(result.mesh.positions == mesh.positions);
     CHECK(result.mesh.faces == mesh.faces);
@@ -259,10 +259,10 @@ TEST_CASE("OBJ: 1M-vertex file round trip is bit-exact", "[io][obj][large]") {
     const Mesh original = makeLargeGridMesh(side);
     REQUIRE(original.positions.size() >= 1'000'000);
 
-    const std::filesystem::path path = uniqueTempPath("cre_obj_roundtrip_1m");
+    const std::filesystem::path path = uniqueTempPath("cumadh_obj_roundtrip_1m");
     std::string error;
-    REQUIRE(cre::io::saveObjFile(path, original, error));
-    const auto result = cre::io::loadObjFile(path);
+    REQUIRE(cumadh::io::saveObjFile(path, original, error));
+    const auto result = cumadh::io::loadObjFile(path);
     std::filesystem::remove(path);
     REQUIRE(result.ok());
     const Mesh& loaded = result.mesh;
@@ -285,10 +285,10 @@ TEST_CASE("OBJ: non-finite positions are refused", "[io][obj]") {
     // One infinite vertex would make the bounds, and so the camera, unusable.
     for (const char* text : {"v 0 0 0\nv inf 0 0\n", "v 0 nan 0\n", "v 0 0 -infinity\n", "v 1e39 0 0\n"}) {
         INFO(text);
-        const auto result = cre::io::readObj(text);
+        const auto result = cumadh::io::readObj(text);
         CHECK_FALSE(result.ok());
         CHECK(result.mesh.positions.empty());
     }
-    CHECK_THAT(cre::io::readObj("v 0 0 0\nv inf 0 0\n").error,
+    CHECK_THAT(cumadh::io::readObj("v 0 0 0\nv inf 0 0\n").error,
                ContainsSubstring("line 2") && ContainsSubstring("not a finite number"));
 }

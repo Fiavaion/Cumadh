@@ -62,19 +62,19 @@
 #include <utility>
 #include <vector>
 
-namespace cre {
+namespace cumadh {
 struct Mesh;
 class LevelBvh;
 struct VertexPatch;
-} // namespace cre
+} // namespace cumadh
 
-namespace cre::gpu {
+namespace cumadh::gpu {
 class Device;
 class Swapchain;
 class TimestampQueries;
-} // namespace cre::gpu
+} // namespace cumadh::gpu
 
-namespace cre::app {
+namespace cumadh::app {
 
 // What a job gets: the render thread's device and renderer.
 struct RenderContext {
@@ -361,4 +361,4 @@ class RenderThread {
     std::thread m_thread; // last: starts after every member above exists
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

@@ -1,7 +1,7 @@
 #pragma once
 
 // A whole remesh (PRD M5 "QuadriFlow integration ... Project multires detail from old mesh
-// onto new remeshed base"; ADR-024). Cré extension, PRD M5: Mudbox has no remesher.
+// onto new remeshed base"; ADR-024). Cumadh extension, PRD M5: Mudbox has no remesher.
 //
 //   1. The source: a copy of one level of the object's multires mesh (its final positions,
 //      so visible sculpt layers are included at their opacity, and its freeze mask),
@@ -33,7 +33,7 @@
 #include <optional>
 #include <string>
 
-namespace cre::remesh {
+namespace cumadh::remesh {
 
 struct RemeshSource {
     Mesh surface;          // the level's faces and final positions, and its freeze mask (no UVs)
@@ -72,7 +72,7 @@ struct RemeshResult {
 // The memory a remesh of `surface` with `options` is expected to take at its peak before
 // reprojection (steps 2-4: the triangulated copy, pre-coarsening and QuadriFlow, whose split
 // mesh, field hierarchy and flow graphs grow with the target), beyond the source itself. A
-// conservative linear fit of cre_remesh_bench's measured peaks (TECHNICAL_DEBT.md TD-021).
+// conservative linear fit of cumadh_remesh_bench's measured peaks (TECHNICAL_DEBT.md TD-021).
 uint64_t estimateRemeshBytes(const Mesh& surface, const RemeshOptions& options);
 // The same for a surface of `triangles` triangles (remeshTriangleCount).
 uint64_t estimateRemeshBytes(uint64_t triangles, const RemeshOptions& options);
@@ -101,4 +101,4 @@ inline constexpr uint32_t kMinimumRemeshTriangles = 12;
 RemeshResult remeshSurface(const RemeshSource& source, const RemeshOptions& options, ReprojectSettings levels,
                            const RemeshControl& control);
 
-} // namespace cre::remesh
+} // namespace cumadh::remesh

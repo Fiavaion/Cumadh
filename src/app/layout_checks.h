@@ -1,6 +1,6 @@
 #pragma once
 
-// The main window snapped to half of a 1920 x 1080 lab monitor, run by `cre --smoke-nav` with
+// The main window snapped to half of a 1920 x 1080 lab monitor, run by `cumadh --smoke-nav` with
 // the other UI checks (smoke_ui_checks.h). QA 2026-10: at 1300 px wide at 150 % the viewport
 // was about 190 px wide, and at 1000 px it vanished, because the side panels kept their full
 // width. Half a 1920 x 1080 screen is 960 x 1040 logical pixels at 100 % scaling and 640 x 690
@@ -13,11 +13,11 @@
 #include <QString>
 #include <QStringList>
 
-namespace cre::app {
+namespace cumadh::app {
 
 class MainWindow;
 
 void checkNarrowWindows(MainWindow* window, const QString& outputDirectory, QStringList& notes,
                         QStringList& failures);
 
-} // namespace cre::app
+} // namespace cumadh::app

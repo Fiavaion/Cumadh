@@ -53,13 +53,13 @@
 #include <string>
 #include <vector>
 
-namespace cre {
+namespace cumadh {
 struct Mesh;
 class LevelBvh;
 class WorkerPool;
-} // namespace cre
+} // namespace cumadh
 
-namespace cre::paint {
+namespace cumadh::paint {
 
 class GpuPaintStroke {
   public:
@@ -189,4 +189,4 @@ class GpuPaintStroke {
     DabTriangles m_triangles;
 };
 
-} // namespace cre::paint
+} // namespace cumadh::paint

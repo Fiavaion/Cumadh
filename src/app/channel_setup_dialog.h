@@ -17,7 +17,7 @@
 class QComboBox;
 class QLabel;
 
-namespace cre::app {
+namespace cumadh::app {
 
 class ChannelSetupDialog final : public QDialog {
     Q_OBJECT
@@ -39,4 +39,4 @@ class ChannelSetupDialog final : public QDialog {
     std::size_t m_tiles = 0;
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

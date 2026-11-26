@@ -1,5 +1,5 @@
 {
-  "format": "cre-golden-stamp",
+  "format": "cumadh-golden-stamp",
   "version": 1,
   "note": "Regenerated only by tools/regen_golden.py stamp; the inputs are in tests/sculpt/stamp_golden_test.cpp. Review the diff before committing.",
   "weights": [

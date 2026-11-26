@@ -11,7 +11,7 @@
 #include <ctime>
 #include <limits>
 
-namespace cre::io {
+namespace cumadh::io {
 
 namespace {
 
@@ -281,4 +281,4 @@ std::optional<std::vector<uint8_t>> ZipReader::read(std::string_view name, uint6
     return bytes;
 }
 
-} // namespace cre::io
+} // namespace cumadh::io

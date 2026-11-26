@@ -29,7 +29,7 @@
 
 class QLabel;
 
-namespace cre::app {
+namespace cumadh::app {
 
 class LevelController;
 class UvController;
@@ -88,4 +88,4 @@ class UvLayoutDock final : public QDockWidget {
     QTimer m_retry;
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

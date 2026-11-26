@@ -7,7 +7,7 @@
 
 #include <algorithm>
 
-namespace cre {
+namespace cumadh {
 namespace {
 
 constexpr uint32_t kNoIndex = LevelBvh::kNoIndex;
@@ -169,4 +169,4 @@ VertexPatch mergeVertexPatches(std::span<const VertexPatch* const> patches) {
     return merged;
 }
 
-} // namespace cre
+} // namespace cumadh

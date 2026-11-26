@@ -1,12 +1,14 @@
 #include "core/material/light_rig.h"
 
+#include "core/json/format_name.h"
+
 #include <cmath>
 #include <numbers>
 
-namespace cre {
+namespace cumadh {
 namespace {
 
-constexpr std::string_view kFormat = "cre-lights";
+constexpr std::string_view kFormat = "cumadh-lights";
 constexpr const char* kLightIds[kRigLightCount] = {"key", "fill", "rim"};
 
 float radians(float degrees) { return degrees * std::numbers::pi_v<float> / 180.0f; }
@@ -124,15 +126,15 @@ json::Value lightRigToJson(const LightRig& rig) {
 
 std::optional<LightRig> lightRigFromJson(const json::Value& document, std::string& error) {
     const json::Value* format = document.find("format");
-    if (format == nullptr || !format->isString() || format->asString() != kFormat) {
-        error = "not a light rig file (\"format\" must be \"cre-lights\")";
+    if (format == nullptr || !format->isString() || !json::isFormatName(format->asString(), kFormat)) {
+        error = "not a light rig file (\"format\" must be \"cumadh-lights\")";
         return std::nullopt;
     }
     const json::Value* version = document.find("version");
     if (version == nullptr || !version->isNumber() || version->asNumber() < 1 ||
         version->asNumber() > kLightRigFormatVersion ||
         std::floor(version->asNumber()) != version->asNumber()) {
-        error = "unsupported light rig file version (this Cré reads version 1)";
+        error = "unsupported light rig file version (this Cumadh reads version 1)";
         return std::nullopt;
     }
     LightRig rig = defaultLightRig();
@@ -181,4 +183,4 @@ std::optional<LightRig> lightRigFromJson(const json::Value& document, std::strin
     return rig;
 }
 
-} // namespace cre
+} // namespace cumadh

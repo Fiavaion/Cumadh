@@ -12,8 +12,8 @@
 
 #include <string>
 
-using namespace cre;
-using namespace cre::sculpt;
+using namespace cumadh;
+using namespace cumadh::sculpt;
 using Catch::Matchers::ContainsSubstring;
 
 TEST_CASE("Brush library: the default library is one preset per brush, from the brush defaults",
@@ -77,7 +77,7 @@ TEST_CASE("Brush library: save and load round-trip, names and order kept", "[bru
     edited.stencil.opacity = 0.5f;
     REQUIRE(library.add(edited) == "wax");
 
-    test::TempFolder folder("cre_brush_library");
+    test::TempFolder folder("cumadh_brush_library");
     std::string error;
     REQUIRE(saveBrushLibrary(library, folder.path() / "brushes", error));
     CHECK(std::filesystem::is_regular_file(folder.path() / "brushes" / "wax.json"));
@@ -96,11 +96,11 @@ TEST_CASE("Brush library: save and load round-trip, names and order kept", "[bru
 
 TEST_CASE("Brush library: a broken preset is skipped with a warning, a broken index fails",
           "[brush][library]") {
-    test::TempFolder folder("cre_brush_library_broken");
+    test::TempFolder folder("cumadh_brush_library_broken");
     std::string error;
     REQUIRE(saveBrushLibrary(defaultBrushLibrary(), folder.path(), error));
     REQUIRE(
-        test::writeFile(folder.path() / "smooth.json", R"({"format": "cre-brush-preset", "version": 9})"));
+        test::writeFile(folder.path() / "smooth.json", R"({"format": "cumadh-brush-preset", "version": 9})"));
     std::filesystem::remove(folder.path() / "grab.json");
 
     const std::optional<BrushLibraryLoad> load = loadBrushLibrary(folder.path(), error);
@@ -114,10 +114,11 @@ TEST_CASE("Brush library: a broken preset is skipped with a warning, a broken in
     CHECK(load->library.find("Pinch") != nullptr);
 
     REQUIRE(test::writeFile(folder.path() / "index.json",
-                            R"({"format": "cre-brush-library", "version": 1, "presets": ["../x.json"]})"));
+                            R"({"format": "cumadh-brush-library", "version": 1, "presets": ["../x.json"]})"));
     CHECK_FALSE(loadBrushLibrary(folder.path(), error));
     CHECK_THAT(error, ContainsSubstring("\"presets\" must list .json file names"));
-    REQUIRE(test::writeFile(folder.path() / "index.json", R"({"format": "cre-brush-preset", "version": 1})"));
+    REQUIRE(
+        test::writeFile(folder.path() / "index.json", R"({"format": "cumadh-brush-preset", "version": 1})"));
     CHECK_FALSE(loadBrushLibrary(folder.path(), error));
     CHECK_THAT(error, ContainsSubstring("not a brush library"));
     CHECK_FALSE(loadBrushLibrary(folder.path() / "absent", error));
@@ -125,13 +126,13 @@ TEST_CASE("Brush library: a broken preset is skipped with a warning, a broken in
 
 TEST_CASE("Brush library: a duplicate name in a loaded library is renamed with a warning",
           "[brush][library]") {
-    test::TempFolder folder("cre_brush_library_duplicate");
+    test::TempFolder folder("cumadh_brush_library_duplicate");
     std::string error;
     REQUIRE(exportBrushPreset(defaultBrushPreset(BrushKind::Wax), folder.path() / "one.json", error));
     REQUIRE(exportBrushPreset(defaultBrushPreset(BrushKind::Wax), folder.path() / "two.json", error));
     REQUIRE(test::writeFile(
         folder.path() / "index.json",
-        R"({"format": "cre-brush-library", "version": 1, "presets": ["one.json", "two.json"]})"));
+        R"({"format": "cumadh-brush-library", "version": 1, "presets": ["one.json", "two.json"]})"));
     const std::optional<BrushLibraryLoad> load = loadBrushLibrary(folder.path(), error);
     REQUIRE(load);
     REQUIRE(load->library.presets.size() == 2);
@@ -141,7 +142,7 @@ TEST_CASE("Brush library: a duplicate name in a loaded library is renamed with a
 }
 
 TEST_CASE("Brush library: export and import one preset", "[brush][library]") {
-    test::TempFile file("cre_brush_export", ".json");
+    test::TempFile file("cumadh_brush_export", ".json");
     BrushPreset preset = defaultBrushPreset(BrushKind::Knife);
     preset.stamp.enabled = true;
     preset.stamp.image = "Cracks";
@@ -158,11 +159,61 @@ TEST_CASE("Brush library: export and import one preset", "[brush][library]") {
     CHECK(library.presets.back() == expected);
 
     // A version 1 file imports too, migrated (PRD D11).
-    REQUIRE(test::writeFile(file.path(), R"({"format": "cre-brush-preset", "version": 1, "name": "Pinch"})"));
+    REQUIRE(
+        test::writeFile(file.path(), R"({"format": "cumadh-brush-preset", "version": 1, "name": "Pinch"})"));
     const std::optional<std::string> old = importBrushPreset(library, file.path(), error);
     REQUIRE(old);
     CHECK(library.presets.back().brush == "pinch");
 
     CHECK_FALSE(importBrushPreset(library, file.path().string() + ".absent", error));
     CHECK_THAT(error, ContainsSubstring("could not open"));
+}
+
+TEST_CASE("Brush library: replacing it removes the files of presets that are gone", "[brush][library]") {
+    BrushLibrary previous;
+    BrushPreset a = defaultBrushPreset(BrushKind::Wax);
+    a.name = "First";
+    previous.add(a);
+    a.name = "Second";
+    previous.add(a);
+    test::TempFolder folder("cumadh_brush_library_replace");
+    const std::filesystem::path brushes = folder.path() / "brushes";
+    std::string error;
+    REQUIRE(replaceBrushLibrary({}, previous, brushes, error));
+
+    BrushLibrary next = previous;
+    next.presets.erase(next.presets.begin());
+    REQUIRE(replaceBrushLibrary(previous, next, brushes, error));
+    CHECK_FALSE(std::filesystem::exists(brushes / "first.json"));
+    CHECK_FALSE(std::filesystem::exists(folder.path() / "brushes.saving"));
+    const std::optional<BrushLibraryLoad> load = loadBrushLibrary(brushes, error);
+    REQUIRE(load);
+    REQUIRE(load->library.presets.size() == 1);
+    CHECK(load->library.presets[0] == next.presets[0]);
+}
+
+// Audit 2026-11-25 H2: the old files were deleted before the new ones were written.
+TEST_CASE("Brush library: a replace that fails leaves the old library readable", "[brush][library]") {
+    BrushLibrary previous;
+    BrushPreset a = defaultBrushPreset(BrushKind::Wax);
+    a.name = "Kept";
+    previous.add(a);
+    test::TempFolder folder("cumadh_brush_library_replace_fails");
+    const std::filesystem::path brushes = folder.path() / "brushes";
+    std::string error;
+    REQUIRE(replaceBrushLibrary({}, previous, brushes, error));
+
+    // A folder where the new preset's file must go: the move into place fails.
+    std::filesystem::create_directories(brushes / "blocked.json" / "inside");
+    BrushLibrary next = previous;
+    a.name = "Blocked";
+    next.add(a);
+    CHECK_FALSE(replaceBrushLibrary(previous, next, brushes, error));
+    CHECK_FALSE(error.empty());
+    CHECK_FALSE(std::filesystem::exists(folder.path() / "brushes.saving"));
+
+    const std::optional<BrushLibraryLoad> load = loadBrushLibrary(brushes, error);
+    REQUIRE(load);
+    REQUIRE(load->library.presets.size() == 1);
+    CHECK(load->library.presets[0] == previous.presets[0]);
 }

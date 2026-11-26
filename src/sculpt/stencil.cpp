@@ -6,7 +6,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace cre::sculpt {
+namespace cumadh::sculpt {
 namespace {
 
 constexpr float kDegreesToRadians = 3.14159265358979323846f / 180.0f;
@@ -120,4 +120,4 @@ float stencilWeight(const StencilFrame& frame, Vec2 screen) {
     return 1.0f - frame.opacity * (1.0f - value);
 }
 
-} // namespace cre::sculpt
+} // namespace cumadh::sculpt

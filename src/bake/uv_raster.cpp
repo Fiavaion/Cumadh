@@ -7,7 +7,7 @@
 #include <optional>
 #include <set>
 
-namespace cre::bake {
+namespace cumadh::bake {
 
 std::vector<UdimCoordinates> tilesTouched(const TargetSurface& surface) {
     std::set<int> udims;
@@ -222,4 +222,4 @@ bool TileRaster::texelSamples(uint32_t x, uint32_t y, uint32_t supersampling,
     return false;
 }
 
-} // namespace cre::bake
+} // namespace cumadh::bake

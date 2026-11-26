@@ -10,7 +10,7 @@
 
 #include <QStatusBar>
 
-namespace cre::app {
+namespace cumadh::app {
 
 void MainWindow::createUvPanels() {
     m_uv = new UvController(m_viewport, m_levels, m_paint, m_symmetry, m_meshMenu, m_hotkeys, this, this);
@@ -26,4 +26,4 @@ void MainWindow::createUvPanels() {
     });
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

@@ -4,7 +4,7 @@
 // (PRD M4 "EXR/TIFF/PNG"; RESEARCH §3.9 "Maps: EXR (32f), TIFF (16/32), PNG (8/16)";
 // ARCHITECTURE ADR-015).
 //
-// OpenImageIO stays inside this file's .cpp: no header of cre_io names it, and the core
+// OpenImageIO stays inside this file's .cpp: no header of cumadh_io names it, and the core
 // and the engines never include it (a ctest checks their sources), so bake and paint
 // hand a core Image (core/image/image.h) to these functions.
 //
@@ -46,7 +46,7 @@
 #include <string>
 #include <vector>
 
-namespace cre::io {
+namespace cumadh::io {
 
 enum class ExrPixel { Half, Float };
 enum class ExrCompression { Zip, Piz };
@@ -76,7 +76,7 @@ int readImageChannelCount(const std::filesystem::path& path);
 std::string writeImage(const std::filesystem::path& path, const Image& image,
                        const ImageWriteOptions& options = {});
 
-// The same in memory, for images kept inside another file (the .cre project, ADR-020):
+// The same in memory, for images kept inside another file (the .cumadh project, ADR-020):
 // `name`'s extension chooses the format, as a path's does above, and names it in
 // messages. EXR and PNG support this; the others may refuse.
 std::string encodeImage(const std::filesystem::path& name, const Image& image, std::vector<uint8_t>& bytes,
@@ -91,4 +91,4 @@ struct ImageExtent {
 ImageReadResult decodeImage(const std::filesystem::path& name, std::span<const uint8_t> bytes,
                             std::optional<ImageExtent> expected = std::nullopt);
 
-} // namespace cre::io
+} // namespace cumadh::io

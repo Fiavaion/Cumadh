@@ -15,7 +15,7 @@
 #include <memory>
 #include <utility>
 
-using namespace cre;
+using namespace cumadh;
 
 TEST_CASE("A remeshed mesh given Auto UVs has a UV generation no earlier mesh had", "[remesh][uv]") {
     MultiresMesh mesh(makeQuadSphere(6));

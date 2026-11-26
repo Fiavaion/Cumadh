@@ -4,11 +4,11 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-using cre::app::tutorial::Progress;
-using cre::app::tutorial::State;
-using cre::app::tutorial::Status;
-using cre::app::tutorial::Step;
-using cre::app::tutorial::stepComplete;
+using cumadh::app::tutorial::Progress;
+using cumadh::app::tutorial::State;
+using cumadh::app::tutorial::Status;
+using cumadh::app::tutorial::Step;
+using cumadh::app::tutorial::stepComplete;
 
 namespace {
 

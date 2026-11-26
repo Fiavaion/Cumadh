@@ -1,12 +1,12 @@
 <!--
-  Windows Sandbox: Cre's fresh-image smoke test (PRD M6 "Fresh Windows 11 lab image: silent
+  Windows Sandbox: Cumadh's fresh-image smoke test (PRD M6 "Fresh Windows 11 lab image: silent
   install, launch, sculpt, save, reopen - scripted smoke test"; docs/user/install-windows.md).
 
   The sandbox is a clean Windows 11 with no Visual Studio, vcpkg, Qt or GPU vendor driver.
   The kit folder (made by prepare_kit.ps1, which also writes a copy of this file with its
   own HostFolder) is mapped in read-write; at logon the sandbox runs the kit's script, which
   installs the MSI silently, runs the installed app's smoke tests, uninstalls it and writes
-  logs\result.txt back into the kit folder. Networking is off: Cre needs none.
+  logs\result.txt back into the kit folder. Networking is off: Cumadh needs none.
 
   vGPU is requested, but Windows Sandbox's GPU sharing gives DirectX only, so expect no
   Vulkan: the result is then NO-VULKAN (installed, launched and refused with its "no Vulkan"
@@ -17,12 +17,12 @@
   <Networking>Disable</Networking>
   <MappedFolders>
     <MappedFolder>
-      <HostFolder>C:\CreKit</HostFolder>
-      <SandboxFolder>C:\CreKit</SandboxFolder>
+      <HostFolder>C:\CumadhKit</HostFolder>
+      <SandboxFolder>C:\CumadhKit</SandboxFolder>
       <ReadOnly>false</ReadOnly>
     </MappedFolder>
   </MappedFolders>
   <LogonCommand>
-    <Command>powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\CreKit\run_fresh_image_smoke.ps1</Command>
+    <Command>powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\CumadhKit\run_fresh_image_smoke.ps1</Command>
   </LogonCommand>
 </Configuration>

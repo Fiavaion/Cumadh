@@ -4,9 +4,9 @@
 // shows the main window, waits for frames, copies frames back from the GPU, samples
 // pixels and exits with a SmokeResult.
 //
-// `cre --smoke`: the viewport with nothing in it and every overlay off presents the
+// `cumadh --smoke`: the viewport with nothing in it and every overlay off presents the
 //   background colour everywhere (PRD M0).
-// `cre --smoke-render <mesh>`: the mesh is really drawn (PRD M1). Three frames are
+// `cumadh --smoke-render <mesh>`: the mesh is really drawn (PRD M1). Three frames are
 //   read back: (1) matcap only: the centre is covered and shaded (several tones), the
 //   corners show the background; (2) wireframe on: pixels on the mesh change;
 //   (3) grid and ground on: the lower corners show the ground.
@@ -21,12 +21,12 @@
 
 #include <vector>
 
-namespace cre::app {
+namespace cumadh::app {
 
 class VulkanViewport;
 struct ReadbackImage;
 
-// Process exit codes of `cre --smoke` and `cre --smoke-render`.
+// Process exit codes of `cumadh --smoke` and `cumadh --smoke-render`.
 enum class SmokeResult : int {
     Pass = 0,
     WrongColour = 1,         // a sampled pixel does not match what should be there
@@ -85,4 +85,4 @@ class SmokeTest final : public QObject {
 // Prints to stdout (for CI logs) and to the log, so the verdict is visible either way.
 void reportSmokeResult(SmokeResult result, const QString& message);
 
-} // namespace cre::app
+} // namespace cumadh::app

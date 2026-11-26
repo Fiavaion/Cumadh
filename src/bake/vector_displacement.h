@@ -40,21 +40,21 @@
 // tangent, and the binormal ... stores displacement vectors so that you can apply the
 // vector displacement map image at any scale to any random surface" and "Do not use
 // Relative Tangent if you are extracting a vector displacement map for use outside of
-// Mudbox". Mudbox does not publish the frame, so Cré defines it as the scale-relative
+// Mudbox". Mudbox does not publish the frame, so Cumadh defines it as the scale-relative
 // UV frame of the target triangle, with the same channel order:
 //     U = dP/du, V = dP/dv                  (the triangle's UV derivatives, world units
 //                                            per UV unit: they grow with the surface)
 //     s = sqrt(|cross(U, V)|)               (world length per UV unit)
 //     d = R * U + G * s N + B * V           (solved for R, G, B)
 // Scaling a surface scales U, V and s together, so the same map gives proportionally
-// scaled detail: what a stamp or stencil needs. For Cré's own use (Displacement Map ->
+// scaled detail: what a stamp or stencil needs. For Cumadh's own use (Displacement Map ->
 // Sculpt Layer, MUDBOX_PARITY §6); not for renderers.
 //
 // Object. R, G, B = d in the target mesh's own coordinates (Cycles space Object, Arnold
 // vector displacement without vector_map: object space).
 //
 // World. R, G, B = objectToWorld (the linear part of the object's transform) applied to
-// d. Cré's meshes are in object space; the caller passes the object's transform.
+// d. Cumadh's meshes are in object space; the caller passes the object's transform.
 
 #include "bake/target_surface.h"
 #include "core/math/vec.h"
@@ -62,7 +62,7 @@
 #include <array>
 #include <cstdint>
 
-namespace cre::bake {
+namespace cumadh::bake {
 
 enum class VectorSpace : uint8_t { AbsoluteTangent, RelativeTangent, Object, World };
 
@@ -92,4 +92,4 @@ Vec3 decodeVectorDisplacement(VectorSpace space, Vec3 value, const TargetSample&
 // by for texel value `value`, with exactly its frame (see above): a reference applier.
 Vec3 decodeCyclesTangent(Vec3 value, const InterpolatedFrame& frame);
 
-} // namespace cre::bake
+} // namespace cumadh::bake

@@ -11,7 +11,7 @@
 #include <optional>
 #include <utility>
 
-namespace cre::paint {
+namespace cumadh::paint {
 namespace {
 
 using Clock = std::chrono::steady_clock;
@@ -469,4 +469,4 @@ std::unique_ptr<PaintStrokeDelta> PaintStroke::finish(std::string label) {
     return std::make_unique<PaintStrokeDelta>(m_stack, m_layerId, std::move(changes), std::move(label));
 }
 
-} // namespace cre::paint
+} // namespace cumadh::paint

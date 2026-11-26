@@ -32,7 +32,7 @@
 class QMenu;
 class QWidget;
 
-namespace cre::app {
+namespace cumadh::app {
 
 class BackgroundJob;
 class HotkeyManager;
@@ -78,4 +78,4 @@ class DisplacementImportController final : public QObject {
     bool m_running = false;                      // from the job's start until the layer command has finished
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

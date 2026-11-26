@@ -1,6 +1,6 @@
 #pragma once
 
-// Procedural meshes. The viewport benchmark (`cre --bench-render --bench-generate N`)
+// Procedural meshes. The viewport benchmark (`cumadh --bench-render --bench-generate N`)
 // uses them so that multi-million-polygon test meshes never have to be committed.
 
 #include "core/mesh/mesh.h"
@@ -8,7 +8,7 @@
 #include <cstdint>
 #include <vector>
 
-namespace cre {
+namespace cumadh {
 
 // A closed all-quad torus around the Y axis: `ringSegments` around the ring (major
 // circle), `tubeSegments` around the tube, so ringSegments * tubeSegments vertices and
@@ -46,4 +46,4 @@ Vec3 headSurfacePoint(Vec3 direction);
 // sockets' rims), `points` points each with the first repeated at the end.
 std::vector<std::vector<Vec3>> testHeadLoops(uint32_t points);
 
-} // namespace cre
+} // namespace cumadh

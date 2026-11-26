@@ -74,7 +74,7 @@
 #include <optional>
 #include <string>
 
-namespace cre::app {
+namespace cumadh::app {
 
 class AlphaShelf;
 class GuideController;
@@ -152,7 +152,7 @@ class StrokeController final : public QObject {
     void setStamp(const sculpt::StampOptions& stamp);
     // A brush preset (PRD M3 brush presets): it replaces the settings of the brush it
     // names (BrushPreset::brush), which becomes the current brush. False, with nothing
-    // changed, if it names no brush Cré has.
+    // changed, if it names no brush Cumadh has.
     bool applyPreset(const sculpt::BrushPreset& preset);
 
     // §8 B / M: the next drag in the viewport adjusts Size / Strength.
@@ -255,4 +255,4 @@ class StrokeController final : public QObject {
 // Brush names for menus and messages ("Sculpt").
 QString brushName(sculpt::BrushKind brush);
 
-} // namespace cre::app
+} // namespace cumadh::app

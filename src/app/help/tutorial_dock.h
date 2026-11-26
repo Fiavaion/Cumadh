@@ -19,7 +19,7 @@ class QLabel;
 class QListWidget;
 class QPushButton;
 
-namespace cre::app {
+namespace cumadh::app {
 
 class TutorialController;
 
@@ -69,4 +69,4 @@ class TutorialDock final : public QDockWidget {
     QPushButton* m_guide;
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

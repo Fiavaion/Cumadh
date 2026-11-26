@@ -4,7 +4,7 @@
 
 #include <algorithm>
 
-namespace cre::sculpt {
+namespace cumadh::sculpt {
 
 void SmoothOp::apply(const BrushInput& input, std::span<Vec3> positions) const {
     for (std::size_t i = 0; i < input.vertices.size(); ++i) {
@@ -14,4 +14,4 @@ void SmoothOp::apply(const BrushInput& input, std::span<Vec3> positions) const {
     }
 }
 
-} // namespace cre::sculpt
+} // namespace cumadh::sculpt

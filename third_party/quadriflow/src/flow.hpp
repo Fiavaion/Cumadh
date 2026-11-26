@@ -10,7 +10,7 @@
 #include "config.hpp"
 
 #include <algorithm>
-#include <boykov_kolmogorov/boykov_kolmogorov_max_flow.hpp> // Cré: replaces Boost.Graph
+#include <boykov_kolmogorov/boykov_kolmogorov_max_flow.hpp> // Cumadh: replaces Boost.Graph
 
 #include <lemon/network_simplex.h>
 #include <lemon/preflow.h>
@@ -30,7 +30,7 @@ class MaxFlowHelper {
     virtual void applyTo(std::vector<Vector2i>& edge_diff) = 0;
 };
 
-// Cré: upstream's BoykovMaxFlowHelper ran Boost.Graph's boykov_kolmogorov_max_flow; this
+// Cumadh: upstream's BoykovMaxFlowHelper ran Boost.Graph's boykov_kolmogorov_max_flow; this
 // one runs the same algorithm from 3rd/boykov_kolmogorov (Boost.Graph's implementation on
 // plain arrays, as adapted by Blender; MIT), so QuadriFlow needs no Boost. Not LEMON's
 // push-relabel Preflow: a maximum flow is not unique, and QuadriFlow's quads depend on the
@@ -61,7 +61,7 @@ class BoykovMaxFlowHelper : public MaxFlowHelper {
         variables.emplace_back(v, 1);
     }
     int compute() { return flow.max_flow(0, vertices - 1); }
-    // Cré: the net flow from x to y of the k-th addEdge pair after compute() (negative: it
+    // Cumadh: the net flow from x to y of the k-th addEdge pair after compute() (negative: it
     // went from y to x), for the two-step solve in Optimizer::optimize_integer_constraints.
     int pairFlow(int k) { return flow.edge_capacity(2 * k) - flow.edge_residual_capacity(2 * k); }
     void applyTo(std::vector<Vector2i>& edge_diff) {

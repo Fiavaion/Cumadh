@@ -1,5 +1,6 @@
 #include "paint/paint_persistence.h"
 
+#include "core/json/format_name.h"
 #include "sculpt/json_number.h"
 
 #include <algorithm>
@@ -7,10 +8,10 @@
 #include <cstring>
 #include <set>
 
-namespace cre::paint {
+namespace cumadh::paint {
 namespace {
 
-constexpr const char* kFormatName = "cre-paint-channel";
+constexpr const char* kFormatName = "cumadh-paint-channel";
 constexpr int kVersion = 1;
 
 const char* pixelId(PixelType type) {
@@ -194,8 +195,8 @@ std::optional<ChannelStack> channelFromJson(const json::Value& document, std::st
         return std::nullopt;
     }
     const json::Value* format = member(document, "format", Type::String, error);
-    if (format == nullptr || format->asString() != kFormatName) {
-        error = "not a Cré paint channel (\"format\")";
+    if (format == nullptr || !json::isFormatName(format->asString(), kFormatName)) {
+        error = "not a Cumadh paint channel (\"format\")";
         return std::nullopt;
     }
     double version = 0;
@@ -294,4 +295,4 @@ std::string paintLayerFile(const ChannelStack& stack, uint32_t layerId, int udim
            "." + std::to_string(udim) + "." + extension;
 }
 
-} // namespace cre::paint
+} // namespace cumadh::paint

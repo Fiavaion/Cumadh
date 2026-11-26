@@ -12,7 +12,7 @@
 #include <optional>
 #include <utility>
 
-namespace cre::sculpt {
+namespace cumadh::sculpt {
 
 FreezeStroke::Mode FreezeStroke::modeFor(const StrokeSettings& settings) {
     if (settings.smooth) {
@@ -243,4 +243,4 @@ void FreezeStroke::neighbourMeans(const Mesh& level, const LevelBvh& bvh) {
     }
 }
 
-} // namespace cre::sculpt
+} // namespace cumadh::sculpt

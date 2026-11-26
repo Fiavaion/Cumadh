@@ -5,7 +5,7 @@
 #include <cmath>
 #include <limits>
 
-namespace cre::io::project {
+namespace cumadh::io::project {
 
 std::string objectDir(std::size_t object) { return "objects/" + std::to_string(object); }
 
@@ -178,4 +178,4 @@ std::optional<float> floatField(const json::Value& object, std::string_view key,
     return static_cast<float>(value->asNumber());
 }
 
-} // namespace cre::io::project
+} // namespace cumadh::io::project

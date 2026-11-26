@@ -2,7 +2,7 @@
 
 // Adjacency tables for an indexed polygon mesh (ARCHITECTURE §2.1, ADR-001).
 //
-// Cré uses an indexed face list plus these tables instead of a half-edge structure.
+// Cumadh uses an indexed face list plus these tables instead of a half-edge structure.
 // The tables answer the questions a sculpting brush asks ("which vertices touch this
 // one?", "which faces share this edge?") and they tolerate non-manifold input, which a
 // half-edge structure cannot represent. They are rebuilt whenever topology changes.
@@ -13,7 +13,7 @@
 #include <span>
 #include <vector>
 
-namespace cre {
+namespace cumadh {
 
 struct Mesh;
 
@@ -65,4 +65,4 @@ struct Adjacency {
 // Degenerate corner pairs (the same vertex twice in a row) produce no edge.
 Adjacency buildAdjacency(const Mesh& mesh);
 
-} // namespace cre
+} // namespace cumadh

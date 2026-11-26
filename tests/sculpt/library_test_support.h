@@ -9,7 +9,7 @@
 #include <string_view>
 #include <system_error>
 
-namespace cre::test {
+namespace cumadh::test {
 
 class TempFolder {
   public:
@@ -29,4 +29,4 @@ class TempFolder {
     std::filesystem::path m_path;
 };
 
-} // namespace cre::test
+} // namespace cumadh::test

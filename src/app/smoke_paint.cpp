@@ -1,6 +1,7 @@
 #include "app/smoke_paint.h"
 
 #include "app/level_controller.h"
+#include "app/lighting_controller.h"
 #include "app/main_window.h"
 #include "app/material_controller.h"
 #include "app/material_dock.h"
@@ -35,7 +36,7 @@ Q_GUI_EXPORT void qt_handleMouseEvent(QWindow* window, const QPointF& local, con
                                       Qt::MouseButtons state, Qt::MouseButton button, QEvent::Type type,
                                       Qt::KeyboardModifiers modifiers, int timestamp);
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 constexpr int kWarmupFrames = 5;
@@ -128,8 +129,10 @@ bool PaintSmokeTest::load() {
 }
 
 QString PaintSmokeTest::idle() const {
+    // The default environment is prefiltered on a thread (5 s on a software Vulkan): a frame
+    // kept before it arrived differs from every frame after it (CI, Linux, 2026-11-26).
     return m_window->levels()->busy() || m_window->strokes()->strokeInProgress() ||
-                   m_window->materials()->loading()
+                   m_window->materials()->loading() || m_window->lighting()->environmentBusy()
                ? QStringLiteral("wait")
                : QString();
 }
@@ -503,4 +506,4 @@ void PaintSmokeTest::finish(SmokeResult result, const QString& message) {
     QCoreApplication::exit(static_cast<int>(result));
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

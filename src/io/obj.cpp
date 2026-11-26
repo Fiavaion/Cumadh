@@ -13,7 +13,7 @@
 #include <utility>
 #include <vector>
 
-namespace cre::io {
+namespace cumadh::io {
 namespace {
 
 using detail::displayPath;
@@ -261,7 +261,7 @@ std::string writeObj(const Mesh& mesh) {
 
     std::string out;
     out.reserve(mesh.positions.size() * 40 + mesh.corners.size() * (hasUvs ? 40 : 10));
-    out += "# Written by Cre\n";
+    out += "# Written by Cumadh\n";
 
     for (const Vec3& p : mesh.positions) {
         out += "v ";
@@ -329,4 +329,4 @@ bool saveObjFile(const std::filesystem::path& path, const Mesh& mesh, std::strin
     return true;
 }
 
-} // namespace cre::io
+} // namespace cumadh::io

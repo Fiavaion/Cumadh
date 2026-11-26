@@ -10,7 +10,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace cre::app {
+namespace cumadh::app {
 
 BackgroundJob::BackgroundJob(QWidget* parent, std::function<void(const QString&)> done)
     : QObject(parent), m_done(std::move(done)) {}
@@ -108,4 +108,4 @@ void BackgroundJob::finished() {
     deleteLater();
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

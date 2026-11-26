@@ -18,7 +18,7 @@
 #include <span>
 #include <vector>
 
-namespace cre::bake::testing {
+namespace cumadh::bake::testing {
 
 struct VdmError {
     double maxDistance = 0.0; // largest distance of a displaced vertex from its reference
@@ -36,4 +36,4 @@ std::vector<Vec3> displaceLikeCycles(const TargetSurface& surface, const BakedTi
 // Distances between `displaced` and `reference`, vertex by vertex.
 VdmError compareVertices(std::span<const Vec3> displaced, std::span<const Vec3> reference);
 
-} // namespace cre::bake::testing
+} // namespace cumadh::bake::testing

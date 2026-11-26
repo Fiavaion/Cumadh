@@ -6,7 +6,7 @@
 
 #include <QColor>
 
-namespace cre::app {
+namespace cumadh::app {
 
 // Relative luminance of an sRGB colour, 0 (black) to 1 (white).
 double relativeLuminance(const QColor& colour);
@@ -14,4 +14,4 @@ double relativeLuminance(const QColor& colour);
 // (lighter + 0.05) / (darker + 0.05): 1 for equal colours, 21 for black on white.
 double contrastRatio(const QColor& a, const QColor& b);
 
-} // namespace cre::app
+} // namespace cumadh::app

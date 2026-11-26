@@ -14,7 +14,7 @@
 class QPaintEvent;
 class QResizeEvent;
 
-namespace cre::app {
+namespace cumadh::app {
 
 class StatusBar final : public QStatusBar {
     Q_OBJECT
@@ -36,4 +36,4 @@ class StatusBar final : public QStatusBar {
     void updateTexts(); // the tooltip and the accessible name and description
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

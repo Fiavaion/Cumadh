@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate Cré's default stamp and stencil libraries (MUDBOX_PARITY §5).
+"""Generate Cumadh's default stamp and stencil libraries (MUDBOX_PARITY §5).
 
     python tools/gen_stamps.py            # write assets/stamps and assets/stencils
     python tools/gen_stamps.py --check    # exit 1 if a committed image's pixels differ
@@ -8,7 +8,7 @@ Every image is drawn procedurally by this script from integer-hash noise, distan
 fields and simple patterns. Nothing is copied or traced from Autodesk's (or anyone
 else's) alphas: the libraries follow the *kinds* of alpha a sculpting program ships
 (round, square, noise, crater, scales, fabric, skin pores, wrinkles, rocks, cracks),
-with Cré's own drawings. They are Apache-2.0 like the rest of the repository
+with Cumadh's own drawings. They are Apache-2.0 like the rest of the repository
 (assets/README.md).
 
 Output, all 8-bit greyscale PNG (white = full effect, black = none):
@@ -16,7 +16,7 @@ Output, all 8-bit greyscale PNG (white = full effect, black = none):
                           leaves no square edge
   assets/stencils/*.png   512 x 512, seamlessly tileable (the stencil Tile option)
   assets/{stamps,stencils}/index.json   name, file, description and tags per image,
-                          in the cre-alpha-library format (src/sculpt/alpha_library.h)
+                          in the cumadh-alpha-library format (src/sculpt/alpha_library.h)
   tests/data/alphas/{stamps,stencils}/*.pgm   decoded copies (binary PGM, P5) of the
                           images the golden stroke fixtures use (GOLDEN_COPIES): the
                           headless tests replay stamped and stencilled strokes with the
@@ -419,7 +419,7 @@ def library(kind, folder, size, images, check):
         if stem in GOLDEN_COPIES[kind]:
             failures += golden_copy(kind, stem, size, pixels, check)
         entries.append({"name": name, "file": file_name, "description": description, "tags": tags})
-    index = json.dumps({"format": "cre-alpha-library", "version": 1, "kind": kind, "entries": entries},
+    index = json.dumps({"format": "cumadh-alpha-library", "version": 1, "kind": kind, "entries": entries},
                        indent=2, ensure_ascii=False) + "\n"
     index_path = folder / "index.json"
     if check:

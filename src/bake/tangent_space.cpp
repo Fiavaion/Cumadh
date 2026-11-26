@@ -8,7 +8,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace cre::bake {
+namespace cumadh::bake {
 
 std::vector<Vec3> angleWeightedNormals(const Mesh& mesh) {
     return angleWeightedNormals(mesh, mesh.positions);
@@ -162,4 +162,4 @@ Vec3 normalToColour(Vec3 n, GreenChannel green) {
     return {n.x * 0.5f + 0.5f, g * 0.5f + 0.5f, n.z * 0.5f + 0.5f};
 }
 
-} // namespace cre::bake
+} // namespace cumadh::bake

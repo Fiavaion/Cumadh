@@ -9,7 +9,7 @@
 #include <map>
 #include <memory>
 
-namespace cre::paint {
+namespace cumadh::paint {
 
 UvCoverage UvCoverage::build(const Mesh& mesh, int side, WorkerPool* pool) {
     UvCoverage coverage;
@@ -108,4 +108,4 @@ std::size_t UvCoverage::byteSize() const {
     return bytes;
 }
 
-} // namespace cre::paint
+} // namespace cumadh::paint

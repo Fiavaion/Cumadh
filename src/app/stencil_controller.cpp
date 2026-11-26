@@ -11,7 +11,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 // The overlay's image is at most this many texels on a side (a larger user stencil is
@@ -241,4 +241,4 @@ bool StencilController::eventFilter(QObject* watched, QEvent* event) {
     }
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

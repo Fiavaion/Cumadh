@@ -1,4 +1,4 @@
-// Writing a .cre project (project.h, ADR-020): views of what is written (project_source.h)
+// Writing a .cumadh project (project.h, ADR-020): views of what is written (project_source.h)
 // through one entry writer, for Save and autosave alike (ADR-028).
 
 #include "io/file_util.h"
@@ -13,7 +13,7 @@
 
 #include <system_error>
 
-namespace cre::io {
+namespace cumadh::io {
 
 namespace project {
 
@@ -355,4 +355,4 @@ ProjectSaveResult saveProject(const std::filesystem::path& path, const ProjectSa
     return project::writeProject(path, project::viewOf(project), control);
 }
 
-} // namespace cre::io
+} // namespace cumadh::io

@@ -21,7 +21,7 @@
 #include <QSignalBlocker>
 #include <QVBoxLayout>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 QString channelName(MaterialChannel channel) {
@@ -266,7 +266,7 @@ void MaterialDock::loadTexture() {
 
 void MaterialDock::loadMaterial() {
     const QString path = QFileDialog::getOpenFileName(this, tr("Load Material"), m_lastDirectory,
-                                                      tr("Cré materials (*.json)"));
+                                                      tr("Cumadh materials (*.json)"));
     if (path.isEmpty()) {
         return;
     }
@@ -279,7 +279,7 @@ void MaterialDock::loadMaterial() {
 
 void MaterialDock::saveMaterial() {
     const QString path = QFileDialog::getSaveFileName(this, tr("Save Material"), m_lastDirectory,
-                                                      tr("Cré materials (*.json)"));
+                                                      tr("Cumadh materials (*.json)"));
     if (path.isEmpty()) {
         return;
     }
@@ -290,4 +290,4 @@ void MaterialDock::saveMaterial() {
     }
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

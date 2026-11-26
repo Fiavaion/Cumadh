@@ -13,8 +13,8 @@
 #include <string>
 #include <vector>
 
-using namespace cre;
-using namespace cre::test;
+using namespace cumadh;
+using namespace cumadh::test;
 
 namespace {
 

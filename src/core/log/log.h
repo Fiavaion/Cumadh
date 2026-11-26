@@ -5,7 +5,7 @@
 
 #include <filesystem>
 
-namespace cre::logging {
+namespace cumadh::logging {
 
 // Installs the default logger: coloured output on stderr, plus `logFile` when it is
 // not empty (the parent directory is created if needed). The level defaults to info
@@ -15,4 +15,4 @@ void init(const std::filesystem::path& logFile = {});
 // Writes any buffered messages out. Safe to call before init().
 void flush();
 
-} // namespace cre::logging
+} // namespace cumadh::logging

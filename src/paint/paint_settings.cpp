@@ -2,7 +2,7 @@
 
 #include <array>
 
-namespace cre::paint {
+namespace cumadh::paint {
 namespace {
 
 struct BrushInfo {
@@ -43,4 +43,4 @@ sculpt::BrushPreset defaultPaintPreset(PaintBrushKind kind) {
     return preset;
 }
 
-} // namespace cre::paint
+} // namespace cumadh::paint

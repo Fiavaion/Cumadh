@@ -23,7 +23,7 @@
 #include <optional>
 #include <string_view>
 
-namespace cre::paint {
+namespace cumadh::paint {
 
 enum class PaintBrushKind : uint8_t {
     Paint,      // §9 Paint Brush: colour, capped at the stroke's opacity
@@ -43,7 +43,7 @@ std::string_view paintBrushName(PaintBrushKind kind);
 // A brush's defaults: the sculpt preset defaults (falloff "smooth", spacing 0.1,
 // Strength on Pressure) with the brush's name, Size 20 and Strength 100, the Airbrush
 // Strength (flow) 25. MUDBOX_PARITY gives no numbers for the paint tools; these are
-// Cré's own until a side-by-side check (docs/STATUS.md).
+// Cumadh's own until a side-by-side check (docs/STATUS.md).
 sculpt::BrushPreset defaultPaintPreset(PaintBrushKind kind);
 
 struct PaintSettings {
@@ -78,4 +78,4 @@ struct PaintSettings {
 // the cap bounds the gutter work per dab at 8 k (PRD M4 paint latency).
 inline int seamPaddingFor(int side) { return std::clamp(side / 256, 2, 16); }
 
-} // namespace cre::paint
+} // namespace cumadh::paint

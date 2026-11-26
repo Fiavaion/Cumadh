@@ -17,8 +17,8 @@
 #include <set>
 #include <vector>
 
-using namespace cre;
-using namespace cre::remesh;
+using namespace cumadh;
+using namespace cumadh::remesh;
 
 namespace {
 

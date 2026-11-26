@@ -37,11 +37,11 @@
 #include <utility>
 #include <vector>
 
-namespace cre {
+namespace cumadh {
 class Image;
 }
 
-namespace cre::app {
+namespace cumadh::app {
 
 class ObjectsDock;
 class VulkanViewport;
@@ -124,4 +124,4 @@ class MaterialController final : public QObject {
     PaintTiles m_paintTiles;
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

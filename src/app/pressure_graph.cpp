@@ -10,7 +10,7 @@
 
 #include <algorithm>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 // The chart's accessibility: role Chart, the summary as the description.
@@ -27,7 +27,7 @@ class PressureGraphAccessible final : public QAccessibleWidget {
 };
 
 QAccessibleInterface* accessibleFactory(const QString& className, QObject* object) {
-    if (className == QLatin1String("cre::app::PressureGraph") && object != nullptr &&
+    if (className == QLatin1String("cumadh::app::PressureGraph") && object != nullptr &&
         object->isWidgetType()) {
         return new PressureGraphAccessible(static_cast<QWidget*>(object));
     }
@@ -118,4 +118,4 @@ void PressureGraph::paintEvent(QPaintEvent*) {
     painter.drawEllipse(toPixel(m_points.back()), 3.0, 3.0); // the latest sample
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

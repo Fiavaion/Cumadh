@@ -1,6 +1,6 @@
-# Script mode: Cré's FBX export imported in Blender (ADR-021).
+# Script mode: Cumadh's FBX export imported in Blender (ADR-021).
 #
-#   cmake -DSAMPLE=<cre_fbx_export_sample> -DSCRIPT=<blender_fbx_check.py> -DOUT=<folder>
+#   cmake -DSAMPLE=<cumadh_fbx_export_sample> -DSCRIPT=<blender_fbx_check.py> -DOUT=<folder>
 #         [-DBLENDER=<blender executable>] -P blender_fbx_check.cmake
 #
 # Writes the sample, then runs Blender on it. Without Blender it prints "Blender not found"
@@ -13,7 +13,7 @@ foreach(required SAMPLE SCRIPT OUT)
 endforeach()
 
 if(NOT BLENDER OR NOT EXISTS "${BLENDER}")
-  message("Blender not found (set CRE_BLENDER to its executable): the FBX import check is skipped.")
+  message("Blender not found (set CUMADH_BLENDER to its executable): the FBX import check is skipped.")
   return()
 endif()
 
@@ -21,7 +21,7 @@ file(REMOVE_RECURSE "${OUT}")
 file(MAKE_DIRECTORY "${OUT}")
 execute_process(COMMAND "${SAMPLE}" "${OUT}" RESULT_VARIABLE sample_result)
 if(NOT sample_result EQUAL 0)
-  message(FATAL_ERROR "cre_fbx_export_sample failed (${sample_result})")
+  message(FATAL_ERROR "cumadh_fbx_export_sample failed (${sample_result})")
 endif()
 
 execute_process(

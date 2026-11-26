@@ -1,10 +1,10 @@
-# cre_paint: the texture-paint engine's Qt- and Vulkan-free half (PRD M4, ADR-019): paint
+# cumadh_paint: the texture-paint engine's Qt- and Vulkan-free half (PRD M4, ADR-019): paint
 # channels and their layer stacks, tiled UDIM textures, blend modes and compositing, the
 # dab-to-texel rasteriser with seam padding, the paint operators (ops/), paint strokes and
 # their undo records, and layers to and from images. Reuses the sculpt stroke pipeline
 # (sampler, falloff, stamps, stencils). Must never link Qt, Vulkan or an image codec
 # (PRD D4, ADR-015); the top-level CMakeLists.txt checks it.
-add_library(cre_paint STATIC
+add_library(cumadh_paint STATIC
   blend_mode.h
   blend_mode.cpp
   channel.h
@@ -58,7 +58,7 @@ add_library(cre_paint STATIC
   uv_raster.h
   uv_raster.cpp)
 
-target_link_libraries(cre_paint PUBLIC cre_core cre_sculpt)
-target_compile_features(cre_paint PUBLIC cxx_std_20)
-cre_set_warnings(cre_paint)
-cre_set_deterministic_fp(cre_paint)
+target_link_libraries(cumadh_paint PUBLIC cumadh_core cumadh_sculpt)
+target_compile_features(cumadh_paint PUBLIC cxx_std_20)
+cumadh_set_warnings(cumadh_paint)
+cumadh_set_deterministic_fp(cumadh_paint)

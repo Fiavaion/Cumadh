@@ -2,7 +2,7 @@
 
 // Guide curves: polylines drawn on an object's surface that steer the quad remesher's edge
 // flow (PRD M5 "Guide curves painted on surface -> orientation-field constraints (Instant
-// Meshes method); curve density influence"; ADR-026). Cré extension, PRD M5: Mudbox has no
+// Meshes method); curve density influence"; ADR-026). Cumadh extension, PRD M5: Mudbox has no
 // remesher and no guide curves, so no MUDBOX_PARITY section applies.
 //
 // Where a point lives. A point is anchored to the base mesh, not to a level: base face
@@ -35,7 +35,7 @@
 #include <optional>
 #include <vector>
 
-namespace cre {
+namespace cumadh {
 
 class MultiresMesh;
 
@@ -91,4 +91,4 @@ std::optional<AnchorPoint> evaluateAnchor(const MultiresMesh& mesh, std::size_t 
 std::vector<std::vector<Vec3>> guidePolylines(const GuideCurves& guides, const MultiresMesh& mesh,
                                               std::size_t level);
 
-} // namespace cre
+} // namespace cumadh

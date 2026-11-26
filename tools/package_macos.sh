@@ -1,39 +1,39 @@
 #!/usr/bin/env bash
-# Build Cré's macOS disk image, dist/Cre-<version>-macos-<arch>.dmg (ADR-029):
+# Build Cumadh's macOS disk image, dist/Cumadh-<version>-macos-<arch>.dmg (ADR-029):
 #
 #   tools/package_macos.sh --identity "Developer ID Application: Your Name (TEAMID)" \
-#                          --notary-profile cre-notary            # Apple Silicon DMG
+#                          --notary-profile cumadh-notary            # Apple Silicon DMG
 #   tools/package_macos.sh --arch x86_64 --identity ... --notary-profile ...   # Intel DMG
 #   tools/package_macos.sh --ad-hoc          # a test build for this Mac: ad-hoc signed, not notarised
 #   tools/package_macos.sh --dry-run ...     # print every command, run none
 #
 # Steps:
-#   1. configure (only if the build folder has no CMakeCache.txt) and build `cre` with the
+#   1. configure (only if the build folder has no CMakeCache.txt) and build `cumadh` with the
 #      macos-clang-release preset in build/macos-<arch>-package, with vcpkg's release-only
 #      packaging triplet for the architecture (cmake/triplets/<arm64|x64>-osx-dynamic-package.cmake)
 #      and its own vcpkg_installed folder;
-#   2. assemble Cre.app with `cmake --install` into build/macos-<arch>-package/package/stage
-#      (cmake/CreInstallMacOS.cmake: dylibs, Qt's plugins, the Vulkan loader and MoltenVK,
+#   2. assemble Cumadh.app with `cmake --install` into build/macos-<arch>-package/package/stage
+#      (cmake/CumadhInstallMacOS.cmake: dylibs, Qt's plugins, the Vulkan loader and MoltenVK,
 #      install names fixed, signed ad hoc) and check it: required files, every Mach-O built for
 #      <arch> and for no newer macOS than LSMinimumSystemVersion;
 #   3. sign every library and plugin, then the app, with the Developer ID under the hardened
-#      runtime (packaging/macos/cre.entitlements) and a secure timestamp;
-#   4. make the DMG (hdiutil: Cre.app and an Applications link) and sign it;
+#      runtime (packaging/macos/cumadh.entitlements) and a secure timestamp;
+#   4. make the DMG (hdiutil: Cumadh.app and an Applications link) and sign it;
 #   5. notarise it (xcrun notarytool submit --wait, credentials from a keychain profile) and staple
 #      the ticket (xcrun stapler);
 #   6. verify: Gatekeeper's assessment of the DMG and of the app inside it (spctl), the app's
-#      signature, and `cre --smoke` (Vulkan starts and draws) run from the mounted image.
+#      signature, and `cumadh --smoke` (Vulkan starts and draws) run from the mounted image.
 #
 # Options (or the environment variable named):
-#   --arch arm64|x86_64     CRE_ARCH; default this Mac's. x86_64 on Apple Silicon runs the build's
+#   --arch arm64|x86_64     CUMADH_ARCH; default this Mac's. x86_64 on Apple Silicon runs the build's
 #                           tools under Rosetta 2 (softwareupdate --install-rosetta)
-#   --identity NAME         CRE_SIGN_IDENTITY: the "Developer ID Application" certificate's name
+#   --identity NAME         CUMADH_SIGN_IDENTITY: the "Developer ID Application" certificate's name
 #                           (security find-identity -v -p codesigning)
-#   --notary-profile NAME   CRE_NOTARY_PROFILE: a profile made once with
+#   --notary-profile NAME   CUMADH_NOTARY_PROFILE: a profile made once with
 #                           `xcrun notarytool store-credentials NAME`
 #   --out-dir DIR           where the DMG goes (default dist/)
 #   --skip-build            package the existing build
-#   --no-smoke              skip `cre --smoke` (it needs a logged-in desktop session)
+#   --no-smoke              skip `cumadh --smoke` (it needs a logged-in desktop session)
 #   --ad-hoc                sign ad hoc, no notarisation: Gatekeeper refuses it on any other Mac
 #   --dry-run               print the commands instead of running them
 #
@@ -48,9 +48,9 @@ set -euo pipefail
 REPO_ROOT=$(cd "$(dirname "$0")/.." && pwd)
 PRESET=macos-clang-release
 
-ARCH=${CRE_ARCH:-}
-IDENTITY=${CRE_SIGN_IDENTITY:-}
-NOTARY_PROFILE=${CRE_NOTARY_PROFILE:-}
+ARCH=${CUMADH_ARCH:-}
+IDENTITY=${CUMADH_SIGN_IDENTITY:-}
+NOTARY_PROFILE=${CUMADH_NOTARY_PROFILE:-}
 OUT_DIR="$REPO_ROOT/dist"
 SKIP_BUILD=0
 SMOKE=1
@@ -125,8 +125,8 @@ fi
 BUILD_DIR="$REPO_ROOT/build/macos-$ARCH-package"
 PACKAGE_DIR="$BUILD_DIR/package"
 STAGE="$PACKAGE_DIR/stage"
-APP="$STAGE/Cre.app"
-ENTITLEMENTS="$REPO_ROOT/packaging/macos/cre.entitlements"
+APP="$STAGE/Cumadh.app"
+ENTITLEMENTS="$REPO_ROOT/packaging/macos/cumadh.entitlements"
 
 # --- 1. Build. ---------------------------------------------------------------------------
 if [ "$SKIP_BUILD" = 0 ]; then
@@ -139,7 +139,7 @@ if [ "$SKIP_BUILD" = 0 ]; then
             "-DVCPKG_INSTALLED_DIR=$BUILD_DIR/vcpkg_installed" \
             "-DCMAKE_OSX_ARCHITECTURES=$ARCH"
     fi
-    run cmake --build "$BUILD_DIR" --target cre
+    run cmake --build "$BUILD_DIR" --target cumadh
 fi
 
 # The project version: from the build's cache, else from CMakeLists.txt (a dry run).
@@ -151,9 +151,9 @@ if [ -z "$VERSION" ]; then
     VERSION=$(sed -n 's/^ *VERSION \([0-9][0-9.]*\)$/\1/p' "$REPO_ROOT/CMakeLists.txt" | head -n 1)
 fi
 [ -n "$VERSION" ] || die "no project version found"
-DMG="$OUT_DIR/Cre-$VERSION-macos-$ARCH.dmg"
+DMG="$OUT_DIR/Cumadh-$VERSION-macos-$ARCH.dmg"
 
-# --- 2. Assemble and check Cre.app. ---------------------------------------------------------
+# --- 2. Assemble and check Cumadh.app. ---------------------------------------------------------
 run rm -rf "$STAGE"
 run cmake --install "$BUILD_DIR" --prefix "$STAGE"
 
@@ -161,7 +161,7 @@ run cmake --install "$BUILD_DIR" --prefix "$STAGE"
 # the executable.
 macho_files() {
     find "$APP/Contents/Frameworks" "$APP/Contents/PlugIns" -type f -name '*.dylib' | sort
-    echo "$APP/Contents/MacOS/cre"
+    echo "$APP/Contents/MacOS/cumadh"
 }
 
 # version_gt A B: whether version A (major.minor[.patch]) is later than B.
@@ -178,7 +178,7 @@ version_gt() {
 
 check_bundle() {
     local missing="" name file minimum minos problems=""
-    for name in Contents/Info.plist Contents/MacOS/cre Contents/Resources/qt.conf Contents/Resources/cre.icns \
+    for name in Contents/Info.plist Contents/MacOS/cumadh Contents/Resources/qt.conf Contents/Resources/cumadh.icns \
         Contents/PlugIns/platforms/libqcocoa.dylib Contents/Frameworks/libQt6Core.6.dylib \
         Contents/Frameworks/libQt6Gui.6.dylib Contents/Frameworks/libQt6Widgets.6.dylib \
         Contents/Frameworks/libvulkan.1.dylib Contents/Frameworks/libMoltenVK.dylib \
@@ -187,7 +187,7 @@ check_bundle() {
         Contents/Resources/LICENSE; do
         [ -e "$APP/$name" ] || missing="$missing $name"
     done
-    [ -z "$missing" ] || die "Cre.app lacks$missing"
+    [ -z "$missing" ] || die "Cumadh.app lacks$missing"
     plutil -lint "$APP/Contents/Info.plist" >/dev/null || die "Contents/Info.plist is not a valid property list"
 
     # Every Mach-O must hold the target architecture and need no newer macOS than the app
@@ -206,13 +206,13 @@ check_bundle() {
             fi
         done
     done < <(macho_files)
-    [ -z "$problems" ] || die "$(printf 'Cre.app has Mach-O files that will not run on every Mac it supports:%b' "$problems")"
-    echo "package_macos: Cre.app complete: $ARCH, macOS $minimum and later"
+    [ -z "$problems" ] || die "$(printf 'Cumadh.app has Mach-O files that will not run on every Mac it supports:%b' "$problems")"
+    echo "package_macos: Cumadh.app complete: $ARCH, macOS $minimum and later"
 }
 if [ "$DRY_RUN" = 0 ]; then
     check_bundle
 else
-    echo "+ (check Cre.app: required files, every Mach-O built for $ARCH and LSMinimumSystemVersion)"
+    echo "+ (check Cumadh.app: required files, every Mach-O built for $ARCH and LSMinimumSystemVersion)"
 fi
 
 # --- 3. Sign. ------------------------------------------------------------------------------
@@ -227,10 +227,10 @@ sign() {
 }
 if [ "$DRY_RUN" = 0 ]; then
     while IFS= read -r file; do
-        [ "$file" = "$APP/Contents/MacOS/cre" ] || sign "$file"
+        [ "$file" = "$APP/Contents/MacOS/cumadh" ] || sign "$file"
     done < <(macho_files)
 else
-    sign "<each .dylib file in Cre.app/Contents/Frameworks and Contents/PlugIns>"
+    sign "<each .dylib file in Cumadh.app/Contents/Frameworks and Contents/PlugIns>"
 fi
 sign --entitlements "$ENTITLEMENTS" "$APP"
 run codesign --verify --deep --strict --verbose=2 "$APP"
@@ -239,11 +239,11 @@ run codesign --verify --deep --strict --verbose=2 "$APP"
 DMG_ROOT="$PACKAGE_DIR/dmg"
 run rm -rf "$DMG_ROOT"
 run mkdir -p "$DMG_ROOT" "$OUT_DIR"
-run ditto "$APP" "$DMG_ROOT/Cre.app"
+run ditto "$APP" "$DMG_ROOT/Cumadh.app"
 run ln -s /Applications "$DMG_ROOT/Applications"
 run rm -f "$DMG"
 # ASCII volume name, like the Windows install folder: safe in every script and mount path.
-run hdiutil create -volname "Cre $VERSION" -srcfolder "$DMG_ROOT" -fs HFS+ -format UDZO -ov "$DMG"
+run hdiutil create -volname "Cumadh $VERSION" -srcfolder "$DMG_ROOT" -fs HFS+ -format UDZO -ov "$DMG"
 if [ "$AD_HOC" = 0 ]; then
     run codesign --force --timestamp --sign "$IDENTITY" "$DMG"
 fi
@@ -283,14 +283,14 @@ run hdiutil attach -nobrowse -readonly -noautoopen -mountpoint "$MOUNT" "$DMG"
 if [ "$DRY_RUN" = 0 ]; then
     trap 'hdiutil detach "$MOUNT" >/dev/null 2>&1 || true' EXIT
 fi
-run codesign --verify --deep --strict --verbose=2 "$MOUNT/Cre.app"
+run codesign --verify --deep --strict --verbose=2 "$MOUNT/Cumadh.app"
 if [ "$AD_HOC" = 0 ]; then
-    run spctl --assess --type execute --verbose=2 "$MOUNT/Cre.app"
+    run spctl --assess --type execute --verbose=2 "$MOUNT/Cumadh.app"
 fi
 if [ "$SMOKE" = 1 ]; then
-    # Exit code 0: Cré started Vulkan through the bundled loader and MoltenVK and drew its
+    # Exit code 0: Cumadh started Vulkan through the bundled loader and MoltenVK and drew its
     # viewport. Its scratch profile leaves the user's settings alone.
-    run "$MOUNT/Cre.app/Contents/MacOS/cre" --smoke
+    run "$MOUNT/Cumadh.app/Contents/MacOS/cumadh" --smoke
 fi
 run hdiutil detach "$MOUNT"
 if [ "$DRY_RUN" = 0 ]; then

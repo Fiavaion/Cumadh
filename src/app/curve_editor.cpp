@@ -13,7 +13,7 @@
 #include <cmath>
 #include <string>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 constexpr double kMargin = 8.0;      // around the graph, logical pixels
@@ -59,7 +59,8 @@ class CurveEditorAccessible final : public QAccessibleWidget, public QAccessible
 };
 
 QAccessibleInterface* accessibleFactory(const QString& className, QObject* object) {
-    if (className == QLatin1String("cre::app::CurveEditor") && object != nullptr && object->isWidgetType()) {
+    if (className == QLatin1String("cumadh::app::CurveEditor") && object != nullptr &&
+        object->isWidgetType()) {
         return new CurveEditorAccessible(static_cast<QWidget*>(object));
     }
     return nullptr;
@@ -431,4 +432,4 @@ void CurveEditor::paintEvent(QPaintEvent*) {
     }
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

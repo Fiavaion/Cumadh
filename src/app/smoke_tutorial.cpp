@@ -48,7 +48,7 @@ Q_GUI_EXPORT void qt_handleMouseEvent(QWindow* window, const QPointF& local, con
                                       Qt::MouseButtons state, Qt::MouseButton button, QEvent::Type type,
                                       Qt::KeyboardModifiers modifiers, int timestamp);
 
-namespace cre::app {
+namespace cumadh::app {
 
 namespace {
 
@@ -383,7 +383,7 @@ bool TutorialSmokeTest::steps() {
 
     // Save (File > Save Project As's dialog gives the path; the save itself is the same).
     const QString folder = m_outputDirectory.isEmpty() ? m_temporary.path() : m_outputDirectory;
-    const QString file = QDir(folder).filePath(QStringLiteral("tutorial.cre"));
+    const QString file = QDir(folder).filePath(QStringLiteral("tutorial.cumadh"));
     QFile::remove(file);
     m_window->project()->saveTo(file);
     QElapsedTimer timer;
@@ -472,4 +472,4 @@ void TutorialSmokeTest::finish() {
     QCoreApplication::exit(static_cast<int>(result));
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

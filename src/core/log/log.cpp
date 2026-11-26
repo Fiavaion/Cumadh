@@ -11,7 +11,7 @@
 #include <system_error>
 #include <vector>
 
-namespace cre::logging {
+namespace cumadh::logging {
 
 void init(const std::filesystem::path& logFile) {
     std::vector<spdlog::sink_ptr> sinks;
@@ -31,7 +31,7 @@ void init(const std::filesystem::path& logFile) {
         }
     }
 
-    auto logger = std::make_shared<spdlog::logger>("cre", sinks.begin(), sinks.end());
+    auto logger = std::make_shared<spdlog::logger>("cumadh", sinks.begin(), sinks.end());
     logger->set_pattern("[%Y-%m-%d %H:%M:%S.%e] [%^%l%$] %v");
     logger->flush_on(spdlog::level::warn);
     spdlog::set_default_logger(logger);
@@ -49,4 +49,4 @@ void flush() {
     }
 }
 
-} // namespace cre::logging
+} // namespace cumadh::logging

@@ -49,12 +49,18 @@ std::vector<double> pacedWaits() {
 
 TEST_CASE("Timer resolution: a 4.17 ms pacing wait ends on time while the request is held",
           "[platform][timer-resolution]") {
-    cre::platform::TimerResolutionRequest request;
+    cumadh::platform::TimerResolutionRequest request;
     request.hold();
     CHECK(request.held());
     const double p50 = medianMs(pacedWaits());
     INFO("median pacing wait " << p50 << " ms");
+#ifdef _WIN32
     CHECK(p50 < 7.0);
+#else
+    // The request does nothing off Windows, so this would measure the machine: a macOS CI
+    // runner's median was 39.6 ms (2026-11-26). Finite and positive is all that is asked.
+    CHECK(p50 > 0.0);
+#endif
     request.release();
     CHECK_FALSE(request.held());
 }
@@ -66,7 +72,7 @@ TEST_CASE("Timer resolution: the precise sleep ends on time without the request"
     Clock::time_point last = next;
     for (int i = 0; i < kRounds; ++i) {
         next += std::chrono::milliseconds(5); // the benchmarks' 200 Hz pen
-        cre::platform::preciseSleepUntil(next);
+        cumadh::platform::preciseSleepUntil(next);
         const Clock::time_point t = Clock::now();
         ms.push_back(std::chrono::duration<double, std::milli>(t - last).count());
         last = t;

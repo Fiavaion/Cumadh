@@ -19,7 +19,7 @@ class QLineEdit;
 class QPushButton;
 class QTableWidget;
 
-namespace cre::app {
+namespace cumadh::app {
 
 class HotkeyPage final : public QWidget {
     Q_OBJECT
@@ -69,4 +69,4 @@ class HotkeyPage final : public QWidget {
     QPushButton* m_reset = nullptr;
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

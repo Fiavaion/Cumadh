@@ -16,7 +16,7 @@
 class QLabel;
 class QPushButton;
 
-namespace cre::app {
+namespace cumadh::app {
 
 class PointerInputRecorder;
 class PressureGraph;
@@ -60,4 +60,4 @@ class TabletDock final : public QDockWidget {
     bool m_idleShown = false; // the shown rate already fell to 0
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

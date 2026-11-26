@@ -18,7 +18,7 @@ class QMouseEvent;
 class QTabletEvent;
 class QWindow;
 
-namespace cre::app {
+namespace cumadh::app {
 
 class PointerInputRecorder final : public QObject {
     Q_OBJECT
@@ -48,4 +48,4 @@ class PointerInputRecorder final : public QObject {
 // The Qt -> Qt-free conversion, public for the tablet smoke test.
 input::PointerSample toPointerSample(const QTabletEvent& event);
 
-} // namespace cre::app
+} // namespace cumadh::app

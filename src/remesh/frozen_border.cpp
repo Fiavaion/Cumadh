@@ -7,7 +7,7 @@
 #include <utility>
 #include <vector>
 
-namespace cre::remesh {
+namespace cumadh::remesh {
 namespace {
 
 uint64_t edgeKey(uint32_t a, uint32_t b) {
@@ -206,4 +206,4 @@ FrozenBorder frozenBorder(const Mesh& tri, uint32_t targetFaces) {
     return out;
 }
 
-} // namespace cre::remesh
+} // namespace cumadh::remesh

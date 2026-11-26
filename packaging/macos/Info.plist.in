@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
-  Info.plist of Cre.app (ADR-029), filled in by cmake/CreInstallMacOS.cmake (configure_file):
-  @CRE_BUNDLE_IDENTIFIER@ (CMake cache), @PROJECT_VERSION@ (project(cre VERSION)),
-  @CRE_MACOS_MINIMUM_SYSTEM@ (CMAKE_OSX_DEPLOYMENT_TARGET).
+  Info.plist of Cumadh.app (ADR-029), filled in by cmake/CumadhInstallMacOS.cmake (configure_file):
+  @CUMADH_BUNDLE_IDENTIFIER@ (CMake cache), @PROJECT_VERSION@ (project(cumadh VERSION)),
+  @CUMADH_MACOS_MINIMUM_SYSTEM@ (CMAKE_OSX_DEPLOYMENT_TARGET).
 
-  The .cre project type (ADR-020) is declared as Cré's own type (exported UTI) and Cré as its
-  owner, so Finder shows it with Cré's icon and opens it with Cré. It conforms to public.data
+  The .cumadh project type (ADR-020) is declared as Cumadh's own type (exported UTI) and Cumadh as its
+  owner, so Finder shows it with Cumadh's icon and opens it with Cumadh. It conforms to public.data
   only, not public.zip-archive, so the Archive Utility does not offer to unpack projects.
 -->
 <plist version="1.0">
@@ -19,15 +19,15 @@
         <string>ga</string>
     </array>
     <key>CFBundleExecutable</key>
-    <string>cre</string>
+    <string>cumadh</string>
     <key>CFBundleIdentifier</key>
-    <string>@CRE_BUNDLE_IDENTIFIER@</string>
+    <string>@CUMADH_BUNDLE_IDENTIFIER@</string>
     <key>CFBundleInfoDictionaryVersion</key>
     <string>6.0</string>
     <key>CFBundleName</key>
-    <string>Cré</string>
+    <string>Cumadh</string>
     <key>CFBundleDisplayName</key>
-    <string>Cré</string>
+    <string>Cumadh</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
@@ -35,13 +35,13 @@
     <key>CFBundleVersion</key>
     <string>@PROJECT_VERSION@</string>
     <key>CFBundleIconFile</key>
-    <string>cre</string>
+    <string>cumadh</string>
     <key>LSMinimumSystemVersion</key>
-    <string>@CRE_MACOS_MINIMUM_SYSTEM@</string>
+    <string>@CUMADH_MACOS_MINIMUM_SYSTEM@</string>
     <key>LSApplicationCategoryType</key>
     <string>public.app-category.graphics-design</string>
     <key>NSHumanReadableCopyright</key>
-    <string>Copyright 2026 The Cré Authors. Apache License 2.0.</string>
+    <string>Copyright 2026 The Cumadh Authors. Apache License 2.0.</string>
     <key>NSPrincipalClass</key>
     <string>NSApplication</string>
     <key>NSHighResolutionCapable</key>
@@ -51,16 +51,16 @@
     <array>
         <dict>
             <key>CFBundleTypeName</key>
-            <string>Cré project</string>
+            <string>Cumadh project</string>
             <key>CFBundleTypeRole</key>
             <string>Editor</string>
             <key>LSHandlerRank</key>
             <string>Owner</string>
             <key>CFBundleTypeIconFile</key>
-            <string>cre</string>
+            <string>cumadh</string>
             <key>LSItemContentTypes</key>
             <array>
-                <string>@CRE_BUNDLE_IDENTIFIER@.project</string>
+                <string>@CUMADH_BUNDLE_IDENTIFIER@.project</string>
             </array>
         </dict>
     </array>
@@ -68,11 +68,11 @@
     <array>
         <dict>
             <key>UTTypeIdentifier</key>
-            <string>@CRE_BUNDLE_IDENTIFIER@.project</string>
+            <string>@CUMADH_BUNDLE_IDENTIFIER@.project</string>
             <key>UTTypeDescription</key>
-            <string>Cré project</string>
+            <string>Cumadh project</string>
             <key>UTTypeIconFile</key>
-            <string>cre</string>
+            <string>cumadh</string>
             <key>UTTypeConformsTo</key>
             <array>
                 <string>public.data</string>
@@ -81,11 +81,11 @@
             <dict>
                 <key>public.filename-extension</key>
                 <array>
-                    <string>cre</string>
+                    <string>cumadh</string>
                 </array>
                 <key>public.mime-type</key>
                 <array>
-                    <string>application/x-cre</string>
+                    <string>application/x-cumadh</string>
                 </array>
             </dict>
         </dict>

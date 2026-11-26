@@ -39,7 +39,7 @@ Q_GUI_EXPORT void qt_handleMouseEvent(QWindow* window, const QPointF& local, con
                                       Qt::MouseButtons state, Qt::MouseButton button, QEvent::Type type,
                                       Qt::KeyboardModifiers modifiers, int timestamp);
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 using Clock = std::chrono::steady_clock;
@@ -318,8 +318,8 @@ void StrokeBenchmark::report() {
     const StrokeController::Totals& totals = m_window->strokes()->totals();
     const double hits = std::max<double>(1.0, static_cast<double>(totals.hits));
     const json::Value result = json::Object{
-        {"benchmark", "cre --bench-stroke"},
-        {"version", CRE_VERSION},
+        {"benchmark", "cumadh --bench-stroke"},
+        {"version", CUMADH_VERSION},
         {"mesh", json::Object{{"base", "torus of " + std::to_string(m_baseQuads) + " quads"},
                               {"level", static_cast<double>(m_level)},
                               {"faces", static_cast<double>(mesh.active().faceCount())},
@@ -411,4 +411,4 @@ void StrokeBenchmark::fail(const QString& message) {
     QCoreApplication::exit(static_cast<int>(SmokeResult::ImportFailed));
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

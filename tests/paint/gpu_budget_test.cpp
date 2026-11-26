@@ -12,7 +12,7 @@
 
 #include <memory>
 
-namespace cre::paint {
+namespace cumadh::paint {
 namespace {
 
 using test::makeFixture;
@@ -167,4 +167,4 @@ TEST_CASE("GPU budget: a job refused for the budget is a budget failure and not 
     }
 }
 
-} // namespace cre::paint
+} // namespace cumadh::paint

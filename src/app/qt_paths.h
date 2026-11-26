@@ -8,7 +8,7 @@
 #include <filesystem>
 #include <string>
 
-namespace cre::app {
+namespace cumadh::app {
 
 // QString -> filesystem path without going through the process's narrow code page, so
 // non-Latin file names survive on Windows.
@@ -37,4 +37,4 @@ inline QString toQString(const std::filesystem::path& path) {
     return QString::fromUtf8(reinterpret_cast<const char*>(text.data()), static_cast<qsizetype>(text.size()));
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

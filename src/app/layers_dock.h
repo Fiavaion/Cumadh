@@ -36,7 +36,7 @@ class QScrollArea;
 class QSlider;
 class QSpinBox;
 
-namespace cre::app {
+namespace cumadh::app {
 
 class HotkeyManager;
 class LayerController;
@@ -98,4 +98,4 @@ class LayersDock final : public QDockWidget {
     bool m_syncing = false;
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

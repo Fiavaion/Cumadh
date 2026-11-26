@@ -4,7 +4,7 @@
 #include <sys/sysctl.h>
 #include <sys/types.h>
 
-namespace cre::platform {
+namespace cumadh::platform {
 
 std::optional<ProcessMemory> processMemory() {
     task_vm_info_data_t info = {};
@@ -43,4 +43,4 @@ std::optional<SystemMemory> systemMemory() {
     return SystemMemory{total, available};
 }
 
-} // namespace cre::platform
+} // namespace cumadh::platform

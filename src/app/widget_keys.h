@@ -18,7 +18,7 @@ class QLabel;
 class QObject;
 class QWidget;
 
-namespace cre::app {
+namespace cumadh::app {
 
 // Installs the filter on every focusable descendant of `root` that exists now.
 void keepKeysForWidgets(QWidget* root);
@@ -47,4 +47,4 @@ void makeKeyboardReadable(QLabel* label);
 // True if makeKeyboardReadable() set up `label` (for the UI smoke checks).
 bool hasFocusFrame(const QLabel* label);
 
-} // namespace cre::app
+} // namespace cumadh::app

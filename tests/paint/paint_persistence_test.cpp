@@ -1,5 +1,5 @@
 // Paint layers to images and back, through files, and the channel metadata: bit for bit
-// (PRD M4 "Paint layers survive .cre save/load bit-exactly"; paint/paint_persistence.h,
+// (PRD M4 "Paint layers survive .cumadh save/load bit-exactly"; paint/paint_persistence.h,
 // ADR-019).
 
 #include "paint/paint_persistence.h"
@@ -14,7 +14,7 @@
 #include <limits>
 #include <random>
 
-namespace cre::paint {
+namespace cumadh::paint {
 namespace {
 
 // Random samples in a scattering of tiles over two UDIM tiles, with the corners of each
@@ -91,7 +91,7 @@ TEST_CASE("Paint persistence: through PNG and EXR files bit for bit", "[paint][p
             const std::string name = paintLayerFile(stack, id, u.udim);
             const bool exr = name.ends_with(".exr");
             CHECK(exr == (stack.format().type == PixelType::Float32));
-            cre::test::TempFile file("cre_paint_layer", exr ? ".exr" : ".png");
+            cumadh::test::TempFile file("cumadh_paint_layer", exr ? ".exr" : ".png");
             REQUIRE(io::writeImage(file.path(), u.image) == "");
             io::ImageReadResult read = io::readImage(file.path());
             REQUIRE(read.ok());
@@ -183,4 +183,4 @@ TEST_CASE("Paint persistence: malformed metadata is refused", "[paint][persist]"
 }
 
 } // namespace
-} // namespace cre::paint
+} // namespace cumadh::paint

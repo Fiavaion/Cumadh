@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace cre::paint {
+namespace cumadh::paint {
 namespace {
 
 float decode(const Image& image, int x, int y, int c, bool colour) {
@@ -63,4 +63,4 @@ Rgba ProjectionImage::sampleClamped(Vec2 uv) const {
     return lerp(lerp(texel(x0, y0), texel(x1, y0), tx), lerp(texel(x0, y1), texel(x1, y1), tx), ty);
 }
 
-} // namespace cre::paint
+} // namespace cumadh::paint

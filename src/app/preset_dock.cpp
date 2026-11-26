@@ -16,7 +16,7 @@
 #include <QSignalBlocker>
 #include <QVBoxLayout>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 constexpr int kNameRole = Qt::UserRole;
@@ -182,4 +182,4 @@ void PresetDock::importFile() {
     emit message(tr("Imported the brush preset “%1”").arg(*given));
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

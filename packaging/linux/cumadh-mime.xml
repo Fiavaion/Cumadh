@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  The .cumadh project type (ADR-020) for freedesktop.org's shared MIME database, installed as
+  share/mime/packages/cumadh.xml (cmake/CumadhInstallLinux.cmake). A project is a zip archive, so the
+  type is a subclass of application/zip; the extension decides, as zip's magic bytes are shared.
+  The same MIME name as the Windows installer's ContentType (packaging/windows/cumadh.wxs) and the
+  macOS UTI's public.mime-type (packaging/macos/Info.plist.in).
+-->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-cumadh">
+    <comment>Cumadh project</comment>
+    <sub-class-of type="application/zip"/>
+    <glob pattern="*.cumadh"/>
+  </mime-type>
+</mime-info>

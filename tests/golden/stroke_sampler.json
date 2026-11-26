@@ -1,9 +1,9 @@
 {
-  "format": "cre-golden-stroke",
+  "format": "cumadh-golden-stroke",
   "version": 1,
   "note": "Regenerated only by tools/regen_golden.py stroke; review the diff before committing.",
   "preset": {
-    "format": "cre-brush-preset",
+    "format": "cumadh-brush-preset",
     "version": 1,
     "name": "Golden",
     "size": 24,

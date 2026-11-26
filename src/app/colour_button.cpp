@@ -7,7 +7,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 float encode(float c) {
@@ -58,4 +58,4 @@ void ColourButton::pick() {
     }
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

@@ -2,7 +2,7 @@
 
 #include <cmath>
 
-namespace cre {
+namespace cumadh {
 
 // Möller-Trumbore. A miss (parallel, outside the triangle or behind the origin) returns
 // a negative distance.
@@ -29,4 +29,4 @@ TriangleHit intersectTriangle(const Ray& ray, Vec3 a, Vec3 b, Vec3 c) {
     return {dot(edge2, q) * inverse, u, v};
 }
 
-} // namespace cre
+} // namespace cumadh

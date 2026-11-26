@@ -6,7 +6,7 @@ using namespace Eigen;
 
 namespace qflow {
 
-// Cré: `parents`, when given, receives the two vertices each new vertex splits (in order).
+// Cumadh: `parents`, when given, receives the two vertices each new vertex splits (in order).
 // `maxSplits`, when not negative, is the most edges it may split: one more throws.
 void subdivide(MatrixXi &F, MatrixXd &V, VectorXd& rho, VectorXi &V2E, VectorXi &E2E, VectorXi &boundary,
                VectorXi &nonmanifold, double maxLength, std::vector<Vector2i>* parents = nullptr,

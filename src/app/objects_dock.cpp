@@ -9,7 +9,7 @@
 #include <QListWidget>
 #include <QVBoxLayout>
 
-namespace cre::app {
+namespace cumadh::app {
 
 ObjectsDock::ObjectsDock(VulkanViewport* viewport, QWidget* parent)
     : QDockWidget(tr("Objects"), parent), m_viewport(viewport) {
@@ -93,4 +93,4 @@ void ObjectsDock::onItemChanged(QListWidgetItem* item) {
                                  item->checkState() == Qt::Checked);
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

@@ -6,7 +6,7 @@
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
 using Catch::Matchers::WithinAbs;
-using namespace cre;
+using namespace cumadh;
 
 TEST_CASE("Percentiles interpolate between closest ranks", "[stats]") {
     const std::vector<double> values = {4.0, 1.0, 3.0, 2.0, 5.0}; // unsorted on purpose

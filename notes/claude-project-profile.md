@@ -1,4 +1,4 @@
-# Claude Project Profile — Cré
+# Claude Project Profile — Cumadh
 
 Bootstrap interview record, 2026-09-27. Read once; do not re-derive by re-interviewing.
 
@@ -12,7 +12,7 @@ Bootstrap interview record, 2026-09-27. Read once; do not re-derive by re-interv
 - **Q-autonomy:** highly autonomous.
 - **Q-git:** private GitHub repo `Fiavaion/Cumadh`, branch `main`.
 - **Q-done:** as CLAUDE.md § Success Metric — fresh Windows 11 lab image, silent
-  install, launch, import, sculpt with tablet, save `.cre`, reopen intact (PRD §6 M6
+  install, launch, import, sculpt with tablet, save `.cumadh`, reopen intact (PRD §6 M6
   smoke test); interim gate is each milestone's PRD §6 must-list.
 - **Q-tests:** standard — Catch2 unit tests + golden-image tests per PRD §7.
 - **Q-llm:** D for the MVP — no LLM/AI features in scope until M10 (PRD §8), and M10 is
@@ -41,7 +41,7 @@ Bootstrap interview record, 2026-09-27. Read once; do not re-derive by re-interv
   focus (view centre), and ortho views use it the same way.
 - Hotkey table selection: strengthen it. Selected rows use the palette Highlight fill
   (≥ 3:1 against the background) with black or white text (≥ 4.5:1), in every style
-  and in light and dark schemes; checked by `cre --smoke-nav`.
+  and in light and dark schemes; checked by `cumadh --smoke-nav`.
 - FBX import: separate objects by default, with a user option to combine them into one
   mesh. Units stay as the file has them (no answer given; revisit with MUDBOX_PARITY §12).
 - Render thread: separate it "if that isn't too complicated". Done as ADR-006.

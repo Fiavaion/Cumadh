@@ -46,7 +46,7 @@
 #include <optional>
 #include <vector>
 
-namespace cre {
+namespace cumadh {
 
 enum class UndoEvent {
     Recorded, // a command was added; `command` is it
@@ -141,4 +141,4 @@ class UndoStack {
 // core makes no OS calls), for UndoStack::setByteBudget.
 std::size_t undoBudgetForRam(uint64_t ramBytes, double fraction);
 
-} // namespace cre
+} // namespace cumadh

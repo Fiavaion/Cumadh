@@ -14,7 +14,7 @@
 #include <cstring>
 #include <limits>
 
-namespace cre::render {
+namespace cumadh::render {
 namespace {
 
 constexpr uint32_t kSlots = 3;
@@ -213,6 +213,9 @@ const gpu::Pipeline* PaintEngine::pipeline(int shader, const std::vector<uint32_
 
 bool PaintEngine::waitForSlot(Slot& slot) {
     const gpu::DeviceFunctions& vk = m_device.vk();
+    if (slot.fence == VK_NULL_HANDLE) {
+        return true; // init() failed before this slot had a fence: it never ran a job
+    }
     if (vk.vkWaitForFences(m_device.handle(), 1, &slot.fence, VK_TRUE, kFenceTimeoutNs) != VK_SUCCESS) {
         if (slot.pending) {
             slot.pending->fail("the GPU did not finish a paint job");
@@ -276,6 +279,15 @@ std::vector<PaintEngine::Timing> PaintEngine::takeTimings() {
 }
 
 void PaintEngine::collect() {
+    // A channel or image whose owner let go (a stroke that fell back resets the tile cache)
+    // may still be read by the last submissions: its buffers go only once those are done.
+    const bool expired = std::any_of(m_channels.begin(), m_channels.end(),
+                                     [](const auto& entry) { return entry.second->source.expired(); }) ||
+                         std::any_of(m_images.begin(), m_images.end(),
+                                     [](const auto& entry) { return entry.second.source.expired(); });
+    if (expired) {
+        waitIdle();
+    }
     std::erase_if(m_channels, [](const auto& entry) { return entry.second->source.expired(); });
     std::erase_if(m_images, [](const auto& entry) { return entry.second.source.expired(); });
 }
@@ -344,7 +356,7 @@ bool PaintEngine::run(PaintJob& job, std::string& error) {
     poll(); // earlier jobs' readbacks, as soon as they are back
     Slot& slot = *m_slots[m_nextSlot];
     m_nextSlot = (m_nextSlot + 1) % m_slots.size();
-    if (!waitForSlot(slot)) {
+    if (!waitForSlot(slot) || slot.fence == VK_NULL_HANDLE) { // no fence: it could not be remade
         return refuse("the GPU stopped answering");
     }
     const gpu::DeviceFunctions& vk = m_device.vk();
@@ -366,6 +378,14 @@ bool PaintEngine::run(PaintJob& job, std::string& error) {
     submit.pCommandBuffers = &slot.commands;
     vk.vkResetFences(m_device.handle(), 1, &slot.fence);
     if (vk.vkQueueSubmit(m_device.queue(), 1, &submit, slot.fence) != VK_SUCCESS) {
+        // Nothing will signal the fence that was just reset: without a new, signaled one
+        // every later wait on this slot would run out its timeout.
+        VkFenceCreateInfo fenceInfo = {};
+        fenceInfo.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
+        fenceInfo.flags = VK_FENCE_CREATE_SIGNALED_BIT;
+        vk.vkDestroyFence(m_device.handle(), slot.fence, nullptr);
+        slot.fence = VK_NULL_HANDLE;
+        vk.vkCreateFence(m_device.handle(), &fenceInfo, nullptr, &slot.fence);
         return refuse("a paint job could not be submitted");
     }
     slot.submission = ++m_submissions;
@@ -388,4 +408,4 @@ bool PaintEngine::run(PaintJob& job, std::string& error) {
     return true;
 }
 
-} // namespace cre::render
+} // namespace cumadh::render

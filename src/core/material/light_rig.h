@@ -14,13 +14,13 @@
 //   - otherwise they are in the world: azimuth 0 is +Z, 90 is +X, elevation 90 is +Y.
 // The environment turns about the world's vertical axis by `environmentRotationDegrees`
 // and is scaled by `environmentIntensity`; an empty `environment` is the default studio
-// image Cré ships (assets/environments, tools/gen_environment.py).
+// image Cumadh ships (assets/environments, tools/gen_environment.py).
 // Exposure (in stops, EV) scales everything before tone mapping, which compresses
 // highlights into the display's range (§10 "Tone Mapping") or, off, clamps them.
 //
 // Files: JSON, versioned (lightRigToJson / lightRigFromJson), the light presets'
 // format:
-//   { "format": "cre-lights", "version": 1, "followCamera": true,
+//   { "format": "cumadh-lights", "version": 1, "followCamera": true,
 //     "lights": { "key": { "enabled": true, "azimuth": -40, "elevation": 35,
 //                          "colour": [1, 0.96, 0.9], "intensity": 2.4 }, ... },
 //     "environment": { "file": "", "rotation": 0, "intensity": 1 },
@@ -34,7 +34,7 @@
 #include <optional>
 #include <string>
 
-namespace cre {
+namespace cumadh {
 
 enum class RigLight : std::size_t { Key, Fill, Rim };
 inline constexpr std::size_t kRigLightCount = 3;
@@ -78,8 +78,8 @@ Vec3 lightDirection(const DirectionalLight& light);
 inline constexpr int kLightRigFormatVersion = 1;
 
 json::Value lightRigToJson(const LightRig& rig);
-// Nothing (with `error`) if the document is not a Cré light rig of a version this Cré
+// Nothing (with `error`) if the document is not a Cumadh light rig of a version this Cumadh
 // reads, or a value is invalid. Missing members keep their defaults.
 std::optional<LightRig> lightRigFromJson(const json::Value& document, std::string& error);
 
-} // namespace cre
+} // namespace cumadh

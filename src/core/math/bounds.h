@@ -8,7 +8,7 @@
 #include <limits>
 #include <span>
 
-namespace cre {
+namespace cumadh {
 
 struct Aabb {
     // An empty box: min above max, so the first extend() sets both to the point.
@@ -39,4 +39,4 @@ inline Aabb boundsOf(std::span<const Vec3> points) {
     return box;
 }
 
-} // namespace cre
+} // namespace cumadh

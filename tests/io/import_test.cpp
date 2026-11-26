@@ -34,25 +34,25 @@ constexpr std::string_view kFbx = "; FBX 7.4.0 project file\n"
 
 void checkTriangleImports(std::string_view extension, std::string_view contents) {
     INFO("extension " << extension);
-    const cre::test::TempFile file("cre_import", extension);
-    REQUIRE(cre::test::writeFile(file.path(), contents));
+    const cumadh::test::TempFile file("cumadh_import", extension);
+    REQUIRE(cumadh::test::writeFile(file.path(), contents));
     // Every reader gives exactly one object; the single-mesh formats name it after the
     // file, FBX after its node.
-    const cre::io::SceneReadResult result = cre::io::importScene(file.path());
+    const cumadh::io::SceneReadResult result = cumadh::io::importScene(file.path());
     REQUIRE(result.ok());
     REQUIRE(result.scene.objects.size() == 1);
-    const cre::SceneObject& object = result.scene.objects[0];
-    CHECK(object.name == (cre::io::findImportFormat(file.path())->severalObjects
+    const cumadh::SceneObject& object = result.scene.objects[0];
+    CHECK(object.name == (cumadh::io::findImportFormat(file.path())->severalObjects
                               ? std::string("T")
-                              : cre::io::objectNameForFile(file.path())));
+                              : cumadh::io::objectNameForFile(file.path())));
     CHECK(object.visible);
     CHECK(object.mesh.base().vertexCount() == 3);
     CHECK(object.mesh.base().faceCount() == 1);
 
     // Combining a single object changes nothing.
-    cre::io::ImportOptions combine;
+    cumadh::io::ImportOptions combine;
     combine.combineObjects = true;
-    const cre::io::SceneReadResult combined = cre::io::importScene(file.path(), combine);
+    const cumadh::io::SceneReadResult combined = cumadh::io::importScene(file.path(), combine);
     REQUIRE(combined.ok());
     REQUIRE(combined.scene.objects.size() == 1);
     CHECK(combined.scene.objects[0].name == object.name);
@@ -62,16 +62,16 @@ void checkTriangleImports(std::string_view extension, std::string_view contents)
 } // namespace
 
 TEST_CASE("Import: every format is listed and found case-insensitively", "[io][import]") {
-    const auto formats = cre::io::importFormats();
+    const auto formats = cumadh::io::importFormats();
     REQUIRE(formats.size() == 4);
     CHECK(formats[0].extension == ".obj");
 
     for (const std::string_view name : {"model.OBJ", "model.Fbx", "model.ply", "model.STL"}) {
         INFO(name);
-        CHECK(cre::io::findImportFormat(name) != nullptr);
+        CHECK(cumadh::io::findImportFormat(name) != nullptr);
     }
-    CHECK(cre::io::findImportFormat("model.obj.bak") == nullptr);
-    CHECK(cre::io::findImportFormat("no_extension") == nullptr);
+    CHECK(cumadh::io::findImportFormat("model.obj.bak") == nullptr);
+    CHECK(cumadh::io::findImportFormat("no_extension") == nullptr);
 }
 
 TEST_CASE("Import: each format is read through the dispatch", "[io][import]") {
@@ -86,20 +86,20 @@ TEST_CASE("Import: each format is read through the dispatch", "[io][import]") {
 }
 
 TEST_CASE("Import: unknown extensions and reader errors are reported", "[io][import]") {
-    const cre::test::TempFile unknown("cre_import", ".xyz");
-    REQUIRE(cre::test::writeFile(unknown.path(), kObj));
-    CHECK_THAT(cre::io::importScene(unknown.path()).error,
-               ContainsSubstring("unsupported mesh file type '.xyz'") && ContainsSubstring("cre_import"));
-    CHECK_THAT(cre::io::importScene("no_extension").error,
+    const cumadh::test::TempFile unknown("cumadh_import", ".xyz");
+    REQUIRE(cumadh::test::writeFile(unknown.path(), kObj));
+    CHECK_THAT(cumadh::io::importScene(unknown.path()).error,
+               ContainsSubstring("unsupported mesh file type '.xyz'") && ContainsSubstring("cumadh_import"));
+    CHECK_THAT(cumadh::io::importScene("no_extension").error,
                ContainsSubstring("unsupported mesh file type ''"));
 
     // The right reader runs: PLY text in a .stl file is not an STL.
-    const cre::test::TempFile wrong("cre_import", ".stl");
-    REQUIRE(cre::test::writeFile(wrong.path(), kPly));
-    CHECK_FALSE(cre::io::importScene(wrong.path()).ok());
+    const cumadh::test::TempFile wrong("cumadh_import", ".stl");
+    REQUIRE(cumadh::test::writeFile(wrong.path(), kPly));
+    CHECK_FALSE(cumadh::io::importScene(wrong.path()).ok());
 
-    CHECK_THAT(cre::io::importScene(unknown.path().parent_path() / "cre_no_such_mesh_9e2b.fbx").error,
-               ContainsSubstring("cre_no_such_mesh_9e2b.fbx"));
+    CHECK_THAT(cumadh::io::importScene(unknown.path().parent_path() / "cumadh_no_such_mesh_9e2b.fbx").error,
+               ContainsSubstring("cumadh_no_such_mesh_9e2b.fbx"));
 }
 
 // QA 2026-10: a PNG renamed .obj, an empty file and an OBJ of points imported as an
@@ -108,9 +108,9 @@ TEST_CASE("Import: a file without a single face is refused", "[io][import]") {
     const std::string png("\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\0\x01\0\0\0\x01\x08\x02\0\0\0", 33);
     for (const std::string_view contents :
          {std::string_view(png), std::string_view(""), std::string_view("v 0 0 0\nv 1 0 0\nv 0 1 0\n")}) {
-        const cre::test::TempFile file("cre_import", ".obj");
-        REQUIRE(cre::test::writeFile(file.path(), contents));
-        const cre::io::SceneReadResult result = cre::io::importScene(file.path());
+        const cumadh::test::TempFile file("cumadh_import", ".obj");
+        REQUIRE(cumadh::test::writeFile(file.path(), contents));
+        const cumadh::io::SceneReadResult result = cumadh::io::importScene(file.path());
         CHECK_FALSE(result.ok());
         CHECK_THAT(result.error,
                    ContainsSubstring("holds no polygons") && ContainsSubstring("Wavefront OBJ"));

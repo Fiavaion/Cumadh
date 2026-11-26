@@ -17,11 +17,12 @@
 #include <QFileInfo>
 #include <QPointer>
 #include <QRegularExpression>
+#include <QSaveFile>
 #include <QThreadPool>
 
 #include <spdlog/spdlog.h>
 
-namespace cre::app {
+namespace cumadh::app {
 
 MaterialController::MaterialController(VulkanViewport* viewport, ObjectsDock* objects, QObject* parent)
     : QObject(parent), m_viewport(viewport), m_objects(objects) {
@@ -257,10 +258,12 @@ void MaterialController::reloadTextures() {
 }
 
 bool MaterialController::saveMaterial(const QString& path, QString* error) const {
-    QFile file(path);
+    // QSaveFile: the old file stays until the new one is whole on disk (audit 2026-11-25 M5).
+    QSaveFile file(path);
     const std::string text = json::write(materialToJson(material()));
-    if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate) ||
-        file.write(text.data(), static_cast<qint64>(text.size())) != static_cast<qint64>(text.size())) {
+    if (!file.open(QIODevice::WriteOnly) ||
+        file.write(text.data(), static_cast<qint64>(text.size())) != static_cast<qint64>(text.size()) ||
+        !file.commit()) {
         if (error != nullptr) {
             *error = tr("%1 could not be written.").arg(QFileInfo(path).fileName());
         }
@@ -280,7 +283,7 @@ bool MaterialController::loadMaterial(const QString& path, QString* error) {
     }
     if (!loaded) {
         if (error != nullptr) {
-            *error = tr("%1 is not a material Cré can read: %2")
+            *error = tr("%1 is not a material Cumadh can read: %2")
                          .arg(QFileInfo(path).fileName(), QString::fromStdString(why));
         }
         return false;
@@ -295,4 +298,4 @@ bool MaterialController::loadMaterial(const QString& path, QString* error) {
     return true;
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

@@ -4,7 +4,7 @@
 
 #include <cmath>
 
-namespace cre::sculpt {
+namespace cumadh::sculpt {
 
 void FlattenOp::apply(const BrushInput& input, std::span<Vec3> positions) const {
     const Vec3 n = input.dab.planeNormal;
@@ -17,4 +17,4 @@ void FlattenOp::apply(const BrushInput& input, std::span<Vec3> positions) const 
     }
 }
 
-} // namespace cre::sculpt
+} // namespace cumadh::sculpt

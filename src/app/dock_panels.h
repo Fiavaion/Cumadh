@@ -23,7 +23,7 @@ class QDockWidget;
 class QMainWindow;
 class QWidget;
 
-namespace cre::app {
+namespace cumadh::app {
 
 // Shown, and not moved off screen behind another tab: some of it can be seen.
 bool panelOnScreen(const QDockWidget* dock);
@@ -42,4 +42,4 @@ void showPanel(QDockWidget* dock);
 // window's central widget (the viewport); does nothing when no panel has the focus.
 void closeFocusedPanel(QMainWindow* window);
 
-} // namespace cre::app
+} // namespace cumadh::app

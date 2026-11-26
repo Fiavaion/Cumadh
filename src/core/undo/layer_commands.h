@@ -35,7 +35,7 @@
 #include <string>
 #include <vector>
 
-namespace cre {
+namespace cumadh {
 
 // Common part: the mesh, the level, the label, and the vertices the last undo or redo
 // recomputed.
@@ -183,4 +183,4 @@ class LayerPropertyCommand final : public LayerCommand {
     bool m_applied = false;
 };
 
-} // namespace cre
+} // namespace cumadh

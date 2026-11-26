@@ -9,7 +9,7 @@
 #include <optional>
 #include <utility>
 
-namespace cre {
+namespace cumadh {
 namespace {
 
 constexpr uint32_t kNone = MirrorMap::kNone;
@@ -272,4 +272,4 @@ MirrorResult detectCentreEdge(const Mesh& mesh, int axis, Edge* seed, uint32_t m
     return best;
 }
 
-} // namespace cre
+} // namespace cumadh

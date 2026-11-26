@@ -7,7 +7,7 @@
 
 #include <cstdint>
 
-namespace cre::remesh {
+namespace cumadh::remesh {
 
 struct MeshStats {
     uint64_t quads = 0;
@@ -43,4 +43,4 @@ struct CleanupStats {
 //  * vertices no face uses are removed (the others keep their order).
 CleanupStats cleanQuadMesh(Mesh& mesh);
 
-} // namespace cre::remesh
+} // namespace cumadh::remesh

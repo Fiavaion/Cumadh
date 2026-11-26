@@ -15,7 +15,7 @@
 class QPushButton;
 class QTextBrowser;
 
-namespace cre::app {
+namespace cumadh::app {
 
 class HelpBrowser final : public QWidget {
     Q_OBJECT
@@ -49,4 +49,4 @@ class HelpBrowser final : public QWidget {
     bool m_found = false;
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

@@ -16,7 +16,7 @@
 #include <algorithm>
 #include <vector>
 
-namespace cre::app {
+namespace cumadh::app {
 
 void MainWindow::resizeEvent(QResizeEvent* event) {
     QMainWindow::resizeEvent(event);
@@ -115,4 +115,4 @@ void MainWindow::fitDocksToWidth() {
     resizeDocks(docks, widths, Qt::Horizontal);
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

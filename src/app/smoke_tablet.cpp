@@ -36,7 +36,7 @@ Q_GUI_EXPORT void qt_handleKeyEvent(QWindow* window, QEvent::Type type, int key,
                                     Qt::KeyboardModifiers modifiers, const QString& text = QString(),
                                     bool autorepeat = false, ushort count = 1);
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 constexpr int kTimeoutMs = 60'000;
@@ -213,8 +213,8 @@ void TabletSmokeTest::run() {
         return;
     }
     m_window->pointerInput()->clear();
-    m_pen = makeStylus(QStringLiteral("Cré test pen"), QPointingDevice::PointerType::Pen);
-    m_eraser = makeStylus(QStringLiteral("Cré test pen"), QPointingDevice::PointerType::Eraser);
+    m_pen = makeStylus(QStringLiteral("Cumadh test pen"), QPointingDevice::PointerType::Pen);
+    m_eraser = makeStylus(QStringLiteral("Cumadh test pen"), QPointingDevice::PointerType::Eraser);
 
     // A pen stroke: hover in, touch down, press harder in a wave (including readings
     // above 1 and below 0, which must be clamped), tilt and turn the barrel, lift.
@@ -353,4 +353,4 @@ void TabletSmokeTest::finish(SmokeResult result, const QString& message) {
     QCoreApplication::exit(static_cast<int>(result));
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

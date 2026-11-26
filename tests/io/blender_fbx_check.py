@@ -1,8 +1,8 @@
-"""Imports Cré's FBX export in Blender and compares it with what the exporter wrote.
+"""Imports Cumadh's FBX export in Blender and compares it with what the exporter wrote.
 
 Run by tests/io/blender_fbx_check.cmake as
     blender --background --factory-startup --python blender_fbx_check.py -- <expected.json>
-where expected.json comes from cre_fbx_export_sample (ADR-021). Exits 0 when the import
+where expected.json comes from cumadh_fbx_export_sample (ADR-021). Exits 0 when the import
 matches: one mesh object of the expected name, its vertex and polygon counts, its vertex
 positions and per-corner UVs (within 1e-6), its material, and every texture file reaching
 the Principled BSDF (on the expected input where one is given). Prints what it found.

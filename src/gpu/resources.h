@@ -11,7 +11,7 @@
 typedef struct VmaAllocator_T* VmaAllocator;
 typedef struct VmaAllocation_T* VmaAllocation;
 
-namespace cre::gpu {
+namespace cumadh::gpu {
 
 class Device;
 
@@ -88,4 +88,4 @@ class Image {
     ImageDesc m_desc;
 };
 
-} // namespace cre::gpu
+} // namespace cumadh::gpu

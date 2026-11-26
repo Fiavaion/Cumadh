@@ -22,7 +22,7 @@
 #include <mutex>
 #include <utility>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 // The sculpt mirror's axis, for the dialog's first Symmetry choice.
@@ -367,4 +367,4 @@ void UvController::clear(uv::UvMask mask) {
                tr("No UV %1 is painted on %2.").arg(maskName(mask), name));
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

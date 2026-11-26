@@ -42,7 +42,7 @@
 #include <string>
 #include <vector>
 
-namespace cre {
+namespace cumadh {
 
 // The layer id that names a level's base detail rather than a layer (every layer's id
 // is at least 1).
@@ -146,4 +146,4 @@ inline bool layersOnly(const LayerStack& stack, uint32_t v, Vec3& sum) {
 enum class LayerRefusal { None, Missing, Locked, Hidden, Transparent };
 LayerRefusal layerWriteRefusal(const LayerStack& stack, uint32_t id);
 
-} // namespace cre
+} // namespace cumadh

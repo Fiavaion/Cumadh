@@ -6,7 +6,7 @@
 #include <queue>
 #include <utility>
 
-namespace cre::uv {
+namespace cumadh::uv {
 namespace {
 
 constexpr uint32_t kNone = std::numeric_limits<uint32_t>::max();
@@ -109,4 +109,4 @@ std::vector<Edge> seamPaths(const Mesh& mesh, const Adjacency& adjacency, std::s
     return edges;
 }
 
-} // namespace cre::uv
+} // namespace cumadh::uv

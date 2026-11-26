@@ -40,11 +40,11 @@
 #include <string>
 #include <vector>
 
-namespace cre {
+namespace cumadh {
 class Image;
 }
 
-namespace cre::render {
+namespace cumadh::render {
 
 // Linear RGB radiance, width = 2 x height, top row first.
 struct EquirectImage {
@@ -134,4 +134,4 @@ std::vector<uint16_t> brdfLut(int size = kBrdfLutSize, int samples = kBrdfLutSam
 // The 2D Hammersley point i of n.
 Vec2 hammersley(uint32_t i, uint32_t n);
 
-} // namespace cre::render
+} // namespace cumadh::render

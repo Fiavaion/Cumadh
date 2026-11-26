@@ -20,7 +20,7 @@
 
 #include <memory>
 
-namespace cre::paint {
+namespace cumadh::paint {
 
 class ProjectionOp final : public PaintOp {
   public:
@@ -38,4 +38,4 @@ class ProjectionOp final : public PaintOp {
     PixelProjection m_projection;
 };
 
-} // namespace cre::paint
+} // namespace cumadh::paint

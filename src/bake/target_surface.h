@@ -7,7 +7,7 @@
 //
 // "Smooth Target Model" (Mudbox's default, on): the target is not baked as its flat
 // polygons but as its Catmull-Clark subdivision, `smoothSteps` uniform steps of the same
-// subdivision Cré's levels use (core/multires/subdivision.h: OpenSubdiv, boundary edges
+// subdivision Cumadh's levels use (core/multires/subdivision.h: OpenSubdiv, boundary edges
 // and corners kept, no creases). That is the surface a renderer displaces when the low
 // mesh is subdivided at render time (Blender's Subdivision Surface modifier with
 // "Keep Corners" UVs and the limit surface off, Arnold's catclark subdivision), so
@@ -31,7 +31,7 @@
 #include <string>
 #include <vector>
 
-namespace cre::bake {
+namespace cumadh::bake {
 
 struct TargetSurface {
     Mesh mesh;                 // positions, faces, corners and per-corner UVs
@@ -66,4 +66,4 @@ struct TargetSample {
 };
 TargetSample sampleTarget(const TargetSurface& surface, uint32_t triangle, Vec3 bary);
 
-} // namespace cre::bake
+} // namespace cumadh::bake

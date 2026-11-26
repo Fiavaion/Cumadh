@@ -6,7 +6,7 @@
 
 #include <atomic>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 std::atomic<int> g_validationErrors{0}; // the layer may call back from any thread
@@ -31,4 +31,4 @@ void installValidationErrorCounter(QVulkanInstance& instance) {
 
 int validationErrorCount() { return g_validationErrors.load(); }
 
-} // namespace cre::app
+} // namespace cumadh::app

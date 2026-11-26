@@ -1,7 +1,7 @@
 #pragma once
 
 // Mesh > Remesh… (PRD M5 "QuadriFlow integration" and "Project multires detail from old
-// mesh onto new remeshed base"; ADR-024). Cré extension, PRD M5: Mudbox has no remesher.
+// mesh onto new remeshed base"; ADR-024). Cumadh extension, PRD M5: Mudbox has no remesher.
 //
 // The dialog (remesh_dialog.h), then, when the model has paint, sculpt layers or levels
 // above the source level, a question saying what the remesh does to them (scripted runs do
@@ -29,12 +29,12 @@
 
 class QWidget;
 
-namespace cre {
+namespace cumadh {
 class Command;
 struct SceneObject;
-} // namespace cre
+} // namespace cumadh
 
-namespace cre::app {
+namespace cumadh::app {
 
 class BackgroundJob;
 class LevelController;
@@ -81,4 +81,4 @@ class RemeshController final : public QObject {
     bool m_applying = false; // the level worker is putting a new mesh in
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

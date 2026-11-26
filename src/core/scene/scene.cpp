@@ -5,7 +5,7 @@
 #include <limits>
 #include <utility>
 
-namespace cre {
+namespace cumadh {
 namespace {
 
 constexpr std::size_t kMaxIndexed = std::numeric_limits<uint32_t>::max();
@@ -107,4 +107,4 @@ IndexFit combineObjects(Scene& scene, std::string name) {
     return IndexFit::Fits;
 }
 
-} // namespace cre
+} // namespace cumadh

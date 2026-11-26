@@ -6,7 +6,7 @@
 // The test head is the procedural head proxy of the topological symmetry tests
 // (tests/core/mesh/mirror_test_meshes.h: a quad sphere stretched into a head with a nose
 // and jaw, the face and crown poked into triangle fans, numbering shuffled, mirrored in X
-// only). It is generated, not committed, so it has no licence beyond Cré's own.
+// only). It is generated, not committed, so it has no licence beyond Cumadh's own.
 
 #include "core/mesh/adjacency.h"
 #include "core/mesh/mesh.h"
@@ -18,7 +18,7 @@
 #include <functional>
 #include <vector>
 
-namespace cre::uv_test {
+namespace cumadh::uv_test {
 
 // The acceptance head: a 16 x 16 quad sphere's 1 536 quads, the face and crown poked into
 // fans: 2 610 faces, 1 896 vertices.
@@ -90,4 +90,4 @@ inline std::vector<float> maskWhere(const Mesh& mesh, const std::function<bool(V
     return mask;
 }
 
-} // namespace cre::uv_test
+} // namespace cumadh::uv_test

@@ -11,7 +11,7 @@
 #include <cstdint>
 #include <functional>
 
-namespace cre::bake::testing {
+namespace cumadh::bake::testing {
 
 // An n x n grid of quads in the z = 0 plane over [0, size]^2, counter-clockwise seen
 // from +Z, with UV = (x, y) / size + (uOffset, vOffset) per corner: u along +X, v along +Y.
@@ -31,4 +31,4 @@ MultiresMesh vdmAsset(uint32_t levels);
 // clamped at the borders): how a renderer's linear image texture reads the map.
 Vec3 sampleBilinear(const BakedTile& image, Vec2 uv);
 
-} // namespace cre::bake::testing
+} // namespace cumadh::bake::testing

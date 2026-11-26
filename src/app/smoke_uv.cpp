@@ -31,7 +31,7 @@
 #include <cstdlib>
 #include <cstring>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 constexpr int kWarmupFrames = 5;
@@ -149,8 +149,10 @@ bool UvSmokeTest::load() {
 }
 
 QString UvSmokeTest::idle() const {
+    // The environment is prefiltered on a thread: a frame kept before it arrived differs from
+    // every frame after it (CI, Linux, 2026-11-26).
     return m_window->levels()->busy() || m_window->uv()->busy() || m_window->materials()->loading() ||
-                   m_window->viewport()->scene() == nullptr
+                   m_window->lighting()->environmentBusy() || m_window->viewport()->scene() == nullptr
                ? QStringLiteral("wait")
                : QString();
 }
@@ -471,4 +473,4 @@ void UvSmokeTest::finish(SmokeResult result, const QString& message) {
     QCoreApplication::exit(static_cast<int>(result));
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

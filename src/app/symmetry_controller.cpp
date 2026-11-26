@@ -17,7 +17,7 @@
 #include <cmath>
 #include <utility>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 using Choice = SymmetryController::Choice;
@@ -153,7 +153,7 @@ bool SymmetryController::findCentreEdge() {
     }
     const std::unique_lock<std::timed_mutex> lock = m_viewport->tryLockMeshes();
     if (!lock.owns_lock()) {
-        emit message(tr("Cré is still sculpting; find the centre edge again in a moment."));
+        emit message(tr("Cumadh is still sculpting; find the centre edge again in a moment."));
         return false;
     }
     ObjectState& objectState = state(*object);
@@ -177,7 +177,7 @@ bool SymmetryController::pickAt(QPointF pixel) {
     const Scene* scene = m_viewport->scene();
     const std::unique_lock<std::timed_mutex> lock = m_viewport->tryLockMeshes();
     if (scene == nullptr || !lock.owns_lock()) {
-        emit message(tr("Cré is still sculpting; pick the centre edge again in a moment."));
+        emit message(tr("Cumadh is still sculpting; pick the centre edge again in a moment."));
         return true;
     }
     const QSize size = m_viewport->size();
@@ -254,7 +254,7 @@ sculpt::StrokeSymmetry SymmetryController::strokeSymmetry(std::size_t object, co
         if (!objectState.localCentre) {
             const std::unique_lock<std::timed_mutex> lock = m_viewport->tryLockMeshes();
             if (!lock.owns_lock()) {
-                emit message(tr("Cré is still sculpting; the stroke was not mirrored."));
+                emit message(tr("Cumadh is still sculpting; the stroke was not mirrored."));
                 return symmetry;
             }
             objectState.localCentre = boundsOf(mesh.base().positions).center();
@@ -371,4 +371,4 @@ QString SymmetryController::unmirroredStrokeMessage() const {
         "Edge or Pick Centre Edge.");
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

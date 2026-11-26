@@ -5,28 +5,13 @@
 #include "core/scene/scene.h"
 
 #include <QDir>
-#include <QFile>
 #include <QFileInfo>
 
 #include <algorithm>
 #include <string>
 #include <utility>
 
-namespace cre::app {
-namespace {
-
-// The file names saveBrushLibrary gives `library`'s presets, in order (the same
-// allocation it makes).
-QStringList presetFiles(const sculpt::BrushLibrary& library) {
-    NameAllocator stems;
-    QStringList files;
-    for (const sculpt::BrushPreset& preset : library.presets) {
-        files << QString::fromStdString(stems.allocate(sculpt::presetFileStem(preset.name)) + ".json");
-    }
-    return files;
-}
-
-} // namespace
+namespace cumadh::app {
 
 BrushPresets::BrushPresets(QString folder, QObject* parent)
     : QObject(parent), m_folder(std::move(folder)), m_defaults(sculpt::defaultBrushLibrary()) {}
@@ -113,19 +98,12 @@ bool BrushPresets::remove(const QString& name, QString* error) {
 }
 
 bool BrushPresets::write(const sculpt::BrushLibrary& previous, QString* error) {
-    // The files of the old library go first: the names saveBrushLibrary gives may shift
-    // when a preset is removed, and a file it no longer lists would stay behind.
-    const QDir folder(m_folder);
-    for (const QString& file : presetFiles(previous)) {
-        QFile::remove(folder.filePath(file));
-    }
+    // A failed write must leave the old presets on disk (replaceBrushLibrary).
     std::string message;
-    if (!sculpt::saveBrushLibrary(m_user, toPath(m_folder), message)) {
+    if (!sculpt::replaceBrushLibrary(previous, m_user, toPath(m_folder), message)) {
         if (error != nullptr) {
             *error = QString::fromStdString(message);
         }
-        std::string ignored;
-        sculpt::saveBrushLibrary(previous, toPath(m_folder), ignored); // put the old files back
         return false;
     }
     return true;
@@ -157,4 +135,4 @@ std::optional<QString> BrushPresets::importPreset(const QString& file, QString* 
     return save(std::move(*preset), name, error);
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

@@ -8,7 +8,7 @@
 #include <cmath>
 #include <optional>
 
-namespace cre::bake {
+namespace cumadh::bake {
 
 namespace {
 
@@ -127,4 +127,4 @@ float bestGuessSearchDistance(const Aabb& target, const Aabb& source) {
     return std::max(1.5f * largest, 0.02f * length(target.size()));
 }
 
-} // namespace cre::bake
+} // namespace cumadh::bake

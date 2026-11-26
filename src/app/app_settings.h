@@ -8,10 +8,10 @@
 
 #include <QSettings>
 
-namespace cre::app {
+namespace cumadh::app {
 
 inline QSettings appSettings() {
     return QSettings(configDirectory() + QStringLiteral("/preferences.ini"), QSettings::IniFormat);
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

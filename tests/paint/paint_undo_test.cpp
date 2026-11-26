@@ -13,7 +13,7 @@
 #include <cstring>
 #include <random>
 
-namespace cre::paint {
+namespace cumadh::paint {
 namespace {
 
 using test::makeFixture;
@@ -266,4 +266,4 @@ TEST_CASE("Paint stroke: batching the dabs leaves every texel inside the islands
 }
 
 } // namespace
-} // namespace cre::paint
+} // namespace cumadh::paint

@@ -22,12 +22,13 @@
 #include <optional>
 #include <set>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 // Counting charts needs the mesh's adjacency; past this many faces the panel skips it.
 constexpr std::size_t kMaxFacesForCharts = 500'000;
 constexpr int kRetryMs = 200;
+constexpr qint64 kMaxTilesDrawn = 400; // 10 UDIM columns by 40 rows
 
 } // namespace
 
@@ -99,7 +100,14 @@ void UvLayoutView::redraw() {
     border.setStyle(Qt::DashLine);
     border.setCosmetic(true);
     painter.setPen(border);
-    for (int row = 0; row < rows; ++row) {
+    // Tile borders only for a layout of a sensible size: UVs in pixel units span millions
+    // of "tiles", and one rectangle each froze the window (audit 2026-11-25 M3).
+    const bool drawTiles = qint64{rows} * columns <= kMaxTilesDrawn;
+    if (!drawTiles) {
+        painter.drawRect(QRectF(toWidget(QPointF(m_tiles.x(), m_tiles.y() + rows)),
+                                toWidget(QPointF(m_tiles.x() + columns, m_tiles.y()))));
+    }
+    for (int row = 0; drawTiles && row < rows; ++row) {
         for (int column = 0; column < columns; ++column) {
             const int u = m_tiles.x() + column;
             const int v = m_tiles.y() + row;
@@ -191,6 +199,15 @@ void UvLayoutDock::refresh() {
         m_view->setLayout({}, QRect(0, 0, 1, 1));
         return;
     }
+    // A whole tile index from a UV coordinate. UVs come from files unchecked: one that is
+    // not a number counts as 0, and pixel-unit UVs (0 to 4096) stay within int's range.
+    const auto tileIndex = [](float coordinate, bool up) {
+        if (!std::isfinite(coordinate)) {
+            return 0;
+        }
+        const float bounded = std::clamp(coordinate, -1.0e6f, 1.0e6f);
+        return static_cast<int>(up ? std::ceil(bounded) : std::floor(bounded));
+    };
     std::vector<QLineF> edges;
     edges.reserve(base.corners.size());
     float minU = base.uvs.front().x, maxU = minU, minV = base.uvs.front().y, maxV = minV;
@@ -208,15 +225,15 @@ void UvLayoutDock::refresh() {
         if (face.cornerCount > 0) {
             const Vec2 first = base.uvs[face.firstCorner];
             if (const std::optional<int> tile =
-                    udimTile(static_cast<int>(std::floor(first.x)), static_cast<int>(std::floor(first.y)))) {
+                    udimTile(tileIndex(first.x, false), tileIndex(first.y, false))) {
                 tiles.insert(*tile);
             }
         }
     }
-    const int u0 = static_cast<int>(std::floor(minU));
-    const int v0 = static_cast<int>(std::floor(minV));
-    const int columns = std::max(1, static_cast<int>(std::ceil(maxU)) - u0);
-    const int rows = std::max(1, static_cast<int>(std::ceil(maxV)) - v0);
+    const int u0 = tileIndex(minU, false);
+    const int v0 = tileIndex(minV, false);
+    const int columns = std::max(1, tileIndex(maxU, true) - u0);
+    const int rows = std::max(1, tileIndex(maxV, true) - v0);
     QStringList tileNames;
     for (const int tile : tiles) {
         if (tileNames.size() == 8) {
@@ -248,4 +265,4 @@ void UvLayoutDock::refresh() {
     m_view->setLayout(std::move(edges), QRect(u0, v0, columns, rows));
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

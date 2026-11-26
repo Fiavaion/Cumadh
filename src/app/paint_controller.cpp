@@ -23,7 +23,7 @@
 #include <set>
 #include <utility>
 
-namespace cre::app {
+namespace cumadh::app {
 
 // One scene's paint: an entry per scene object (null until the object has paint), the
 // sink to the render thread and the pool the level worker's flushes share out on. Shared
@@ -83,7 +83,7 @@ PaintController::~PaintController() = default;
 
 void PaintController::onSceneChanged() {
     auto scene = std::make_shared<Scene>();
-    const cre::Scene* shown = m_viewport->scene();
+    const cumadh::Scene* shown = m_viewport->scene();
     scene->objects.resize(shown != nullptr ? shown->objects.size() : 0);
     scene->sink = m_viewport->texturePatchSink();
     scene->jobSink = m_viewport->paintJobSink();
@@ -159,7 +159,7 @@ PaintController::SceneDocuments PaintController::sceneDocuments() const {
 }
 
 std::vector<int> PaintController::udimsOf(std::size_t object) const {
-    const cre::Scene* scene = m_viewport->scene();
+    const cumadh::Scene* scene = m_viewport->scene();
     if (scene == nullptr || object >= scene->objects.size()) {
         return {};
     }
@@ -209,11 +209,11 @@ bool PaintController::adoptDocument(std::size_t object, paint::PaintDocument doc
         return fail(tr("There is no such object to give the paint to."));
     }
     if (!m_levels->idle()) {
-        return fail(tr("Cré is still working on the last command; try again when it has finished."));
+        return fail(tr("Cumadh is still working on the last command; try again when it has finished."));
     }
     const std::unique_lock<std::timed_mutex> lock = m_viewport->tryLockMeshes();
     if (!lock.owns_lock()) {
-        return fail(tr("Cré is still working on the last command; try again when it has finished."));
+        return fail(tr("Cumadh is still working on the last command; try again when it has finished."));
     }
     const std::vector<int> udims = udimsOf(object);
     auto paint = std::make_shared<PaintObject>();
@@ -319,7 +319,7 @@ std::optional<std::size_t> PaintController::targetObject() const { return m_leve
 
 QString PaintController::objectName() const {
     const std::optional<std::size_t> object = targetObject();
-    const cre::Scene* scene = m_viewport->scene();
+    const cumadh::Scene* scene = m_viewport->scene();
     return object && scene != nullptr ? QString::fromStdString(scene->objects[*object].name) : QString();
 }
 
@@ -346,7 +346,7 @@ bool PaintController::setupChannel(int side, const paint::TextureFormat& format,
         return fail(tr("There is no object to paint."));
     }
     if (!m_levels->idle()) {
-        return fail(tr("Cré is still working on the last command; try again when it has finished."));
+        return fail(tr("Cumadh is still working on the last command; try again when it has finished."));
     }
     const std::vector<int> udims = targetUdims();
     if (udims.empty()) {
@@ -358,7 +358,7 @@ bool PaintController::setupChannel(int side, const paint::TextureFormat& format,
     }
     const std::unique_lock<std::timed_mutex> lock = m_viewport->tryLockMeshes();
     if (!lock.owns_lock()) {
-        return fail(tr("Cré is still working on the last command; try again when it has finished."));
+        return fail(tr("Cumadh is still working on the last command; try again when it has finished."));
     }
     std::shared_ptr<PaintObject>& paint = m_scene->objects[*object];
     if (!paint) {
@@ -500,6 +500,15 @@ void PaintController::mergeDown() {
     const std::optional<std::size_t> index = channel->indexOf(layer);
     if (!index || *index == 0) {
         emit message(tr("There is no paint layer below this one to merge into."));
+        return;
+    }
+    // Merging would paint a locked layer, or bring a hidden layer's paint into view.
+    if (channel->layers()[*index - 1].locked) {
+        emit message(tr("The paint layer below is locked: unlock it to merge into it."));
+        return;
+    }
+    if (!channel->layers()[*index].visible) {
+        emit message(tr("This paint layer is hidden: show it to merge it down."));
         return;
     }
     const uint32_t below = channel->layers()[*index - 1].id;
@@ -702,4 +711,4 @@ PaintController::makeStroke(std::size_t object, const Camera& camera,
                                             std::move(settings), camera, scene->sink, std::move(notice));
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

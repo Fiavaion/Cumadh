@@ -1,4 +1,4 @@
-// Upgrading older .cre manifests (project_migrate.h, ADR-028).
+// Upgrading older .cumadh manifests (project_migrate.h, ADR-028).
 
 #include "io/project/project_migrate.h"
 
@@ -7,7 +7,7 @@
 #include <algorithm>
 #include <array>
 
-namespace cre::io::project {
+namespace cumadh::io::project {
 
 namespace {
 
@@ -84,4 +84,4 @@ bool migrateManifest(json::Value& manifest, int version, int target, std::span<c
     return true;
 }
 
-} // namespace cre::io::project
+} // namespace cumadh::io::project

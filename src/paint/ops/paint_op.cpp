@@ -7,7 +7,7 @@
 #include "paint/ops/paint_brush_op.h"
 #include "paint/ops/projection_op.h"
 
-namespace cre::paint {
+namespace cumadh::paint {
 
 std::unique_ptr<PaintOp> makePaintOp(const PaintSettings& settings, const Camera& camera, int side) {
     switch (settings.brush) {
@@ -22,4 +22,4 @@ std::unique_ptr<PaintOp> makePaintOp(const PaintSettings& settings, const Camera
     return std::make_unique<PaintBrushOp>(settings.colour);
 }
 
-} // namespace cre::paint
+} // namespace cumadh::paint

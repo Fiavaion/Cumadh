@@ -72,12 +72,12 @@
 #include <string>
 #include <thread>
 
-namespace cre {
+namespace cumadh {
 class MultiresMesh;
 struct VertexPatch;
-} // namespace cre
+} // namespace cumadh
 
-namespace cre::sculpt {
+namespace cumadh::sculpt {
 
 // One recorded pointer sample on its way to the worker.
 struct StrokeSample {
@@ -248,4 +248,4 @@ class StrokeWorker {
     std::thread m_thread; // last: starts after every member above exists
 };
 
-} // namespace cre::sculpt
+} // namespace cumadh::sculpt

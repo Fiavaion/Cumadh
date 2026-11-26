@@ -10,7 +10,7 @@
 #include <cmath>
 #include <cstring>
 
-namespace cre::render {
+namespace cumadh::render {
 namespace {
 
 float srgbToLinear(float c) { return c <= 0.04045f ? c / 12.92f : std::pow((c + 0.055f) / 1.055f, 2.4f); }
@@ -321,4 +321,4 @@ void BlockPyramid::takeRegions(std::vector<TextureRegion>& out) {
     }
 }
 
-} // namespace cre::render
+} // namespace cumadh::render

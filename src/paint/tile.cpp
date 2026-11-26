@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cstring>
 
-namespace cre::paint {
+namespace cumadh::paint {
 namespace {
 
 template <typename T>
@@ -68,4 +68,4 @@ bool sameContent(const Tile* a, const Tile* b) {
     return *a == *b;
 }
 
-} // namespace cre::paint
+} // namespace cumadh::paint

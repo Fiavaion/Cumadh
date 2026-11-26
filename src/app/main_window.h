@@ -13,11 +13,11 @@ class QLabel;
 class QMenu;
 class QVulkanInstance;
 
-namespace cre::render {
+namespace cumadh::render {
 struct DisplayOptions;
 }
 
-namespace cre::app {
+namespace cumadh::app {
 
 class AlphaShelf;
 class AutosaveController;
@@ -215,7 +215,7 @@ class MainWindow final : public QMainWindow {
     // panel (PRD M5, ADR-025). After the paint panels (Auto UV asks before replacing UVs
     // under paint).
     void createUvPanels();
-    // main_window_guides.cpp: Mesh > Guide Curves (Cré extension, PRD M5, ADR-026). After the
+    // main_window_guides.cpp: Mesh > Guide Curves (Cumadh extension, PRD M5, ADR-026). After the
     // paint panels (drawing curves and painting exclude each other).
     void createGuideCommands(QMenu* meshMenu);
     // main_window_help.cpp: the Help menu (User Guide, Hotkeys, Start Tutorial) and the
@@ -233,7 +233,8 @@ class MainWindow final : public QMainWindow {
     void importMeshWithDialog();
     void showPreferences();
     // main_window_recovery.cpp.
-    void applyAutosavePreferences(const AutosavePreferences& preferences);
+    // Whether the preferences file was written.
+    bool applyAutosavePreferences(const AutosavePreferences& preferences);
     void offerRecovery();
     void recover(const RecoveryCandidate& candidate);
     void syncDisplayOptions();
@@ -307,4 +308,4 @@ class MainWindow final : public QMainWindow {
     HelpBrowser* m_helpBrowser = nullptr;
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

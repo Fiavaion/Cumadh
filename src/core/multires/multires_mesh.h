@@ -65,7 +65,7 @@
 #include <string>
 #include <vector>
 
-namespace cre {
+namespace cumadh {
 
 class BaseBvh;
 
@@ -293,4 +293,4 @@ class MultiresMesh {
     uint64_t m_uvGeneration = 0;
 };
 
-} // namespace cre
+} // namespace cumadh

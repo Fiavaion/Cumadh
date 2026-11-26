@@ -4,7 +4,7 @@
 #include <cmath>
 #include <utility>
 
-namespace cre {
+namespace cumadh {
 
 // ---- UndoStack -----------------------------------------------------------------
 
@@ -176,4 +176,4 @@ std::size_t undoBudgetForRam(uint64_t ramBytes, double fraction) {
     return static_cast<std::size_t>(bytes);
 }
 
-} // namespace cre
+} // namespace cumadh

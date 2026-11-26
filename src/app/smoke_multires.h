@@ -1,6 +1,6 @@
 #pragma once
 
-// `cre --smoke-multires <mesh> [--smoke-output <dir>]`: subdivision levels in the real
+// `cumadh --smoke-multires <mesh> [--smoke-output <dir>]`: subdivision levels in the real
 // application (PRD M2, MUDBOX_PARITY §7 and §8).
 //
 // Keys go through Qt's input pipeline and shortcut map as in `--smoke-nav`: Shift+D
@@ -29,7 +29,7 @@
 #include <functional>
 #include <vector>
 
-namespace cre::app {
+namespace cumadh::app {
 
 class MainWindow;
 struct ReadbackImage;
@@ -86,4 +86,4 @@ class MultiresSmokeTest final : public QObject {
     QStringList m_log;
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

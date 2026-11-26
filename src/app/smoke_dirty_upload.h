@@ -1,6 +1,6 @@
 #pragma once
 
-// `cre --smoke-dirty-upload <mesh>`: partial GPU updates of a sculpted level (PRD M2
+// `cumadh --smoke-dirty-upload <mesh>`: partial GPU updates of a sculpted level (PRD M2
 // "partial GPU buffer updates", ARCHITECTURE §6, ADR-009), in the real viewport.
 //
 // The mesh is subdivided to level 3 and shown without grid or ground. Then, twice
@@ -28,7 +28,7 @@
 #include <functional>
 #include <vector>
 
-namespace cre::app {
+namespace cumadh::app {
 
 class MainWindow;
 
@@ -75,4 +75,4 @@ class DirtyUploadSmokeTest final : public QObject {
     QStringList m_log;
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

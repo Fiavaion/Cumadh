@@ -20,6 +20,7 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
+#include <QMessageBox>
 #include <QPushButton>
 #include <QSpinBox>
 #include <QStandardPaths>
@@ -28,7 +29,7 @@
 #include <memory>
 #include <mutex>
 
-namespace cre::app {
+namespace cumadh::app {
 
 namespace {
 
@@ -149,6 +150,7 @@ void ExportDialog::browse() {
     const QString path = QFileDialog::getSaveFileName(this, tr("Export"), m_path->text(), filter);
     if (!path.isEmpty()) {
         m_path->setText(QDir::toNativeSeparators(path));
+        m_confirmed = m_path->text();
         formatChanged();
     }
 }
@@ -186,11 +188,18 @@ void ExportDialog::accept() {
         problem = tr("The folder %1 does not exist.").arg(QFileInfo(path).absolutePath());
     }
     m_problem->setText(problem);
-    if (problem.isEmpty()) {
-        QDialog::accept();
-    } else {
+    if (!problem.isEmpty()) {
         m_problem->setFocus();
+        return;
     }
+    // A typed path gets the question Browse's dialog asks (audit 2026-11-25 M6).
+    if (QFileInfo::exists(path) && m_path->text() != m_confirmed &&
+        QMessageBox::question(this, tr("Export"),
+                              tr("%1 already exists. Replace it?").arg(QFileInfo(path).fileName()),
+                              QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes) {
+        return;
+    }
+    QDialog::accept();
 }
 
 // ---- ExportController ----
@@ -285,4 +294,4 @@ void ExportController::shutDown() {
     }
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

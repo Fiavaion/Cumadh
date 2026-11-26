@@ -4,8 +4,8 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
-using cre::Vec2;
-using cre::Vec3;
+using cumadh::Vec2;
+using cumadh::Vec3;
 
 TEST_CASE("Vec3 arithmetic is component-wise", "[math]") {
     const Vec3 a{1.0f, 2.0f, 3.0f};

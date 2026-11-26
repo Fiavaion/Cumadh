@@ -17,7 +17,7 @@
 #include <string_view>
 #include <vector>
 
-namespace cre::io {
+namespace cumadh::io {
 
 inline constexpr std::string_view kUdimToken = "<UDIM>";
 
@@ -40,4 +40,4 @@ struct UdimTileFile {
 std::optional<std::vector<UdimTileFile>> findUdimTiles(const std::filesystem::path& pattern,
                                                        std::string& error);
 
-} // namespace cre::io
+} // namespace cumadh::io

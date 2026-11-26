@@ -2,7 +2,7 @@
 
 // GPU timestamps around ranges of recorded commands: how long the GPU itself spent on
 // a frame, independent of presentation and vsync (the viewport benchmark,
-// `cre --bench-render`).
+// `cumadh --bench-render`).
 //
 // A pool of `slotCount` slots, each a pair of timestamp queries. Use one slot per frame in
 // flight: begin() and end() bracket the frame's commands, and once that frame's
@@ -16,7 +16,7 @@
 #include <string>
 #include <vector>
 
-namespace cre::gpu {
+namespace cumadh::gpu {
 
 class Device;
 
@@ -48,4 +48,4 @@ class TimestampQueries {
     std::vector<bool> m_written;
 };
 
-} // namespace cre::gpu
+} // namespace cumadh::gpu

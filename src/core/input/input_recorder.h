@@ -14,7 +14,7 @@
 #include <cstdint>
 #include <vector>
 
-namespace cre::input {
+namespace cumadh::input {
 
 class InputRecorder {
   public:
@@ -51,4 +51,4 @@ class InputRecorder {
     uint64_t m_total = 0;
 };
 
-} // namespace cre::input
+} // namespace cumadh::input

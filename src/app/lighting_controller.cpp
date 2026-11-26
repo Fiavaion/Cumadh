@@ -11,10 +11,11 @@
 #include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
+#include <QSaveFile>
 
 #include <spdlog/spdlog.h>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 // Wider sources are halved down to this before prefiltering: the mirror level is 512
@@ -152,10 +153,12 @@ void LightingController::finished(std::shared_ptr<const render::EnvironmentMaps>
 }
 
 bool LightingController::saveRig(const QString& path, QString* error) const {
-    QFile file(path);
+    // QSaveFile: the old file stays until the new one is whole on disk (audit 2026-11-25 M5).
+    QSaveFile file(path);
     const std::string text = json::write(lightRigToJson(m_rig));
-    if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate) ||
-        file.write(text.data(), static_cast<qint64>(text.size())) != static_cast<qint64>(text.size())) {
+    if (!file.open(QIODevice::WriteOnly) ||
+        file.write(text.data(), static_cast<qint64>(text.size())) != static_cast<qint64>(text.size()) ||
+        !file.commit()) {
         if (error != nullptr) {
             *error = tr("%1 could not be written.").arg(QFileInfo(path).fileName());
         }
@@ -175,7 +178,7 @@ bool LightingController::loadRig(const QString& path, QString* error) {
     }
     if (!rig) {
         if (error != nullptr) {
-            *error = tr("%1 is not a light rig Cré can read: %2")
+            *error = tr("%1 is not a light rig Cumadh can read: %2")
                          .arg(QFileInfo(path).fileName(), QString::fromStdString(why));
         }
         return false;
@@ -189,4 +192,4 @@ bool LightingController::loadRig(const QString& path, QString* error) {
     return true;
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

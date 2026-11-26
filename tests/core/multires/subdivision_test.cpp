@@ -17,14 +17,14 @@
 #include <vector>
 
 using Catch::Matchers::ContainsSubstring;
-using cre::Mesh;
-using cre::Vec2;
-using cre::Vec3;
+using cumadh::Mesh;
+using cumadh::Vec2;
+using cumadh::Vec3;
 
 namespace {
 
-bool near(Vec3 a, Vec3 b, float tolerance = 1e-5f) { return cre::length(a - b) <= tolerance; }
-bool near(Vec2 a, Vec2 b, float tolerance = 1e-5f) { return cre::length(a - b) <= tolerance; }
+bool near(Vec3 a, Vec3 b, float tolerance = 1e-5f) { return cumadh::length(a - b) <= tolerance; }
+bool near(Vec2 a, Vec2 b, float tolerance = 1e-5f) { return cumadh::length(a - b) <= tolerance; }
 
 // The cube [-1, 1]^3, six quads wound counter-clockwise from outside, with one UV
 // island per face (the unit square), so every vertex sits on a UV seam.
@@ -67,8 +67,8 @@ Mesh grid(int n) {
     return mesh;
 }
 
-cre::LevelCounts countsOf(const Mesh& mesh) {
-    return {mesh.positions.size(), cre::uniqueEdges(mesh).size(), mesh.faces.size(), mesh.corners.size(),
+cumadh::LevelCounts countsOf(const Mesh& mesh) {
+    return {mesh.positions.size(), cumadh::uniqueEdges(mesh).size(), mesh.faces.size(), mesh.corners.size(),
             !mesh.uvs.empty()};
 }
 
@@ -77,18 +77,18 @@ cre::LevelCounts countsOf(const Mesh& mesh) {
 TEST_CASE("Subdivision: Catmull-Clark counts on a cube and a quad sphere", "[core][multires]") {
     // A closed all-quad genus-0 surface has V = F + 2; each step multiplies F by 4.
     for (const uint32_t n : {1u, 4u}) {
-        Mesh level = cre::makeQuadSphere(n);
+        Mesh level = cumadh::makeQuadSphere(n);
         for (int k = 1; k <= 3; ++k) {
-            const cre::LevelCounts predicted = cre::refinedCounts(countsOf(level));
-            const cre::SubdivisionResult result = cre::subdivide(level, level.positions);
+            const cumadh::LevelCounts predicted = cumadh::refinedCounts(countsOf(level));
+            const cumadh::SubdivisionResult result = cumadh::subdivide(level, level.positions);
             REQUIRE(result.ok());
-            CHECK(result.coarseEdges == cre::uniqueEdges(level).size());
+            CHECK(result.coarseEdges == cumadh::uniqueEdges(level).size());
             level = result.mesh;
             const uint64_t faces = 6ull * n * n * (1ull << (2 * k));
             CHECK(level.faces.size() == faces);
             CHECK(level.positions.size() == faces + 2);
             CHECK(level.corners.size() == 4 * faces);
-            for (const cre::Face& face : level.faces) {
+            for (const cumadh::Face& face : level.faces) {
                 REQUIRE(face.cornerCount == 4);
             }
             CHECK(countsOf(level) == predicted); // edges too: E' = 2E + C
@@ -99,7 +99,7 @@ TEST_CASE("Subdivision: Catmull-Clark counts on a cube and a quad sphere", "[cor
 TEST_CASE("Subdivision: the cube's corners move to Catmull-Clark's (Q + 2R + (n - 3)P) / n",
           "[core][multires]") {
     const Mesh coarse = cube(false);
-    const cre::SubdivisionResult result = cre::subdivide(coarse, coarse.positions);
+    const cumadh::SubdivisionResult result = cumadh::subdivide(coarse, coarse.positions);
     REQUIRE(result.ok());
     // Children of vertices come first, in the same order. A cube corner has valence 3:
     // face points average Q = (1/3)(1,1,1), edge midpoints R = (2/3)(1,1,1), so the
@@ -119,7 +119,7 @@ TEST_CASE("Subdivision: the cube's corners move to Catmull-Clark's (Q + 2R + (n 
 
 TEST_CASE("Subdivision: open borders keep their corners (VTX_BOUNDARY_EDGE_AND_CORNER)", "[core][multires]") {
     const Mesh coarse = grid(2);
-    const cre::SubdivisionResult result = cre::subdivide(coarse, coarse.positions);
+    const cumadh::SubdivisionResult result = cumadh::subdivide(coarse, coarse.positions);
     REQUIRE(result.ok());
     for (const uint32_t corner : {0u, 2u, 6u, 8u}) {
         CHECK(result.mesh.positions[corner] == coarse.positions[corner]);
@@ -137,7 +137,7 @@ TEST_CASE("Subdivision: UVs are face-varying, with island corners pinned", "[cor
         // UV = position / 2 on the coarse grid, and the flat grid stays linear, so the
         // refined UVs must equal the refined positions / 2 at every corner.
         const Mesh coarse = grid(2);
-        const cre::SubdivisionResult result = cre::subdivide(coarse, coarse.positions);
+        const cumadh::SubdivisionResult result = cumadh::subdivide(coarse, coarse.positions);
         REQUIRE(result.ok());
         const Mesh& fine = result.mesh;
         REQUIRE(fine.uvs.size() == fine.corners.size());
@@ -156,7 +156,7 @@ TEST_CASE("Subdivision: UVs are face-varying, with island corners pinned", "[cor
                 coarse.uvs[c] = {0.6f, 0.5f};
             }
         }
-        const cre::SubdivisionResult result = cre::subdivide(coarse, coarse.positions);
+        const cumadh::SubdivisionResult result = cumadh::subdivide(coarse, coarse.positions);
         REQUIRE(result.ok());
         const Mesh& fine = result.mesh;
         for (std::size_t c = 0; c < fine.corners.size(); ++c) {
@@ -171,7 +171,7 @@ TEST_CASE("Subdivision: UVs are face-varying, with island corners pinned", "[cor
     }
     SECTION("seams stay seams and island corners stay where they were") {
         const Mesh coarse = cube(true);
-        const cre::SubdivisionResult result = cre::subdivide(coarse, coarse.positions);
+        const cumadh::SubdivisionResult result = cumadh::subdivide(coarse, coarse.positions);
         REQUIRE(result.ok());
         const Mesh& fine = result.mesh;
         REQUIRE(fine.uvs.size() == fine.corners.size());
@@ -205,26 +205,26 @@ TEST_CASE("Subdivision: UVs are face-varying, with island corners pinned", "[cor
 }
 
 TEST_CASE("Subdivision: smoothInto gives the positions subdivide gives", "[core][multires]") {
-    Mesh coarse = cre::makeQuadSphere(3);
-    const Mesh fine = cre::subdivide(coarse, coarse.positions).mesh;
+    Mesh coarse = cumadh::makeQuadSphere(3);
+    const Mesh fine = cumadh::subdivide(coarse, coarse.positions).mesh;
     for (Vec3& p : coarse.positions) {
         p = Vec3{p.x * 1.5f, p.y, p.z - 0.25f};
     }
-    const cre::SubdivisionResult expected = cre::subdivide(coarse, coarse.positions);
+    const cumadh::SubdivisionResult expected = cumadh::subdivide(coarse, coarse.positions);
     std::vector<Vec3> smoothed(fine.positions.size());
     std::string error;
-    REQUIRE(cre::smoothInto(coarse, coarse.positions, smoothed, error));
+    REQUIRE(cumadh::smoothInto(coarse, coarse.positions, smoothed, error));
     CHECK(smoothed == expected.mesh.positions);
 
     std::vector<Vec3> wrongSize(fine.positions.size() + 1);
-    CHECK_FALSE(cre::smoothInto(coarse, coarse.positions, wrongSize, error));
+    CHECK_FALSE(cumadh::smoothInto(coarse, coarse.positions, wrongSize, error));
     CHECK_THAT(error, ContainsSubstring("does not belong"));
 }
 
 TEST_CASE("Subdivision: refuses faces with fewer than three corners", "[core][multires]") {
     Mesh mesh = cube(false);
     mesh.addFace({0, 1});
-    const cre::SubdivisionResult result = cre::subdivide(mesh, mesh.positions);
+    const cumadh::SubdivisionResult result = cumadh::subdivide(mesh, mesh.positions);
     CHECK_FALSE(result.ok());
     CHECK_THAT(result.error, ContainsSubstring("fewer than three corners"));
 }

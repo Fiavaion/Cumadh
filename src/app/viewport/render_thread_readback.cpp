@@ -15,7 +15,7 @@
 #include <string>
 #include <utility>
 
-namespace cre::app {
+namespace cumadh::app {
 
 void RenderThread::requestReadback() {
     const std::lock_guard lock(m_mutex);
@@ -99,4 +99,4 @@ void RenderThread::decodeReadback() {
     m_readbackReady = true;
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

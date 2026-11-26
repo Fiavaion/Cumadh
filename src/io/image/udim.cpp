@@ -5,7 +5,7 @@
 #include <algorithm>
 #include <system_error>
 
-namespace cre::io {
+namespace cumadh::io {
 namespace {
 
 std::string utf8Name(const std::filesystem::path& path) {
@@ -93,4 +93,4 @@ std::optional<std::vector<UdimTileFile>> findUdimTiles(const std::filesystem::pa
     return tiles;
 }
 
-} // namespace cre::io
+} // namespace cumadh::io

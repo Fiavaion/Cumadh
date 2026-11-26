@@ -4,7 +4,7 @@
 
 #include <algorithm>
 
-namespace cre {
+namespace cumadh {
 namespace {
 
 // Packs (row, value) into one 64-bit key so that sorting the keys sorts by row first,
@@ -119,4 +119,4 @@ Adjacency buildAdjacency(const Mesh& mesh) {
     return adj;
 }
 
-} // namespace cre
+} // namespace cumadh

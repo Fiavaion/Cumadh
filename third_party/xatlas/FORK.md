@@ -1,13 +1,13 @@
-# Cré's fork of xatlas
+# Cumadh's fork of xatlas
 
 A light fork, allowed by ADR-025 only because Auto UV needs two things stock xatlas has no
-input for. Every change is marked `Cré fork` in `xatlas.h` / `xatlas.cpp`. Nothing else in
+input for. Every change is marked `Cumadh fork` in `xatlas.h` / `xatlas.cpp`. Nothing else in
 xatlas is changed: its chart metrics, parameterisation (LSCM, piecewise fallback) and packer
 are used as they are.
 
 ## Why
 
-1. **Polygons must not be split between charts.** Cré meshes are polygon meshes (quads above
+1. **Polygons must not be split between charts.** Cumadh meshes are polygon meshes (quads above
    all) with one UV per face corner. xatlas triangulates polygons and grows charts triangle
    by triangle, so a quad's two triangles can end up in different charts, which a per-corner
    UV of one quad cannot express.
@@ -32,5 +32,5 @@ are used as they are.
   and `ChartGroup::createMesh` copies them into each chart group's mesh.
 
 Not covered by the fork: xatlas's piecewise fallback (charts whose LSCM parameterisation is
-invalid are re-grown triangle by triangle) can still split a polygon. Cré detects and repairs
+invalid are re-grown triangle by triangle) can still split a polygon. Cumadh detects and repairs
 that case after unwrapping (`src/uv/unwrap.cpp`, counted in `UnwrapResult::repairedFaces`).

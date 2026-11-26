@@ -12,7 +12,7 @@
 #include <limits>
 #include <utility>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 // Pixels between the points cast along a stroke: dense enough that the curve's chords stay
@@ -214,4 +214,4 @@ std::unique_ptr<Command> GuideStrokeJob::finishErase() {
                                                 kEraseGuideCurvesLabel);
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

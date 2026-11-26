@@ -45,7 +45,7 @@
 #include <span>
 #include <vector>
 
-namespace cre::sculpt {
+namespace cumadh::sculpt {
 
 struct Dab {
     Vec2 position;         // screen pixels, as PointerSample::position
@@ -108,4 +108,4 @@ class StrokeSampler {
 // The whole stroke at once: add() of every sample, then finish().
 std::vector<Dab> sampleStroke(std::span<const input::PointerSample> samples, const BrushPreset& preset);
 
-} // namespace cre::sculpt
+} // namespace cumadh::sculpt

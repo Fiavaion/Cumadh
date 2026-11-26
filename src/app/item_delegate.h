@@ -1,6 +1,6 @@
 #pragma once
 
-// The item delegate for every item view in Cré (lists and tables): a selection and a
+// The item delegate for every item view in Cumadh (lists and tables): a selection and a
 // keyboard focus frame that stand out in every style and colour scheme
 // (.claude/rules/accessibility.md: 3:1 for UI indicators, 4.5:1 for text; "a visible
 // focus indicator on every focusable widget").
@@ -13,13 +13,13 @@
 // reaches 4.5:1 on that fill. Unselected cells, hover included, are left to the style,
 // so hover stays faint and clearly different from the selection.
 //
-// A check box in a selected cell is drawn by the delegate with Cré's indicator
+// A check box in a selected cell is drawn by the delegate with Cumadh's indicator
 // (check_indicator.h) from the view's colours before the selection: on the view's Base
 // colour, outlined in its text colour, filled with the selection fill and ticked in
 // black or white when checked. Through the style it would take the selection's text
 // colour as its outline, which can be the Base colour itself. Unselected rows get the
 // same indicator through the application's style (CheckIndicatorStyle).
-// (cre --smoke-stamps measures the tick, check_box_checks.h.)
+// (cumadh --smoke-stamps measures the tick, check_box_checks.h.)
 //
 // The same style draws no focus frame on the current item of a focused view, so Tab
 // into a list showed nothing. The delegate draws its own, in every style: a frame
@@ -27,7 +27,7 @@
 // fill (at least 4.58:1, see selectionText). The style's own focus rectangle is turned
 // off so no style draws two.
 //
-// Install it on every item view with installItemDelegate(); `cre --smoke-nav` checks
+// Install it on every item view with installItemDelegate(); `cumadh --smoke-nav` checks
 // that each view has it and that focusing each view visibly changes it.
 
 #include <QColor>
@@ -36,7 +36,7 @@
 
 class QAbstractItemView;
 
-namespace cre::app {
+namespace cumadh::app {
 
 // The selection fill for `group`: Highlight, adjusted to reach 3:1 against Base.
 QColor selectionFill(const QPalette& palette, QPalette::ColorGroup group);
@@ -62,4 +62,4 @@ class ItemDelegate final : public QStyledItemDelegate {
 // Gives `view` an ItemDelegate (owned by the view).
 void installItemDelegate(QAbstractItemView* view);
 
-} // namespace cre::app
+} // namespace cumadh::app

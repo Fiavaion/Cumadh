@@ -6,7 +6,7 @@
 #include <cmath>
 #include <cstdint>
 
-namespace cre {
+namespace cumadh {
 namespace {
 
 // A projected tangent shorter than this fraction of its edge counts as vanished.
@@ -79,4 +79,4 @@ void computeTangentFrames(const Mesh& topology, std::span<const Vec3> positions,
     }
 }
 
-} // namespace cre
+} // namespace cumadh

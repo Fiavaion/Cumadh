@@ -8,7 +8,7 @@
 #include <iterator>
 #include <utility>
 
-namespace cre {
+namespace cumadh {
 namespace {
 
 std::vector<uint32_t> unite(const std::vector<uint32_t>& a, const std::vector<uint32_t>& b) {
@@ -388,4 +388,4 @@ std::size_t LayerPropertyCommand::byteSize() const {
     return sizeof(*this) + commonBytes() + m_before.name.capacity() + m_after.name.capacity();
 }
 
-} // namespace cre
+} // namespace cumadh

@@ -26,7 +26,7 @@
 
 #include <algorithm>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 constexpr int kSliderMaxSize = 500;
@@ -281,4 +281,4 @@ void PaintToolsDock::syncChannel() {
     }
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

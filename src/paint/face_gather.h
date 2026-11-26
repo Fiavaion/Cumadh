@@ -15,16 +15,16 @@
 #include <cstdint>
 #include <vector>
 
-namespace cre {
+namespace cumadh {
 struct Mesh;
 class LevelBvh;
-} // namespace cre
+} // namespace cumadh
 
-namespace cre::paint {
+namespace cumadh::paint {
 
 // Appends to `faces` every face of `level` (the mesh `bvh` was built for) whose box is
 // within `radius` of `centre`.
 void gatherFaces(const LevelBvh& bvh, const Mesh& level, Vec3 centre, float radius,
                  std::vector<uint32_t>& faces);
 
-} // namespace cre::paint
+} // namespace cumadh::paint

@@ -2,7 +2,7 @@
 
 #include <array>
 
-namespace cre::paint {
+namespace cumadh::paint {
 namespace {
 
 struct ModeInfo {
@@ -48,4 +48,4 @@ std::optional<BlendMode> blendModeFromId(std::string_view id) {
     return std::nullopt;
 }
 
-} // namespace cre::paint
+} // namespace cumadh::paint

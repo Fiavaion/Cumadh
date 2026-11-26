@@ -1,3 +1,3 @@
 - [Lean verification](lean-verification.md) — tiered testing; no per-slice full matrix; review fixes blockers-only
 - [Milestone gate exception](milestone-gate-exception.md) — next milestone may start when only hands-on hardware checks remain
-- [Cré project setup](cre-project-setup.md) — local toolchain paths (vcpkg, Vulkan SDK, clang-format), Qt build times, CI uses prebuilt Qt
+- [Cumadh project setup](cumadh-project-setup.md) — local toolchain paths (vcpkg, Vulkan SDK, clang-format), Qt build times, CI uses prebuilt Qt

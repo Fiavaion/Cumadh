@@ -11,7 +11,7 @@ shows a model's UVs.
 ## Paint mode
 
 Press **P** (Paint > Paint Mode). While paint mode is on, strokes paint instead of
-sculpting. Cré switches the viewport to lit shading so you can see the paint, and opens the
+sculpting. Cumadh switches the viewport to lit shading so you can see the paint, and opens the
 Paint Tools, Material and Lights panels. Choose a sculpt brush (or press P again) to sculpt
 again.
 
@@ -62,7 +62,7 @@ green (Y down)** for DirectX-style normal maps, Emissive an **Intensity**. **Sav
 and **Load Material…** keep materials as files. Painted channels replace the texture in the
 viewport.
 
-Materials show only in lit shading: **View > Lit Shading (PBR)** (`L`). Without it, Cré shows
+Materials show only in lit shading: **View > Lit Shading (PBR)** (`L`). Without it, Cumadh shows
 the model in a plain clay look (matcap), which is best for sculpting.
 
 ## Lights

@@ -5,7 +5,7 @@
 #include <cmath>
 #include <unordered_map>
 
-namespace cre {
+namespace cumadh {
 namespace {
 
 constexpr double kTwoPi = 6.283185307179586;
@@ -178,4 +178,4 @@ std::vector<std::vector<Vec3>> testHeadLoops(uint32_t points) {
     return result;
 }
 
-} // namespace cre
+} // namespace cumadh

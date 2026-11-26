@@ -9,7 +9,7 @@
 
 #include <algorithm>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 // QStatusBar's own margins around the message.
@@ -92,4 +92,4 @@ void StatusBar::updateTexts() {
     setAccessibleDescription(elided ? message : QString());
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

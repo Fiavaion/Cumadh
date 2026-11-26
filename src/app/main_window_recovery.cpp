@@ -1,5 +1,5 @@
 // MainWindow's autosave and crash recovery (PRD M6 "Autosave + crash recovery"; ADR-028;
-// a Cré extension: Mudbox has no autosave or recovery, MUDBOX_PARITY specifies none).
+// a Cumadh extension: Mudbox has no autosave or recovery, MUDBOX_PARITY specifies none).
 
 #include "app/autosave_controller.h"
 #include "app/level_controller.h"
@@ -16,7 +16,7 @@
 
 #include <memory>
 
-namespace cre::app {
+namespace cumadh::app {
 
 RecoveryDialog* MainWindow::recoveryDialog() const { return m_recoveryDialog; }
 
@@ -31,19 +31,20 @@ void MainWindow::startSession(RecoverySession* session) {
         // Without its marker the session takes no autosaves (recovery.h): said once, not
         // left silent (review F4).
         //: %1 a folder
-        statusBar()->showMessage(
-            tr("Autosave is off: Cré could not create its session file in %1.").arg(session->markerFailure()),
-            60'000);
+        statusBar()->showMessage(tr("Autosave is off: Cumadh could not create its session file in %1.")
+                                     .arg(session->markerFailure()),
+                                 60'000);
     }
     // Once the window is shown and the event loop runs, so the prompt comes up over it.
     QTimer::singleShot(0, this, &MainWindow::offerRecovery);
 }
 
-void MainWindow::applyAutosavePreferences(const AutosavePreferences& preferences) {
-    saveAutosavePreferences(preferences);
+bool MainWindow::applyAutosavePreferences(const AutosavePreferences& preferences) {
+    const bool saved = saveAutosavePreferences(preferences);
     if (m_autosave != nullptr) {
         m_autosave->setPreferences(preferences);
     }
+    return saved;
 }
 
 bool MainWindow::recoveryPending() const {
@@ -72,9 +73,10 @@ void MainWindow::offerRecovery() {
             break;
         }
         case RecoveryDialog::Choice::Later:
-            statusBar()->showMessage(tr("The autosaved copies are kept; Cré offers them again when it next "
-                                        "starts."),
-                                     15'000);
+            statusBar()->showMessage(
+                tr("The autosaved copies are kept; Cumadh offers them again when it next "
+                   "starts."),
+                15'000);
             break;
         }
     });
@@ -103,4 +105,4 @@ void MainWindow::recover(const RecoveryCandidate& candidate) {
     m_project->openRecovered(candidate.files, candidate.name);
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

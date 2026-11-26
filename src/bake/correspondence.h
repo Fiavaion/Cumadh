@@ -6,7 +6,7 @@
 //
 // Two methods, as in Mudbox:
 //
-// Subdivision (Cré's default whenever it applies). The target, subdivided as many steps
+// Subdivision (Cumadh's default whenever it applies). The target, subdivided as many steps
 // as the source level is above it (target_surface.h), has the source level's topology:
 // the same faces, corners and vertex numbering (OpenSubdiv's child numbering,
 // subdivision.h). So a point at barycentric weights w in fan triangle t of the
@@ -43,7 +43,7 @@
 #include <string>
 #include <vector>
 
-namespace cre::bake {
+namespace cumadh::bake {
 
 enum class Method : uint8_t { Subdivision, RayCasting };
 enum class SampleChoice : uint8_t { Closest, FurthestOutside, FurthestInside };
@@ -80,4 +80,4 @@ SourcePoint correspondByRay(const SourceSurface& source, const TargetSample& sam
 // target shrinks most at its extraordinary vertices, not at its box faces).
 float bestGuessSearchDistance(const Aabb& target, const Aabb& source);
 
-} // namespace cre::bake
+} // namespace cumadh::bake

@@ -1,6 +1,6 @@
 #pragma once
 
-// `cre --smoke-uv [--smoke-output <dir>]`: Auto UV in the real application (PRD M5
+// `cumadh --smoke-uv [--smoke-output <dir>]`: Auto UV in the real application (PRD M5
 // "xatlas integration: auto unwrap ... symmetry unwrap, packing with margin, UDIM
 // distribution, UV editor view (view-only in MVP)"; ADR-025).
 //
@@ -33,7 +33,7 @@
 #include <utility>
 #include <vector>
 
-namespace cre::app {
+namespace cumadh::app {
 
 class MainWindow;
 struct ReadbackImage;
@@ -90,4 +90,4 @@ class UvSmokeTest final : public QObject {
     QStringList m_log;
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

@@ -1,6 +1,6 @@
 #pragma once
 
-// `cre --smoke-guides [--smoke-output <dir>] [--golden-dir <tests/golden> [--golden-write]]`:
+// `cumadh --smoke-guides [--smoke-output <dir>] [--golden-dir <tests/golden> [--golden-write]]`:
 // guide curves in the real application (PRD M5 "Guide curves painted on surface ->
 // orientation-field constraints" and its must "Guide curves visibly steer edge flow on the
 // test head (loops around eyes/mouth) — visual golden test with reviewer sign-off"; ADR-026).
@@ -39,7 +39,7 @@
 #include <utility>
 #include <vector>
 
-namespace cre::app {
+namespace cumadh::app {
 
 class MainWindow;
 struct ReadbackImage;
@@ -116,4 +116,4 @@ class GuidesSmokeTest final : public QObject {
     QStringList m_log;
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

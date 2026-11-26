@@ -14,8 +14,8 @@
 #include <string>
 #include <vector>
 
-using namespace cre;
-using namespace cre::bake;
+using namespace cumadh;
+using namespace cumadh::bake;
 
 namespace {
 

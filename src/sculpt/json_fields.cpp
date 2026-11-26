@@ -2,7 +2,7 @@
 
 #include <charconv>
 
-namespace cre::sculpt {
+namespace cumadh::sculpt {
 
 std::string numberText(float value) {
     char buffer[32];
@@ -57,4 +57,4 @@ bool readString(const json::Value& object, std::string_view key, std::string& ta
     return true;
 }
 
-} // namespace cre::sculpt
+} // namespace cumadh::sculpt

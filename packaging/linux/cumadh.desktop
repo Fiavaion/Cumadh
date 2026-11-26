@@ -1,11 +1,11 @@
 [Desktop Entry]
 Type=Application
-Name=Cré
+Name=Cumadh
 GenericName=Digital Sculpting
 Comment=Free, open-source digital sculpting
-Exec=cre %f
-Icon=cre
+Exec=cumadh %f
+Icon=cumadh
 Terminal=false
 Categories=Graphics;3DGraphics;
-MimeType=application/x-cre;
+MimeType=application/x-cumadh;
 Keywords=sculpt;sculpting;3D;mesh;model;

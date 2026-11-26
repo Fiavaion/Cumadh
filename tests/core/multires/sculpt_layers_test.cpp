@@ -20,7 +20,7 @@
 #include <numeric>
 #include <vector>
 
-using namespace cre;
+using namespace cumadh;
 
 namespace {
 

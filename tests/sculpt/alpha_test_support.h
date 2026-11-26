@@ -1,7 +1,7 @@
 #pragma once
 
 // Alpha images for the headless tests: the default stamp and stencil libraries
-// (assets/, CRE_ASSETS_DIR) give the names, and tests/data/alphas holds decoded copies
+// (assets/, CUMADH_ASSETS_DIR) give the names, and tests/data/alphas holds decoded copies
 // (binary PGM, written by tools/gen_stamps.py and checked by its --check) of the images
 // the golden fixtures use, so the tests replay with the pixels the app decodes from the
 // PNGs while the core links no image codec.
@@ -21,7 +21,7 @@
 #include <string>
 #include <vector>
 
-namespace cre::sculpt::test {
+namespace cumadh::sculpt::test {
 
 // A binary PGM (P5, 8-bit) as an alpha image, or null.
 inline std::shared_ptr<const AlphaImage> readPgm(const std::filesystem::path& path) {
@@ -52,7 +52,7 @@ inline std::shared_ptr<const AlphaImage> goldenAlpha(AlphaKind kind, const std::
     const std::string folder = kind == AlphaKind::Stamp ? "stamps" : "stencils";
     std::string error;
     const std::optional<AlphaLibrary> library =
-        loadAlphaFolder(std::filesystem::path(CRE_ASSETS_DIR) / folder, kind, error);
+        loadAlphaFolder(std::filesystem::path(CUMADH_ASSETS_DIR) / folder, kind, error);
     const AlphaEntry* entry = library ? library->find(name) : nullptr;
     if (entry == nullptr) {
         return nullptr;
@@ -85,4 +85,4 @@ std::shared_ptr<const AlphaImage> makeAlpha(int width, int height, Value value) 
     return std::make_shared<const AlphaImage>(std::move(*image));
 }
 
-} // namespace cre::sculpt::test
+} // namespace cumadh::sculpt::test

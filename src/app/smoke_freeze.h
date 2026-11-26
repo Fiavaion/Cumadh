@@ -1,6 +1,6 @@
 #pragma once
 
-// `cre --smoke-freeze [--smoke-output <dir>]`: the freeze mask and its overlay in the real
+// `cumadh --smoke-freeze [--smoke-output <dir>]`: the freeze mask and its overlay in the real
 // application (PRD M3 "Freeze (mask) painting, invert, clear, freeze by curvature/level
 // border"; MUDBOX_PARITY §7 "frozen shown as blue overlay with adjustable opacity";
 // ADR-014).
@@ -29,7 +29,7 @@
 #include <utility>
 #include <vector>
 
-namespace cre::app {
+namespace cumadh::app {
 
 class MainWindow;
 struct ReadbackImage;
@@ -88,4 +88,4 @@ class FreezeSmokeTest final : public QObject {
     QStringList m_log;
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

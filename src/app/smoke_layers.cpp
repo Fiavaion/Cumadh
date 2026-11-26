@@ -3,6 +3,7 @@
 #include "app/layer_controller.h"
 #include "app/layers_dock.h"
 #include "app/level_controller.h"
+#include "app/lighting_controller.h"
 #include "app/main_window.h"
 #include "app/viewport/vulkan_viewport.h"
 #include "app/vulkan_validation.h"
@@ -25,7 +26,7 @@
 #include <cstring>
 #include <numeric>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 constexpr int kWarmupFrames = 5;
@@ -149,7 +150,8 @@ bool LayersSmokeTest::load() {
 }
 
 QString LayersSmokeTest::idleAt(std::size_t level) const {
-    if (m_window->levels()->busy() || m_window->viewport()->scene() == nullptr) {
+    if (m_window->levels()->busy() || m_window->lighting()->environmentBusy() ||
+        m_window->viewport()->scene() == nullptr) {
         return QStringLiteral("wait");
     }
     const MultiresMesh& mesh = m_window->viewport()->scene()->objects.front().mesh;
@@ -453,4 +455,4 @@ void LayersSmokeTest::finish(SmokeResult result, const QString& message) {
     QCoreApplication::exit(static_cast<int>(result));
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

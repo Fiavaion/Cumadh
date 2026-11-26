@@ -24,7 +24,7 @@
 
 #include <cmath>
 
-namespace cre::app {
+namespace cumadh::app {
 
 StencilDock::StencilDock(StencilController* stencil, AlphaShelf* stencils, QAction* showAction,
                          QAction* transformAction, QWidget* parent)
@@ -207,4 +207,4 @@ void StencilDock::addImages() {
     }
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

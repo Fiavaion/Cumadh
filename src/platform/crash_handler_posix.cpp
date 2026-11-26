@@ -19,7 +19,7 @@
 #include <cstring>
 #include <string>
 
-namespace cre::platform {
+namespace cumadh::platform {
 namespace {
 
 constexpr int kFatalSignals[] = {SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT};
@@ -48,13 +48,13 @@ void writeTo(int fd, const char* text) {
 }
 
 void onFatalSignal(int signalNumber) {
-    writeTo(STDERR_FILENO, "Cré crashed: ");
+    writeTo(STDERR_FILENO, "Cumadh crashed: ");
     writeTo(STDERR_FILENO, describe(signalNumber));
     writeTo(STDERR_FILENO, "\n");
     if (g_reportPath[0] != '\0') {
         const int fd = open(g_reportPath, O_WRONLY | O_CREAT | O_TRUNC, 0644);
         if (fd >= 0) {
-            writeTo(fd, "Cré crashed: ");
+            writeTo(fd, "Cumadh crashed: ");
             writeTo(fd, describe(signalNumber));
             writeTo(fd, "\n");
             close(fd);
@@ -100,4 +100,4 @@ void crashForTest() {
     std::abort(); // not reached
 }
 
-} // namespace cre::platform
+} // namespace cumadh::platform

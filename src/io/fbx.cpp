@@ -11,7 +11,7 @@
 #include <utility>
 #include <vector>
 
-namespace cre::io {
+namespace cumadh::io {
 namespace {
 
 struct SceneDeleter {
@@ -136,4 +136,4 @@ SceneReadResult loadFbxFile(const std::filesystem::path& path) {
     return readFbx(data);
 }
 
-} // namespace cre::io
+} // namespace cumadh::io

@@ -31,11 +31,11 @@
 #include <string>
 #include <vector>
 
-namespace cre::gpu {
+namespace cumadh::gpu {
 class Device;
 }
 
-namespace cre::render {
+namespace cumadh::render {
 
 struct LiveTexture {
     int side = 0; // square, a power of two of at least kTextureBlock
@@ -85,4 +85,4 @@ class LiveTextureStore {
     std::map<const LiveTexture*, Entry> m_images;
 };
 
-} // namespace cre::render
+} // namespace cumadh::render

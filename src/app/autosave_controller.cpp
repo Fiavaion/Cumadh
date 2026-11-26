@@ -24,7 +24,7 @@
 #include <new>
 #include <utility>
 
-namespace cre::app {
+namespace cumadh::app {
 
 namespace {
 
@@ -243,7 +243,7 @@ void AutosaveController::writeFinished() {
         spdlog::warn("Autosave of {} failed: {}", write->path.toStdString(), reason.toStdString());
         if (!write->result.cancelled) {
             //: %1 the scene's name, %2 why (English, from the file writer)
-            emit message(tr("Autosave of %1 failed (%2); Cré will try again.").arg(write->name, reason));
+            emit message(tr("Autosave of %1 failed (%2); Cumadh will try again.").arg(write->name, reason));
         }
     }
     for (const QString& folder : std::exchange(m_pendingRemoval, {})) {
@@ -285,4 +285,4 @@ void AutosaveController::shutDown() {
     }
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

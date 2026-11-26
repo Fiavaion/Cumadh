@@ -6,7 +6,7 @@
 #include <cmath>
 #include <cstdlib>
 
-namespace cre::app {
+namespace cumadh::app {
 
 std::optional<QImage> reduceFrame(const ReadbackImage& frame, int outWidth, int outHeight, QString& error) {
     const int height = frame.height;
@@ -78,4 +78,4 @@ QImage frameImage(const ReadbackImage& frame) {
     return image;
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

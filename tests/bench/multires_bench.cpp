@@ -1,8 +1,8 @@
-// cre_multires_bench: subdivides a base mesh level by level and compares the process's
+// cumadh_multires_bench: subdivides a base mesh level by level and compares the process's
 // real memory with MultiresMesh's estimate (PRD M2: "Subdivide a 10 k-quad base to
 // level 6 (about 41 M) without exceeding the memory estimate by > 10 %").
 //
-//   cre_multires_bench [--levels N] [--ring R --tube T] [--triangles 1] [--uvs 1]
+//   cumadh_multires_bench [--levels N] [--ring R --tube T] [--triangles 1] [--uvs 1]
 //                      [--ignore-available 1]
 //
 // The base is a torus of R x T quads (default 100 x 100 = 10 000); --triangles 1 splits
@@ -77,13 +77,13 @@ int main(int argc, char** argv) {
         }
     }
 
-    const std::optional<cre::platform::ProcessMemory> start = cre::platform::processMemory();
-    const std::optional<cre::platform::SystemMemory> system = cre::platform::systemMemory();
+    const std::optional<cumadh::platform::ProcessMemory> start = cumadh::platform::processMemory();
+    const std::optional<cumadh::platform::SystemMemory> system = cumadh::platform::systemMemory();
     if (!start || !system) {
         std::fprintf(stderr, "the OS does not report memory use\n");
         return 1;
     }
-    cre::Mesh base = cre::makeTorus(ring, tube, 1.0f, 0.35f);
+    cumadh::Mesh base = cumadh::makeTorus(ring, tube, 1.0f, 0.35f);
     if (uvs) {
         // (i / ring, j / tube) per corner; the corners that wrap round get 1, not 0.
         base.uvs.resize(base.corners.size());
@@ -102,7 +102,7 @@ int main(int argc, char** argv) {
         }
     }
     if (triangles) {
-        cre::Mesh split;
+        cumadh::Mesh split;
         split.positions = base.positions;
         for (uint32_t f = 0; f < base.faceCount(); ++f) {
             const std::span<const uint32_t> v = base.faceVertices(f);
@@ -120,13 +120,13 @@ int main(int argc, char** argv) {
                 ring, tube, triangles ? " triangles" : " quads", uvs ? " with UVs" : "", base.faceCount(),
                 mib(system->totalBytes), mib(system->availableBytes));
 
-    cre::MultiresMesh mesh(std::move(base));
-    const uint64_t baseUsed = cre::platform::processMemory()->usedBytes;
+    cumadh::MultiresMesh mesh(std::move(base));
+    const uint64_t baseUsed = cumadh::platform::processMemory()->usedBytes;
     uint64_t estimatedTotal = 0;
     uint64_t shownBvh = 0; // only the shown level keeps a BVH
     for (int k = 1; k <= levels; ++k) {
-        const cre::MemoryEstimate estimate = mesh.estimateNextLevel();
-        const uint64_t available = cre::platform::systemMemory()->availableBytes;
+        const cumadh::MemoryEstimate estimate = mesh.estimateNextLevel();
+        const uint64_t available = cumadh::platform::systemMemory()->availableBytes;
         // The level keeps its arrays and, while shown, its BVH; the previous level's BVH
         // is freed at the same time, so growth runs slightly under this.
         const uint64_t retained = estimate.cpuBytes + estimate.bvhBytes;
@@ -139,12 +139,12 @@ int main(int argc, char** argv) {
             break;
         }
         const uint64_t allocatedBefore = mesh.allocatedBytes();
-        const cre::platform::ProcessMemory before = *cre::platform::processMemory();
+        const cumadh::platform::ProcessMemory before = *cumadh::platform::processMemory();
         const auto started = Clock::now();
-        const cre::AddLevelResult result = mesh.addLevel();
+        const cumadh::AddLevelResult result = mesh.addLevel();
         const double seconds = secondsSince(started);
-        const cre::platform::ProcessMemory after = *cre::platform::processMemory();
-        if (result.status != cre::AddLevelStatus::Added) {
+        const cumadh::platform::ProcessMemory after = *cumadh::platform::processMemory();
+        if (result.status != cumadh::AddLevelStatus::Added) {
             std::fprintf(stderr, "level %d failed: %s\n", k, result.error.c_str());
             return 1;
         }
@@ -164,7 +164,7 @@ int main(int argc, char** argv) {
         std::fflush(stdout);
     }
 
-    const cre::platform::ProcessMemory end = *cre::platform::processMemory();
+    const cumadh::platform::ProcessMemory end = *cumadh::platform::processMemory();
     const int64_t levelsUsed = difference(end.usedBytes, baseUsed);
     std::printf(
         "{\"levels\":%zu,\"estimatedLevelsMiB\":%.1f,\"usedByLevelsMiB\":%.1f,\"usedOverEstimate\":%.4f,"
@@ -189,7 +189,7 @@ int main(int argc, char** argv) {
             mesh.setPartialResmoothing(partial);
             const uint32_t vertex = partial ? 0 : 1;
             const std::vector<uint32_t> vertices{vertex};
-            const std::vector<cre::Vec3> positions{mesh.active().positions[vertex] * 1.1f};
+            const std::vector<cumadh::Vec3> positions{mesh.active().positions[vertex] * 1.1f};
             if (!mesh.setPositions(1, vertices, positions)) {
                 return 1;
             }
@@ -201,7 +201,7 @@ int main(int argc, char** argv) {
             }
             seconds[partial ? 0 : 1] = secondsSince(started);
         }
-        const cre::ResmoothStats& stats = mesh.resmoothStats();
+        const cumadh::ResmoothStats& stats = mesh.resmoothStats();
         std::printf("{\"resmoothLevels2To%zuAfterALevel1Edit\":{\"partialSeconds\":%.4f,\"fullSeconds\":%.2f,"
                     "\"partialLevels\":%u,\"partialVertices\":%llu,\"topLevelVertices\":%zu}}\n",
                     top, seconds[0], seconds[1], stats.partialLevels,

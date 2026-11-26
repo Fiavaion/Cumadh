@@ -12,7 +12,7 @@
 #include <string>
 #include <utility>
 
-namespace cre::io {
+namespace cumadh::io {
 namespace {
 
 // Adapts a single-mesh reader (OBJ, PLY, STL) to a scene of one object.
@@ -107,4 +107,4 @@ SceneReadResult importScene(const std::filesystem::path& path, const ImportOptio
     }
 }
 
-} // namespace cre::io
+} // namespace cumadh::io

@@ -1,5 +1,6 @@
 #include "sculpt/brush_preset.h"
 
+#include "core/json/format_name.h"
 #include "sculpt/json_fields.h"
 #include "sculpt/json_number.h"
 #include "sculpt/ops/brush_op.h"
@@ -7,10 +8,10 @@
 #include <algorithm>
 #include <cctype>
 
-namespace cre::sculpt {
+namespace cumadh::sculpt {
 namespace {
 
-constexpr std::string_view kFormat = "cre-brush-preset";
+constexpr std::string_view kFormat = "cumadh-brush-preset";
 constexpr int kVersion = 2;
 
 json::Value pressureToJson(const PressureMapping& mapping) {
@@ -131,8 +132,8 @@ std::optional<BrushPreset> brushPresetFromJson(const json::Value& document, std:
         return std::nullopt;
     }
     const json::Value* format = document.find("format");
-    if (format == nullptr || !format->isString() || format->asString() != kFormat) {
-        error = "not a brush preset (\"format\" must be \"cre-brush-preset\")";
+    if (format == nullptr || !format->isString() || !json::isFormatName(format->asString(), kFormat)) {
+        error = "not a brush preset (\"format\" must be \"cumadh-brush-preset\")";
         return std::nullopt;
     }
     const json::Value* version = document.find("version");
@@ -188,4 +189,4 @@ std::optional<BrushPreset> parseBrushPreset(std::string_view jsonText, std::stri
     return brushPresetFromJson(*document, error);
 }
 
-} // namespace cre::sculpt
+} // namespace cumadh::sculpt

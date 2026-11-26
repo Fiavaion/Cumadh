@@ -20,7 +20,7 @@ namespace qflow {
 #    include <cuda_runtime.h>
 #endif
 
-// Cré: SimplicialLLT also under EIGEN_MPL2_ONLY. Upstream fell back to SparseLU there
+// Cumadh: SimplicialLLT also under EIGEN_MPL2_ONLY. Upstream fell back to SparseLU there
 // because Eigen's simplicial Cholesky was LGPL; since Eigen 3.4 it is MPL-2.0 (LDL was
 // relicensed), and SparseLU took a second per solve of the final position pass.
 template<class T>
@@ -157,7 +157,7 @@ void Optimizer::optimize_scale(Hierarchy& mRes, VectorXd& rho, int adaptive) {
         lhsTriplets.reserve(F.cols() * 6);
         for (int i = 0; i < V.cols(); ++i) {
             for (int j = 0; j < 2; ++j) {
-                S(j, i) = mRes.mTargetScale.empty() ? 1.0 : mRes.mTargetScale[i]; // Cré: was 1.0
+                S(j, i) = mRes.mTargetScale.empty() ? 1.0 : mRes.mTargetScale[i]; // Cumadh: was 1.0
                 double sc1 = std::max(0.75 * S(j, i), rho[i] * 1.0 / mRes.mScale);
                 S(j, i) = std::min(S(j, i), sc1);
             }
@@ -944,7 +944,7 @@ void Optimizer::optimize_positions_sharp(
             loops.push_back(new_o);
         }
     }
-    return; // Cré: upstream's debug dump of the sharp loops that followed is removed
+    return; // Cumadh: upstream's debug dump of the sharp loops that followed is removed
 }
 
 void Optimizer::optimize_positions_fixed(
@@ -1262,7 +1262,7 @@ void Optimizer::optimize_integer_constraints(Hierarchy& mRes, std::map<int, int>
                 }
             }
 
-            // Cré: Boykov-Kolmogorov on the whole graph took 12 s on a 2 M-face mesh for a few
+            // Cumadh: Boykov-Kolmogorov on the whole graph took 12 s on a 2 M-face mesh for a few
             // hundred units of flow, most of which travel a few arcs (and a few, hundreds).
             // So the flow is solved in two steps that give a maximum flow of the whole graph:
             // first on the region within 16 arcs of an unbalanced equation (initial != 0),

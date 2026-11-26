@@ -18,7 +18,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 constexpr double kDegreesPerRadian = 180.0 / 3.14159265358979323846;
@@ -156,4 +156,4 @@ int CameraDock::selectedSlot() const {
     return row >= 0 ? row + 1 : 0;
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

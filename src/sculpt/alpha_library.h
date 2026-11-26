@@ -10,7 +10,7 @@
 // A folder may carry an index, `index.json`:
 //
 //   {
-//     "format": "cre-alpha-library", "version": 1,
+//     "format": "cumadh-alpha-library", "version": 1,
 //     "kind": "stamp",                       // or "stencil"
 //     "entries": [
 //       { "name": "Round Soft", "file": "round_soft.png",
@@ -30,7 +30,7 @@
 #include <string_view>
 #include <vector>
 
-namespace cre::sculpt {
+namespace cumadh::sculpt {
 
 enum class AlphaKind { Stamp, Stencil };
 
@@ -61,4 +61,4 @@ std::optional<AlphaLibrary> parseAlphaLibraryIndex(std::string_view text, const 
 std::optional<AlphaLibrary> loadAlphaFolder(const std::filesystem::path& folder, AlphaKind kindWithoutIndex,
                                             std::string& error);
 
-} // namespace cre::sculpt
+} // namespace cumadh::sculpt

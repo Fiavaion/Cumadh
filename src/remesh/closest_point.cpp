@@ -5,7 +5,7 @@
 #include <utility>
 #include <vector>
 
-namespace cre::remesh {
+namespace cumadh::remesh {
 namespace {
 
 float boxDistanceSquared(const Aabb& box, Vec3 p) {
@@ -134,4 +134,4 @@ ClosestPoint closestPoint(const LevelBvh& bvh, const Mesh& mesh, Vec3 p, float m
     return best;
 }
 
-} // namespace cre::remesh
+} // namespace cumadh::remesh

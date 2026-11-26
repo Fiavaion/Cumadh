@@ -4,7 +4,7 @@
 
 #include <algorithm>
 
-namespace cre::app {
+namespace cumadh::app {
 
 TrayLayout::TrayLayout(QWidget* parent, int minColumns, int maxColumns)
     : QLayout(parent), m_minColumns(std::max(1, minColumns)),
@@ -87,4 +87,4 @@ void TrayLayout::setGeometry(const QRect& rect) {
     }
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

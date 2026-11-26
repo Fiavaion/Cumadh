@@ -18,7 +18,7 @@
 #include <filesystem>
 #include <string_view>
 
-namespace cre::io {
+namespace cumadh::io {
 
 // Parses STL file contents. A file with no triangles is an error. The returned mesh has
 // no adjacency; call rebuildAdjacency() if needed.
@@ -27,4 +27,4 @@ MeshReadResult readStl(std::string_view data);
 // Reads and parses a file. Errors include I/O failures.
 MeshReadResult loadStlFile(const std::filesystem::path& path);
 
-} // namespace cre::io
+} // namespace cumadh::io

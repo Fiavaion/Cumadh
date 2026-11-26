@@ -8,7 +8,7 @@
 
 #include "core/math/vec.h"
 
-namespace cre {
+namespace cumadh {
 
 struct Vec4 {
     float x = 0.0f;
@@ -61,4 +61,4 @@ inline Vec3 transformPoint(const Mat4& a, Vec3 p) {
     return Vec3{r.x, r.y, r.z} / r.w;
 }
 
-} // namespace cre
+} // namespace cumadh

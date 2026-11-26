@@ -13,7 +13,7 @@
 #include <mutex>
 #include <utility>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 // How far the overlay's points stand off the surface, as a share of the shown level's size:
@@ -93,7 +93,7 @@ bool GuideController::clear() {
     const std::shared_ptr<Scene> scene = m_viewport->sharedScene();
     const std::optional<std::size_t> object = m_levels->targetObject();
     if (!m_levels->idle()) {
-        emit message(tr("Cré is still working on the last command; the guide curves were not cleared."));
+        emit message(tr("Cumadh is still working on the last command; the guide curves were not cleared."));
         return false;
     }
     if (!scene || !object || scene->objects[*object].guides.empty()) {
@@ -170,4 +170,4 @@ void GuideController::publish() {
     m_viewport->setGuideLines(std::move(lines));
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

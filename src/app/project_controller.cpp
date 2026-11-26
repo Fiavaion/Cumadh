@@ -25,14 +25,25 @@
 #include <algorithm>
 #include <mutex>
 
-namespace cre::app {
+namespace cumadh::app {
 
 namespace {
 
 constexpr int kRecentFiles = 10;
 const QString kRecentKey = QStringLiteral("project/recentFiles");
 
-QString fileFilter() { return QObject::tr("Cré projects (*.cre)"); }
+// Cumadh was called Cré until 2026-11-25 (ADR-033): Open also lists the .cre projects it
+// saved then (PRD D11 "never break backward reads"); Save As always writes .cumadh.
+QString openFilter() { return QObject::tr("Cumadh projects (*.cumadh *.cre)"); }
+QString saveFilter() { return QObject::tr("Cumadh projects (*.cumadh)"); }
+
+// `path` with a pre-rename .cre extension swapped for .cumadh; other paths unchanged.
+QString withCurrentExtension(const QString& path) {
+    if (path.endsWith(QStringLiteral(".cre"), Qt::CaseInsensitive)) {
+        return path.chopped(4) + QStringLiteral(".cumadh");
+    }
+    return path;
+}
 
 } // namespace
 
@@ -77,7 +88,7 @@ QString ProjectController::displayName() const {
 
 void ProjectController::refresh() {
     //: The window title: %1 the project's name; [*] marks unsaved changes.
-    m_window->setWindowTitle(tr("%1[*] - Cré").arg(displayName()));
+    m_window->setWindowTitle(tr("%1[*] - Cumadh").arg(displayName()));
     m_window->setWindowModified(isModified());
     emit stateChanged();
 }
@@ -167,7 +178,7 @@ void ProjectController::openWithDialog() {
     const QString folder = start.isEmpty()
                                ? QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation)
                                : QFileInfo(start).absolutePath();
-    const QString path = QFileDialog::getOpenFileName(m_window, tr("Open Project"), folder, fileFilter());
+    const QString path = QFileDialog::getOpenFileName(m_window, tr("Open Project"), folder, openFilter());
     if (!path.isEmpty()) {
         open(path);
     }
@@ -196,7 +207,7 @@ void ProjectController::startOpen(const QStringList& paths, const QString& recov
     if (!recovering && !QFileInfo(path).isFile()) {
         showMissingFile(path);
         //: %1 the file's full path
-        const QString text = tr("Cré cannot find the file %1.").arg(QDir::toNativeSeparators(path));
+        const QString text = tr("Cumadh cannot find the file %1.").arg(QDir::toNativeSeparators(path));
         emit message(text);
         emit opened(false, text);
         return;
@@ -263,13 +274,11 @@ void ProjectController::startOpen(const QStringList& paths, const QString& recov
                 }
             }
             m_lighting->setRig(project.settings.lights ? *project.settings.lights : defaultLightRig());
+            // Every slot, the empty ones too: the bookmarks of the project that was open
+            // stayed in the slots this file does not fill, and were saved into it (audit
+            // 2026-11-25).
+            m_viewport->setBookmarks(project.settings.bookmarks);
             if (project.settings.camera) {
-                for (int slot = 1; slot <= CameraBookmarks::kCount; ++slot) {
-                    if (const std::optional<Camera> bookmark = project.settings.bookmarks.recall(slot)) {
-                        m_viewport->camera() = *bookmark;
-                        m_viewport->storeBookmark(slot);
-                    }
-                }
                 m_viewport->camera() = *project.settings.camera;
                 m_viewport->notifyCameraChanged();
             }
@@ -291,7 +300,7 @@ void ProjectController::startOpen(const QStringList& paths, const QString& recov
                 return;
             }
             // Paint shows only in lit shading: a painted project opens in it, as Mudbox shows
-            // an object's paint whenever it has some (MUDBOX_PARITY §9, §10). The .cre keeps
+            // an object's paint whenever it has some (MUDBOX_PARITY §9, §10). The .cumadh keeps
             // no shading mode (QA 2026-10: a painted project reopened looking unpainted).
             if (painted) {
                 m_lighting->setShading(render::ShadingMode::Lit);
@@ -337,7 +346,7 @@ void ProjectController::showOpenFailure(const QString& fileName, const QString& 
         (memory ? tr("This computer does not have enough free memory for this project. Close other programs "
                      "and try again, or open it on a computer with more memory.")
                 : tr("The file is damaged or incomplete (for example, cut short while it was being saved or "
-                     "copied), or it is not a Cré project.")) +
+                     "copied), or it is not a Cumadh project.")) +
         QStringLiteral(" ") + tr("The scene you had open has not changed."));
     box->setDetailedText(technical);
     box->setAttribute(Qt::WA_DeleteOnClose);
@@ -349,7 +358,7 @@ void ProjectController::showMissingFile(const QString& path) {
     const bool listed = recentFiles().contains(absolute);
     auto* box = new QMessageBox(QMessageBox::Warning, tr("Could not open project"),
                                 //: %1 the file's name
-                                tr("Cré cannot find the file %1.").arg(QFileInfo(path).fileName()),
+                                tr("Cumadh cannot find the file %1.").arg(QFileInfo(path).fileName()),
                                 QMessageBox::NoButton, m_window);
     box->setObjectName(QStringLiteral("project.missingFile"));
     QString more = tr("It may have been moved, renamed or deleted, or be on a drive that is not connected.") +
@@ -384,14 +393,16 @@ bool ProjectController::saveAs() {
     const QString folder = recentFiles().isEmpty()
                                ? QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation)
                                : QFileInfo(recentFiles().value(0)).absolutePath();
-    const QString start =
-        m_path.isEmpty() ? folder + QStringLiteral("/") + m_untitledName + QStringLiteral(".cre") : m_path;
-    QString path = QFileDialog::getSaveFileName(m_window, tr("Save Project As"), start, fileFilter());
+    const QString start = m_path.isEmpty()
+                              ? folder + QStringLiteral("/") + m_untitledName + QStringLiteral(".cumadh")
+                              : withCurrentExtension(m_path);
+    QString path = QFileDialog::getSaveFileName(m_window, tr("Save Project As"), start, saveFilter());
     if (path.isEmpty()) {
         return false;
     }
-    if (!path.endsWith(QStringLiteral(".cre"), Qt::CaseInsensitive)) {
-        path += QStringLiteral(".cre");
+    path = withCurrentExtension(path); // a typed "x.cre" saves "x.cumadh", not "x.cre.cumadh"
+    if (!path.endsWith(QStringLiteral(".cumadh"), Qt::CaseInsensitive)) {
+        path += QStringLiteral(".cumadh");
     }
     saveTo(path);
     return true;
@@ -532,7 +543,7 @@ void ProjectController::fillRecentMenu(QMenu* menu) {
     const QStringList files = recentFiles();
     for (int i = 0; i < files.size(); ++i) {
         const QString path = files[i];
-        // "&1 head.cre": the digit is the item's mnemonic (10 is "1&0").
+        // "&1 head.cumadh": the digit is the item's mnemonic (10 is "1&0").
         const QString number = i < 9 ? QStringLiteral("&%1").arg(i + 1) : QStringLiteral("1&0");
         QAction* action = menu->addAction(QStringLiteral("%1 %2").arg(number, QFileInfo(path).fileName()));
         action->setStatusTip(path);
@@ -575,4 +586,4 @@ void ProjectController::shutDown() {
     }
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

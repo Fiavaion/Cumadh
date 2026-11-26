@@ -13,9 +13,9 @@
 #include <vector>
 
 using Catch::Matchers::WithinAbs;
-using cre::Edge;
-using cre::Mesh;
-using cre::Vec3;
+using cumadh::Edge;
+using cumadh::Mesh;
+using cumadh::Vec3;
 
 namespace {
 
@@ -46,8 +46,8 @@ TEST_CASE("Normals: a flat quad in the XY plane faces +Z", "[mesh][normals]") {
     mesh.addFace({0, 1, 2, 3});
 
     // Newell normal length is twice the area (2 x 1 quad -> 4).
-    checkVec(cre::polygonNormalTimesTwoArea(mesh, 0), {0, 0, 4});
-    for (const Vec3& n : cre::computeVertexNormals(mesh)) {
+    checkVec(cumadh::polygonNormalTimesTwoArea(mesh, 0), {0, 0, 4});
+    for (const Vec3& n : cumadh::computeVertexNormals(mesh)) {
         checkVec(n, {0, 0, 1});
     }
 }
@@ -56,12 +56,12 @@ TEST_CASE("Normals: reversing the winding flips the normal", "[mesh][normals]") 
     Mesh mesh;
     mesh.positions = {{0, 0, 0}, {1, 0, 0}, {0, 1, 0}};
     mesh.addFace({0, 2, 1});
-    checkVec(cre::computeVertexNormals(mesh)[0], {0, 0, -1});
+    checkVec(cumadh::computeVertexNormals(mesh)[0], {0, 0, -1});
 }
 
 TEST_CASE("Normals: cube corners point diagonally outwards", "[mesh][normals]") {
     const Mesh cube = makeCube();
-    const std::vector<Vec3> normals = cre::computeVertexNormals(cube);
+    const std::vector<Vec3> normals = cumadh::computeVertexNormals(cube);
     REQUIRE(normals.size() == 8);
     const float d = 1.0f / std::sqrt(3.0f);
     for (uint32_t v = 0; v < 8; ++v) {
@@ -81,8 +81,8 @@ TEST_CASE("Normals: faces weigh by their angle at the vertex, not their area", "
     mesh.positions = {{0, 0, 0}, {10, 0, 0}, {0, 10, 0}, {0, 1, 0}, {0, 0, 1}};
     mesh.addFace({0, 1, 2}); // +Z, area 50
     mesh.addFace({0, 3, 4}); // +X, area 0.5
-    const Vec3 n = cre::computeVertexNormals(mesh)[0];
-    checkVec(n, cre::normalize(Vec3{1, 0, 1}));
+    const Vec3 n = cumadh::computeVertexNormals(mesh)[0];
+    checkVec(n, cumadh::normalize(Vec3{1, 0, 1}));
 }
 
 TEST_CASE("Normals: far from the origin they stay accurate", "[mesh][normals]") {
@@ -90,14 +90,14 @@ TEST_CASE("Normals: far from the origin they stay accurate", "[mesh][normals]") 
     const float o = 100000.0f;
     mesh.positions = {{o, o, o}, {o + 0.01f, o, o}, {o, o + 0.01f, o}};
     mesh.addFace({0, 1, 2});
-    checkVec(cre::computeVertexNormals(mesh)[2], {0, 0, 1}, 1e-3);
+    checkVec(cumadh::computeVertexNormals(mesh)[2], {0, 0, 1}, 1e-3);
 }
 
 TEST_CASE("Normals: unused and degenerate-only vertices get zero", "[mesh][normals]") {
     Mesh mesh;
     mesh.positions = {{0, 0, 0}, {1, 0, 0}, {2, 0, 0}, {5, 5, 5}};
     mesh.addFace({0, 1, 2}); // collinear, zero area
-    for (const Vec3& n : cre::computeVertexNormals(mesh)) {
+    for (const Vec3& n : cumadh::computeVertexNormals(mesh)) {
         CHECK(n == Vec3{});
     }
 }
@@ -109,19 +109,19 @@ TEST_CASE("Triangulate: fans keep winding and skip faces under three corners", "
     mesh.addFace({3, 4, 5, 6});       // quad
     mesh.addFace({7, 8});             // a two-corner "face" from a bad file: dropped
     mesh.addFace({0, 2, 4, 6, 8, 9}); // hexagon
-    CHECK(cre::triangleCount(mesh) == 1 + 2 + 4);
-    CHECK(cre::triangulateFaces(mesh) ==
+    CHECK(cumadh::triangleCount(mesh) == 1 + 2 + 4);
+    CHECK(cumadh::triangulateFaces(mesh) ==
           std::vector<uint32_t>{0, 1, 2, 3, 4, 5, 3, 5, 6, 0, 2, 4, 0, 4, 6, 0, 6, 8, 0, 8, 9});
 }
 
 TEST_CASE("Triangulate: an empty mesh gives no indices", "[mesh][triangulate]") {
-    CHECK(cre::triangulateFaces(Mesh{}).empty());
-    CHECK(cre::triangleCount(Mesh{}) == 0);
+    CHECK(cumadh::triangulateFaces(Mesh{}).empty());
+    CHECK(cumadh::triangleCount(Mesh{}) == 0);
 }
 
 TEST_CASE("Unique edges: a cube has twelve", "[mesh][edges]") {
     Mesh cube = makeCube();
-    const std::vector<Edge> edges = cre::uniqueEdges(cube);
+    const std::vector<Edge> edges = cumadh::uniqueEdges(cube);
     CHECK(edges.size() == 12);
     cube.rebuildAdjacency();
     CHECK(edges == cube.adjacency.edges); // same set, same order as full adjacency
@@ -133,7 +133,7 @@ TEST_CASE("Unique edges: boundaries, shared edges and degenerate pairs", "[mesh]
     mesh.addFace({0, 1, 2});
     mesh.addFace({2, 1, 3}); // shares edge 1-2 with the first triangle
     mesh.addFace({3, 3, 4}); // degenerate pair 3-3 is not an edge
-    const std::vector<Edge> edges = cre::uniqueEdges(mesh);
+    const std::vector<Edge> edges = cumadh::uniqueEdges(mesh);
     CHECK(edges == std::vector<Edge>{{0, 1}, {0, 2}, {1, 2}, {1, 3}, {2, 3}, {3, 4}});
     mesh.rebuildAdjacency();
     CHECK(edges == mesh.adjacency.edges);

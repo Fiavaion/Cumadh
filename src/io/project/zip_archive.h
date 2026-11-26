@@ -1,9 +1,9 @@
 #pragma once
 
-// A zip container for the .cre project format (ARCHITECTURE §8 "Zip container (store,
+// A zip container for the .cumadh project format (ARCHITECTURE §8 "Zip container (store,
 // not deflate, for large blobs)"; ADR-020). A thin wrapper over minizip-ng's low-level
-// zip API, which stays inside zip_archive.cpp: no cre_io header names it, and nothing
-// outside cre_io may include or link it (a ctest scans the sources).
+// zip API, which stays inside zip_archive.cpp: no cumadh_io header names it, and nothing
+// outside cumadh_io may include or link it (a ctest scans the sources).
 //
 // Writing appends entries one at a time, each stored or deflated as the caller asks,
 // with zip64 used automatically for entries and archives past 4 GiB. Reading looks
@@ -21,7 +21,7 @@
 #include <string_view>
 #include <vector>
 
-namespace cre::io {
+namespace cumadh::io {
 
 enum class ZipMethod { Store, Deflate };
 
@@ -86,4 +86,4 @@ class ZipReader {
     std::vector<std::string> m_names;
 };
 
-} // namespace cre::io
+} // namespace cumadh::io

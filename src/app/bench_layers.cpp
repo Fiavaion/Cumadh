@@ -31,7 +31,7 @@
 #include <numbers>
 #include <string>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 using Clock = std::chrono::steady_clock;
@@ -263,8 +263,8 @@ void LayerBenchmark::report() {
         perLayer.push_back(static_cast<double>(count));
     }
     const json::Value result =
-        json::Object{{"benchmark", "cre --bench-layers"},
-                     {"version", CRE_VERSION},
+        json::Object{{"benchmark", "cumadh --bench-layers"},
+                     {"version", CUMADH_VERSION},
                      {"mesh", json::Object{{"base", "torus of " + std::to_string(m_baseQuads) + " quads"},
                                            {"level", static_cast<double>(kLevel)},
                                            {"faces", static_cast<double>(m_faces)},
@@ -311,4 +311,4 @@ void LayerBenchmark::fail(const QString& message) {
     QCoreApplication::exit(static_cast<int>(SmokeResult::ImportFailed));
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

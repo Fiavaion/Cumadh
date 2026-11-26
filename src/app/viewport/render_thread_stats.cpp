@@ -12,7 +12,7 @@
 #include <string>
 #include <utility>
 
-namespace cre::app {
+namespace cumadh::app {
 
 std::vector<double> RenderThread::takePatchUploadTimes() {
     std::vector<double> times;
@@ -76,4 +76,4 @@ std::vector<double> RenderThread::takeGpuFrameTimes() {
     return times;
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

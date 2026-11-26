@@ -14,7 +14,7 @@
 #include <mutex>
 #include <optional>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 input::MouseButton toButton(Qt::MouseButton button) {
@@ -133,4 +133,4 @@ bool ViewportNavigator::pivotAt(QPointF pixel) {
     return true;
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

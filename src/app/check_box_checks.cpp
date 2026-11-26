@@ -18,7 +18,7 @@
 #include <cstdlib>
 #include <map>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 constexpr double kIndicatorRatio = 3.0; // WCAG 2.2 non-text contrast
@@ -32,7 +32,7 @@ QImage renderRow(QListWidget* view) {
     return view->viewport()->grab().toImage().convertToFormat(QImage::Format_RGB32);
 }
 
-// The platform style under Cré's (check_indicator.h), for the notes.
+// The platform style under Cumadh's (check_indicator.h), for the notes.
 QString styleName() {
     const auto* proxy = qobject_cast<const QProxyStyle*>(QApplication::style());
     return proxy != nullptr ? proxy->baseStyle()->name() : QApplication::style()->name();
@@ -222,4 +222,4 @@ QString checkSelectedCheckBoxes(QListWidget* view, const QString& name, const QS
                : QStringLiteral("%1: the checked state is not visible").arg(note);
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

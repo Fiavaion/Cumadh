@@ -1,6 +1,6 @@
 #pragma once
 
-// A scene that exercises everything a .cre project stores (ADR-020): multires levels with
+// A scene that exercises everything a .cumadh project stores (ADR-020): multires levels with
 // sculpted base detail, sculpt layers (opacities positive and negative, hidden, locked),
 // freeze masks on the base and a level, two objects (one hidden, one with UVs), a
 // material, a light rig, a camera and bookmarks, and paint layers at 8 bits, 16 bits and
@@ -23,7 +23,7 @@
 #include <random>
 #include <vector>
 
-namespace cre::project_test {
+namespace cumadh::project_test {
 
 using undo_test::requireSameLayers;
 using undo_test::requireSameRaw;
@@ -225,4 +225,4 @@ inline void requireSamePaint(const paint::PaintDocument& a, const paint::PaintDo
     }
 }
 
-} // namespace cre::project_test
+} // namespace cumadh::project_test

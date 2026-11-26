@@ -11,9 +11,9 @@
 #include <vector>
 
 using Catch::Matchers::ContainsSubstring;
-using cre::Mesh;
-using cre::Vec2;
-using cre::Vec3;
+using cumadh::Mesh;
+using cumadh::Vec2;
+using cumadh::Vec3;
 
 namespace {
 
@@ -130,14 +130,14 @@ std::string withText(std::string text, const std::string& from, const std::strin
 }
 
 // One object per mesh node, in node order, each with its node's transform baked in.
-void checkSeparateObjects(const cre::io::SceneReadResult& result) {
+void checkSeparateObjects(const cumadh::io::SceneReadResult& result) {
     REQUIRE(result.ok());
     const auto& objects = result.scene.objects;
     REQUIRE(objects.size() == 3);
     CHECK(objects[0].name == "Quad");
     CHECK(objects[1].name == "Child");
     CHECK(objects[2].name == "Mirror");
-    for (const cre::SceneObject& object : objects) {
+    for (const cumadh::SceneObject& object : objects) {
         CHECK(object.visible);
         CHECK(object.mesh.base().faceCount() == 1);
     }
@@ -161,7 +161,7 @@ void checkSeparateObjects(const cre::io::SceneReadResult& result) {
 }
 
 // The objects merged into one mesh (ImportOptions::combineObjects).
-void checkCombined(const cre::io::SceneReadResult& result, const std::string& name) {
+void checkCombined(const cumadh::io::SceneReadResult& result, const std::string& name) {
     REQUIRE(result.ok());
     REQUIRE(result.scene.objects.size() == 1);
     CHECK(result.scene.objects[0].name == name);
@@ -190,23 +190,23 @@ void checkCombined(const cre::io::SceneReadResult& result, const std::string& na
 } // namespace
 
 TEST_CASE("FBX: each mesh node is an object with its transform baked in", "[io][fbx]") {
-    checkSeparateObjects(cre::io::readFbx(kSceneFbx));
+    checkSeparateObjects(cumadh::io::readFbx(kSceneFbx));
 }
 
 TEST_CASE("FBX: loads from a file", "[io][fbx]") {
-    const cre::test::TempFile file("cre_fbx_load", ".fbx");
-    REQUIRE(cre::test::writeFile(file.path(), kSceneFbx));
-    checkSeparateObjects(cre::io::loadFbxFile(file.path()));
+    const cumadh::test::TempFile file("cumadh_fbx_load", ".fbx");
+    REQUIRE(cumadh::test::writeFile(file.path(), kSceneFbx));
+    checkSeparateObjects(cumadh::io::loadFbxFile(file.path()));
     // Through the import dispatch: separate by default, one mesh when combining.
-    checkSeparateObjects(cre::io::importScene(file.path()));
-    cre::io::ImportOptions combine;
+    checkSeparateObjects(cumadh::io::importScene(file.path()));
+    cumadh::io::ImportOptions combine;
     combine.combineObjects = true;
-    checkCombined(cre::io::importScene(file.path(), combine), cre::io::objectNameForFile(file.path()));
+    checkCombined(cumadh::io::importScene(file.path(), combine), cumadh::io::objectNameForFile(file.path()));
 }
 
 TEST_CASE("FBX: nodes with the same name get unique object names", "[io][fbx]") {
     const std::string scene = withText(kSceneFbx, "\"Model::Mirror\"", "\"Model::Quad\"");
-    const cre::io::SceneReadResult result = cre::io::readFbx(scene);
+    const cumadh::io::SceneReadResult result = cumadh::io::readFbx(scene);
     REQUIRE(result.ok());
     REQUIRE(result.scene.objects.size() == 3);
     CHECK(result.scene.objects[0].name == "Quad");
@@ -215,12 +215,12 @@ TEST_CASE("FBX: nodes with the same name get unique object names", "[io][fbx]") 
 }
 
 TEST_CASE("FBX: unreadable data and scenes without meshes are errors", "[io][fbx]") {
-    const auto garbage = cre::io::readFbx("Kaydara FBX Binary  \x00\x1a\x00 not really");
+    const auto garbage = cumadh::io::readFbx("Kaydara FBX Binary  \x00\x1a\x00 not really");
     CHECK_FALSE(garbage.ok());
     CHECK_THAT(garbage.error, ContainsSubstring("cannot read FBX"));
 
-    const auto empty = cre::io::readFbx("; FBX 7.4.0 project file\n"
-                                        "FBXHeaderExtension:  {\n\tFBXVersion: 7400\n}\n");
+    const auto empty = cumadh::io::readFbx("; FBX 7.4.0 project file\n"
+                                           "FBXHeaderExtension:  {\n\tFBXVersion: 7400\n}\n");
     CHECK_THAT(empty.error, ContainsSubstring("no polygon meshes"));
     CHECK(empty.scene.objects.empty());
 }
@@ -228,7 +228,7 @@ TEST_CASE("FBX: unreadable data and scenes without meshes are errors", "[io][fbx
 TEST_CASE("FBX: positions beyond the float range are refused", "[io][fbx]") {
     // A double; no float holds it.
     const std::string scene = withText(kSceneFbx, "\"A\",10,0,0", "\"A\",1e39,0,0");
-    const auto result = cre::io::readFbx(scene);
+    const auto result = cumadh::io::readFbx(scene);
     CHECK_THAT(result.error, ContainsSubstring("Quad") && ContainsSubstring("not a finite number"));
     CHECK(result.scene.objects.empty());
 }

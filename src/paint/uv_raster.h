@@ -31,11 +31,11 @@
 #include <cstdint>
 #include <vector>
 
-namespace cre {
+namespace cumadh {
 struct Mesh;
 }
 
-namespace cre::paint {
+namespace cumadh::paint {
 
 struct UvTriangle {
     uint32_t face = 0;
@@ -93,4 +93,4 @@ inline Vec3 interpolate(const UvTriangle& tri, const Barycentric& w) {
     return tri.p[0] * w.w0 + tri.p[1] * w.w1 + tri.p[2] * w.w2;
 }
 
-} // namespace cre::paint
+} // namespace cumadh::paint

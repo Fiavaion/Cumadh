@@ -1,6 +1,6 @@
 #include "paint/channel.h"
 
-namespace cre::paint {
+namespace cumadh::paint {
 namespace {
 
 struct ChannelInfo {
@@ -56,4 +56,4 @@ TextureFormat defaultFormat(PaintChannel channel) {
     return kChannels[static_cast<std::size_t>(channel)].format;
 }
 
-} // namespace cre::paint
+} // namespace cumadh::paint

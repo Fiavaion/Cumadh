@@ -29,13 +29,13 @@
 #include <optional>
 #include <utility>
 
-namespace cre {
+namespace cumadh {
 class Command;
 class MultiresMesh;
 struct LayerStack;
-} // namespace cre
+} // namespace cumadh
 
-namespace cre::app {
+namespace cumadh::app {
 
 class LevelController;
 class VulkanViewport;
@@ -99,4 +99,4 @@ class LayerController final : public QObject {
     std::map<Key, uint32_t> m_current;
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

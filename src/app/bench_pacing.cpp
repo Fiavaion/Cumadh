@@ -5,7 +5,7 @@
 
 #include <cmath>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 double rounded(double value) { return std::round(value * 1000.0) / 1000.0; }
@@ -42,4 +42,4 @@ json::Value framePacingJson(const VulkanViewport& viewport, const std::vector<Fr
                         {"presentMs", summaryJson(present)}};
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

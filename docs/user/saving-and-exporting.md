@@ -4,7 +4,7 @@
 
 ## Projects
 
-A Cré project (`.cre`) keeps everything: every model with all its levels, sculpt layers,
+A Cumadh project (`.cumadh`) keeps everything: every model with all its levels, sculpt layers,
 frozen areas, guide curves, UVs and paint layers, plus the materials, lights, camera and
 bookmarks.
 
@@ -17,11 +17,11 @@ bookmarks.
 | File > Save Project As… | `Ctrl+Shift+S` |
 
 The window title shows the project's name, with `*` when there are changes you have not
-saved. Before New, Open, Import or closing Cré, you are asked whether to save them
+saved. Before New, Open, Import or closing Cumadh, you are asked whether to save them
 (**Save**, **Don't Save** or **Cancel**).
 
 Saving and opening large projects shows a progress window. Keep projects in your own folders
-(your documents or your network drive in a lab), not in Cré's install folder.
+(your documents or your network drive in a lab), not in Cumadh's install folder.
 
 ## Exporting
 
@@ -40,31 +40,31 @@ work from Mudbox, see [Moving your work from Mudbox](migrating-from-mudbox.md).
 
 ## Autosave and crash recovery
 
-While you have unsaved changes, Cré saves a recovery copy of your work in the background
+While you have unsaved changes, Cumadh saves a recovery copy of your work in the background
 every 5 minutes. In **Edit > Preferences > General** you can set **Autosave every** to any
 time from 1 to 60 minutes, or untick **Autosave a recovery copy of unsaved work** to turn it
 off. The copy never replaces your project file, and the status bar says when one was saved.
-Saving the project deletes its recovery copies; so does quitting Cré normally.
+Saving the project deletes its recovery copies; so does quitting Cumadh normally.
 
-If Cré closes unexpectedly, the next time you start it the **Recover Unsaved Work** window
+If Cumadh closes unexpectedly, the next time you start it the **Recover Unsaved Work** window
 lists the autosaved copies:
 
 - **Recover** opens the selected copy as a new, unsaved scene called "*name* (recovered)", so
   you lose at most the last few minutes. Save it as a project straight away (**Save** asks
-  where). If the newest copy cannot be read, Cré opens the one before it and says so in the
+  where). If the newest copy cannot be read, Cumadh opens the one before it and says so in the
   status bar.
 - **Discard** deletes the selected copy, after asking you to confirm. The other copies stay
   in the list.
-- **Later** keeps the copies and asks again the next time Cré starts.
+- **Later** keeps the copies and asks again the next time Cumadh starts.
 
-The window does not block Cré: you can look at what is open before you choose.
+The window does not block Cumadh: you can look at what is open before you choose.
 
 A copy marked **(older than your saved file)** belongs to a project that has been saved since
 that copy was made. If you saved the project after recovering or redoing your work, you can
 discard the copy. If you chose **Later**, then opened the project and saved it without your
-lost work, the copy may still hold that work: recover it and compare. Cré never deletes a
+lost work, the copy may still hold that work: recover it and compare. Cumadh never deletes a
 recovery copy without asking, with one exception: a copy older than its saved file is deleted
-when Cré starts once it is more than 30 days old.
+when Cumadh starts once it is more than 30 days old.
 
 Autosave is a safety net, not a replacement for saving: press `Ctrl+S` often.
 

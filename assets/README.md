@@ -1,12 +1,12 @@
 # Assets
 
-Data files Cré ships with. Everything here is Cré's own work and is licensed under
+Data files Cumadh ships with. Everything here is Cumadh's own work and is licensed under
 Apache-2.0, like the rest of the repository (see `LICENSE`).
 
 ## stamps/ and stencils/
 
 The default stamp and stencil libraries (MUDBOX_PARITY §5): 8-bit greyscale PNGs
-(white = full effect, black = none) plus an `index.json` in the `cre-alpha-library`
+(white = full effect, black = none) plus an `index.json` in the `cumadh-alpha-library`
 format (`src/sculpt/alpha_library.h`) giving each image's name, description and tags.
 
 - `stamps/`: 256 x 256 alphas faded to black at the border, so one dab leaves no

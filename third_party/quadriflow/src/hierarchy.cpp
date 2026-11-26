@@ -60,7 +60,7 @@ void Hierarchy::Initialize(double scale, int with_scale) {
     mCQ.resize(mV.size());
     mCQw.resize(mV.size());
 
-    // Cré: pcg32 instead of srand/rand (RAND_MAX differs between platforms).
+    // Cumadh: pcg32 instead of srand/rand (RAND_MAX differs between platforms).
     pcg32 init_rng;
     init_rng.seed(rng_seed);
 
@@ -637,7 +637,7 @@ void Hierarchy::DownsampleEdgeGraph(std::vector<Vector3i>& FQ, std::vector<Vecto
     mToUpperOrients.resize(levels - 1);
 }
 
-// Cré: Hierarchy::FixFlipSat (external minisat through system()) is removed.
+// Cumadh: Hierarchy::FixFlipSat (external minisat through system()) is removed.
 
 void Hierarchy::PushDownwardFlip(int depth) {
     auto& EdgeDiff = mEdgeDiff[depth];

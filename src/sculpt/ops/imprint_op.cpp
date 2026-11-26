@@ -2,7 +2,7 @@
 
 #include "core/mesh/mesh.h"
 
-namespace cre::sculpt {
+namespace cumadh::sculpt {
 
 void ImprintOp::apply(const BrushInput& input, std::span<Vec3> positions) const {
     const float sign = input.dab.invert ? -1.0f : 1.0f;
@@ -12,4 +12,4 @@ void ImprintOp::apply(const BrushInput& input, std::span<Vec3> positions) const 
     }
 }
 
-} // namespace cre::sculpt
+} // namespace cumadh::sculpt

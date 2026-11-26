@@ -2,7 +2,7 @@
 
 #include <utility>
 
-namespace cre {
+namespace cumadh {
 namespace {
 
 std::size_t heldBytes(const GuideCurves& guides) {
@@ -32,4 +32,4 @@ std::size_t GuideCurvesCommand::byteSize() const {
 
 void GuideCurvesCommand::collectChanges(std::vector<MeshChange>& /*out*/) const {} // no mesh changes
 
-} // namespace cre
+} // namespace cumadh

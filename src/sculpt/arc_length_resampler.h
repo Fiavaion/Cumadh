@@ -20,7 +20,7 @@
 // final: later input never changes it. Arithmetic is in double and follows a fixed
 // order, so the same input gives bit-identical output.
 
-namespace cre::sculpt {
+namespace cumadh::sculpt {
 
 // A point of the stroke path in screen pixels, with the pen state at that point.
 struct StrokePoint {
@@ -64,4 +64,4 @@ class ArcLengthResampler {
     double m_nextAt = 0.0; // distance from m_start to the next output point
 };
 
-} // namespace cre::sculpt
+} // namespace cumadh::sculpt

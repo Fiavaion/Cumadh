@@ -8,7 +8,7 @@
 // out, and then takes the default below):
 //
 //   {
-//     "format": "cre-brush-preset", "version": 2,
+//     "format": "cumadh-brush-preset", "version": 2,
 //     "name": "Sculpt",
 //     "brush": "sculpt",
 //     "size": 15, "strength": 25,
@@ -40,7 +40,7 @@
 #include <string>
 #include <string_view>
 
-namespace cre::sculpt {
+namespace cumadh::sculpt {
 
 // MUDBOX_PARITY §3 "Strength on Pressure, Size on Pressure": when enabled, the pen
 // pressure (x) is mapped through `curve` to a factor (y) on the brush's size or strength.
@@ -113,4 +113,4 @@ std::string writeBrushPreset(const BrushPreset& preset);
 std::optional<BrushPreset> brushPresetFromJson(const json::Value& document, std::string& error);
 std::optional<BrushPreset> parseBrushPreset(std::string_view jsonText, std::string& error);
 
-} // namespace cre::sculpt
+} // namespace cumadh::sculpt

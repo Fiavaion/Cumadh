@@ -3,12 +3,12 @@
 // The brush preset library (PRD M3 "Brush presets: save/load/export as JSON; default
 // library matching Mudbox names").
 //
-// On disk a library is a folder of cre-brush-preset files (brush_preset.h) plus an
+// On disk a library is a folder of cumadh-brush-preset files (brush_preset.h) plus an
 // index that gives their order:
 //
-//   index.json:  { "format": "cre-brush-library", "version": 1,
+//   index.json:  { "format": "cumadh-brush-library", "version": 1,
 //                  "presets": ["sculpt.json", "smooth.json", ...] }
-//   sculpt.json: { "format": "cre-brush-preset", "version": 2, "name": "Sculpt", ... }
+//   sculpt.json: { "format": "cumadh-brush-preset", "version": 2, "name": "Sculpt", ... }
 //
 // Preset names are unique within a library. A name that is already taken is changed by
 // the Eye_02 rule of the Object List (NameAllocator in core/scene/scene.h): "Wax" becomes
@@ -27,7 +27,7 @@
 #include <string_view>
 #include <vector>
 
-namespace cre::sculpt {
+namespace cumadh::sculpt {
 
 struct BrushLibrary {
     std::vector<BrushPreset> presets;
@@ -39,7 +39,7 @@ struct BrushLibrary {
     std::string add(BrushPreset preset);
 };
 
-// The default library: one preset per brush of MUDBOX_PARITY §3's table that Cré has an
+// The default library: one preset per brush of MUDBOX_PARITY §3's table that Cumadh has an
 // operator for (the 17 of PRD M2, in the table's order), each defaultBrushPreset(kind).
 BrushLibrary defaultBrushLibrary();
 
@@ -61,6 +61,16 @@ std::optional<BrushLibraryLoad> loadBrushLibrary(const std::filesystem::path& fo
 // needed. Files in the folder that the new index does not list are left alone.
 bool saveBrushLibrary(const BrushLibrary& library, const std::filesystem::path& folder, std::string& error);
 
+// The file names saveBrushLibrary gives `library`'s presets, in order.
+std::vector<std::string> brushLibraryFileNames(const BrushLibrary& library);
+
+// Replaces the library in `folder`, which holds `previous`, with `next`, so that a failed
+// write (a full disk, a profile quota) leaves the old library readable: `next` is written
+// whole to a staging folder beside `folder`, its files are then moved in (the index last),
+// and only then are the files only `previous` listed removed.
+bool replaceBrushLibrary(const BrushLibrary& previous, const BrushLibrary& next,
+                         const std::filesystem::path& folder, std::string& error);
+
 // Export: writes one preset to `file`. Import reads one (version 1 or 2).
 bool exportBrushPreset(const BrushPreset& preset, const std::filesystem::path& file, std::string& error);
 std::optional<BrushPreset> readBrushPresetFile(const std::filesystem::path& file, std::string& error);
@@ -70,4 +80,4 @@ std::optional<BrushPreset> readBrushPresetFile(const std::filesystem::path& file
 std::optional<std::string> importBrushPreset(BrushLibrary& library, const std::filesystem::path& file,
                                              std::string& error);
 
-} // namespace cre::sculpt
+} // namespace cumadh::sculpt

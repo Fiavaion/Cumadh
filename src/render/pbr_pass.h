@@ -48,16 +48,16 @@
 #include <string>
 #include <vector>
 
-namespace cre {
+namespace cumadh {
 class Image;
 struct Camera;
-} // namespace cre
+} // namespace cumadh
 
-namespace cre::gpu {
+namespace cumadh::gpu {
 class Device;
 }
 
-namespace cre::render {
+namespace cumadh::render {
 
 struct GpuMesh;
 
@@ -149,4 +149,4 @@ class PbrPass {
     LiveTextureStore m_live;
 };
 
-} // namespace cre::render
+} // namespace cumadh::render

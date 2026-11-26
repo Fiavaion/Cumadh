@@ -24,7 +24,7 @@
 #include <string>
 #include <vector>
 
-namespace cre {
+namespace cumadh {
 
 class AddLevelCommand final : public Command {
   public:
@@ -85,4 +85,4 @@ class DeleteLowerLevelsCommand final : public Command {
     std::optional<LowerLevels> m_lower; // held while deleted
 };
 
-} // namespace cre
+} // namespace cumadh

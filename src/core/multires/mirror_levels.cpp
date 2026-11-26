@@ -4,7 +4,7 @@
 
 #include <utility>
 
-namespace cre {
+namespace cumadh {
 namespace {
 
 constexpr uint32_t kNone = MirrorMap::kNone;
@@ -113,4 +113,4 @@ const MirrorMap* LevelMirrors::forLevel(const MultiresMesh& mesh, std::size_t in
     return index == 0 ? &m_base : &m_above[index - 1];
 }
 
-} // namespace cre
+} // namespace cumadh

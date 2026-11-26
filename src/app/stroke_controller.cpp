@@ -26,7 +26,7 @@
 #include <cmath>
 #include <utility>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 input::Modifiers toModifiers(Qt::KeyboardModifiers modifiers) {
@@ -357,7 +357,7 @@ void StrokeController::trackCursor(const input::PointerSample& sample, Qt::Keybo
     m_cursorAt = QPointF(sample.position.x, sample.position.y);
     m_cursorInside = true;
     // A button held that neither sculpts nor adjusts the brush is navigating (or is a
-    // button Cré does not use): no ring then, nor while Alt is held (§2).
+    // button Cumadh does not use): no ring then, nor while Alt is held (§2).
     const bool buttonHeld = sample.phase != input::PointerPhase::Release && sample.buttons != 0;
     const bool navigating = buttonHeld && !m_pressed && m_adjusting == Adjust::None;
     m_cursorHidden = navigating || (modifiers & Qt::AltModifier) != 0;
@@ -431,7 +431,16 @@ void StrokeController::handleSample(const input::PointerSample& sample, Qt::Keyb
             endStroke();
         }
         return;
-    case input::PointerPhase::Hover: return;
+    case input::PointerPhase::Hover:
+        // A move with no button down while a stroke or an adjustment is open: the release
+        // was lost (the pen left the tablet's range, a driver hiccup). End it here, or
+        // undo, save and the level commands stay refused (audit 2026-11-25 M1).
+        if (m_adjusting != Adjust::None) {
+            m_adjusting = Adjust::None;
+        } else if (m_pressed) {
+            endStroke();
+        }
+        return;
     }
 }
 
@@ -465,7 +474,7 @@ void StrokeController::beginStroke(const input::PointerSample& sample, Qt::Keybo
         return;
     }
     if (m_levels->busy()) {
-        emit message(tr("Cré is still working on the last command; the stroke was not applied."));
+        emit message(tr("Cumadh is still working on the last command; the stroke was not applied."));
         return;
     }
     std::optional<std::size_t> object = objectUnder(QPointF(sample.position.x, sample.position.y));
@@ -644,4 +653,4 @@ void StrokeController::adjustTo(float x) {
     }
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

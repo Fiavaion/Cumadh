@@ -9,7 +9,7 @@
 
 #include <spdlog/spdlog.h>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 // About 60 cases, each a CPU stroke and two GPU strokes with undo and redo: lavapipe
@@ -93,4 +93,4 @@ void GpuPaintSmokeTest::finish(SmokeResult result, const QString& message) {
     QCoreApplication::exit(static_cast<int>(result));
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

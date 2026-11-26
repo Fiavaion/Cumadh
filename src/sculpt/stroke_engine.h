@@ -56,12 +56,12 @@
 #include <string>
 #include <vector>
 
-namespace cre {
+namespace cumadh {
 class MultiresMesh;
 class WorkerPool;
-} // namespace cre
+} // namespace cumadh
 
-namespace cre::sculpt {
+namespace cumadh::sculpt {
 
 class SymmetricDabs;
 
@@ -189,4 +189,4 @@ class StrokeEngine {
     std::unique_ptr<SymmetricDabs> m_symmetric;
 };
 
-} // namespace cre::sculpt
+} // namespace cumadh::sculpt

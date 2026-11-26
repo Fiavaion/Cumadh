@@ -18,11 +18,11 @@
 #include <string>
 #include <vector>
 
-namespace cre::gpu {
+namespace cumadh::gpu {
 class Device;
 }
 
-namespace cre::render {
+namespace cumadh::render {
 
 // A greyscale image for the overlay: width x height bytes, top row first.
 struct OverlayImage {
@@ -73,4 +73,4 @@ class StencilOverlayPass {
     std::shared_ptr<const OverlayImage> m_uploaded; // what m_image holds
 };
 
-} // namespace cre::render
+} // namespace cumadh::render

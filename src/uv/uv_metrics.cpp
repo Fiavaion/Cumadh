@@ -8,7 +8,7 @@
 #include <unordered_set>
 #include <utility>
 
-namespace cre::uv {
+namespace cumadh::uv {
 namespace {
 
 struct Point {
@@ -387,4 +387,4 @@ double mirrorError(const Mesh& mesh, const MirrorHalves& halves) {
     return worst;
 }
 
-} // namespace cre::uv
+} // namespace cumadh::uv

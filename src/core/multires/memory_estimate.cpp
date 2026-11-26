@@ -7,7 +7,7 @@
 
 #include <algorithm>
 
-namespace cre {
+namespace cumadh {
 namespace {
 
 // Sizes of what a level stores (see MultiresLevel and Mesh).
@@ -22,7 +22,7 @@ constexpr uint64_t kFreeze = sizeof(float);
 // The OpenSubdiv refiner that builds a level holds the full topology of the level
 // below (face, edge and vertex relations with their local indices, tags and the maps
 // to their children) and only the face lists of the new one (fullTopologyInLastLevel
-// off). Per-element costs fitted to the peak memory of cre_multires_bench in a release
+// off). Per-element costs fitted to the peak memory of cumadh_multires_bench in a release
 // build on Windows x64 (docs/STATUS.md M2): a 1 M-quad base needed 506 bytes per base
 // vertex, a 2 M-triangle base on the same 1 M vertices 730, and every quad level above
 // a 10 k-quad torus 507. Two bases fix two combinations, so the split below follows
@@ -98,4 +98,4 @@ MemoryEstimate estimateNextLevel(const LevelCounts& top) {
                           buildTransientBytes(top)};
 }
 
-} // namespace cre
+} // namespace cumadh

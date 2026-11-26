@@ -1,6 +1,6 @@
 #pragma once
 
-// Autosave (PRD M6 "Autosave + crash recovery"; ADR-028; a Cré extension: Mudbox has no
+// Autosave (PRD M6 "Autosave + crash recovery"; ADR-028; a Cumadh extension: Mudbox has no
 // autosave, MUDBOX_PARITY specifies none).
 //
 // A timer at the preference's interval (Preferences > General, app_preferences.h). A tick
@@ -14,7 +14,7 @@
 // start meanwhile, holding the viewport's mesh lock (tried for 100 ms) only while it copies;
 // the write (io::writeProjectSnapshot, Save's own entry writer, via a temporary file and a
 // rename) runs on its own thread. The file goes to the session's folder for the scene
-// (recovery.h), which keeps its last three; never the scene's own .cre. Undo, the clean
+// (recovery.h), which keeps its last three; never the scene's own .cumadh. Undo, the clean
 // marker and the modified mark are untouched. A manual save, or the scene being replaced
 // (New, Open, Import, Recover), makes the scene's autosaves obsolete and they are deleted.
 // The status bar says what happened (message()); nothing is modal.
@@ -33,7 +33,7 @@
 
 class QThread;
 
-namespace cre::app {
+namespace cumadh::app {
 
 class LevelController;
 class LightingController;
@@ -122,4 +122,4 @@ class AutosaveController final : public QObject {
     double m_lastWriteMs = 0.0;
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

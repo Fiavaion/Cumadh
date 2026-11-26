@@ -11,7 +11,7 @@
 
 #include <optional>
 
-namespace cre {
+namespace cumadh {
 
 inline constexpr int kFirstUdim = 1001;
 inline constexpr int kLastUdim = 9999;
@@ -42,4 +42,4 @@ inline std::optional<UdimCoordinates> udimCoordinates(int tile) {
     return UdimCoordinates{(tile - kFirstUdim) % kUdimRowLength, (tile - kFirstUdim) / kUdimRowLength};
 }
 
-} // namespace cre
+} // namespace cumadh

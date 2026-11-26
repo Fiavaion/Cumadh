@@ -40,7 +40,7 @@
 
 #include <vector>
 
-namespace cre::app {
+namespace cumadh::app {
 
 class CurveEditor final : public QWidget {
     Q_OBJECT
@@ -126,4 +126,4 @@ class CurveEditor final : public QWidget {
     QString m_yName;
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

@@ -1,6 +1,6 @@
 #pragma once
 
-// `cre --smoke-tablet [--smoke-output <dir>]`: checks pen input recording (PRD M1
+// `cumadh --smoke-tablet [--smoke-output <dir>]`: checks pen input recording (PRD M1
 // "QTabletEvent pressure/tilt logged and visualised") without tablet hardware.
 //
 // Synthetic pen, eraser and mouse input enters through QWindowSystemInterface, the
@@ -28,7 +28,7 @@
 
 class QPointingDevice;
 
-namespace cre::app {
+namespace cumadh::app {
 
 class MainWindow;
 
@@ -69,4 +69,4 @@ class TabletSmokeTest final : public QObject {
     QTimer m_watchdog;
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

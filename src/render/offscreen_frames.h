@@ -1,7 +1,7 @@
 #pragma once
 
 // Renders frames into an image that is never presented, so their rate is not tied to
-// the display's refresh (vsync). The viewport benchmark (`cre --bench-render`) uses it
+// the display's refresh (vsync). The viewport benchmark (`cumadh --bench-render`) uses it
 // for its uncapped numbers: the viewport always presents in FIFO mode.
 //
 // Each frame is recorded, submitted and waited for before the next one, so the CPU
@@ -14,7 +14,7 @@
 #include <string>
 #include <vector>
 
-namespace cre::render {
+namespace cumadh::render {
 
 struct OffscreenTimes {
     std::vector<double> cpuMs; // record + submit + wait, per frame
@@ -28,4 +28,4 @@ bool renderOffscreenFrames(gpu::Device& device, const Renderer& renderer, int fr
                            const std::function<Camera(int)>& cameraFor, const DisplayOptions& options,
                            OffscreenTimes& times, std::string& error);
 
-} // namespace cre::render
+} // namespace cumadh::render

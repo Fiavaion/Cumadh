@@ -13,7 +13,7 @@
 
 TEST_CASE("The tray reflows from five columns to three as it narrows", "[app][layout]") {
     QWidget tray;
-    auto* layout = new cre::app::TrayLayout(&tray, 3, 5);
+    auto* layout = new cumadh::app::TrayLayout(&tray, 3, 5);
     std::vector<QToolButton*> buttons;
     for (int i = 0; i < 18; ++i) { // the 18 sculpt brushes
         auto* button = new QToolButton(&tray);

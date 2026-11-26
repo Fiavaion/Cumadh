@@ -11,19 +11,19 @@
 //
 // File format (import, export and the persisted preferences):
 //
-//   { "format": "cre-hotkeys", "version": 1,
+//   { "format": "cumadh-hotkeys", "version": 1,
 //     "hotkeys": { "view.frameAll": "A", "view.wireframe": "W", "file.import": "" } }
 //
 // An empty string means "no shortcut". Actions missing from a file keep their current
-// shortcut (so a file from an older Cré leaves new commands on their defaults), and
-// actions the file names but this Cré does not know are ignored and reported.
+// shortcut (so a file from an older Cumadh leaves new commands on their defaults), and
+// actions the file names but this Cumadh does not know are ignored and reported.
 
 #include <filesystem>
 #include <string>
 #include <string_view>
 #include <vector>
 
-namespace cre::input {
+namespace cumadh::input {
 
 // Canonical form of a shortcut: modifiers in the order Ctrl, Alt, Shift, Meta, Num;
 // keys in Qt's portable spelling ("pgup" -> "PgUp", "escape" -> "Esc", "a" -> "A");
@@ -90,4 +90,4 @@ class HotkeyMap {
     std::vector<Entry> m_entries;
 };
 
-} // namespace cre::input
+} // namespace cumadh::input

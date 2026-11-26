@@ -11,7 +11,7 @@
 #include <string>
 #include <system_error>
 
-using namespace cre;
+using namespace cumadh;
 
 namespace {
 
@@ -29,7 +29,7 @@ Image greyImage(int size, PixelType type, float value) {
 
 // A fresh folder, removed when the test ends.
 struct TempFolder {
-    std::filesystem::path path = test::uniqueTempPath("cre_tiles", "");
+    std::filesystem::path path = test::uniqueTempPath("cumadh_tiles", "");
     TempFolder() { std::filesystem::create_directories(path); }
     ~TempFolder() {
         std::error_code ignored;

@@ -25,9 +25,9 @@
 #include <optional>
 #include <vector>
 
-using namespace cre;
-using namespace cre::sculpt;
-using namespace cre::sculpt::test;
+using namespace cumadh;
+using namespace cumadh::sculpt;
+using namespace cumadh::sculpt::test;
 
 namespace {
 
@@ -298,7 +298,7 @@ TEST_CASE("The Freeze brush paints erases smooths and inverts the mask", "[sculp
 
 TEST_CASE("The Freeze brush mirrors the mask with World X symmetry", "[sculpt][freeze][symmetry]") {
     MultiresMesh mesh = goldenSphere(2);
-    const std::vector<uint32_t> pair = cre::test::geometricMirror(mesh.active().positions, 0, 1e-4f);
+    const std::vector<uint32_t> pair = cumadh::test::geometricMirror(mesh.active().positions, 0, 1e-4f);
     const auto offCentre = curvedStroke(Vec2{470.0f, 260.0f}, Vec2{500.0f, 300.0f}, Vec2{480.0f, 350.0f}, 30);
     StrokeSettings settings = settingsFor(BrushKind::Freeze, SymmetryMode::World);
     settings.preset.size = 40.0f;

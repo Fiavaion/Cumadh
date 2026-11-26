@@ -15,7 +15,7 @@
 
 #include <map>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 // The View menu's panel commands and the panels they show (main_window_alphas.cpp).
@@ -163,4 +163,4 @@ void checkPanelKeyboard(MainWindow* window, QStringList& notes, QStringList& fai
     pump();
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

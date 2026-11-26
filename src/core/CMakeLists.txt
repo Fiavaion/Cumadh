@@ -1,6 +1,6 @@
-# cre_core: maths, mesh, multires, undo, scene, input, settings files, logging. Must never
+# cumadh_core: maths, mesh, multires, undo, scene, input, settings files, logging. Must never
 # link Qt or Vulkan (PRD D4).
-add_library(cre_core STATIC
+add_library(cumadh_core STATIC
   bvh/base_bvh.h
   bvh/base_bvh.cpp
   bvh/level_bvh.h
@@ -97,16 +97,17 @@ add_library(cre_core STATIC
   input/navigation_scheme.cpp
   input/pointer_sample.h
   input/pointer_sample.cpp
+  json/format_name.h
   json/json.h
   json/json.cpp
   log/log.h
   log/log.cpp)
 
-target_include_directories(cre_core PUBLIC "${PROJECT_SOURCE_DIR}/src")
-target_link_libraries(cre_core PUBLIC spdlog::spdlog Threads::Threads PRIVATE FastFloat::fast_float ${CRE_OPENSUBDIV_TARGET})
+target_include_directories(cumadh_core PUBLIC "${PROJECT_SOURCE_DIR}/src")
+target_link_libraries(cumadh_core PUBLIC spdlog::spdlog Threads::Threads PRIVATE FastFloat::fast_float ${CUMADH_OPENSUBDIV_TARGET})
 # OpenSubdiv's headers use M_PI, which MSVC's <cmath> defines only on request. Only
 # subdivision.cpp includes them, and it must see the definition before any <cmath>.
 set_source_files_properties(multires/subdivision.cpp PROPERTIES COMPILE_DEFINITIONS _USE_MATH_DEFINES)
-target_compile_features(cre_core PUBLIC cxx_std_20)
-cre_set_warnings(cre_core)
-cre_set_deterministic_fp(cre_core)
+target_compile_features(cumadh_core PUBLIC cxx_std_20)
+cumadh_set_warnings(cumadh_core)
+cumadh_set_deterministic_fp(cumadh_core)

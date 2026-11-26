@@ -1,4 +1,4 @@
-// cre_remesh_bench: PRD M5's remesh musts on a generated scan (ADR-024):
+// cumadh_remesh_bench: PRD M5's remesh musts on a generated scan (ADR-024):
 //   "Remesh of a 2 M-tri scan to 20 k quads completes < 30 s; output >= 98 % quads; no
 //    non-manifold edges."
 //   "Reprojected detail after remesh differs from source by < 0.2 % bbox diagonal."
@@ -14,7 +14,7 @@
 // reprojection) above what it used before the remesh started: the measurement behind
 // remesh::estimateRemeshBytes (TD-021).
 //
-//   cre_remesh_bench [--triangles 2000000] [--faces 20000] [--seed 1] [--levels 0]
+//   cumadh_remesh_bench [--triangles 2000000] [--faces 20000] [--seed 1] [--levels 0]
 //                    [--coarse <triangles per quad, 0: no pre-coarsening>] [--no-deviation]
 
 #include "core/math/bounds.h"
@@ -29,7 +29,7 @@
 #include <cstring>
 #include <thread>
 
-using namespace cre;
+using namespace cumadh;
 
 int main(int argc, char** argv) {
     uint64_t triangles = 2'000'000;

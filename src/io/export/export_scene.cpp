@@ -11,9 +11,11 @@
 #include <algorithm>
 #include <cctype>
 #include <deque>
+#include <map>
+#include <string>
 #include <system_error>
 
-namespace cre::io {
+namespace cumadh::io {
 
 namespace {
 
@@ -95,8 +97,30 @@ class Exporter {
             m_result.notes.push_back("the texture " + texture + " was not found and is left out");
             return true;
         }
+        // Two textures with one file name (/a/skin.png and /b/skin.png) would land on one
+        // copy, the second over the first: the later one is copied as skin_2.png, every
+        // tile of a set alike (audit 2026-11-25).
+        const auto named = [](const std::filesystem::path& file, int copy) {
+            if (copy == 1) {
+                return file.filename();
+            }
+            std::string name = utf8(file.filename());
+            name.insert(std::min(name.find('.'), name.size()), "_" + std::to_string(copy));
+            return fromUtf8(name);
+        };
+        const auto taken = [&](int copy) {
+            return std::any_of(files.begin(), files.end(), [&](const std::filesystem::path& file) {
+                const auto it = m_copied.find(named(file, copy));
+                return it != m_copied.end() && it->second != file;
+            });
+        };
+        int copy = 1;
+        while (taken(copy)) {
+            ++copy;
+        }
         for (const std::filesystem::path& file : files) {
-            const std::filesystem::path target = m_folder / file.filename();
+            const std::filesystem::path target = m_folder / named(file, copy);
+            m_copied.emplace(named(file, copy), file);
             std::error_code ec;
             if (!std::filesystem::equivalent(file, target, ec)) {
                 std::filesystem::copy_file(file, target, std::filesystem::copy_options::overwrite_existing,
@@ -108,7 +132,7 @@ class Exporter {
                 m_result.files.push_back(target);
             }
         }
-        setMap(material, slot, m_folder / source.filename());
+        setMap(material, slot, m_folder / named(source, copy));
         return true;
     }
 
@@ -202,6 +226,7 @@ class Exporter {
     ExportResult& m_result;
     std::filesystem::path m_folder;
     std::string m_stem;
+    std::map<std::filesystem::path, std::filesystem::path> m_copied; // copy's name -> its source
 };
 
 ExportMaterial exportMaterial(const Material& material, const std::string& object) {
@@ -369,4 +394,4 @@ ExportResult exportScene(const ExportInput& input, const ExportOptions& options)
     return result;
 }
 
-} // namespace cre::io
+} // namespace cumadh::io

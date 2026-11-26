@@ -12,7 +12,7 @@
 
 #include <string>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 QString formatName(const paint::TextureFormat& format) {
@@ -118,4 +118,4 @@ void ChannelSetupDialog::updateMemory() {
             .arg(QLocale().toString(perLayer / 1048576.0, 'f', 0)));
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

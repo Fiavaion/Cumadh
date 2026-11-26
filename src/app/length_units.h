@@ -2,7 +2,7 @@
 
 // The length units preference (PRD M6 "Preferences: tablet API choice, colour theme, units";
 // Preferences > General). MUDBOX_PARITY specifies no units behaviour (§1 lists the
-// Preferences tabs, §12 an import "units" option Cré does not have), so this follows Mudbox's
+// Preferences tabs, §12 an import "units" option Cumadh does not have), so this follows Mudbox's
 // and Maya's convention: one scene unit is one centimetre, the unit FBX export already
 // declares (UnitScaleFactor 1, io/export/fbx_export.h). The preference changes only how
 // world-space lengths are shown and typed in the interface: the scene, projects, OBJ and FBX
@@ -17,7 +17,7 @@
 #include <QObject>
 #include <QString>
 
-namespace cre::app {
+namespace cumadh::app {
 
 enum class LengthUnit {
     Centimetres, // the scene unit and the default
@@ -57,10 +57,10 @@ class LengthUnits final : public QObject {
     void setUnit(LengthUnit unit);
 
   signals:
-    void changed(cre::app::LengthUnit unit);
+    void changed(cumadh::app::LengthUnit unit);
 
   private:
     LengthUnit m_unit = LengthUnit::Centimetres;
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

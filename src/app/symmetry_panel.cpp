@@ -17,7 +17,7 @@
 
 #include <array>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 using Choice = SymmetryController::Choice;
@@ -141,4 +141,4 @@ void SymmetryPanel::sync() {
     m_choice->setCurrentIndex(m_choice->findData(static_cast<int>(m_symmetry->choice())));
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

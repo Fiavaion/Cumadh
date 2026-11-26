@@ -24,7 +24,7 @@
 #include <variant>
 #include <vector>
 
-namespace cre {
+namespace cumadh {
 
 enum class PixelType : uint8_t { UInt8, UInt16, Float32 };
 enum class ColorSpace : uint8_t { Linear, Srgb };
@@ -105,4 +105,4 @@ class Image {
     Samples m_samples;
 };
 
-} // namespace cre
+} // namespace cumadh

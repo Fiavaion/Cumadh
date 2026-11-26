@@ -2,7 +2,7 @@
 
 // The Remesh dialog (Mesh > Remesh…; PRD M5 "QuadriFlow integration: target polycount,
 // adaptive density, preserve sharp edges, symmetry, keep-freeze-as-boundary"; ADR-024).
-// Cré extension, PRD M5: Mudbox has no remesher, so no MUDBOX_PARITY section applies.
+// Cumadh extension, PRD M5: Mudbox has no remesher, so no MUDBOX_PARITY section applies.
 //
 // The model and the level remeshed (the highest by default: its surface is what the new
 // mesh's levels reproduce), the quads wanted, the options, and how many levels to rebuild
@@ -30,7 +30,7 @@ class QDoubleSpinBox;
 class QLabel;
 class QSpinBox;
 
-namespace cre::app {
+namespace cumadh::app {
 
 // One scene object as the dialog offers it.
 struct RemeshObject {
@@ -91,4 +91,4 @@ class RemeshDialog final : public QDialog {
     QSpinBox* m_levels = nullptr;
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

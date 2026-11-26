@@ -6,7 +6,7 @@
 #include <cmath>
 #include <vector>
 
-namespace cre::bake::testing {
+namespace cumadh::bake::testing {
 
 Mesh uvPlane(uint32_t n, float size, float uOffset, float vOffset) {
     Mesh mesh;
@@ -105,4 +105,4 @@ Vec3 sampleBilinear(const BakedTile& image, Vec2 uv) {
     return top * (1.0f - ty) + bottom * ty;
 }
 
-} // namespace cre::bake::testing
+} // namespace cumadh::bake::testing

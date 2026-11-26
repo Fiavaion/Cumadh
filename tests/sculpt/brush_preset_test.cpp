@@ -8,15 +8,15 @@
 
 #include <string>
 
-using namespace cre;
-using namespace cre::sculpt;
+using namespace cumadh;
+using namespace cumadh::sculpt;
 using Catch::Matchers::ContainsSubstring;
 
 namespace {
 
 // A preset document with `members` added after the required ones.
 std::string presetWith(std::string_view members) {
-    std::string text = R"({"format": "cre-brush-preset", "version": 1, "name": "Mine")";
+    std::string text = R"({"format": "cumadh-brush-preset", "version": 1, "name": "Mine")";
     if (!members.empty()) {
         text += ", ";
         text += members;
@@ -73,7 +73,7 @@ TEST_CASE("Brush preset JSON: default and edited presets round-trip exactly", "[
     }
     const std::string text = writeBrushPreset(edited);
     CHECK_THAT(text, ContainsSubstring("\"strength\": 7.3,"));
-    CHECK_THAT(text, ContainsSubstring("\"format\": \"cre-brush-preset\""));
+    CHECK_THAT(text, ContainsSubstring("\"format\": \"cumadh-brush-preset\""));
 }
 
 TEST_CASE("Brush preset JSON: members left out take their defaults", "[brush][json]") {
@@ -96,12 +96,13 @@ TEST_CASE("Brush preset JSON: members left out take their defaults", "[brush][js
 TEST_CASE("Brush preset JSON: malformed documents are rejected with a reason", "[brush][json]") {
     CHECK_THAT(rejection("[1, 2]"), ContainsSubstring("must be a JSON object"));
     CHECK_THAT(rejection("{\"format\": "), ContainsSubstring("line 1"));
-    CHECK_THAT(rejection(R"({"format": "cre-navigation-scheme", "version": 1, "name": "x"})"),
+    CHECK_THAT(rejection(R"({"format": "cumadh-navigation-scheme", "version": 1, "name": "x"})"),
                ContainsSubstring("not a brush preset"));
-    CHECK_THAT(rejection(R"({"format": "cre-brush-preset", "version": 3, "name": "x"})"),
+    CHECK_THAT(rejection(R"({"format": "cumadh-brush-preset", "version": 3, "name": "x"})"),
                ContainsSubstring("unsupported brush preset version (expected 1 or 2)"));
-    CHECK_THAT(rejection(R"({"format": "cre-brush-preset", "version": 1})"), ContainsSubstring("\"name\""));
-    CHECK_THAT(rejection(R"({"format": "cre-brush-preset", "version": 1, "name": ""})"),
+    CHECK_THAT(rejection(R"({"format": "cumadh-brush-preset", "version": 1})"),
+               ContainsSubstring("\"name\""));
+    CHECK_THAT(rejection(R"({"format": "cumadh-brush-preset", "version": 1, "name": ""})"),
                ContainsSubstring("\"name\""));
 
     CHECK_THAT(rejection(presetWith(R"("size": 0)")), ContainsSubstring("\"size\" must be above 0"));
@@ -162,7 +163,8 @@ TEST_CASE("Brush preset JSON: a version 1 file migrates to version 2", "[brush][
     // PRD D11: M2's files stay readable. The brush comes from the name, ignoring case.
     std::string error;
     const std::optional<BrushPreset> wax = parseBrushPreset(
-        R"({"format": "cre-brush-preset", "version": 1, "name": "wAX", "size": 22, "spacing": 0.3})", error);
+        R"({"format": "cumadh-brush-preset", "version": 1, "name": "wAX", "size": 22, "spacing": 0.3})",
+        error);
     INFO(error);
     REQUIRE(wax);
     CHECK(wax->brush == "wax");
@@ -191,7 +193,8 @@ TEST_CASE("Brush preset JSON: a version 1 file migrates to version 2", "[brush][
 
 TEST_CASE("Brush preset JSON v2: bad brush, stamp and stencil members are rejected", "[brush][json]") {
     const auto v2 = [](std::string_view members) {
-        return R"({"format": "cre-brush-preset", "version": 2, "name": "x", )" + std::string(members) + "}";
+        return R"({"format": "cumadh-brush-preset", "version": 2, "name": "x", )" + std::string(members) +
+               "}";
     };
     CHECK_THAT(rejection(v2(R"("brush": "hammer")")),
                ContainsSubstring("\"brush\": unknown brush \"hammer\""));
@@ -205,7 +208,7 @@ TEST_CASE("Brush preset JSON v2: bad brush, stamp and stencil members are reject
 
     std::string error;
     const std::optional<BrushPreset> minimal =
-        parseBrushPreset(R"({"format": "cre-brush-preset", "version": 2, "name": "x"})", error);
+        parseBrushPreset(R"({"format": "cumadh-brush-preset", "version": 2, "name": "x"})", error);
     REQUIRE(minimal);
     CHECK(minimal->brush == "sculpt");
 }

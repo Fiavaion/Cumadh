@@ -18,13 +18,13 @@
 #include <string_view>
 #include <utility>
 
-using cre::ColorSpace;
-using cre::Image;
-using cre::PixelType;
-using cre::io::ExrCompression;
-using cre::io::ExrPixel;
-using cre::io::ImageWriteOptions;
-using cre::test::TempFile;
+using cumadh::ColorSpace;
+using cumadh::Image;
+using cumadh::PixelType;
+using cumadh::io::ExrCompression;
+using cumadh::io::ExrPixel;
+using cumadh::io::ImageWriteOptions;
+using cumadh::test::TempFile;
 
 namespace {
 
@@ -65,10 +65,10 @@ std::string readBytes(const std::filesystem::path& path) {
 }
 
 void requireRoundTrip(const Image& image, std::string_view extension, const ImageWriteOptions& options = {}) {
-    const TempFile file("cre_image", extension);
-    REQUIRE(cre::io::writeImage(file.path(), image, options).empty());
+    const TempFile file("cumadh_image", extension);
+    REQUIRE(cumadh::io::writeImage(file.path(), image, options).empty());
     CHECK_FALSE(std::filesystem::exists(std::filesystem::path(file.path()) += ".tmp"));
-    const cre::io::ImageReadResult read = cre::io::readImage(file.path());
+    const cumadh::io::ImageReadResult read = cumadh::io::readImage(file.path());
     INFO(read.error);
     REQUIRE(read.ok());
     CHECK(read.image.type() == image.type());
@@ -93,13 +93,13 @@ TEST_CASE("Image files: the channel count is read from the header", "[io][image]
     for (const auto& [channels, extension] :
          {std::pair{1, ".exr"}, std::pair{3, ".exr"}, std::pair{4, ".png"}}) {
         INFO(channels << " channels, " << extension);
-        const TempFile file("cre_image", extension);
+        const TempFile file("cumadh_image", extension);
         const PixelType type = std::string_view(extension) == ".png" ? PixelType::UInt8 : PixelType::Float32;
-        REQUIRE(cre::io::writeImage(file.path(), randomImage(8, 4, channels, type, ColorSpace::Linear, 3u))
+        REQUIRE(cumadh::io::writeImage(file.path(), randomImage(8, 4, channels, type, ColorSpace::Linear, 3u))
                     .empty());
-        CHECK(cre::io::readImageChannelCount(file.path()) == channels);
+        CHECK(cumadh::io::readImageChannelCount(file.path()) == channels);
     }
-    CHECK(cre::io::readImageChannelCount("cre_no_such_image_4f1c.exr") == 0);
+    CHECK(cumadh::io::readImageChannelCount("cumadh_no_such_image_4f1c.exr") == 0);
 }
 
 TEST_CASE("Image files: a half EXR holds halves and reads back as floats", "[io][image]") {
@@ -114,17 +114,17 @@ TEST_CASE("Image files: a half EXR holds halves and reads back as floats", "[io]
     requireRoundTrip(*image, ".exr", {ExrPixel::Half, ExrCompression::Piz});
 
     floats[0] = 1.0f / 3.0f;
-    const TempFile file("cre_half", ".exr");
-    REQUIRE(cre::io::writeImage(file.path(), *image, {ExrPixel::Half, ExrCompression::Zip}).empty());
-    const cre::io::ImageReadResult read = cre::io::readImage(file.path());
+    const TempFile file("cumadh_half", ".exr");
+    REQUIRE(cumadh::io::writeImage(file.path(), *image, {ExrPixel::Half, ExrCompression::Zip}).empty());
+    const cumadh::io::ImageReadResult read = cumadh::io::readImage(file.path());
     REQUIRE(read.ok());
     CHECK(read.image.type() == PixelType::Float32);
     const float third = (*read.image.floatSamples())[0];
     CHECK(third != 1.0f / 3.0f);
     CHECK(std::fabs(third - 1.0f / 3.0f) < 1.0f / 2048.0f); // half has 11 significant bits
     // A half file is smaller than the float one.
-    const TempFile full("cre_full", ".exr");
-    REQUIRE(cre::io::writeImage(full.path(), *image, {ExrPixel::Float, ExrCompression::Zip}).empty());
+    const TempFile full("cumadh_full", ".exr");
+    REQUIRE(cumadh::io::writeImage(full.path(), *image, {ExrPixel::Float, ExrCompression::Zip}).empty());
     CHECK(std::filesystem::file_size(file.path()) < std::filesystem::file_size(full.path()));
 }
 
@@ -158,9 +158,9 @@ TEST_CASE("Image files: the colour space tag survives a write and a read", "[io]
     requireRoundTrip(randomImage(8, 8, 3, PixelType::UInt16, ColorSpace::Srgb, 4), ".tif");
     // TIFF has no linear tag: an untagged integer TIFF counts as sRGB (image_io.h).
     const Image linearWords = randomImage(8, 8, 3, PixelType::UInt16, ColorSpace::Linear, 6);
-    const TempFile file("cre_linear", ".tif");
-    REQUIRE(cre::io::writeImage(file.path(), linearWords).empty());
-    const cre::io::ImageReadResult read = cre::io::readImage(file.path());
+    const TempFile file("cumadh_linear", ".tif");
+    REQUIRE(cumadh::io::writeImage(file.path(), linearWords).empty());
+    const cumadh::io::ImageReadResult read = cumadh::io::readImage(file.path());
     REQUIRE(read.ok());
     CHECK(read.image.colorSpace() == ColorSpace::Srgb);
 }
@@ -176,9 +176,9 @@ TEST_CASE("Image files: JPEG is 8-bit grey or RGB, lossy", "[io][image]") {
             image->setSample(x, y, 2, 0.5f);
         }
     }
-    const TempFile file("cre_jpeg", ".jpg");
-    REQUIRE(cre::io::writeImage(file.path(), *image).empty());
-    const cre::io::ImageReadResult read = cre::io::readImage(file.path());
+    const TempFile file("cumadh_jpeg", ".jpg");
+    REQUIRE(cumadh::io::writeImage(file.path(), *image).empty());
+    const cumadh::io::ImageReadResult read = cumadh::io::readImage(file.path());
     REQUIRE(read.ok());
     CHECK(read.image.type() == PixelType::UInt8);
     CHECK(read.image.channels() == 3);
@@ -192,16 +192,17 @@ TEST_CASE("Image files: JPEG is 8-bit grey or RGB, lossy", "[io][image]") {
     }
     CHECK(worst < 0.05f);
     const Image rgba = randomImage(4, 4, 4, PixelType::UInt8, ColorSpace::Srgb, 9);
-    CHECK(cre::io::writeImage(file.path(), rgba).find("JPEG holds 8-bit grey or RGB") != std::string::npos);
+    CHECK(cumadh::io::writeImage(file.path(), rgba).find("JPEG holds 8-bit grey or RGB") !=
+          std::string::npos);
 }
 
 TEST_CASE("Image files: a file is recognised by its content, not its name", "[io][image]") {
     const Image image = randomImage(9, 5, 2, PixelType::UInt16, ColorSpace::Srgb, 77);
-    const TempFile png("cre_named", ".png");
-    REQUIRE(cre::io::writeImage(png.path(), image).empty());
-    const TempFile misnamed("cre_misnamed", ".exr");
+    const TempFile png("cumadh_named", ".png");
+    REQUIRE(cumadh::io::writeImage(png.path(), image).empty());
+    const TempFile misnamed("cumadh_misnamed", ".exr");
     std::filesystem::copy_file(png.path(), misnamed.path());
-    const cre::io::ImageReadResult read = cre::io::readImage(misnamed.path());
+    const cumadh::io::ImageReadResult read = cumadh::io::readImage(misnamed.path());
     INFO(read.error);
     REQUIRE(read.ok());
     CHECK(read.image == image);
@@ -209,11 +210,11 @@ TEST_CASE("Image files: a file is recognised by its content, not its name", "[io
 
 TEST_CASE("Image files: a path with non-ASCII characters works", "[io][image]") {
     const Image image = randomImage(6, 6, 1, PixelType::Float32, ColorSpace::Linear, 5);
-    const std::filesystem::path folder = cre::test::uniqueTempPath("cre_image_dir", "");
+    const std::filesystem::path folder = cumadh::test::uniqueTempPath("cumadh_image_dir", "");
     std::filesystem::create_directories(folder);
-    const std::filesystem::path path = folder / std::filesystem::path(u8"Cré áó alpha.exr");
-    CHECK(cre::io::writeImage(path, image).empty());
-    const cre::io::ImageReadResult read = cre::io::readImage(path);
+    const std::filesystem::path path = folder / std::filesystem::path(u8"Cumadh áó alpha.exr");
+    CHECK(cumadh::io::writeImage(path, image).empty());
+    const cumadh::io::ImageReadResult read = cumadh::io::readImage(path);
     INFO(read.error);
     CHECK(read.ok());
     CHECK(read.image == image);
@@ -221,17 +222,17 @@ TEST_CASE("Image files: a path with non-ASCII characters works", "[io][image]") 
 }
 
 TEST_CASE("Image files: missing, corrupt and truncated files are errors naming the file", "[io][image]") {
-    const TempFile missing("cre_missing", ".png");
-    cre::io::ImageReadResult read = cre::io::readImage(missing.path());
+    const TempFile missing("cumadh_missing", ".png");
+    cumadh::io::ImageReadResult read = cumadh::io::readImage(missing.path());
     CHECK_FALSE(read.ok());
     CHECK(read.error.find("no such file") != std::string::npos);
     CHECK(read.image.empty());
 
-    const TempFile garbage("cre_garbage", ".exr");
-    REQUIRE(cre::test::writeFile(garbage.path(), "this is not an image, whatever its name says"));
-    read = cre::io::readImage(garbage.path());
+    const TempFile garbage("cumadh_garbage", ".exr");
+    REQUIRE(cumadh::test::writeFile(garbage.path(), "this is not an image, whatever its name says"));
+    read = cumadh::io::readImage(garbage.path());
     CHECK_FALSE(read.ok());
-    CHECK(read.error.find("cre_garbage") != std::string::npos);
+    CHECK(read.error.find("cumadh_garbage") != std::string::npos);
     CHECK(read.image.empty());
 
     // Each format cut short: the header survives, most of the pixels do not.
@@ -239,33 +240,33 @@ TEST_CASE("Image files: missing, corrupt and truncated files are errors naming t
     const Image floats = randomImage(64, 64, 4, PixelType::Float32, ColorSpace::Linear, 4);
     for (const std::string_view extension : {".png", ".tif", ".exr"}) {
         INFO(extension);
-        const TempFile whole("cre_whole", extension);
-        REQUIRE(cre::io::writeImage(whole.path(), extension == ".exr" ? floats : image).empty());
+        const TempFile whole("cumadh_whole", extension);
+        REQUIRE(cumadh::io::writeImage(whole.path(), extension == ".exr" ? floats : image).empty());
         const std::string bytes = readBytes(whole.path());
         REQUIRE(bytes.size() > 400);
-        const TempFile cut("cre_truncated", extension);
-        REQUIRE(cre::test::writeFile(cut.path(), std::string_view(bytes).substr(0, bytes.size() / 3)));
-        read = cre::io::readImage(cut.path());
+        const TempFile cut("cumadh_truncated", extension);
+        REQUIRE(cumadh::test::writeFile(cut.path(), std::string_view(bytes).substr(0, bytes.size() / 3)));
+        read = cumadh::io::readImage(cut.path());
         CHECK_FALSE(read.ok());
-        CHECK(read.error.find("cre_truncated") != std::string::npos);
+        CHECK(read.error.find("cumadh_truncated") != std::string::npos);
         CHECK(read.image.empty());
     }
 }
 
 TEST_CASE("Image files: writes refuse what the format cannot hold, and fail cleanly", "[io][image]") {
     const Image floats = randomImage(4, 4, 3, PixelType::Float32, ColorSpace::Linear, 1);
-    const TempFile png("cre_float", ".png");
-    CHECK(cre::io::writeImage(png.path(), floats).find("PNG holds 8-bit or 16-bit") != std::string::npos);
+    const TempFile png("cumadh_float", ".png");
+    CHECK(cumadh::io::writeImage(png.path(), floats).find("PNG holds 8-bit or 16-bit") != std::string::npos);
     CHECK_FALSE(std::filesystem::exists(png.path()));
 
-    const TempFile unknown("cre_unknown", ".bmp");
-    CHECK(cre::io::writeImage(unknown.path(), floats).find("must end in .exr") != std::string::npos);
-    CHECK(cre::io::writeImage(png.path(), Image()).find("empty") != std::string::npos);
+    const TempFile unknown("cumadh_unknown", ".bmp");
+    CHECK(cumadh::io::writeImage(unknown.path(), floats).find("must end in .exr") != std::string::npos);
+    CHECK(cumadh::io::writeImage(png.path(), Image()).find("empty") != std::string::npos);
 
-    const std::filesystem::path nowhere = cre::test::uniqueTempPath("cre_no_folder", "") / "image.exr";
-    const std::string error = cre::io::writeImage(nowhere, floats);
+    const std::filesystem::path nowhere = cumadh::test::uniqueTempPath("cumadh_no_folder", "") / "image.exr";
+    const std::string error = cumadh::io::writeImage(nowhere, floats);
     CHECK_FALSE(error.empty());
     CHECK_FALSE(std::filesystem::exists(nowhere));
-    CHECK(cre::io::isImageFileExtension("a/b.TIFF"));
-    CHECK_FALSE(cre::io::isImageFileExtension("a/b.gif"));
+    CHECK(cumadh::io::isImageFileExtension("a/b.TIFF"));
+    CHECK_FALSE(cumadh::io::isImageFileExtension("a/b.gif"));
 }

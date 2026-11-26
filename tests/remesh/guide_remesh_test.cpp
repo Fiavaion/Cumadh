@@ -2,7 +2,7 @@
 // FieldConstraints::guides, remesh.h; PRD M5 "Guide curves painted on surface ->
 // orientation-field constraints (Instant Meshes method); curve density influence" and the
 // must "Guide curves visibly steer edge flow on the test head (loops around eyes/mouth)";
-// ADR-026). The visual half of the must is `cre --smoke-guides` (tests/golden/
+// ADR-026). The visual half of the must is `cumadh --smoke-guides` (tests/golden/
 // guides_off.png, guides_on.png); this is its measured half: the mean angle between the new
 // edges near the curves and the curves (guide_field.h measureGuideAlignment), with and
 // without them.
@@ -21,8 +21,8 @@
 #include <optional>
 #include <span>
 
-using namespace cre;
-using namespace cre::remesh;
+using namespace cumadh;
+using namespace cumadh::remesh;
 
 namespace {
 
@@ -85,8 +85,10 @@ TEST_CASE("Guide curves pull the edges near them along the curves on the test he
     // Unsteered edges cross the curves at any angle (a uniform spread averages 22.5 degrees).
     CHECK(free.meanDegrees > 18.0);
     // QuadriFlow's integer solve makes the exact figure sensitive to its input (12.6 degrees on
-    // this input on Windows; 13.6 to 19 on near inputs, docs/STATUS.md): a clear margin only.
-    CHECK(guided.meanDegrees < 0.85 * free.meanDegrees);
+    // this input on Windows; 13.6 to 19 on near inputs, docs/STATUS.md): a margin only. 10 %
+    // since the first macOS CI run (18.7 against 21.9 degrees there, 14.4 % better; user
+    // decision 2026-11-26); the share within 15 degrees below is the second check.
+    CHECK(guided.meanDegrees < 0.9 * free.meanDegrees);
     CHECK(guided.alignedShare > free.alignedShare + 0.1);
     const MeshStats stats = measureMesh(with.base);
     CHECK(stats.quadFraction() >= 0.98);

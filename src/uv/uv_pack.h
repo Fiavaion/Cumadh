@@ -17,7 +17,7 @@
 #include <string>
 #include <vector>
 
-namespace cre::uv {
+namespace cumadh::uv {
 
 struct PackInput {
     std::vector<Vec2> uvs;                // chart vertices, in any one scale for all charts
@@ -48,4 +48,4 @@ Packed packCharts(const PackInput& input, const PackSettings& settings,
 // xatlas's padding, in texels per chart side, for a margin between charts.
 int paddingForMargin(int margin);
 
-} // namespace cre::uv
+} // namespace cumadh::uv

@@ -20,7 +20,7 @@
 #include <string>
 #include <utility>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 constexpr float kDegrees = 3.14159265359f / 180.0f;
@@ -575,6 +575,11 @@ void VulkanViewport::storeBookmark(int slot) {
     emit bookmarksChanged();
 }
 
+void VulkanViewport::setBookmarks(const CameraBookmarks& bookmarks) {
+    m_bookmarks = bookmarks;
+    emit bookmarksChanged();
+}
+
 bool VulkanViewport::recallBookmark(int slot) {
     const std::optional<Camera> stored = m_bookmarks.recall(slot);
     if (!stored) {
@@ -635,4 +640,4 @@ std::vector<double> VulkanViewport::takeGpuFrameTimes() {
     return m_renderThread ? m_renderThread->takeGpuFrameTimes() : std::vector<double>{};
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

@@ -47,7 +47,7 @@ struct Panel {
     Panel() {
         tool->setFocusPolicy(Qt::StrongFocus);
         editable->setEditable(true);
-        cre::app::keepKeysForWidgets(&root);
+        cumadh::app::keepKeysForWidgets(&root);
     }
 };
 
@@ -117,7 +117,7 @@ TEST_CASE("Page Up and Page Down step the level from every control but a multi-l
     // instead of stepping down a level (MUDBOX_PARITY §8: Page Up/Down always step levels).
     Panel panel;
     QPlainTextEdit* notes = new QPlainTextEdit(&panel.root);
-    cre::app::keepKeysForWidgets(&panel.root);
+    cumadh::app::keepKeysForWidgets(&panel.root);
     for (QWidget* widget : {static_cast<QWidget*>(panel.tool), static_cast<QWidget*>(panel.push),
                             static_cast<QWidget*>(panel.check), static_cast<QWidget*>(panel.slider),
                             static_cast<QWidget*>(panel.spin), static_cast<QWidget*>(panel.line),
@@ -154,7 +154,7 @@ TEST_CASE("A spin box's selection is cleared when it loses the focus", "[app][ke
         return !edit->hasSelectedText();
     };
     QObject application;
-    cre::app::deselectSpinBoxesOnFocusOut(&application);       // as on qApp
+    cumadh::app::deselectSpinBoxesOnFocusOut(&application);    // as on qApp
     box.installEventFilter(application.findChild<QObject*>()); // a plain QObject sees no app events
     CHECK(loseFocus(Qt::ActiveWindowFocusReason));
     CHECK(loseFocus(Qt::MouseFocusReason));
@@ -165,7 +165,7 @@ TEST_CASE("The shared rule answers for widgets the filter is not on", "[app][key
     QListWidget list;
     QKeyEvent b(QEvent::ShortcutOverride, Qt::Key_B, Qt::NoModifier, QStringLiteral("b"));
     QKeyEvent space(QEvent::ShortcutOverride, Qt::Key_Space, Qt::NoModifier, QStringLiteral(" "));
-    CHECK_FALSE(cre::app::widgetTakesKey(&list, &b));
-    CHECK(cre::app::widgetTakesKey(&list, &space));
-    CHECK_FALSE(cre::app::widgetTakesKey(nullptr, &space));
+    CHECK_FALSE(cumadh::app::widgetTakesKey(&list, &b));
+    CHECK(cumadh::app::widgetTakesKey(&list, &space));
+    CHECK_FALSE(cumadh::app::widgetTakesKey(nullptr, &space));
 }

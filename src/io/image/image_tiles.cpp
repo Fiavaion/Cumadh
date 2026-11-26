@@ -12,7 +12,7 @@
 #include <system_error>
 #include <utility>
 
-namespace cre::io {
+namespace cumadh::io {
 namespace {
 
 struct TileFile {
@@ -107,4 +107,4 @@ ImageTilesResult readImageTiles(const std::filesystem::path& path, uint64_t byte
     return result;
 }
 
-} // namespace cre::io
+} // namespace cumadh::io
