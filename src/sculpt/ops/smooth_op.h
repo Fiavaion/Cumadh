@@ -28,6 +28,7 @@ class SmoothOp final : public BrushOp {
     static constexpr float kGain = 2.0f;
 
     BrushKind kind() const override { return BrushKind::Smooth; }
+    float saturationWeight() const override { return 1.0f / kGain; }
     bool needsNeighbours() const override { return true; }
     void apply(const BrushInput& input, std::span<Vec3> positions) const override;
 };

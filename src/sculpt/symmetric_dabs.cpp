@@ -253,6 +253,20 @@ void SymmetricDabs::mirrorVertexSet(DabContext& context, bool latchNow) {
     // frame; latching brushes measure it from the latched positions.
     m_mirror.proposed.resize(m_mirror.vertices.size());
     m_mirror.weights.resize(m_mirror.vertices.size());
+    // A brush whose move saturates (t = min(1, gain x weight)) has clamped the source's move
+    // already: the partner's is the source's times the ratio of the two clamped weights, not
+    // of the weights, or a partner less frozen than its source is carried past where the
+    // brush would put it (TD-083). `factor` is the partner's weight over the source's; where
+    // neither weight saturates it is returned as it is, so linear brushes are untouched.
+    const float limit = context.op.saturationWeight();
+    const auto carried = [limit](float sourceWeight, float factor) {
+        const float from = std::fabs(sourceWeight);
+        const float to = from * factor;
+        if (from <= limit && to <= limit) {
+            return factor;
+        }
+        return std::fmin(to, limit) / std::fmin(from, limit); // limit > 0, and from > 0 here
+    };
     for (std::size_t i = 0; i < m_mirror.vertices.size(); ++i) {
         const uint32_t s = m_mirror.source[i];
         const Vec3 from = latching ? m_primary.latched[s] : level.positions[m_primary.vertices[s]];
@@ -264,10 +278,12 @@ void SymmetricDabs::mirrorVertexSet(DabContext& context, bool latchNow) {
         const float scale = source > 0.0f ? unfrozen(level, m_mirror.vertices[i]) / source : 0.0f;
         if (ownStencil) { // the displacement before the stencil, times the partner's own
             const float own = scale * m_mirror.stencil[i];
-            m_mirror.proposed[i] = to + mirrorVector(m_primary.proposedBeforeStencil[s] - from) * own;
+            m_mirror.proposed[i] = to + mirrorVector(m_primary.proposedBeforeStencil[s] - from) *
+                                            carried(m_primary.beforeStencil[s], own);
             m_mirror.weights[i] = m_primary.beforeStencil[s] * own;
         } else {
-            m_mirror.proposed[i] = to + mirrorVector(m_primary.proposed[s] - from) * scale;
+            m_mirror.proposed[i] =
+                to + mirrorVector(m_primary.proposed[s] - from) * carried(m_primary.weights[s], scale);
             m_mirror.weights[i] = m_primary.weights[s] * scale;
         }
     }

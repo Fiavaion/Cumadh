@@ -19,6 +19,7 @@ class ScrapeOp final : public BrushOp {
     static constexpr float kGain = 1.0f;
 
     BrushKind kind() const override { return BrushKind::Scrape; }
+    float saturationWeight() const override { return 1.0f / kGain; }
     void apply(const BrushInput& input, std::span<Vec3> positions) const override;
 };
 
