@@ -29,8 +29,7 @@ too. `cumadh_smoke_freeze_scale2` passes here (it failed on the stale branch, TD
 
 **2026-11-26, later: first CI run and the audit's open items.** No CI job had started since M0
 (the account's billing stopped them), so PR #5's run was the first of the M1-M6 tests on the
-runners: 9 failures (6 macOS, 2 Linux, 1 Windows), none from the rename. Fixed locally, not
-pushed: an empty accessible name on macOS, the paint smoke not waiting for the environment
+runners: 9 failures (6 macOS, 2 Linux, 1 Windows), none from the rename. Fixed: an empty accessible name on macOS, the paint smoke not waiting for the environment
 (unverified: no lavapipe here), the crash-recovery tests' Qt platform on macOS (unverified: no
 Mac), a seed-dependent undo test, two limits narrowed to Windows / Windows 11 (TD-081, TD-082).
 `Guide curves pull the edges ...` failed on macOS (18.7 against 21.9
@@ -40,6 +39,15 @@ re-checked against `main` (the report's first table): bookmarks leaking between 
 Delete Highest Level, the map folder, copied textures with one name and paint buffers freed in
 use are fixed; TD-083 and TD-084 are new. **Gate:** targeted tests only for these commits
 (user decision 2026-11-26: no full suite unless asked); the last full run is `40cdd6c` below.
+
+**2026-11-26, evening: CI is green for the first time since M0.** Run 45859193401 on
+`1707ce4` (PR #5): clang-format, Windows, macOS and Linux all pass, so the macOS and Linux
+fixes above are confirmed and "macOS CI green" is met for M1-M6 for the first time. The
+Blender checks, which CI cannot run, pass on this PC (Blender 5.1.2, Arnold for Maya 2026,
+debug build of `573f363`): `cumadh_fbx_export_imports_in_blender`; `tools/vdm_validate.py`:
+VDM in Cycles max 0.0159 % of the diagonal, in Arnold 0.0306 % (must: 0.5 %); normal map
+against Blender's bake 99.983 % of interior texels within 1 LSB, max 4. The audit's last open
+rows are closed (map-folder refusal checked in `cumadh_smoke_project`; PRD musts re-checked).
 
 **Lesson (LESSON-BUILD, to add to the ledger):** this repository is worked on from more than
 one machine: `git fetch` and compare with `origin/main` before starting any session's work.
