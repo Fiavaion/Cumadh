@@ -10,6 +10,7 @@
 #include "core/scene/scene.h"
 #include "io/image/image_io.h"
 #include "io/image/udim.h"
+#include "platform/crash_handler.h"
 
 #include <QApplication>
 #include <QDir>
@@ -135,6 +136,7 @@ void MaterialController::load(std::size_t index, QStringList files) {
     // results come back on the UI thread through the application object, which outlives
     // this controller, and are dropped if the controller is gone.
     QThreadPool::globalInstance()->start([self = QPointer<MaterialController>(this), index, request, files] {
+        platform::prepareThreadForCrashes(); // a pool thread: cheap to ask again (TD-045)
         auto images = std::make_shared<std::vector<std::pair<QString, std::shared_ptr<const Image>>>>();
         auto failures = std::make_shared<std::vector<std::pair<QString, QString>>>();
         for (const QString& file : files) {

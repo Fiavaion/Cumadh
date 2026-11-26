@@ -600,8 +600,9 @@ TEST_CASE("A topological partner less frozen than its source moves no further th
         }
     }
     const std::vector<input::PointerSample> click{penAt(0.0, Vec2{485.0f, 300.0f}, 1.0f)};
-    // Fill is left out: its two runs differ by about 2 % with or without the rule under test
-    // (not looked into; the mask seems to move its plane, not the carry).
+    // Only Smooth (gain 2) saturates below a weight of 1, so only it failed before the fix;
+    // the others check that the rule leaves them as they were. Fill is left out: its two runs
+    // differ by about 2 % with or without the rule under test (not looked into).
     for (const BrushKind kind :
          {BrushKind::Smooth, BrushKind::Flatten, BrushKind::Pinch, BrushKind::Scrape}) {
         INFO("brush " << brushId(kind));

@@ -17,6 +17,7 @@
 #include <windows.h>
 // dbghelp.h needs windows.h first.
 #include <dbghelp.h>
+#include <intrin.h>
 
 #include <atomic>
 #include <crtdbg.h>
@@ -135,17 +136,15 @@ void reportFromHere(const char* what) {
 // or a thread). abort() ends the process when this returns.
 void onAbort(int) { reportFromHere("abort"); }
 
-// Left alone, the runtime ends the process at once for these two; so do the handlers,
-// after the dump.
+// After the dump both end as they would without a handler, so Windows Error Reporting still
+// records them (review 2026-11-26): the runtime fast-fails on an invalid parameter, and calls
+// abort() when a pure-call handler returns (the report above is made once, so abort() adds none).
 void onInvalidParameter(const wchar_t*, const wchar_t*, const wchar_t*, unsigned int, uintptr_t) {
     reportFromHere("invalid parameter in a C runtime call");
-    TerminateProcess(GetCurrentProcess(), 0xC0000417u); // STATUS_INVALID_CRUNTIME_PARAMETER
+    __fastfail(FAST_FAIL_INVALID_ARG);
 }
 
-void onPureCall() {
-    reportFromHere("pure virtual function call");
-    TerminateProcess(GetCurrentProcess(), 0xC0000025u); // STATUS_NONCONTINUABLE_EXCEPTION
-}
+void onPureCall() { reportFromHere("pure virtual function call"); }
 
 // Recursion without end for crashForTest. The test on `depth` is never true, but keeps the
 // compiler from seeing a function that recurses on every path.
