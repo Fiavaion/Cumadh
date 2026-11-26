@@ -118,6 +118,7 @@ class PaintSmokeTest final : public QObject {
     bool m_captureRequested = false;
     bool m_finished = false;
     int m_timestamp = 0;
+    int m_restartPhase = 0; // the restart-mid-stroke step's progress
     std::vector<render::Rgb8> m_previous;
     std::vector<std::pair<QString, std::vector<render::Rgb8>>> m_saved;
     QTimer m_poll;
