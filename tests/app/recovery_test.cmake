@@ -1,7 +1,7 @@
 # Script mode: crash recovery across two processes (PRD M6 "Autosave + crash recovery";
 # ADR-028; TD-003).
 #
-#   cmake -DCRE=<cumadh executable> -DPROFILE=<scratch folder> -DMODE=crash|torn|smoke -P recovery_test.cmake
+#   cmake -DCUMADH=<cumadh executable> -DPROFILE=<scratch folder> -DMODE=crash|torn|smoke -P recovery_test.cmake
 #
 # crash: `cumadh --crash-test` autosaves a generated scene and crashes on purpose; this checks
 #        the abnormal exit, the crash file (a minidump on Windows, a text report elsewhere),

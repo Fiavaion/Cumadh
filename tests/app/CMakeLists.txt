@@ -57,7 +57,7 @@ catch_discover_tests(cumadh_app_tests DISCOVERY_MODE PRE_TEST)
 # must equal what `cumadh --write-hotkeys-doc` writes now. No window is shown and no Vulkan used.
 add_test(NAME cumadh_hotkeys_doc_is_current
   COMMAND "${CMAKE_COMMAND}"
-    "-DCRE=$<TARGET_FILE:cumadh>"
+    "-DCUMADH=$<TARGET_FILE:cumadh>"
     "-DDOC=${PROJECT_SOURCE_DIR}/docs/user/hotkeys.md"
     "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/hotkeys_generated.md"
     -P "${PROJECT_SOURCE_DIR}/cmake/CheckHotkeysDoc.cmake")
@@ -288,12 +288,12 @@ set_tests_properties(cumadh_imports_qt_control PROPERTIES
 # copy bit for bit and ends cleanly. Headless (no window, no GPU); each run uses a scratch
 # profile, never the user's data.
 add_test(NAME cumadh_crash_recovery
-  COMMAND "${CMAKE_COMMAND}" "-DCRE=$<TARGET_FILE:cumadh>" "-DPROFILE=${CMAKE_CURRENT_BINARY_DIR}/crash_recovery_profile"
+  COMMAND "${CMAKE_COMMAND}" "-DCUMADH=$<TARGET_FILE:cumadh>" "-DPROFILE=${CMAKE_CURRENT_BINARY_DIR}/crash_recovery_profile"
     -DMODE=crash -P "${CMAKE_CURRENT_SOURCE_DIR}/recovery_test.cmake")
 # The same with a newer copy beside it that does not open (torn by a crash, review F1): the
 # recovery falls back to the good one.
 add_test(NAME cumadh_crash_recovery_torn
-  COMMAND "${CMAKE_COMMAND}" "-DCRE=$<TARGET_FILE:cumadh>" "-DPROFILE=${CMAKE_CURRENT_BINARY_DIR}/crash_recovery_torn_profile"
+  COMMAND "${CMAKE_COMMAND}" "-DCUMADH=$<TARGET_FILE:cumadh>" "-DPROFILE=${CMAKE_CURRENT_BINARY_DIR}/crash_recovery_torn_profile"
     -DMODE=torn -P "${CMAKE_CURRENT_SOURCE_DIR}/recovery_test.cmake")
 set_tests_properties(cumadh_crash_recovery cumadh_crash_recovery_torn PROPERTIES TIMEOUT 180)
 if(NOT WIN32)
@@ -304,6 +304,6 @@ endif()
 # The same in the running application (smoke_autosave.h): sculpt, autosave, crash, then
 # recover from the prompt and compare every level bit for bit.
 add_test(NAME cumadh_smoke_autosave
-  COMMAND "${CMAKE_COMMAND}" "-DCRE=$<TARGET_FILE:cumadh>" "-DPROFILE=${CMAKE_CURRENT_BINARY_DIR}/autosave_smoke_profile"
+  COMMAND "${CMAKE_COMMAND}" "-DCUMADH=$<TARGET_FILE:cumadh>" "-DPROFILE=${CMAKE_CURRENT_BINARY_DIR}/autosave_smoke_profile"
     -DMODE=smoke -P "${CMAKE_CURRENT_SOURCE_DIR}/recovery_test.cmake")
 set_tests_properties(cumadh_smoke_autosave PROPERTIES LABELS gpu TIMEOUT 300)

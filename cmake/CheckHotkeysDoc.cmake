@@ -1,7 +1,7 @@
 # Script mode: fails if docs/user/hotkeys.md differs from what the app writes from its default
 # bindings (app/help/hotkey_sheet.h; PRD M6 "Full hotkey parity table with Mudbox", ADR-030).
 #
-#   cmake -DCRE=<cumadh executable> -DDOC=<docs/user/hotkeys.md> -DOUT=<scratch file>
+#   cmake -DCUMADH=<cumadh executable> -DDOC=<docs/user/hotkeys.md> -DOUT=<scratch file>
 #         -P CheckHotkeysDoc.cmake
 
 cmake_minimum_required(VERSION 3.28)
