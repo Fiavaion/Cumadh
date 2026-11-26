@@ -196,6 +196,10 @@ BakeResult bakeMaps(const BakeInput& input, const BakeSettings& settings, const 
             tiles.push_back(*udimCoordinates(static_cast<int>(udim))); // checked by settingsError
         }
     }
+    if (tiles.empty()) { // or the bake "succeeds" with no file written (audit 2026-11-25)
+        result.error = "the target's UVs lie outside every UDIM tile (u from 0 to 10, v from 0)";
+        return result;
+    }
     for (const MapRequest& map : settings.maps) {
         BakedMap baked;
         baked.request = map;

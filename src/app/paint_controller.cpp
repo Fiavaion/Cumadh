@@ -502,6 +502,15 @@ void PaintController::mergeDown() {
         emit message(tr("There is no paint layer below this one to merge into."));
         return;
     }
+    // Merging would paint a locked layer, or bring a hidden layer's paint into view.
+    if (channel->layers()[*index - 1].locked) {
+        emit message(tr("The paint layer below is locked: unlock it to merge into it."));
+        return;
+    }
+    if (!channel->layers()[*index].visible) {
+        emit message(tr("This paint layer is hidden: show it to merge it down."));
+        return;
+    }
     const uint32_t below = channel->layers()[*index - 1].id;
     run(object, std::make_unique<paint::MergePaintLayerDown>(*channel, layer),
         tr("Merged the paint layer down."), below);
