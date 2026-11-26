@@ -7,6 +7,7 @@
 #include "core/scene/scene.h"
 #include "core/undo/level_commands.h"
 #include "core/undo/undo_stack.h"
+#include "platform/crash_handler.h"
 #include "platform/process_memory.h"
 
 #include <QApplication>
@@ -161,6 +162,7 @@ void LevelController::runInBackground(std::function<QString()> work,
     setBusy(true);
     auto error = std::make_shared<QString>();
     QThread* worker = QThread::create([work = std::move(work), error] {
+        platform::prepareThreadForCrashes(); // a stack overflow here still gets a crash file (TD-045)
         try {
             *error = work();
         } catch (const std::bad_alloc&) {

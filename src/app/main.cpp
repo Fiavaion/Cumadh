@@ -161,8 +161,9 @@ int main(int argc, char* argv[]) {
     spdlog::info("Cumadh {} starting{}", CUMADH_VERSION, smoke ? " in smoke-test mode" : "");
     if (parser.isSet(recoveryOptions.crashTest) || parser.isSet(recoveryOptions.recoverTest)) {
         cumadh::app::RecoverySession session(dataDir); // headless (recovery_checks.h)
-        return parser.isSet(recoveryOptions.crashTest) ? cumadh::app::runCrashTest(session)
-                                                       : cumadh::app::runRecoverTest(session);
+        return parser.isSet(recoveryOptions.crashTest)
+                   ? cumadh::app::runCrashTest(session, parser.value(recoveryOptions.crashKind))
+                   : cumadh::app::runRecoverTest(session);
     }
 
     // The cheat sheet comes from the default bindings, which the main window registers; in

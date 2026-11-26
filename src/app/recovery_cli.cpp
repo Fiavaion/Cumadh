@@ -14,6 +14,11 @@ RecoveryOptions::RecoveryOptions()
                 QApplication::translate("main",
                                         "With --profile: autosave a generated scene, then crash on purpose, "
                                         "leaving a crash file and the session marker (tests).")),
+      crashKind(QStringLiteral("crash-kind"),
+                QApplication::translate("main",
+                                        "With --crash-test: how to crash: access (the default), abort, "
+                                        "invalid-parameter or worker-overflow (tests)."),
+                QStringLiteral("kind"), QStringLiteral("access")),
       recoverTest(QStringLiteral("recover-test"),
                   QApplication::translate("main",
                                           "With --profile: find the autosave a crashed session left, open "
@@ -32,6 +37,7 @@ RecoveryOptions::RecoveryOptions()
 void RecoveryOptions::addTo(QCommandLineParser& parser) const {
     parser.addOption(profile);
     parser.addOption(crashTest);
+    parser.addOption(crashKind);
     parser.addOption(recoverTest);
     parser.addOption(smokeAutosave);
     parser.addOption(smokeAutosaveRecover);

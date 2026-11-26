@@ -1,5 +1,7 @@
 #include "app/background_job.h"
 
+#include "platform/crash_handler.h"
+
 #include <QMetaObject>
 #include <QProgressDialog>
 #include <QThread>
@@ -57,8 +59,10 @@ BackgroundJob* BackgroundJob::start(QWidget* parent, const QString& title, const
     std::shared_ptr<JobProgress> progress = job->m_progress;
     std::shared_ptr<ThreadFailure> failure = job->m_failure;
     // Read by finished() on the UI thread after QThread::finished, which orders the write.
-    job->m_thread = QThread::create(
-        [work = std::move(work), progress, failure] { *failure = runCatching([&] { work(*progress); }); });
+    job->m_thread = QThread::create([work = std::move(work), progress, failure] {
+        platform::prepareThreadForCrashes(); // a stack overflow here still gets a crash file (TD-045)
+        *failure = runCatching([&] { work(*progress); });
+    });
     connect(job->m_thread, &QThread::finished, job, &BackgroundJob::finished);
     job->m_thread->start();
     return job;

@@ -18,9 +18,14 @@
 // dbghelp.h needs windows.h first.
 #include <dbghelp.h>
 
+#include <atomic>
+#include <crtdbg.h>
+#include <csignal>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <thread>
 
 namespace cumadh::platform {
 namespace {
@@ -30,6 +35,15 @@ wchar_t g_dumpPath[1024] = {};
 char g_dumpPathUtf8[3072] = {};
 EXCEPTION_POINTERS* g_exception = nullptr;
 DWORD g_crashingThread = 0;
+// The first report wins: abort() after a reported pure virtual call, or a second thread
+// crashing meanwhile, must not write over the dump.
+std::atomic<bool> g_reported{false};
+
+// MSVC's code for a C++ exception ("msc" behind 0xE0).
+constexpr DWORD kCppException = 0xE06D7363;
+// Cumadh's own code in the dump for an end that is not a structured exception (TD-031): the
+// customer bit set, as RaiseException asks of application codes.
+constexpr DWORD kNotAnException = 0xE0437564;
 
 const char* describe(DWORD exceptionCode) {
     switch (exceptionCode) {
@@ -38,6 +52,7 @@ const char* describe(DWORD exceptionCode) {
     case EXCEPTION_ILLEGAL_INSTRUCTION: return "illegal instruction";
     case EXCEPTION_INT_DIVIDE_BY_ZERO: return "integer divide by zero";
     case EXCEPTION_ARRAY_BOUNDS_EXCEEDED: return "array bounds exceeded";
+    case kCppException: return "unhandled C++ exception";
     default: return "unhandled structured exception";
     }
 }
@@ -68,7 +83,11 @@ DWORD WINAPI writeDump(LPVOID) {
     return ok ? 0 : 2;
 }
 
-LONG WINAPI onUnhandledException(EXCEPTION_POINTERS* info) {
+// Writes the dump and the stderr lines, once per process.
+void report(EXCEPTION_POINTERS* info, const char* what) {
+    if (g_reported.exchange(true)) {
+        return;
+    }
     bool dumped = false;
     if (g_dumpPath[0] != L'\0') {
         g_exception = info;
@@ -84,14 +103,60 @@ LONG WINAPI onUnhandledException(EXCEPTION_POINTERS* info) {
         }
     }
     writeToStderr("Cumadh crashed: ");
-    writeToStderr(describe(info->ExceptionRecord->ExceptionCode));
+    writeToStderr(what);
     writeToStderr("\n");
     if (dumped) {
         writeToStderr("Crash dump: ");
         writeToStderr(g_dumpPathUtf8);
         writeToStderr("\n");
     }
+}
+
+LONG WINAPI onUnhandledException(EXCEPTION_POINTERS* info) {
+    report(info, describe(info->ExceptionRecord->ExceptionCode));
     return EXCEPTION_CONTINUE_SEARCH; // let Windows Error Reporting handle the rest
+}
+
+// The ends below are not structured exceptions, so the filter above never sees them
+// (TD-031): the C runtime calls these instead. Each reports from where it stands, with the
+// calling thread's registers as the dump's context, so the dump's stack leads back through
+// the runtime to the code that failed.
+void reportFromHere(const char* what) {
+    CONTEXT context{};
+    RtlCaptureContext(&context);
+    EXCEPTION_RECORD record{};
+    record.ExceptionCode = kNotAnException;
+    record.ExceptionFlags = EXCEPTION_NONCONTINUABLE;
+    EXCEPTION_POINTERS pointers{&record, &context};
+    report(&pointers, what);
+}
+
+// abort(), and std::terminate through it (an exception thrown out of a noexcept function
+// or a thread). abort() ends the process when this returns.
+void onAbort(int) { reportFromHere("abort"); }
+
+// Left alone, the runtime ends the process at once for these two; so do the handlers,
+// after the dump.
+void onInvalidParameter(const wchar_t*, const wchar_t*, const wchar_t*, unsigned int, uintptr_t) {
+    reportFromHere("invalid parameter in a C runtime call");
+    TerminateProcess(GetCurrentProcess(), 0xC0000417u); // STATUS_INVALID_CRUNTIME_PARAMETER
+}
+
+void onPureCall() {
+    reportFromHere("pure virtual function call");
+    TerminateProcess(GetCurrentProcess(), 0xC0000025u); // STATUS_NONCONTINUABLE_EXCEPTION
+}
+
+// Recursion without end for crashForTest. The test on `depth` is never true, but keeps the
+// compiler from seeing a function that recurses on every path.
+__declspec(noinline) int overflowStack(volatile int* depth) {
+    volatile char pad[512];
+    pad[0] = static_cast<char>(*depth);
+    if (*depth < 0) {
+        return 0;
+    }
+    *depth = *depth + 1;
+    return overflowStack(depth) + pad[0];
 }
 
 } // namespace
@@ -109,17 +174,46 @@ void installCrashHandler(const std::filesystem::path& crashDirectory, int keep) 
             std::memcpy(g_dumpPathUtf8, utf8.c_str(), utf8.size() + 1);
         }
     }
-    // Reserve stack for the filter on this (the main) thread, so a stack overflow can
-    // still be reported.
-    ULONG guaranteeBytes = 32 * 1024;
-    SetThreadStackGuarantee(&guaranteeBytes);
+    prepareThreadForCrashes(); // this (the main) thread; workers call it themselves
     SetUnhandledExceptionFilter(&onUnhandledException);
+    std::signal(SIGABRT, &onAbort); // process-wide in the Microsoft runtime
+    _set_invalid_parameter_handler(&onInvalidParameter);
+    _set_purecall_handler(&onPureCall);
 }
 
-void crashForTest() {
-    // No "has stopped working" box: the test that crashes on purpose must not wait for a
-    // click (Windows Error Reporting still records the crash as for any other).
+void prepareThreadForCrashes() {
+    // Stack kept back for the filter, so a stack overflow on this thread can still be
+    // reported (the dump itself is written on a thread of its own).
+    ULONG guaranteeBytes = 32 * 1024;
+    SetThreadStackGuarantee(&guaranteeBytes);
+}
+
+void crashForTest(TestCrash kind) {
+    // No "has stopped working" box, no "abort() has been called" or debug assertion box:
+    // the test that crashes on purpose must not wait for a click (Windows Error Reporting
+    // still records the crash as for any other).
     SetErrorMode(GetErrorMode() | SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+    _set_abort_behavior(0, _WRITE_ABORT_MSG);
+    _CrtSetReportMode(_CRT_ASSERT, _CRTDBG_MODE_DEBUG);
+    _CrtSetReportMode(_CRT_ERROR, _CRTDBG_MODE_DEBUG);
+    switch (kind) {
+    case TestCrash::InvalidAccess: break;
+    case TestCrash::Abort: std::abort();
+    case TestCrash::InvalidParameter: {
+        static FILE* volatile noFile = nullptr;
+        std::fclose(noFile); // the runtime validates its argument
+        break;
+    }
+    case TestCrash::WorkerStackOverflow: {
+        std::thread worker([] {
+            prepareThreadForCrashes();
+            volatile int depth = 0;
+            overflowStack(&depth);
+        });
+        worker.join();
+        break;
+    }
+    }
     static volatile int* volatile nowhere = nullptr;
     *nowhere = 1; // an access violation, as a real fault would raise
     std::abort(); // not reached

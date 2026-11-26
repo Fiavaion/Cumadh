@@ -6,6 +6,7 @@
 #include "gpu/device.h"
 #include "gpu/swapchain.h"
 #include "gpu/timestamps.h"
+#include "platform/crash_handler.h"
 
 #include <spdlog/spdlog.h>
 
@@ -195,6 +196,7 @@ bool RenderThread::call(const Job& job, std::chrono::milliseconds timeout) {
 // ---- The thread ---------------------------------------------------------------
 
 void RenderThread::run() {
+    platform::prepareThreadForCrashes(); // a stack overflow here still gets a crash file (TD-045)
     bool running = start();
     while (running) {
         std::unique_lock lock(m_mutex);

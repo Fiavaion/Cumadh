@@ -9,6 +9,7 @@
 #include "app/viewport/vulkan_viewport.h"
 #include "core/math/run_catching.h"
 #include "io/project/project_snapshot.h"
+#include "platform/crash_handler.h"
 #include "platform/process_memory.h"
 
 #include <QDateTime>
@@ -197,6 +198,7 @@ AutosaveController::Outcome AutosaveController::attempt(QString* why) {
     std::shared_ptr<Write> write = m_write;
     std::shared_ptr<std::atomic<bool>> cancel = m_cancel;
     m_thread = QThread::create([write, cancel] {
+        platform::prepareThreadForCrashes(); // a stack overflow here still gets a crash file (TD-045)
         write->failure = runCatching([&] {
             QElapsedTimer clock;
             clock.start();

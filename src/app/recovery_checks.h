@@ -33,7 +33,8 @@ Scene makeRecoveryTestScene();
 // raw bytes: two scenes are the same bit for bit when these are equal.
 QByteArray sceneBytes(const Scene& scene);
 
-int runCrashTest(RecoverySession& session);
+// `kind`: --crash-kind's value; an unknown one fails the test (exit 2) before anything is written.
+int runCrashTest(RecoverySession& session, const QString& kind);
 int runRecoverTest(RecoverySession& session);
 
 } // namespace cumadh::app

@@ -17,7 +17,9 @@
 
 #include <cstdlib>
 #include <cstring>
+#include <memory>
 #include <string>
+#include <thread>
 
 namespace cumadh::platform {
 namespace {
@@ -94,7 +96,63 @@ void installCrashHandler(const std::filesystem::path& crashDirectory, int keep) 
     }
 }
 
-void crashForTest() {
+namespace {
+
+// A thread's alternate signal stack, taken away again when the thread ends.
+struct AlternateStack {
+    std::unique_ptr<char[]> memory;
+    ~AlternateStack() {
+        if (memory) {
+            stack_t off{};
+            off.ss_flags = SS_DISABLE;
+            sigaltstack(&off, nullptr);
+        }
+    }
+};
+
+// Recursion without end for crashForTest. The test on `depth` is never true, but keeps the
+// compiler from seeing a function that recurses on every path.
+[[gnu::noinline]] int overflowStack(volatile int* depth) {
+    volatile char pad[512];
+    pad[0] = static_cast<char>(*depth);
+    if (*depth < 0) {
+        return 0;
+    }
+    *depth = *depth + 1;
+    return overflowStack(depth) + pad[0];
+}
+
+} // namespace
+
+void prepareThreadForCrashes() {
+    // The handler runs on the alternate stack (SA_ONSTACK), which is per thread: without
+    // one a stack overflow leaves the handler no stack to run on.
+    static thread_local AlternateStack stack;
+    if (stack.memory) {
+        return;
+    }
+    stack.memory = std::make_unique<char[]>(sizeof(g_alternateStack));
+    stack_t alternateStack{};
+    alternateStack.ss_sp = stack.memory.get();
+    alternateStack.ss_size = sizeof(g_alternateStack);
+    sigaltstack(&alternateStack, nullptr);
+}
+
+void crashForTest(TestCrash kind) {
+    switch (kind) {
+    case TestCrash::InvalidAccess: break;
+    case TestCrash::Abort:
+    case TestCrash::InvalidParameter: std::abort(); // no runtime parameter checks here
+    case TestCrash::WorkerStackOverflow: {
+        std::thread worker([] {
+            prepareThreadForCrashes();
+            volatile int depth = 0;
+            overflowStack(&depth);
+        });
+        worker.join();
+        break;
+    }
+    }
     static volatile int* volatile nowhere = nullptr;
     *nowhere = 1; // SIGSEGV, as a real fault would raise
     std::abort(); // not reached

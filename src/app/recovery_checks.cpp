@@ -85,7 +85,20 @@ QByteArray sceneBytes(const Scene& scene) {
     return bytes;
 }
 
-int runCrashTest(RecoverySession& session) {
+int runCrashTest(RecoverySession& session, const QString& kind) {
+    platform::TestCrash crash = platform::TestCrash::InvalidAccess;
+    if (kind == QLatin1String("abort")) {
+        crash = platform::TestCrash::Abort;
+    } else if (kind == QLatin1String("invalid-parameter")) {
+        crash = platform::TestCrash::InvalidParameter;
+    } else if (kind == QLatin1String("worker-overflow")) {
+        crash = platform::TestCrash::WorkerStackOverflow;
+    } else if (kind != QLatin1String("access")) {
+        std::fprintf(stderr,
+                     "cumadh: --crash-kind %s is not access, abort, invalid-parameter or worker-overflow\n",
+                     kind.toUtf8().constData());
+        return 2;
+    }
     if (!session.active()) {
         return fail(QStringLiteral("the session marker could not be taken"));
     }
@@ -105,7 +118,7 @@ int runCrashTest(RecoverySession& session) {
     }
     std::fprintf(stderr, "Autosaved %s; crashing on purpose\n", path.toUtf8().constData());
     std::fflush(stderr);
-    platform::crashForTest();
+    platform::crashForTest(crash);
 }
 
 int runRecoverTest(RecoverySession& session) {

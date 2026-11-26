@@ -21,6 +21,7 @@ struct RecoveryOptions {
 
     QCommandLineOption profile;
     QCommandLineOption crashTest;
+    QCommandLineOption crashKind;
     QCommandLineOption recoverTest;
     QCommandLineOption smokeAutosave;
     QCommandLineOption smokeAutosaveRecover;
