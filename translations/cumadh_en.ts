@@ -38,6 +38,10 @@
 <context>
     <name>QObject</name>
     <message>
+        <source>Cumadh projects (*.cumadh *.cre)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Cumadh projects (*.cumadh)</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2998,6 +3002,10 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>The preferences could not be saved to disk. They apply until Cumadh closes, and the earlier ones return the next time it starts.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Cumadh cannot find the file %1.</source>
         <extracomment>%1 the file&apos;s full path</extracomment>
         <translation type="unfinished"></translation>
@@ -3989,6 +3997,14 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
     <message>
         <source>There is no paint layer below this one to merge into.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The paint layer below is locked: unlock it to merge into it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This paint layer is hidden: show it to merge it down.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

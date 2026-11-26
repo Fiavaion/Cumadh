@@ -1,6 +1,32 @@
 # STATUS.md: Cumadh
 
-Short and current. Updated 2026-10-10 (polish pass on `m6` after the final QA re-check).
+Short and current. Updated 2026-11-26 (rename and audit fixes on `cumadh-rename`; before that 2026-10-10, the polish pass on `m6`).
+
+**2026-11-26: renamed from Cré to Cumadh (ADR-033, user decision: full rename), on branch
+`cumadh-rename` off `main` (local, not pushed).** Namespace `cumadh::`, targets `cumadh_*`,
+executable `cumadh`, `.cumadh` projects, `cumadh-*` format names, installers' names. `.cre`
+projects and `cre-*` files still open; preferences and autosaves under the old name are not
+migrated; the installers register `.cumadh` only. The text below this note predates the
+rename but has had the name replaced by the script.
+
+**Audit of 2026-11-25** (`docs/AUDIT-2026-11-25.md`): made on a stale local `m5`
+(157 commits behind `main`; read the report's first section). Ported to this branch: preset
+loss on a failed save, non-finite offsets, a stroke stuck after a lost pen release, atomic
+material and light saves, the UV layout's tile grid, preferences write failures, export
+overwrite and map base names, an empty bake reported as success, Merge Down onto a locked
+layer, two fence failure paths in the GPU paint engine. The report's open items were not
+re-checked against `main`. The stale branch is kept locally as `m5-stale-2026-11-25`.
+
+**Gate record:** `ctest --preset windows-msvc-debug` | `bc65486` + refreshed translations |
+**734 passed, 11 failed of 745** (1747 s). All 11 then fixed and re-run (18 recovery, autosave
+and hotkeys-doc tests pass; the full suite was not run again): nine were the rename's (the
+test scripts' `-DCRE=` argument, which the script's rule missed, and a test that expected the
+three bytes of "cre"); two were date bombs in `tests/app/recovery_folders_test.cpp`, whose fixed
+date of 2026-10-09 passed the recovery code's one-month rule on 2026-11-09 and fails on `main`
+too. `cumadh_smoke_freeze_scale2` passes here (it failed on the stale branch, TD-017).
+
+**Lesson (LESSON-BUILD, to add to the ledger):** this repository is worked on from more than
+one machine: `git fetch` and compare with `origin/main` before starting any session's work.
 
 ## Now
 
