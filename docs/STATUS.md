@@ -27,6 +27,19 @@ too. `cumadh_smoke_freeze_scale2` passes here (it failed on the stale branch, TD
 **Final gate:** `ctest --preset windows-msvc-debug` | `40cdd6c` | **745 passed, 0 failed of 745**
 (1779 s).
 
+**2026-11-26, later: first CI run and the audit's open items.** No CI job had started since M0
+(the account's billing stopped them), so PR #5's run was the first of the M1-M6 tests on the
+runners: 9 failures (6 macOS, 2 Linux, 1 Windows), none from the rename. Fixed locally, not
+pushed: an empty accessible name on macOS, the paint smoke not waiting for the environment
+(unverified: no lavapipe here), the crash-recovery tests' Qt platform on macOS (unverified: no
+Mac), a seed-dependent undo test, two limits narrowed to Windows / Windows 11 (TD-081, TD-082).
+**Open, the user's call:** `Guide curves pull the edges ...` fails on macOS (18.7 against 21.9
+degrees; the test asks for 15 % better, PRD M5's guide must). The audit's open items were
+re-checked against `main` (the report's first table): bookmarks leaking between projects,
+Delete Highest Level, the map folder, copied textures with one name and paint buffers freed in
+use are fixed; TD-083 and TD-084 are new. **Gate:** targeted tests only for these commits
+(user decision 2026-11-26: no full suite unless asked); the last full run is `40cdd6c` below.
+
 **Lesson (LESSON-BUILD, to add to the ledger):** this repository is worked on from more than
 one machine: `git fetch` and compare with `origin/main` before starting any session's work.
 
