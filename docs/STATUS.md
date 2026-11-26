@@ -24,6 +24,8 @@ test scripts' `-DCRE=` argument, which the script's rule missed, and a test that
 three bytes of "cre"); two were date bombs in `tests/app/recovery_folders_test.cpp`, whose fixed
 date of 2026-10-09 passed the recovery code's one-month rule on 2026-11-09 and fails on `main`
 too. `cumadh_smoke_freeze_scale2` passes here (it failed on the stale branch, TD-017).
+**Final gate:** `ctest --preset windows-msvc-debug` | `40cdd6c` | **745 passed, 0 failed of 745**
+(1779 s).
 
 **Lesson (LESSON-BUILD, to add to the ledger):** this repository is worked on from more than
 one machine: `git fetch` and compare with `origin/main` before starting any session's work.
