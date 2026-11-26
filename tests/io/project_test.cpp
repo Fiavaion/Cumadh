@@ -4,6 +4,7 @@
 #include "io/image/image_io.h"
 #include "io/project/project.h"
 #include "io/project/project_blobs.h"
+#include "io/project/project_layout.h"
 #include "io/project/zip_archive.h"
 #include "io/project_file_support.h"
 #include "io/project_test_support.h"
@@ -378,6 +379,22 @@ TEST_CASE("loading reports progress and can be cancelled", "[io][project]") {
     const io::ProjectReadResult cancelled = io::loadProject(saved.file.path(), control);
     CHECK(cancelled.cancelled);
     CHECK_FALSE(cancelled.ok());
+}
+
+// Mutation sample 2026-11-26: nothing refused a camera whose far plane is not beyond its near
+// plane; the renderer divides by their difference.
+TEST_CASE("A project camera whose far plane is not beyond its near plane is refused", "[io][project]") {
+    Camera camera;
+    std::string error;
+    json::Value good = io::project::cameraToJson(camera);
+    REQUIRE(io::project::cameraFromJson(good, error).has_value());
+    for (const float farClip : {camera.nearClip, camera.nearClip * 0.5f}) {
+        json::Value bad = io::project::cameraToJson(camera);
+        memberOf(bad, "farClip") = json::Value(static_cast<double>(farClip));
+        error.clear();
+        CHECK_FALSE(io::project::cameraFromJson(bad, error).has_value());
+        CHECK(error.find("out of range") != std::string::npos);
+    }
 }
 
 } // namespace cumadh

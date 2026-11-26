@@ -13,6 +13,7 @@
 #include "core/undo/stroke_delta.h"
 #include "core/undo/undo_stack.h"
 #include "sculpt/freeze_stroke.h"
+#include "sculpt/frozen_filter.h"
 #include "sculpt/stroke_engine.h"
 #include "sculpt_test_support.h"
 
@@ -340,4 +341,24 @@ TEST_CASE("Undoing Freeze strokes and the strokes they held back is bit-exact", 
     while (stack.redo()) {
     }
     undo_test::requireSameRaw(mesh, end);
+}
+
+// Mutation sample 2026-11-26: a filter that skipped the vertex after the first one left out
+// passed every test (no stroke puts a weighted vertex right behind a frozen one in its order).
+TEST_CASE("The write filter keeps every weighted vertex around the ones left out", "[sculpt][freeze]") {
+    const std::vector<uint32_t> vertices{10, 11, 12, 13, 14};
+    const std::vector<Vec3> positions{{0, 0, 0}, {1, 0, 0}, {2, 0, 0}, {3, 0, 0}, {4, 0, 0}};
+    const std::vector<float> weights{1.0f, 0.0f, 0.5f, 0.0f, 0.25f};
+    WriteFilter filter;
+    filter.keepWeighted(vertices, positions, weights);
+    REQUIRE(filter.vertices().size() == 3);
+    REQUIRE(filter.positions().size() == 3);
+    for (std::size_t i = 0; i < 3; ++i) {
+        CHECK(filter.vertices()[i] == 10 + 2 * i);
+        CHECK(filter.positions()[i].x == static_cast<float>(2 * i));
+    }
+    // Nothing left out: the input is passed through.
+    const std::vector<float> all(5, 1.0f);
+    filter.keepWeighted(vertices, positions, all);
+    CHECK(filter.vertices().data() == vertices.data());
 }
