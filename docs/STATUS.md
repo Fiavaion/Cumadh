@@ -1,6 +1,41 @@
 # STATUS.md: Cumadh
 
-Short and current. Updated 2026-11-26 (rename and audit fixes on `cumadh-rename`; before that 2026-10-10, the polish pass on `m6`).
+Short and current. Updated 2026-11-26, night (final regression pass on local branch
+`final-regression`; before that the rename, the audit fixes and PR #5, merged the same day).
+
+**2026-11-26, night: final regression pass, on `final-regression` off `main` (local, not
+pushed; eleven commits).** `main` is `03c52c7` (PR #5 merged; its CI run and the run on `main`
+are green on all four jobs).
+
+- **Debt closed** (TECHNICAL_DEBT.md, Resolved): TD-022 (the remesh must as a release-only
+  ctest entry), TD-031 and TD-045 (crash files for abort, invalid parameters, pure calls and
+  worker-thread stack overflows), TD-046 (an orphaned autosave goes to one session at a time),
+  TD-057 (a notice when an older-format project is opened), TD-080 (timer tests run alone),
+  TD-083 (topological symmetry carried a saturated Smooth 91 % too far across a soft freeze
+  edge), M4 review F3 (a renderer restart in the middle of a paint stroke, now a smoke step).
+  **Narrowed:** TD-059, TD-060, TD-084. **New:** TD-086 (performance musts not confirmed
+  tonight), TD-087 (Foamy, Knife and Fill under TD-083's rule), TD-088 (`cumadh_smoke_nav`
+  flaky once), TD-089 (a test gap the mutation sample found).
+- **Review:** one fresh-context read of the diff: no blockers; its three fixes are in
+  (`28fd0bd`).
+- **Gate record:** `ctest --preset windows-msvc-debug` | `28fd0bd` | **750 passed, 1 failed of
+  751** (2765 s). The failure is `cumadh_smoke_nav` 'keyboard-ui', which passed 2 of 2 alone
+  afterwards (TD-088). Format check clean. POSIX crash handling was compiled and run alone in a
+  `gcc:13` container (`-Werror` clean; access, abort and worker overflow each leave a report);
+  the rest of the diff has not been built off Windows: CI will be its first macOS and Linux build.
+- **Benchmarks (release, RTX 3080 Laptop): not a valid run.** The laptop was loaded by other
+  work (73 GB committed on 32 GB, CPU 30-70 %). Viewport: 207 fps at 20 M triangles (must 30,
+  pass). Stroke latency p95 55-95 ms (must 16), 8 k paint p95 50-222 ms (must 32), layer toggle
+  p95 150-225 ms (must 100), remesh 30.5 s (must 30). October's `m6` build, built and run in
+  the same minutes, measured the same, so nothing has regressed; the musts rest on the
+  October figures until re-measured on a quiet machine (TD-086, 15 minutes).
+- **Mutation sample:** 16 deliberate bugs in headless code (undo, multires, sculpt, paint,
+  bake, project I/O, remesh, UV, recovery), each built and run against its module's tests: 13
+  caught, 3 not. Two of the three now have a test (the write filter around a frozen vertex; a
+  project camera whose far plane is not beyond its near plane); the third is TD-089 (a painted
+  seam of one edge). The two new tests were added after the gate run above and pass.
+- **Not done in this pass:** the real-app and accessibility hands-on checks (no UI was changed tonight); anything needing a Mac, a fresh Windows image
+  or a new dependency (TD-023, TD-030, TD-035, TD-036 and the items that wait on them).
 
 **2026-11-26: renamed from Cré to Cumadh (ADR-033, user decision: full rename), on branch
 `cumadh-rename` off `main` (local, not pushed).** Namespace `cumadh::`, targets `cumadh_*`,
@@ -52,19 +87,20 @@ The next run (on `d078e08`) failed on Linux only, in `cumadh_smoke_uv`, a frame-
 race on lavapipe: the smokes now wait for the environment (`9bcf712`), and it is a known
 Linux issue, not a merge blocker (TD-085, user decision 2026-11-26).
 
-**Lesson (LESSON-BUILD, to add to the ledger):** this repository is worked on from more than
-one machine: `git fetch` and compare with `origin/main` before starting any session's work.
-
 ## Now
 
-**M6 is integrated on branch `m6`** (local only, stacked on `m5`; not pushed, not merged to
-main): the cross-platform pass, the 19 QA fixes (`m6-qafix`) and frame pacing (`m6-latency`,
-ADR-032) are merged, the final QA re-check's small items fixed, and `dist/Cumadh-0.0.1-x64.msi` is the build
-the user installs and tests by hand. **What remains is user-side:** the manual test of that
-MSI, the fresh Windows 11 image run (TD-023; `packaging/windows/sandbox` kit), the Mac DMG
-build, notarisation and launch (TD-035), the usability test (n >= 3), and pushing and merging
-the branches (ask first). **Then the final regression pass** (CLAUDE.md "Verification tiers":
-mutation testing, every platform and benchmark, the TECHNICAL_DEBT.md backlog).
+**M0-M6 are on `main`** (PR #5, `03c52c7`), CI green on Windows, macOS and Linux. The final
+regression pass's fixes are on local branch `final-regression`, waiting for the user's word
+to push (a PR runs the platform matrix on them).
+
+**What remains is the user's:** pushing `final-regression`; the benchmarks on a quiet machine
+(TD-086); the hands-on test of the MSI and the fresh Windows 11 image run (TD-023); the Mac DMG
+build, notarisation and launch (TD-035); the usability test (n >= 3); confirming the normal-map
+threshold in `tools/vdm_validate.py` (backlog F7); the code-signing certificate (TD-024).
+Housekeeping not done without asking: the remote branch `cumadh-rename` (merged), the local
+`m5-stale-2026-11-25` and the old `m1`-`m5` and `worktree-agent-*` branches.
+
+The sections below are the record of earlier sessions, newest first.
 
 ### Polish pass (2026-10-10, after the final QA re-check)
 
