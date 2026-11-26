@@ -9,7 +9,7 @@
 #include <numeric>
 #include <utility>
 
-namespace cre {
+namespace cumadh {
 
 StrokeDelta::StrokeDelta(MultiresMesh& mesh, std::size_t level, std::vector<uint32_t> vertices,
                          std::vector<Vec3> before, std::vector<Vec3> after, std::string label, uint32_t layer)
@@ -157,4 +157,4 @@ std::unique_ptr<StrokeDelta> StrokeRecorder::endStroke(std::string label) {
                                          std::move(after), std::move(label), m_layer);
 }
 
-} // namespace cre
+} // namespace cumadh

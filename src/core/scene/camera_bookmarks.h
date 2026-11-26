@@ -10,7 +10,7 @@
 #include <array>
 #include <optional>
 
-namespace cre {
+namespace cumadh {
 
 class CameraBookmarks {
   public:
@@ -39,4 +39,4 @@ class CameraBookmarks {
     std::array<std::optional<Camera>, kCount> m_slots;
 };
 
-} // namespace cre
+} // namespace cumadh

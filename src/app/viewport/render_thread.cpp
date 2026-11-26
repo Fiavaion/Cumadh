@@ -17,7 +17,7 @@
 #include <memory>
 #include <utility>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 // Frame slots; while pen input arrives only one frame is in flight (ADR-032).
@@ -737,4 +737,4 @@ void RenderThread::shutDown() {
     }
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

@@ -22,11 +22,11 @@
 #include <span>
 #include <string_view>
 
-namespace cre {
+namespace cumadh {
 struct Mesh;
 }
 
-namespace cre::sculpt {
+namespace cumadh::sculpt {
 
 // The PRD M2 brushes, in the order of MUDBOX_PARITY §3's table (the brush picker's).
 enum class BrushKind : uint8_t {
@@ -123,4 +123,4 @@ class BrushOp {
 
 std::unique_ptr<BrushOp> makeBrushOp(BrushKind kind);
 
-} // namespace cre::sculpt
+} // namespace cumadh::sculpt

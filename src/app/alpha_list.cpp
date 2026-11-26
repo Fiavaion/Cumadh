@@ -9,7 +9,7 @@
 #include <QPixmap>
 #include <QSignalBlocker>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 constexpr int kIconSize = 32; // logical pixels: thumbnails readable in a narrow panel
@@ -59,4 +59,4 @@ QString alphaNameAt(const QListWidget* list, int row) {
     return item != nullptr ? item->data(kNameRole).toString() : QString();
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

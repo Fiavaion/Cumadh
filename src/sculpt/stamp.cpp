@@ -8,7 +8,7 @@
 #include <array>
 #include <cmath>
 
-namespace cre::sculpt {
+namespace cumadh::sculpt {
 namespace {
 
 constexpr float kDegreesToRadians = 3.14159265358979323846f / 180.0f;
@@ -164,4 +164,4 @@ float stampWeight(const StampDabFrame& frame, Vec3 p) {
     return value * frame.strength;
 }
 
-} // namespace cre::sculpt
+} // namespace cumadh::sculpt

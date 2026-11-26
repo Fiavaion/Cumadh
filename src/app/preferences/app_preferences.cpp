@@ -13,7 +13,7 @@
 #include <algorithm>
 #include <string>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 const QString kSchemeKey = QStringLiteral("navigation/scheme");
@@ -176,7 +176,7 @@ std::vector<input::NavigationScheme> availableSchemes(QStringList* warnings) {
         } else {
             for (const input::NavigationScheme& existing : schemes) {
                 if (existing.id == scheme->id) {
-                    problem = QCoreApplication::translate("cre::app::Preferences",
+                    problem = QCoreApplication::translate("cumadh::app::Preferences",
                                                           "the scheme id \"%1\" is already in use")
                                   .arg(QString::fromStdString(scheme->id));
                 }
@@ -205,4 +205,4 @@ const input::NavigationScheme& schemeById(const std::vector<input::NavigationSch
     return schemes.front(); // Maya, always first
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

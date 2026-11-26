@@ -5,7 +5,7 @@
 
 #include <algorithm>
 
-namespace cre::paint {
+namespace cumadh::paint {
 namespace {
 
 // Faces per task when the triangles are built on the pool.
@@ -151,4 +151,4 @@ void DabTriangles::build(const Mesh& level, std::span<const uint32_t> faces, int
     m_starts.push_back(static_cast<uint32_t>(m_binned.size()));
 }
 
-} // namespace cre::paint
+} // namespace cumadh::paint

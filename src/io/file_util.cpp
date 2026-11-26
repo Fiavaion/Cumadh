@@ -3,7 +3,7 @@
 #include <fstream>
 #include <system_error>
 
-namespace cre::io::detail {
+namespace cumadh::io::detail {
 
 std::string displayPath(const std::filesystem::path& path) {
     const std::u8string utf8 = path.generic_u8string();
@@ -28,4 +28,4 @@ std::string readWholeFile(const std::filesystem::path& path, std::string& conten
     return {};
 }
 
-} // namespace cre::io::detail
+} // namespace cumadh::io::detail

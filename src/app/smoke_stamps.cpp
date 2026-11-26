@@ -63,7 +63,7 @@ Q_GUI_EXPORT void qt_handleKeyEvent(QWindow* window, QEvent::Type type, int key,
                                     Qt::KeyboardModifiers modifiers, const QString& text = QString(),
                                     bool autorepeat = false, ushort count = 1);
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 constexpr int kTimeoutMs = 240'000;
@@ -130,8 +130,9 @@ StampsSmokeTest::StampsSmokeTest(MainWindow* window, const QString& outputDirect
     if (!m_outputDirectory.isEmpty()) {
         QDir().mkpath(m_outputDirectory);
     }
-    m_scratch = QDir(QStandardPaths::writableLocation(QStandardPaths::TempLocation))
-                    .filePath(QStringLiteral("cre-smoke-stamps-%1").arg(QCoreApplication::applicationPid()));
+    m_scratch =
+        QDir(QStandardPaths::writableLocation(QStandardPaths::TempLocation))
+            .filePath(QStringLiteral("cumadh-smoke-stamps-%1").arg(QCoreApplication::applicationPid()));
 }
 
 void StampsSmokeTest::start() {
@@ -764,4 +765,4 @@ void StampsSmokeTest::checkSizes() {
     pump(100);
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

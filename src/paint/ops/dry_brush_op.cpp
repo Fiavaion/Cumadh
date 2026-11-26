@@ -2,7 +2,7 @@
 
 #include <algorithm>
 
-namespace cre::paint {
+namespace cumadh::paint {
 
 void DryBrushOp::prepareDab(const PaintDab& dab, std::span<const TileKey> /*tiles*/,
                             const StrokeStartTiles& /*start*/) {
@@ -20,4 +20,4 @@ float DryBrushOp::weightFactor(const TexelPoint& texel) const {
     return std::clamp(height * m_scale, 0.0f, 1.0f);
 }
 
-} // namespace cre::paint
+} // namespace cumadh::paint

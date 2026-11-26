@@ -30,7 +30,7 @@
 #include <cstdio>
 #include <memory>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 constexpr int kWarmupFrames = 30;
@@ -337,8 +337,8 @@ void RenderBenchmark::report(const OffscreenRun& run, const std::vector<double>&
     const double gpuFps = fpsOf(offscreen.gpuMs.empty() ? onScreenGpu : offscreen.gpuMs);
 
     const json::Value report = json::Object{
-        {"benchmark", "cre --bench-render"},
-        {"version", CRE_VERSION},
+        {"benchmark", "cumadh --bench-render"},
+        {"version", CUMADH_VERSION},
         {"device", run.deviceName},
         {"mesh", json::Object{{"source", m_source.toStdString()},
                               {"objects", static_cast<double>(m_window->viewport()->scene()->objects.size())},
@@ -348,7 +348,7 @@ void RenderBenchmark::report(const OffscreenRun& run, const std::vector<double>&
                               {"loadSeconds", rounded(m_loadSeconds)},
                               {"uploadSeconds", rounded(m_uploadSeconds)}}},
         {"gpuMemoryMiB", json::Object{{"meshBuffers", mebibytes(run.meshBytes)},
-                                      {"allocatedByCre", mebibytes(run.allocatedBytes)}}},
+                                      {"allocatedByCumadh", mebibytes(run.allocatedBytes)}}},
         {"viewport", json::Object{{"width", static_cast<double>(run.extent.width)},
                                   {"height", static_cast<double>(run.extent.height)},
                                   {"msaaSamples", static_cast<double>(run.samples)},
@@ -393,4 +393,4 @@ void RenderBenchmark::fail(const QString& message) {
     QCoreApplication::exit(static_cast<int>(SmokeResult::ImportFailed));
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

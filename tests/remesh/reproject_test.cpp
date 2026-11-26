@@ -20,8 +20,8 @@
 #include <chrono>
 #include <random>
 
-using namespace cre;
-using namespace cre::remesh;
+using namespace cumadh;
+using namespace cumadh::remesh;
 
 namespace {
 
@@ -276,7 +276,7 @@ TEST_CASE("A remeshed object saves to a project and opens the same", "[remesh][i
 
     Scene scene;
     scene.objects.push_back(SceneObject{"Remeshed", mesh, true});
-    test::TempFile file("cre_remesh_project", ".cre");
+    test::TempFile file("cumadh_remesh_project", ".cumadh");
     const io::ProjectSaveResult saved = io::saveProject(file.path(), io::ProjectSave{&scene, {}, {}});
     INFO(saved.error);
     REQUIRE(saved.ok());

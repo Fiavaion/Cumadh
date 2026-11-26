@@ -15,7 +15,7 @@
 #include "core/scene/camera.h"
 #include "core/scene/navigation.h"
 
-namespace cre::input {
+namespace cumadh::input {
 
 class NavigationController {
   public:
@@ -69,4 +69,4 @@ class NavigationController {
     Vec2 m_lastPosition;
 };
 
-} // namespace cre::input
+} // namespace cumadh::input

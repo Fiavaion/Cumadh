@@ -23,7 +23,7 @@ class QSlider;
 class QSpinBox;
 class QVBoxLayout;
 
-namespace cre::app {
+namespace cumadh::app {
 
 class StrokeController;
 
@@ -54,4 +54,4 @@ class BrushDock final : public QDockWidget {
     QSpinBox* m_smoothing = nullptr;      // screen pixels, 0: off
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

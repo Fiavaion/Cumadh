@@ -9,7 +9,7 @@
 
 #include <thread>
 
-namespace cre::platform {
+namespace cumadh::platform {
 
 void TimerResolutionRequest::hold() {
     if (!m_held) {
@@ -66,4 +66,4 @@ void preciseSleepUntil(std::chrono::steady_clock::time_point when) {
     WaitForSingleObject(timer.handle, INFINITE);
 }
 
-} // namespace cre::platform
+} // namespace cumadh::platform

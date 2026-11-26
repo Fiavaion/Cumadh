@@ -31,11 +31,11 @@
 #include <cstdint>
 #include <span>
 
-namespace cre {
+namespace cumadh {
 class WorkerPool;
 }
 
-namespace cre::paint {
+namespace cumadh::paint {
 
 namespace gpu_pass {
 inline constexpr uint32_t kTileCount = 0;
@@ -145,4 +145,4 @@ void packPaintPass(const GpuPassSetup& setup, std::span<const GpuPassDab> dabs, 
                    std::span<const GpuPassTile> tiles, const UvCoverage& coverage,
                    std::span<const GpuCloneSource> clone, GpuPaintPass& out, WorkerPool* pool = nullptr);
 
-} // namespace cre::paint
+} // namespace cumadh::paint

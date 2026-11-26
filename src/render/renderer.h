@@ -10,7 +10,7 @@
 //      (PBR: materials, three lights and the environment, render/pbr_pass.h, ADR-018),
 //      with the freeze overlay: blue tint and stripes where frozen (§7, ADR-014)
 //   3. wireframe overlay of the polygon edges, optional  (§10, hotkey W in §8)
-//      then the guide curves, depth tested over the surface (Cré extension, PRD M5;
+//      then the guide curves, depth tested over the surface (Cumadh extension, PRD M5;
 //      ADR-026: the remesher's guides, an object's curves as a line list)
 //   4. the stencil, semi-transparent in screen space, optional (§5; stencil_overlay.h)
 //   5. the brush cursor, a ring over everything, optional (§3 Size; BrushCursor)
@@ -38,18 +38,18 @@
 #include <string>
 #include <vector>
 
-namespace cre {
+namespace cumadh {
 struct Camera;
 struct Mesh;
 class LevelBvh;
 struct VertexPatch;
-} // namespace cre
+} // namespace cumadh
 
-namespace cre::gpu {
+namespace cumadh::gpu {
 class Device;
 }
 
-namespace cre::render {
+namespace cumadh::render {
 
 // An 8-bit display (sRGB-encoded) colour.
 struct Rgb8 {
@@ -220,4 +220,4 @@ class Renderer {
     std::vector<std::unique_ptr<GpuMesh>> m_meshes;
 };
 
-} // namespace cre::render
+} // namespace cumadh::render

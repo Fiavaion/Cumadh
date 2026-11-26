@@ -16,7 +16,7 @@
 
 class QLabel;
 
-namespace cre::app {
+namespace cumadh::app {
 
 class ShortcutCaptureDialog final : public QDialog {
     Q_OBJECT
@@ -42,4 +42,4 @@ class ShortcutCaptureDialog final : public QDialog {
     QLabel* m_refusal = nullptr;
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

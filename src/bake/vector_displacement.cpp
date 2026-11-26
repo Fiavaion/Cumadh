@@ -4,7 +4,7 @@
 
 #include <cmath>
 
-namespace cre::bake {
+namespace cumadh::bake {
 
 namespace {
 
@@ -99,4 +99,4 @@ Vec3 decodeCyclesTangent(Vec3 value, const InterpolatedFrame& frame) {
     return tangent * value.x + normal * value.y + bitangent * value.z;
 }
 
-} // namespace cre::bake
+} // namespace cumadh::bake

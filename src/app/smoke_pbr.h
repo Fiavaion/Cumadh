@@ -1,6 +1,6 @@
 #pragma once
 
-// `cre --smoke-pbr [--smoke-output <dir>] [--golden-dir <tests/golden> [--golden-write]]`:
+// `cumadh --smoke-pbr [--smoke-output <dir>] [--golden-dir <tests/golden> [--golden-write]]`:
 // the lit shading mode in the real application (PRD M4 "PBR lit viewport mode; lights
 // (3 point + IBL); image-based lighting from EXR"; MUDBOX_PARITY §9, §10; ADR-018).
 //
@@ -45,7 +45,7 @@
 #include <utility>
 #include <vector>
 
-namespace cre::app {
+namespace cumadh::app {
 
 class MainWindow;
 struct ReadbackImage;
@@ -115,4 +115,4 @@ class PbrSmokeTest final : public QObject {
     QStringList m_log;
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

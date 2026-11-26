@@ -1,6 +1,6 @@
 #pragma once
 
-// Upgrading an older .cre manifest to the current format (PRD D11 "never break backward
+// Upgrading an older .cumadh manifest to the current format (PRD D11 "never break backward
 // reads", PRD M6 "versioned schema and migration hook"; ADR-028).
 //
 // The reader reads the manifest (bounded by ADR-020's JSON cap), checks its version, then
@@ -21,7 +21,7 @@
 #include <span>
 #include <string>
 
-namespace cre::io::project {
+namespace cumadh::io::project {
 
 struct MigrationStep {
     int from = 0;             // the version this step upgrades; it leaves `from + 1`
@@ -41,4 +41,4 @@ bool migrateManifest(json::Value& manifest, int version, std::string& error);
 bool migrateManifest(json::Value& manifest, int version, int target, std::span<const MigrationStep> steps,
                      std::string& error);
 
-} // namespace cre::io::project
+} // namespace cumadh::io::project

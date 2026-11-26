@@ -1,9 +1,9 @@
-# cre_sculpt: the brush engine's Qt- and Vulkan-free half (ARCHITECTURE §1, §3-§5):
+# cumadh_sculpt: the brush engine's Qt- and Vulkan-free half (ARCHITECTURE §1, §3-§5):
 # falloff curves, brush presets and their library, stamps and stencils (alpha images
 # and their libraries), stroke sampling, the brush operators (ops/), the stroke engine
 # and its worker thread. Must never link Qt or Vulkan (PRD D4); the
 # top-level CMakeLists.txt checks it.
-add_library(cre_sculpt STATIC
+add_library(cumadh_sculpt STATIC
   alpha_image.h
   alpha_image.cpp
   alpha_library.h
@@ -83,7 +83,7 @@ add_library(cre_sculpt STATIC
   symmetry.h
   symmetry.cpp)
 
-target_link_libraries(cre_sculpt PUBLIC cre_core)
-target_compile_features(cre_sculpt PUBLIC cxx_std_20)
-cre_set_warnings(cre_sculpt)
-cre_set_deterministic_fp(cre_sculpt)
+target_link_libraries(cumadh_sculpt PUBLIC cumadh_core)
+target_compile_features(cumadh_sculpt PUBLIC cxx_std_20)
+cumadh_set_warnings(cumadh_sculpt)
+cumadh_set_deterministic_fp(cumadh_sculpt)

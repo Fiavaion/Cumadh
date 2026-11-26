@@ -22,7 +22,7 @@
 #include <optional>
 #include <set>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 // Counting charts needs the mesh's adjacency; past this many faces the panel skips it.
@@ -248,4 +248,4 @@ void UvLayoutDock::refresh() {
     m_view->setLayout(std::move(edges), QRect(u0, v0, columns, rows));
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

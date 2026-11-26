@@ -1,5 +1,6 @@
 // The small JSON reader/writer used for settings files.
 
+#include "core/json/format_name.h"
 #include "core/json/json.h"
 #include "io/temp_file.h"
 
@@ -11,15 +12,15 @@
 #include <string>
 
 using Catch::Matchers::ContainsSubstring;
-using cre::json::Array;
-using cre::json::Object;
-using cre::json::Value;
+using cumadh::json::Array;
+using cumadh::json::Object;
+using cumadh::json::Value;
 
 namespace {
 
 Value parseOk(std::string_view text) {
     std::string error;
-    std::optional<Value> value = cre::json::parse(text, error);
+    std::optional<Value> value = cumadh::json::parse(text, error);
     INFO(error);
     REQUIRE(value);
     return *value;
@@ -27,7 +28,7 @@ Value parseOk(std::string_view text) {
 
 std::string parseError(std::string_view text) {
     std::string error;
-    CHECK_FALSE(cre::json::parse(text, error));
+    CHECK_FALSE(cumadh::json::parse(text, error));
     return error;
 }
 
@@ -68,7 +69,7 @@ TEST_CASE("JSON: nesting deeper than the limit is refused", "[json]") {
     // Balanced, so the only thing wrong with it is the depth.
     const std::string deep = std::string(200, '[') + std::string(200, ']');
     CHECK_THAT(parseError(deep), ContainsSubstring("nesting is too deep"));
-    const int allowed = cre::json::kMaxDepth;
+    const int allowed = cumadh::json::kMaxDepth;
     const std::string limit = std::string(static_cast<std::size_t>(allowed), '[') +
                               std::string(static_cast<std::size_t>(allowed), ']');
     parseOk(limit);
@@ -92,11 +93,11 @@ TEST_CASE("JSON: duplicate check stays fast for objects with many keys", "[json]
 
 TEST_CASE("JSON: write then parse round-trips", "[json]") {
     const Value original = Object{
-        {"name", "Cré"},     {"count", 3},
+        {"name", "Cumadh"},  {"count", 3},
         {"ratio", 0.1},      {"flags", Array{true, false, nullptr}},
         {"empty", Object{}}, {"text", "quote \" tab \t"},
     };
-    const std::string text = cre::json::write(original);
+    const std::string text = cumadh::json::write(original);
     CHECK(text.find("\"count\": 3,") != std::string::npos);   // integers without a fraction
     CHECK(text.find("\"ratio\": 0.1,") != std::string::npos); // the shortest exact digits
     CHECK(parseOk(text) == original);
@@ -104,10 +105,10 @@ TEST_CASE("JSON: write then parse round-trips", "[json]") {
 
 TEST_CASE("JSON: numbers are written with the fewest digits that read back exactly", "[json]") {
     for (const double n : {0.1, 6.06, 1.0 / 3.0, 2.0 / 3.0, 1e-300, 123456.789, 5e-324}) {
-        const std::string text = cre::json::write(Value(n));
+        const std::string text = cumadh::json::write(Value(n));
         CHECK(parseOk(text).asNumber() == n);
     }
-    CHECK(cre::json::write(Value(6.06)) == "6.06\n");
+    CHECK(cumadh::json::write(Value(6.06)) == "6.06\n");
 }
 
 TEST_CASE("JSON: numbers are written with a '.' whatever the C locale", "[json][locale]") {
@@ -126,26 +127,40 @@ TEST_CASE("JSON: numbers are written with a '.' whatever the C locale", "[json][
         std::setlocale(LC_ALL, previous.c_str());
         SKIP("no locale with a decimal comma is installed");
     }
-    const std::string text = cre::json::write(Value(0.5));
-    const std::string tenth = cre::json::write(Array{0.1, 2.0 / 3.0});
+    const std::string text = cumadh::json::write(Value(0.5));
+    const std::string tenth = cumadh::json::write(Array{0.1, 2.0 / 3.0});
     std::setlocale(LC_ALL, previous.c_str());
     CHECK(text == "0.5\n");
     CHECK(parseOk(tenth) == Value(Array{0.1, 2.0 / 3.0}));
 }
 
 TEST_CASE("JSON: settings files over 1 MiB are refused", "[json]") {
-    cre::test::TempFile file("cre_settings", ".json");
+    cumadh::test::TempFile file("cumadh_settings", ".json");
     std::string text;
     std::string error;
-    REQUIRE(cre::test::writeFile(file.path(), "{\"a\": 1}"));
-    REQUIRE(cre::json::readSettingsFile(file.path(), text, error));
+    REQUIRE(cumadh::test::writeFile(file.path(), "{\"a\": 1}"));
+    REQUIRE(cumadh::json::readSettingsFile(file.path(), text, error));
     CHECK(text == "{\"a\": 1}");
 
-    std::string large = "{\"a\": \"" + std::string(cre::json::kMaxSettingsFileBytes, 'x') + "\"}";
-    REQUIRE(cre::test::writeFile(file.path(), large));
-    CHECK_FALSE(cre::json::readSettingsFile(file.path(), text, error));
+    std::string large = "{\"a\": \"" + std::string(cumadh::json::kMaxSettingsFileBytes, 'x') + "\"}";
+    REQUIRE(cumadh::test::writeFile(file.path(), large));
+    CHECK_FALSE(cumadh::json::readSettingsFile(file.path(), text, error));
     CHECK_THAT(error, ContainsSubstring("too large"));
 
-    CHECK_FALSE(cre::json::readSettingsFile(file.path().string() + ".absent", text, error));
+    CHECK_FALSE(cumadh::json::readSettingsFile(file.path().string() + ".absent", text, error));
     CHECK_THAT(error, ContainsSubstring("could not open"));
+}
+
+TEST_CASE("format names match their own kind, and its pre-rename cre- spelling", "[json]") {
+    // ADR-033: files written while Cumadh was called Cré still read (PRD D11).
+    using cumadh::json::isFormatName;
+    CHECK(isFormatName("cumadh-hotkeys", "cumadh-hotkeys"));
+    CHECK(isFormatName("cre-hotkeys", "cumadh-hotkeys"));
+    CHECK(isFormatName("cre-navigation-scheme", "cumadh-navigation-scheme"));
+    CHECK_FALSE(isFormatName("cre-lights", "cumadh-hotkeys"));
+    CHECK_FALSE(isFormatName("cre-hotkeys-x", "cumadh-hotkeys"));
+    CHECK_FALSE(isFormatName("cre-", "cumadh-hotkeys"));
+    CHECK_FALSE(isFormatName("hotkeys", "cumadh-hotkeys"));
+    CHECK_FALSE(isFormatName("CRE-hotkeys", "cumadh-hotkeys"));
+    CHECK_FALSE(isFormatName("", "cumadh-hotkeys"));
 }

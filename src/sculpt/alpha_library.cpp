@@ -1,5 +1,6 @@
 #include "sculpt/alpha_library.h"
 
+#include "core/json/format_name.h"
 #include "core/json/json.h"
 #include "core/scene/scene.h"
 
@@ -8,10 +9,10 @@
 #include <system_error>
 #include <unordered_set>
 
-namespace cre::sculpt {
+namespace cumadh::sculpt {
 namespace {
 
-constexpr std::string_view kFormat = "cre-alpha-library";
+constexpr std::string_view kFormat = "cumadh-alpha-library";
 constexpr int kVersion = 1;
 
 std::string utf8(const std::filesystem::path& path) {
@@ -97,8 +98,8 @@ std::optional<AlphaLibrary> parseAlphaLibraryIndex(std::string_view text, const 
         return std::nullopt;
     }
     const json::Value* format = document->find("format");
-    if (format == nullptr || !format->isString() || format->asString() != kFormat) {
-        error = "not an alpha library index (\"format\" must be \"cre-alpha-library\")";
+    if (format == nullptr || !format->isString() || !json::isFormatName(format->asString(), kFormat)) {
+        error = "not an alpha library index (\"format\" must be \"cumadh-alpha-library\")";
         return std::nullopt;
     }
     const json::Value* version = document->find("version");
@@ -186,4 +187,4 @@ std::optional<AlphaLibrary> loadAlphaFolder(const std::filesystem::path& folder,
     return library;
 }
 
-} // namespace cre::sculpt
+} // namespace cumadh::sculpt

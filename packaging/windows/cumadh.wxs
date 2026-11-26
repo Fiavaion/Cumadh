@@ -1,35 +1,35 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Cré's Windows installer (WiX Toolset 5; ADR-027). Built by tools/package_windows.py:
+  Cumadh's Windows installer (WiX Toolset 5; ADR-027). Built by tools/package_windows.py:
 
-    wix build packaging/windows/cre.wxs -arch x64 -ext WixToolset.UI.wixext
+    wix build packaging/windows/cumadh.wxs -arch x64 -ext WixToolset.UI.wixext
       -d Version=<CMake project version> -bindpath stage=<cmake install prefix>
-      -bindpath packaging/windows -bindpath <folder of license.rtf> -o dist/Cre-<version>-x64.msi
+      -bindpath packaging/windows -bindpath <folder of license.rtf> -o dist/Cumadh-<version>-x64.msi
 
-  Per-machine (ALLUSERS=1) into C:\Program Files\Cre, for labs deployed by SCCM or Intune
+  Per-machine (ALLUSERS=1) into C:\Program Files\Cumadh, for labs deployed by SCCM or Intune
   (docs/user/install-windows.md). Every file comes from the tree staged by CMake's install step
-  (cmake/CreInstall.cmake); cre.exe is authored by itself so the Start-menu shortcut and the
-  .cre file type can name it. No custom actions.
+  (cmake/CumadhInstall.cmake); cumadh.exe is authored by itself so the Start-menu shortcut and the
+  .cumadh file type can name it. No custom actions.
 -->
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
      xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
 
   <!--
     UpgradeCode: generated once on 2026-10-09 and NEVER to be changed. It is how Windows
-    knows every Cré MSI is the same product: MajorUpgrade below finds and removes the
-    installed version through it, and lab tooling detects Cré by it. A new UpgradeCode
+    knows every Cumadh MSI is the same product: MajorUpgrade below finds and removes the
+    installed version through it, and lab tooling detects Cumadh by it. A new UpgradeCode
     would install side by side with the old version instead of replacing it.
     ProductCode is left to WiX, a new one per build, as a major upgrade needs.
   -->
-  <Package Name="Cré"
-           Manufacturer="Cré contributors"
+  <Package Name="Cumadh"
+           Manufacturer="Cumadh contributors"
            Version="$(Version)"
            UpgradeCode="B7BF5701-D4A3-41E7-8546-A462D09FA81E"
            Scope="perMachine"
            Language="1033"
            Codepage="1252"
            Compressed="yes">
-    <SummaryInformation Description="Cré: free, open-source digital sculpting" />
+    <SummaryInformation Description="Cumadh: free, open-source digital sculpting" />
 
     <!--
       Installing any version replaces the installed one, including a rebuild with the same
@@ -40,18 +40,18 @@
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
 
     <!-- Add/Remove Programs icon (WixUI_InstallDir below already turns off Modify). -->
-    <Icon Id="CreIcon" SourceFile="cre.ico" />
-    <Property Id="ARPPRODUCTICON" Value="CreIcon" />
+    <Icon Id="CumadhIcon" SourceFile="cumadh.ico" />
+    <Property Id="ARPPRODUCTICON" Value="CumadhIcon" />
 
     <StandardDirectory Id="ProgramFiles64Folder">
       <!-- ASCII folder name: safe for every script, deployment tool and code page. -->
-      <Directory Id="INSTALLFOLDER" Name="Cre" />
+      <Directory Id="INSTALLFOLDER" Name="Cumadh" />
     </StandardDirectory>
     <StandardDirectory Id="ProgramMenuFolder" />
 
-    <Feature Id="Cre" Title="Cré" AllowAbsent="no">
-      <ComponentGroupRef Id="CreFiles" />
-      <ComponentRef Id="CreStartMenuShortcut" />
+    <Feature Id="Cumadh" Title="Cumadh" AllowAbsent="no">
+      <ComponentGroupRef Id="CumadhFiles" />
+      <ComponentRef Id="CumadhStartMenuShortcut" />
     </Feature>
 
     <!-- Interactive installs: licence (Apache-2.0, from LICENSE), folder, install. -->
@@ -60,22 +60,22 @@
   </Package>
 
   <Fragment>
-    <ComponentGroup Id="CreFiles" Directory="INSTALLFOLDER">
-      <Component Id="CreExe">
-        <File Id="CreExe" Name="cre.exe" Source="!(bindpath.stage)cre.exe" KeyPath="yes" />
+    <ComponentGroup Id="CumadhFiles" Directory="INSTALLFOLDER">
+      <Component Id="CumadhExe">
+        <File Id="CumadhExe" Name="cumadh.exe" Source="!(bindpath.stage)cumadh.exe" KeyPath="yes" />
         <!--
-          The .cre project type (ADR-020): Explorer's Open runs cre.exe "<file>", which
+          The .cumadh project type (ADR-020): Explorer's Open runs cumadh.exe "<file>", which
           opens the project (src/app/main.cpp). Registered under HKLM\Software\Classes.
         -->
-        <ProgId Id="Cre.Project.1" Description="Cré project" Icon="CreExe" IconIndex="0">
-          <Extension Id="cre" ContentType="application/x-cre">
-            <Verb Id="open" Command="Open" TargetFile="CreExe" Argument="&quot;%1&quot;" />
+        <ProgId Id="Cumadh.Project.1" Description="Cumadh project" Icon="CumadhExe" IconIndex="0">
+          <Extension Id="cumadh" ContentType="application/x-cumadh">
+            <Verb Id="open" Command="Open" TargetFile="CumadhExe" Argument="&quot;%1&quot;" />
           </Extension>
         </ProgId>
       </Component>
       <!-- Everything else the install step staged: DLLs, Qt plugins, assets, licences. -->
       <Files Include="!(bindpath.stage)**">
-        <Exclude Files="!(bindpath.stage)cre.exe" />
+        <Exclude Files="!(bindpath.stage)cumadh.exe" />
       </Files>
     </ComponentGroup>
 
@@ -84,14 +84,14 @@
       Windows Installer's checks (ICE38, ICE43, ICE57) treat the Start menu as profile data:
       it marks the shortcut installed for the installing account only, and goes on uninstall.
     -->
-    <Component Id="CreStartMenuShortcut" Directory="ProgramMenuFolder">
-      <Shortcut Id="CreShortcut"
-                Name="Cré"
+    <Component Id="CumadhStartMenuShortcut" Directory="ProgramMenuFolder">
+      <Shortcut Id="CumadhShortcut"
+                Name="Cumadh"
                 Description="Free, open-source digital sculpting"
-                Target="[INSTALLFOLDER]cre.exe"
+                Target="[INSTALLFOLDER]cumadh.exe"
                 WorkingDirectory="INSTALLFOLDER"
-                Icon="CreIcon" />
-      <RegistryValue Root="HKCU" Key="Software\Cre\Installer" Name="StartMenuShortcut" Type="integer" Value="1"
+                Icon="CumadhIcon" />
+      <RegistryValue Root="HKCU" Key="Software\Cumadh\Installer" Name="StartMenuShortcut" Type="integer" Value="1"
                      KeyPath="yes" />
     </Component>
   </Fragment>

@@ -10,7 +10,7 @@
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
 using Catch::Matchers::WithinAbs;
-using namespace cre;
+using namespace cumadh;
 
 TEST_CASE("A torus is a closed quad mesh of genus one", "[primitives]") {
     const Mesh torus = makeTorus(12, 8, 2.0f, 0.5f);

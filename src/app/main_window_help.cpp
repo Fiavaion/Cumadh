@@ -12,15 +12,15 @@
 #include <QMenu>
 #include <QMenuBar>
 
-namespace cre::app {
+namespace cumadh::app {
 
 void MainWindow::createHelpMenu() {
     // No mnemonic, as for Paint: every letter of "Help" is taken at the window's level (Edit, String
     // length, Clear, Preset; LESSON-UI-008). Alt or F10 and the arrows reach it, and F1 opens the guide.
     QMenu* helpMenu = menuBar()->addMenu(tr("Help"));
-    // F1 is the platforms' help key; nothing else in Cré uses it.
+    // F1 is the platforms' help key; nothing else in Cumadh uses it.
     QAction* guide = addCommand(helpMenu, QStringLiteral("help.userGuide"), tr("&User Guide"),
-                                QStringLiteral("F1"), tr("Open Cré's user guide"));
+                                QStringLiteral("F1"), tr("Open Cumadh's user guide"));
     QAction* keys = addCommand(helpMenu, QStringLiteral("help.hotkeys"), tr("&Hotkeys"), QString(),
                                tr("List every default key and where it matches Mudbox"));
     helpMenu->addSeparator();
@@ -42,4 +42,4 @@ void MainWindow::showHelp(const QString& page) {
     m_helpBrowser->showPage(page);
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

@@ -1,6 +1,6 @@
 #pragma once
 
-// `cre --smoke-render-thread`: the render thread's lifecycle under stress (ADR-006).
+// `cumadh --smoke-render-thread`: the render thread's lifecycle under stress (ADR-006).
 //
 // Drives the real viewport through what its users and the window system do to it and
 // checks the viewport's promises after each:
@@ -20,7 +20,7 @@
 #include <QString>
 #include <QStringList>
 
-namespace cre::app {
+namespace cumadh::app {
 
 class MainWindow;
 
@@ -51,4 +51,4 @@ class RenderThreadSmokeTest final : public QObject {
     QStringList m_notes;
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

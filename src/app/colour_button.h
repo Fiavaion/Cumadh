@@ -13,7 +13,7 @@
 #include <QPushButton>
 #include <QString>
 
-namespace cre::app {
+namespace cumadh::app {
 
 // Linear RGB (clamped to 0..1) as a display colour, and back.
 QColor displayColour(Vec3 linear);
@@ -40,4 +40,4 @@ class ColourButton final : public QPushButton {
     Vec3 m_colour;
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

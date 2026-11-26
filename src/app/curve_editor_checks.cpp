@@ -18,7 +18,7 @@
 #include <cstdlib>
 #include <vector>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 // A key press and release sent to `widget` as the keyboard would (LESSON-TEST-009: a
@@ -202,4 +202,4 @@ QString checkFalloffPreview(MainWindow* window, QString& note) {
                      note;
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

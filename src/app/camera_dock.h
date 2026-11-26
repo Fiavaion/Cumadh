@@ -16,7 +16,7 @@ class QDoubleSpinBox;
 class QListWidget;
 class QPushButton;
 
-namespace cre::app {
+namespace cumadh::app {
 
 class LengthSpinBox;
 class VulkanViewport;
@@ -44,4 +44,4 @@ class CameraDock final : public QDockWidget {
     bool m_syncing = false;
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

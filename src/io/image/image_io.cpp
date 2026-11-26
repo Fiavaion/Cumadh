@@ -11,7 +11,7 @@
 #include <system_error>
 #include <utility>
 
-namespace cre::io {
+namespace cumadh::io {
 namespace {
 
 enum class FileFormat { Exr, Tiff, Png, Jpeg };
@@ -123,12 +123,12 @@ ImageReadResult readOpened(OIIO::ImageInput& input, const std::filesystem::path&
         return result;
     }
     if (spec.depth > 1) {
-        result.error = detail::displayPath(path) + " is a volume image; Cré reads flat images only";
+        result.error = detail::displayPath(path) + " is a volume image; Cumadh reads flat images only";
         return result;
     }
     if (spec.nchannels > Image::kMaxChannels) {
         result.error = detail::displayPath(path) + " has " + std::to_string(spec.nchannels) +
-                       " channels; Cré reads images of 1 to 4 (grey, grey and alpha, RGB, RGBA)";
+                       " channels; Cumadh reads images of 1 to 4 (grey, grey and alpha, RGB, RGBA)";
         return result;
     }
     const PixelType type = pixelTypeOf(spec);
@@ -313,4 +313,4 @@ ImageReadResult decodeImage(const std::filesystem::path& name, std::span<const u
     return readOpened(*input, name, expected);
 }
 
-} // namespace cre::io
+} // namespace cumadh::io

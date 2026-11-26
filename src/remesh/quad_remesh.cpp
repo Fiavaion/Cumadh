@@ -15,7 +15,7 @@
 #include <unordered_map>
 #include <utility>
 
-namespace cre::remesh {
+namespace cumadh::remesh {
 namespace {
 
 constexpr uint32_t kNoEdge = 0xffffffffu;
@@ -348,4 +348,4 @@ QuadRemeshOutput quadRemesh(const QuadRemeshInput& input, const RemeshControl& c
     return out;
 }
 
-} // namespace cre::remesh
+} // namespace cumadh::remesh

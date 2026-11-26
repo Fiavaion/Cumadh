@@ -25,7 +25,7 @@
 #include <cstring>
 #include <numeric>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 constexpr int kWarmupFrames = 5;
@@ -453,4 +453,4 @@ void LayersSmokeTest::finish(SmokeResult result, const QString& message) {
     QCoreApplication::exit(static_cast<int>(result));
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

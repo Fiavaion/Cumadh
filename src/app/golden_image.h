@@ -1,8 +1,8 @@
 #pragma once
 
-// The image half of Cré's golden-image tests (PRD §7 "Golden-image: brush strokes, ...
-// reference outputs in tests/golden/"), shared by `cre --golden-brushes`
-// (golden_brushes.h) and the lit-shading golden of `cre --smoke-pbr` (smoke_pbr.h).
+// The image half of Cumadh's golden-image tests (PRD §7 "Golden-image: brush strokes, ...
+// reference outputs in tests/golden/"), shared by `cumadh --golden-brushes`
+// (golden_brushes.h) and the lit-shading golden of `cumadh --smoke-pbr` (smoke_pbr.h).
 //
 // A frame's central 4:3 region is averaged down to a small fixed size, so a comparison
 // does not depend on the screen's scale factor or the window's exact size, and compared
@@ -15,7 +15,7 @@
 
 #include <optional>
 
-namespace cre::app {
+namespace cumadh::app {
 
 struct ReadbackImage;
 
@@ -34,4 +34,4 @@ GoldenDifference compareImages(const QImage& a, const QImage& b, int pixelTolera
 // The whole frame as an RGB image (for --smoke-output).
 QImage frameImage(const ReadbackImage& frame);
 
-} // namespace cre::app
+} // namespace cumadh::app

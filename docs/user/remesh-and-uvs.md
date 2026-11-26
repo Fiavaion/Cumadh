@@ -2,7 +2,7 @@
 
 [Back to the guide](index.md)
 
-Mudbox has no remesher or automatic UV tool; these are Cré's own.
+Mudbox has no remesher or automatic UV tool; these are Cumadh's own.
 
 ## Remesh
 
@@ -59,14 +59,14 @@ You can steer the seams by painting with the Freeze brush and storing what you p
 
 **Show as Freeze** turns a stored control back into frozen areas so you can see and repaint
 it; **Clear** removes it. The Auto UV dialog lists which controls it will use. If the model
-already has paint, Cré asks before replacing its UVs.
+already has paint, Cumadh asks before replacing its UVs.
 
 The **UV Layout** panel shows the result over the UDIM tiles.
 
 ## Lighter exports (decimation)
 
 To send a lighter copy of a model to another program, use **File > Export…** and tick
-**Decimate to … % of the triangles**. Cré writes a reduced copy and leaves your scene as it
+**Decimate to … % of the triangles**. Cumadh writes a reduced copy and leaves your scene as it
 is; borders and UV seams are kept. See [Saving, exporting and recovery](saving-and-exporting.md).
 
 Next: [Saving, exporting and recovery](saving-and-exporting.md)

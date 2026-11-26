@@ -6,9 +6,9 @@
 // Two libraries: the default one (sculpt::defaultBrushLibrary, the 17 brushes under
 // their MUDBOX_PARITY §3 names), which is built in and read-only, and the user's, kept
 // in <config>/brushes (configDirectory(), app_preferences.h: the profile's with --profile,
-// Qt's test locations in scripted runs) as a cre-brush-library folder, written after every change. Names are
-// unique across both: saving or importing a preset named like one already there gives
-// it the Object List's "_02" suffix (sculpt::BrushLibrary::add).
+// Qt's test locations in scripted runs) as a cumadh-brush-library folder, written after every change. Names
+// are unique across both: saving or importing a preset named like one already there gives it the Object
+// List's "_02" suffix (sculpt::BrushLibrary::add).
 //
 // Loading a preset is the StrokeController's (applyPreset); this class only keeps them.
 
@@ -21,7 +21,7 @@
 
 #include <optional>
 
-namespace cre::app {
+namespace cumadh::app {
 
 class BrushPresets final : public QObject {
     Q_OBJECT
@@ -69,4 +69,4 @@ class BrushPresets final : public QObject {
     QStringList m_warnings;
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

@@ -2,7 +2,7 @@
 
 // Guide curves as the remesher sees them (PRD M5 "Guide curves painted on surface ->
 // orientation-field constraints (Instant Meshes method); curve density influence";
-// ADR-026). Cré extension, PRD M5: Mudbox has no remesher.
+// ADR-026). Cumadh extension, PRD M5: Mudbox has no remesher.
 //
 // The curves arrive as world-space polylines on the surface (core/multires/guide_curves.h
 // evaluates an object's anchored curves on the source level). GuideField answers, for a
@@ -34,7 +34,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace cre::remesh {
+namespace cumadh::remesh {
 
 // 1 at distances up to `band`, 0 from `reach` on, a smoothstep between.
 float guideWeight(float distance, float band, float reach);
@@ -78,4 +78,4 @@ struct GuideAlignment {
 // `field` (band <= the field's reach).
 GuideAlignment measureGuideAlignment(const Mesh& mesh, const GuideField& field, float band);
 
-} // namespace cre::remesh
+} // namespace cumadh::remesh

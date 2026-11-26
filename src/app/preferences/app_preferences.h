@@ -3,14 +3,14 @@
 // Persisted application preferences and where they live.
 //
 // Files are in the per-user configuration directory Qt reports for this platform
-// (QStandardPaths::AppConfigLocation: %LOCALAPPDATA%\Cre on Windows, ~/Library/
-// Preferences/Cre on macOS, ~/.config/Cre on Linux):
+// (QStandardPaths::AppConfigLocation: %LOCALAPPDATA%\Cumadh on Windows, ~/Library/
+// Preferences/Cumadh on macOS, ~/.config/Cumadh on Linux):
 //   preferences.ini   these settings (QSettings, INI format)
 //   hotkeys.json      the hotkey map (app/hotkeys.h)
 //   navigation/*.json extra navigation schemes (core/input/navigation_scheme.h)
-// What Cré keeps for itself (the log, autosaves, session markers, crash dumps; ADR-028) is
-// in the local data directory (QStandardPaths::AppLocalDataLocation: %LOCALAPPDATA%\Cre
-// on Windows). `cre --profile <dir>` moves both into <dir> (the configuration into
+// What Cumadh keeps for itself (the log, autosaves, session markers, crash dumps; ADR-028) is
+// in the local data directory (QStandardPaths::AppLocalDataLocation: %LOCALAPPDATA%\Cumadh
+// on Windows). `cumadh --profile <dir>` moves both into <dir> (the configuration into
 // <dir>/config), so tests and manual checks never touch the user's.
 
 #include "app/colour_theme.h"
@@ -24,10 +24,10 @@
 #include <cstdint>
 #include <vector>
 
-namespace cre::app {
+namespace cumadh::app {
 
 // Puts the configuration and data directories under `directory` for this process
-// (cre --profile). Call before anything reads them.
+// (cumadh --profile). Call before anything reads them.
 void setProfileDirectory(const QString& directory);
 bool hasProfileDirectory();
 
@@ -36,7 +36,7 @@ QString configDirectory();
 // The per-user local data directory (created on first use).
 QString dataDirectory();
 
-// Autosave (PRD M6, ADR-028; a Cré extension, Mudbox has none): on by default, every five
+// Autosave (PRD M6, ADR-028; a Cumadh extension, Mudbox has none): on by default, every five
 // minutes. Preferences > General.
 struct AutosavePreferences {
     static constexpr int kMinMinutes = 1;
@@ -102,4 +102,4 @@ std::vector<input::NavigationScheme> availableSchemes(QStringList* warnings);
 const input::NavigationScheme& schemeById(const std::vector<input::NavigationScheme>& schemes,
                                           const QString& id);
 
-} // namespace cre::app
+} // namespace cumadh::app

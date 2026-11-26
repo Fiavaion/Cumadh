@@ -2,7 +2,7 @@
 
 #include <array>
 
-namespace cre::sculpt {
+namespace cumadh::sculpt {
 namespace {
 
 constexpr std::array<std::string_view, 5> kModeIds = {"off", "world", "local", "tangent", "topological"};
@@ -63,4 +63,4 @@ Vec3 MirrorPlane::reflectVector(Vec3 v) const {
     return v;
 }
 
-} // namespace cre::sculpt
+} // namespace cumadh::sculpt

@@ -7,7 +7,7 @@
 // [u, u + 1) x [v, v + 1), u in 0..9). Every UDIM tile that holds paint is a square
 // image of `side` x `side` texels (a power of two, 512-8192: MUDBOX_PARITY §9 "texture
 // size on layer creation (512-8192)"), itself cut into 64 x 64 tiles, each allocated on
-// its first write. Texel (x, y) of a UDIM tile, top row first like cre::Image, has its
+// its first write. Texel (x, y) of a UDIM tile, top row first like cumadh::Image, has its
 // centre at local UV ((x + 0.5) / side, 1 - (y + 0.5) / side), so UV v points up and
 // image rows go down, as every texture file stores them.
 //
@@ -30,7 +30,7 @@
 #include <memory>
 #include <vector>
 
-namespace cre::paint {
+namespace cumadh::paint {
 
 struct TileKey {
     int32_t udim = kFirstUdim;
@@ -90,4 +90,4 @@ class TiledTexture {
     std::map<int, std::vector<std::unique_ptr<Tile>>> m_udims; // UDIM -> tiles by index
 };
 
-} // namespace cre::paint
+} // namespace cumadh::paint

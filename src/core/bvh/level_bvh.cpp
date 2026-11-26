@@ -13,7 +13,7 @@
 #include <thread>
 #include <utility>
 
-namespace cre {
+namespace cumadh {
 namespace {
 
 constexpr uint32_t kNoIndex = LevelBvh::kNoIndex;
@@ -630,4 +630,4 @@ uint64_t LevelBvh::allocatedBytes() const {
            bytes(m_neighbourStarts) + bytes(m_neighbours) + bytes(m_dirty);
 }
 
-} // namespace cre
+} // namespace cumadh

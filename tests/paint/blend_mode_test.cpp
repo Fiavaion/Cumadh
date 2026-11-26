@@ -13,7 +13,7 @@
 #include <cstdint>
 #include <random>
 
-namespace cre::paint {
+namespace cumadh::paint {
 namespace {
 
 TEST_CASE("Blend modes: each formula at a dark backdrop under a light source", "[paint][blend]") {
@@ -205,4 +205,4 @@ TEST_CASE("Tile: equality is by bits and a missing tile equals a zero one", "[pa
 }
 
 } // namespace
-} // namespace cre::paint
+} // namespace cumadh::paint

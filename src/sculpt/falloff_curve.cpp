@@ -6,7 +6,7 @@
 #include <cstdlib>
 #include <initializer_list>
 
-namespace cre::sculpt {
+namespace cumadh::sculpt {
 namespace {
 
 // x clamped to [0,1], with NaN treated as 1 (outside the brush).
@@ -194,4 +194,4 @@ std::optional<FalloffCurve> falloffCurveFromJson(const json::Value& value, std::
     return FalloffCurve::fromPoints(points, error);
 }
 
-} // namespace cre::sculpt
+} // namespace cumadh::sculpt

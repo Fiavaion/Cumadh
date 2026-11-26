@@ -2,7 +2,7 @@
 
 #include "core/mesh/mesh.h"
 
-namespace cre::sculpt {
+namespace cumadh::sculpt {
 
 void FreezeOp::apply(const BrushInput& input, std::span<Vec3> positions) const {
     for (std::size_t i = 0; i < input.vertices.size(); ++i) {
@@ -10,4 +10,4 @@ void FreezeOp::apply(const BrushInput& input, std::span<Vec3> positions) const {
     }
 }
 
-} // namespace cre::sculpt
+} // namespace cumadh::sculpt

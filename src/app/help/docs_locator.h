@@ -3,11 +3,11 @@
 // Where the user guide (docs/user/*.md) is, and the links between its pages (ADR-030).
 //
 // The guide is plain Markdown, shown in the app by HelpBrowser through Qt's own Markdown
-// support, and installed beside the assets in each layout (cmake/CreInstall.cmake):
+// support, and installed beside the assets in each layout (cmake/CumadhInstall.cmake):
 //
 //   Windows, every build tree   <exe folder>/docs
-//   macOS                       Cre.app/Contents/Resources/docs   (../Resources/docs)
-//   Linux                       <prefix>/share/cre/docs           (../share/cre/docs)
+//   macOS                       Cumadh.app/Contents/Resources/docs   (../Resources/docs)
+//   Linux                       <prefix>/share/cumadh/docs           (../share/cumadh/docs)
 //
 // as defaultAssetsDirectory() (alpha_shelf.h) finds the assets, with the source tree's
 // docs/user as the fallback for a build run in place.
@@ -15,7 +15,7 @@
 #include <QString>
 #include <QStringList>
 
-namespace cre::app {
+namespace cumadh::app {
 
 // The guide's front page, in the docs folder.
 inline constexpr const char* kGuideIndexPage = "index.md";
@@ -34,4 +34,4 @@ QString defaultDocsDirectory();
 // are left out. In order of appearance, each once.
 QStringList localLinkTargets(const QString& markdown);
 
-} // namespace cre::app
+} // namespace cumadh::app

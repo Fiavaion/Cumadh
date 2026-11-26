@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace cre {
+namespace cumadh {
 namespace {
 
 constexpr float kRadiansPerDegree = 3.14159265359f / 180.0f;
@@ -110,4 +110,4 @@ std::optional<Vec2> PixelProjection::operator()(Vec3 point) const {
     return Vec2{(ndc.x + 1.0f) * 0.5f * m_size.x, (1.0f - ndc.y) * 0.5f * m_size.y};
 }
 
-} // namespace cre
+} // namespace cumadh

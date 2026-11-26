@@ -49,7 +49,7 @@
 #include <utility>
 #include <vector>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 struct Mnemonic {
@@ -153,7 +153,7 @@ void checkHotkeyLoadConflicts(MainWindow* window, QStringList& failures) {
     }
     // view.frameAll (A) is registered before view.wireframe; Ctrl+pgup is PgUp in
     // another spelling, so those two conflict as well.
-    file.write(R"({"format": "cre-hotkeys", "version": 1, "hotkeys": {
+    file.write(R"({"format": "cumadh-hotkeys", "version": 1, "hotkeys": {
         "view.wireframe": "a", "view.grid": "Ctrl+PgUp", "view.groundPlane": "Ctrl+pgup"}})");
     file.close();
     QString error;
@@ -184,7 +184,7 @@ void checkHotkeyImport(MainWindow* window, QStringList& failures) {
         return;
     }
     const input::HotkeyMap& current = window->hotkeys()->map();
-    file.write(QStringLiteral(R"({"format": "cre-hotkeys", "version": 1, "hotkeys": {
+    file.write(QStringLiteral(R"({"format": "cumadh-hotkeys", "version": 1, "hotkeys": {
         "view.wireframe": "Ctrl+Alt+F11", "view.grid": "Ctrl+Alt+F12", "view.frameAll": "%1",
         "no.such.command": "X"}})")
                    .arg(QString::fromStdString(current.shortcut("view.frameAll")))
@@ -335,7 +335,7 @@ QString measureSelection(PreferencesDialog& dialog, const QString& outputDirecto
 // check box's indicator checked, and the main window saved as main_window_<theme>.png with an
 // output folder (a screen grab, so the viewport shows too). The two themes' windows must
 // differ in lightness the right way round. Then the theme goes back to System. Where the
-// platform cannot switch, Cré's own palette stands in and the note says so.
+// platform cannot switch, Cumadh's own palette stands in and the note says so.
 void checkBothThemes(MainWindow* window, PreferencesDialog& dialog, const QString& outputDirectory,
                      QStringList& notes, QStringList& failures) {
     const std::pair<ColourTheme, QString> themes[] = {{ColourTheme::Light, QStringLiteral("light")},
@@ -644,4 +644,4 @@ QStringList runUiChecks(MainWindow* window, const QString& outputDirectory, QStr
     return failures;
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

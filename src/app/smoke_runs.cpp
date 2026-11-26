@@ -31,7 +31,7 @@
 
 #include <QCommandLineParser>
 
-namespace cre::app {
+namespace cumadh::app {
 
 namespace {
 
@@ -136,4 +136,4 @@ std::unique_ptr<QObject> startScriptedRun(MainWindow* window, const ScriptedRun&
     return nullptr;
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

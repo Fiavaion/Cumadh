@@ -31,7 +31,7 @@
 
 class QAction;
 
-namespace cre::app {
+namespace cumadh::app {
 
 class AlphaShelf;
 class VulkanViewport;
@@ -102,4 +102,4 @@ class StencilController final : public QObject {
     Vec2 m_last;
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

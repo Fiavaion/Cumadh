@@ -32,13 +32,13 @@
 #include <span>
 #include <vector>
 
-namespace cre {
+namespace cumadh {
 struct Mesh;
 class LevelBvh;
 struct VertexPatch;
-} // namespace cre
+} // namespace cumadh
 
-namespace cre::render {
+namespace cumadh::render {
 
 struct DisplayVertices {
     uint32_t baseCount = 0;            // the mesh's vertices: display index s < baseCount is slot s
@@ -73,4 +73,4 @@ struct ExtraPatch {
 };
 ExtraPatch extraPatch(std::span<const uint32_t> extraSource, const VertexPatch& patch);
 
-} // namespace cre::render
+} // namespace cumadh::render

@@ -1,7 +1,7 @@
 #pragma once
 
 // Drawing and erasing guide curves on the stroke worker (PRD M5 guide curves, ADR-026; the
-// stroke pipeline of ADR-011). Cré extension, PRD M5: Mudbox has no guide curves, so no
+// stroke pipeline of ADR-011). Cumadh extension, PRD M5: Mudbox has no guide curves, so no
 // MUDBOX_PARITY section applies.
 //
 // The UI thread records the pen or mouse as for any stroke (stroke_controller.h); this job
@@ -33,12 +33,12 @@
 #include <string>
 #include <vector>
 
-namespace cre {
+namespace cumadh {
 class LevelBvh;
 class MultiresMesh;
-} // namespace cre
+} // namespace cumadh
 
-namespace cre::app {
+namespace cumadh::app {
 
 class GuideStrokeJob final : public sculpt::WorkerStroke {
   public:
@@ -91,4 +91,4 @@ class GuideStrokeJob final : public sculpt::WorkerStroke {
     sculpt::StrokeStats m_stats;
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

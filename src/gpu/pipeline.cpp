@@ -4,7 +4,7 @@
 
 #include <utility>
 
-namespace cre::gpu {
+namespace cumadh::gpu {
 namespace {
 
 VkShaderModule createShaderModule(const Device& device, std::span<const uint32_t> spirv) {
@@ -252,4 +252,4 @@ void Pipeline::destroy() {
     }
 }
 
-} // namespace cre::gpu
+} // namespace cumadh::gpu

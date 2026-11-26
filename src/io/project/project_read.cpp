@@ -1,5 +1,6 @@
-// Reading a .cre project (project.h, ADR-020).
+// Reading a .cumadh project (project.h, ADR-020).
 
+#include "core/json/format_name.h"
 #include "core/math/parallel_for.h"
 #include "io/file_util.h"
 #include "io/image/image_io.h"
@@ -13,7 +14,7 @@
 #include <set>
 #include <string>
 
-namespace cre::io {
+namespace cumadh::io {
 
 namespace {
 
@@ -44,7 +45,7 @@ class Reader {
         if (limit != 0 && (peak > limit || m_held > limit - peak)) {
             error = "it needs about " + gigabytes(m_held + peak) + " of memory to open (" + what +
                     "), more than this machine allows (" + gigabytes(limit) +
-                    ": Cré's memory budget, multires/memoryBudgetMiB in preferences.ini)";
+                    ": Cumadh's memory budget, multires/memoryBudgetMiB in preferences.ini)";
             return false;
         }
         return true;
@@ -174,7 +175,7 @@ bool planLevels(Reader& in, const std::string& name, const json::Value& levels, 
         const LevelCounts next = refinedCounts(counts);
         const std::string what = "level " + std::to_string(k) + " of \"" + name + "\"";
         if (next.vertices > 0xffffffffu || next.corners > 0xffffffffu) {
-            in.error = what + " would have more vertices than Cré can index";
+            in.error = what + " would have more vertices than Cumadh can index";
             return false;
         }
         const json::Value& entry = levels.asArray()[k - 1];
@@ -322,7 +323,7 @@ bool readLevel(Reader& in, const json::Value& entry, std::size_t k, MultiresMesh
 
 // An object's guide curves (ADR-026; an optional entry, so files without it read as before):
 // the blob's size follows from the manifest's counts, and the points must lie on the base
-// they were drawn on. A set drawn on another base (Cré writes none) is dropped with a warning.
+// they were drawn on. A set drawn on another base (Cumadh writes none) is dropped with a warning.
 bool readGuides(Reader& in, const std::string& name, const json::Value& entry, SceneObject& object) {
     constexpr uint64_t kMostCurves = uint64_t{1} << 20;
     constexpr uint64_t kMostPoints = uint64_t{1} << 26;
@@ -641,7 +642,7 @@ ProjectReadResult loadProject(const std::filesystem::path& path, const ProjectCo
         return std::move(result);
     };
     if (!zip.contains(kManifestEntry)) {
-        in.error = "it is not a Cré project (it has no manifest.json)";
+        in.error = "it is not a Cumadh project (it has no manifest.json)";
         return fail();
     }
     std::optional<json::Value> manifest = in.json(std::string(kManifestEntry));
@@ -650,8 +651,8 @@ ProjectReadResult loadProject(const std::filesystem::path& path, const ProjectCo
     }
     const json::Value* format = manifest->find("format");
     if (!manifest->isObject() || format == nullptr || !format->isString() ||
-        format->asString() != kFormatName) {
-        in.error = "it is not a Cré project (\"format\" must be \"cre-project\")";
+        !json::isFormatName(format->asString(), kFormatName)) {
+        in.error = "it is not a Cumadh project (\"format\" must be \"cumadh-project\")";
         return fail();
     }
     const std::optional<uint64_t> version = countField(*manifest, "version", 1u << 30, in.error);
@@ -659,13 +660,13 @@ ProjectReadResult loadProject(const std::filesystem::path& path, const ProjectCo
         return fail();
     }
     if (*version > static_cast<uint64_t>(kProjectFormatVersion)) {
-        in.error = "it was written by a newer version of Cré (project format " + std::to_string(*version) +
+        in.error = "it was written by a newer version of Cumadh (project format " + std::to_string(*version) +
                    "; this version reads formats up to " + std::to_string(kProjectFormatVersion) +
-                   "). Update Cré to open it.";
+                   "). Update Cumadh to open it.";
         return fail();
     }
     if (*version < 1) {
-        in.error = "its project format version is 0, which no Cré writes";
+        in.error = "its project format version is 0, which no Cumadh writes";
         return fail();
     }
     // An older file's manifest is upgraded to the current format first, step by step
@@ -683,4 +684,4 @@ ProjectReadResult loadProject(const std::filesystem::path& path, const ProjectCo
     return result;
 }
 
-} // namespace cre::io
+} // namespace cumadh::io

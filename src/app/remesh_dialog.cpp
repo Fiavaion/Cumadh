@@ -16,7 +16,7 @@
 
 #include <algorithm>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 // Symmetry choices, in the combo box's order: off, then world and local X, Y, Z (ADR-012).
@@ -89,7 +89,7 @@ RemeshDialog::RemeshDialog(std::vector<RemeshObject> objects, std::size_t curren
         tr("The border between the frozen and the free part of the surface becomes an edge loop"));
     form->addRow(QString(), m_frozen);
 
-    // Cré extension, PRD M5 "Guide curves ... curve density influence" (ADR-026).
+    // Cumadh extension, PRD M5 "Guide curves ... curve density influence" (ADR-026).
     m_guides = new QCheckBox(tr("Follow the &guide curves"), this);
     m_guides->setObjectName(QStringLiteral("remesh.guides"));
     m_guides->setAccessibleDescription(tr(
@@ -244,4 +244,4 @@ RemeshRequest RemeshDialog::request() const {
     return request;
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

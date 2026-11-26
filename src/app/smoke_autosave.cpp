@@ -35,7 +35,7 @@ Q_GUI_EXPORT void qt_handleMouseEvent(QWindow* window, const QPointF& local, con
                                       Qt::MouseButtons state, Qt::MouseButton button, QEvent::Type type,
                                       Qt::KeyboardModifiers modifiers, int timestamp);
 
-namespace cre::app {
+namespace cumadh::app {
 
 namespace {
 
@@ -121,7 +121,7 @@ void AutosaveSmokeTest::buildCrashSteps() {
     StrokeController* strokes = m_window->strokes();
     const QString autosaveRoot = QDir(dataDirectory()).filePath(QStringLiteral("autosave"));
 
-    // Review F3: with --profile, every folder and file Cré keeps for the user is in the profile.
+    // Review F3: with --profile, every folder and file Cumadh keeps for the user is in the profile.
     m_steps.push_back(
         {QStringLiteral("every user folder and file is in the profile"), [] {},
          [this]() -> QString {
@@ -196,7 +196,7 @@ void AutosaveSmokeTest::buildCrashSteps() {
              }
              const QDir folder = QFileInfo(autosave->lastFile()).absoluteDir();
              const QStringList files =
-                 folder.entryList({QStringLiteral("autosave-*.cre")}, QDir::Files, QDir::Name);
+                 folder.entryList({QStringLiteral("autosave-*.cumadh")}, QDir::Files, QDir::Name);
              if (files.size() != AutosaveController::kKeepPerScene ||
                  folder.filePath(files.last()) != autosave->lastFile()) {
                  return QStringLiteral("the folder holds %1").arg(files.join(QStringLiteral(", ")));
@@ -243,7 +243,7 @@ void AutosaveSmokeTest::buildCrashSteps() {
                             .arg(validationErrorCount()));
                  return;
              }
-             std::printf("cre --smoke-autosave: crashing on purpose after %d autosaves\n", m_autosaves);
+             std::printf("cumadh --smoke-autosave: crashing on purpose after %d autosaves\n", m_autosaves);
              std::fflush(stdout);
              platform::crashForTest();
          },
@@ -341,4 +341,4 @@ void AutosaveSmokeTest::finish(SmokeResult result, const QString& message) {
     QCoreApplication::exit(static_cast<int>(result));
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

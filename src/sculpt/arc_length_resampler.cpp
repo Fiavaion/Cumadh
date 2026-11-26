@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace cre::sculpt {
+namespace cumadh::sculpt {
 
 void ArcLengthResampler::add(const StrokePoint& point) {
     if (!m_started) {
@@ -46,4 +46,4 @@ bool ArcLengthResampler::next(StrokePoint& out) {
 
 void ArcLengthResampler::advance(double spacing) { m_nextAt += spacing; }
 
-} // namespace cre::sculpt
+} // namespace cumadh::sculpt

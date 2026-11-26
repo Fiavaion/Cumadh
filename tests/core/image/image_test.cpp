@@ -10,9 +10,9 @@
 #include <limits>
 #include <string>
 
-using cre::ColorSpace;
-using cre::Image;
-using cre::PixelType;
+using cumadh::ColorSpace;
+using cumadh::Image;
+using cumadh::PixelType;
 
 TEST_CASE("Image: create checks the size, channels and bytes", "[core][image]") {
     std::string error;

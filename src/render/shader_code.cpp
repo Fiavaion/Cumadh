@@ -3,7 +3,7 @@
 // Each .spv.inc file is written by `glslc -mfmt=c` at build time (render/CMakeLists.txt):
 // a brace-enclosed list of the SPIR-V words, e.g. {0x07230203, 0x00010600, ...}.
 
-namespace cre::render::shaders {
+namespace cumadh::render::shaders {
 namespace {
 
 // clang-format off
@@ -84,4 +84,4 @@ std::span<const uint32_t> paintCompositeComp() { return kPaintCompositeComp; }
 std::span<const uint32_t> paintDisplayComp() { return kPaintDisplayComp; }
 std::span<const uint32_t> paintPyramidComp() { return kPaintPyramidComp; }
 
-} // namespace cre::render::shaders
+} // namespace cumadh::render::shaders

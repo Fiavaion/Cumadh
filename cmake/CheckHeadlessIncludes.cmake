@@ -9,10 +9,10 @@
 #
 # PRD D4 and ADR-015: the core and the engines (src/core, src/sculpt, and src/bake and
 # src/paint once they exist) include no Qt, no Vulkan and no image codec. The link-graph
-# check (cre_assert_no_qt_or_vulkan) cannot see a stray include: vcpkg puts every
+# check (cumadh_assert_no_qt_or_vulkan) cannot see a stray include: vcpkg puts every
 # package's headers in one include folder, which any vcpkg dependency (spdlog) already
 # adds, so `#include <OpenImageIO/imageio.h>` would compile in core, and link too inside
-# any executable that also links cre_io. This reads the sources themselves, at test time.
+# any executable that also links cumadh_io. This reads the sources themselves, at test time.
 
 cmake_minimum_required(VERSION 3.28) # script mode: IN_LIST (CMP0057) and cmake_path need it
 
@@ -22,7 +22,7 @@ endif()
 
 # Qt (<QString>, <QtCore/...>), Vulkan (<vulkan/...>, VMA), and the image codecs
 # OpenImageIO pulls in. Case-sensitive, so <queue> is not Qt.
-# Also minizip-ng (mz*.h, zip.h, unzip.h) and zlib: the .cre zip container is cre_io's
+# Also minizip-ng (mz*.h, zip.h, unzip.h) and zlib: the .cumadh zip container is cumadh_io's
 # (ADR-020).
 set(forbidden "^[ \t]*#[ \t]*include[ \t]*[<\"](Q[A-Za-z]|vulkan/|vk_mem_alloc|OpenImageIO/|OpenEXR/|Imath/|tiffio|png\\.h|jpeglib|OpenColorIO/|mz[_.]|minizip|zip\\.h|unzip\\.h|zlib\\.h)")
 set(what "Qt, Vulkan, an image codec or the zip library (PRD D4, ADR-015, ADR-020)")

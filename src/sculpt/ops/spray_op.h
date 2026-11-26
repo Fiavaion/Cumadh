@@ -14,7 +14,7 @@
 
 #include "sculpt/ops/brush_op.h"
 
-namespace cre::sculpt {
+namespace cumadh::sculpt {
 
 class SprayOp final : public BrushOp {
   public:
@@ -26,4 +26,4 @@ class SprayOp final : public BrushOp {
     void apply(const BrushInput& input, std::span<Vec3> positions) const override;
 };
 
-} // namespace cre::sculpt
+} // namespace cumadh::sculpt

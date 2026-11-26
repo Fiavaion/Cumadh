@@ -6,7 +6,7 @@
 #include <fcntl.h>
 #include <unistd.h>
 
-namespace cre::platform {
+namespace cumadh::platform {
 
 std::string flushFileToDisk(const std::filesystem::path& path) {
     const int fd = ::open(path.c_str(), O_WRONLY | O_CLOEXEC);
@@ -28,4 +28,4 @@ std::string flushFileToDisk(const std::filesystem::path& path) {
                        : std::string("cannot flush it to the disk: ") + std::strerror(flushError);
 }
 
-} // namespace cre::platform
+} // namespace cumadh::platform

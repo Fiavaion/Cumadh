@@ -25,7 +25,7 @@
 #include <optional>
 #include <thread>
 
-namespace cre::app {
+namespace cumadh::app {
 
 class VulkanViewport;
 
@@ -86,4 +86,4 @@ class LightingController final : public QObject {
     std::optional<Request> m_pending;
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

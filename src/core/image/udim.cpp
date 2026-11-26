@@ -1,6 +1,6 @@
 #include "core/image/udim.h"
 
-namespace cre {
+namespace cumadh {
 
 std::optional<int> udimTile(int u, int v) {
     if (u < 0 || u >= kUdimRowLength || v < 0 || v > (kLastUdim - kFirstUdim) / kUdimRowLength) {
@@ -13,4 +13,4 @@ std::optional<int> udimTile(int u, int v) {
     return tile;
 }
 
-} // namespace cre
+} // namespace cumadh

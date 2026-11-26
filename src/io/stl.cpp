@@ -14,7 +14,7 @@
 #include <utility>
 #include <vector>
 
-namespace cre::io {
+namespace cumadh::io {
 namespace {
 
 constexpr std::size_t kBinaryHeaderSize = 80;
@@ -263,4 +263,4 @@ MeshReadResult loadStlFile(const std::filesystem::path& path) {
     return readStl(data);
 }
 
-} // namespace cre::io
+} // namespace cumadh::io

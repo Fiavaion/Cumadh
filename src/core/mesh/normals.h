@@ -11,7 +11,7 @@
 #include <span>
 #include <vector>
 
-namespace cre {
+namespace cumadh {
 
 struct Mesh;
 
@@ -40,4 +40,4 @@ float cornerAngle(const Mesh& mesh, std::span<const Vec3> positions, uint32_t fa
 Vec3 polygonNormalTimesTwoArea(const Mesh& mesh, uint32_t face);
 Vec3 polygonNormalTimesTwoArea(const Mesh& mesh, std::span<const Vec3> positions, uint32_t face);
 
-} // namespace cre
+} // namespace cumadh

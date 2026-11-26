@@ -5,7 +5,7 @@
 #include <algorithm>
 #include <bit>
 
-namespace cre::paint {
+namespace cumadh::paint {
 namespace {
 
 using namespace gpu_layout;
@@ -191,4 +191,4 @@ void packPaintPass(const GpuPassSetup& setup, std::span<const GpuPassDab> dabs, 
     }
 }
 
-} // namespace cre::paint
+} // namespace cumadh::paint

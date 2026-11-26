@@ -44,7 +44,7 @@ def arguments():
 
 
 def tile_path(folder, pattern, tile=1001):
-    """The file of one UDIM tile of a tile set cre_vdm_assets wrote (io/image/udim.h)."""
+    """The file of one UDIM tile of a tile set cumadh_vdm_assets wrote (io/image/udim.h)."""
     return os.path.join(folder, pattern.replace("<UDIM>", str(tile)))
 
 

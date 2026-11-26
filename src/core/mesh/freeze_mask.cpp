@@ -7,7 +7,7 @@
 #include <cmath>
 #include <cstddef>
 
-namespace cre {
+namespace cumadh {
 namespace {
 
 // The current mask as a full array (all zero for a mesh without one).
@@ -140,4 +140,4 @@ std::vector<float> borderFreeze(const Mesh& mesh) {
     return mask;
 }
 
-} // namespace cre
+} // namespace cumadh

@@ -12,12 +12,12 @@
 // They belong to the base mesh's vertex numbering, which only Delete Lower Levels changes
 // (its new base has more vertices). A mask whose size is not the base's vertex count is
 // therefore ignored rather than cleared, so undoing that command makes it apply again.
-// Plain data: src/uv reads it, the uv commands change it (undoably), .cre v2 stores it.
+// Plain data: src/uv reads it, the uv commands change it (undoably), .cumadh v2 stores it.
 
 #include <cstddef>
 #include <vector>
 
-namespace cre {
+namespace cumadh {
 
 struct UvControls {
     std::vector<float> protect{};
@@ -34,4 +34,4 @@ inline bool maskApplies(const std::vector<float>& mask, std::size_t vertexCount)
     return !mask.empty() && mask.size() == vertexCount;
 }
 
-} // namespace cre
+} // namespace cumadh

@@ -45,11 +45,11 @@
 #include <span>
 #include <vector>
 
-namespace cre {
+namespace cumadh {
 class WorkerPool;
 }
 
-namespace cre::app {
+namespace cumadh::app {
 
 class PaintChannelTextures {
   public:
@@ -125,4 +125,4 @@ Image compositeBlock(const paint::ChannelStack& stack, paint::TileKey key);
 // yet and are painted but not shown.
 std::optional<MaterialChannel> materialChannelOf(paint::PaintChannel channel);
 
-} // namespace cre::app
+} // namespace cumadh::app

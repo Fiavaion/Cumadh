@@ -5,7 +5,7 @@
 #include <QTabletEvent>
 #include <QWindow>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 input::PointerKind toKind(QPointingDevice::PointerType type) {
@@ -114,4 +114,4 @@ void PointerInputRecorder::recordMouse(const QMouseEvent& event) {
     emit recorded();
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

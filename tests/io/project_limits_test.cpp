@@ -1,4 +1,4 @@
-// Hostile and oversized .cre files (io/project, ADR-020; M4 review B1, F1, F2): nothing is
+// Hostile and oversized .cumadh files (io/project, ADR-020; M4 review B1, F1, F2): nothing is
 // allocated from a size the archive alone claims, levels are estimated from the manifest
 // against the memory budget before any is built, paint images are checked against their
 // channel before decoding, and the checks the review's surviving mutants removed each
@@ -20,7 +20,7 @@
 #include <string>
 #include <vector>
 
-namespace cre {
+namespace cumadh {
 
 using namespace project_test;
 using test::TempFile;
@@ -28,7 +28,7 @@ using test::TempFile;
 namespace {
 
 // Made by a script (session scratchpad fixtures.py): a zip whose manifest.json holds
-// `{"format":"cre-project","version":1,"objects":[]}` and four spaces, recorded (size and
+// `{"format":"cumadh-project","version":1,"objects":[]}` and four spaces, recorded (size and
 // CRC-32, in both headers) as the text without the spaces.
 const std::vector<uint8_t> kLongerThanRecorded = {
     0x50, 0x4b, 0x03, 0x04, 0x14, 0x00, 0x00, 0x00, 0x08, 0x00, 0x0a, 0x5b, 0x43, 0x5d, 0xc0, 0xb6,
@@ -89,7 +89,8 @@ void writeQuadProject(const std::filesystem::path& path, std::size_t levels, std
                               {"activeLevel", static_cast<double>(active)},
                               {"base", "objects/0/base.bin"},
                               {"levels", std::move(list)}};
-    const json::Object manifest{{"format", "cre-project"}, {"version", 1}, {"objects", json::Array{object}}};
+    const json::Object manifest{
+        {"format", "cumadh-project"}, {"version", 1}, {"objects", json::Array{object}}};
     const std::string text = json::write(manifest);
     REQUIRE(zip.add("manifest.json", bytesOf(text), io::ZipMethod::Deflate).empty());
     REQUIRE(zip.close().empty());
@@ -107,7 +108,7 @@ constexpr uint64_t kMiB = uint64_t{1} << 20;
 
 TEST_CASE("A project listing more levels than the budget allows is refused before any is built",
           "[io][project][limits]") {
-    TempFile file("cre_project_levels", ".cre");
+    TempFile file("cumadh_project_levels", ".cumadh");
     // Level 13 of one quad: 4^13 = 67 M faces, about 12 GB to rebuild (the review's probe).
     writeQuadProject(file.path(), 13, 13);
     const auto started = std::chrono::steady_clock::now();
@@ -126,7 +127,7 @@ TEST_CASE("A project listing more levels than the budget allows is refused befor
 
 TEST_CASE("A level the budget allows is still built and a level beyond it is refused by name",
           "[io][project][limits]") {
-    TempFile file("cre_project_levels_fit", ".cre");
+    TempFile file("cumadh_project_levels_fit", ".cumadh");
     // Three levels of one quad fit any budget; the build then asks for level 1's detail,
     // which this file does not have: the refusal comes from reading, not from the budget.
     writeQuadProject(file.path(), 3, 3);
@@ -143,7 +144,7 @@ TEST_CASE("A level the budget allows is still built and a level beyond it is ref
 }
 
 TEST_CASE("The shown level's GPU memory is checked against the GPU budget", "[io][project][limits]") {
-    TempFile file("cre_project_gpu", ".cre");
+    TempFile file("cumadh_project_gpu", ".cumadh");
     writeQuadProject(file.path(), 9, 9); // 262 k faces: about 10 MB of GPU buffers
     const io::ProjectReadResult result = io::loadProject(file.path(), withBudget(0, kMiB));
     INFO(result.error);
@@ -153,17 +154,17 @@ TEST_CASE("The shown level's GPU memory is checked against the GPU budget", "[io
 }
 
 TEST_CASE("A level past 32-bit vertex indices is refused without a budget", "[io][project][limits]") {
-    TempFile file("cre_project_huge", ".cre");
+    TempFile file("cumadh_project_huge", ".cumadh");
     writeQuadProject(file.path(), 17, 0); // level 17 of a quad: 17 billion vertices
     const io::ProjectReadResult result = io::loadProject(file.path());
     INFO(result.error);
     REQUIRE_FALSE(result.ok());
-    CHECK(result.error.find("more vertices than Cré can index") != std::string::npos);
+    CHECK(result.error.find("more vertices than Cumadh can index") != std::string::npos);
 }
 
 TEST_CASE("An entry recorded larger than its contents call for is refused before it is read",
           "[io][project][limits]") {
-    TempFile file("cre_project_bomb", ".cre");
+    TempFile file("cumadh_project_bomb", ".cumadh");
     {
         // A valid MESH head for one quad, then 64 MB of zeros: the archive says 64 MB, the
         // blob's own counts say 104 bytes. (The review's bomb: 1 GiB in 1 MB.)
@@ -173,7 +174,7 @@ TEST_CASE("An entry recorded larger than its contents call for is refused before
         REQUIRE(zip.open(file.path()).empty());
         REQUIRE(zip.add("objects/0/base.bin", blob, io::ZipMethod::Deflate).empty());
         const std::string manifest =
-            R"({"format":"cre-project","version":1,"objects":[{"name":"q",)"
+            R"({"format":"cumadh-project","version":1,"objects":[{"name":"q",)"
             R"("visible":true,"activeLevel":0,"base":"objects/0/base.bin","levels":[]}]})";
         REQUIRE(zip.add("manifest.json", bytesOf(manifest), io::ZipMethod::Deflate).empty());
         REQUIRE(zip.close().empty());
@@ -183,7 +184,7 @@ TEST_CASE("An entry recorded larger than its contents call for is refused before
 }
 
 TEST_CASE("Data past an entry's recorded size is refused", "[io][project][limits]") {
-    TempFile file("cre_project_trailing", ".cre");
+    TempFile file("cumadh_project_trailing", ".cumadh");
     writeBytes(file.path(), kLongerThanRecorded);
     // The first 49 bytes alone are a valid empty project, with a matching CRC-32.
     requireRefused(file.path(), "cannot read manifest.json");
@@ -191,7 +192,7 @@ TEST_CASE("Data past an entry's recorded size is refused", "[io][project][limits
 
 TEST_CASE("An entry larger than its kind may hold is refused by size", "[io][project][limits]") {
     Saved saved;
-    TempFile bad("cre_project_big_image", ".cre");
+    TempFile bad("cumadh_project_big_image", ".cumadh");
     // A 512 x 512 RGBA8 channel: its images may be at most about 1.1 MB plus 1 MB. A valid
     // image followed by 3 MB more is refused by its size, not decoded.
     std::string error;
@@ -216,7 +217,7 @@ TEST_CASE("A paint image whose header claims another size is refused before it i
     CHECK(bomb.error.find("16384 x 16384 pixels where 512 x 512") != std::string::npos);
 
     Saved saved;
-    TempFile bad("cre_project_png_bomb", ".cre");
+    TempFile bad("cumadh_project_png_bomb", ".cumadh");
     rewrite(saved.file.path(), bad.path(), {{"objects/0/paint/diffuse/layer1.1001.png", kPngBomb}});
     requireRefused(bad.path(), "16384 x 16384 pixels");
 }
@@ -236,7 +237,7 @@ TEST_CASE("Every paint layer read stays in the account of the open", "[io][proje
             .store(0, {1, 0, 0, 1});
     }
     stack->recompositeAll();
-    TempFile file("cre_project_paint_account", ".cre");
+    TempFile file("cumadh_project_paint_account", ".cumadh");
     io::ProjectSave save{&scene, {}, {document.get()}};
     REQUIRE(io::saveProject(file.path(), save).ok());
     requireRefused(file.path(), "of memory to open (objects/0/paint", withBudget(6 * kMiB));
@@ -252,7 +253,7 @@ TEST_CASE("Paint layers count against the budget of the open", "[io][project][li
 
 TEST_CASE("Manifest checks the review's mutants removed each refuse a file", "[io][project][limits]") {
     Saved saved;
-    TempFile bad("cre_project_mutants", ".cre");
+    TempFile bad("cumadh_project_mutants", ".cumadh");
     std::string error;
 
     SECTION("a layer id equal to the level's next id") {
@@ -298,4 +299,4 @@ TEST_CASE("Manifest checks the review's mutants removed each refuse a file", "[i
     }
 }
 
-} // namespace cre
+} // namespace cumadh

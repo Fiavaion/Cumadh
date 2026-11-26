@@ -16,7 +16,7 @@
 #include <cstring>
 #include <numbers>
 
-namespace cre::render {
+namespace cumadh::render {
 namespace {
 
 // Laid out as the shaders declare them (std140; shaders/pbr.frag).
@@ -543,4 +543,4 @@ void PbrPass::recordMeshes(VkCommandBuffer commands, std::span<const std::unique
     }
 }
 
-} // namespace cre::render
+} // namespace cumadh::render

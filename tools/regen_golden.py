@@ -17,29 +17,29 @@ Targets:
   stroke  tests/golden/stroke_sampler.json: the dab list the stroke sampler gives for
           the recorded pen stroke and brush preset stored in the same file. The input
           and preset are kept; only "dabs" is recomputed. Runs the hidden Catch2 test
-          "[regen-golden]" in cre_headless, so build it first.
+          "[regen-golden]" in cumadh_headless, so build it first.
   brushes tests/golden/brush_<id>.json: per brush (the 17 of PRD M2), a recorded
           stroke on the level-3 quad sphere and the positions it leaves (PRD M2 golden
           brush tests), plus brush_sculpt_mirror_x.json (the Sculpt stroke with World X
           symmetry, tests/sculpt/symmetry_golden_test.cpp). Inputs are kept (a missing file starts from the defaults in
           tests/sculpt/brush_golden_test.cpp); only "moved" is recomputed. Runs the
-          hidden test "[regen-golden-brushes]" in cre_headless. With --images it then
-          also runs `cre --golden-brushes --golden-write`, which renders each result
-          and rewrites tests/golden/brush_<id>.png (needs a GPU and the cre build).
+          hidden test "[regen-golden-brushes]" in cumadh_headless. With --images it then
+          also runs `cumadh --golden-brushes --golden-write`, which renders each result
+          and rewrites tests/golden/brush_<id>.png (needs a GPU and the cumadh build).
           Look at the images (git shows them side by side) as well as the diff:
           a golden that encodes a broken brush protects the breakage.
   stamp   tests/golden/stamp_weights.json: the weights a fixed stamp image on a fixed dab
           frame gives on a grid of points (tests/sculpt/stamp_golden_test.cpp holds the
           inputs; the file holds only the weights). Runs the hidden test
-          "[regen-golden-stamp]" in cre_headless.
+          "[regen-golden-stamp]" in cumadh_headless.
   pbr     tests/golden/pbr_sphere.png: the sphere in lit shading under the default studio
-          environment and lights (ADR-018). Runs `cre --smoke-pbr --golden-write` (needs a
-          GPU and the cre build); the smoke test's other checks must pass too. Look at the
+          environment and lights (ADR-018). Runs `cumadh --smoke-pbr --golden-write` (needs a
+          GPU and the cumadh build); the smoke test's other checks must pass too. Look at the
           image: it encodes the whole lighting model.
   guides  tests/golden/guides_off.png, guides_on.png: the test head remeshed to 10 000 quads
           without and with the guide curves drawn round its eyes and mouth, in wireframe with
-          the curves over it (PRD M5's guide must, ADR-026). Runs `cre --smoke-guides
-          --golden-write` (needs a GPU and the cre build). The pair is the reviewer's sign-off:
+          the curves over it (PRD M5's guide must, ADR-026). Runs `cumadh --smoke-guides
+          --golden-write` (needs a GPU and the cumadh build). The pair is the reviewer's sign-off:
           look at both, side by side; the loops must follow the curves in guides_on.png.
 """
 
@@ -51,13 +51,13 @@ import sys
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 TARGETS = {
-    "stroke": {"executable": "cre_headless", "tag": "[regen-golden]", "fixture": "tests/golden/stroke_sampler.json"},
-    "brushes": {"executable": "cre_headless", "tag": "[regen-golden-brushes]", "fixture": "tests/golden/brush_*"},
-    "stamp": {"executable": "cre_headless", "tag": "[regen-golden-stamp]", "fixture": "tests/golden/stamp_weights.json"},
-    "guides": {"executable": "cre", "args": ["--smoke-guides", "--golden-write", "--golden-dir", "tests/golden"],
+    "stroke": {"executable": "cumadh_headless", "tag": "[regen-golden]", "fixture": "tests/golden/stroke_sampler.json"},
+    "brushes": {"executable": "cumadh_headless", "tag": "[regen-golden-brushes]", "fixture": "tests/golden/brush_*"},
+    "stamp": {"executable": "cumadh_headless", "tag": "[regen-golden-stamp]", "fixture": "tests/golden/stamp_weights.json"},
+    "guides": {"executable": "cumadh", "args": ["--smoke-guides", "--golden-write", "--golden-dir", "tests/golden"],
                # Wireframe lines are one framebuffer pixel wide: the scale factor is pinned, as ctest pins it.
                "env": {"QT_ENABLE_HIGHDPI_SCALING": "0", "QT_SCALE_FACTOR": "1.5"}, "fixture": "tests/golden/guides_*"},
-    "pbr": {"executable": "cre", "args": ["--smoke-pbr", "--golden-write", "--golden-dir", "tests/golden"],
+    "pbr": {"executable": "cumadh", "args": ["--smoke-pbr", "--golden-write", "--golden-dir", "tests/golden"],
             "fixture": "tests/golden/pbr_sphere.png"},
 }
 
@@ -77,7 +77,7 @@ def main():
     parser.add_argument("--build-dir", default="build/windows-msvc-debug",
                         help="build directory that holds the test executable (default: %(default)s)")
     parser.add_argument("--images", action="store_true",
-                        help="brushes: also rewrite the reference images with cre --golden-brushes --golden-write")
+                        help="brushes: also rewrite the reference images with cumadh --golden-brushes --golden-write")
     args = parser.parse_args()
 
     target = TARGETS[args.target]
@@ -98,9 +98,9 @@ def main():
         if args.target != "brushes":
             print("--images applies to the brushes target only", file=sys.stderr)
             return 2
-        app = find_executable(build_dir, "cre")
+        app = find_executable(build_dir, "cumadh")
         if app is None:
-            print(f"cre not found under {build_dir}; build it first", file=sys.stderr)
+            print(f"cumadh not found under {build_dir}; build it first", file=sys.stderr)
             return 2
         golden_dir = REPO_ROOT / "tests" / "golden"
         print(f"running {app} --golden-brushes --golden-write --golden-dir {golden_dir}")

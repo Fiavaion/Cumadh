@@ -12,7 +12,7 @@
 #include <memory>
 #include <vector>
 
-namespace cre {
+namespace cumadh {
 namespace {
 
 namespace Far = OpenSubdiv::Far;
@@ -314,4 +314,4 @@ bool smoothInto(const Mesh& coarse, std::span<const Vec3> positions, std::span<V
     return true;
 }
 
-} // namespace cre
+} // namespace cumadh

@@ -1,4 +1,4 @@
-// MainWindow's guide curve commands: Mesh > Guide Curves (Cré extension, PRD M5; ADR-026;
+// MainWindow's guide curve commands: Mesh > Guide Curves (Cumadh extension, PRD M5; ADR-026;
 // guide_controller.h). Each is a QAction with a stable id registered with the hotkey system,
 // so every shortcut is remappable (none has a default: Mudbox has no such commands).
 
@@ -13,7 +13,7 @@
 #include <QSignalBlocker>
 #include <QStatusBar>
 
-namespace cre::app {
+namespace cumadh::app {
 
 void MainWindow::createGuideCommands(QMenu* meshMenu) {
     m_guides = new GuideController(m_viewport, m_levels, m_symmetry, this);
@@ -51,4 +51,4 @@ void MainWindow::createGuideCommands(QMenu* meshMenu) {
     connect(show, &QAction::toggled, m_guides, &GuideController::setShowGuides);
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

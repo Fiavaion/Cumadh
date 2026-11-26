@@ -13,7 +13,7 @@
 class QScrollArea;
 class QWidget;
 
-namespace cre::app {
+namespace cumadh::app {
 
 void keepFocusInView(QScrollArea* area);
 
@@ -23,4 +23,4 @@ void keepFocusInView(QScrollArea* area);
 // holding the column, and the viewport, to the controls' width. Give it to setWidget().
 QScrollArea* scrollingPanel(QWidget* contents);
 
-} // namespace cre::app
+} // namespace cumadh::app

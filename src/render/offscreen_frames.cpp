@@ -7,7 +7,7 @@
 #include <chrono>
 #include <memory>
 
-namespace cre::render {
+namespace cumadh::render {
 
 bool renderOffscreenFrames(gpu::Device& device, const Renderer& renderer, int frames,
                            const std::function<Camera(int)>& cameraFor, const DisplayOptions& options,
@@ -64,4 +64,4 @@ bool renderOffscreenFrames(gpu::Device& device, const Renderer& renderer, int fr
     return true;
 }
 
-} // namespace cre::render
+} // namespace cumadh::render

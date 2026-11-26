@@ -21,7 +21,7 @@
 
 #include <spdlog/spdlog.h>
 
-namespace cre::app {
+namespace cumadh::app {
 
 MaterialController::MaterialController(VulkanViewport* viewport, ObjectsDock* objects, QObject* parent)
     : QObject(parent), m_viewport(viewport), m_objects(objects) {
@@ -280,7 +280,7 @@ bool MaterialController::loadMaterial(const QString& path, QString* error) {
     }
     if (!loaded) {
         if (error != nullptr) {
-            *error = tr("%1 is not a material Cré can read: %2")
+            *error = tr("%1 is not a material Cumadh can read: %2")
                          .arg(QFileInfo(path).fileName(), QString::fromStdString(why));
         }
         return false;
@@ -295,4 +295,4 @@ bool MaterialController::loadMaterial(const QString& path, QString* error) {
     return true;
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

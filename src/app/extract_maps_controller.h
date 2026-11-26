@@ -27,7 +27,7 @@
 
 class QWidget;
 
-namespace cre::app {
+namespace cumadh::app {
 
 class BackgroundJob;
 class MaterialController;
@@ -62,4 +62,4 @@ class ExtractMapsController final : public QObject {
     QPointer<BackgroundJob> m_job;
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

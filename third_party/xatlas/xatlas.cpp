@@ -2387,8 +2387,8 @@ struct MeshFlags
 		HasIgnoredFaces = 1<<0,
 		HasNormals = 1<<1,
 		HasMaterials = 1<<2,
-		HasPolygons = 1<<3, // Cré fork: MeshDecl::facePolygonData
-		HasEdgeCosts = 1<<4 // Cré fork: MeshDecl::edgeCostData
+		HasPolygons = 1<<3, // Cumadh fork: MeshDecl::facePolygonData
+		HasEdgeCosts = 1<<4 // Cumadh fork: MeshDecl::edgeCostData
 	};
 };
 
@@ -2424,7 +2424,7 @@ public:
 		m_texcoords.push_back(texcoord);
 	}
 
-	// Cré fork: `polygon` and `edgeCosts` (3 values, or null for 0) are kept when the mesh has
+	// Cumadh fork: `polygon` and `edgeCosts` (3 values, or null for 0) are kept when the mesh has
 	// HasPolygons / HasEdgeCosts.
 	void addFace(const uint32_t *indices, bool ignore = false, uint32_t material = UINT32_MAX, uint32_t polygon = UINT32_MAX, const float *edgeCosts = nullptr)
 	{
@@ -2786,7 +2786,7 @@ public:
 	XA_INLINE uint32_t indexCount() const { return m_indices.size(); }
 	XA_INLINE bool isFaceIgnored(uint32_t face) const { return (m_flags & MeshFlags::HasIgnoredFaces) && m_faceIgnore[face]; }
 	XA_INLINE uint32_t faceMaterial(uint32_t face) const { return (m_flags & MeshFlags::HasMaterials) ? m_faceMaterials[face] : UINT32_MAX; }
-	// Cré fork: the face's polygon id (UINT32_MAX: none), the cost of an edge (0 without
+	// Cumadh fork: the face's polygon id (UINT32_MAX: none), the cost of an edge (0 without
 	// costs), the three costs of a face's edges (null without costs), and forced seams.
 	XA_INLINE uint32_t facePolygon(uint32_t face) const { return (m_flags & MeshFlags::HasPolygons) ? m_facePolygons[face] : UINT32_MAX; }
 	XA_INLINE float edgeCost(uint32_t edge) const { return (m_flags & MeshFlags::HasEdgeCosts) ? m_edgeCosts[edge] : 0.0f; }
@@ -2802,8 +2802,8 @@ private:
 	uint32_t m_id;
 	Array<bool> m_faceIgnore;
 	Array<uint32_t> m_faceMaterials;
-	Array<uint32_t> m_facePolygons; // Cré fork
-	Array<float> m_edgeCosts; // Cré fork
+	Array<uint32_t> m_facePolygons; // Cumadh fork
+	Array<float> m_edgeCosts; // Cumadh fork
 	Array<uint32_t> m_indices;
 	Array<Vector3> m_positions;
 	Array<Vector3> m_normals;
@@ -5205,7 +5205,7 @@ struct PlanarCharts
 		Array<uint32_t> faceStack;
 		faceStack.reserve(min(faceCount, 16u));
 		uint32_t regionCount = 0;
-		m_regionNotPlanar.clear(); // Cré fork
+		m_regionNotPlanar.clear(); // Cumadh fork
 		for (uint32_t f = 0; f < faceCount; f++) {
 			if (m_nextRegionFace[f] != f)
 				continue; // Already assigned.
@@ -5213,7 +5213,7 @@ struct PlanarCharts
 				continue; // Already in a chart.
 			faceStack.clear();
 			faceStack.push_back(f);
-			bool notPlanar = false; // Cré fork: joined a polygon's faces that are not coplanar
+			bool notPlanar = false; // Cumadh fork: joined a polygon's faces that are not coplanar
 			for (;;) {
 				if (faceStack.isEmpty())
 					break;
@@ -5229,9 +5229,9 @@ struct PlanarCharts
 					if (m_data.isFaceInChart.get(oface))
 						continue; // Already in a chart.
 					if (m_data.mesh->isForcedSeam(it.edge()))
-						continue; // Cré fork: a region never spans a forced seam.
+						continue; // Cumadh fork: a region never spans a forced seam.
 					const bool coplanar = equal(dot(m_data.faceNormals[face], m_data.faceNormals[oface]), 1.0f, kEpsilon);
-					// Cré fork: the faces of one polygon always form one region.
+					// Cumadh fork: the faces of one polygon always form one region.
 					if (!coplanar && !m_data.mesh->samePolygon(face, oface))
 						continue; // Not coplanar.
 					notPlanar = notPlanar || !coplanar;
@@ -5243,7 +5243,7 @@ struct PlanarCharts
 				}
 			}
 			m_regionFirstFace.push_back(f);
-			m_regionNotPlanar.push_back(notPlanar); // Cré fork
+			m_regionNotPlanar.push_back(notPlanar); // Cumadh fork
 			regionCount++;
 		}
 #if XA_DEBUG_EXPORT_OBJ_PLANAR_REGIONS
@@ -5283,7 +5283,7 @@ struct PlanarCharts
 		for (uint32_t region = 0; region < regionCount; region++) {
 			const uint32_t firstRegionFace = m_regionFirstFace[region];
 			uint32_t face = firstRegionFace;
-			// Cré fork: a region holding a non-planar polygon is not a planar chart.
+			// Cumadh fork: a region holding a non-planar polygon is not a planar chart.
 			bool createChart = !m_regionNotPlanar[region];
 			do {
 				for (Mesh::FaceEdgeIterator it(m_data.mesh, face); !it.isDone(); it.advance()) {
@@ -5339,7 +5339,7 @@ private:
 
 	AtlasData &m_data;
 	Array<uint32_t> m_regionFirstFace;
-	Array<bool> m_regionNotPlanar; // Cré fork
+	Array<bool> m_regionNotPlanar; // Cumadh fork
 	Array<uint32_t> m_nextRegionFace;
 	Array<uint32_t> m_faceToRegionId;
 	Array<float> m_regionAreas;
@@ -5565,7 +5565,7 @@ private:
 				m_sharedBoundaryLengthsNoSeams.zeroOutMemory();
 				m_sharedBoundaryEdgeCountNoSeams.resize(chartCount);
 				m_sharedBoundaryEdgeCountNoSeams.zeroOutMemory();
-				m_sharesForcedSeam.resize(chartCount); // Cré fork
+				m_sharesForcedSeam.resize(chartCount); // Cumadh fork
 				m_sharesForcedSeam.zeroOutMemory();
 				const uint32_t faceCount = chart->faces.size();
 				for (uint32_t i = 0; i < faceCount; i++) {
@@ -5580,7 +5580,7 @@ private:
 								externalBoundaryLength += l;
 							else if (m_charts[neighborChart] != chart) {
 								if (m_data.mesh->isForcedSeam(it.edge()) || m_data.mesh->isForcedSeam(it.oppositeEdge()))
-									m_sharesForcedSeam[neighborChart] = 1; // Cré fork
+									m_sharesForcedSeam[neighborChart] = 1; // Cumadh fork
 								if ((it.isSeam() && (isNormalSeam(it.edge()) || it.isTextureSeam()))) {
 									externalBoundaryLength += l;
 								} else {
@@ -5601,7 +5601,7 @@ private:
 					// Must share a boundary.
 					if (m_sharedBoundaryLengths[cc] <= 0.0f)
 						continue;
-					// Cré fork: never merge across a forced seam.
+					// Cumadh fork: never merge across a forced seam.
 					if (m_sharesForcedSeam[cc])
 						continue;
 					// Compare proxies.
@@ -5906,7 +5906,7 @@ private:
 		cost += m_data.options.roundnessWeight * computeRoundnessMetric(chart, newBoundaryLength, newChartArea);
 		cost += m_data.options.straightnessWeight * computeStraightnessMetric(chart, face);
 		cost += m_data.options.textureSeamWeight * computeTextureSeamMetric(chart, face);
-		// Cré fork: forced seams are never crossed; other edge costs add as given.
+		// Cumadh fork: forced seams are never crossed; other edge costs add as given.
 		if (m_data.mesh->flags() & MeshFlags::HasEdgeCosts) {
 			const float edgeCost = computeEdgeCostMetric(chart, face);
 			if (edgeCost == FLT_MAX)
@@ -6032,7 +6032,7 @@ private:
 		return seamFactor / totalLength;
 	}
 
-	// Cré fork: the length-weighted mean cost (MeshDecl::edgeCostData) of the edges between the
+	// Cumadh fork: the length-weighted mean cost (MeshDecl::edgeCostData) of the edges between the
 	// face's planar region and the chart, or FLT_MAX if any of them is a forced seam.
 	float computeEdgeCostMetric(Chart *chart, uint32_t firstFace) const
 	{
@@ -6179,7 +6179,7 @@ private:
 	Array<float> m_sharedBoundaryLengths;
 	Array<float> m_sharedBoundaryLengthsNoSeams;
 	Array<uint32_t> m_sharedBoundaryEdgeCountNoSeams;
-	Array<uint8_t> m_sharesForcedSeam; // Cré fork: per neighbouring chart
+	Array<uint8_t> m_sharesForcedSeam; // Cumadh fork: per neighbouring chart
 #endif
 	bool m_placingSeeds;
 };
@@ -7742,7 +7742,7 @@ private:
 		const uint32_t faceCount = m_faceToSourceFaceMap.size();
 		XA_DEBUG_ASSERT(faceCount > 0);
 		const uint32_t approxVertexCount = min(faceCount * 3, m_sourceMesh->vertexCount());
-		// Cré fork: polygon ids and edge costs travel with the faces.
+		// Cumadh fork: polygon ids and edge costs travel with the faces.
 		Mesh *mesh = XA_NEW_ARGS(MemTag::Mesh, Mesh, m_sourceMesh->epsilon(), approxVertexCount, faceCount, m_sourceMesh->flags() & (MeshFlags::HasNormals | MeshFlags::HasPolygons | MeshFlags::HasEdgeCosts));
 		HashMap<uint32_t, PassthroughHash<uint32_t>> sourceVertexToVertexMap(MemTag::Mesh, approxVertexCount);
 		for (uint32_t f = 0; f < faceCount; f++) {
@@ -9135,7 +9135,7 @@ AddMeshError AddMesh(Atlas *atlas, const MeshDecl &meshDecl, uint32_t meshCountH
 		if ((indexCount % 3) != 0)
 			return AddMeshError::InvalidIndexCount;
 	}
-	// Cré fork: polygon ids and edge costs are per triangle and per triangle edge.
+	// Cumadh fork: polygon ids and edge costs are per triangle and per triangle edge.
 	if ((meshDecl.facePolygonData || meshDecl.edgeCostData) && meshDecl.faceVertexCount) {
 		XA_PRINT_WARNING("AddMesh: facePolygonData and edgeCostData need triangle input.\n");
 		return AddMeshError::Error;
@@ -9270,7 +9270,7 @@ AddMeshError AddMesh(Atlas *atlas, const MeshDecl &meshDecl, uint32_t meshCountH
 		uint32_t material = UINT32_MAX;
 		if (meshDecl.faceMaterialData)
 			material = meshDecl.faceMaterialData[face];
-		// Cré fork: polygon id and edge costs (triangle input only, checked above).
+		// Cumadh fork: polygon id and edge costs (triangle input only, checked above).
 		const uint32_t polygonId = meshDecl.facePolygonData ? meshDecl.facePolygonData[face] : UINT32_MAX;
 		const float *edgeCosts = meshDecl.edgeCostData ? &meshDecl.edgeCostData[face * 3] : nullptr;
 		// Add the face(s).

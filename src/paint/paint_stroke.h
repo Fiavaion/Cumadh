@@ -70,13 +70,13 @@
 #include <utility>
 #include <vector>
 
-namespace cre {
+namespace cumadh {
 struct Mesh;
 class LevelBvh;
 class WorkerPool;
-} // namespace cre
+} // namespace cumadh
 
-namespace cre::paint {
+namespace cumadh::paint {
 
 struct PaintStrokeStats {
     uint32_t dabs = 0;          // dabs the sampler produced (or applyWorldDab calls)
@@ -194,4 +194,4 @@ class PaintStroke : private StrokeStartTiles {
     std::vector<Work> m_work;
 };
 
-} // namespace cre::paint
+} // namespace cumadh::paint

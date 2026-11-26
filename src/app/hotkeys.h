@@ -16,7 +16,7 @@
 
 class QAction;
 
-namespace cre::app {
+namespace cumadh::app {
 
 class HotkeyManager final : public QObject {
     Q_OBJECT
@@ -51,4 +51,4 @@ class HotkeyManager final : public QObject {
     QList<QAction*> m_actions;
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

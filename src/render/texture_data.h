@@ -22,11 +22,11 @@
 #include <utility>
 #include <vector>
 
-namespace cre {
+namespace cumadh {
 class Image;
 }
 
-namespace cre::render {
+namespace cumadh::render {
 
 enum class TexelFormat { Rgba8Srgb, Rgba8Unorm, Rgba16Float };
 
@@ -111,4 +111,4 @@ class BlockPyramid {
     std::set<std::pair<int, int>> m_dirty; // blocks set since takeRegions
 };
 
-} // namespace cre::render
+} // namespace cumadh::render

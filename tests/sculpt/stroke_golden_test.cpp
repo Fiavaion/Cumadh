@@ -4,8 +4,8 @@
 // The fixture is rewritten only by `python tools/regen_golden.py stroke`, which runs the
 // hidden test "[regen-golden]" below; the resulting diff must be reviewed before it is
 // committed. The float fields (position, radius, strength, pressure, tilt, direction)
-// must match bit for bit: cre_core and cre_sculpt compile without floating-point
-// contraction (cre_set_deterministic_fp in cmake/CreTargets.cmake), so MSVC, gcc and
+// must match bit for bit: cumadh_core and cumadh_sculpt compile without floating-point
+// contraction (cumadh_set_deterministic_fp in cmake/CumadhTargets.cmake), so MSVC, gcc and
 // clang, on x64 and arm64, round every float operation the same way; CI shows the same
 // bits on Windows, Linux and macOS. The time, a double, may differ by up to kTimeUlps
 // units in the last place: it goes through std::hypot, which the C libraries do not
@@ -29,17 +29,19 @@
 #include <string>
 #include <vector>
 
-using namespace cre;
-using namespace cre::sculpt;
+using namespace cumadh;
+using namespace cumadh::sculpt;
 
 namespace {
 
-constexpr std::string_view kFormat = "cre-golden-stroke";
+constexpr std::string_view kFormat = "cumadh-golden-stroke";
 constexpr uint64_t kTimeUlps = 4;
 constexpr std::size_t kInputFields = 6; // time, x, y, pressure, tiltX, tiltY
 constexpr std::size_t kDabFields = 10;  // x, y, radius, strength, pressure, tiltX, tiltY, dirX, dirY, time
 
-std::filesystem::path fixturePath() { return std::filesystem::path(CRE_GOLDEN_DIR) / "stroke_sampler.json"; }
+std::filesystem::path fixturePath() {
+    return std::filesystem::path(CUMADH_GOLDEN_DIR) / "stroke_sampler.json";
+}
 
 struct Fixture {
     BrushPreset preset;

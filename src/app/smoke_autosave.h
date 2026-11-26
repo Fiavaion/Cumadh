@@ -1,8 +1,8 @@
 #pragma once
 
-// `cre --smoke-autosave` and `cre --smoke-autosave-recover`: autosave and crash recovery in
+// `cumadh --smoke-autosave` and `cumadh --smoke-autosave-recover`: autosave and crash recovery in
 // the real application (PRD M6 "Autosave + crash recovery"; ADR-028). Both need --profile
-// (a scratch data and configuration folder); ctest's cre_smoke_autosave runs them in turn
+// (a scratch data and configuration folder); ctest's cumadh_smoke_autosave runs them in turn
 // (tests/app/autosave_smoke.cmake).
 //
 // Crash (first run), on the generated recovery scene (recovery_checks.h):
@@ -36,7 +36,7 @@
 #include <functional>
 #include <vector>
 
-namespace cre::app {
+namespace cumadh::app {
 
 class MainWindow;
 
@@ -78,4 +78,4 @@ class AutosaveSmokeTest final : public QObject {
     qint64 m_quietUntil = 0; // step 1's end
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

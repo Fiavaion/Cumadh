@@ -1,7 +1,7 @@
 #pragma once
 
 // Guide curves in the app (PRD M5 "Guide curves painted on surface -> orientation-field
-// constraints"; ADR-026). Cré extension, PRD M5: Mudbox has no remesher and no guide curves,
+// constraints"; ADR-026). Cumadh extension, PRD M5: Mudbox has no remesher and no guide curves,
 // so no MUDBOX_PARITY section applies.
 //
 // Mesh > Guide Curves:
@@ -34,7 +34,7 @@
 #include <optional>
 #include <vector>
 
-namespace cre::app {
+namespace cumadh::app {
 
 class LevelController;
 class SymmetryController;
@@ -58,7 +58,7 @@ class GuideController final : public QObject {
                                                      float brushPixels, bool erase, QString* refusal);
 
     // Clears the current object's guide curves (undoable). False, with a message, if it has
-    // none or Cré is busy.
+    // none or Cumadh is busy.
     bool clear();
 
     // The number of curves of object `object` that belong to its base now (0 if none), or
@@ -86,4 +86,4 @@ class GuideController final : public QObject {
     std::vector<Vec3> m_preview; // the curve being drawn, as a polyline
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

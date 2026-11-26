@@ -15,8 +15,8 @@
 #include <random>
 #include <string>
 
-using namespace cre;
-using namespace cre::undo_test;
+using namespace cumadh;
+using namespace cumadh::undo_test;
 
 namespace {
 

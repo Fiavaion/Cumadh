@@ -1,23 +1,23 @@
 #!/usr/bin/env python3
-"""Generate Cré's application icon for every platform's package.
+"""Generate Cumadh's application icon for every platform's package.
 
     python tools/gen_icon.py            # write the three icon files below
     python tools/gen_icon.py --check    # exit 1 if a committed icon's images differ
 
 The icon is drawn procedurally by this script: a lump of clay (a shaded sphere with a
-thumb-print dent) on a rounded slate square. It is Cré's own drawing, Apache-2.0 like the
+thumb-print dent) on a rounded slate square. It is Cumadh's own drawing, Apache-2.0 like the
 rest of the repository; nothing is taken from any other program's artwork.
 
 Each size is drawn directly with 4 x 4 supersampling (2 x 2 at 1024 pixels, already finer
 than any screen shows it) rather than scaled down from the largest, so the small sizes stay
 sharp. Every image is a 32-bit RGBA PNG.
 
-- packaging/windows/cre.ico: 16, 24, 32, 48, 64 and 256 pixels (Windows Vista and later read
-  PNG images inside .ico files at every size), for cre.exe (src/app/cre.rc), the Start-menu
-  shortcut, the .cre file type and Add/Remove Programs (packaging/windows/cre.wxs).
-- packaging/macos/cre.icns: 16 to 1024 pixels under the PNG icon types macOS 10.7 and later
-  read (ICNS_TYPES), for Cre.app and the .cre document type (packaging/macos/Info.plist.in).
-- packaging/linux/cre.png: 256 pixels, the hicolor theme icon of cre.desktop and the AppImage
+- packaging/windows/cumadh.ico: 16, 24, 32, 48, 64 and 256 pixels (Windows Vista and later read
+  PNG images inside .ico files at every size), for cumadh.exe (src/app/cumadh.rc), the Start-menu
+  shortcut, the .cumadh file type and Add/Remove Programs (packaging/windows/cumadh.wxs).
+- packaging/macos/cumadh.icns: 16 to 1024 pixels under the PNG icon types macOS 10.7 and later
+  read (ICNS_TYPES), for Cumadh.app and the .cumadh document type (packaging/macos/Info.plist.in).
+- packaging/linux/cumadh.png: 256 pixels, the hicolor theme icon of cumadh.desktop and the AppImage
   (packaging/linux).
 
 Standard library only (zlib, struct, math).
@@ -31,14 +31,14 @@ import sys
 import zlib
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
-ICO_PATH = REPO_ROOT / "packaging" / "windows" / "cre.ico"
+ICO_PATH = REPO_ROOT / "packaging" / "windows" / "cumadh.ico"
 ICO_SIZES = [16, 24, 32, 48, 64, 256]
-ICNS_PATH = REPO_ROOT / "packaging" / "macos" / "cre.icns"
+ICNS_PATH = REPO_ROOT / "packaging" / "macos" / "cumadh.icns"
 # ICNS element types holding PNG data, each with its pixel size. The "@2x" types (ic11 to ic14,
 # ic10) are the Retina images of the point size half theirs.
 ICNS_TYPES = [(b"icp4", 16), (b"ic11", 32), (b"icp5", 32), (b"ic12", 64), (b"icp6", 64), (b"ic07", 128),
               (b"ic13", 256), (b"ic08", 256), (b"ic14", 512), (b"ic09", 512), (b"ic10", 1024)]
-PNG_PATH = REPO_ROOT / "packaging" / "linux" / "cre.png"
+PNG_PATH = REPO_ROOT / "packaging" / "linux" / "cumadh.png"
 PNG_SIZE = 256
 
 

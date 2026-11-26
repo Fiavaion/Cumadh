@@ -1,8 +1,8 @@
 <#
 .SYNOPSIS
-    Cre's fresh-image smoke test, run from the kit folder that prepare_kit.ps1 makes: on a
+    Cumadh's fresh-image smoke test, run from the kit folder that prepare_kit.ps1 makes: on a
     clean Windows 11 lab machine (elevated PowerShell) or as Windows Sandbox's logon command
-    (cre_fresh_image.wsb). PRD M6 must "Fresh Windows 11 lab image: silent install, launch,
+    (cumadh_fresh_image.wsb). PRD M6 must "Fresh Windows 11 lab image: silent install, launch,
     sculpt, save, reopen - scripted smoke test".
 
 .DESCRIPTION
@@ -11,7 +11,7 @@
     and reopen) with a PATH of Windows' own folders only, silent uninstall. Everything goes to
     <kit>\logs; the verdict is the first line of <kit>\logs\result.txt:
 
-      PASS       every check passed: the machine runs Cre end to end.
+      PASS       every check passed: the machine runs Cumadh end to end.
       NO-VULKAN  install, uninstall and the file-type checks passed, and every failed run is
                  the installed app reporting that Vulkan is missing or too old (exit 3 or 5):
                  it started, so its DLLs are all there, but this machine (Windows Sandbox: no
@@ -36,9 +36,9 @@ function Write-Result([string]$verdict, [string[]]$details) {
     $details | ForEach-Object { Write-Host "  $_" }
 }
 
-$msi = Get-ChildItem $kit -Filter 'Cre-*-x64.msi' | Sort-Object LastWriteTime | Select-Object -Last 1
+$msi = Get-ChildItem $kit -Filter 'Cumadh-*-x64.msi' | Sort-Object LastWriteTime | Select-Object -Last 1
 if (-not $msi) {
-    Write-Result 'FAIL' @("no Cre-*-x64.msi in $kit")
+    Write-Result 'FAIL' @("no Cumadh-*-x64.msi in $kit")
     exit 1
 }
 $machine = Get-CimInstance Win32_OperatingSystem
@@ -63,7 +63,7 @@ if ($code -eq 0 -and $failures.Count -eq 0) {
 }
 $noVulkan = $failures.Count -gt 0
 foreach ($line in $failures) {
-    if ($line -notmatch '^FAIL\s+installed cre\.exe .*: exit (3|5)$') { $noVulkan = $false }
+    if ($line -notmatch '^FAIL\s+installed cumadh\.exe .*: exit (3|5)$') { $noVulkan = $false }
 }
 if ($noVulkan) {
     Write-Result 'NO-VULKAN' ($about + $failures)

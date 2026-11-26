@@ -1,6 +1,6 @@
 #pragma once
 
-// A copy of what a .cre file stores, taken out of a scene so it can be written once the
+// A copy of what a .cumadh file stores, taken out of a scene so it can be written once the
 // scene is free again: autosave (PRD M6 "Autosave + crash recovery"; ADR-028).
 //
 // snapshotProject copies the base meshes (positions, faces, corners, UVs, masks; not their
@@ -19,7 +19,7 @@
 #include <memory>
 #include <stdexcept>
 
-namespace cre::io {
+namespace cumadh::io {
 
 class ProjectSnapshot {
   public:
@@ -58,4 +58,4 @@ std::unique_ptr<ProjectSnapshot> snapshotProject(const ProjectSave& project);
 ProjectSaveResult writeProjectSnapshot(const std::filesystem::path& path, const ProjectSnapshot& snapshot,
                                        const ProjectControl& control = {});
 
-} // namespace cre::io
+} // namespace cumadh::io

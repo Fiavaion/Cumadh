@@ -12,7 +12,7 @@
 #include <optional>
 #include <utility>
 
-namespace cre::bake {
+namespace cumadh::bake {
 
 uint32_t channelsOf(MapKind kind) {
     switch (kind) {
@@ -293,4 +293,4 @@ BakeResult bakeMaps(const BakeInput& input, const BakeSettings& settings, const 
     return result;
 }
 
-} // namespace cre::bake
+} // namespace cumadh::bake

@@ -5,7 +5,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace cre::paint {
+namespace cumadh::paint {
 namespace {
 
 Rgba lerp(const Rgba& a, const Rgba& b, float t) {
@@ -113,4 +113,4 @@ Rgba CloneOp::source(const TexelPoint& texel) const {
                 lerp(fetch(udim, x0, y1), fetch(udim, x1, y1), wx), wy);
 }
 
-} // namespace cre::paint
+} // namespace cumadh::paint

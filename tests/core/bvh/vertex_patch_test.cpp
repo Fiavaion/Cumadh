@@ -19,10 +19,10 @@
 #include <memory>
 #include <vector>
 
-using cre::LevelBvh;
-using cre::Mesh;
-using cre::Vec3;
-using cre::VertexPatch;
+using cumadh::LevelBvh;
+using cumadh::Mesh;
+using cumadh::Vec3;
+using cumadh::VertexPatch;
 
 namespace {
 
@@ -34,7 +34,7 @@ struct Buffers {
 };
 
 Buffers fullUpload(const Mesh& mesh, const LevelBvh& bvh) {
-    const std::vector<Vec3> normals = cre::computeVertexNormals(mesh);
+    const std::vector<Vec3> normals = cumadh::computeVertexNormals(mesh);
     Buffers buffers;
     for (const uint32_t v : bvh.slotVertex()) {
         buffers.positions.push_back(mesh.positions[v]);
@@ -58,10 +58,10 @@ bool sameBits(const std::vector<Vec3>& a, const std::vector<Vec3>& b) {
 
 // A dab: the vertices within `radius` of `centre` rise along +Z by a smooth bump.
 void dab(Mesh& mesh, LevelBvh& bvh, Vec3 centre, float radius, std::vector<uint32_t>& moved) {
-    std::vector<cre::GatherHit> hits;
+    std::vector<cumadh::GatherHit> hits;
     bvh.gather(mesh, centre, radius, hits);
     moved.clear();
-    for (const cre::GatherHit& hit : hits) {
+    for (const cumadh::GatherHit& hit : hits) {
         const float s = hit.distance / radius;
         mesh.positions[hit.vertex] += Vec3{0.0f, 0.0f, 0.1f * (1 - s * s) * (1 - s * s)};
         moved.push_back(hit.vertex);
@@ -72,13 +72,13 @@ void dab(Mesh& mesh, LevelBvh& bvh, Vec3 centre, float radius, std::vector<uint3
 } // namespace
 
 TEST_CASE("Vertex patch: a patched upload equals a full upload, bit for bit", "[core][bvh]") {
-    for (const cre::test::NamedMesh& named : cre::test::manifoldMeshes()) {
+    for (const cumadh::test::NamedMesh& named : cumadh::test::manifoldMeshes()) {
         INFO(named.name);
-        cre::MultiresMesh multires(named.mesh);
-        REQUIRE(multires.addLevel().status == cre::AddLevelStatus::Added);
-        REQUIRE(multires.addLevel().status == cre::AddLevelStatus::Added);
+        cumadh::MultiresMesh multires(named.mesh);
+        REQUIRE(multires.addLevel().status == cumadh::AddLevelStatus::Added);
+        REQUIRE(multires.addLevel().status == cumadh::AddLevelStatus::Added);
         Mesh level = multires.active();
-        const auto base = std::make_shared<const cre::BaseBvh>(multires.base());
+        const auto base = std::make_shared<const cumadh::BaseBvh>(multires.base());
         const std::shared_ptr<LevelBvh> bvh = LevelBvh::build(base, multires.base(), level, 2, 8);
         REQUIRE(bvh);
         Buffers gpu = fullUpload(level, *bvh);
@@ -101,10 +101,10 @@ TEST_CASE("Vertex patch: a patched upload equals a full upload, bit for bit", "[
 }
 
 TEST_CASE("Vertex patch: merged patches equal the patches applied in turn", "[core][bvh]") {
-    cre::MultiresMesh multires(cre::makeQuadSphere(4));
-    REQUIRE(multires.addLevel().status == cre::AddLevelStatus::Added);
+    cumadh::MultiresMesh multires(cumadh::makeQuadSphere(4));
+    REQUIRE(multires.addLevel().status == cumadh::AddLevelStatus::Added);
     Mesh level = multires.active();
-    const auto base = std::make_shared<const cre::BaseBvh>(multires.base());
+    const auto base = std::make_shared<const cumadh::BaseBvh>(multires.base());
     const std::shared_ptr<LevelBvh> bvh = LevelBvh::build(base, multires.base(), level, 1, 4);
     REQUIRE(bvh);
     Buffers inTurn = fullUpload(level, *bvh);
@@ -120,7 +120,7 @@ TEST_CASE("Vertex patch: merged patches equal the patches applied in turn", "[co
         apply(inTurn, patches.back());
     }
     const std::vector<const VertexPatch*> pointers{&patches[0], &patches[1], &patches[2]};
-    const VertexPatch combined = cre::mergeVertexPatches(pointers);
+    const VertexPatch combined = cumadh::mergeVertexPatches(pointers);
     for (std::size_t i = 1; i < combined.ranges.size(); ++i) {
         CHECK(combined.ranges[i - 1].leaf < combined.ranges[i].leaf); // each leaf once
     }
@@ -134,7 +134,7 @@ TEST_CASE("Vertex patch: merged patches equal the patches applied in turn", "[co
     VertexPatch stale = patches[0];
     stale.orderId += 1000;
     const std::vector<const VertexPatch*> withStale{&stale, &patches[2]};
-    CHECK(cre::mergeVertexPatches(withStale).ranges.size() == patches[2].ranges.size());
+    CHECK(cumadh::mergeVertexPatches(withStale).ranges.size() == patches[2].ranges.size());
 }
 
 // ADR-013: a patch of hundreds of leaves (a layer toggle) is built by several threads,
@@ -142,11 +142,11 @@ TEST_CASE("Vertex patch: merged patches equal the patches applied in turn", "[co
 // at every boundary between groups.
 TEST_CASE("Vertex patch: a patch of hundreds of leaves, built in parallel, equals a full upload",
           "[core][bvh]") {
-    cre::MultiresMesh multires(cre::makeQuadSphere(8));
-    REQUIRE(multires.addLevel().status == cre::AddLevelStatus::Added);
-    REQUIRE(multires.addLevel().status == cre::AddLevelStatus::Added);
+    cumadh::MultiresMesh multires(cumadh::makeQuadSphere(8));
+    REQUIRE(multires.addLevel().status == cumadh::AddLevelStatus::Added);
+    REQUIRE(multires.addLevel().status == cumadh::AddLevelStatus::Added);
     Mesh level = multires.active();
-    const auto base = std::make_shared<const cre::BaseBvh>(multires.base());
+    const auto base = std::make_shared<const cumadh::BaseBvh>(multires.base());
     const std::shared_ptr<LevelBvh> bvh = LevelBvh::build(base, multires.base(), level, 2, 8);
     REQUIRE(bvh);
     Buffers gpu = fullUpload(level, *bvh);
@@ -165,8 +165,8 @@ TEST_CASE("Vertex patch: a patch of hundreds of leaves, built in parallel, equal
 // ADR-014: a freeze write marks the leaves owning the vertices dirty, and the patch of
 // those leaves carries the mask for the overlay (render::GpuMesh's freeze stream).
 TEST_CASE("Vertex patch: a freeze write is patched with its mask values", "[core][bvh][freeze]") {
-    cre::MultiresMesh multires(cre::makeQuadSphere(4));
-    REQUIRE(multires.addLevel().status == cre::AddLevelStatus::Added);
+    cumadh::MultiresMesh multires(cumadh::makeQuadSphere(4));
+    REQUIRE(multires.addLevel().status == cumadh::AddLevelStatus::Added);
     LevelBvh* bvh = multires.levelBvh(1);
     REQUIRE(bvh != nullptr);
     bvh->takeDirtyLeaves();
@@ -180,7 +180,7 @@ TEST_CASE("Vertex patch: a freeze write is patched with its mask values", "[core
     for (const VertexPatch::Range& range : patch.ranges) {
         for (uint32_t i = 0; i < range.count; ++i) {
             const uint32_t v = bvh->slotVertex()[range.firstSlot + i];
-            CHECK(patch.freeze[range.offset + i] == cre::freezeAt(multires.active(), v));
+            CHECK(patch.freeze[range.offset + i] == cumadh::freezeAt(multires.active(), v));
             seen += std::count(frozen.begin(), frozen.end(), v);
         }
     }

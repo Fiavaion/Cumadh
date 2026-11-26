@@ -7,7 +7,7 @@
 #include <fstream>
 #include <system_error>
 
-namespace cre::io {
+namespace cumadh::io {
 
 namespace {
 
@@ -80,7 +80,7 @@ std::string writeFileVia(const std::filesystem::path& path, const std::string& t
 } // namespace
 
 std::string mtlText(const ExportScene& scene, const std::filesystem::path& folder) {
-    std::string out = "# Cré material library\n";
+    std::string out = "# Cumadh material library\n";
     for (const ExportMaterial& material : scene.materials) {
         out += "\nnewmtl " + objName(material.name) + "\n";
         appendColour(out, "Kd", material.diffuse);
@@ -113,7 +113,7 @@ std::string writeObjScene(const std::filesystem::path& path, const ExportScene& 
     }
     std::filesystem::path library = path;
     library.replace_extension(".mtl");
-    std::string out = "# Cré\n";
+    std::string out = "# Cumadh\n";
     if (!scene.materials.empty()) {
         const std::u8string name = library.filename().u8string();
         out += "mtllib " + std::string(name.begin(), name.end()) + "\n";
@@ -179,4 +179,4 @@ std::string mapReference(const std::filesystem::path& map, const std::filesystem
     return std::string(text.begin(), text.end());
 }
 
-} // namespace cre::io
+} // namespace cumadh::io

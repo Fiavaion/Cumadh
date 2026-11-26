@@ -7,7 +7,7 @@
 #include <mutex>
 #include <string_view>
 
-namespace cre::uv {
+namespace cumadh::uv {
 namespace {
 
 int printToLog(const char* format, ...) {
@@ -36,4 +36,4 @@ void routeXatlasMessages() {
     std::call_once(once, [] { xatlas::SetPrint(&printToLog, false); });
 }
 
-} // namespace cre::uv
+} // namespace cumadh::uv

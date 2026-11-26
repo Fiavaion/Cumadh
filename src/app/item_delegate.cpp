@@ -13,7 +13,7 @@
 
 #include <algorithm>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 constexpr double kIndicatorRatio = 3.0; // WCAG 2.2 non-text contrast
@@ -104,4 +104,4 @@ void ItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& option,
 
 void installItemDelegate(QAbstractItemView* view) { view->setItemDelegate(new ItemDelegate(view)); }
 
-} // namespace cre::app
+} // namespace cumadh::app

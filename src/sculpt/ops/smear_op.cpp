@@ -2,7 +2,7 @@
 
 #include "core/mesh/mesh.h"
 
-namespace cre::sculpt {
+namespace cumadh::sculpt {
 
 void SmearOp::apply(const BrushInput& input, std::span<Vec3> positions) const {
     const Vec3 n = input.dab.averageNormal;
@@ -12,4 +12,4 @@ void SmearOp::apply(const BrushInput& input, std::span<Vec3> positions) const {
     }
 }
 
-} // namespace cre::sculpt
+} // namespace cumadh::sculpt

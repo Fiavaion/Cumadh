@@ -1,4 +1,4 @@
-// .cre format v2: Auto UV's results and controls in a project (io/project, ADR-020 as
+// .cumadh format v2: Auto UV's results and controls in a project (io/project, ADR-020 as
 // amended by ADR-025): new UVs and the protect / attract / seam masks round-trip bit for
 // bit, version 1 files still open (with no controls), and Auto UV leaves paint alone.
 
@@ -11,8 +11,8 @@
 
 #include <cstring>
 
-using namespace cre;
-using namespace cre::project_test;
+using namespace cumadh;
+using namespace cumadh::project_test;
 
 namespace {
 
@@ -43,9 +43,9 @@ Scene unwrappedScene() {
 
 } // namespace
 
-TEST_CASE("Auto UV's UVs and controls survive a .cre round trip bit for bit", "[io][project][uv]") {
+TEST_CASE("Auto UV's UVs and controls survive a .cumadh round trip bit for bit", "[io][project][uv]") {
     const Scene scene = unwrappedScene();
-    TempFile file("cre_project_uv", ".cre");
+    TempFile file("cumadh_project_uv", ".cumadh");
     REQUIRE(io::saveProject(file.path(), io::ProjectSave{&scene, makeSettings(), {}}).ok());
     {
         io::ZipReader reader;
@@ -84,7 +84,7 @@ TEST_CASE("Auto UV's UVs and controls survive a .cre round trip bit for bit", "[
 
 TEST_CASE("A version 1 project still opens, with no UV controls", "[io][project][uv]") {
     const Scene scene = unwrappedScene();
-    TempFile file("cre_project_v2", ".cre");
+    TempFile file("cumadh_project_v2", ".cumadh");
     REQUIRE(io::saveProject(file.path(), io::ProjectSave{&scene, makeSettings(), {}}).ok());
     // The same project as format 1 wrote it: version 1, no "uvControls", no uv_*.f32.
     json::Value manifest = manifestOf(file.path());
@@ -94,7 +94,7 @@ TEST_CASE("A version 1 project still opens, with no UV controls", "[io][project]
     members.erase(std::remove_if(members.begin(), members.end(),
                                  [](const json::Member& m) { return m.first == "uvControls"; }),
                   members.end());
-    TempFile old("cre_project_v1", ".cre");
+    TempFile old("cumadh_project_v1", ".cumadh");
     rewrite(file.path(), old.path(),
             {{"manifest.json", bytesOf(json::write(manifest))},
              {"objects/0/uv_protect.f32", std::nullopt},
@@ -111,9 +111,9 @@ TEST_CASE("A version 1 project still opens, with no UV controls", "[io][project]
 
 TEST_CASE("A UV control mask of the wrong size is refused", "[io][project][uv]") {
     const Scene scene = unwrappedScene();
-    TempFile file("cre_project_uv_bad", ".cre");
+    TempFile file("cumadh_project_uv_bad", ".cumadh");
     REQUIRE(io::saveProject(file.path(), io::ProjectSave{&scene, makeSettings(), {}}).ok());
-    TempFile bad("cre_project_uv_bad2", ".cre");
+    TempFile bad("cumadh_project_uv_bad2", ".cumadh");
     const std::vector<float> wrong(3, 1.0f);
     rewrite(file.path(), bad.path(), {{"objects/0/uv_seams.f32", io::encodeMaskBlob(wrong)}});
     requireRefused(bad.path(), "uv_seams.f32");
@@ -137,8 +137,8 @@ TEST_CASE("The UV control masks count against the memory budget of the open", "[
     const Scene masked = unwrappedScene();
     Scene plain = unwrappedScene();
     plain.objects[0].uvControls = {};
-    TempFile maskedFile("cre_project_uv_budget_masked", ".cre");
-    TempFile plainFile("cre_project_uv_budget_plain", ".cre");
+    TempFile maskedFile("cumadh_project_uv_budget_masked", ".cumadh");
+    TempFile plainFile("cumadh_project_uv_budget_plain", ".cumadh");
     REQUIRE(io::saveProject(maskedFile.path(), io::ProjectSave{&masked, makeSettings(), {}}).ok());
     REQUIRE(io::saveProject(plainFile.path(), io::ProjectSave{&plain, makeSettings(), {}}).ok());
     const uint64_t maskBytes = 3 * masked.objects[0].mesh.base().vertexCount() * sizeof(float);

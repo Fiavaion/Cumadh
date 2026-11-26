@@ -12,7 +12,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace cre::paint {
+namespace cumadh::paint {
 namespace {
 
 using test::makeFixture;
@@ -275,4 +275,4 @@ TEST_CASE("Paint stroke: the same bits on any number of threads", "[paint][dab]"
 }
 
 } // namespace
-} // namespace cre::paint
+} // namespace cumadh::paint

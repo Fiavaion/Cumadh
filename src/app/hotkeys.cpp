@@ -12,7 +12,7 @@
 #include <string>
 #include <vector>
 
-namespace cre::app {
+namespace cumadh::app {
 
 void HotkeyManager::registerAction(QAction* action, const QString& defaultShortcut) {
     const std::string id = action->objectName().toStdString();
@@ -99,4 +99,4 @@ QString HotkeyManager::displayName(const QAction* action) {
     return text;
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

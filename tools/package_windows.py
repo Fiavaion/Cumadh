@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
-"""Build Cré's Windows installer, dist/Cre-<version>-x64.msi (ADR-027).
+"""Build Cumadh's Windows installer, dist/Cumadh-<version>-x64.msi (ADR-027).
 
     python tools/package_windows.py                # configure if needed, build, stage, MSI
     python tools/package_windows.py --skip-build   # package the existing release build
 
 Steps:
-  1. configure (only if the build folder has no CMakeCache.txt) and build `cre` with the
+  1. configure (only if the build folder has no CMakeCache.txt) and build `cumadh` with the
      windows-msvc-release preset;
   2. stage a self-contained copy with `cmake --install --config Release` into
-     <build>/package/stage (cmake/CreInstall.cmake deploys Qt, the other DLLs, the
+     <build>/package/stage (cmake/CumadhInstall.cmake deploys Qt, the other DLLs, the
      Visual C++ runtime, assets, user guide and licence texts itself; vcpkg's Qt has no windeployqt,
      so the script only checks that Qt's DLLs and plugins are there), and check that the
-     staged cre.exe's version resource carries the project version (lab tools detect an
+     staged cumadh.exe's version resource carries the project version (lab tools detect an
      install by that file version);
   3. write LICENSE as RTF for the installer's licence page;
-  4. `wix build` packaging/windows/cre.wxs into dist/, then `wix msi validate` (ICEs).
+  4. `wix build` packaging/windows/cumadh.wxs into dist/, then `wix msi validate` (ICEs).
 
 Needs: the build environment of CLAUDE.md §Testing (VCPKG_ROOT, Visual Studio 2022) and
 the WiX Toolset 5 .NET tool (`dotnet tool install --global wix --version 5.0.2`). The
@@ -37,7 +37,7 @@ WIX_VERSION = "5.0.2"
 UI_EXTENSION = "WixToolset.UI.wixext"
 # What a staged tree must hold for the app to start on a machine with no developer tools.
 REQUIRED_FILES = [
-    "cre.exe", "Qt6Core.dll", "Qt6Gui.dll", "Qt6Widgets.dll", "qt.conf",
+    "cumadh.exe", "Qt6Core.dll", "Qt6Gui.dll", "Qt6Widgets.dll", "qt.conf",
     "platforms/qwindows.dll", "styles/qmodernwindowsstyle.dll",
     "vcruntime140.dll", "msvcp140.dll", "vcomp140.dll",
     "assets/stamps/index.json", "assets/stencils/index.json", "assets/environments/studio.exr",
@@ -52,7 +52,7 @@ def run(command, **kwargs):
 
 
 def project_version(build_dir):
-    """CMAKE_PROJECT_VERSION from the build's cache (the `project(cre VERSION ...)`)."""
+    """CMAKE_PROJECT_VERSION from the build's cache (the `project(cumadh VERSION ...)`)."""
     cache = (build_dir / "CMakeCache.txt").read_text(encoding="utf-8", errors="replace")
     match = re.search(r"^CMAKE_PROJECT_VERSION:STATIC=(\d+)\.(\d+)\.(\d+)\s*$", cache, re.MULTILINE)
     if not match:
@@ -65,7 +65,7 @@ def project_version(build_dir):
 
 
 def version_resource(exe):
-    """cre.exe's version resource (src/app/cre.rc.in), read with the Windows version API:
+    """cumadh.exe's version resource (src/app/cumadh.rc.in), read with the Windows version API:
     {"FileVersion": "a.b.c.d", "ProductVersion": "a.b.c.d"} from its fixed part and the strings
     of its U.S. English, Unicode block. Empty if the file has none."""
     api = ctypes.WinDLL("version")
@@ -107,14 +107,14 @@ def version_resource(exe):
 
 
 def check_version_resource(exe, version):
-    """Exits unless `exe` carries `version` (a.b.c) and Cré's names in its version resource."""
+    """Exits unless `exe` carries `version` (a.b.c) and Cumadh's names in its version resource."""
     found = version_resource(exe)
     expected = {
         "FileVersion": f"{version}.0",
         "ProductVersion": f"{version}.0",
-        "ProductName": "Cré",
-        "CompanyName": "Cré contributors",  # the MSI's Manufacturer (packaging/windows/cre.wxs)
-        "OriginalFilename": "cre.exe",
+        "ProductName": "Cumadh",
+        "CompanyName": "Cumadh contributors",  # the MSI's Manufacturer (packaging/windows/cumadh.wxs)
+        "OriginalFilename": "cumadh.exe",
     }
     wrong = [f"{key} is {found.get(key)!r}, not {value!r}" for key, value in expected.items()
              if found.get(key) != value]
@@ -168,7 +168,7 @@ def main():
     if not args.skip_build:
         if not (build_dir / "CMakeCache.txt").exists():
             run(["cmake", "--preset", PRESET], cwd=REPO_ROOT)
-        run(["cmake", "--build", build_dir, "--config", "Release", "--target", "cre", "--", "/m"], cwd=REPO_ROOT)
+        run(["cmake", "--build", build_dir, "--config", "Release", "--target", "cumadh", "--", "/m"], cwd=REPO_ROOT)
     version = project_version(build_dir)
 
     # 2. Stage.
@@ -180,7 +180,7 @@ def main():
     missing = [name for name in REQUIRED_FILES if not (stage / name).exists()]
     if missing:
         sys.exit("package_windows: the staged tree lacks " + ", ".join(missing))
-    check_version_resource(stage / "cre.exe", version)
+    check_version_resource(stage / "cumadh.exe", version)
 
     # 3. Licence page.
     (package_dir / "license.rtf").write_text(
@@ -191,12 +191,12 @@ def main():
     ensure_ui_extension(wix)
     out_dir = args.out_dir.resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
-    msi = out_dir / f"Cre-{version}-x64.msi"
-    run([wix, "build", REPO_ROOT / "packaging" / "windows" / "cre.wxs",
+    msi = out_dir / f"Cumadh-{version}-x64.msi"
+    run([wix, "build", REPO_ROOT / "packaging" / "windows" / "cumadh.wxs",
          "-arch", "x64",
          "-ext", UI_EXTENSION,
          "-d", f"Version={version}",
-         # The trailing separator lets the .wxs write !(bindpath.stage)cre.exe.
+         # The trailing separator lets the .wxs write !(bindpath.stage)cumadh.exe.
          "-bindpath", f"stage={stage}{os.sep}",
          "-bindpath", REPO_ROOT / "packaging" / "windows",
          "-bindpath", package_dir,

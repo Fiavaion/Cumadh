@@ -1,4 +1,4 @@
-# 000_start.md: restart Cré on a new machine
+# 000_start.md: restart Cumadh on a new machine
 
 Written 2026-10-09 when the project moved from the home PC to the work desktop.
 In a new Claude Code session, say: **"Read 000_start.md and get this project running."**
@@ -38,7 +38,7 @@ rights are blocked, ask the user to install through IT.
 - **GPU:** an NVIDIA RTX-class GPU is strongly recommended. Tests labelled `gpu` need a
   real GPU with a current driver.
 - **Different paths:** if the work PC has no `D:` drive or uses other paths, use them and
-  update `notes/claude-memory/cre-project-setup.md` to match.
+  update `notes/claude-memory/cumadh-project-setup.md` to match.
 
 ## 3. Clone and build
 
@@ -57,8 +57,8 @@ python tools/check_format.py
 **Expected on `m5`:** 596 of 596 non-GPU tests pass, and 30 or 31 of 31 GPU tests pass.
 
 **Known flakes:**
-- `cre_smoke_freeze` and `cre_smoke_freeze_scale2` fail about 1 run in 5 (TD-017). Rerun one alone.
-- `cre_smoke_multires` can time out when the machine is loaded. Rerun it alone.
+- `cumadh_smoke_freeze` and `cumadh_smoke_freeze_scale2` fail about 1 run in 5 (TD-017). Rerun one alone.
+- `cumadh_smoke_multires` can time out when the machine is loaded. Rerun it alone.
 
 A behind-proxy work network can break vcpkg downloads. If so, ask the user for the proxy
 settings (`HTTPS_PROXY`), rather than editing `vcpkg.json`, which is a change boundary.
@@ -82,11 +82,11 @@ settings (`HTTPS_PROXY`), rather than editing `vcpkg.json`, which is a change bo
 ## 5. Standing rules, from the user, for every agent
 
 - **Docker:** never act on all containers (no `docker stop $(docker ps -q)`, no
-  `docker system prune`). Only touch containers we create, by explicit name (`--rm --name cre-…`).
+  `docker system prune`). Only touch containers we create, by explicit name (`--rm --name cumadh-…`).
 - **Processes:** kill only processes we started, by PID.
-- **App data:** never write to `%LOCALAPPDATA%\Cre`. Tests use Qt test mode or scratch profiles.
+- **App data:** never write to `%LOCALAPPDATA%\Cumadh`. Tests use Qt test mode or scratch profiles.
 - **Input:** drive the real app with SendInput only when its window is reliably in front and
-  no other `cre.exe` is running.
+  no other `cumadh.exe` is running.
 - **Git:** never push or merge to `main` without the user; never force-push. Pushing the
   milestone branches (`m5`, `m5-*`) is approved.
 - **Effort ceiling:** Opus 5.5 at medium effort for everything (global CLAUDE.md, 2026-10-04).
@@ -113,7 +113,7 @@ settings (`HTTPS_PROXY`), rather than editing `vcpkg.json`, which is a change bo
 - **Older M1–M4 items:** listed in STATUS.
 - **User-side tasks:**
   - fix GitHub billing so CI runs;
-  - a Mac smoke test, including `cre --smoke-gpu-paint`;
+  - a Mac smoke test, including `cumadh --smoke-gpu-paint`;
   - a Wacom pen check;
   - a Mudbox side-by-side;
   - a real head mesh.

@@ -22,16 +22,16 @@
 #include <string>
 #include <vector>
 
-using namespace cre;
-using namespace cre::sculpt;
-using namespace cre::sculpt::test;
+using namespace cumadh;
+using namespace cumadh::sculpt;
+using namespace cumadh::sculpt::test;
 
 namespace {
 
 constexpr float kTolerance = 1e-5f;
 
 std::filesystem::path fixturePath() {
-    return std::filesystem::path(CRE_GOLDEN_DIR) / "brush_sculpt_mirror_x.json";
+    return std::filesystem::path(CUMADH_GOLDEN_DIR) / "brush_sculpt_mirror_x.json";
 }
 
 StrokeFixture defaultFixture() {
@@ -89,10 +89,10 @@ TEST_CASE("Golden symmetric stroke: X-mirrored Sculpt on the level-3 sphere leav
     CHECK(worst <= kTolerance);
 
     // The stored result is itself mirrored in X.
-    const std::vector<uint32_t> pair = cre::test::geometricMirror(before, 0, 1e-4f);
+    const std::vector<uint32_t> pair = cumadh::test::geometricMirror(before, 0, 1e-4f);
     float asymmetry = 0.0f;
     for (std::size_t v = 0; v < expected.size(); ++v) {
-        REQUIRE(pair[v] != cre::test::kUnpaired);
+        REQUIRE(pair[v] != cumadh::test::kUnpaired);
         const Vec3 p = expected[v];
         asymmetry = std::fmax(asymmetry, length(Vec3{-p.x, p.y, p.z} - expected[pair[v]]));
     }

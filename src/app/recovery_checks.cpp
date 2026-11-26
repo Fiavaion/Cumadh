@@ -15,7 +15,7 @@
 #include <random>
 #include <vector>
 
-namespace cre::app {
+namespace cumadh::app {
 
 namespace {
 
@@ -149,4 +149,4 @@ int runRecoverTest(RecoverySession& session) {
     return 0;
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

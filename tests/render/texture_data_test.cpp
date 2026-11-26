@@ -11,13 +11,13 @@
 #include <cstring>
 
 using Catch::Matchers::WithinAbs;
-using cre::Image;
-using cre::PixelType;
-using namespace cre::render;
+using cumadh::Image;
+using cumadh::PixelType;
+using namespace cumadh::render;
 
 namespace {
 
-Image makeImage(int width, int height, int channels, PixelType type, cre::ColorSpace space) {
+Image makeImage(int width, int height, int channels, PixelType type, cumadh::ColorSpace space) {
     std::string error;
     std::optional<Image> image = Image::create(width, height, channels, type, error, space);
     REQUIRE(image);
@@ -37,7 +37,7 @@ float halfAt(const TextureData& data, int level, std::size_t i) {
 } // namespace
 
 TEST_CASE("Textures: 8-bit colour keeps its bytes and its sRGB tag", "[render][texture]") {
-    Image image = makeImage(3, 2, 3, PixelType::UInt8, cre::ColorSpace::Srgb);
+    Image image = makeImage(3, 2, 3, PixelType::UInt8, cumadh::ColorSpace::Srgb);
     for (std::size_t i = 0; i < image.uint8Samples()->size(); ++i) {
         (*image.uint8Samples())[i] = static_cast<uint8_t>(i * 13);
     }
@@ -57,7 +57,7 @@ TEST_CASE("Textures: 8-bit colour keeps its bytes and its sRGB tag", "[render][t
 }
 
 TEST_CASE("Textures: sRGB mips average light and data mips average values", "[render][texture]") {
-    Image image = makeImage(2, 1, 1, PixelType::UInt8, cre::ColorSpace::Srgb);
+    Image image = makeImage(2, 1, 1, PixelType::UInt8, cumadh::ColorSpace::Srgb);
     (*image.uint8Samples())[0] = 0;
     (*image.uint8Samples())[1] = 255;
     const TextureData colour = textureFromImage(image, true);
@@ -68,7 +68,7 @@ TEST_CASE("Textures: sRGB mips average light and data mips average values", "[re
 }
 
 TEST_CASE("Textures: 16-bit and float images become half floats", "[render][texture]") {
-    Image grey = makeImage(4, 4, 2, PixelType::Float32, cre::ColorSpace::Linear);
+    Image grey = makeImage(4, 4, 2, PixelType::Float32, cumadh::ColorSpace::Linear);
     for (int y = 0; y < 4; ++y) {
         for (int x = 0; x < 4; ++x) {
             grey.setSample(x, y, 0, 2.5f);
@@ -84,7 +84,7 @@ TEST_CASE("Textures: 16-bit and float images become half floats", "[render][text
         CHECK(halfAt(data, level, 2) == 2.5f);
         CHECK(halfAt(data, level, 3) == 0.5f); // the second channel is alpha
     }
-    Image sixteen = makeImage(1, 1, 3, PixelType::UInt16, cre::ColorSpace::Srgb);
+    Image sixteen = makeImage(1, 1, 3, PixelType::UInt16, cumadh::ColorSpace::Srgb);
     sixteen.setSample(0, 0, 0, 1.0f);
     CHECK_THAT(halfAt(textureFromImage(sixteen, true), 0, 0), WithinAbs(1.0f, 1e-3f));
     CHECK(textureFromImage(sixteen, true).format == TexelFormat::Rgba16Float);
@@ -177,15 +177,15 @@ TEST_CASE("Textures: block updates give the bytes of a full upload at every leve
     struct Case {
         int channels;
         PixelType type;
-        cre::ColorSpace space;
+        cumadh::ColorSpace space;
         bool colour;
     };
     const Case cases[] = {
-        {4, PixelType::UInt8, cre::ColorSpace::Srgb, true},      // Diffuse
-        {2, PixelType::UInt8, cre::ColorSpace::Linear, false},   // Gloss
-        {2, PixelType::Float32, cre::ColorSpace::Linear, false}, // Bump
-        {4, PixelType::UInt16, cre::ColorSpace::Linear, false},  // Normal
-        {4, PixelType::Float32, cre::ColorSpace::Linear, true},  // Emissive
+        {4, PixelType::UInt8, cumadh::ColorSpace::Srgb, true},      // Diffuse
+        {2, PixelType::UInt8, cumadh::ColorSpace::Linear, false},   // Gloss
+        {2, PixelType::Float32, cumadh::ColorSpace::Linear, false}, // Bump
+        {4, PixelType::UInt16, cumadh::ColorSpace::Linear, false},  // Normal
+        {4, PixelType::Float32, cumadh::ColorSpace::Linear, true},  // Emissive
     };
     constexpr int kSide = 512;
     for (const Case& c : cases) {

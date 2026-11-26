@@ -11,8 +11,8 @@
 #include <chrono>
 #include <cstdio>
 
-using namespace cre;
-using namespace cre::project_test;
+using namespace cumadh;
+using namespace cumadh::project_test;
 
 namespace {
 
@@ -80,7 +80,7 @@ TEST_CASE("An autosave copy writes the file Save writes, without the final-posit
     const Saved saved; // the full test scene with paint, saved by saveProject
     const io::ProjectSave save{&saved.scene, saved.settings, {saved.paint.get(), nullptr}};
     const std::unique_ptr<io::ProjectSnapshot> snapshot = io::snapshotProject(save);
-    TempFile copy("cre_project_autosave", ".cre");
+    TempFile copy("cumadh_project_autosave", ".cumadh");
     const io::ProjectSaveResult written = io::writeProjectSnapshot(copy.path(), *snapshot);
     INFO(written.error);
     REQUIRE(written.ok());
@@ -129,7 +129,7 @@ TEST_CASE("An autosave copy keeps the scene as it was when it was taken", "[io][
     const uint32_t layer = addLayer(scene.objects[0].mesh, 2, "After");
     sculpt(scene.objects[0].mesh, 2, layer, 98);
 
-    TempFile copy("cre_project_autosave_before", ".cre");
+    TempFile copy("cumadh_project_autosave_before", ".cumadh");
     REQUIRE(io::writeProjectSnapshot(copy.path(), *snapshot).ok());
     const io::ProjectReadResult read = io::loadProject(copy.path());
     INFO(read.error);
@@ -155,7 +155,7 @@ TEST_CASE("The size of an autosave copy is known before it is taken", "[io][proj
     CHECK(estimate >= detail + paint);
 }
 
-// Run by hand (`cre_tests "[.autosave-timing]"`): how long the copy (what autosave holds the
+// Run by hand (`cumadh_tests "[.autosave-timing]"`): how long the copy (what autosave holds the
 // mesh lock for) and the write take at a large level. Reported in docs/STATUS.md.
 TEST_CASE("Autosave copy and write times at a large level", "[.autosave-timing]") {
     using Clock = std::chrono::steady_clock;
@@ -170,7 +170,7 @@ TEST_CASE("Autosave copy and write times at a large level", "[.autosave-timing]"
     const auto start = Clock::now();
     const std::unique_ptr<io::ProjectSnapshot> snapshot = io::snapshotProject(save);
     const auto copied = Clock::now();
-    TempFile file("cre_autosave_timing", ".cre");
+    TempFile file("cumadh_autosave_timing", ".cumadh");
     REQUIRE(io::writeProjectSnapshot(file.path(), *snapshot).ok());
     const auto written = Clock::now();
     const auto ms = [](auto d) { return std::chrono::duration<double, std::milli>(d).count(); };

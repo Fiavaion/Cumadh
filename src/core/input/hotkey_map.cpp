@@ -1,5 +1,6 @@
 #include "core/input/hotkey_map.h"
 
+#include "core/json/format_name.h"
 #include "core/json/json.h"
 
 #include <array>
@@ -7,10 +8,10 @@
 #include <fstream>
 #include <utility>
 
-namespace cre::input {
+namespace cumadh::input {
 namespace {
 
-constexpr std::string_view kFormat = "cre-hotkeys";
+constexpr std::string_view kFormat = "cumadh-hotkeys";
 constexpr int kVersion = 1;
 
 // Qt's portable modifier names, in the order QKeySequence writes them.
@@ -293,13 +294,13 @@ bool HotkeyMap::applyJson(std::string_view text, std::string& error, std::vector
         return false;
     }
     const json::Value* format = document->find("format");
-    if (format == nullptr || !format->isString() || format->asString() != kFormat) {
-        error = "not a hotkey file (\"format\" must be \"cre-hotkeys\")";
+    if (format == nullptr || !format->isString() || !json::isFormatName(format->asString(), kFormat)) {
+        error = "not a hotkey file (\"format\" must be \"cumadh-hotkeys\")";
         return false;
     }
     const json::Value* version = document->find("version");
     if (version == nullptr || !version->isNumber() || version->asNumber() != kVersion) {
-        error = "unsupported hotkey file version (this Cré reads version 1)";
+        error = "unsupported hotkey file version (this Cumadh reads version 1)";
         return false;
     }
     const json::Value* hotkeys = document->find("hotkeys");
@@ -347,4 +348,4 @@ bool HotkeyMap::load(const std::filesystem::path& path, std::string& error,
     return applyJson(text, error, ignoredIds);
 }
 
-} // namespace cre::input
+} // namespace cumadh::input

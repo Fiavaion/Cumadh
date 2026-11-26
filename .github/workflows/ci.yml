@@ -55,8 +55,8 @@ jobs:
             vcpkg_triplet: arm64-osx-dynamic-release
             ctest_args: -LE "gpu|bench"
             timeout: 300
-          # Linux runs everything but the benchmark, including `cre --smoke` and
-          # `cre --smoke-render`, on Mesa lavapipe (a CPU Vulkan driver) under a virtual X
+          # Linux runs everything but the benchmark, including `cumadh --smoke` and
+          # `cumadh --smoke-render`, on Mesa lavapipe (a CPU Vulkan driver) under a virtual X
           # server.
           - os: ubuntu-24.04
             preset: linux-gcc-debug

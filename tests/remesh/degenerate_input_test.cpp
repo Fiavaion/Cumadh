@@ -1,11 +1,11 @@
 // Degenerate remesh inputs end with an error, fast (src/remesh/remesh.cpp's area check and
-// QuadriFlow's split bound, third_party/quadriflow/README.cre.md; ADR-024). Before them a
+// QuadriFlow's split bound, third_party/quadriflow/README.cumadh.md; ADR-024). Before them a
 // mesh with every vertex on one line made QuadriFlow's set-up split edges until the machine
 // ran out of memory, and Cancel could not stop it (M5 review, 2026-10-09).
 //
 // Hidden ([.]) from ctest's discovery: the tests/CMakeLists.txt test
-// cre_remesh_degenerate_input runs them with a timeout, so a regression fails the suite
-// instead of hanging it. `cre_headless "[remesh]"` runs them too.
+// cumadh_remesh_degenerate_input runs them with a timeout, so a regression fails the suite
+// instead of hanging it. `cumadh_headless "[remesh]"` runs them too.
 
 #include "core/mesh/primitives.h"
 #include "remesh/quad_remesh.h"
@@ -19,8 +19,8 @@
 #include <string>
 #include <utility>
 
-using namespace cre;
-using namespace cre::remesh;
+using namespace cumadh;
+using namespace cumadh::remesh;
 
 namespace {
 

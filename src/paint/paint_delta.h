@@ -24,7 +24,7 @@
 #include <string>
 #include <vector>
 
-namespace cre::paint {
+namespace cumadh::paint {
 
 class ChannelStack;
 
@@ -61,4 +61,4 @@ class PaintStrokeDelta final : public Command {
     std::string m_label;
 };
 
-} // namespace cre::paint
+} // namespace cumadh::paint

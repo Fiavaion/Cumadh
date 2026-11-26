@@ -1,6 +1,6 @@
 ---
 name: lean-verification
-description: "Cré — user rejected repeated full-matrix verification per slice; use tiered verification (slice light, milestone review blockers-only, full regression at M6)"
+description: "Cumadh — user rejected repeated full-matrix verification per slice; use tiered verification (slice light, milestone review blockers-only, full regression at M6)"
 metadata:
   node_type: memory
   type: feedback

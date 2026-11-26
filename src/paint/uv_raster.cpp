@@ -6,7 +6,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace cre::paint {
+namespace cumadh::paint {
 namespace {
 
 float edge(Vec2 a, Vec2 b, Vec2 p) { return (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x); }
@@ -153,4 +153,4 @@ float nearestOnTriangle(const Vec2 t[3], int x, int y, Barycentric& w) {
     return result(1.0f - v - u, v, u);
 }
 
-} // namespace cre::paint
+} // namespace cumadh::paint

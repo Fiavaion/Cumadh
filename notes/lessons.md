@@ -1,4 +1,4 @@
-# Lessons Ledger — Cré
+# Lessons Ledger — Cumadh
 
 Tag insights inline in code/commits as `LESSON-{ARCH|BUG|PERF|API|UI|TEST|BUILD}-NNN`
 where they occur, and consolidate them here via `/lessons`. Capture as they happen, not
@@ -47,7 +47,7 @@ retrospectively.
 - **LESSON-TEST-003:** driving the app with `SendInput` from PowerShell: call
   `SetProcessDPIAware()` first (else window rects and screenshots are DPI-virtualised
   and cropped), use `SwitchToThisWindow` when `SetForegroundWindow` is refused, and
-  match dialog titles with a wildcard (Qt appends " - Cré" on Windows).
+  match dialog titles with a wildcard (Qt appends " - Cumadh" on Windows).
 - **LESSON-BUILD-004:** MSVC `/W4` passes code that gcc `-Wshadow` and clang
   `-Wunused-variable` reject (an enumerator named like a namespace-scope alias; an unused
   local of a class type). Before pushing core code, run
@@ -99,7 +99,7 @@ retrospectively.
   `StrongFocus` and a focus frame: use `makeKeyboardReadable()` (`app/widget_keys.h`).
 - **LESSON-UI-006:** the Windows 11 style marks a selected table row with a fill of
   `#f5f5f5` on white (1.09:1, the same as its hover fill) plus a 2 px accent bar per cell
-  (6.0:1). The bar is the only cue above 3:1; `cre --smoke-nav` measures both.
+  (6.0:1). The bar is the only cue above 3:1; `cumadh --smoke-nav` measures both.
 - **LESSON-PERF-002:** a debug MSVC build overflowed its 1 MiB stack parsing about 200
   nested JSON arrays (the recursive parser's frames are large there). Keep
   `json::kMaxDepth` small (64) rather than raising it.
@@ -108,7 +108,7 @@ retrospectively.
   size in pixels while its size in points (and so `resizeEvent`) stays the same. Compare
   the surface's `currentExtent` with the swapchain before every frame, and ask for
   another frame after an out-of-date present.
-- **LESSON-TEST-006:** to run the real app without touching `%LOCALAPPDATA%\Cre`, start
+- **LESSON-TEST-006:** to run the real app without touching `%LOCALAPPDATA%\Cumadh`, start
   it with `LOCALAPPDATA`, `APPDATA` and `USERPROFILE` pointing at a scratch folder: Qt's
   `QStandardPaths` on Windows follows them (checked with `qtpaths6 --writable-path`).
 - **LESSON-TEST-007:** this machine has two monitors (laptop panel at 150 %, 165 Hz;
@@ -127,7 +127,7 @@ retrospectively.
 - **LESSON-TEST-008:** with `USERPROFILE` redirected to a scratch folder (LESSON-TEST-006)
   the native Windows file dialog fails with "Location is not available" until
   `<profile>\Desktop` exists, and Qt writes `preferences.ini` under
-  `<profile>\AppData\Local\Cre`, not under the redirected `LOCALAPPDATA`.
+  `<profile>\AppData\Local\Cumadh`, not under the redirected `LOCALAPPDATA`.
 - **LESSON-TEST-009:** `QCoreApplication::sendEvent` of a non-spontaneous `KeyPress` to
   a widget first offers it to the shortcut map as a `ShortcutOverride`, so a sent Space
   fires the viewport's Space hotkey unless the widget accepts the override
@@ -137,14 +137,14 @@ retrospectively.
   initializer; MSVC `/W4` does not. Give new members of brace-initialised structs a
   default (`std::function<...> f = nullptr;`).
 - **LESSON-BUILD-009:** MSVC's incremental link can keep the old code of a function
-  from a rebuilt static library: `cre_core.lib` held a mutated `NameAllocator` but the
-  relinked `cre_headless.exe` did not, so a mutation run "passed". Before a mutation
+  from a rebuilt static library: `cumadh_core.lib` held a mutated `NameAllocator` but the
+  relinked `cumadh_headless.exe` did not, so a mutation run "passed". Before a mutation
   run delete the target's `.ilk` (or the exe), and grep the binary for a marker string
   to prove the mutant is in it.
 - **LESSON-UI-007:** Qt's Windows 11 style draws no focus frame on the current item of
   a focused list or table (Tab into the Objects panel changed 0 pixels), and fills a
   checked item check box with the accent colour, the same as a strong selection fill.
-  Every item view gets `ItemDelegate` (`app/item_delegate.h`), and `cre --smoke-nav`
+  Every item view gets `ItemDelegate` (`app/item_delegate.h`), and `cumadh --smoke-nav`
   checks each one on screen.
 - **LESSON-ARCH-002:** a bounded wait for a job that captures the caller's variables
   by reference may only give up on a job that has not started: cancel it under a lock
@@ -152,7 +152,7 @@ retrospectively.
   returns while the job still writes to the caller's dead stack.
 - **LESSON-BUILD-010:** OpenSubdiv's headers use `M_PI`, which MSVC's `<cmath>` defines
   only with `_USE_MATH_DEFINES`, and it must be set before the *first* `<cmath>` of the
-  file (any Cré header pulls it in): set it on the source file in CMake, not in a
+  file (any Cumadh header pulls it in): set it on the source file in CMake, not in a
   `#define` above the OpenSubdiv includes. The vcpkg port's CMake target is
   `OpenSubdiv::osdCPU_static` on Windows (static only) and `OpenSubdiv::osdCPU` on the
   dynamic triplets; pick whichever exists.
@@ -236,7 +236,7 @@ retrospectively.
   and changed 0 pixels. It now fills the Knife groove, which needed the image harness
   to show fixtures after their baseline, not in enum order.
 - **LESSON-UI-009:** a dock's minimum height adds to the main window's: 17 brush buttons
-  held the window taller than `cre --golden-brushes`' 800x600 viewport (it got
+  held the window taller than `cumadh --golden-brushes`' 800x600 viewport (it got
   800x638 and failed "narrower than 4:3"). A harness that needs an exact viewport size
   hides the docks first and activates the layout before resizing.
 - **LESSON-TEST-016:** GitHub Actions jobs refused for billing (a failed payment or the
@@ -246,7 +246,7 @@ retrospectively.
   the mouse, keyboard and foreground window: one agent's Shift+D, clicks and drags
   landed in the other's window (levels added, a stroke dragged across the sphere, the
   window closed by the other's Alt+F4). Before a SendInput session check that no other
-  `cre.exe` runs (`tasklist`), address the window by the process you started, and never
+  `cumadh.exe` runs (`tasklist`), address the window by the process you started, and never
   trust a frame taken while another app of the project is open. The saved dock layout
   of a reused scratch profile also moves the panels: start each session from a fresh
   profile.
@@ -284,8 +284,8 @@ retrospectively.
   terms by *value* (an exactly zero offset), never by *storage* (an allocated block):
   undo writes a zero back into a block the stroke allocated, and `x + 0` turns a `-0.0`
   into `+0.0`, so skipping by allocation would make the bits depend on history.
-- **LESSON-TEST-020:** `cre.exe` is a Windows GUI program: PowerShell's call operator
-  (`& cre.exe --bench-layers ... > out.json`) returns at once and the redirected stdout
+- **LESSON-TEST-020:** `cumadh.exe` is a Windows GUI program: PowerShell's call operator
+  (`& cumadh.exe --bench-layers ... > out.json`) returns at once and the redirected stdout
   stays empty. Run benchmarks with `Start-Process -Wait -RedirectStandardOutput` (or
   through ctest).
 - **LESSON-TEST-021:** a benchmark that builds and edits a mesh in core before showing it
@@ -326,7 +326,7 @@ retrospectively.
   `toggleViewAction()` hid a background panel instead of bringing it forward (M3 review
   B1). Tell "on screen" by `isVisible() && !visibleRegion().isEmpty()`; disable an
   off-screen panel's content (`app/dock_panels.h`), and make View commands show, raise
-  and focus. `cre --smoke-nav` walks a full Tab round from every panel.
+  and focus. `cumadh --smoke-nav` walks a full Tab round from every panel.
 - **LESSON-TEST-025:** focus that reaches the viewport's `QWindowContainer` comes back to
   it asynchronously, after the embedded window is activated: a check that moved focus
   into a panel right after a Tab round landed on the container saw its focus stolen a few
@@ -337,7 +337,7 @@ retrospectively.
 - **LESSON-BUILD-015:** Windows PowerShell 5.1 `Get-Content` without `-Encoding` reads a
   BOM-less UTF-8 file as the ANSI code page; writing it back as UTF-8 double-encodes every
   non-ASCII character ("0–%3" became "0â€“%3" in a tr() string). MSVC compiled it without
-  a word; Linux `cre_smoke_multires` caught it in the level indicator. Edit sources with
+  a word; Linux `cumadh_smoke_multires` caught it in the level indicator. Edit sources with
   the Edit tool or Python (`encoding="utf-8"`), never a PowerShell read-modify-write.
 - **LESSON-PERF-009:** a per-vertex factor that is cheap (0.1 µs) is not cheap per dab at
   5 M faces: a stamp's 0.5-0.9 ms a dab put the stroke worker behind 200 Hz and tripled
@@ -364,7 +364,7 @@ retrospectively.
 - **LESSON-BUILD-017:** a link-graph check cannot keep a header out of a target that
   shares vcpkg's include folder: every vcpkg package installs into one `include/`, which
   any vcpkg dependency (spdlog) adds, so core could `#include <OpenImageIO/imageio.h>`
-  and even link inside an executable that also links `cre_io`. A source scan
+  and even link inside an executable that also links `cumadh_io`. A source scan
   (`cmake/CheckHeadlessIncludes.cmake`, a ctest) closes that.
 - **LESSON-TEST-027:** test a numbering's corners: UDIM tiles are 1001 + u + 10 v with
   u 0..9, but the four-digit range ends at 9999, so the top row stops at u = 8. The first
@@ -377,7 +377,7 @@ retrospectively.
   functions over a namespace-scope table, an sRGB encoder that starts from a 4096-bin
   guess instead of a binary search, and one reciprocal instead of three divisions cost
   16 ns, and a whole dab about a fifth less. Time the inner loop's parts on their own before
-  guessing (the paint slice did it in `cre_paint_bench`), and keep per-texel helpers in
+  guessing (the paint slice did it in `cumadh_paint_bench`), and keep per-texel helpers in
   headers.
 - **LESSON-BUILD-018:** a class holding `std::map<int, std::vector<std::unique_ptr<T>>>`
   gets an implicit copy constructor that is declared (the map's copy constructor is not
@@ -531,10 +531,10 @@ retrospectively.
   the press arrives. Wait for the stroke worker's finished count to reach the strokes sent.
 - **LESSON-TEST-035:** `catch_discover_tests` gives every discovered case the same ctest
   properties, so one case cannot get its own TIMEOUT. Tag it hidden (`[.]`, left out of
-  discovery) and register it with a plain `add_test(... COMMAND cre_headless "[its-tag]")`
+  discovery) and register it with a plain `add_test(... COMMAND cumadh_headless "[its-tag]")`
   carrying the TIMEOUT: a case that can loop forever on a regression then fails the suite
-  instead of hanging it (`cre_remesh_degenerate_input`, M5 review).
-- **LESSON-BUG-010:** a vendored solver's set-up loops are not covered by Cré's cancel checks
+  instead of hanging it (`cumadh_remesh_degenerate_input`, M5 review).
+- **LESSON-BUG-010:** a vendored solver's set-up loops are not covered by Cumadh's cancel checks
   (only between its steps): QuadriFlow split edges forever on a zero-area input, and Cancel
   could not stop it. Validate degenerate geometry before handing it over, and bound the
   vendored loop too, for inputs that pass the check.
@@ -544,8 +544,8 @@ retrospectively.
   (`Prefix = .`, `Plugins = .`) so the installed copy never reads the build machine's Qt prefix.
   Prove self-containment by listing the running process's modules with a PATH of System32 only
   (ADR-027). CMake 4.1+ also warns (CMP0207) until the policy is set where the rule is declared.
-- **LESSON-BUILD-025:** WiX 5 gotchas met in one slice: `<File Source="!(bindpath.x)cre.exe">`
-  installs a file literally named `!(bindpath.x)cre.exe` unless `Name` is given; `WixUI_InstallDir`
+- **LESSON-BUILD-025:** WiX 5 gotchas met in one slice: `<File Source="!(bindpath.x)cumadh.exe">`
+  installs a file literally named `!(bindpath.x)cumadh.exe` unless `Name` is given; `WixUI_InstallDir`
   already defines `ARPNOMODIFY` (a duplicate is a link error); `ARPPRODUCTICON` lands in
   `HKLM\Software\Classes\Installer\Products\<packed>\ProductIcon`, not the Uninstall key's
   `DisplayIcon`; and a per-machine Start-menu shortcut passes ICE38/43/57 only with an HKCU key
@@ -567,7 +567,7 @@ retrospectively.
   `if(IN_LIST)` fails there (use `list(FIND)`).
 - **LESSON-TEST-037:** install rules and packaging scripts for a platform you cannot run can still be
   exercised: a throwaway Linux container (`docker run --rm --name ...`) with a stub project that
-  declares stand-in `IMPORTED` Qt plugin targets, includes the real `CreInstall*.cmake`, and puts
+  declares stand-in `IMPORTED` Qt plugin targets, includes the real `CumadhInstall*.cmake`, and puts
   fake `otool` (replaying canned `otool -l` text), `install_name_tool` and `codesign` (logging their
   arguments) first on PATH, checks the layout, the configured `Info.plist`, the licence texts and
   every command the fix-up would run, including its failure on a missing library. macOS ships bash
@@ -584,7 +584,7 @@ retrospectively.
   the event sits in the *receiver's* queue, and deleting the sender (or waiting for a thread)
   does not remove it; only the receiver's destruction does. A slot fed by `QThread::finished`
   must check the call is still current (a generation number, or the thread pointer) before it
-  touches state that a shutdown path has already torn down (autosave review B1, `cre_smoke_autosave`
+  touches state that a shutdown path has already torn down (autosave review B1, `cumadh_smoke_autosave`
   step 4 reproduces it: wait for the thread without processing events, shut down, then process).
 - **LESSON-BUG-011:** never order files by wall-clock names or times when the order decides what
   is deleted: this desktop's clock stepped back an hour on 2026-10-09, and autosaves named by UTC
@@ -593,14 +593,14 @@ retrospectively.
   (autosave review F2).
 - **LESSON-TEST-040:** CMake's `execute_process` starts a Windows program hidden
   (`STARTF_USESHOWWINDOW` with `SW_HIDE`), and Windows applies that to the program's first
-  `ShowWindow`: Cré's window stayed hidden, the viewport was never exposed and the smoke timed
+  `ShowWindow`: Cumadh's window stayed hidden, the viewport was never exposed and the smoke timed
   out waiting for frames (ctest's own launches show it). A smoke driven from a `cmake -P`
   script hides and shows its window once more; the second `ShowWindow` is honoured (ADR-028).
 - **LESSON-BUILD-027:** to have `lupdate` scan a second target's sources (here the static library
-  `cre_help`, whose strings `cre` shows), pass `SOURCE_TARGETS cre cre_help` to
-  `qt_add_translations(TARGETS cre ...)`, not the files under `SOURCES`: extra `SOURCES` are parsed
+  `cumadh_help`, whose strings `cumadh` shows), pass `SOURCE_TARGETS cumadh cumadh_help` to
+  `qt_add_translations(TARGETS cumadh ...)`, not the files under `SOURCES`: extra `SOURCES` are parsed
   without that target's include paths, so `lupdate` loses the classes' namespace and files a second,
-  namespace-less context ("HelpBrowser" beside "cre::app::HelpBrowser"), and even moved an unrelated
+  namespace-less context ("HelpBrowser" beside "cumadh::app::HelpBrowser"), and even moved an unrelated
   `QObject::tr` string into it. `TARGETS` alone decides which targets get the `.qm` resources.
 - **LESSON-UI-014:** `QTextBrowser::setSource(QUrl("page.md"))` with a relative URL does not resolve
   it against the page shown: `source()` stays relative (not a local file) and the page is found only
@@ -611,17 +611,17 @@ retrospectively.
 - **LESSON-ARCH-012:** a map written in a per-triangle frame (ADR-017's relative tangent space)
   cannot be decoded exactly at vertices: texels near an edge are means of samples written in two
   triangles' frames, and bilinear reading mixes them, so whatever frame the vertex picks is wrong
-  for part of the value. Cré's re-import measured 0.33 % of the diagonal for it against 0.006 % for
+  for part of the value. Cumadh's re-import measured 0.33 % of the diagonal for it against 0.006 % for
   absolute tangent (smooth, per-vertex MikkTSpace frames) and object space (ADR-031). Per-face frames
   are fine only when the reader decodes per texel in the same triangle, as a renderer's texture
   lookup does not.
 - **LESSON-TEST-041:** keep Catch2 test names ASCII. `catch_discover_tests` registers each case
   under its name, and on Windows ctest hands the name back to the executable through the ANSI code
-  page, so "Cré" arrives as "Cr?" and the run reports "No test cases matched" as a failure, although
+  page, so "Cumadh" arrives as "Cr?" and the run reports "No test cases matched" as a failure, although
   the test passes when run directly. Also: `LevelController::undoText()` carries the menu
   mnemonic ("&Undo …"); strip `&` before comparing it in a smoke test.
 - **LESSON-UI-015:** a widget with a style sheet keeps the palette it was polished with when the
-  application's palette changes: Cré's keyboard-readable labels (widget_keys.h) kept white text on
+  application's palette changes: Cumadh's keyboard-readable labels (widget_keys.h) kept white text on
   the Light theme's window (1.1:1) after starting under a dark Windows theme, while plain labels beside
   them followed. Setting the same sheet again polishes them anew, but not from
   `QStyleHints::colorSchemeChanged`: Qt emits it before it updates the widgets' palettes, so a repolish
@@ -668,7 +668,7 @@ retrospectively.
   compiled (a "fixed" smoke kept failing). Touch a restored file (`LastWriteTime = Get-Date`), or
   restore it with `git checkout`, before building.
 - **LESSON-TEST-044:** piping a GUI-subsystem program's output into `Select-Object -First N` ends
-  the pipeline, and with it the program, once N lines arrived: `cre --smoke-nav` "failed" with exit
+  the pipeline, and with it the program, once N lines arrived: `cumadh --smoke-nav` "failed" with exit
   -1. Run smokes with `Start-Process -Wait -RedirectStandardOutput` (or ctest), then filter the file.
 - **LESSON-PERF-020:** a latency must measured as "pen sample to frame submitted" under FIFO
   presentation is a measure of the display as much as of the code: the M2 and M4 latency musts

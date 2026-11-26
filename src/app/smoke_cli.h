@@ -20,7 +20,7 @@
 
 #include <optional>
 
-namespace cre::app {
+namespace cumadh::app {
 
 struct RecoveryOptions;
 
@@ -128,4 +128,4 @@ struct ScriptedRun {
 std::optional<ScriptedRun> readScriptedRun(const SmokeOptions& options, const RecoveryOptions& recovery,
                                            const QCommandLineParser& parser);
 
-} // namespace cre::app
+} // namespace cumadh::app

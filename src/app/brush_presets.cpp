@@ -12,7 +12,7 @@
 #include <string>
 #include <utility>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 // The file names saveBrushLibrary gives `library`'s presets, in order (the same
@@ -157,4 +157,4 @@ std::optional<QString> BrushPresets::importPreset(const QString& file, QString* 
     return save(std::move(*preset), name, error);
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

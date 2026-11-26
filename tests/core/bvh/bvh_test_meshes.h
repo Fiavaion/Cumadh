@@ -11,7 +11,7 @@
 #include <string>
 #include <vector>
 
-namespace cre::test {
+namespace cumadh::test {
 
 // An open, wavy grid patch of n x n cells (n >= 4) over [-1, 1]^2: mostly quads, every
 // fifth cell split into two triangles, and the two cells either side of one interior
@@ -83,4 +83,4 @@ inline std::vector<NamedMesh> manifoldMeshes() {
     return meshes;
 }
 
-} // namespace cre::test
+} // namespace cumadh::test

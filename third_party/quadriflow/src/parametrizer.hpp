@@ -99,7 +99,7 @@ class Parametrizer {
     VectorXi E2E;
     VectorXi boundary;
     VectorXi nonManifold;  // nonManifold vertices, in boolean
-    // Cré: the two vertices each vertex added by Initialize's subdivision splits, in the
+    // Cumadh: the two vertices each vertex added by Initialize's subdivision splits, in the
     // order they were added (vertex V.cols() + i has split_parents[i]).
     std::vector<Vector2i> split_parents;
     AdjacentMatrix adj;

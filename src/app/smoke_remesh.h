@@ -1,6 +1,6 @@
 #pragma once
 
-// `cre --smoke-remesh [--smoke-output <dir>]`: Mesh > Remesh in the real application (PRD
+// `cumadh --smoke-remesh [--smoke-output <dir>]`: Mesh > Remesh in the real application (PRD
 // M5 "QuadriFlow integration" and "Project multires detail from old mesh onto new remeshed
 // base"; ADR-024).
 //
@@ -33,7 +33,7 @@
 #include <utility>
 #include <vector>
 
-namespace cre::app {
+namespace cumadh::app {
 
 class MainWindow;
 struct ReadbackImage;
@@ -96,4 +96,4 @@ class RemeshSmokeTest final : public QObject {
     QStringList m_log;
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

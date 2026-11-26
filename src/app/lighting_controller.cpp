@@ -14,7 +14,7 @@
 
 #include <spdlog/spdlog.h>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 // Wider sources are halved down to this before prefiltering: the mirror level is 512
@@ -175,7 +175,7 @@ bool LightingController::loadRig(const QString& path, QString* error) {
     }
     if (!rig) {
         if (error != nullptr) {
-            *error = tr("%1 is not a light rig Cré can read: %2")
+            *error = tr("%1 is not a light rig Cumadh can read: %2")
                          .arg(QFileInfo(path).fileName(), QString::fromStdString(why));
         }
         return false;
@@ -189,4 +189,4 @@ bool LightingController::loadRig(const QString& path, QString* error) {
     return true;
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

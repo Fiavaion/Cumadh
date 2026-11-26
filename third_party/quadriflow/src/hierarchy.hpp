@@ -44,7 +44,7 @@ class Hierarchy {
 
     double mScale;
     int rng_seed;
-    // Cré: optimize_scale's target scale per vertex of the finest level in adaptive mode
+    // Cumadh: optimize_scale's target scale per vertex of the finest level in adaptive mode
     // (upstream: 1 everywhere, which this is when empty). The caller sets it after Initialize.
     std::vector<double> mTargetScale;
 

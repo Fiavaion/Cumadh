@@ -17,7 +17,7 @@
 #include <tuple>
 #include <vector>
 
-namespace cre::test {
+namespace cumadh::test {
 
 inline constexpr uint32_t kUnpaired = 0xffffffffu;
 
@@ -210,4 +210,4 @@ inline HeadProxy makeHeadProxy(uint32_t n, bool posed = false, uint32_t seed = 7
     return result;
 }
 
-} // namespace cre::test
+} // namespace cumadh::test

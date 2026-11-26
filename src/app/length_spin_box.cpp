@@ -1,6 +1,6 @@
 #include "app/length_spin_box.h"
 
-namespace cre::app {
+namespace cumadh::app {
 
 LengthSpinBox::LengthSpinBox(double minimum, double maximum, int decimals, QWidget* parent)
     : QDoubleSpinBox(parent), m_minimum(minimum), m_maximum(maximum), m_decimals(decimals),
@@ -41,4 +41,4 @@ void LengthSpinBox::showIn(LengthUnit unit) {
     m_showing = false;
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

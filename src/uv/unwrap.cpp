@@ -16,7 +16,7 @@
 #include <unordered_set>
 #include <utility>
 
-namespace cre::uv {
+namespace cumadh::uv {
 namespace {
 
 constexpr uint32_t kNone = 0xffffffffu;
@@ -307,7 +307,7 @@ UnwrapResult unwrap(const Mesh& base, const UvControls& controls, const UnwrapOp
         return result;
     }
 
-    // Pass 1: charts (xatlas's default chart options; Cré's fork adds polygons and costs).
+    // Pass 1: charts (xatlas's default chart options; Cumadh's fork adds polygons and costs).
     AtlasHandle atlas;
     ProgressRange range(progress);
     xatlas::SetProgressCallback(atlas.get(), &ProgressRange::callback, &range);
@@ -437,4 +437,4 @@ UnwrapResult unwrap(const Mesh& base, const UvControls& controls, const UnwrapOp
     return result;
 }
 
-} // namespace cre::uv
+} // namespace cumadh::uv

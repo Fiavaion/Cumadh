@@ -24,7 +24,7 @@
 
 #include <algorithm>
 
-namespace cre::app {
+namespace cumadh::app {
 
 namespace {
 
@@ -495,4 +495,4 @@ void ExtractMapsDialog::browse() {
     }
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

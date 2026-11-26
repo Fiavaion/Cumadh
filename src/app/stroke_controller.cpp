@@ -26,7 +26,7 @@
 #include <cmath>
 #include <utility>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 input::Modifiers toModifiers(Qt::KeyboardModifiers modifiers) {
@@ -357,7 +357,7 @@ void StrokeController::trackCursor(const input::PointerSample& sample, Qt::Keybo
     m_cursorAt = QPointF(sample.position.x, sample.position.y);
     m_cursorInside = true;
     // A button held that neither sculpts nor adjusts the brush is navigating (or is a
-    // button Cré does not use): no ring then, nor while Alt is held (§2).
+    // button Cumadh does not use): no ring then, nor while Alt is held (§2).
     const bool buttonHeld = sample.phase != input::PointerPhase::Release && sample.buttons != 0;
     const bool navigating = buttonHeld && !m_pressed && m_adjusting == Adjust::None;
     m_cursorHidden = navigating || (modifiers & Qt::AltModifier) != 0;
@@ -465,7 +465,7 @@ void StrokeController::beginStroke(const input::PointerSample& sample, Qt::Keybo
         return;
     }
     if (m_levels->busy()) {
-        emit message(tr("Cré is still working on the last command; the stroke was not applied."));
+        emit message(tr("Cumadh is still working on the last command; the stroke was not applied."));
         return;
     }
     std::optional<std::size_t> object = objectUnder(QPointF(sample.position.x, sample.position.y));
@@ -644,4 +644,4 @@ void StrokeController::adjustTo(float x) {
     }
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

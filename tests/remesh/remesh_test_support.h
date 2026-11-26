@@ -17,7 +17,7 @@
 #include <string>
 #include <vector>
 
-namespace cre::remesh_test {
+namespace cumadh::remesh_test {
 
 struct Deviation {
     double max = 0.0;
@@ -115,4 +115,4 @@ inline double signedVolume(const Mesh& mesh) {
     return volume;
 }
 
-} // namespace cre::remesh_test
+} // namespace cumadh::remesh_test

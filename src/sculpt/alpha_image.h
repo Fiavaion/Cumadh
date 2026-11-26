@@ -26,7 +26,7 @@
 #include <string>
 #include <vector>
 
-namespace cre::sculpt {
+namespace cumadh::sculpt {
 
 class AlphaImage {
   public:
@@ -59,4 +59,4 @@ class AlphaImage {
     std::vector<float> m_texels = {1.0f};
 };
 
-} // namespace cre::sculpt
+} // namespace cumadh::sculpt

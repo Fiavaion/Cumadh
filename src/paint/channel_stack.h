@@ -37,11 +37,11 @@
 #include <string>
 #include <vector>
 
-namespace cre {
+namespace cumadh {
 class WorkerPool;
 }
 
-namespace cre::paint {
+namespace cumadh::paint {
 
 struct PaintLayer {
     uint32_t id = 0;
@@ -151,4 +151,4 @@ class PaintDocument {
     std::map<PaintChannel, ChannelStack> m_channels;
 };
 
-} // namespace cre::paint
+} // namespace cumadh::paint

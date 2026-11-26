@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace cre::app {
+namespace cumadh::app {
 
 double relativeLuminance(const QColor& colour) {
     const auto channel = [](int value) {
@@ -20,4 +20,4 @@ double contrastRatio(const QColor& a, const QColor& b) {
     return (std::max(la, lb) + 0.05) / (std::min(la, lb) + 0.05);
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

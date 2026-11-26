@@ -4,7 +4,7 @@
 #include <QLabel>
 #include <QVBoxLayout>
 
-namespace cre::app {
+namespace cumadh::app {
 
 ShortcutCaptureDialog::ShortcutCaptureDialog(QWidget* parent, const QString& commandName) : QDialog(parent) {
     setWindowTitle(tr("Set Shortcut"));
@@ -89,4 +89,4 @@ bool ShortcutCaptureDialog::event(QEvent* event) {
     return true;
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

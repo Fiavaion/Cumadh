@@ -4,7 +4,7 @@ MUDBOX_PARITY §6; ADR-017).
 
     python tools/vdm_validate.py [--build build/windows-msvc-release] [--assets DIR]
 
-1. Writes the validation assets with cre_vdm_assets (tests/bake/vdm_assets_main.cpp):
+1. Writes the validation assets with cumadh_vdm_assets (tests/bake/vdm_assets_main.cpp):
    low.obj (the target), high.obj (the sculpted reference), vdm.1001.exr (absolute
    tangent VDM), normal.1001.exr (tangent space normal map), all 32-bit float EXR tiles
    of "<UDIM>" sets written through io/image, and assets.json (levels, size, cage, and
@@ -92,7 +92,7 @@ def find_mayapy():
 
 
 def find_generator(build):
-    name = "cre_vdm_assets.exe" if os.name == "nt" else "cre_vdm_assets"
+    name = "cumadh_vdm_assets.exe" if os.name == "nt" else "cumadh_vdm_assets"
     candidates = []
     if build:
         candidates += glob.glob(os.path.join(build, "tests", "**", name), recursive=True)
@@ -239,7 +239,7 @@ def verdict(result):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--build", help="a build folder holding cre_vdm_assets")
+    parser.add_argument("--build", help="a build folder holding cumadh_vdm_assets")
     parser.add_argument("--assets", default=os.path.join(REPO, "build", "vdm_assets"))
     parser.add_argument("--levels", type=int, default=4)
     parser.add_argument("--size", type=int, default=1024)
@@ -250,7 +250,7 @@ def main():
 
     generator = find_generator(args.build)
     if generator is None:
-        log("cre_vdm_assets not found: build the project first (target cre_vdm_assets)")
+        log("cumadh_vdm_assets not found: build the project first (target cumadh_vdm_assets)")
         return 2
     subprocess.run([generator, folder, str(args.levels), str(args.size)], check=True)
     with open(os.path.join(folder, "assets.json")) as f:

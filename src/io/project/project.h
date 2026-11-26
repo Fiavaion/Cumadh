@@ -1,7 +1,7 @@
 #pragma once
 
-// The .cre project file, format version 2 (PRD D11 "Versioned .cre project format from
-// v1; never break backward reads", M4 "Paint layers survive .cre save/load bit-exactly",
+// The .cumadh project file, format version 2 (PRD D11 "Versioned .cumadh project format from
+// v1; never break backward reads", M4 "Paint layers survive .cumadh save/load bit-exactly",
 // M6; ARCHITECTURE §8; ADR-020, which documents the layout entry by entry).
 //
 // A zip archive (zip_archive.h) holding:
@@ -34,7 +34,7 @@
 // older manifest is first upgraded step by step, project_migrate.h): a
 // file that is not a zip or is truncated, a checksum mismatch, malformed JSON, entries
 // whose sizes or counts disagree, and a version newer than this reader's ("written by a
-// newer Cré"). Nothing is changed until the whole file has been read. Nothing is
+// newer Cumadh"). Nothing is changed until the whole file has been read. Nothing is
 // allocated from a size the archive alone claims: every blob's size follows from the
 // manifest's counts or its own header, every paint image's from its channel, and the open
 // as a whole stays within ProjectControl::budget (a hostile file of a few kilobytes cannot
@@ -56,12 +56,12 @@
 #include <string>
 #include <vector>
 
-namespace cre::io {
+namespace cumadh::io {
 
 // 2 (M5, ADR-025): adds each object's optional "uvControls" (Auto UV masks). Version 1
 // files are upgraded on reading (project_migrate.h, ADR-028) and open with no controls.
 inline constexpr int kProjectFormatVersion = 2;
-inline constexpr std::string_view kProjectExtension = ".cre";
+inline constexpr std::string_view kProjectExtension = ".cumadh";
 
 // What travels with the scene's objects.
 struct ProjectSettings {
@@ -125,4 +125,4 @@ ProjectSaveResult saveProject(const std::filesystem::path& path, const ProjectSa
                               const ProjectControl& control = {});
 ProjectReadResult loadProject(const std::filesystem::path& path, const ProjectControl& control = {});
 
-} // namespace cre::io
+} // namespace cumadh::io

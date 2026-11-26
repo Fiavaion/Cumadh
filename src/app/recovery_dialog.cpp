@@ -12,7 +12,7 @@
 
 #include <algorithm>
 
-namespace cre::app {
+namespace cumadh::app {
 
 namespace {
 
@@ -36,9 +36,9 @@ RecoveryDialog::RecoveryDialog(std::vector<RecoveryCandidate> candidates, QWidge
     auto* intro = new QLabel(this);
     intro->setWordWrap(true);
     intro->setText(m_candidates.size() == 1
-                       ? tr("Cré did not close properly last time. An autosaved copy of your work is "
+                       ? tr("Cumadh did not close properly last time. An autosaved copy of your work is "
                             "available.")
-                       : tr("Cré did not close properly last time. Autosaved copies of your work are "
+                       : tr("Cumadh did not close properly last time. Autosaved copies of your work are "
                             "available."));
     makeKeyboardReadable(intro);
 
@@ -166,4 +166,4 @@ std::unique_ptr<QMessageBox> makeDiscardConfirmation(const RecoveryCandidate& ca
     return box;
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

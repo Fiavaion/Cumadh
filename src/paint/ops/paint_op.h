@@ -24,7 +24,7 @@
 #include <memory>
 #include <span>
 
-namespace cre::paint {
+namespace cumadh::paint {
 
 // One dab in world space.
 struct PaintDab {
@@ -80,4 +80,4 @@ class PaintOp {
 // `side` texels per UDIM tile.
 std::unique_ptr<PaintOp> makePaintOp(const PaintSettings& settings, const Camera& camera, int side);
 
-} // namespace cre::paint
+} // namespace cumadh::paint

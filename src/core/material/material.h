@@ -37,11 +37,11 @@
 // RGB, as the shader uses them; the material panel converts what the user picks.
 //
 // Files: JSON, versioned (materialToJson / materialFromJson):
-//   { "format": "cre-material", "version": 1, "name": "Clay",
+//   { "format": "cumadh-material", "version": 1, "name": "Clay",
 //     "normalFlipGreen": false,
 //     "channels": { "diffuse": { "enabled": true, "value": [0.45, 0.45, 0.45],
 //                                "texture": "", "amount": 1 }, ... } }
-// A channel missing from a file keeps its default, so files from an older Cré still load;
+// A channel missing from a file keeps its default, so files from an older Cumadh still load;
 // a newer version, an unknown format or an invalid value is refused with a message.
 
 #include "core/json/json.h"
@@ -54,7 +54,7 @@
 #include <string>
 #include <string_view>
 
-namespace cre {
+namespace cumadh {
 
 // MUDBOX_PARITY §9 channels, in its order. Opacity and Incandescence are "should" there
 // and not yet here.
@@ -138,8 +138,8 @@ MetalRough toMetalRough(const SpecGloss& material);
 inline constexpr int kMaterialFormatVersion = 1;
 
 json::Value materialToJson(const Material& material);
-// Nothing (with `error`) if the document is not a Cré material of a version this Cré
+// Nothing (with `error`) if the document is not a Cumadh material of a version this Cumadh
 // reads, or a value is invalid (not finite, negative, gloss or reflection above 1).
 std::optional<Material> materialFromJson(const json::Value& document, std::string& error);
 
-} // namespace cre
+} // namespace cumadh

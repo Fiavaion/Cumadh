@@ -2,7 +2,7 @@
 
 #include "gpu/device.h"
 
-namespace cre::gpu {
+namespace cumadh::gpu {
 
 std::unique_ptr<TimestampQueries> TimestampQueries::create(Device& device, uint32_t slotCount,
                                                            std::string& error) {
@@ -59,4 +59,4 @@ std::optional<double> TimestampQueries::read(uint32_t slot) const {
     return static_cast<double>(ticks) * m_nanosecondsPerTick / 1.0e6;
 }
 
-} // namespace cre::gpu
+} // namespace cumadh::gpu

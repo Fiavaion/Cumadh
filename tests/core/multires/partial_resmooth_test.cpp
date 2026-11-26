@@ -18,10 +18,10 @@
 #include <string>
 #include <vector>
 
-using cre::Mesh;
-using cre::MultiresMesh;
-using cre::TangentFrame;
-using cre::Vec3;
+using cumadh::Mesh;
+using cumadh::MultiresMesh;
+using cumadh::TangentFrame;
+using cumadh::Vec3;
 
 namespace {
 
@@ -77,31 +77,31 @@ void sculptEverything(MultiresMesh& a, MultiresMesh& b, float amplitude) {
 } // namespace
 
 TEST_CASE("Partial re-smoothing: the local stencils equal OpenSubdiv bit for bit", "[core][multires]") {
-    for (const cre::test::NamedMesh& named : cre::test::manifoldMeshes()) {
+    for (const cumadh::test::NamedMesh& named : cumadh::test::manifoldMeshes()) {
         MultiresMesh mesh(named.mesh);
         for (int k = 0; k < 3; ++k) {
-            REQUIRE(mesh.addLevel().status == cre::AddLevelStatus::Added);
+            REQUIRE(mesh.addLevel().status == cumadh::AddLevelStatus::Added);
         }
-        const cre::CompressedRows around = cre::baseVertexFaces(mesh.base());
+        const cumadh::CompressedRows around = cumadh::baseVertexFaces(mesh.base());
         const std::vector<uint8_t> everything(mesh.base().faceCount(), 1);
         for (std::size_t k = 1; k <= 3; ++k) {
             INFO(named.name << ", level " << k);
             const Mesh& coarse = mesh.level(k - 1);
             std::vector<Vec3> expected(mesh.level(k).positions.size());
             std::string error;
-            REQUIRE(cre::smoothInto(coarse, coarse.positions, expected, error));
+            REQUIRE(cumadh::smoothInto(coarse, coarse.positions, expected, error));
             const std::vector<TangentFrame> expectedFrames =
-                cre::computeTangentFrames(mesh.level(k), expected);
+                cumadh::computeTangentFrames(mesh.level(k), expected);
 
             Mesh fine = mesh.level(k);
             std::vector<Vec3> smoothed(fine.positions.size(), Vec3{-9, -9, -9});
             std::vector<TangentFrame> frames(fine.positions.size());
             const std::vector<Vec3> detail(fine.positions.size());
-            const cre::LayerStack noLayers;
+            const cumadh::LayerStack noLayers;
             uint64_t recomputed = 0;
-            REQUIRE(cre::resmoothRegion(mesh.base(), around, k, coarse, everything,
-                                        {fine, smoothed, frames, detail, fine.positions, noLayers},
-                                        &recomputed));
+            REQUIRE(cumadh::resmoothRegion(mesh.base(), around, k, coarse, everything,
+                                           {fine, smoothed, frames, detail, fine.positions, noLayers},
+                                           &recomputed));
             CHECK(recomputed == fine.positions.size());
             CHECK(sameBits(smoothed, expected));
             CHECK(sameBits(frames, expectedFrames));
@@ -111,29 +111,29 @@ TEST_CASE("Partial re-smoothing: the local stencils equal OpenSubdiv bit for bit
 }
 
 TEST_CASE("Partial re-smoothing: the reach of an edit, in base-face rings", "[core][multires]") {
-    CHECK(cre::resmoothReach(0, 1) == 2);
-    CHECK(cre::resmoothReach(0, 2) == 3);
-    CHECK(cre::resmoothReach(0, 6) == 3);
-    CHECK(cre::resmoothReach(1, 2) == 1);
-    CHECK(cre::resmoothReach(1, 6) == 2);
-    CHECK(cre::resmoothReach(2, 3) == 1);
-    CHECK(cre::resmoothReach(4, 6) == 1);
+    CHECK(cumadh::resmoothReach(0, 1) == 2);
+    CHECK(cumadh::resmoothReach(0, 2) == 3);
+    CHECK(cumadh::resmoothReach(0, 6) == 3);
+    CHECK(cumadh::resmoothReach(1, 2) == 1);
+    CHECK(cumadh::resmoothReach(1, 6) == 2);
+    CHECK(cumadh::resmoothReach(2, 3) == 1);
+    CHECK(cumadh::resmoothReach(4, 6) == 1);
 }
 
 TEST_CASE("Partial re-smoothing: local updates equal full re-smoothing, bit for bit", "[core][multires]") {
     std::mt19937 random(2026);
-    std::vector<cre::test::NamedMesh> meshes = cre::test::manifoldMeshes();
-    meshes.push_back({"large quad sphere", cre::makeQuadSphere(8)}); // regions well under half
+    std::vector<cumadh::test::NamedMesh> meshes = cumadh::test::manifoldMeshes();
+    meshes.push_back({"large quad sphere", cumadh::makeQuadSphere(8)}); // regions well under half
     // Scenarios (not SECTIONs: Catch2 enters a section once per run, not once per mesh).
     for (int scenario = 0; scenario < 4; ++scenario) {
-        for (const cre::test::NamedMesh& named : meshes) {
+        for (const cumadh::test::NamedMesh& named : meshes) {
             INFO(named.name << ", scenario " << scenario);
             MultiresMesh partial(named.mesh);
             MultiresMesh full(named.mesh);
             full.setPartialResmoothing(false);
             for (int k = 0; k < 4; ++k) {
-                REQUIRE(partial.addLevel().status == cre::AddLevelStatus::Added);
-                REQUIRE(full.addLevel().status == cre::AddLevelStatus::Added);
+                REQUIRE(partial.addLevel().status == cumadh::AddLevelStatus::Added);
+                REQUIRE(full.addLevel().status == cumadh::AddLevelStatus::Added);
             }
             // Detail on every level first, so frames and offsets all matter.
             for (std::size_t k = 1; k <= 4; ++k) {
@@ -142,7 +142,7 @@ TEST_CASE("Partial re-smoothing: local updates equal full re-smoothing, bit for 
                 sculptEverything(partial, full, 0.01f / static_cast<float>(k));
             }
             checkSameLevels(partial, full);
-            const cre::ResmoothStats before = partial.resmoothStats();
+            const cumadh::ResmoothStats before = partial.resmoothStats();
             const auto show = [&](std::size_t k) {
                 REQUIRE(partial.setActiveLevel(k));
                 REQUIRE(full.setActiveLevel(k));
@@ -172,7 +172,7 @@ TEST_CASE("Partial re-smoothing: local updates equal full re-smoothing, bit for 
             }
             show(4);
             checkSameLevels(partial, full);
-            const cre::ResmoothStats after = partial.resmoothStats();
+            const cumadh::ResmoothStats after = partial.resmoothStats();
             if (named.name == "large quad sphere") {
                 CHECK(after.partialLevels > before.partialLevels); // the local path really ran
                 CHECK(after.fullLevels == before.fullLevels);
@@ -184,11 +184,11 @@ TEST_CASE("Partial re-smoothing: local updates equal full re-smoothing, bit for 
 
 TEST_CASE("Partial re-smoothing: a non-manifold region falls back to full re-smoothing", "[core][multires]") {
     constexpr uint32_t kCells = 14;
-    MultiresMesh partial(cre::test::makeFin(kCells));
-    MultiresMesh full(cre::test::makeFin(kCells));
+    MultiresMesh partial(cumadh::test::makeFin(kCells));
+    MultiresMesh full(cumadh::test::makeFin(kCells));
     full.setPartialResmoothing(false);
-    REQUIRE(partial.addLevel().status == cre::AddLevelStatus::Added);
-    REQUIRE(full.addLevel().status == cre::AddLevelStatus::Added);
+    REQUIRE(partial.addLevel().status == cumadh::AddLevelStatus::Added);
+    REQUIRE(full.addLevel().status == cumadh::AddLevelStatus::Added);
     const auto moveBaseVertex = [&](uint32_t v) {
         REQUIRE(partial.setActiveLevel(0));
         REQUIRE(full.setActiveLevel(0));
@@ -202,13 +202,13 @@ TEST_CASE("Partial re-smoothing: a non-manifold region falls back to full re-smo
     };
 
     // Far from the fin: the local path.
-    cre::ResmoothStats before = partial.resmoothStats();
-    moveBaseVertex(cre::test::patchVertex(kCells, 11, 11));
+    cumadh::ResmoothStats before = partial.resmoothStats();
+    moveBaseVertex(cumadh::test::patchVertex(kCells, 11, 11));
     CHECK(partial.resmoothStats().partialLevels == before.partialLevels + 1);
     // A vertex of the fin's edge: its region holds the non-manifold edge, so the level is
     // re-smoothed in full, with the same result.
     before = partial.resmoothStats();
-    moveBaseVertex(cre::test::patchVertex(kCells, 2, 2));
+    moveBaseVertex(cumadh::test::patchVertex(kCells, 2, 2));
     CHECK(partial.resmoothStats().fullLevels == before.fullLevels + 1);
     CHECK(partial.resmoothStats().partialLevels == before.partialLevels);
 }

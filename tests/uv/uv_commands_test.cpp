@@ -13,8 +13,8 @@
 
 #include <cstring>
 
-using namespace cre;
-using namespace cre::uv_test;
+using namespace cumadh;
+using namespace cumadh::uv_test;
 
 namespace {
 

@@ -13,7 +13,7 @@
 
 class QWidget;
 
-namespace cre::app {
+namespace cumadh::app {
 
 // How much of a window must lie on a screen's available geometry for it to count as on that
 // screen: a corner this big (or the whole window, if smaller), enough to grab and move it.
@@ -30,7 +30,7 @@ QRect placeOnScreens(const QRect& frame, const QList<QRect>& available, const QR
 
 enum class WindowPlacement {
     AsPlaced,      // first placed by the system
-    PrimaryScreen, // first placed on the primary screen by Cré: scripted runs (smokes, benches)
+    PrimaryScreen, // first placed on the primary screen by Cumadh: scripted runs (smokes, benches)
 };
 
 // Applies placeOnScreens to top-level `window` each time it is shown and when a screen is
@@ -41,4 +41,4 @@ enum class WindowPlacement {
 // show().
 void keepOnScreen(QWidget* window, WindowPlacement placement);
 
-} // namespace cre::app
+} // namespace cumadh::app

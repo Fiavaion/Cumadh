@@ -10,16 +10,16 @@
 
 #include <string>
 
-using namespace cre;
-using namespace cre::sculpt;
+using namespace cumadh;
+using namespace cumadh::sculpt;
 using Catch::Matchers::ContainsSubstring;
 
 namespace {
 
-std::filesystem::path assetsDir() { return std::filesystem::path(CRE_ASSETS_DIR); }
+std::filesystem::path assetsDir() { return std::filesystem::path(CUMADH_ASSETS_DIR); }
 
 std::string indexWith(std::string_view entries, std::string_view kind = "stamp") {
-    return R"({"format": "cre-alpha-library", "version": 1, "kind": ")" + std::string(kind) +
+    return R"({"format": "cumadh-alpha-library", "version": 1, "kind": ")" + std::string(kind) +
            R"(", "entries": [)" + std::string(entries) + "]}";
 }
 
@@ -67,9 +67,10 @@ TEST_CASE("Alpha library: the default stencil library loads", "[stencil][library
 
 TEST_CASE("Alpha library: malformed indexes are rejected with a reason", "[stamp][library]") {
     CHECK_THAT(rejection("[]"), ContainsSubstring("must be a JSON object"));
-    CHECK_THAT(rejection(R"({"format": "cre-brush-library", "version": 1})"),
+    CHECK_THAT(rejection(R"({"format": "cumadh-brush-library", "version": 1})"),
                ContainsSubstring("not an alpha library"));
-    CHECK_THAT(rejection(R"({"format": "cre-alpha-library", "version": 2})"), ContainsSubstring("version"));
+    CHECK_THAT(rejection(R"({"format": "cumadh-alpha-library", "version": 2})"),
+               ContainsSubstring("version"));
     CHECK_THAT(rejection(indexWith("", "brush")), ContainsSubstring("\"kind\""));
     CHECK_THAT(rejection(indexWith(R"({"file": "a.png"})")), ContainsSubstring("entry 1: \"name\""));
     CHECK_THAT(rejection(indexWith(R"({"name": "A", "file": "../a.png"})")),
@@ -90,7 +91,7 @@ TEST_CASE("Alpha library: malformed indexes are rejected with a reason", "[stamp
 }
 
 TEST_CASE("Alpha library: an index naming a missing file fails", "[stamp][library]") {
-    test::TempFolder folder("cre_alpha_missing");
+    test::TempFolder folder("cumadh_alpha_missing");
     REQUIRE(test::writeFile(folder.path() / "index.json", indexWith(R"({"name": "A", "file": "a.png"})")));
     std::string error;
     CHECK_FALSE(loadAlphaFolder(folder.path(), AlphaKind::Stamp, error));
@@ -98,7 +99,7 @@ TEST_CASE("Alpha library: an index naming a missing file fails", "[stamp][librar
 }
 
 TEST_CASE("Alpha library: a user folder without an index lists its images", "[stamp][library]") {
-    test::TempFolder folder("cre_alpha_user");
+    test::TempFolder folder("cumadh_alpha_user");
     for (const char* name : {"b.png", "a.PNG", "a.exr", "notes.txt"}) {
         REQUIRE(test::writeFile(folder.path() / name, "x"));
     }

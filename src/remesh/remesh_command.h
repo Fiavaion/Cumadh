@@ -20,7 +20,7 @@
 #include <string>
 #include <vector>
 
-namespace cre::remesh {
+namespace cumadh::remesh {
 
 class RemeshCommand final : public Command {
   public:
@@ -48,4 +48,4 @@ class RemeshCommand final : public Command {
     std::shared_ptr<void> m_attachment;
 };
 
-} // namespace cre::remesh
+} // namespace cumadh::remesh

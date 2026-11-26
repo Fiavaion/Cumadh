@@ -1,6 +1,6 @@
 #pragma once
 
-// `cre --smoke-paint [--smoke-output <dir>]`: texture painting in the real application
+// `cumadh --smoke-paint [--smoke-output <dir>]`: texture painting in the real application
 // (PRD M4 "Texture painting ... paint layers with blend modes and opacity", "UV-based
 // painting at 4 k / 8 k"; MUDBOX_PARITY §7 paint layers, §9; ADR-019).
 //
@@ -19,7 +19,7 @@
 //   6. a new layer and a green stroke across the red one;
 //   7. the top layer's blend mode set to Multiply (a layer command): the picture changes
 //      where the strokes cross, and the crossing tile on the GPU equals the composite.
-// Then the project round trip with paint (PRD M4 "Paint layers survive .cre save/load
+// Then the project round trip with paint (PRD M4 "Paint layers survive .cumadh save/load
 // bit-exactly", "Export OBJ/FBX with maps"; ADR-020 "Paint source", ADR-021;
 // smoke_paint_project.cpp):
 //   8. the M2 B2 rule for paint: while a paint stroke is held down, Save, Open, New and
@@ -53,7 +53,7 @@
 #include <utility>
 #include <vector>
 
-namespace cre::app {
+namespace cumadh::app {
 
 struct PaintObject;
 
@@ -140,4 +140,4 @@ class PaintSmokeTest final : public QObject {
     ProjectRun m_project;
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

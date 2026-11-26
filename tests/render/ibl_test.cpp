@@ -13,9 +13,9 @@
 #include <numbers>
 
 using Catch::Matchers::WithinAbs;
-using cre::Vec2;
-using cre::Vec3;
-using namespace cre::render;
+using cumadh::Vec2;
+using cumadh::Vec3;
+using namespace cumadh::render;
 
 namespace {
 
@@ -112,7 +112,7 @@ TEST_CASE("IBL: the equirectangular mapping", "[render][ibl]") {
     for (const Vec3& d : someNormals()) {
         equirectOfDirection(d, u, v);
         const Vec3 back = directionOfEquirect(u, v);
-        CHECK_THAT(cre::dot(back, d), WithinAbs(1.0f, 1e-5f));
+        CHECK_THAT(cumadh::dot(back, d), WithinAbs(1.0f, 1e-5f));
     }
 }
 
@@ -135,7 +135,7 @@ TEST_CASE("IBL: the irradiance of a constant environment is the constant", "[ren
 TEST_CASE("IBL: the irradiance of a linear sky matches the cosine convolution", "[render][ibl]") {
     // L(w) = 1 + w.y: irradiance / pi = 1 + (2/3) n.y (the cosine lobe convolved with a
     // linear function scales it by 2/3).
-    cre::render::EquirectImage sky = constantEnvironment(256, 128, {});
+    cumadh::render::EquirectImage sky = constantEnvironment(256, 128, {});
     for (int y = 0; y < sky.height; ++y) {
         for (int x = 0; x < sky.width; ++x) {
             const Vec3 d = directionOfEquirect((x + 0.5f) / sky.width, (y + 0.5f) / sky.height);
@@ -169,9 +169,9 @@ TEST_CASE("IBL: prefiltering a constant environment leaves it constant at every 
 }
 
 TEST_CASE("IBL: a rough prefilter blurs a bright spot that a mirror keeps sharp", "[render][ibl]") {
-    cre::render::EquirectImage sky = constantEnvironment(128, 64, {});
+    cumadh::render::EquirectImage sky = constantEnvironment(128, 64, {});
     sky.texels[32 * 128 + 64] = {1000.0f, 1000.0f, 1000.0f}; // a sun at the -Z horizon
-    const std::vector<cre::render::EquirectImage> mips = equirectMips(sky);
+    const std::vector<cumadh::render::EquirectImage> mips = equirectMips(sky);
     const Vec3 atSun = directionOfEquirect(64.5f / 128, 32.5f / 64);
     const Vec3 away = directionOfEquirect(80.5f / 128, 32.5f / 64); // 45 degrees off
     const float sharpAtSun = prefilterGgx(mips, atSun, 0.05f, 256).x;
@@ -224,8 +224,8 @@ TEST_CASE("IBL: the BRDF texture holds the table at texel centres", "[render][ib
 
 TEST_CASE("IBL: environment images are decoded and reduced", "[render][ibl]") {
     std::string error;
-    std::optional<cre::Image> srgb =
-        cre::Image::create(8, 4, 3, cre::PixelType::UInt8, error, cre::ColorSpace::Srgb);
+    std::optional<cumadh::Image> srgb =
+        cumadh::Image::create(8, 4, 3, cumadh::PixelType::UInt8, error, cumadh::ColorSpace::Srgb);
     REQUIRE(srgb);
     for (int y = 0; y < 4; ++y) {
         for (int x = 0; x < 8; ++x) {
@@ -240,7 +240,7 @@ TEST_CASE("IBL: environment images are decoded and reduced", "[render][ibl]") {
     CHECK(decoded->height == 2);
     CHECK_THAT(decoded->at(1, 1).y, WithinAbs(0.5029f, 1e-3f));
 
-    std::optional<cre::Image> square = cre::Image::create(8, 8, 1, cre::PixelType::Float32, error);
+    std::optional<cumadh::Image> square = cumadh::Image::create(8, 8, 1, cumadh::PixelType::Float32, error);
     REQUIRE(square);
     CHECK_FALSE(equirectFromImage(*square, 1024, error));
     CHECK(error.find("twice as wide") != std::string::npos);

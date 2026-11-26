@@ -1,6 +1,6 @@
 #pragma once
 
-// Keyboard and accessibility checks on the real widgets, run by `cre --smoke-nav`
+// Keyboard and accessibility checks on the real widgets, run by `cumadh --smoke-nav`
 // (.claude/rules/accessibility.md: "no keyboard traps", "a visible focus indicator on
 // every focusable widget", PRD §5 "all commands reachable by keyboard").
 //
@@ -19,7 +19,7 @@
 
 class QWidget;
 
-namespace cre::app {
+namespace cumadh::app {
 
 class MainWindow;
 
@@ -35,4 +35,4 @@ QStringList duplicateMnemonics(QWidget* window);
 // item_focus_<name>_<focused|unfocused>.png and the main window as main_window_<theme>.png.
 QStringList runUiChecks(MainWindow* window, const QString& outputDirectory, QStringList& notes);
 
-} // namespace cre::app
+} // namespace cumadh::app

@@ -7,7 +7,7 @@
 
 #include "paint/ops/paint_op.h"
 
-namespace cre::paint {
+namespace cumadh::paint {
 
 class EraserOp final : public PaintOp {
   public:
@@ -17,4 +17,4 @@ class EraserOp final : public PaintOp {
     Rgba source(const TexelPoint& /*texel*/) const override { return {}; }
 };
 
-} // namespace cre::paint
+} // namespace cumadh::paint

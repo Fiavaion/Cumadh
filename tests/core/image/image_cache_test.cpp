@@ -9,7 +9,7 @@
 #include <memory>
 #include <string>
 
-using namespace cre;
+using namespace cumadh;
 
 namespace {
 

@@ -17,8 +17,8 @@
 #include <vector>
 
 using Catch::Matchers::ContainsSubstring;
-using cre::Mesh;
-using cre::Vec3;
+using cumadh::Mesh;
+using cumadh::Vec3;
 
 namespace {
 
@@ -83,7 +83,7 @@ std::string binaryCube(std::string_view header) {
 
 // The cube must come back welded: 8 shared vertices, 12 triangles, each triangle still
 // at its original corner positions in its original winding.
-void checkWeldedCube(const cre::io::MeshReadResult& result) {
+void checkWeldedCube(const cumadh::io::MeshReadResult& result) {
     REQUIRE(result.ok());
     const Mesh& mesh = result.mesh;
     CHECK(mesh.vertexCount() == 8);
@@ -101,16 +101,16 @@ void checkWeldedCube(const cre::io::MeshReadResult& result) {
 } // namespace
 
 TEST_CASE("STL: ASCII cube is welded to 8 vertices and 12 triangles", "[io][stl]") {
-    checkWeldedCube(cre::io::readStl(asciiCube()));
+    checkWeldedCube(cumadh::io::readStl(asciiCube()));
 }
 
 TEST_CASE("STL: binary cube is welded to 8 vertices and 12 triangles", "[io][stl]") {
-    checkWeldedCube(cre::io::readStl(binaryCube("binary STL written by stl_test")));
+    checkWeldedCube(cumadh::io::readStl(binaryCube("binary STL written by stl_test")));
 }
 
 TEST_CASE("STL: a binary file whose header starts with 'solid' is still binary", "[io][stl]") {
     // Many exporters do this; the size-from-count check must win over the keyword.
-    checkWeldedCube(cre::io::readStl(binaryCube("solid cube (but binary)")));
+    checkWeldedCube(cumadh::io::readStl(binaryCube("solid cube (but binary)")));
 }
 
 TEST_CASE("STL: +0 and -0 weld; nearly equal positions do not", "[io][stl]") {
@@ -122,7 +122,7 @@ TEST_CASE("STL: +0 and -0 weld; nearly equal positions do not", "[io][stl]") {
                              "vertex -0 0 0\nvertex 1.0000001 0 0\nvertex 0 1 -0\n"
                              "endloop\nendfacet\n"
                              "endsolid s\n";
-    const auto result = cre::io::readStl(text);
+    const auto result = cumadh::io::readStl(text);
     REQUIRE(result.ok());
     CHECK(result.mesh.vertexCount() == 4); // only 1.0000001 is new
     CHECK(result.mesh.faceCount() == 2);
@@ -131,36 +131,36 @@ TEST_CASE("STL: +0 and -0 weld; nearly equal positions do not", "[io][stl]") {
 TEST_CASE("STL: truncated and malformed files are errors", "[io][stl]") {
     std::string truncated = binaryCube("binary");
     truncated.resize(truncated.size() - 50);
-    CHECK_THAT(cre::io::readStl(truncated).error,
+    CHECK_THAT(cumadh::io::readStl(truncated).error,
                ContainsSubstring("truncated") && ContainsSubstring("12 triangles"));
 
-    CHECK_THAT(cre::io::readStl("tiny").error, ContainsSubstring("not an STL file"));
-    CHECK_THAT(cre::io::readStl("solid s\nfacet normal 0 0 1\nouter loop\nvertex 1 2\n").error,
+    CHECK_THAT(cumadh::io::readStl("tiny").error, ContainsSubstring("not an STL file"));
+    CHECK_THAT(cumadh::io::readStl("solid s\nfacet normal 0 0 1\nouter loop\nvertex 1 2\n").error,
                ContainsSubstring("line 4") && ContainsSubstring("three numbers"));
-    CHECK_THAT(cre::io::readStl("solid s\nfacet normal 0 0 1\nouter loop\nvertex 0 0 0\n").error,
+    CHECK_THAT(cumadh::io::readStl("solid s\nfacet normal 0 0 1\nouter loop\nvertex 0 0 0\n").error,
                ContainsSubstring("end of file"));
-    CHECK_THAT(cre::io::readStl("solid s\nouter loop\nvertex 0 0 0\nvertex 1 0 0\nendloop\n").error,
+    CHECK_THAT(cumadh::io::readStl("solid s\nouter loop\nvertex 0 0 0\nvertex 1 0 0\nendloop\n").error,
                ContainsSubstring("line 5") && ContainsSubstring("three vertices"));
-    CHECK_THAT(cre::io::readStl("solid s\nvertex 0 0 0\n").error, ContainsSubstring("outside"));
-    CHECK_THAT(cre::io::readStl("solid s\nfacet banana\n").error, ContainsSubstring("facet normal"));
-    CHECK_THAT(cre::io::readStl("solid s\nwibble\n").error, ContainsSubstring("unknown keyword 'wibble'"));
+    CHECK_THAT(cumadh::io::readStl("solid s\nvertex 0 0 0\n").error, ContainsSubstring("outside"));
+    CHECK_THAT(cumadh::io::readStl("solid s\nfacet banana\n").error, ContainsSubstring("facet normal"));
+    CHECK_THAT(cumadh::io::readStl("solid s\nwibble\n").error, ContainsSubstring("unknown keyword 'wibble'"));
 
     // A truncated binary file that starts with "solid" fails the size check, so it is
     // read as ASCII, which then fails on its binary bytes rather than succeeding.
     std::string truncatedSolid = binaryCube("solid cube");
     truncatedSolid.resize(truncatedSolid.size() - 50);
-    CHECK_FALSE(cre::io::readStl(truncatedSolid).ok());
+    CHECK_FALSE(cumadh::io::readStl(truncatedSolid).ok());
 }
 
 TEST_CASE("STL: loads from a file", "[io][stl]") {
-    const cre::test::TempFile file("cre_stl_load", ".stl");
-    REQUIRE(cre::test::writeFile(file.path(), binaryCube("solid")));
-    checkWeldedCube(cre::io::loadStlFile(file.path()));
+    const cumadh::test::TempFile file("cumadh_stl_load", ".stl");
+    REQUIRE(cumadh::test::writeFile(file.path(), binaryCube("solid")));
+    checkWeldedCube(cumadh::io::loadStlFile(file.path()));
 }
 
 TEST_CASE("STL: non-finite positions are refused", "[io][stl]") {
-    CHECK_THAT(cre::io::readStl("solid s\nfacet normal 0 0 1\nouter loop\nvertex 0 0 0\nvertex inf 0 0\n"
-                                "vertex 0 1 0\nendloop\nendfacet\nendsolid s\n")
+    CHECK_THAT(cumadh::io::readStl("solid s\nfacet normal 0 0 1\nouter loop\nvertex 0 0 0\nvertex inf 0 0\n"
+                                   "vertex 0 1 0\nendloop\nendfacet\nendsolid s\n")
                    .error,
                ContainsSubstring("line 5") && ContainsSubstring("not a finite number"));
 
@@ -170,7 +170,7 @@ TEST_CASE("STL: non-finite positions are refused", "[io][stl]") {
     const float nan = std::numeric_limits<float>::quiet_NaN();
     const auto bytes = std::bit_cast<std::array<char, 4>>(nan);
     std::copy(bytes.begin(), bytes.end(), binary.begin() + static_cast<std::ptrdiff_t>(offset + 4));
-    const auto result = cre::io::readStl(binary);
+    const auto result = cumadh::io::readStl(binary);
     CHECK_THAT(result.error, ContainsSubstring("triangle 5") && ContainsSubstring("not a finite number"));
     CHECK(result.mesh.positions.empty());
 }

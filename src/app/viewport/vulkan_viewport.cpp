@@ -20,7 +20,7 @@
 #include <string>
 #include <utility>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 constexpr float kDegrees = 3.14159265359f / 180.0f;
@@ -635,4 +635,4 @@ std::vector<double> VulkanViewport::takeGpuFrameTimes() {
     return m_renderThread ? m_renderThread->takeGpuFrameTimes() : std::vector<double>{};
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

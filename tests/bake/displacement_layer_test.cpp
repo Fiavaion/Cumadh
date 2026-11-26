@@ -1,5 +1,5 @@
 // Displacement Map -> Sculpt Layer (src/bake/displacement_layer.h, ADR-031; MUDBOX_PARITY
-// §6 "import applies a scalar/vector map back to a level as a new layer"): Cré's own maps
+// §6 "import applies a scalar/vector map back to a level as a new layer"): Cumadh's own maps
 // re-imported onto the same base give back the surface they were extracted from, the
 // midpoint, scale, seam and UDIM rules on analytic cases, the refusals, and the command's
 // bit-exact undo and redo.
@@ -24,8 +24,8 @@
 #include <tuple>
 #include <vector>
 
-using namespace cre;
-using namespace cre::bake;
+using namespace cumadh;
+using namespace cumadh::bake;
 
 namespace {
 
@@ -111,8 +111,8 @@ bool near(Vec3 a, Vec3 b, float tolerance = 1e-5f) { return length(a - b) <= tol
 
 } // namespace
 
-// The tolerance: PRD M4's bar for a renderer applying a Cré map is 0.5 % of the bounding-box
-// diagonal (max). Cré applying its own map uses the same surface, frames and correspondence
+// The tolerance: PRD M4's bar for a renderer applying a Cumadh map is 0.5 % of the bounding-box
+// diagonal (max). Cumadh applying its own map uses the same surface, frames and correspondence
 // as the extraction, so what is left is the texel grid alone: bilinear reading of a map whose
 // texels are means over their area, and padded texels at the island borders. On the
 // validation asset at 1024 x 1024 that measures well under a tenth of the bar (logged

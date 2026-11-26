@@ -1,7 +1,7 @@
 // The GPU painter's CPU half (ARCHITECTURE ADR-023): the tile cache, the packed pass, and a
 // GPU stroke's bookkeeping (slots, batches, readbacks while it goes on, pen-up) against the CPU
 // stroke, with a stand-in for the GPU that answers every readback with the CPU reference's
-// tiles. The shaders themselves are checked against the CPU by `cre --smoke-gpu-paint`.
+// tiles. The shaders themselves are checked against the CPU by `cumadh --smoke-gpu-paint`.
 
 #include "core/math/worker_pool.h"
 #include "paint/gpu_paint_pass.h"
@@ -18,7 +18,7 @@
 #include <map>
 #include <vector>
 
-namespace cre::paint {
+namespace cumadh::paint {
 namespace {
 
 using test::makeFixture;
@@ -426,4 +426,4 @@ TEST_CASE("GPU stroke: a failed readback stops the stroke at its next batch", "[
 }
 
 } // namespace
-} // namespace cre::paint
+} // namespace cumadh::paint

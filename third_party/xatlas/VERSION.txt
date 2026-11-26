@@ -1,7 +1,7 @@
 xatlas, from https://github.com/jpcy/xatlas at commit f700c7790aaa030e794b52ba7791a05c085faf0c
-(2022-07-26, the head of master; the project has no release tags), with Cré's light fork
+(2022-07-26, the head of master; the project has no release tags), with Cumadh's light fork
 applied (FORK.md). Licence: MIT (see LICENSE; also credits thekla_atlas, MIT, and NVIDIA).
-Built by src/uv/CMakeLists.txt as cre_xatlas. vcpkg has no xatlas port at our baseline.
+Built by src/uv/CMakeLists.txt as cumadh_xatlas. vcpkg has no xatlas port at our baseline.
 
 SHA-256 of the upstream files as fetched (before the fork; line endings were CRLF upstream and
 are LF here):
@@ -10,5 +10,5 @@ d31ab485ac826753aa404085122c2fa9522d51436d2ce76f59c24344e5129616  source/xatlas/
 e5a169df33973d376510bbf384cd9eb3cf44278bd6f4bedfc2fff5403f03dde2  LICENSE
 
 To update: take the two source files and LICENSE from a newer upstream commit, re-apply the
-changes FORK.md lists (each is marked "Cré fork" in the code), update this file, and run the
-uv tests (cre_headless "[uv]").
+changes FORK.md lists (each is marked "Cumadh fork" in the code), update this file, and run the
+uv tests (cumadh_headless "[uv]").

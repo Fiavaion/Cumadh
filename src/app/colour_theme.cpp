@@ -7,7 +7,7 @@
 #include <QTimer>
 #include <QWidget>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 bool g_fallbackActive = false;
@@ -161,4 +161,4 @@ QPalette fallbackPalette(Qt::ColorScheme scheme) {
     return palette;
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

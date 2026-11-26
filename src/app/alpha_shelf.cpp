@@ -19,7 +19,7 @@
 #include <utility>
 #include <vector>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 // The SHA-256 of the bytes of the file at path; empty when it cannot be read.
@@ -36,17 +36,17 @@ QByteArray contentHash(const QString& path) {
 
 QString defaultAssetsDirectory() {
     // Where each layout puts the assets, relative to the executable's folder
-    // (cmake/CreInstall.cmake, ADR-027 and ADR-029).
+    // (cmake/CumadhInstall.cmake, ADR-027 and ADR-029).
     const QDir executableDir(QCoreApplication::applicationDirPath());
-    for (const QString& relative : {QStringLiteral("assets"),                 // Windows, every build tree
-                                    QStringLiteral("../Resources/assets"),    // Cre.app/Contents/MacOS
-                                    QStringLiteral("../share/cre/assets")}) { // Linux, <prefix>/bin
+    for (const QString& relative : {QStringLiteral("assets"),                    // Windows, every build tree
+                                    QStringLiteral("../Resources/assets"),       // Cumadh.app/Contents/MacOS
+                                    QStringLiteral("../share/cumadh/assets")}) { // Linux, <prefix>/bin
         const QString candidate = QDir::cleanPath(executableDir.filePath(relative));
         if (QFileInfo::exists(candidate)) {
             return candidate;
         }
     }
-    return QStringLiteral(CRE_SOURCE_ASSETS_DIR);
+    return QStringLiteral(CUMADH_SOURCE_ASSETS_DIR);
 }
 
 std::shared_ptr<const sculpt::AlphaImage> decodeAlphaImage(const QString& path, QString* error) {
@@ -54,7 +54,7 @@ std::shared_ptr<const sculpt::AlphaImage> decodeAlphaImage(const QString& path, 
     if (!read.ok()) {
         spdlog::info("{}", read.error);
         if (error != nullptr) {
-            *error = QCoreApplication::translate("AlphaShelf", "%1 is not an image Cré can read")
+            *error = QCoreApplication::translate("AlphaShelf", "%1 is not an image Cumadh can read")
                          .arg(QFileInfo(path).fileName());
         }
         return nullptr;
@@ -233,4 +233,4 @@ QStringList AlphaShelf::addUserImages(const QStringList& files, QString* error) 
     return added;
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

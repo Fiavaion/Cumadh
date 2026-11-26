@@ -1,6 +1,6 @@
 #pragma once
 
-// Helpers for tests that write, damage and reopen .cre files (io/project, ADR-020):
+// Helpers for tests that write, damage and reopen .cumadh files (io/project, ADR-020):
 // reading and writing raw bytes, rewriting an archive with some entries replaced or left
 // out, the manifest as JSON, a saved test project, and checking a refusal's message.
 
@@ -20,7 +20,7 @@
 #include <string>
 #include <vector>
 
-namespace cre::project_test {
+namespace cumadh::project_test {
 
 using test::TempFile;
 
@@ -87,7 +87,7 @@ struct Saved {
     Scene scene = makeScene();
     io::ProjectSettings settings = makeSettings();
     std::unique_ptr<paint::PaintDocument> paint = makePaint();
-    TempFile file{"cre_project", ".cre"};
+    TempFile file{"cumadh_project", ".cumadh"};
 
     Saved() {
         io::ProjectSave save{&scene, settings, {paint.get(), nullptr}};
@@ -106,4 +106,4 @@ inline void requireRefused(const std::filesystem::path& path, const std::string&
     CHECK(result.error.find(what) != std::string::npos);
 }
 
-} // namespace cre::project_test
+} // namespace cumadh::project_test

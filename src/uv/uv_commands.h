@@ -31,11 +31,11 @@
 #include <string>
 #include <vector>
 
-namespace cre {
+namespace cumadh {
 class MultiresMesh;
 }
 
-namespace cre::uv {
+namespace cumadh::uv {
 
 class AutoUvCommand final : public Command {
   public:
@@ -91,4 +91,4 @@ std::vector<float> maskFromFreeze(const MultiresMesh& mesh, std::size_t level);
 // (a FreezeDelta, label "Load ... into freeze"), or null if nothing would change.
 std::unique_ptr<Command> loadMaskIntoFreeze(MultiresMesh& mesh, std::span<const float> mask, UvMask which);
 
-} // namespace cre::uv
+} // namespace cumadh::uv

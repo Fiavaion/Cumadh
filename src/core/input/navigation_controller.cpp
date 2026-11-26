@@ -2,7 +2,7 @@
 
 #include <cmath>
 
-namespace cre::input {
+namespace cumadh::input {
 
 bool NavigationController::press(MouseButton button, Modifiers modifiers, Vec2 position) {
     if (m_active) {
@@ -72,4 +72,4 @@ bool NavigationController::wheel(float notches, Modifiers modifiers, Vec2 cursor
     return true;
 }
 
-} // namespace cre::input
+} // namespace cumadh::input

@@ -13,13 +13,13 @@
 //                 Displacement; 3 or more: vector, absolute tangent, unless the name
 //                 says which space)
 //   Type          Displacement (scalar, along the normal) or Vector Displacement in
-//                 absolute tangent, relative tangent (Cré's own) or object/world space
+//                 absolute tangent, relative tangent (Cumadh's own) or object/world space
 //   Midpoint      the map value that means "no displacement": 0 for 32-bit maps, 0.5 for
 //                 most 8 and 16-bit ones
 //   Scale         what one unit of the map is in object units (negative inverts)
-//   Made on level the level the map was extracted against (Mudbox and Cré: level 0)
+//   Made on level the level the map was extracted against (Mudbox and Cumadh: level 0)
 //   Apply to level  the level the new layer goes on (above the base and that level)
-//   Smooth UVs    as at extraction ("Smooth Target UVs", on by default in Mudbox and Cré)
+//   Smooth UVs    as at extraction ("Smooth Target UVs", on by default in Mudbox and Cumadh)
 //   Layer name    the new layer's name (the file's name unless typed)
 //
 // Every field has a label with a mnemonic as its buddy, so each is reachable by keyboard
@@ -40,7 +40,7 @@ class QLineEdit;
 class QPushButton;
 class QSpinBox;
 
-namespace cre::app {
+namespace cumadh::app {
 
 struct DisplacementImportRequest {
     std::size_t object = 0;
@@ -97,4 +97,4 @@ class DisplacementImportDialog final : public QDialog {
     QPushButton* m_import = nullptr;
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

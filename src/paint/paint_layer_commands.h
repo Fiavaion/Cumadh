@@ -30,7 +30,7 @@
 #include <string>
 #include <vector>
 
-namespace cre::paint {
+namespace cumadh::paint {
 
 // Adds an empty layer on top of `stack`.
 class AddPaintLayer final : public Command {
@@ -164,4 +164,4 @@ class SetPaintLayerProperties final : public Command {
     std::string m_label;
 };
 
-} // namespace cre::paint
+} // namespace cumadh::paint

@@ -2,14 +2,14 @@
 
 // The default matcap, generated procedurally (MUDBOX_PARITY §10: matcap shading).
 //
-// A matcap is a picture of a lit sphere. Cré draws its own instead of shipping an
+// A matcap is a picture of a lit sphere. Cumadh draws its own instead of shipping an
 // image, so no third-party artwork is involved (CLAUDE.md: never copy Autodesk or
 // Maxon assets). The matcap library of later milestones loads images from files.
 
 #include <cstdint>
 #include <vector>
 
-namespace cre::render {
+namespace cumadh::render {
 
 struct MatcapImage {
     uint32_t size = 0;         // width = height
@@ -21,4 +21,4 @@ struct MatcapImage {
 // repeat the nearest rim colour, so filtering at the edge never picks up black.
 MatcapImage generateClayMatcap(uint32_t size);
 
-} // namespace cre::render
+} // namespace cumadh::render

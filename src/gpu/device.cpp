@@ -11,11 +11,11 @@
 #include <utility>
 #include <vector>
 
-namespace cre::gpu {
+namespace cumadh::gpu {
 namespace {
 
 // Large enough that a 20 M-triangle mesh uploads in a few dozen chunks, small enough
-// to be a negligible share of memory on any GPU Cré supports.
+// to be a negligible share of memory on any GPU Cumadh supports.
 constexpr VkDeviceSize kStagingBytes = 64ull * 1024 * 1024;
 
 } // namespace
@@ -31,7 +31,7 @@ std::unique_ptr<Device> Device::create(const DeviceCreateInfo& info, std::string
     const uint32_t api = device->m_properties.apiVersion;
     if (api < VK_API_VERSION_1_3) {
         error = "the GPU driver supports Vulkan " + std::to_string(VK_API_VERSION_MAJOR(api)) + "." +
-                std::to_string(VK_API_VERSION_MINOR(api)) + "; Cré needs 1.3";
+                std::to_string(VK_API_VERSION_MINOR(api)) + "; Cumadh needs 1.3";
         return nullptr;
     }
     if (!device->m_vk.load(device->m_vki.vkGetDeviceProcAddr, info.device, error)) {
@@ -496,4 +496,4 @@ VkDeviceSize Device::largestDeviceLocalHeap() const {
     return largest;
 }
 
-} // namespace cre::gpu
+} // namespace cumadh::gpu

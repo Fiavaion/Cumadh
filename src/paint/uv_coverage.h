@@ -21,12 +21,12 @@
 #include <map>
 #include <vector>
 
-namespace cre {
+namespace cumadh {
 struct Mesh;
 class WorkerPool;
-} // namespace cre
+} // namespace cumadh
 
-namespace cre::paint {
+namespace cumadh::paint {
 
 class UvCoverage {
   public:
@@ -64,4 +64,4 @@ class UvCoverage {
     std::map<int, std::vector<uint64_t>> m_bits; // UDIM -> per tile 64 words
 };
 
-} // namespace cre::paint
+} // namespace cumadh::paint

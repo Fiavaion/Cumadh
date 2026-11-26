@@ -25,7 +25,7 @@
 #include <cstdint>
 #include <vector>
 
-namespace cre {
+namespace cumadh {
 
 struct Mesh;
 
@@ -51,4 +51,4 @@ class BaseBvh {
     std::vector<uint32_t> m_rankOfFace;
 };
 
-} // namespace cre
+} // namespace cumadh

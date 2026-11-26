@@ -24,7 +24,7 @@
 class QComboBox;
 class QSpinBox;
 
-namespace cre::app {
+namespace cumadh::app {
 
 class AutoUvDialog final : public QDialog {
     Q_OBJECT
@@ -47,4 +47,4 @@ class AutoUvDialog final : public QDialog {
     QSpinBox* m_strength = nullptr;
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

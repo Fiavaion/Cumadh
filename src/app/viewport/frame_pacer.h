@@ -26,7 +26,7 @@
 
 #include <cstdint>
 
-namespace cre::app {
+namespace cumadh::app {
 
 class FramePacer {
   public:
@@ -67,4 +67,4 @@ class FramePacer {
     bool m_hasStroked = false;
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

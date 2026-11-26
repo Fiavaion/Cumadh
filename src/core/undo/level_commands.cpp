@@ -4,7 +4,7 @@
 
 #include <utility>
 
-namespace cre {
+namespace cumadh {
 namespace {
 
 // Shows `index` after a level command, re-smoothing stale levels up to it.
@@ -138,4 +138,4 @@ std::size_t DeleteLowerLevelsCommand::byteSize() const {
 
 void DeleteLowerLevelsCommand::collectChanges(std::vector<MeshChange>& out) const { wholeMesh(m_mesh, out); }
 
-} // namespace cre
+} // namespace cumadh

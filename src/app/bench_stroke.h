@@ -1,6 +1,6 @@
 #pragma once
 
-// `cre --bench-stroke <faces> [--bench-strokes <n>]`: brush latency through the whole
+// `cumadh --bench-stroke <faces> [--bench-strokes <n>]`: brush latency through the whole
 // stroke pipeline (PRD §5 and M2: "Brush latency <= 16 ms at 5 M polys on active level";
 // ARCHITECTURE §3), measured from pen sample to uploaded patch.
 //
@@ -45,7 +45,7 @@
 #include <cstdint>
 #include <vector>
 
-namespace cre::app {
+namespace cumadh::app {
 
 class MainWindow;
 
@@ -115,4 +115,4 @@ class StrokeBenchmark final : public QObject {
     bool m_finished = false;
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

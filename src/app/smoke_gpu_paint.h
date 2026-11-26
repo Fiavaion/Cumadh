@@ -1,6 +1,6 @@
 #pragma once
 
-// `cre --smoke-gpu-paint`: GPU texture painting against the CPU reference (PRD M4 "8 k paint
+// `cumadh --smoke-gpu-paint`: GPU texture painting against the CPU reference (PRD M4 "8 k paint
 // stroke latency <= 32 ms" by the GPU; ARCHITECTURE ADR-023 (c), its pre-registered
 // tolerance). Runs in the real application, so the render thread's paint engine does the
 // work exactly as for a user's stroke; needs a Vulkan 1.3 device that paints on the GPU
@@ -35,7 +35,7 @@
 
 #include <vector>
 
-namespace cre::app {
+namespace cumadh::app {
 
 class MainWindow;
 class VulkanViewport;
@@ -73,4 +73,4 @@ class GpuPaintSmokeTest final : public QObject {
     QTimer m_watchdog;
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

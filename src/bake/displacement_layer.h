@@ -4,11 +4,11 @@
 // subdivision level as a new sculpt layer (MUDBOX_PARITY §6 "Vector displacement
 // round-trip: ... import applies a scalar/vector map back to a level as a new layer";
 // ADR-031). The inverse of map extraction (bake_maps.h) with the same conventions, so a
-// map Cré extracted from level L against level B re-imports onto level L of the same base
+// map Cumadh extracted from level L against level B re-imports onto level L of the same base
 // as the detail it was extracted from.
 //
 // The surface the map is applied against is the one it was extracted against (ADR-016,
-// "Smooth Target Model" on): level B's final positions subdivided L - B times by Cré's own
+// "Smooth Target Model" on): level B's final positions subdivided L - B times by Cumadh's own
 // Catmull-Clark, UVs smoothed or linear as at extraction (target_surface.h). It has level
 // L's topology vertex for vertex, so each vertex of level L reads the map at its own UVs:
 //
@@ -61,11 +61,11 @@
 #include <span>
 #include <string>
 
-namespace cre {
+namespace cumadh {
 class MultiresMesh;
 }
 
-namespace cre::bake {
+namespace cumadh::bake {
 
 enum class DisplacementKind : uint8_t { Scalar, Vector };
 
@@ -129,4 +129,4 @@ class ImportLayerCommand final : public LayerCommand {
     std::size_t m_index = 0;
 };
 
-} // namespace cre::bake
+} // namespace cumadh::bake

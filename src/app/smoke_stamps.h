@@ -1,6 +1,6 @@
 #pragma once
 
-// `cre --smoke-stamps [--smoke-output <dir>]`: stamps, stencils and brush presets in the
+// `cumadh --smoke-stamps [--smoke-output <dir>]`: stamps, stencils and brush presets in the
 // real application (MUDBOX_PARITY §5, §8 Q and S; PRD M3), and two UI fixes that came
 // with them. Runs from Qt's test locations, with the user's stamp, stencil and preset
 // folders emptied first. In order:
@@ -40,7 +40,7 @@
 
 #include <vector>
 
-namespace cre::app {
+namespace cumadh::app {
 
 class MainWindow;
 
@@ -85,4 +85,4 @@ class StampsSmokeTest final : public QObject {
     QStringList m_notes;
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

@@ -33,7 +33,7 @@
 
 #include <cstdint>
 
-namespace cre::bake {
+namespace cumadh::bake {
 
 // A hash of the values that identify one texel sample, for its direction rotation.
 uint64_t sampleSeed(uint64_t seed, uint32_t udim, uint32_t x, uint32_t y, uint32_t sample);
@@ -48,4 +48,4 @@ float ambientOcclusion(const SourceSurface& source, const SourcePoint& at, uint3
 float cavity(const SourceSurface& source, const SourcePoint& at, uint32_t rays, float reach, float bias,
              uint64_t seed);
 
-} // namespace cre::bake
+} // namespace cumadh::bake

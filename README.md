@@ -1,10 +1,11 @@
-# Cré
+# Cumadh
 
 Free, open-source digital sculpting. A from-scratch replacement for the discontinued
 Autodesk Mudbox, with ZBrush-class quad remeshing and automatic UVs, built for art and
 design students on Windows, macOS and Linux.
 
-*Cré* is Irish for clay. Working codename; rename freely.
+*Cumadh* is Irish for shaping or forming. Until 2026-11-25 it was called *Cré* (clay); its
+`.cre` projects and `cre-*` settings files still open (ARCHITECTURE ADR-033).
 
 ## Status
 
@@ -36,7 +37,7 @@ viewport. Current state and open items: `docs/STATUS.md`. Milestone plan: `docs/
   sample bit-identical) and on Mesa's lavapipe software driver (within the pre-registered
   tolerance of ADR-023); other GPUs are expected to agree within that tolerance but have not
   been measured, nor has their latency. GPUs that cannot run the paint shaders paint on the
-  CPU, and so does `cre --paint-cpu`.
+  CPU, and so does `cumadh --paint-cpu`.
 - GPU painting uses up to half the GPU's memory, all channels together (an 8 k layer fully
   painted is 256 MB in 8-bit RGBA, 1 GB in float); a stroke that needs more is painted on the
   CPU, with a message saying so.
@@ -49,7 +50,7 @@ Clang on macOS, GCC on Linux), Ninja on macOS/Linux, a Vulkan-capable GPU driver
 point at your vcpkg checkout; the presets load its toolchain from there.
 
 ```
-git clone <repo> cre && cd cre
+git clone <repo> cumadh && cd cumadh
 cmake --preset windows-msvc-debug     # or macos-clang-debug / linux-gcc-debug
 cmake --build --preset windows-msvc-debug
 ctest --preset windows-msvc-debug
@@ -62,7 +63,7 @@ cache and take seconds. To use an already-installed Qt 6.7+ instead, configure w
 The Qt must be built with Vulkan support; the official prebuilt macOS Qt is not, so on
 macOS use the vcpkg-built Qt.
 
-`cre --smoke` opens the viewport, checks that it clears to the expected colour, and
+`cumadh --smoke` opens the viewport, checks that it clears to the expected colour, and
 exits 0 on success.
 
 ## Licence

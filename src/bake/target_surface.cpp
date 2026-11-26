@@ -5,7 +5,7 @@
 #include <cmath>
 #include <utility>
 
-namespace cre::bake {
+namespace cumadh::bake {
 
 bool refineUVsLinearly(const Mesh& coarse, const std::vector<Vec2>& coarseUVs, const Mesh& fine,
                        std::vector<Vec2>& fineUVs) {
@@ -126,4 +126,4 @@ TargetSample sampleTarget(const TargetSurface& surface, uint32_t triangle, Vec3 
     return s;
 }
 
-} // namespace cre::bake
+} // namespace cumadh::bake

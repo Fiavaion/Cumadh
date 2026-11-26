@@ -8,7 +8,7 @@
 
 #include <cmath>
 
-namespace cre {
+namespace cumadh {
 
 struct Vec2 {
     float x = 0.0f;
@@ -66,4 +66,4 @@ inline Vec3 normalize(Vec3 a) {
     return len > 0.0f ? a / len : Vec3{};
 }
 
-} // namespace cre
+} // namespace cumadh

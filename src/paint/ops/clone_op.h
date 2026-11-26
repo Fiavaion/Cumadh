@@ -25,7 +25,7 @@
 #include <memory>
 #include <vector>
 
-namespace cre::paint {
+namespace cumadh::paint {
 
 // The tiles a Clone dab over `tiles` may read (with their bilinear neighbours), at `offset`
 // in UV space on a texture of `side` texels per UDIM tile, appended to `out` (repeats
@@ -53,4 +53,4 @@ class CloneOp final : public PaintOp {
     std::vector<TileKey> m_keys; // scratch of prepareDab
 };
 
-} // namespace cre::paint
+} // namespace cumadh::paint

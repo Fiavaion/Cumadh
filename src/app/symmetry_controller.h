@@ -8,7 +8,7 @@
 //   Local        the object's centre, taken from its base mesh's bounds the first time
 //                a stroke needs it (and again after "Find Centre Edge" or a new scene);
 //                it is not re-taken per stroke, so sculpting one side does not move the
-//                plane. Object transforms (not in Cré yet) will replace it with the
+//                plane. Object transforms (not in Cumadh yet) will replace it with the
 //                object's pivot and axis here, without touching the stroke engine.
 //   Tangent,     the object's topological mirror (core/mesh/topological_mirror.h):
 //   Topological  found automatically ("Find Centre Edge", also done the first time a
@@ -32,12 +32,12 @@
 #include <optional>
 #include <vector>
 
-namespace cre {
+namespace cumadh {
 class LevelMirrors;
 class MultiresMesh;
-} // namespace cre
+} // namespace cumadh
 
-namespace cre::app {
+namespace cumadh::app {
 
 class LevelController;
 class VulkanViewport;
@@ -110,4 +110,4 @@ class SymmetryController final : public QObject {
     QString m_details;
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

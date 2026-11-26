@@ -14,7 +14,7 @@
 #include <QScrollArea>
 #include <QVBoxLayout>
 
-namespace cre::app {
+namespace cumadh::app {
 
 using tutorial::Status;
 using tutorial::Step;
@@ -34,7 +34,7 @@ QString TutorialDock::stepTitle(Step step) {
 }
 
 QString TutorialDock::stepInstructions(Step step) {
-    // Mudbox's way first (MUDBOX_PARITY §2, §3, §7, §8, §9), then where Cré keeps the command.
+    // Mudbox's way first (MUDBOX_PARITY §2, §3, §7, §8, §9), then where Cumadh keeps the command.
     switch (step) {
     case Step::Navigate:
         return tr("Hold <b>Alt</b> and drag in the viewport: the <b>left</b> button tumbles around the head, "
@@ -72,7 +72,7 @@ QString TutorialDock::stepInstructions(Step step) {
             "the Diffuse channel its texture. Pick a colour in the Paint Tools panel, then paint on the "
             "head.");
     case Step::Save:
-        return tr("Choose <b>File > Save Project As…</b> and save the project as a .cre file in your own "
+        return tr("Choose <b>File > Save Project As…</b> and save the project as a .cumadh file in your own "
                   "folder. A project keeps every level, layer, frozen area and paint layer.");
     }
     return {};
@@ -248,4 +248,4 @@ QString TutorialDock::heading() const { return m_heading->text(); }
 QString TutorialDock::instructions() const { return m_instructions->text(); }
 QString TutorialDock::feedback() const { return m_feedback->text(); }
 
-} // namespace cre::app
+} // namespace cumadh::app

@@ -30,7 +30,7 @@
 #include <utility>
 #include <vector>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 // What an object showed before an undo or redo, to tell afterwards whether its GPU
@@ -59,23 +59,25 @@ QString commandText(const Command& command) {
     }
     // Paint layer commands (paint/paint_layer_commands.h).
     static const std::pair<const char*, const char*> kPaint[] = {
-        {"Add paint layer", QT_TRANSLATE_NOOP("cre::app::LevelController", "New Paint Layer")},
-        {"Delete paint layer", QT_TRANSLATE_NOOP("cre::app::LevelController", "Delete Paint Layer")},
-        {"Duplicate paint layer", QT_TRANSLATE_NOOP("cre::app::LevelController", "Duplicate Paint Layer")},
-        {"Merge paint layer down", QT_TRANSLATE_NOOP("cre::app::LevelController", "Merge Paint Layer Down")},
-        {"Move paint layer up", QT_TRANSLATE_NOOP("cre::app::LevelController", "Move Paint Layer Up")},
-        {"Move paint layer down", QT_TRANSLATE_NOOP("cre::app::LevelController", "Move Paint Layer Down")},
-        {"Rename paint layer", QT_TRANSLATE_NOOP("cre::app::LevelController", "Rename Paint Layer")},
-        {"Show paint layer", QT_TRANSLATE_NOOP("cre::app::LevelController", "Show Paint Layer")},
-        {"Hide paint layer", QT_TRANSLATE_NOOP("cre::app::LevelController", "Hide Paint Layer")},
-        {"Lock paint layer", QT_TRANSLATE_NOOP("cre::app::LevelController", "Lock Paint Layer")},
-        {"Unlock paint layer", QT_TRANSLATE_NOOP("cre::app::LevelController", "Unlock Paint Layer")},
-        {"Paint layer opacity", QT_TRANSLATE_NOOP("cre::app::LevelController", "Paint Layer Opacity")},
-        {"Paint layer blend mode", QT_TRANSLATE_NOOP("cre::app::LevelController", "Paint Layer Blend Mode")},
+        {"Add paint layer", QT_TRANSLATE_NOOP("cumadh::app::LevelController", "New Paint Layer")},
+        {"Delete paint layer", QT_TRANSLATE_NOOP("cumadh::app::LevelController", "Delete Paint Layer")},
+        {"Duplicate paint layer", QT_TRANSLATE_NOOP("cumadh::app::LevelController", "Duplicate Paint Layer")},
+        {"Merge paint layer down",
+         QT_TRANSLATE_NOOP("cumadh::app::LevelController", "Merge Paint Layer Down")},
+        {"Move paint layer up", QT_TRANSLATE_NOOP("cumadh::app::LevelController", "Move Paint Layer Up")},
+        {"Move paint layer down", QT_TRANSLATE_NOOP("cumadh::app::LevelController", "Move Paint Layer Down")},
+        {"Rename paint layer", QT_TRANSLATE_NOOP("cumadh::app::LevelController", "Rename Paint Layer")},
+        {"Show paint layer", QT_TRANSLATE_NOOP("cumadh::app::LevelController", "Show Paint Layer")},
+        {"Hide paint layer", QT_TRANSLATE_NOOP("cumadh::app::LevelController", "Hide Paint Layer")},
+        {"Lock paint layer", QT_TRANSLATE_NOOP("cumadh::app::LevelController", "Lock Paint Layer")},
+        {"Unlock paint layer", QT_TRANSLATE_NOOP("cumadh::app::LevelController", "Unlock Paint Layer")},
+        {"Paint layer opacity", QT_TRANSLATE_NOOP("cumadh::app::LevelController", "Paint Layer Opacity")},
+        {"Paint layer blend mode",
+         QT_TRANSLATE_NOOP("cumadh::app::LevelController", "Paint Layer Blend Mode")},
         // Guide curves (core/undo/guide_commands.h, ADR-026).
-        {"Draw guide curve", QT_TRANSLATE_NOOP("cre::app::LevelController", "Draw Guide Curve")},
-        {"Erase guide curves", QT_TRANSLATE_NOOP("cre::app::LevelController", "Erase Guide Curves")},
-        {"Clear guide curves", QT_TRANSLATE_NOOP("cre::app::LevelController", "Clear Guide Curves")},
+        {"Draw guide curve", QT_TRANSLATE_NOOP("cumadh::app::LevelController", "Draw Guide Curve")},
+        {"Erase guide curves", QT_TRANSLATE_NOOP("cumadh::app::LevelController", "Erase Guide Curves")},
+        {"Clear guide curves", QT_TRANSLATE_NOOP("cumadh::app::LevelController", "Clear Guide Curves")},
     };
     for (const auto& [id, text] : kPaint) {
         if (label == id) {
@@ -147,19 +149,19 @@ QString commandText(const Command& command) {
     }
     // Auto UV and its painted controls (uv/uv_commands.h).
     static const std::pair<const char*, const char*> kUv[] = {
-        {"Auto UV", QT_TRANSLATE_NOOP("cre::app::LevelController", "Auto UV")},
-        {"Set UV protect", QT_TRANSLATE_NOOP("cre::app::LevelController", "Set UV Protect")},
-        {"Set UV attract", QT_TRANSLATE_NOOP("cre::app::LevelController", "Set UV Attract")},
-        {"Set UV seams", QT_TRANSLATE_NOOP("cre::app::LevelController", "Set UV Seams")},
-        {"Clear UV protect", QT_TRANSLATE_NOOP("cre::app::LevelController", "Clear UV Protect")},
-        {"Clear UV attract", QT_TRANSLATE_NOOP("cre::app::LevelController", "Clear UV Attract")},
-        {"Clear UV seams", QT_TRANSLATE_NOOP("cre::app::LevelController", "Clear UV Seams")},
+        {"Auto UV", QT_TRANSLATE_NOOP("cumadh::app::LevelController", "Auto UV")},
+        {"Set UV protect", QT_TRANSLATE_NOOP("cumadh::app::LevelController", "Set UV Protect")},
+        {"Set UV attract", QT_TRANSLATE_NOOP("cumadh::app::LevelController", "Set UV Attract")},
+        {"Set UV seams", QT_TRANSLATE_NOOP("cumadh::app::LevelController", "Set UV Seams")},
+        {"Clear UV protect", QT_TRANSLATE_NOOP("cumadh::app::LevelController", "Clear UV Protect")},
+        {"Clear UV attract", QT_TRANSLATE_NOOP("cumadh::app::LevelController", "Clear UV Attract")},
+        {"Clear UV seams", QT_TRANSLATE_NOOP("cumadh::app::LevelController", "Clear UV Seams")},
         {"Load UV protect into freeze",
-         QT_TRANSLATE_NOOP("cre::app::LevelController", "Show UV Protect as Freeze")},
+         QT_TRANSLATE_NOOP("cumadh::app::LevelController", "Show UV Protect as Freeze")},
         {"Load UV attract into freeze",
-         QT_TRANSLATE_NOOP("cre::app::LevelController", "Show UV Attract as Freeze")},
+         QT_TRANSLATE_NOOP("cumadh::app::LevelController", "Show UV Attract as Freeze")},
         {"Load UV seams into freeze",
-         QT_TRANSLATE_NOOP("cre::app::LevelController", "Show UV Seams as Freeze")},
+         QT_TRANSLATE_NOOP("cumadh::app::LevelController", "Show UV Seams as Freeze")},
     };
     for (const auto& [id, text] : kUv) {
         if (label == id) {
@@ -481,4 +483,4 @@ bool LevelController::editActiveLevel(
     return true;
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

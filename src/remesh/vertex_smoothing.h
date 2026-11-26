@@ -10,7 +10,7 @@
 #include <cstdint>
 #include <vector>
 
-namespace cre::remesh {
+namespace cumadh::remesh {
 
 // Each pass replaces every value by the mean of itself and the mean of its edge
 // neighbours (a vertex without neighbours keeps its value). Parallel, and the same bits for
@@ -24,4 +24,4 @@ struct QuadScale {
 };
 QuadScale quadScale(const Mesh& mesh, uint32_t targetFaces);
 
-} // namespace cre::remesh
+} // namespace cumadh::remesh

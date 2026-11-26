@@ -14,7 +14,7 @@
 #include <string>
 #include <vector>
 
-namespace cre::gpu {
+namespace cumadh::gpu {
 
 class Device;
 
@@ -90,4 +90,4 @@ class Pipeline {
 Pipeline createGraphicsPipeline(const Device& device, const GraphicsPipelineDesc& desc, std::string& error);
 Pipeline createComputePipeline(const Device& device, const ComputePipelineDesc& desc, std::string& error);
 
-} // namespace cre::gpu
+} // namespace cumadh::gpu

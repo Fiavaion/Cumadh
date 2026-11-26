@@ -1,5 +1,5 @@
-// The .cre project format v1 (io/project/project.h, ADR-020; PRD M4 "Paint layers survive
-// .cre save/load bit-exactly", PRD D11).
+// The .cumadh project format v1 (io/project/project.h, ADR-020; PRD M4 "Paint layers survive
+// .cumadh save/load bit-exactly", PRD D11).
 
 #include "io/image/image_io.h"
 #include "io/project/project.h"
@@ -16,7 +16,7 @@
 #include <fstream>
 #include <map>
 
-namespace cre {
+namespace cumadh {
 
 using namespace project_test;
 using test::TempFile;
@@ -75,7 +75,7 @@ TEST_CASE("a level that is stale when saved loads as showing it would give", "[i
     sculpt(mesh, 1, kBaseDetail, 99, 2); // levels 2 and 3 now wait to be re-smoothed
     REQUIRE_FALSE(mesh.isCurrent(2));
     scene.objects.push_back(SceneObject{"Stale", mesh, true});
-    TempFile file("cre_project_stale", ".cre");
+    TempFile file("cumadh_project_stale", ".cumadh");
     REQUIRE(io::saveProject(file.path(), io::ProjectSave{&scene, {}, {}}).ok());
     const io::ProjectReadResult loaded = io::loadProject(file.path());
     REQUIRE(loaded.ok());
@@ -105,7 +105,7 @@ TEST_CASE("a project file holds the documented entries", "[io][project]") {
     CHECK_FALSE(reader.contains("objects/0/freeze1.f32"));
     const json::Value manifest = manifestOf(saved.file.path());
     REQUIRE(manifest.find("format"));
-    CHECK(manifest.find("format")->asString() == "cre-project");
+    CHECK(manifest.find("format")->asString() == "cumadh-project");
     CHECK(manifest.find("version")->asNumber() == static_cast<double>(io::kProjectFormatVersion));
     CHECK_FALSE(std::filesystem::exists(saved.file.path().string() + ".tmp"));
 }
@@ -175,7 +175,7 @@ TEST_CASE("blobs keep -0.0 and subnormals and refuse what they cannot be", "[io]
 TEST_CASE("damaged, truncated and foreign files are refused cleanly", "[io][project]") {
     Saved saved;
     const std::vector<uint8_t> good = fileBytes(saved.file.path());
-    TempFile bad("cre_project_bad", ".cre");
+    TempFile bad("cumadh_project_bad", ".cumadh");
 
     SECTION("not a zip") {
         writeBytes(bad.path(), bytesOf("solid cube\nendsolid cube\n"));
@@ -211,7 +211,7 @@ TEST_CASE("damaged, truncated and foreign files are refused cleanly", "[io][proj
     }
     SECTION("a zip without a manifest") {
         rewrite(saved.file.path(), bad.path(), {{"manifest.json", std::nullopt}});
-        requireRefused(bad.path(), "not a Cré project");
+        requireRefused(bad.path(), "not a Cumadh project");
     }
     SECTION("a manifest that is not JSON") {
         rewrite(saved.file.path(), bad.path(), {{"manifest.json", bytesOf("{\"format\": ")}});
@@ -220,7 +220,7 @@ TEST_CASE("damaged, truncated and foreign files are refused cleanly", "[io][proj
     SECTION("another program's zip") {
         rewrite(saved.file.path(), bad.path(),
                 {{"manifest.json", bytesOf("{\"format\": \"other\", \"version\": 1}")}});
-        requireRefused(bad.path(), "not a Cré project");
+        requireRefused(bad.path(), "not a Cumadh project");
     }
     SECTION("an entry the manifest names is missing") {
         rewrite(saved.file.path(), bad.path(), {{"objects/0/level2/layer2.f32", std::nullopt}});
@@ -272,15 +272,61 @@ TEST_CASE("damaged, truncated and foreign files are refused cleanly", "[io][proj
 
 TEST_CASE("a project from a newer version is refused, saying so; version 0 is malformed", "[io][project]") {
     Saved saved;
-    TempFile newer("cre_project_newer", ".cre");
+    TempFile newer("cumadh_project_newer", ".cumadh");
     json::Value manifest = manifestOf(saved.file.path());
     memberOf(manifest, "version") = json::Value(io::kProjectFormatVersion + 1);
     rewrite(saved.file.path(), newer.path(), {{"manifest.json", bytesOf(json::write(manifest))}});
-    requireRefused(newer.path(),
-                   "newer version of Cré (project format " + std::to_string(io::kProjectFormatVersion + 1));
+    requireRefused(newer.path(), "newer version of Cumadh (project format " +
+                                     std::to_string(io::kProjectFormatVersion + 1));
     memberOf(manifest, "version") = json::Value(0);
     rewrite(saved.file.path(), newer.path(), {{"manifest.json", bytesOf(json::write(manifest))}});
     requireRefused(newer.path(), "version is 0");
+}
+
+TEST_CASE("a .cre project saved before the rename still opens", "[io][project]") {
+    // ADR-033, PRD D11: the same project as Cré wrote it, with the manifest's and paint
+    // channels' format names spelled "cre-..." and every blob's magic "CREB".
+    Saved saved;
+    io::ZipReader reader;
+    REQUIRE(reader.open(saved.file.path()).empty());
+    std::map<std::string, std::optional<std::vector<uint8_t>>> legacy;
+    std::size_t blobs = 0;
+    std::size_t formats = 0;
+    for (const std::string& name : reader.names()) {
+        std::string error;
+        std::optional<std::vector<uint8_t>> bytes = reader.read(name, uint64_t{1} << 32, error);
+        REQUIRE(bytes);
+        if (textOf(*bytes).starts_with("CMDB")) {
+            std::copy_n("CREB", 4, bytes->begin());
+            ++blobs;
+        } else if (name.ends_with(".json")) {
+            std::string text = textOf(*bytes);
+            for (std::size_t at = text.find("\"cumadh-"); at != std::string::npos;
+                 at = text.find("\"cumadh-", at)) {
+                text.replace(at, 8, "\"cre-");
+                ++formats;
+            }
+            bytes = bytesOf(text);
+        }
+        legacy[name] = std::move(bytes);
+    }
+    REQUIRE(blobs > 0);
+    REQUIRE(formats > 1); // the manifest and at least one paint channel
+    TempFile old("cumadh_project_cre", ".cre");
+    rewrite(saved.file.path(), old.path(), legacy);
+    json::Value manifest = manifestOf(old.path());
+    CHECK(memberOf(manifest, "format").asString() == "cre-project");
+
+    const io::ProjectReadResult loaded = io::loadProject(old.path());
+    INFO(loaded.error);
+    REQUIRE(loaded.ok());
+    REQUIRE(loaded.project->scene.objects.size() == 2);
+    for (std::size_t n = 0; n < 2; ++n) {
+        requireSameRaw(saved.scene.objects[n].mesh, loaded.project->scene.objects[n].mesh);
+    }
+    REQUIRE(loaded.project->paint.size() == 2);
+    REQUIRE(loaded.project->paint[0] != nullptr);
+    requireSamePaint(*saved.paint, *loaded.project->paint[0]);
 }
 
 TEST_CASE("saving reports progress, can be cancelled, and never leaves half a file", "[io][project]") {
@@ -311,7 +357,7 @@ TEST_CASE("saving reports progress, can be cancelled, and never leaves half a fi
     CHECK(std::is_sorted(fractions.begin(), fractions.end()));
     CHECK(fractions.back() == 1.0);
 
-    const std::filesystem::path nowhere = saved.file.path().parent_path() / "no such folder" / "x.cre";
+    const std::filesystem::path nowhere = saved.file.path().parent_path() / "no such folder" / "x.cumadh";
     const io::ProjectSaveResult failed = io::saveProject(nowhere, save);
     CHECK_FALSE(failed.ok());
     CHECK_FALSE(failed.error.empty());
@@ -334,4 +380,4 @@ TEST_CASE("loading reports progress and can be cancelled", "[io][project]") {
     CHECK_FALSE(cancelled.ok());
 }
 
-} // namespace cre
+} // namespace cumadh

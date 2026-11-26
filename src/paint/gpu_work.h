@@ -4,7 +4,7 @@
 // ARCHITECTURE ADR-023): plain data, made by the paint side on the thread that writes a
 // channel (the stroke worker, or the level worker after a command) and carried out by the
 // render thread's paint engine (render/paint_engine.h). Qt- and Vulkan-free, like the rest
-// of cre_paint.
+// of cumadh_paint.
 //
 // The GPU keeps, per painted channel, a *pool* of 64 x 64 tile slots (one storage buffer,
 // each slot exactly the bytes of a paint::Tile in the stack's format) and a pool of stroke
@@ -33,7 +33,7 @@
 #include <utility>
 #include <vector>
 
-namespace cre::paint {
+namespace cumadh::paint {
 
 inline constexpr uint32_t kGpuNone = 0xFFFFFFFFu;
 
@@ -188,4 +188,4 @@ struct GpuWork {
     }
 };
 
-} // namespace cre::paint
+} // namespace cumadh::paint

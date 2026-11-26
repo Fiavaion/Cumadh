@@ -19,7 +19,7 @@
 #include <string>
 #include <utility>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 constexpr int kWarmupFrames = 5;
@@ -312,4 +312,4 @@ void DirtyUploadSmokeTest::finish(SmokeResult result, const QString& message) {
     QCoreApplication::exit(static_cast<int>(result));
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

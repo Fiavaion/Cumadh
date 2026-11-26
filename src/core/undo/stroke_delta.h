@@ -40,7 +40,7 @@
 #include <string>
 #include <vector>
 
-namespace cre {
+namespace cumadh {
 
 class MultiresMesh;
 
@@ -108,4 +108,4 @@ class StrokeRecorder {
     std::vector<Vec3> m_before;      // parallel to m_touched
 };
 
-} // namespace cre
+} // namespace cumadh

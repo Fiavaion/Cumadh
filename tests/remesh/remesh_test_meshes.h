@@ -2,13 +2,13 @@
 
 // Test meshes for the remesher (src/remesh, ADR-024), generated in code so no binary scan
 // is kept in git (PRD M5 "Remesh of a 2 M-tri scan"; the source and licence of a test
-// mesh are then this file, Apache-2.0 like the rest of Cré).
+// mesh are then this file, Apache-2.0 like the rest of Cumadh).
 
 #include "core/mesh/mesh.h"
 
 #include <cstdint>
 
-namespace cre::remesh_test {
+namespace cumadh::remesh_test {
 
 // A closed, scan-like triangle mesh of about `triangles` triangles (12 n^2 for the n
 // that comes closest): a cube's faces cut into n x n cells, each split along a diagonal
@@ -29,4 +29,4 @@ float symmetricRadius(Vec3 unit);
 // meeting at 90 degrees along its twelve edges (sharp edges for the remesher to keep).
 Mesh makeBoxMesh(uint32_t n);
 
-} // namespace cre::remesh_test
+} // namespace cumadh::remesh_test

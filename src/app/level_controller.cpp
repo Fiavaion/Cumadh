@@ -28,7 +28,7 @@
 #include <utility>
 #include <vector>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 constexpr uint64_t kMiB = 1024ull * 1024ull;
@@ -133,7 +133,7 @@ bool LevelController::refuseWhileBusy() {
         return true; // the window is closing
     }
     if (m_busy) {
-        emit message(tr("Cré is still working on the last command; try again when it has finished."));
+        emit message(tr("Cumadh is still working on the last command; try again when it has finished."));
         return true;
     }
     if (m_strokeBusy && m_strokeBusy()) {
@@ -412,4 +412,4 @@ void LevelController::deleteLowerLevels() {
     });
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

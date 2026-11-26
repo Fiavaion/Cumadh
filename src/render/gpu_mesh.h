@@ -37,17 +37,17 @@
 #include <string>
 #include <vector>
 
-namespace cre {
+namespace cumadh {
 struct Mesh;
 class LevelBvh;
 struct VertexPatch;
-} // namespace cre
+} // namespace cumadh
 
-namespace cre::gpu {
+namespace cumadh::gpu {
 class Device;
 }
 
-namespace cre::render {
+namespace cumadh::render {
 
 struct GpuMesh {
     gpu::Buffer positions;
@@ -80,4 +80,4 @@ struct GpuMesh {
                      std::deque<ExtraPatch>& extras) const;
 };
 
-} // namespace cre::render
+} // namespace cumadh::render

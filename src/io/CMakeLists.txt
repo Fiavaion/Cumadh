@@ -1,13 +1,13 @@
-# cre_io: file formats. Qt- and Vulkan-free so headless tools and tests can use it.
+# cumadh_io: file formats. Qt- and Vulkan-free so headless tools and tests can use it.
 
 # ufbx (MIT) is vendored as its single C file: vcpkg has no port at our baseline.
 # It is third-party code, so it gets neither our warning flags nor clang-format.
 enable_language(C)
-set(CRE_UFBX_DIR "${PROJECT_SOURCE_DIR}/third_party/ufbx")
-add_library(cre_ufbx STATIC "${CRE_UFBX_DIR}/ufbx.c" "${CRE_UFBX_DIR}/ufbx.h")
-target_include_directories(cre_ufbx SYSTEM PUBLIC "${CRE_UFBX_DIR}")
+set(CUMADH_UFBX_DIR "${PROJECT_SOURCE_DIR}/third_party/ufbx")
+add_library(cumadh_ufbx STATIC "${CUMADH_UFBX_DIR}/ufbx.c" "${CUMADH_UFBX_DIR}/ufbx.h")
+target_include_directories(cumadh_ufbx SYSTEM PUBLIC "${CUMADH_UFBX_DIR}")
 
-add_library(cre_io STATIC
+add_library(cumadh_io STATIC
   byte_order.h
   export/export_scene.h
   export/export_scene.cpp
@@ -50,14 +50,14 @@ add_library(cre_io STATIC
   stl.h
   stl.cpp)
 
-# OpenImageIO is private to cre_io (ADR-015): no cre_io header names it, so nothing that
-# links cre_io sees its headers through this target.
-# minizip-ng (zlib licence) is private to cre_io too (ADR-020): only
-# project/zip_archive.cpp includes it. cre_paint is public: project.h carries paint
+# OpenImageIO is private to cumadh_io (ADR-015): no cumadh_io header names it, so nothing that
+# links cumadh_io sees its headers through this target.
+# minizip-ng (zlib licence) is private to cumadh_io too (ADR-020): only
+# project/zip_archive.cpp includes it. cumadh_paint is public: project.h carries paint
 # documents.
-# cre_remesh is private: export writes decimated copies (remesh/decimate.h, PRD M5).
-# cre_platform is private: the project writer flushes its file before the rename
+# cumadh_remesh is private: export writes decimated copies (remesh/decimate.h, PRD M5).
+# cumadh_platform is private: the project writer flushes its file before the rename
 # (platform/file_sync.h, ADR-028).
-target_link_libraries(cre_io PUBLIC cre_core cre_paint
-  PRIVATE FastFloat::fast_float cre_ufbx cre_remesh cre_platform OpenImageIO::OpenImageIO MINIZIP::minizip-ng)
-cre_set_warnings(cre_io)
+target_link_libraries(cumadh_io PUBLIC cumadh_core cumadh_paint
+  PRIVATE FastFloat::fast_float cumadh_ufbx cumadh_remesh cumadh_platform OpenImageIO::OpenImageIO MINIZIP::minizip-ng)
+cumadh_set_warnings(cumadh_io)

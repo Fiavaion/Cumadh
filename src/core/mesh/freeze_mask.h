@@ -30,7 +30,7 @@
 //
 // Border (borderVertices): the level's mesh border, the vertices on an edge that only
 // one face uses. MUDBOX_PARITY §7 says "freeze border of level" without defining it;
-// Cré reads it as the open border of the shown level, the vertices that must not move
+// Cumadh reads it as the open border of the shown level, the vertices that must not move
 // to keep an open piece (a head cut at the neck, a garment) joined to what it meets. A
 // closed mesh has none.
 
@@ -39,7 +39,7 @@
 #include <cstdint>
 #include <vector>
 
-namespace cre {
+namespace cumadh {
 
 // Mask values this close to 0 or 1 are snapped to it (snapFreeze). Painting accumulates
 // (f + (1 - f) w per dab) and a vertex that is not right under a dab's centre never gets
@@ -72,4 +72,4 @@ std::vector<uint8_t> borderVertices(const Mesh& mesh);
 // The mask with every border vertex frozen fully, the others keeping their value.
 std::vector<float> borderFreeze(const Mesh& mesh);
 
-} // namespace cre
+} // namespace cumadh

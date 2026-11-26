@@ -1,6 +1,6 @@
-# PRD.md — Cré
+# PRD.md — Cumadh
 
-**Status:** Draft v0.1 · **Owner:** Mark · **Codename:** Cré (Irish: clay)
+**Status:** Draft v0.1 · **Owner:** Mark · **Codename:** Cumadh (Irish: shaping; called Cré, clay, until 2026-11-25)
 **Licence:** Apache-2.0 · **Repo:** public GitHub
 
 This document is authoritative. Claude Code works milestone by milestone against it.
@@ -55,8 +55,8 @@ poly drawing (ZBrush ZModeler-style), VR, mobile.
 | D7 | Layers store offsets in the tangent frame of the level below | Mudbox layer semantics; layers survive lower-level edits |
 | D8 | Maya-style navigation (Alt+LMB tumble, Alt+MMB track, Alt+RMB dolly) is the default and non-negotiable; ZBrush and Blender schemes are selectable presets | Consistency with Maya/Mudbox pipeline students already use |
 | D9 | CPU brush evaluation first; GPU compute later | Deterministic golden-image tests; simpler debugging |
-| D10 | No GPL dependencies; Cré is Apache-2.0 | Studios and students may embed and fork freely |
-| D11 | Versioned `.cre` project format from v1; never break backward reads | Lab deployments span years |
+| D10 | No GPL dependencies; Cumadh is Apache-2.0 | Studios and students may embed and fork freely |
+| D11 | Versioned `.cumadh` project format from v1; never break backward reads | Lab deployments span years |
 | D12 | Behavioural parity with Mudbox is specified from manuals and use only; no binary reverse-engineering, no copied assets | Legal hygiene |
 
 ## 5. Non-functional requirements
@@ -167,7 +167,7 @@ Each milestone lists **Deliverables**, **Acceptance criteria (must / should)**, 
 - [ ] Vector displacement map extracted from a known test asset, applied in Blender (Cycles) and Maya (Arnold) with absolute-tangent settings, reproduces the high-res surface within 0.5 % of bounding-box diagonal (golden assets in `tests/assets/vdm/`).
 - [ ] Normal map matches a reference bake (xNormal/Blender) within LSB tolerance after MikkTSpace alignment.
 - [ ] 8 k paint stroke latency ≤ 32 ms.
-- [ ] Paint layers survive `.cre` save/load bit-exactly.
+- [ ] Paint layers survive `.cumadh` save/load bit-exactly.
 
 ### M5 — Remesh and auto UV (L)
 **Deliverables**
@@ -188,7 +188,7 @@ Each milestone lists **Deliverables**, **Acceptance criteria (must / should)**, 
 
 ### M6 — Project format, polish, packaging, release 1.0 (M)
 **Deliverables**
-- `.cre` project format (RESEARCH §3.9) with versioned schema and migration hook.
+- `.cumadh` project format (RESEARCH §3.9) with versioned schema and migration hook.
 - Autosave + crash recovery. Preferences: tablet API choice, colour theme, units.
 - Full hotkey parity table with Mudbox (`MUDBOX_PARITY.md` §8).
 - Installers: signed MSI, notarised DMG, AppImage. Silent-install docs for lab.
@@ -219,7 +219,7 @@ Each milestone lists **Deliverables**, **Acceptance criteria (must / should)**, 
 | M7 | Topology tools | Polygroups, DynaMesh-class voxel remesh (OpenVDB), Live Boolean |
 | M8 | Surface flow curves | Paint curves on surface that define directional fields; drive remesh flow, texture/pattern generation (scales, fur, fabric weave), displacement stamping along flow, hair guides |
 | M9 | Scripting | Python API (pybind11), macro recorder, plugin manager |
-| M10 | AI-assisted | Local-only (Ollama / ONNX Runtime, no cloud): text-to-base-mesh, sketch-to-form, auto-retopology hints, material suggestion, symmetry repair, detail synthesis (learned stamps), text-to-tileable-texture via a user-run local ComfyUI (Cré as an HTTP API client; never bundles ComfyUI, nodes or model weights; see RESEARCH §3.10). Must degrade gracefully without a GPU |
+| M10 | AI-assisted | Local-only (Ollama / ONNX Runtime, no cloud): text-to-base-mesh, sketch-to-form, auto-retopology hints, material suggestion, symmetry repair, detail synthesis (learned stamps), text-to-tileable-texture via a user-run local ComfyUI (Cumadh as an HTTP API client; never bundles ComfyUI, nodes or model weights; see RESEARCH §3.10). Must degrade gracefully without a GPU |
 | M11 | Pipeline | USD import/export, Substance/Mari material interchange, Blender bridge add-on |
 | M12 | Collaboration/teaching | Stroke replay, lesson mode, class asset sharing via NAS |
 

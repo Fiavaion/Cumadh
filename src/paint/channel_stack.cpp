@@ -6,7 +6,7 @@
 #include <stdexcept>
 #include <utility>
 
-namespace cre::paint {
+namespace cumadh::paint {
 
 ChannelStack::ChannelStack(PaintChannel channel, int side, const TextureFormat& format)
     : m_channel(channel), m_side(side), m_format(format), m_composite(format, side) {}
@@ -261,4 +261,4 @@ const ChannelStack* PaintDocument::channel(PaintChannel channel) const {
 
 bool PaintDocument::removeChannel(PaintChannel channel) { return m_channels.erase(channel) > 0; }
 
-} // namespace cre::paint
+} // namespace cumadh::paint

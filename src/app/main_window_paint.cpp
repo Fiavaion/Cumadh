@@ -31,7 +31,7 @@
 
 #include <array>
 
-namespace cre::app {
+namespace cumadh::app {
 
 void MainWindow::createPaintPanels(QMenu* viewMenu) {
     m_paint = new PaintController(m_viewport, m_levels, m_materials, this);
@@ -174,4 +174,4 @@ void MainWindow::createPaintPanels(QMenu* viewMenu) {
     });
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

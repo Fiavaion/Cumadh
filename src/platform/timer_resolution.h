@@ -12,7 +12,7 @@
 
 #include <chrono>
 
-namespace cre::platform {
+namespace cumadh::platform {
 
 // A held request for 1 ms timer resolution for this process. The viewport's render thread
 // holds one while it paces its own frames and a frame is due (ADR-032) and lets it go when
@@ -38,4 +38,4 @@ class TimerResolutionRequest {
 // wakes. Not interruptible.
 void preciseSleepUntil(std::chrono::steady_clock::time_point when);
 
-} // namespace cre::platform
+} // namespace cumadh::platform

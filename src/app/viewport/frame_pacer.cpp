@@ -1,6 +1,6 @@
 #include "app/viewport/frame_pacer.h"
 
-namespace cre::app {
+namespace cumadh::app {
 
 uint64_t FramePacer::minimumIntervalNs(double refreshHz, uint64_t nowNs) const {
     if (m_presentPaces) {
@@ -24,4 +24,4 @@ bool FramePacer::stroking(uint64_t nowNs) const {
     return m_hasStroked && (nowNs < m_lastStrokeNs || nowNs - m_lastStrokeNs < kStrokeHoldNs);
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

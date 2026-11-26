@@ -12,16 +12,16 @@
 
 #ifdef _WIN32
 #include <process.h>
-#define CRE_GETPID _getpid
+#define CUMADH_GETPID _getpid
 #else
 #include <unistd.h>
-#define CRE_GETPID getpid
+#define CUMADH_GETPID getpid
 #endif
 
-namespace cre::platform::detail {
+namespace cumadh::platform::detail {
 namespace {
 
-constexpr std::string_view kPrefix = "cre-";
+constexpr std::string_view kPrefix = "cumadh-";
 
 // The run of digits at `at` in `text`, and where it ends.
 std::pair<std::string_view, std::size_t> digitsAt(std::string_view text, std::size_t at) {
@@ -58,7 +58,7 @@ std::optional<uint64_t> crashSequence(const std::string& fileName) {
     if (first.empty() || firstEnd >= name.size() || name[firstEnd] != '-') {
         return std::nullopt;
     }
-    // Before numbering: "cre-<yyyyMMdd>-<HHmmss>-<pid>" (eight digits, then six).
+    // Before numbering: "cumadh-<yyyyMMdd>-<HHmmss>-<pid>" (eight digits, then six).
     if (first.size() == 8) {
         const auto [second, secondEnd] = digitsAt(name, firstEnd + 1);
         if (second.size() == 6 && secondEnd < name.size() && name[secondEnd] == '-') {
@@ -86,9 +86,9 @@ std::filesystem::path crashFilePath(const std::filesystem::path& directory, cons
     gmtime_r(&now, &utc);
 #endif
     char name[96];
-    std::snprintf(name, sizeof(name), "cre-%06llu-%04d%02d%02d-%02d%02d%02d-%d%s",
+    std::snprintf(name, sizeof(name), "cumadh-%06llu-%04d%02d%02d-%02d%02d%02d-%d%s",
                   static_cast<unsigned long long>(next), utc.tm_year + 1900, utc.tm_mon + 1, utc.tm_mday,
-                  utc.tm_hour, utc.tm_min, utc.tm_sec, static_cast<int>(CRE_GETPID()), extension);
+                  utc.tm_hour, utc.tm_min, utc.tm_sec, static_cast<int>(CUMADH_GETPID()), extension);
     return directory / name;
 }
 
@@ -102,4 +102,4 @@ void prepareCrashDirectory(const std::filesystem::path& directory, int keep) {
     }
 }
 
-} // namespace cre::platform::detail
+} // namespace cumadh::platform::detail

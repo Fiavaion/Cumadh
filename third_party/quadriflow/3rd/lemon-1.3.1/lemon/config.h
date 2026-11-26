@@ -1,4 +1,4 @@
-// LEMON's configuration, written by hand for Cré instead of generated from config.h.in by
+// LEMON's configuration, written by hand for Cumadh instead of generated from config.h.in by
 // LEMON's own CMake: QuadriFlow uses only LEMON's graphs and flow algorithms, which are
 // header-only (LEMON_ONLY_TEMPLATES, set by src/remesh/CMakeLists.txt), so there is no LP
 // or MIP solver and no thread support to configure.

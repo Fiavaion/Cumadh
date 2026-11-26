@@ -4,7 +4,7 @@
 #include <new>
 #include <utility>
 
-namespace cre::bake {
+namespace cumadh::bake {
 
 std::optional<BakedTile> BakedTile::create(UdimCoordinates tile, uint32_t width, uint32_t height,
                                            uint32_t channels, std::string& error) {
@@ -77,4 +77,4 @@ void padTile(BakedTile& tile, uint32_t texels) {
     }
 }
 
-} // namespace cre::bake
+} // namespace cumadh::bake

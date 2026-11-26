@@ -26,7 +26,7 @@ class QMenu;
 class QSlider;
 class QSpinBox;
 
-namespace cre::app {
+namespace cumadh::app {
 
 class HotkeyManager;
 class LevelController;
@@ -72,4 +72,4 @@ class PaintLayersDock final : public QDockWidget {
     bool m_syncing = false;
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

@@ -34,7 +34,7 @@
 #include <cstdint>
 #include <vector>
 
-namespace cre::bake {
+namespace cumadh::bake {
 
 struct TargetSurface;
 
@@ -75,4 +75,4 @@ class TileRaster {
     std::vector<uint32_t> m_cellItems;  // indices into m_triangles, ascending per cell
 };
 
-} // namespace cre::bake
+} // namespace cumadh::bake

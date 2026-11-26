@@ -8,7 +8,7 @@
 // presets (builtinSchemes()). Format:
 //
 //   {
-//     "format": "cre-navigation-scheme", "version": 1,
+//     "format": "cumadh-navigation-scheme", "version": 1,
 //     "id": "maya", "name": "Maya",
 //     "bindings": [
 //       { "action": "tumble", "input": "left-drag",    "modifiers": ["alt"] },
@@ -30,7 +30,7 @@
 #include <string_view>
 #include <vector>
 
-namespace cre::input {
+namespace cumadh::input {
 
 enum class MouseButton : uint8_t { None, Left, Middle, Right };
 
@@ -75,7 +75,7 @@ inline constexpr std::string_view kDefaultSchemeId = "maya";
 // Parses and validates a scheme document. On failure returns nothing and sets `error`.
 std::optional<NavigationScheme> parseNavigationScheme(std::string_view jsonText, std::string& error);
 
-// The presets shipped with Cré, Maya first. They are parsed from JSON text compiled
+// The presets shipped with Cumadh, Maya first. They are parsed from JSON text compiled
 // into the library, through the same parser as user files.
 const std::vector<NavigationScheme>& builtinSchemes();
 
@@ -83,4 +83,4 @@ const std::vector<NavigationScheme>& builtinSchemes();
 std::string_view actionName(NavAction action);   // "tumble"
 std::string_view inputName(const NavBinding& b); // "left-drag", "wheel"
 
-} // namespace cre::input
+} // namespace cumadh::input

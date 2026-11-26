@@ -8,7 +8,7 @@
 #include <cmath>
 #include <cstdint>
 
-namespace cre::render {
+namespace cumadh::render {
 
 // Rounds to the nearest half (ties to even). Values beyond the half range become
 // infinity, NaN stays NaN, tiny values become subnormal halves or zero.
@@ -61,4 +61,4 @@ inline float halfToFloat(uint16_t half) {
     return sign != 0 ? -magnitude : magnitude;
 }
 
-} // namespace cre::render
+} // namespace cumadh::render

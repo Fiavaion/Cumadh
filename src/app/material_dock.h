@@ -17,7 +17,7 @@
 //
 // Materials show in the lit shading mode (View > Lit Shading, MUDBOX_PARITY §10); a line
 // says so while the matcap is shown. Every control is a Tab stop with a name; keys
-// without Ctrl or Alt stay with the focused control (widget_keys.h); the list has Cré's
+// without Ctrl or Alt stay with the focused control (widget_keys.h); the list has Cumadh's
 // item delegate (focus frame, check boxes on selected rows; item_delegate.h); the panel
 // scrolls and keeps focus in view (scroll_focus.h).
 
@@ -34,7 +34,7 @@ class QLabel;
 class QListWidget;
 class QPushButton;
 
-namespace cre::app {
+namespace cumadh::app {
 
 class ColourButton;
 class LightingController;
@@ -79,4 +79,4 @@ class MaterialDock final : public QDockWidget {
     QString m_lastDirectory;
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

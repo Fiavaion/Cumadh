@@ -7,7 +7,7 @@
 #include <new>
 #include <string>
 
-namespace cre {
+namespace cumadh {
 namespace {
 
 template <typename T>
@@ -144,4 +144,4 @@ bool operator==(const Image& a, const Image& b) {
            std::memcmp(a.data(), b.data(), a.sampleCount() * bytesPerSample(a.type())) == 0;
 }
 
-} // namespace cre
+} // namespace cumadh

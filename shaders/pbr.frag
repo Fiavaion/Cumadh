@@ -13,13 +13,13 @@
 // PBR Neutral) or a clamp, and sRGB encoding. The freeze overlay (§7, ADR-014) is drawn as
 // in the matcap shader, on the display colour.
 //
-// Built twice (render/CMakeLists.txt). With CRE_UV the channels may be textures, looked
+// Built twice (render/CMakeLists.txt). With CUMADH_UV the channels may be textures, looked
 // up per UDIM tile in a descriptor-indexed array (`nonuniformEXT`: the tile, and so the
 // texture, can change from pixel to pixel), and the Bump and Normal channels perturb the
 // normal: Bump by the surface gradient of its height (Mikkelsen 2010, "Bump Mapping
 // Unparametrized Surfaces on the GPU"), Normal through the MikkTSpace tangent frame.
 
-#ifdef CRE_UV
+#ifdef CUMADH_UV
 #extension GL_EXT_nonuniform_qualifier : require
 #endif
 
@@ -54,7 +54,7 @@ layout(push_constant) uniform Push {
 layout(location = 0) in vec3 worldPosition;
 layout(location = 1) in vec3 worldNormal;
 layout(location = 2) in float freeze;
-#ifdef CRE_UV
+#ifdef CUMADH_UV
 layout(location = 3) in vec2 uv;
 layout(location = 4) in vec4 tangent;
 #endif
@@ -133,7 +133,7 @@ float smithVisibility(float nDotV, float nDotL, float alpha) {
     return 0.5 / max(v + l, 1e-6);
 }
 
-#ifdef CRE_UV
+#ifdef CUMADH_UV
 // The texture holding channel `channel` at `at` (UV), or -1: none, or a tile outside
 // 1001..1100 or without an image.
 int textureIndex(int channel, vec2 at) {
@@ -181,7 +181,7 @@ void main() {
     float reflection = material.channelValue[kReflection].x;
     vec3 emissive = material.channelValue[kEmissive].rgb;
 
-#ifdef CRE_UV
+#ifdef CUMADH_UV
     // Derivatives in uniform control flow, before any branch.
     vec2 dx = dFdx(uv);
     vec2 dy = dFdy(uv);

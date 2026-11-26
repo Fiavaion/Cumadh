@@ -9,7 +9,7 @@
 // QNativeInterface::Private::QWindowsApplication is declared in Qt's private headers.
 #include <private/qguiapplication_p.h>
 
-namespace cre::platform {
+namespace cumadh::platform {
 namespace {
 
 QNativeInterface::Private::QWindowsApplication* windowsApplication() {
@@ -35,4 +35,4 @@ TabletApi activeTabletApi() {
     return app != nullptr && app->isWinTabEnabled() ? TabletApi::Wintab : TabletApi::WindowsInk;
 }
 
-} // namespace cre::platform
+} // namespace cumadh::platform

@@ -11,7 +11,7 @@
 #include <new>
 #include <utility>
 
-namespace cre::remesh {
+namespace cumadh::remesh {
 namespace {
 
 // Planes through a constrained edge, perpendicular to its triangle, weigh this many times
@@ -712,4 +712,4 @@ DecimateResult decimate(const Mesh& input, const DecimateOptions& options) {
     }
 }
 
-} // namespace cre::remesh
+} // namespace cumadh::remesh

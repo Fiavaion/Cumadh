@@ -1,9 +1,9 @@
 #pragma once
 
-// `cre --golden-brushes --golden-dir <tests/golden> [--golden-write] [--smoke-output <dir>]`:
+// `cumadh --golden-brushes --golden-dir <tests/golden> [--golden-write] [--smoke-output <dir>]`:
 // the image half of the brushes' golden tests (PRD M2 "Each brush has a golden-image
 // test: fixed stroke on a fixed sphere at level 3 matches reference within tolerance";
-// PRD §7). ctest runs it as cre_golden_brushes (label gpu).
+// PRD §7). ctest runs it as cumadh_golden_brushes (label gpu).
 //
 // For each brush it reads tests/golden/brush_<id>.json (sculpt/stroke_fixture.h), builds
 // the level-3 quad sphere, replays the recorded stroke through the StrokeEngine (the
@@ -38,7 +38,7 @@
 #include <cstddef>
 #include <functional>
 
-namespace cre::app {
+namespace cumadh::app {
 
 class MainWindow;
 
@@ -88,4 +88,4 @@ class GoldenBrushTest final : public QObject {
     QTimer m_watchdog;
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

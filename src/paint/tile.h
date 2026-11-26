@@ -3,7 +3,7 @@
 // One 64 x 64 tile of a paint texture (ADR-019): the unit of allocation, compositing,
 // undo and GPU upload.
 //
-// Texels are row-major, top row first (as cre::Image), `channels` interleaved samples
+// Texels are row-major, top row first (as cumadh::Image), `channels` interleaved samples
 // each in the texture's sample type. A new tile is all zero: transparent, no paint.
 // load() and store() go through the format's decode and encode (texture_format.h).
 //
@@ -17,7 +17,7 @@
 #include <memory>
 #include <vector>
 
-namespace cre::paint {
+namespace cumadh::paint {
 
 inline constexpr int kTileSide = 64;
 inline constexpr int kTileTexels = kTileSide * kTileSide;
@@ -154,4 +154,4 @@ inline void Tile::store(int texel, const Rgba& value) {
 // all-zero one (a tile undo wrote back to zero is the same paint as one never written).
 bool sameContent(const Tile* a, const Tile* b);
 
-} // namespace cre::paint
+} // namespace cumadh::paint

@@ -2,7 +2,7 @@
 
 #include <algorithm>
 
-namespace cre::input {
+namespace cumadh::input {
 
 InputRecorder::InputRecorder(std::size_t capacity) : m_ring(std::max<std::size_t>(capacity, 1)) {}
 
@@ -42,4 +42,4 @@ double InputRecorder::eventRate(double windowSeconds) const {
     return static_cast<double>(count - 1) / span;
 }
 
-} // namespace cre::input
+} // namespace cumadh::input

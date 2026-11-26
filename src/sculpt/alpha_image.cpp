@@ -2,7 +2,7 @@
 
 #include <cmath>
 
-namespace cre::sculpt {
+namespace cumadh::sculpt {
 namespace {
 
 bool validSize(int width, int height, std::size_t count, std::string& error) {
@@ -111,4 +111,4 @@ float AlphaImage::sampleTiled(Vec2 uv) const {
     return top + (bottom - top) * y.t;
 }
 
-} // namespace cre::sculpt
+} // namespace cumadh::sculpt

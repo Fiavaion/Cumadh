@@ -25,7 +25,7 @@
 #include <string>
 #include <vector>
 
-namespace cre::bake {
+namespace cumadh::bake {
 
 // What filled a texel.
 enum class Coverage : uint8_t {
@@ -68,4 +68,4 @@ struct BakedTile {
 // an island's border. Deterministic: a pass reads only the state before it.
 void padTile(BakedTile& tile, uint32_t texels);
 
-} // namespace cre::bake
+} // namespace cumadh::bake

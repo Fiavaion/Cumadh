@@ -10,7 +10,7 @@
 #include <stdexcept>
 #include <thread>
 
-using namespace cre;
+using namespace cumadh;
 
 TEST_CASE("runCatching turns what a thread's work throws into a failure", "[math][thread]") {
     const ThreadFailure none = runCatching([] {});

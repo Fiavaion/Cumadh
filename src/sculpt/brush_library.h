@@ -3,12 +3,12 @@
 // The brush preset library (PRD M3 "Brush presets: save/load/export as JSON; default
 // library matching Mudbox names").
 //
-// On disk a library is a folder of cre-brush-preset files (brush_preset.h) plus an
+// On disk a library is a folder of cumadh-brush-preset files (brush_preset.h) plus an
 // index that gives their order:
 //
-//   index.json:  { "format": "cre-brush-library", "version": 1,
+//   index.json:  { "format": "cumadh-brush-library", "version": 1,
 //                  "presets": ["sculpt.json", "smooth.json", ...] }
-//   sculpt.json: { "format": "cre-brush-preset", "version": 2, "name": "Sculpt", ... }
+//   sculpt.json: { "format": "cumadh-brush-preset", "version": 2, "name": "Sculpt", ... }
 //
 // Preset names are unique within a library. A name that is already taken is changed by
 // the Eye_02 rule of the Object List (NameAllocator in core/scene/scene.h): "Wax" becomes
@@ -27,7 +27,7 @@
 #include <string_view>
 #include <vector>
 
-namespace cre::sculpt {
+namespace cumadh::sculpt {
 
 struct BrushLibrary {
     std::vector<BrushPreset> presets;
@@ -39,7 +39,7 @@ struct BrushLibrary {
     std::string add(BrushPreset preset);
 };
 
-// The default library: one preset per brush of MUDBOX_PARITY §3's table that Cré has an
+// The default library: one preset per brush of MUDBOX_PARITY §3's table that Cumadh has an
 // operator for (the 17 of PRD M2, in the table's order), each defaultBrushPreset(kind).
 BrushLibrary defaultBrushLibrary();
 
@@ -70,4 +70,4 @@ std::optional<BrushPreset> readBrushPresetFile(const std::filesystem::path& file
 std::optional<std::string> importBrushPreset(BrushLibrary& library, const std::filesystem::path& file,
                                              std::string& error);
 
-} // namespace cre::sculpt
+} // namespace cumadh::sculpt

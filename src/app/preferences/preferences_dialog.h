@@ -1,7 +1,7 @@
 #pragma once
 
 // The Preferences dialog (MUDBOX_PARITY §1: tabs mirroring Mudbox's):
-//   General:   autosave on or off and its interval (PRD M6, ADR-028; a Cré extension), the
+//   General:   autosave on or off and its interval (PRD M6, ADR-028; a Cumadh extension), the
 //              colour theme and the length units (PRD M6; colour_theme.h, length_units.h)
 //   Interface: navigation scheme, tumble on object, wheel zoom target (§2)
 //   Hotkeys:   the remap table (hotkey_page.h, §8)
@@ -25,7 +25,7 @@ class QComboBox;
 class QLabel;
 class QSpinBox;
 
-namespace cre::app {
+namespace cumadh::app {
 
 class HotkeyPage;
 
@@ -65,4 +65,4 @@ class PreferencesDialog final : public QDialog {
     QComboBox* m_units = nullptr;
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

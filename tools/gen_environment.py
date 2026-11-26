@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Generate Cré's default studio environment (MUDBOX_PARITY §10 "IBL from EXR"; ADR-018).
+"""Generate Cumadh's default studio environment (MUDBOX_PARITY §10 "IBL from EXR"; ADR-018).
 
     python tools/gen_environment.py            # write assets/environments/studio.exr
     python tools/gen_environment.py --check    # exit 1 if the committed file's pixels differ
 
-The lit viewport lights models with an environment image (image-based lighting). Cré
+The lit viewport lights models with an environment image (image-based lighting). Cumadh
 ships no third-party HDRI: this script paints a photographic-studio-like panorama from
-simple shapes, so the image is Cré's own (Apache-2.0, assets/README.md):
+simple shapes, so the image is Cumadh's own (Apache-2.0, assets/README.md):
   - a soft grey "cyclorama": brighter towards the ceiling, a slightly darker floor;
   - a large warm softbox in front, upper left (the key, from the default camera's side);
   - a tall cool strip light on the right (the fill);
@@ -15,7 +15,7 @@ simple shapes, so the image is Cré's own (Apache-2.0, assets/README.md):
 Radiance is linear (scene-referred): the softboxes are 4-20 times the walls.
 
 Output: a 512 x 256 equirectangular OpenEXR image, half-float B, G, R, ZIPS compression
-(one scanline per zlib block), linear (no colour tag: Cré, OpenImageIO and every EXR
+(one scanline per zlib block), linear (no colour tag: Cumadh, OpenImageIO and every EXR
 reader treat untagged float EXR as linear). Layout as render/ibl.h reads it: +Y up,
 u = 0.5 + atan2(x, -z) / 2pi (the centre column is -Z, what the default camera sees
 behind the model), v = acos(y) / pi (row 0 at the zenith).

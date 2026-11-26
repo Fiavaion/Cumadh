@@ -1,4 +1,4 @@
-# Makes the Cre.app that `cmake --install` assembled self-contained and runnable (ADR-029):
+# Makes the Cumadh.app that `cmake --install` assembled self-contained and runnable (ADR-029):
 #
 # 1. every library reference that is not the system's points into Contents/Frameworks through
 #    @rpath, and every library it names is there (a missing one stops the install);
@@ -8,18 +8,18 @@
 #    install_name_tool invalidates the signature the linker made. tools/package_macos.sh signs
 #    everything again with a Developer ID for distribution.
 #
-# Run by the install step (cmake/CreInstallMacOS.cmake) with CRE_BUNDLE set to the installed
-# Cre.app, or by hand: cmake -DCRE_BUNDLE=<prefix>/Cre.app -P packaging/macos/fixup_bundle.cmake
+# Run by the install step (cmake/CumadhInstallMacOS.cmake) with CUMADH_BUNDLE set to the installed
+# Cumadh.app, or by hand: cmake -DCUMADH_BUNDLE=<prefix>/Cumadh.app -P packaging/macos/fixup_bundle.cmake
 
-if(NOT IS_DIRECTORY "${CRE_BUNDLE}/Contents/MacOS")
-  message(FATAL_ERROR "fixup_bundle: no app bundle at '${CRE_BUNDLE}'")
+if(NOT IS_DIRECTORY "${CUMADH_BUNDLE}/Contents/MacOS")
+  message(FATAL_ERROR "fixup_bundle: no app bundle at '${CUMADH_BUNDLE}'")
 endif()
-find_program(CRE_OTOOL otool REQUIRED)
-find_program(CRE_INSTALL_NAME_TOOL install_name_tool REQUIRED)
-find_program(CRE_CODESIGN codesign REQUIRED)
+find_program(CUMADH_OTOOL otool REQUIRED)
+find_program(CUMADH_INSTALL_NAME_TOOL install_name_tool REQUIRED)
+find_program(CUMADH_CODESIGN codesign REQUIRED)
 
-set(frameworks_dir "${CRE_BUNDLE}/Contents/Frameworks")
-set(executable "${CRE_BUNDLE}/Contents/MacOS/cre")
+set(frameworks_dir "${CUMADH_BUNDLE}/Contents/Frameworks")
+set(executable "${CUMADH_BUNDLE}/Contents/MacOS/cumadh")
 
 # The Mach-O files to fix: the executable, the libraries (not the symlinks naming them) and the
 # plugins.
@@ -30,13 +30,13 @@ foreach(path IN LISTS library_paths)
     list(APPEND libraries "${path}")
   endif()
 endforeach()
-file(GLOB_RECURSE plugins LIST_DIRECTORIES false "${CRE_BUNDLE}/Contents/PlugIns/*.dylib")
+file(GLOB_RECURSE plugins LIST_DIRECTORIES false "${CUMADH_BUNDLE}/Contents/PlugIns/*.dylib")
 
 # Reads `file`'s load commands (`otool -l`): its install name (LC_ID_DYLIB, libraries only),
 # the libraries it loads and its LC_RPATH entries. A universal file lists each architecture's
 # commands; duplicates are removed.
-function(cre_read_load_commands file out_id out_dependencies out_rpaths)
-  execute_process(COMMAND "${CRE_OTOOL}" -l "${file}"
+function(cumadh_read_load_commands file out_id out_dependencies out_rpaths)
+  execute_process(COMMAND "${CUMADH_OTOOL}" -l "${file}"
     OUTPUT_VARIABLE text ERROR_VARIABLE error RESULT_VARIABLE result)
   if(NOT result EQUAL 0)
     message(FATAL_ERROR "fixup_bundle: otool -l ${file} failed: ${error}")
@@ -70,8 +70,8 @@ endfunction()
 
 # Fixes one Mach-O. `required_rpath` is the LC_RPATH it must have to reach Contents/Frameworks
 # ("" for the libraries there, which resolve @rpath through the executable's).
-function(cre_fix_macho file required_rpath)
-  cre_read_load_commands("${file}" id dependencies rpaths)
+function(cumadh_fix_macho file required_rpath)
+  cumadh_read_load_commands("${file}" id dependencies rpaths)
   get_filename_component(file_name "${file}" NAME)
   set(changes)
   if(id AND NOT id MATCHES "^@")
@@ -102,7 +102,7 @@ function(cre_fix_macho file required_rpath)
     list(APPEND changes -add_rpath "${required_rpath}")
   endif()
   if(changes)
-    execute_process(COMMAND "${CRE_INSTALL_NAME_TOOL}" ${changes} "${file}"
+    execute_process(COMMAND "${CUMADH_INSTALL_NAME_TOOL}" ${changes} "${file}"
       ERROR_VARIABLE error RESULT_VARIABLE result)
     if(NOT result EQUAL 0)
       message(FATAL_ERROR "fixup_bundle: install_name_tool ${changes} ${file} failed: ${error}")
@@ -110,8 +110,8 @@ function(cre_fix_macho file required_rpath)
   endif()
 endfunction()
 
-function(cre_sign_ad_hoc path)
-  execute_process(COMMAND "${CRE_CODESIGN}" --force --sign - "${path}"
+function(cumadh_sign_ad_hoc path)
+  execute_process(COMMAND "${CUMADH_CODESIGN}" --force --sign - "${path}"
     ERROR_VARIABLE error RESULT_VARIABLE result)
   if(NOT result EQUAL 0)
     message(FATAL_ERROR "fixup_bundle: codesign --sign - ${path} failed: ${error}")
@@ -119,19 +119,19 @@ function(cre_sign_ad_hoc path)
 endfunction()
 
 foreach(library IN LISTS libraries)
-  cre_fix_macho("${library}" "")
+  cumadh_fix_macho("${library}" "")
 endforeach()
 foreach(plugin IN LISTS plugins)
   # PlugIns/<kind>/libx.dylib -> Contents/Frameworks.
-  cre_fix_macho("${plugin}" "@loader_path/../../Frameworks")
+  cumadh_fix_macho("${plugin}" "@loader_path/../../Frameworks")
 endforeach()
-cre_fix_macho("${executable}" "@executable_path/../Frameworks")
+cumadh_fix_macho("${executable}" "@executable_path/../Frameworks")
 
 # Nested code first, the bundle (which signs the executable and seals the resources) last.
 foreach(path IN LISTS libraries plugins)
-  cre_sign_ad_hoc("${path}")
+  cumadh_sign_ad_hoc("${path}")
 endforeach()
-cre_sign_ad_hoc("${CRE_BUNDLE}")
+cumadh_sign_ad_hoc("${CUMADH_BUNDLE}")
 list(LENGTH libraries library_count)
 list(LENGTH plugins plugin_count)
-message(STATUS "fixup_bundle: ${library_count} libraries and ${plugin_count} plugins in ${CRE_BUNDLE}, signed ad hoc")
+message(STATUS "fixup_bundle: ${library_count} libraries and ${plugin_count} plugins in ${CUMADH_BUNDLE}, signed ad hoc")

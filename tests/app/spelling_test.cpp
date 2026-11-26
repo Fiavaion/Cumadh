@@ -1,6 +1,6 @@
-// The interface and the user guide are written in British English (Cré is made in Ireland
+// The interface and the user guide are written in British English (Cumadh is made in Ireland
 // for Irish and UK students; QA 2026-10: the Stamps panel said "Randomize"). Every tr()
-// string, as lupdate collected it in translations/cre_en.ts, and every page of docs/user
+// string, as lupdate collected it in translations/cumadh_en.ts, and every page of docs/user
 // is checked for the American spellings that turn up in interface text. Identifiers, file
 // format keys and API names are not interface text and are not checked.
 
@@ -42,7 +42,7 @@ QStringList americanWords(const QString& text) {
 } // namespace
 
 TEST_CASE("Interface strings use British spelling", "[app][i18n]") {
-    QFile file(QStringLiteral(CRE_TEST_TS_FILE));
+    QFile file(QStringLiteral(CUMADH_TEST_TS_FILE));
     REQUIRE(file.open(QIODevice::ReadOnly));
     QXmlStreamReader xml(&file);
     int sources = 0;
@@ -66,7 +66,7 @@ TEST_CASE("Interface strings use British spelling", "[app][i18n]") {
 }
 
 TEST_CASE("The user guide uses British spelling", "[app][i18n][docs]") {
-    const QDir docs(QStringLiteral(CRE_TEST_SOURCE_DOCS_DIR));
+    const QDir docs(QStringLiteral(CUMADH_TEST_SOURCE_DOCS_DIR));
     const QStringList pages = docs.entryList({QStringLiteral("*.md")}, QDir::Files);
     REQUIRE(pages.size() >= 10);
     for (const QString& page : pages) {

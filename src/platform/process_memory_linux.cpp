@@ -7,7 +7,7 @@
 #include <sstream>
 #include <string>
 
-namespace cre::platform {
+namespace cumadh::platform {
 namespace {
 
 // The value of a "Name:   1234 kB" line in a /proc file, in bytes.
@@ -50,4 +50,4 @@ std::optional<SystemMemory> systemMemory() {
     return SystemMemory{static_cast<uint64_t>(pages) * static_cast<uint64_t>(pageSize), *available};
 }
 
-} // namespace cre::platform
+} // namespace cumadh::platform

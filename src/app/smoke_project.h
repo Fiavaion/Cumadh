@@ -1,7 +1,7 @@
 #pragma once
 
-// `cre --smoke-project`: projects, map extraction and export in the real application
-// (PRD D11, M4 "Paint layers survive .cre save/load bit-exactly", "Map extraction",
+// `cumadh --smoke-project`: projects, map extraction and export in the real application
+// (PRD D11, M4 "Paint layers survive .cumadh save/load bit-exactly", "Map extraction",
 // "Export OBJ/FBX with maps"; MUDBOX_PARITY §1, §6, §12; ADR-020, ADR-021).
 //
 // A UV-mapped grid at level 2 with sculpted detail, a sculpt layer and a freeze mask, a
@@ -41,11 +41,11 @@
 #include <memory>
 #include <vector>
 
-namespace cre {
+namespace cumadh {
 struct Scene;
 }
 
-namespace cre::app {
+namespace cumadh::app {
 
 class AutosaveController;
 class MainWindow;
@@ -106,4 +106,4 @@ class ProjectSmokeTest final : public QObject {
 // can read; no two mnemonics in it are the same letter. Empty if so, else the problems.
 QString checkDialogKeyboard(QWidget* dialog);
 
-} // namespace cre::app
+} // namespace cumadh::app

@@ -17,7 +17,7 @@ class QComboBox;
 class QLabel;
 class QMenu;
 
-namespace cre::app {
+namespace cumadh::app {
 
 class HotkeyManager;
 class SymmetryController;
@@ -37,4 +37,4 @@ class SymmetryPanel final : public QWidget {
     QLabel* m_status = nullptr;
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

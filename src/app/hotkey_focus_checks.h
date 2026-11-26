@@ -15,7 +15,7 @@
 class QToolButton;
 class QWidget;
 
-namespace cre::app {
+namespace cumadh::app {
 
 class MainWindow;
 
@@ -33,4 +33,4 @@ void pressLikeUser(int key, const QString& text, Qt::KeyboardModifiers modifiers
 
 void checkHotkeysAfterPanelClick(MainWindow* window, QStringList& notes, QStringList& failures);
 
-} // namespace cre::app
+} // namespace cumadh::app

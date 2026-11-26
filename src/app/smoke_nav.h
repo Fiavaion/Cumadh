@@ -1,6 +1,6 @@
 #pragma once
 
-// `cre --smoke-nav <mesh> [--smoke-output <dir>]`: drives viewport navigation through
+// `cumadh --smoke-nav <mesh> [--smoke-output <dir>]`: drives viewport navigation through
 // Qt's real input pipeline and checks both the camera and the rendered pixels
 // (PRD M1, MUDBOX_PARITY §2 checklist).
 //
@@ -44,7 +44,7 @@
 #include <functional>
 #include <vector>
 
-namespace cre::app {
+namespace cumadh::app {
 
 class MainWindow;
 struct ReadbackImage;
@@ -116,4 +116,4 @@ class NavigationSmokeTest final : public QObject {
     QStringList m_uiNotes;
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

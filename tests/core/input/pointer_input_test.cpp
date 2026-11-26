@@ -10,7 +10,7 @@
 #include <limits>
 
 using Catch::Matchers::WithinAbs;
-using namespace cre::input;
+using namespace cumadh::input;
 
 namespace {
 
@@ -73,7 +73,7 @@ TEST_CASE("A mouse sample has full pressure and no tilt", "[pointer]") {
     CHECK(sample.kind == PointerKind::Mouse);
     CHECK(sample.device == PointerDevice::Mouse);
     CHECK(sample.phase == PointerPhase::Press);
-    CHECK(sample.position == cre::Vec2{5.0f, 6.0f});
+    CHECK(sample.position == cumadh::Vec2{5.0f, 6.0f});
 }
 
 TEST_CASE("The recorder keeps samples in order and clamps them", "[recorder]") {

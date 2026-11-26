@@ -6,7 +6,7 @@
 
 #include <vector>
 
-namespace cre {
+namespace cumadh {
 
 struct Mesh;
 
@@ -17,4 +17,4 @@ struct Mesh;
 // mesh. Two Edge values are laid out like a GPU line list (two uint32 indices each).
 std::vector<Edge> uniqueEdges(const Mesh& mesh);
 
-} // namespace cre
+} // namespace cumadh

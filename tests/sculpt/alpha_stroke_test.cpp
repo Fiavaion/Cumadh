@@ -30,9 +30,9 @@
 #include <string>
 #include <vector>
 
-using namespace cre;
-using namespace cre::sculpt;
-using namespace cre::sculpt::test;
+using namespace cumadh;
+using namespace cumadh::sculpt;
+using namespace cumadh::sculpt::test;
 
 namespace {
 
@@ -83,7 +83,7 @@ std::vector<input::PointerSample> ridgeStroke() {
 
 // ---- Golden fixtures ------------------------------------------------------------------
 
-std::filesystem::path goldenPath(const char* name) { return std::filesystem::path(CRE_GOLDEN_DIR) / name; }
+std::filesystem::path goldenPath(const char* name) { return std::filesystem::path(CUMADH_GOLDEN_DIR) / name; }
 
 StrokeFixture defaultStampFixture() {
     StrokeFixture fixture;
@@ -310,11 +310,11 @@ TEST_CASE("A mirrored stamped dab presses the mirror image of its primary", "[sc
     settings.symmetry.plane = MirrorPlane{Vec3{}, SymmetryAxis::X};
     const std::vector<Vec3> before = goldenSphere(3).active().positions;
     const std::vector<Vec3> after = strokeResult(settings, {penAt(0.0, Vec2{470.0f, 300.0f}, 1.0f)});
-    const std::vector<uint32_t> pair = cre::test::geometricMirror(before, 0, 1e-4f);
+    const std::vector<uint32_t> pair = cumadh::test::geometricMirror(before, 0, 1e-4f);
     std::size_t moved = 0;
     float asymmetry = 0.0f;
     for (std::size_t v = 0; v < after.size(); ++v) {
-        REQUIRE(pair[v] != cre::test::kUnpaired);
+        REQUIRE(pair[v] != cumadh::test::kUnpaired);
         const Vec3 d = after[v] - before[v];
         const Vec3 partner = after[pair[v]] - before[pair[v]];
         moved += length(d) > 0.0f ? 1 : 0;

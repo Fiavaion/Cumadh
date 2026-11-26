@@ -5,7 +5,7 @@
 #include <cstdint>
 #include <vector>
 
-namespace cre {
+namespace cumadh {
 
 struct Mesh;
 
@@ -21,4 +21,4 @@ std::vector<uint32_t> triangulateFaces(const Mesh& mesh);
 // The number of triangles triangulateFaces() will produce, without producing them.
 uint64_t triangleCount(const Mesh& mesh);
 
-} // namespace cre
+} // namespace cumadh

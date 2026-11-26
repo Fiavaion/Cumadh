@@ -3,7 +3,7 @@
 #include <optional>
 #include <utility>
 
-namespace cre::paint {
+namespace cumadh::paint {
 namespace {
 
 // A layer's own copy of `source` (texels copied tile by tile), with id `id`.
@@ -196,4 +196,4 @@ bool SetPaintLayerProperties::apply(const PaintLayerProperties& p) {
            m_stack->setBlendMode(m_id, p.blend);
 }
 
-} // namespace cre::paint
+} // namespace cumadh::paint

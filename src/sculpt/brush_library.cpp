@@ -1,5 +1,6 @@
 #include "sculpt/brush_library.h"
 
+#include "core/json/format_name.h"
 #include "core/json/json.h"
 #include "core/scene/scene.h"
 #include "sculpt/ops/brush_op.h"
@@ -9,10 +10,10 @@
 #include <fstream>
 #include <system_error>
 
-namespace cre::sculpt {
+namespace cumadh::sculpt {
 namespace {
 
-constexpr std::string_view kFormat = "cre-brush-library";
+constexpr std::string_view kFormat = "cumadh-brush-library";
 constexpr int kVersion = 1;
 constexpr std::string_view kIndexName = "index.json";
 
@@ -113,8 +114,8 @@ std::optional<BrushLibraryLoad> loadBrushLibrary(const std::filesystem::path& fo
         return std::nullopt;
     }
     const json::Value* format = document->find("format");
-    if (format == nullptr || !format->isString() || format->asString() != kFormat) {
-        error = "index.json: not a brush library (\"format\" must be \"cre-brush-library\")";
+    if (format == nullptr || !format->isString() || !json::isFormatName(format->asString(), kFormat)) {
+        error = "index.json: not a brush library (\"format\" must be \"cumadh-brush-library\")";
         return std::nullopt;
     }
     const json::Value* version = document->find("version");
@@ -193,4 +194,4 @@ std::optional<std::string> importBrushPreset(BrushLibrary& library, const std::f
     return library.add(std::move(*preset));
 }
 
-} // namespace cre::sculpt
+} // namespace cumadh::sculpt

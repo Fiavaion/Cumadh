@@ -5,7 +5,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace cre {
+namespace cumadh {
 
 SparseOffsets::SparseOffsets(std::size_t vertexCount)
     : m_count(vertexCount), m_slotOfBlock((vertexCount + kBlockSize - 1) / kBlockSize, kNoBlock) {}
@@ -122,4 +122,4 @@ LayerRefusal layerWriteRefusal(const LayerStack& stack, uint32_t id) {
     return LayerRefusal::None;
 }
 
-} // namespace cre
+} // namespace cumadh

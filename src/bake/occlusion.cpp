@@ -7,7 +7,7 @@
 #include <cmath>
 #include <optional>
 
-namespace cre::bake {
+namespace cumadh::bake {
 
 namespace {
 
@@ -86,4 +86,4 @@ float cavity(const SourceSurface& source, const SourcePoint& at, uint32_t rays, 
     return 0.5f + 0.5f * (inside - outside);
 }
 
-} // namespace cre::bake
+} // namespace cumadh::bake

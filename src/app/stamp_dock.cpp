@@ -21,7 +21,7 @@
 
 #include <cmath>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 QSpinBox* spinBox(QWidget* parent, int minimum, int maximum, const QString& suffix, const QString& name) {
@@ -193,4 +193,4 @@ void StampDock::addImages() {
     }
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

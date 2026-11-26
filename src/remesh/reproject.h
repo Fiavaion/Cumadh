@@ -8,7 +8,7 @@
 // ADR-008) and each of its vertices looks for the old surface from its smoothed position
 // along its frame's normal, within a search distance on both sides, taking the hit nearest
 // to it: the bake's ray casting correspondence (bake/correspondence.h, ADR-016, Mudbox's
-// "Closest"), so there is one way of finding a surface along a normal in Cré. Where the
+// "Closest"), so there is one way of finding a surface along a normal in Cumadh. Where the
 // ray finds nothing (a fold, a thin part) the nearest point of the old surface is taken
 // instead (closest_point.h) and counted. The offset to the point found is stored as the
 // level's base detail in the level's tangent frame, through world space as ADR-008
@@ -35,7 +35,7 @@
 #include <optional>
 #include <string>
 
-namespace cre::remesh {
+namespace cumadh::remesh {
 
 struct ReprojectSettings {
     uint32_t levels = 0;        // 0: automatic (above)
@@ -66,4 +66,4 @@ uint64_t quadEquivalent(const Mesh& mesh);
 ReprojectResult reproject(Mesh base, const Mesh& source, const ReprojectSettings& settings,
                           const RemeshControl& control);
 
-} // namespace cre::remesh
+} // namespace cumadh::remesh

@@ -2,7 +2,7 @@
 
 #include "core/mesh/mesh.h"
 
-namespace cre {
+namespace cumadh {
 
 uint64_t triangleCount(const Mesh& mesh) {
     uint64_t count = 0;
@@ -28,4 +28,4 @@ std::vector<uint32_t> triangulateFaces(const Mesh& mesh) {
     return indices;
 }
 
-} // namespace cre
+} // namespace cumadh

@@ -15,7 +15,7 @@
 #include <set>
 #include <utility>
 
-namespace cre::render {
+namespace cumadh::render {
 namespace {
 
 using paint::kGpuNone;
@@ -526,4 +526,4 @@ bool PaintEngine::record(PaintJob& job, Slot& slot, Channel& channel, std::strin
     return true;
 }
 
-} // namespace cre::render
+} // namespace cumadh::render

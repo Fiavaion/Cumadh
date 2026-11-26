@@ -5,7 +5,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace cre {
+namespace cumadh {
 
 Vec3 polygonNormalTimesTwoArea(const Mesh& mesh, uint32_t face) {
     return polygonNormalTimesTwoArea(mesh, mesh.positions, face);
@@ -58,4 +58,4 @@ std::vector<Vec3> computeVertexNormals(const Mesh& mesh, std::span<const Vec3> p
     return normals;
 }
 
-} // namespace cre
+} // namespace cumadh

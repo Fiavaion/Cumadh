@@ -1,4 +1,4 @@
-// Cré application entry point.
+// Cumadh application entry point.
 
 #include "app/check_indicator.h"
 #include "app/help/hotkey_sheet.h"
@@ -52,7 +52,7 @@ void qtMessageToLog(QtMsgType type, const QMessageLogContext&, const QString& me
     case QtCriticalMsg: spdlog::error("[Qt] {}", text.constData()); break;
     case QtFatalMsg:
         spdlog::critical("[Qt] {}", text.constData());
-        cre::logging::flush();
+        cumadh::logging::flush();
         break;
     }
 }
@@ -65,7 +65,7 @@ bool createVulkanInstance(QVulkanInstance& instance) {
     const QByteArray validation = "VK_LAYER_KHRONOS_validation";
     if (instance.supportedLayers().contains(validation)) {
         instance.setLayers({validation});
-        cre::app::installValidationErrorCounter(instance);
+        cumadh::app::installValidationErrorCounter(instance);
         spdlog::info("Vulkan validation layer enabled");
     }
 #endif
@@ -77,13 +77,14 @@ bool createVulkanInstance(QVulkanInstance& instance) {
     return true;
 }
 
-// Loads the interface translation for `locale` (English and Irish ship with Cré,
+// Loads the interface translation for `locale` (English and Irish ship with Cumadh,
 // PRD §5), from the .qm files compiled into the binary under :/i18n.
 // Without one for `locale`, the English one is loaded: the source strings are English, but
-// their plural forms ("%n tile(s)" as "1 tile" and "2 tiles") come from cre_en.
+// their plural forms ("%n tile(s)" as "1 tile" and "2 tiles") come from cumadh_en.
 void installTranslation(QTranslator& translator, const QLocale& locale) {
     const auto load = [&translator](const QLocale& which) {
-        return translator.load(which, QStringLiteral("cre"), QStringLiteral("_"), QStringLiteral(":/i18n"));
+        return translator.load(which, QStringLiteral("cumadh"), QStringLiteral("_"),
+                               QStringLiteral(":/i18n"));
     };
     if (load(locale)) {
         spdlog::info("Interface language: {}", translator.language().toStdString());
@@ -100,50 +101,50 @@ void installTranslation(QTranslator& translator, const QLocale& locale) {
 
 int main(int argc, char* argv[]) {
     QApplication app(argc, argv);
-    // The platform's style (or -style's) with Cré's check box indicators (check_indicator.h).
-    QApplication::setStyle(new cre::app::CheckIndicatorStyle(QApplication::style()->name()));
-    QApplication::setApplicationName(QStringLiteral("Cre")); // ASCII: used in file paths
-    QApplication::setApplicationDisplayName(QStringLiteral("Cré"));
-    QApplication::setApplicationVersion(QStringLiteral(CRE_VERSION));
+    // The platform's style (or -style's) with Cumadh's check box indicators (check_indicator.h).
+    QApplication::setStyle(new cumadh::app::CheckIndicatorStyle(QApplication::style()->name()));
+    QApplication::setApplicationName(QStringLiteral("Cumadh")); // ASCII: used in file paths
+    QApplication::setApplicationDisplayName(QStringLiteral("Cumadh"));
+    QApplication::setApplicationVersion(QStringLiteral(CUMADH_VERSION));
     // The viewport's tangents are the bake's MikkTSpace (ADR-018): baked normal maps show
     // in the frames they were baked in.
-    cre::setTangentGenerator(std::make_shared<cre::bake::MikkTangentGenerator>());
+    cumadh::setTangentGenerator(std::make_shared<cumadh::bake::MikkTangentGenerator>());
 
     QCommandLineParser parser;
     parser.setApplicationDescription(
-        QApplication::translate("main", "Cré: free, open-source digital sculpting."));
+        QApplication::translate("main", "Cumadh: free, open-source digital sculpting."));
     parser.addHelpOption();
     parser.addVersionOption();
     parser.addPositionalArgument(
         QStringLiteral("file"),
-        QApplication::translate("main", "A mesh file to import or a .cre project to open."),
+        QApplication::translate("main", "A mesh file to import or a .cumadh project to open."),
         QStringLiteral("[file]"));
     const QCommandLineOption languageOption(
         QStringLiteral("language"),
         QApplication::translate("main",
                                 "Interface language, e.g. 'ga' (Irish) or 'en'. Default: the system's."),
         QStringLiteral("code"));
-    const cre::app::SmokeOptions smokeOptions; // smoke tests, benchmarks, the hotkey sheet
+    const cumadh::app::SmokeOptions smokeOptions; // smoke tests, benchmarks, the hotkey sheet
     smokeOptions.addTo(parser);
     parser.addOption(languageOption);
-    const cre::app::RecoveryOptions recoveryOptions; // --profile and the autosave/crash tests
+    const cumadh::app::RecoveryOptions recoveryOptions; // --profile and the autosave/crash tests
     recoveryOptions.addTo(parser);
     parser.process(app);
-    const std::optional<cre::app::ScriptedRun> scripted =
-        cre::app::readScriptedRun(smokeOptions, recoveryOptions, parser);
+    const std::optional<cumadh::app::ScriptedRun> scripted =
+        cumadh::app::readScriptedRun(smokeOptions, recoveryOptions, parser);
     if (!scripted) {
         return 2; // a usage error, printed
     }
-    const cre::app::ScriptedRun& run = *scripted;
+    const cumadh::app::ScriptedRun& run = *scripted;
     const bool smoke = run.smoke;
 
     if (recoveryOptions.missingProfile(parser)) {
-        std::fputs("cre: --crash-test, --recover-test and the autosave smoke tests need --profile <dir>\n",
+        std::fputs("cumadh: --crash-test, --recover-test and the autosave smoke tests need --profile <dir>\n",
                    stderr);
         return 2;
     }
     if (parser.isSet(recoveryOptions.profile)) {
-        cre::app::setProfileDirectory(parser.value(recoveryOptions.profile));
+        cumadh::app::setProfileDirectory(parser.value(recoveryOptions.profile));
     }
     if (smoke) {
         // Keep the user's hotkeys, preferences and log out of scripted runs, and the
@@ -152,27 +153,27 @@ int main(int argc, char* argv[]) {
     }
     // Preferences > General's colour theme and length units (PRD M6); scripted runs read Qt's
     // test locations, so they start with the defaults (System, centimetres).
-    cre::app::applyDisplayPreferences(cre::app::loadDisplayPreferences());
-    const QString dataDir = cre::app::dataDirectory();
-    cre::logging::init(cre::app::toPath(dataDir) / "logs" / "cre.log");
-    cre::platform::installCrashHandler(cre::app::toPath(dataDir) / "crashes");
+    cumadh::app::applyDisplayPreferences(cumadh::app::loadDisplayPreferences());
+    const QString dataDir = cumadh::app::dataDirectory();
+    cumadh::logging::init(cumadh::app::toPath(dataDir) / "logs" / "cumadh.log");
+    cumadh::platform::installCrashHandler(cumadh::app::toPath(dataDir) / "crashes");
     qInstallMessageHandler(&qtMessageToLog);
-    spdlog::info("Cré {} starting{}", CRE_VERSION, smoke ? " in smoke-test mode" : "");
+    spdlog::info("Cumadh {} starting{}", CUMADH_VERSION, smoke ? " in smoke-test mode" : "");
     if (parser.isSet(recoveryOptions.crashTest) || parser.isSet(recoveryOptions.recoverTest)) {
-        cre::app::RecoverySession session(dataDir); // headless (recovery_checks.h)
-        return parser.isSet(recoveryOptions.crashTest) ? cre::app::runCrashTest(session)
-                                                       : cre::app::runRecoverTest(session);
+        cumadh::app::RecoverySession session(dataDir); // headless (recovery_checks.h)
+        return parser.isSet(recoveryOptions.crashTest) ? cumadh::app::runCrashTest(session)
+                                                       : cumadh::app::runRecoverTest(session);
     }
 
     // The cheat sheet comes from the default bindings, which the main window registers; in
     // English (before any translation) and without Vulkan: the window is never shown.
     if (run.writeHotkeysDoc) {
         QVulkanInstance unused;
-        cre::app::MainWindow window(&unused);
+        cumadh::app::MainWindow window(&unused);
         QString error;
-        if (!cre::app::writeHotkeySheet(*window.hotkeys(), parser.value(smokeOptions.writeHotkeysDoc),
-                                        &error)) {
-            std::fprintf(stderr, "cre --write-hotkeys-doc: %s\n", error.toUtf8().constData());
+        if (!cumadh::app::writeHotkeySheet(*window.hotkeys(), parser.value(smokeOptions.writeHotkeysDoc),
+                                           &error)) {
+            std::fprintf(stderr, "cumadh --write-hotkeys-doc: %s\n", error.toUtf8().constData());
             return 1;
         }
         return 0;
@@ -183,39 +184,39 @@ int main(int argc, char* argv[]) {
                                                                 : QLocale::system());
 
     // Before any Vulkan call: MoltenVK must not compile the paint shaders with fast math.
-    if (const char* set = cre::platform::prepareVulkanEnvironment(); *set != 0) {
+    if (const char* set = cumadh::platform::prepareVulkanEnvironment(); *set != 0) {
         spdlog::info("Vulkan environment: {}", set);
     }
     QVulkanInstance vulkan; // must outlive every window that renders with it
     if (!createVulkanInstance(vulkan)) {
         if (smoke) {
-            cre::app::reportSmokeResult(cre::app::SmokeResult::NoVulkan,
-                                        QStringLiteral("FAIL, no Vulkan instance could be created"));
-            return static_cast<int>(cre::app::SmokeResult::NoVulkan);
+            cumadh::app::reportSmokeResult(cumadh::app::SmokeResult::NoVulkan,
+                                           QStringLiteral("FAIL, no Vulkan instance could be created"));
+            return static_cast<int>(cumadh::app::SmokeResult::NoVulkan);
         }
         QMessageBox::critical(
-            nullptr, QStringLiteral("Cré"),
-            QApplication::translate("main", "Cré could not start Vulkan. Please install or update "
-                                            "the graphics driver; Cré needs a Vulkan-capable GPU."));
+            nullptr, QStringLiteral("Cumadh"),
+            QApplication::translate("main", "Cumadh could not start Vulkan. Please install or update "
+                                            "the graphics driver; Cumadh needs a Vulkan-capable GPU."));
         return 1;
     }
 
     // Preferences > Tablet (platform/tablet_api.h); scripted runs keep Qt's default.
     if (!smoke) {
-        cre::platform::setTabletApi(cre::app::loadTabletApi());
+        cumadh::platform::setTabletApi(cumadh::app::loadTabletApi());
     }
     // The session marker and autosave folders (ADR-028): every normal run, and the autosave
     // smoke tests; other scripted runs take none, so a crashed test never prompts another.
-    std::unique_ptr<cre::app::RecoverySession> session;
+    std::unique_ptr<cumadh::app::RecoverySession> session;
     if (!smoke || run.autosaveSmoke) {
-        session = std::make_unique<cre::app::RecoverySession>(dataDir);
+        session = std::make_unique<cumadh::app::RecoverySession>(dataDir);
     }
-    cre::app::MainWindow window(&vulkan);
+    cumadh::app::MainWindow window(&vulkan);
     window.paint()->setGpuPaintingAllowed(!parser.isSet(smokeOptions.paintCpu));
     if (parser.isSet(smokeOptions.paintGpuBudget)) {
         const QStringList parts = parser.value(smokeOptions.paintGpuBudget).split(QLatin1Char(':'));
         constexpr VkDeviceSize kMiB = VkDeviceSize{1} << 20;
-        cre::render::PaintBudgetOverride budget;
+        cumadh::render::PaintBudgetOverride budget;
         budget.budgetBytes = parts.value(0).toULongLong() * kMiB;
         budget.poolBytes = parts.value(1).toULongLong() * kMiB;
         window.viewport()->setPaintBudgetOverride(budget);
@@ -223,44 +224,45 @@ int main(int argc, char* argv[]) {
     {
         // Frame pacing test switches (ADR-032).
         const QString mode = parser.value(smokeOptions.presentMode);
-        cre::gpu::PresentPreference preference = cre::gpu::PresentPreference::Auto;
+        cumadh::gpu::PresentPreference preference = cumadh::gpu::PresentPreference::Auto;
         if (mode == QStringLiteral("fifo")) {
-            preference = cre::gpu::PresentPreference::Fifo;
+            preference = cumadh::gpu::PresentPreference::Fifo;
         } else if (mode == QStringLiteral("mailbox")) {
-            preference = cre::gpu::PresentPreference::Mailbox;
+            preference = cumadh::gpu::PresentPreference::Mailbox;
         } else if (mode == QStringLiteral("immediate")) {
-            preference = cre::gpu::PresentPreference::Immediate;
+            preference = cumadh::gpu::PresentPreference::Immediate;
         } else if (mode != QStringLiteral("auto")) {
             spdlog::warn("Unknown --present-mode {}; using auto", mode.toStdString());
         }
         window.viewport()->setPacingOverride(preference, parser.value(smokeOptions.paceHz).toDouble());
     }
-    window.setTabletApiInUse(cre::platform::activeTabletApi());
+    window.setTabletApiInUse(cumadh::platform::activeTabletApi());
     // On a screen (TD-072): scripted runs on the primary one; the app where the system puts it,
     // moved only when that is off every screen or when a screen it was on goes away.
-    cre::app::keepOnScreen(&window, smoke ? cre::app::WindowPlacement::PrimaryScreen
-                                          : cre::app::WindowPlacement::AsPlaced);
+    cumadh::app::keepOnScreen(&window, smoke ? cumadh::app::WindowPlacement::PrimaryScreen
+                                             : cumadh::app::WindowPlacement::AsPlaced);
     window.show();
     if (session != nullptr) {
         window.startSession(session.get());
     }
 
     const QString meshPath = run.meshPath;
-    // A .cre given on the command line (Explorer's open verb for the file type the Windows
+    // A .cumadh given on the command line (Explorer's open verb for the file type the Windows
     // installer registers, packaging/windows) is opened as a project, not imported; so is the
     // one --smoke-workflow-reopen checks, on this same path.
     if ((!smoke || run.smokeWorkflowReopen) &&
-        meshPath.endsWith(QStringLiteral(".cre"), Qt::CaseInsensitive)) {
+        (meshPath.endsWith(QStringLiteral(".cumadh"), Qt::CaseInsensitive) ||
+         meshPath.endsWith(QStringLiteral(".cre"), Qt::CaseInsensitive))) { // .cre: ADR-033
         window.project()->open(meshPath);
     } else if (!meshPath.isEmpty()) {
         QString error;
         if (!window.importMeshFile(meshPath, &error)) {
             if (smoke) {
-                cre::app::reportSmokeResult(cre::app::SmokeResult::ImportFailed,
-                                            QStringLiteral("FAIL, ") + error);
-                return static_cast<int>(cre::app::SmokeResult::ImportFailed);
+                cumadh::app::reportSmokeResult(cumadh::app::SmokeResult::ImportFailed,
+                                               QStringLiteral("FAIL, ") + error);
+                return static_cast<int>(cumadh::app::SmokeResult::ImportFailed);
             }
-            QMessageBox::warning(&window, QStringLiteral("Cré"), error);
+            QMessageBox::warning(&window, QStringLiteral("Cumadh"), error);
         }
     }
 
@@ -271,7 +273,7 @@ int main(int argc, char* argv[]) {
         window.tutorial()->startIfFirstRun();
     }
     const std::unique_ptr<QObject> scriptedRun =
-        cre::app::startScriptedRun(&window, run, smokeOptions, recoveryOptions, parser);
+        cumadh::app::startScriptedRun(&window, run, smokeOptions, recoveryOptions, parser);
 
     const int exitCode = QApplication::exec();
     // The event loop may end without the window closing (a smoke test, the session
@@ -281,7 +283,7 @@ int main(int argc, char* argv[]) {
     if (session != nullptr) {
         session->endCleanly(); // a clean exit: this session's autosaves and marker go
     }
-    spdlog::info("Cré exiting with code {}", exitCode);
-    cre::logging::flush();
+    spdlog::info("Cumadh exiting with code {}", exitCode);
+    cumadh::logging::flush();
     return exitCode;
 }

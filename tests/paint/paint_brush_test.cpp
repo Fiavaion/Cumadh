@@ -10,7 +10,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace cre::paint {
+namespace cumadh::paint {
 namespace {
 
 using test::makeFixture;
@@ -263,4 +263,4 @@ TEST_CASE("A stroke refuses a locked or hidden layer and a mesh without UVs", "[
 }
 
 } // namespace
-} // namespace cre::paint
+} // namespace cumadh::paint

@@ -36,7 +36,7 @@
 class QMenu;
 class QWidget;
 
-namespace cre::app {
+namespace cumadh::app {
 
 class BackgroundJob;
 class HotkeyManager;
@@ -100,4 +100,4 @@ class UvController final : public QObject {
     std::optional<uv::UnwrapResult> m_last;
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

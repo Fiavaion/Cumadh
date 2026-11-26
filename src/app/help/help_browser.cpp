@@ -15,7 +15,7 @@
 
 #include <utility>
 
-namespace cre::app {
+namespace cumadh::app {
 
 HelpBrowser::HelpBrowser(QString docsDirectory, QWidget* parent)
     : QWidget(parent, Qt::Window), m_docsDirectory(std::move(docsDirectory)) {
@@ -72,7 +72,7 @@ void HelpBrowser::showPage(const QString& page) {
         m_browser->setSource(QUrl::fromLocalFile(path), QTextDocument::MarkdownResource);
     } else {
         m_browser->setPlainText(tr("The user guide page %1 was not found in %2. The guide is installed "
-                                   "with Cré; reinstalling Cré puts it back.")
+                                   "with Cumadh; reinstalling Cumadh puts it back.")
                                     .arg(page, QDir::toNativeSeparators(m_docsDirectory)));
     }
     updateTitle();
@@ -109,16 +109,16 @@ void HelpBrowser::updateTitle() {
         }
     }
     //: The user guide window's title
-    const QString guideTitle = tr("Cré User Guide");
+    const QString guideTitle = tr("Cumadh User Guide");
     // The guide's front page is headed with the guide's own name (in English, TD-041): the
-    // window says it once, not "Cré User Guide — Cré User Guide" (QA 2026-10).
+    // window says it once, not "Cumadh User Guide — Cumadh User Guide" (QA 2026-10).
     if (title.isEmpty() || title.compare(guideTitle, Qt::CaseInsensitive) == 0 ||
-        title.compare(QStringLiteral("Cré User Guide"), Qt::CaseInsensitive) == 0) {
+        title.compare(QStringLiteral("Cumadh User Guide"), Qt::CaseInsensitive) == 0) {
         setWindowTitle(guideTitle);
     } else {
         //: The user guide window's title; %1 the page's title, from its first heading
-        setWindowTitle(tr("%1 — Cré User Guide").arg(title));
+        setWindowTitle(tr("%1 — Cumadh User Guide").arg(title));
     }
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

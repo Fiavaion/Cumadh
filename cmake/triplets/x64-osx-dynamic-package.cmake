@@ -1,7 +1,7 @@
 # x64-osx-dynamic-package: the libraries of a macOS release package (tools/package_macos.sh,
 # ADR-029); its twin is arm64-osx-dynamic-package.cmake (Apple Silicon).
 # Release libraries only, as in arm64-osx-dynamic-release.cmake (CI), with two differences:
-# - every library is built for the oldest macOS Cré supports (VCPKG_OSX_DEPLOYMENT_TARGET, the
+# - every library is built for the oldest macOS Cumadh supports (VCPKG_OSX_DEPLOYMENT_TARGET, the
 #   macos-clang presets' CMAKE_OSX_DEPLOYMENT_TARGET), not for the build machine's own version,
 #   so the app starts there (LSMinimumSystemVersion in packaging/macos/Info.plist.in);
 # - qtbase looks for the MoltenVK header in both Homebrew prefixes (/opt/homebrew on Apple

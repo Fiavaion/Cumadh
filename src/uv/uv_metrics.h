@@ -2,7 +2,7 @@
 
 // Measurements of a UV layout, for the PRD M5 acceptance ("Auto UV of test head: zero
 // overlapping charts, stretch metric within xatlas defaults, symmetric halves mirrored when
-// symmetry is on"), the tests and `cre --smoke-uv` (ADR-025). They read UVs only through
+// symmetry is on"), the tests and `cumadh --smoke-uv` (ADR-025). They read UVs only through
 // a mesh's per-corner UVs, as the renderer, paint and bake do, fan-triangulating each face
 // as they do.
 
@@ -16,7 +16,7 @@
 #include <span>
 #include <vector>
 
-namespace cre::uv {
+namespace cumadh::uv {
 
 struct OverlapReport {
     uint64_t triangles = 0;
@@ -64,4 +64,4 @@ std::vector<Edge> uvSeamEdges(const Mesh& mesh, const Adjacency& adjacency);
 // u -> 2 floor(u) + 1 - u (reflection about the tile's vertical centre line).
 double mirrorError(const Mesh& mesh, const MirrorHalves& halves);
 
-} // namespace cre::uv
+} // namespace cumadh::uv

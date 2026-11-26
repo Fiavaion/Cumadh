@@ -1,5 +1,5 @@
 // The target surface (src/bake/target_surface.h): "Smooth Target Model" subdivides the
-// target as Cré's levels do, and "Smooth Target UVs" off keeps the drawn UV layout by
+// target as Cumadh's levels do, and "Smooth Target UVs" off keeps the drawn UV layout by
 // refining UVs linearly inside each original face (MUDBOX_PARITY §6).
 
 #include "bake/target_surface.h"
@@ -13,8 +13,8 @@
 #include <string>
 #include <vector>
 
-using namespace cre;
-using namespace cre::bake;
+using namespace cumadh;
+using namespace cumadh::bake;
 
 namespace {
 

@@ -10,7 +10,7 @@
 
 class QCheckBox;
 
-namespace cre::app {
+namespace cumadh::app {
 
 class ImportOptionsDialog final : public QDialog {
     Q_OBJECT
@@ -25,4 +25,4 @@ class ImportOptionsDialog final : public QDialog {
     QCheckBox* m_combine = nullptr;
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

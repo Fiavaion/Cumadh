@@ -14,16 +14,16 @@
 #include <vector>
 
 template <>
-struct Catch::StringMaker<cre::sculpt::Dab> {
-    static std::string convert(const cre::sculpt::Dab& d) {
-        return "Dab{pos " + StringMaker<cre::Vec2>::convert(d.position) + ", r " +
+struct Catch::StringMaker<cumadh::sculpt::Dab> {
+    static std::string convert(const cumadh::sculpt::Dab& d) {
+        return "Dab{pos " + StringMaker<cumadh::Vec2>::convert(d.position) + ", r " +
                StringMaker<float>::convert(d.radius) + ", s " + StringMaker<float>::convert(d.strength) +
                ", p " + StringMaker<float>::convert(d.pressure) + ", dir " +
-               StringMaker<cre::Vec2>::convert(d.direction) + "}";
+               StringMaker<cumadh::Vec2>::convert(d.direction) + "}";
     }
 };
 
-namespace cre::sculpt::test {
+namespace cumadh::sculpt::test {
 
 inline input::PointerSample penSample(double time, float x, float y, float pressure, float tiltX = 0.0f,
                                       float tiltY = 0.0f) {
@@ -86,4 +86,4 @@ class Jitter {
     uint32_t m_state;
 };
 
-} // namespace cre::sculpt::test
+} // namespace cumadh::sculpt::test

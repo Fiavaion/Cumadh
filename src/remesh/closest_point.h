@@ -18,7 +18,7 @@
 #include <cstdint>
 #include <limits>
 
-namespace cre::remesh {
+namespace cumadh::remesh {
 
 struct ClosestPoint {
     bool found = false;
@@ -37,4 +37,4 @@ ClosestPoint closestPoint(const LevelBvh& bvh, const Mesh& mesh, Vec3 p,
 // The nearest point of triangle (a, b, c) to p, as barycentric weights of a, b, c.
 Vec3 closestOnTriangle(Vec3 p, Vec3 a, Vec3 b, Vec3 c);
 
-} // namespace cre::remesh
+} // namespace cumadh::remesh

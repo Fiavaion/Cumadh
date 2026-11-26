@@ -2,7 +2,7 @@
 
 #include "platform/tablet_api.h"
 
-namespace cre::platform {
+namespace cumadh::platform {
 
 std::string_view tabletApiId(TabletApi api) {
     switch (api) {
@@ -23,4 +23,4 @@ TabletApi tabletApiFromId(std::string_view id) {
     return TabletApi::SystemDefault;
 }
 
-} // namespace cre::platform
+} // namespace cumadh::platform

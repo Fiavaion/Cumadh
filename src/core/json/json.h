@@ -1,10 +1,10 @@
 #pragma once
 
-// A small JSON reader and writer for Cré's own settings files: navigation schemes,
+// A small JSON reader and writer for Cumadh's own settings files: navigation schemes,
 // hotkey maps and, later, brush presets (ARCHITECTURE §4).
 //
 // It implements RFC 8259 with two deliberate limits, because every file it reads is
-// small and written by Cré or a user: nesting is capped (kMaxDepth), and numbers are
+// small and written by Cumadh or a user: nesting is capped (kMaxDepth), and numbers are
 // doubles. Objects keep their keys in file order, so a file written back is stable
 // and diffs well. There is no DOM mutation API beyond building values directly.
 
@@ -17,7 +17,7 @@
 #include <variant>
 #include <vector>
 
-namespace cre::json {
+namespace cumadh::json {
 
 class Value;
 
@@ -88,4 +88,4 @@ inline constexpr std::size_t kMaxSettingsFileBytes = 1024 * 1024;
 // file cannot be opened or is larger than kMaxSettingsFileBytes.
 bool readSettingsFile(const std::filesystem::path& path, std::string& text, std::string& error);
 
-} // namespace cre::json
+} // namespace cumadh::json

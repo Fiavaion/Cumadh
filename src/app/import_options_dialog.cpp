@@ -6,7 +6,7 @@
 #include <QPushButton>
 #include <QVBoxLayout>
 
-namespace cre::app {
+namespace cumadh::app {
 
 ImportOptionsDialog::ImportOptionsDialog(const QString& fileName, bool combine, QWidget* parent)
     : QDialog(parent) {
@@ -40,4 +40,4 @@ ImportOptionsDialog::ImportOptionsDialog(const QString& fileName, bool combine, 
 
 bool ImportOptionsDialog::combineObjects() const { return m_combine->isChecked(); }
 
-} // namespace cre::app
+} // namespace cumadh::app

@@ -11,7 +11,7 @@
 #include <array>
 #include <random>
 
-namespace cre::paint {
+namespace cumadh::paint {
 namespace {
 
 using test::compositeIsFull;
@@ -187,4 +187,4 @@ TEST_CASE("Paint document: one stack per channel at one size and format", "[pain
 }
 
 } // namespace
-} // namespace cre::paint
+} // namespace cumadh::paint

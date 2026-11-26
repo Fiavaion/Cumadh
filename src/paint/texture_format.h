@@ -7,7 +7,7 @@
 //   - `channels` 4: red, green, blue, alpha; 2: a value and alpha (Gloss, Bump, ...).
 //     Alpha is always last and always linear: it is the layer's coverage, what paint
 //     added there (0 where nothing was ever painted).
-//   - `type`: 8-bit, 16-bit or 32-bit float samples (cre::PixelType).
+//   - `type`: 8-bit, 16-bit or 32-bit float samples (cumadh::PixelType).
 //   - `colorSpace`: Srgb is allowed only with 8-bit samples (the colour channels hold
 //     sRGB-encoded codes, what 8-bit colour images usually hold); 16-bit and float
 //     textures are always linear.
@@ -33,7 +33,7 @@
 #include <cstdint>
 #include <string>
 
-namespace cre::paint {
+namespace cumadh::paint {
 
 // A linear colour and its alpha (coverage), the unit of every paint computation.
 struct Rgba {
@@ -112,4 +112,4 @@ inline uint16_t unitToUInt16(float value) {
     return static_cast<uint16_t>((value < 1.0f ? value : 1.0f) * 65535.0f + 0.5f);
 }
 
-} // namespace cre::paint
+} // namespace cumadh::paint

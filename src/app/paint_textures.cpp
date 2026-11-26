@@ -10,7 +10,7 @@
 #include <string>
 #include <utility>
 
-namespace cre::app {
+namespace cumadh::app {
 Image compositeBlock(const paint::ChannelStack& stack, paint::TileKey key) {
     const paint::TextureFormat& format = stack.format();
     std::string error;
@@ -144,4 +144,4 @@ void PaintChannelTextures::send(const paint::ChannelStack& stack, std::span<cons
     }
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

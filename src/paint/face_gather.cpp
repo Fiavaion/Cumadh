@@ -5,7 +5,7 @@
 
 #include <algorithm>
 
-namespace cre::paint {
+namespace cumadh::paint {
 namespace {
 
 // Squared distance from `p` to the box (0 inside).
@@ -54,4 +54,4 @@ void gatherFaces(const LevelBvh& bvh, const Mesh& level, Vec3 centre, float radi
     }
 }
 
-} // namespace cre::paint
+} // namespace cumadh::paint

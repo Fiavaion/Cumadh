@@ -36,7 +36,7 @@ Q_GUI_EXPORT void qt_handleMouseEvent(QWindow* window, const QPointF& local, con
                                       Qt::MouseButtons state, Qt::MouseButton button, QEvent::Type type,
                                       Qt::KeyboardModifiers modifiers, int timestamp);
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 using Clock = std::chrono::steady_clock;
@@ -58,7 +58,7 @@ json::Value summaryJson(const std::vector<double>& ms) {
                         {"mean", rounded(s.mean)}};
 }
 
-// cre_paint_bench's plane: n x n quads over [0, 1]^2, gently wavy, its quadrants four UV
+// cumadh_paint_bench's plane: n x n quads over [0, 1]^2, gently wavy, its quadrants four UV
 // islands 0.48 wide with 0.01 margins in tile 1001.
 Mesh benchPlane(uint32_t n) {
     Mesh mesh;
@@ -128,7 +128,7 @@ PaintBenchmark::PaintBenchmark(MainWindow* window, const PaintBenchOptions& opti
 void PaintBenchmark::start() {
     m_watchdog.start(kTimeoutMs);
     // The brush's 50 px are a share of the viewport's height: measure in a viewport near
-    // cre_paint_bench's 1920 x 1080 (the window maximised, no panels), where a dab reaches
+    // cumadh_paint_bench's 1920 x 1080 (the window maximised, no panels), where a dab reaches
     // about as many texels as there.
     for (QDockWidget* dock : m_window->findChildren<QDockWidget*>()) {
         dock->hide();
@@ -215,7 +215,7 @@ void PaintBenchmark::load() {
     for (QDockWidget* dock : m_window->findChildren<QDockWidget*>()) {
         dock->hide(); // paint mode opened the material panels
     }
-    // As cre_paint_bench: the plane fills the viewport's height, looked at square on.
+    // As cumadh_paint_bench: the plane fills the viewport's height, looked at square on.
     Camera& camera = viewport->camera();
     camera.focus = {0.5f, 0.5f, 0.0f};
     camera.pivot = camera.focus;
@@ -328,8 +328,8 @@ void PaintBenchmark::report() {
         gpuDabs += static_cast<double>(timing.dabs);
     }
     const json::Value result = json::Object{
-        {"benchmark", "cre --bench-paint"},
-        {"version", CRE_VERSION},
+        {"benchmark", "cumadh --bench-paint"},
+        {"version", CUMADH_VERSION},
         {"mesh", json::Object{{"quads", static_cast<double>(m_quads)},
                               {"buildSeconds", rounded(m_buildSeconds, 2)},
                               {"channelSetUpSeconds", rounded(m_setupSeconds, 2)}}},
@@ -404,4 +404,4 @@ void PaintBenchmark::fail(const QString& message) {
     QCoreApplication::exit(static_cast<int>(SmokeResult::ImportFailed));
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

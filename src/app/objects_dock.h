@@ -19,7 +19,7 @@ class QLabel;
 class QListWidget;
 class QListWidgetItem;
 
-namespace cre::app {
+namespace cumadh::app {
 
 class VulkanViewport;
 
@@ -51,4 +51,4 @@ class ObjectsDock final : public QDockWidget {
     bool m_syncing = false;
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

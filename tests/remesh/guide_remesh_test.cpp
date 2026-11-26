@@ -2,7 +2,7 @@
 // FieldConstraints::guides, remesh.h; PRD M5 "Guide curves painted on surface ->
 // orientation-field constraints (Instant Meshes method); curve density influence" and the
 // must "Guide curves visibly steer edge flow on the test head (loops around eyes/mouth)";
-// ADR-026). The visual half of the must is `cre --smoke-guides` (tests/golden/
+// ADR-026). The visual half of the must is `cumadh --smoke-guides` (tests/golden/
 // guides_off.png, guides_on.png); this is its measured half: the mean angle between the new
 // edges near the curves and the curves (guide_field.h measureGuideAlignment), with and
 // without them.
@@ -21,8 +21,8 @@
 #include <optional>
 #include <span>
 
-using namespace cre;
-using namespace cre::remesh;
+using namespace cumadh;
+using namespace cumadh::remesh;
 
 namespace {
 

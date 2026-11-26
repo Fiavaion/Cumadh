@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!DOCTYPE TS>
-<TS version="2.1" language="en">
+<TS version="2.1" language="ga">
 <context>
     <name>AlphaList</name>
     <message>
@@ -11,7 +11,7 @@
 <context>
     <name>AlphaShelf</name>
     <message>
-        <source>%1 is not an image Cré can read</source>
+        <source>%1 is not an image Cumadh can read</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -38,12 +38,12 @@
 <context>
     <name>QObject</name>
     <message>
-        <source>Cré projects (*.cre)</source>
+        <source>Cumadh projects (*.cumadh)</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
-    <name>cre::app::AutoUvDialog</name>
+    <name>cumadh::app::AutoUvDialog</name>
     <message>
         <source>Auto UV</source>
         <translation type="unfinished"></translation>
@@ -143,7 +143,7 @@
     </message>
 </context>
 <context>
-    <name>cre::app::AutosaveController</name>
+    <name>cumadh::app::AutosaveController</name>
     <message>
         <source>Autosave is off.</source>
         <translation type="unfinished"></translation>
@@ -184,13 +184,13 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Autosave of %1 failed (%2); Cré will try again.</source>
+        <source>Autosave of %1 failed (%2); Cumadh will try again.</source>
         <extracomment>%1 the scene&apos;s name, %2 why (English, from the file writer)</extracomment>
         <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
-    <name>cre::app::BackgroundJob</name>
+    <name>cumadh::app::BackgroundJob</name>
     <message>
         <source>Cancel</source>
         <translation type="unfinished"></translation>
@@ -210,7 +210,7 @@
     </message>
 </context>
 <context>
-    <name>cre::app::BrushDock</name>
+    <name>cumadh::app::BrushDock</name>
     <message>
         <source>Sculpt Tools</source>
         <translation type="unfinished"></translation>
@@ -277,14 +277,14 @@
     </message>
 </context>
 <context>
-    <name>cre::app::BrushPresets</name>
+    <name>cumadh::app::BrushPresets</name>
     <message>
         <source>“%1” is not one of your presets (the default presets cannot be deleted).</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
-    <name>cre::app::CameraDock</name>
+    <name>cumadh::app::CameraDock</name>
     <message>
         <source>Camera</source>
         <translation type="unfinished"></translation>
@@ -359,7 +359,7 @@
     </message>
 </context>
 <context>
-    <name>cre::app::ChannelSetupDialog</name>
+    <name>cumadh::app::ChannelSetupDialog</name>
     <message>
         <source>RGBA</source>
         <translation type="unfinished"></translation>
@@ -432,14 +432,15 @@
     <message numerus="yes">
         <source>A fully painted layer takes %1 MB (%n tile(s)); the GPU holds the composite and its mips (about a third more).</source>
         <extracomment>%1 megabytes per fully painted layer, %n number of tiles</extracomment>
-        <translation>
-            <numerusform>A fully painted layer takes %1 MB (%n tile); the GPU holds the composite and its mips (about a third more).</numerusform>
-            <numerusform>A fully painted layer takes %1 MB (%n tiles); the GPU holds the composite and its mips (about a third more).</numerusform>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+            <numerusform></numerusform>
         </translation>
     </message>
 </context>
 <context>
-    <name>cre::app::ColourButton</name>
+    <name>cumadh::app::ColourButton</name>
     <message>
         <source>Choose the %1</source>
         <translation type="unfinished"></translation>
@@ -450,7 +451,7 @@
     </message>
 </context>
 <context>
-    <name>cre::app::CurveEditor</name>
+    <name>cumadh::app::CurveEditor</name>
     <message>
         <source>Curve</source>
         <translation type="unfinished"></translation>
@@ -473,7 +474,7 @@
     </message>
 </context>
 <context>
-    <name>cre::app::DisplacementImportController</name>
+    <name>cumadh::app::DisplacementImportController</name>
     <message>
         <source>&amp;Import Displacement Map as Layer…</source>
         <translation type="unfinished"></translation>
@@ -544,9 +545,10 @@
     </message>
     <message numerus="yes">
         <source>%n vertices have no map: their UVs lie on tiles the map does not have.</source>
-        <translation>
-            <numerusform>%n vertex has no map: its UVs lie on a tile the map does not have.</numerusform>
-            <numerusform>%n vertices have no map: their UVs lie on tiles the map does not have.</numerusform>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+            <numerusform></numerusform>
         </translation>
     </message>
     <message>
@@ -559,7 +561,7 @@
     </message>
 </context>
 <context>
-    <name>cre::app::DisplacementImportDialog</name>
+    <name>cumadh::app::DisplacementImportDialog</name>
     <message>
         <source>Import Displacement Map as Layer</source>
         <translation type="unfinished"></translation>
@@ -593,7 +595,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Vector displacement, relative tangent (Cré)</source>
+        <source>Vector displacement, relative tangent (Cumadh)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -629,7 +631,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>The level the map was extracted against; maps from Mudbox and Cré are usually made on level 0</source>
+        <source>The level the map was extracted against; maps from Mudbox and Cumadh are usually made on level 0</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -703,14 +705,15 @@
     <message numerus="yes">
         <source>This map has %n channel(s), so it holds displacement along the normal: choose Displacement as the type.</source>
         <extracomment>%n the map&apos;s channel count (1 or 2)</extracomment>
-        <translation>
-            <numerusform>This map has %n channel, so it holds displacement along the normal: choose Displacement as the type.</numerusform>
-            <numerusform>This map has %n channels, so it holds displacement along the normal: choose Displacement as the type.</numerusform>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+            <numerusform></numerusform>
         </translation>
     </message>
 </context>
 <context>
-    <name>cre::app::ExportController</name>
+    <name>cumadh::app::ExportController</name>
     <message>
         <source>export.obj</source>
         <translation type="unfinished"></translation>
@@ -737,9 +740,10 @@
     </message>
     <message numerus="yes">
         <source>Exported %1 (%n file(s) written).</source>
-        <translation>
-            <numerusform>Exported %1 (%n file written).</numerusform>
-            <numerusform>Exported %1 (%n files written).</numerusform>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+            <numerusform></numerusform>
         </translation>
     </message>
     <message>
@@ -748,7 +752,7 @@
     </message>
 </context>
 <context>
-    <name>cre::app::ExportDialog</name>
+    <name>cumadh::app::ExportDialog</name>
     <message>
         <source>Export</source>
         <translation type="unfinished"></translation>
@@ -872,7 +876,7 @@
     </message>
 </context>
 <context>
-    <name>cre::app::ExtractMapsController</name>
+    <name>cumadh::app::ExtractMapsController</name>
     <message>
         <source>Maps are already being extracted.</source>
         <translation type="unfinished"></translation>
@@ -919,9 +923,10 @@
     </message>
     <message numerus="yes">
         <source>Extracted %n file(s) into %1.</source>
-        <translation>
-            <numerusform>Extracted %n file into %1.</numerusform>
-            <numerusform>Extracted %n files into %1.</numerusform>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+            <numerusform></numerusform>
         </translation>
     </message>
     <message>
@@ -934,7 +939,7 @@
     </message>
 </context>
 <context>
-    <name>cre::app::ExtractMapsDialog</name>
+    <name>cumadh::app::ExtractMapsDialog</name>
     <message>
         <source>Extract Texture Maps</source>
         <translation type="unfinished"></translation>
@@ -1273,7 +1278,7 @@
     </message>
 </context>
 <context>
-    <name>cre::app::FalloffDock</name>
+    <name>cumadh::app::FalloffDock</name>
     <message>
         <source>Smooth</source>
         <translation type="unfinished"></translation>
@@ -1397,7 +1402,7 @@
     </message>
 </context>
 <context>
-    <name>cre::app::FreezeController</name>
+    <name>cumadh::app::FreezeController</name>
     <message>
         <source>&amp;Freeze</source>
         <translation type="unfinished"></translation>
@@ -1498,7 +1503,7 @@ Relative curvature:</source>
     </message>
 </context>
 <context>
-    <name>cre::app::GuideController</name>
+    <name>cumadh::app::GuideController</name>
     <message>
         <source>Draw guide curves on the model for the remesher; hold Ctrl to erase them.</source>
         <translation type="unfinished"></translation>
@@ -1508,7 +1513,7 @@ Relative curvature:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Cré is still working on the last command; the guide curves were not cleared.</source>
+        <source>Cumadh is still working on the last command; the guide curves were not cleared.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1521,7 +1526,7 @@ Relative curvature:</source>
     </message>
 </context>
 <context>
-    <name>cre::app::HelpBrowser</name>
+    <name>cumadh::app::HelpBrowser</name>
     <message>
         <source>User guide</source>
         <translation type="unfinished"></translation>
@@ -1559,22 +1564,22 @@ Relative curvature:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>The user guide page %1 was not found in %2. The guide is installed with Cré; reinstalling Cré puts it back.</source>
+        <source>The user guide page %1 was not found in %2. The guide is installed with Cumadh; reinstalling Cumadh puts it back.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Cré User Guide</source>
+        <source>Cumadh User Guide</source>
         <extracomment>The user guide window&apos;s title</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>%1 — Cré User Guide</source>
+        <source>%1 — Cumadh User Guide</source>
         <extracomment>The user guide window&apos;s title; %1 the page&apos;s title, from its first heading</extracomment>
         <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
-    <name>cre::app::HotkeyPage</name>
+    <name>cumadh::app::HotkeyPage</name>
     <message>
         <source>&amp;Search:</source>
         <translation type="unfinished"></translation>
@@ -1624,6 +1629,10 @@ Relative curvature:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>&amp;Import…</source>
+        <translation type="obsolete">&amp;Iompórtáil…</translation>
+    </message>
+    <message>
         <source>I&amp;mport…</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1669,9 +1678,10 @@ Relative curvature:</source>
     </message>
     <message numerus="yes">
         <source>%n shortcut(s) are used by more than one command. Change them before pressing OK.</source>
-        <translation>
-            <numerusform>%n shortcut is used by more than one command. Change it before pressing OK.</numerusform>
-            <numerusform>%n shortcuts are used by more than one command. Change them before pressing OK.</numerusform>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+            <numerusform></numerusform>
         </translation>
     </message>
     <message>
@@ -1698,9 +1708,10 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
     <message numerus="yes">
         <source>Imported the hotkeys from %1: %n shortcut(s) changed.</source>
-        <translation>
-            <numerusform>Imported the hotkeys from %1: %n shortcut changed.</numerusform>
-            <numerusform>Imported the hotkeys from %1: %n shortcuts changed.</numerusform>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+            <numerusform></numerusform>
         </translation>
     </message>
     <message>
@@ -1708,10 +1719,11 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
-        <source>%n command(s) in the file do not exist in this version of Cré and were skipped.</source>
-        <translation>
-            <numerusform>%n command in the file does not exist in this version of Cré and was skipped.</numerusform>
-            <numerusform>%n commands in the file do not exist in this version of Cré and were skipped.</numerusform>
+        <source>%n command(s) in the file do not exist in this version of Cumadh and were skipped.</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+            <numerusform></numerusform>
         </translation>
     </message>
     <message>
@@ -1737,7 +1749,7 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
 </context>
 <context>
-    <name>cre::app::ImportOptionsDialog</name>
+    <name>cumadh::app::ImportOptionsDialog</name>
     <message>
         <source>Import Options</source>
         <translation type="unfinished"></translation>
@@ -1760,7 +1772,7 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
 </context>
 <context>
-    <name>cre::app::LayerController</name>
+    <name>cumadh::app::LayerController</name>
     <message>
         <source>There is no object to work on.</source>
         <translation type="unfinished"></translation>
@@ -1865,7 +1877,7 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
 </context>
 <context>
-    <name>cre::app::LayersDock</name>
+    <name>cumadh::app::LayersDock</name>
     <message>
         <source>Layers</source>
         <translation type="unfinished"></translation>
@@ -2057,7 +2069,7 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
 </context>
 <context>
-    <name>cre::app::LengthUnits</name>
+    <name>cumadh::app::LengthUnits</name>
     <message>
         <source> cm</source>
         <extracomment>The unit after a length&apos;s number: centimetres</extracomment>
@@ -2096,7 +2108,7 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
 </context>
 <context>
-    <name>cre::app::LevelController</name>
+    <name>cumadh::app::LevelController</name>
     <message>
         <source>New Paint Layer</source>
         <translation type="unfinished"></translation>
@@ -2299,7 +2311,7 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Cré is still working on the last command; try again when it has finished.</source>
+        <source>Cumadh is still working on the last command; try again when it has finished.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2414,9 +2426,10 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
     <message numerus="yes">
         <source>%Ln faces</source>
-        <translation>
-            <numerusform>%Ln face</numerusform>
-            <numerusform>%Ln faces</numerusform>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+            <numerusform></numerusform>
         </translation>
     </message>
     <message>
@@ -2429,7 +2442,7 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
 </context>
 <context>
-    <name>cre::app::LightingController</name>
+    <name>cumadh::app::LightingController</name>
     <message>
         <source>Default studio</source>
         <translation type="unfinished"></translation>
@@ -2452,12 +2465,12 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>%1 is not a light rig Cré can read: %2</source>
+        <source>%1 is not a light rig Cumadh can read: %2</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
-    <name>cre::app::LightsDock</name>
+    <name>cumadh::app::LightsDock</name>
     <message>
         <source>Lights</source>
         <translation type="unfinished"></translation>
@@ -2507,7 +2520,7 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Use the studio environment that comes with Cré</source>
+        <source>Use the studio environment that comes with Cumadh</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2623,7 +2636,7 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Cré lights (*.json)</source>
+        <source>Cumadh lights (*.json)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2632,22 +2645,22 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
 </context>
 <context>
-    <name>cre::app::MainWindow</name>
+    <name>cumadh::app::MainWindow</name>
     <message>
         <source>3D viewport</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Ready</source>
-        <translation type="unfinished"></translation>
+        <translation>Réidh</translation>
     </message>
     <message>
         <source>&amp;File</source>
-        <translation type="unfinished"></translation>
+        <translation>&amp;Comhad</translation>
     </message>
     <message>
         <source>&amp;Import…</source>
-        <translation type="unfinished"></translation>
+        <translation>&amp;Iompórtáil…</translation>
     </message>
     <message>
         <source>Open a mesh file and show it in the viewport</source>
@@ -2655,11 +2668,11 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
     <message>
         <source>&amp;Quit</source>
-        <translation type="unfinished"></translation>
+        <translation>&amp;Scoir</translation>
     </message>
     <message>
         <source>&amp;View</source>
-        <translation type="unfinished"></translation>
+        <translation>&amp;Amharc</translation>
     </message>
     <message>
         <source>&amp;Wireframe</source>
@@ -2667,7 +2680,7 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
     <message>
         <source>&amp;Grid</source>
-        <translation type="unfinished"></translation>
+        <translation>&amp;Greille</translation>
     </message>
     <message>
         <source>Ground &amp;Plane</source>
@@ -2679,7 +2692,7 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
     <message>
         <source>&amp;Orthographic</source>
-        <translation type="unfinished"></translation>
+        <translation>&amp;Ortagrafach</translation>
     </message>
     <message>
         <source>Show the mesh&apos;s polygon edges</source>
@@ -2698,7 +2711,7 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Cré is still working on the last command (a subdivision level, undo or redo).</source>
+        <source>Cumadh is still working on the last command (a subdivision level, undo or redo).</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2722,7 +2735,7 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Close Cré</source>
+        <source>Close Cumadh</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2990,22 +3003,24 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Cré cannot find the file %1.</source>
+        <source>Cumadh cannot find the file %1.</source>
         <extracomment>%1 the file&apos;s full path</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
         <source>%Ln vertices</source>
-        <translation>
-            <numerusform>%Ln vertex</numerusform>
-            <numerusform>%Ln vertices</numerusform>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+            <numerusform></numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>%Ln triangles</source>
-        <translation>
-            <numerusform>%Ln triangle</numerusform>
-            <numerusform>%Ln triangles</numerusform>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+            <numerusform></numerusform>
         </translation>
     </message>
     <message>
@@ -3020,9 +3035,10 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
     <message numerus="yes">
         <source>%Ln objects</source>
-        <translation>
-            <numerusform>%Ln object</numerusform>
-            <numerusform>%Ln objects</numerusform>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+            <numerusform></numerusform>
         </translation>
     </message>
     <message>
@@ -3126,7 +3142,7 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Wintab could not be started, so Cré keeps using Windows Ink. Wintab needs the tablet maker&apos;s driver (wintab32.dll).</source>
+        <source>Wintab could not be started, so Cumadh keeps using Windows Ink. Wintab needs the tablet maker&apos;s driver (wintab32.dll).</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3139,7 +3155,7 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
     <message>
         <source>Import Mesh</source>
-        <translation type="unfinished"></translation>
+        <translation>Iompórtáil Mogalra</translation>
     </message>
     <message>
         <source>%1 was not imported: %2 Import it again when that has finished.</source>
@@ -3155,7 +3171,7 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>%1 - Cré</source>
+        <source>%1 - Cumadh</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3404,7 +3420,7 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Open a Cré project (.cre)</source>
+        <source>Open a Cumadh project (.cumadh)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3488,7 +3504,7 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Open Cré&apos;s user guide</source>
+        <source>Open Cumadh&apos;s user guide</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3508,7 +3524,7 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Autosave is off: Cré could not create its session file in %1.</source>
+        <source>Autosave is off: Cumadh could not create its session file in %1.</source>
         <extracomment>%1 a folder</extracomment>
         <translation type="unfinished"></translation>
     </message>
@@ -3518,12 +3534,12 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>The autosaved copies are kept; Cré offers them again when it next starts.</source>
+        <source>The autosaved copies are kept; Cumadh offers them again when it next starts.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
-    <name>cre::app::MaterialController</name>
+    <name>cumadh::app::MaterialController</name>
     <message>
         <source>no tile of %1 was found</source>
         <translation type="unfinished"></translation>
@@ -3550,12 +3566,12 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>%1 is not a material Cré can read: %2</source>
+        <source>%1 is not a material Cumadh can read: %2</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
-    <name>cre::app::MaterialDock</name>
+    <name>cumadh::app::MaterialDock</name>
     <message>
         <source>Diffuse</source>
         <translation type="unfinished"></translation>
@@ -3758,7 +3774,7 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Cré materials (*.json)</source>
+        <source>Cumadh materials (*.json)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3767,7 +3783,7 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
 </context>
 <context>
-    <name>cre::app::NavigationText</name>
+    <name>cumadh::app::NavigationText</name>
     <message>
         <source>Tumble</source>
         <translation type="unfinished"></translation>
@@ -3834,7 +3850,7 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
 </context>
 <context>
-    <name>cre::app::ObjectsDock</name>
+    <name>cumadh::app::ObjectsDock</name>
     <message>
         <source>Objects</source>
         <translation type="unfinished"></translation>
@@ -3853,7 +3869,7 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
 </context>
 <context>
-    <name>cre::app::PaintController</name>
+    <name>cumadh::app::PaintController</name>
     <message>
         <source>Paint Brush</source>
         <translation type="unfinished"></translation>
@@ -3924,7 +3940,7 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Cré is still working on the last command; try again when it has finished.</source>
+        <source>Cumadh is still working on the last command; try again when it has finished.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3950,9 +3966,10 @@ Use it for %3 instead, and remove it from %2?</source>
     <message numerus="yes">
         <source>The %1 channel is set up: %2 x %2 texels, %n UDIM tile(s).</source>
         <extracomment>%1 channel, %2 size in texels, %n number of UDIM tiles</extracomment>
-        <translation>
-            <numerusform>The %1 channel is set up: %2 x %2 texels, %n UDIM tile.</numerusform>
-            <numerusform>The %1 channel is set up: %2 x %2 texels, %n UDIM tiles.</numerusform>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+            <numerusform></numerusform>
         </translation>
     </message>
     <message>
@@ -4049,7 +4066,7 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
 </context>
 <context>
-    <name>cre::app::PaintLayersDock</name>
+    <name>cumadh::app::PaintLayersDock</name>
     <message>
         <source>Normal</source>
         <translation type="unfinished"></translation>
@@ -4269,7 +4286,7 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
 </context>
 <context>
-    <name>cre::app::PaintToolsDock</name>
+    <name>cumadh::app::PaintToolsDock</name>
     <message>
         <source>Paint Tools</source>
         <translation type="unfinished"></translation>
@@ -4371,21 +4388,22 @@ Use it for %3 instead, and remove it from %2?</source>
     <message numerus="yes">
         <source>%1: %2 x %2 texels, %n layer(s).</source>
         <extracomment>%1 object, %2 size in texels, %n number of layers</extracomment>
-        <translation>
-            <numerusform>%1: %2 x %2 texels, %n layer.</numerusform>
-            <numerusform>%1: %2 x %2 texels, %n layers.</numerusform>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+            <numerusform></numerusform>
         </translation>
     </message>
 </context>
 <context>
-    <name>cre::app::Preferences</name>
+    <name>cumadh::app::Preferences</name>
     <message>
         <source>the scheme id &quot;%1&quot; is already in use</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
-    <name>cre::app::PreferencesDialog</name>
+    <name>cumadh::app::PreferencesDialog</name>
     <message>
         <source>Preferences</source>
         <translation type="unfinished"></translation>
@@ -4443,7 +4461,7 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>If Cré stops unexpectedly, it offers the copy when it starts again. The copy never replaces your project file.</source>
+        <source>If Cumadh stops unexpectedly, it offers the copy when it starts again. The copy never replaces your project file.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4500,7 +4518,7 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Cré reads pen pressure and tilt through the system&apos;s own tablet support (macOS: the system pen events, including Apple Pencil through Sidecar; Linux: XInput2 or the Wayland tablet protocol). There is nothing to choose.</source>
+        <source>Cumadh reads pen pressure and tilt through the system&apos;s own tablet support (macOS: the system pen events, including Apple Pencil through Sidecar; Linux: XInput2 or the Wayland tablet protocol). There is nothing to choose.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4516,7 +4534,7 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>How Windows passes pen pressure and tilt to Cré</source>
+        <source>How Windows passes pen pressure and tilt to Cumadh</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4537,7 +4555,7 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
 </context>
 <context>
-    <name>cre::app::PresetDock</name>
+    <name>cumadh::app::PresetDock</name>
     <message>
         <source>Brush Presets</source>
         <translation type="unfinished"></translation>
@@ -4652,7 +4670,7 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
 </context>
 <context>
-    <name>cre::app::PressureGraph</name>
+    <name>cumadh::app::PressureGraph</name>
     <message>
         <source>Pressure graph</source>
         <translation type="unfinished"></translation>
@@ -4667,13 +4685,13 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
 </context>
 <context>
-    <name>cre::app::ProjectController</name>
+    <name>cumadh::app::ProjectController</name>
     <message>
         <source>Untitled</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>%1[*] - Cré</source>
+        <source>%1[*] - Cumadh</source>
         <extracomment>The window title: %1 the project&apos;s name; [*] marks unsaved changes.</extracomment>
         <translation type="unfinished"></translation>
     </message>
@@ -4704,7 +4722,7 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Cré cannot find the file %1.</source>
+        <source>Cumadh cannot find the file %1.</source>
         <extracomment>%1 the file&apos;s full path
 ----------
 %1 the file&apos;s name</extracomment>
@@ -4761,7 +4779,7 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>The file is damaged or incomplete (for example, cut short while it was being saved or copied), or it is not a Cré project.</source>
+        <source>The file is damaged or incomplete (for example, cut short while it was being saved or copied), or it is not a Cumadh project.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4847,17 +4865,17 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
 </context>
 <context>
-    <name>cre::app::RecoveryDialog</name>
+    <name>cumadh::app::RecoveryDialog</name>
     <message>
         <source>Recover Unsaved Work</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Cré did not close properly last time. An autosaved copy of your work is available.</source>
+        <source>Cumadh did not close properly last time. An autosaved copy of your work is available.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Cré did not close properly last time. Autosaved copies of your work are available.</source>
+        <source>Cumadh did not close properly last time. Autosaved copies of your work are available.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4937,9 +4955,9 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
 </context>
 <context>
-    <name>cre::app::RemeshController</name>
+    <name>cumadh::app::RemeshController</name>
     <message>
-        <source>Cré is still working on the last command; try again when it has finished.</source>
+        <source>Cumadh is still working on the last command; try again when it has finished.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -5005,40 +5023,44 @@ Use it for %3 instead, and remove it from %2?</source>
     <message numerus="yes">
         <source>Remeshed &quot;%1&quot;: %2, %3, %n level(s) rebuilt.</source>
         <extracomment>%1 object, %2 &quot;1,200 quads&quot;, %3 &quot;8 triangles&quot;, %n levels rebuilt</extracomment>
-        <translation>
-            <numerusform>Remeshed &quot;%1&quot;: %2, %3, %n level rebuilt.</numerusform>
-            <numerusform>Remeshed &quot;%1&quot;: %2, %3, %n levels rebuilt.</numerusform>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+            <numerusform></numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>%Ln quads</source>
-        <translation>
-            <numerusform>%Ln quad</numerusform>
-            <numerusform>%Ln quads</numerusform>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+            <numerusform></numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>%Ln triangles</source>
-        <translation>
-            <numerusform>%Ln triangle</numerusform>
-            <numerusform>%Ln triangles</numerusform>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+            <numerusform></numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>%n level(s) were wanted; the memory budget allowed %1.</source>
         <extracomment>%n levels wanted, %1 levels the memory budget allowed</extracomment>
-        <translation>
-            <numerusform>%n level was wanted; the memory budget allowed %1.</numerusform>
-            <numerusform>%n levels were wanted; the memory budget allowed %1.</numerusform>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+            <numerusform></numerusform>
         </translation>
     </message>
     <message>
-        <source>The model was not remeshed: Cré was busy.</source>
+        <source>The model was not remeshed: Cumadh was busy.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
-    <name>cre::app::RemeshDialog</name>
+    <name>cumadh::app::RemeshDialog</name>
     <message>
         <source>Remesh</source>
         <translation type="unfinished"></translation>
@@ -5161,9 +5183,10 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
     <message numerus="yes">
         <source>%n guide curve(s)</source>
-        <translation>
-            <numerusform>%n guide curve</numerusform>
-            <numerusform>%n guide curves</numerusform>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+            <numerusform></numerusform>
         </translation>
     </message>
     <message>
@@ -5193,7 +5216,7 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
 </context>
 <context>
-    <name>cre::app::ShortcutCaptureDialog</name>
+    <name>cumadh::app::ShortcutCaptureDialog</name>
     <message>
         <source>Set Shortcut</source>
         <translation type="unfinished"></translation>
@@ -5217,7 +5240,7 @@ Press Esc to cancel.</source>
     </message>
 </context>
 <context>
-    <name>cre::app::StampDock</name>
+    <name>cumadh::app::StampDock</name>
     <message>
         <source>Stamps</source>
         <translation type="unfinished"></translation>
@@ -5360,14 +5383,14 @@ Press Esc to cancel.</source>
     </message>
 </context>
 <context>
-    <name>cre::app::StatusBar</name>
+    <name>cumadh::app::StatusBar</name>
     <message>
         <source>Status bar</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
-    <name>cre::app::StencilController</name>
+    <name>cumadh::app::StencilController</name>
     <message>
         <source>Choose a stencil and show it before moving it.</source>
         <translation type="unfinished"></translation>
@@ -5378,7 +5401,7 @@ Press Esc to cancel.</source>
     </message>
 </context>
 <context>
-    <name>cre::app::StencilDock</name>
+    <name>cumadh::app::StencilDock</name>
     <message>
         <source>Stencils</source>
         <translation type="unfinished"></translation>
@@ -5509,7 +5532,7 @@ Press Esc to cancel.</source>
     </message>
 </context>
 <context>
-    <name>cre::app::StrokeController</name>
+    <name>cumadh::app::StrokeController</name>
     <message>
         <source>Sculpt</source>
         <translation type="unfinished"></translation>
@@ -5591,7 +5614,7 @@ Press Esc to cancel.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Cré is still working on the last command; the stroke was not applied.</source>
+        <source>Cumadh is still working on the last command; the stroke was not applied.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -5622,7 +5645,7 @@ Press Esc to cancel.</source>
     </message>
 </context>
 <context>
-    <name>cre::app::SymmetryController</name>
+    <name>cumadh::app::SymmetryController</name>
     <message>
         <source>Off</source>
         <translation type="unfinished"></translation>
@@ -5664,7 +5687,7 @@ Press Esc to cancel.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Cré is still sculpting; find the centre edge again in a moment.</source>
+        <source>Cumadh is still sculpting; find the centre edge again in a moment.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -5672,7 +5695,7 @@ Press Esc to cancel.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Cré is still sculpting; pick the centre edge again in a moment.</source>
+        <source>Cumadh is still sculpting; pick the centre edge again in a moment.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -5684,7 +5707,7 @@ Press Esc to cancel.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Cré is still sculpting; the stroke was not mirrored.</source>
+        <source>Cumadh is still sculpting; the stroke was not mirrored.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -5761,7 +5784,7 @@ Press Esc to cancel.</source>
     </message>
 </context>
 <context>
-    <name>cre::app::SymmetryPanel</name>
+    <name>cumadh::app::SymmetryPanel</name>
     <message>
         <source>Mirror Mo&amp;de</source>
         <translation type="unfinished"></translation>
@@ -5844,7 +5867,7 @@ Press Esc to cancel.</source>
     </message>
 </context>
 <context>
-    <name>cre::app::TabletDock</name>
+    <name>cumadh::app::TabletDock</name>
     <message>
         <source>Eraser</source>
         <translation type="unfinished"></translation>
@@ -6011,7 +6034,7 @@ Press Esc to cancel.</source>
     </message>
 </context>
 <context>
-    <name>cre::app::TutorialDock</name>
+    <name>cumadh::app::TutorialDock</name>
     <message>
         <source>Look around</source>
         <translation type="unfinished"></translation>
@@ -6073,7 +6096,7 @@ Press Esc to cancel.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Choose &lt;b&gt;File &gt; Save Project As…&lt;/b&gt; and save the project as a .cre file in your own folder. A project keeps every level, layer, frozen area and paint layer.</source>
+        <source>Choose &lt;b&gt;File &gt; Save Project As…&lt;/b&gt; and save the project as a .cumadh file in your own folder. A project keeps every level, layer, frozen area and paint layer.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -6181,7 +6204,7 @@ Press Esc to cancel.</source>
     </message>
 </context>
 <context>
-    <name>cre::app::UvController</name>
+    <name>cumadh::app::UvController</name>
     <message>
         <source>U&amp;V</source>
         <translation type="unfinished"></translation>
@@ -6303,16 +6326,18 @@ Unwrap %1 anyway?</source>
     <message numerus="yes">
         <source>Unwrapped %1: %2 on %n UDIM tile(s), in %3 s</source>
         <extracomment>%1 object, %2 &quot;12 charts&quot;, %n UDIM tiles, %3 seconds</extracomment>
-        <translation>
-            <numerusform>Unwrapped %1: %2 on %n UDIM tile, in %3 s</numerusform>
-            <numerusform>Unwrapped %1: %2 on %n UDIM tiles, in %3 s</numerusform>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+            <numerusform></numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>%Ln charts</source>
-        <translation>
-            <numerusform>%Ln chart</numerusform>
-            <numerusform>%Ln charts</numerusform>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+            <numerusform></numerusform>
         </translation>
     </message>
     <message>
@@ -6357,7 +6382,7 @@ Unwrap %1 anyway?</source>
     </message>
 </context>
 <context>
-    <name>cre::app::UvLayoutDock</name>
+    <name>cumadh::app::UvLayoutDock</name>
     <message>
         <source>UV Layout</source>
         <translation type="unfinished"></translation>
@@ -6377,24 +6402,27 @@ Unwrap %1 anyway?</source>
     <message numerus="yes">
         <source>%1: %2 on tile(s) %3.</source>
         <extracomment>%1 object, %2 &quot;12 UV charts&quot; (islands), %3 UDIM tile numbers, %n how many tiles</extracomment>
-        <translation>
-            <numerusform>%1: %2 on tile %3.</numerusform>
-            <numerusform>%1: %2 on tiles %3.</numerusform>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+            <numerusform></numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>%Ln UV charts</source>
-        <translation>
-            <numerusform>%Ln UV chart</numerusform>
-            <numerusform>%Ln UV charts</numerusform>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+            <numerusform></numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>%1: UVs on tile(s) %2.</source>
         <extracomment>%1 object, %2 UDIM tile numbers, %n how many tiles</extracomment>
-        <translation>
-            <numerusform>%1: UVs on tile %2.</numerusform>
-            <numerusform>%1: UVs on tiles %2.</numerusform>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+            <numerusform></numerusform>
         </translation>
     </message>
     <message>
@@ -6403,7 +6431,7 @@ Unwrap %1 anyway?</source>
     </message>
 </context>
 <context>
-    <name>cre::app::UvLayoutView</name>
+    <name>cumadh::app::UvLayoutView</name>
     <message>
         <source>UV layout</source>
         <translation type="unfinished"></translation>
@@ -6414,7 +6442,7 @@ Unwrap %1 anyway?</source>
     </message>
 </context>
 <context>
-    <name>cre::app::VulkanViewport</name>
+    <name>cumadh::app::VulkanViewport</name>
     <message>
         <source>The 3D viewport could not start: %1</source>
         <translation type="unfinished"></translation>
@@ -6455,7 +6483,7 @@ Unwrap %1 anyway?</source>
 <context>
     <name>main</name>
     <message>
-        <source>Cré: free, open-source digital sculpting.</source>
+        <source>Cumadh: free, open-source digital sculpting.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -6535,11 +6563,11 @@ Unwrap %1 anyway?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Import &lt;mesh&gt;, add two subdivision levels, sculpt strokes, save the project as workflow.cre in the --smoke-output folder with its fingerprint, then close the window. Exit code 0 means pass.</source>
+        <source>Import &lt;mesh&gt;, add two subdivision levels, sculpt strokes, save the project as workflow.cumadh in the --smoke-output folder with its fingerprint, then close the window. Exit code 0 means pass.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Open the .cre given as the file argument (saved by --smoke-workflow), check it against its fingerprint, then close the window. Exit code 0 means pass.</source>
+        <source>Open the .cumadh given as the file argument (saved by --smoke-workflow), check it against its fingerprint, then close the window. Exit code 0 means pass.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -6599,7 +6627,7 @@ Unwrap %1 anyway?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>A mesh file to import or a .cre project to open.</source>
+        <source>A mesh file to import or a .cumadh project to open.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -6659,7 +6687,7 @@ Unwrap %1 anyway?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Cré could not start Vulkan. Please install or update the graphics driver; Cré needs a Vulkan-capable GPU.</source>
+        <source>Cumadh could not start Vulkan. Please install or update the graphics driver; Cumadh needs a Vulkan-capable GPU.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

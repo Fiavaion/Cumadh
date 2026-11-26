@@ -24,7 +24,7 @@
 #include <thread>
 #include <utility>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 using namespace std::chrono_literals;
@@ -333,4 +333,4 @@ void RenderThreadSmokeTest::checkBoundedWaits() {
     check(healthy.stop(), QStringLiteral("stop() on an idle render thread did not join it"));
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

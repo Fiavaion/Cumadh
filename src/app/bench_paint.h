@@ -1,17 +1,17 @@
 #pragma once
 
-// `cre --bench-paint <faces> [--bench-strokes <n>] [--bench-side <texels>]
+// `cumadh --bench-paint <faces> [--bench-strokes <n>] [--bench-side <texels>]
 //  [--bench-pen-speed <px per sample>] [--bench-spacing <fraction of the radius>]`: paint stroke
 // latency through the whole pipeline (PRD M4 must: "8 k paint stroke latency <= 32 ms";
 // ADR-019 as amended by the M4 paint slice).
 //
 // A gently wavy plane of about <faces> quads over [0, 1]^2 whose four quadrants are four
-// UV islands in UDIM tile 1001 (the CPU benchmark cre_paint_bench's plane), facing the
+// UV islands in UDIM tile 1001 (the CPU benchmark cumadh_paint_bench's plane), facing the
 // camera. Paint mode, the Diffuse channel set up at <side> (8192) texels, the Paint Brush
 // at Size 50 px. One stroke first, not measured, builds the UV coverage map; then <n>
 // strokes of 120 pen samples each at 200 Hz, through Qt's input path, each a circle-like
 // path 10 px per sample (about two dabs per sample at the default spacing, as
-// cre_paint_bench). The real pipeline runs: PointerInputRecorder -> StrokeController ->
+// cumadh_paint_bench). The real pipeline runs: PointerInputRecorder -> StrokeController ->
 // StrokeWorker (paint dabs, composite of the dirtied tiles, their blocks and mip texels)
 // -> render thread (partial texture copies recorded into the next frame).
 //
@@ -39,7 +39,7 @@
 #include <cstdint>
 #include <vector>
 
-namespace cre::app {
+namespace cumadh::app {
 
 class MainWindow;
 
@@ -100,4 +100,4 @@ class PaintBenchmark final : public QObject {
     bool m_finished = false;
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

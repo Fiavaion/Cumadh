@@ -68,19 +68,19 @@
 #include <utility>
 #include <vector>
 
-namespace cre {
+namespace cumadh {
 struct Camera;
 class Command;
 class WorkerPool;
-} // namespace cre
+} // namespace cumadh
 
-namespace cre::sculpt {
+namespace cumadh::sculpt {
 class WorkerStroke;
 struct StrokeStencil;
 class AlphaImage;
-} // namespace cre::sculpt
+} // namespace cumadh::sculpt
 
-namespace cre::app {
+namespace cumadh::app {
 
 class AlphaShelf;
 class LevelController;
@@ -179,7 +179,7 @@ class PaintController final : public QObject {
 
     // ---- The one owner of the scene's paint, for saving, export and loading ----
     // Object `object`'s paint document, or null if it has none: what a project save or an
-    // export writes (the .cre format's "paint source"). Read it while no stroke or
+    // export writes (the .cumadh format's "paint source"). Read it while no stroke or
     // command runs (LevelController::idle()); it is the live document, not a copy.
     const paint::PaintDocument* document(std::size_t object) const;
     // Makes `document` (a loaded project's) object `object`'s paint, replacing what it had,
@@ -271,4 +271,4 @@ class PaintController final : public QObject {
 QString paintBrushTitle(paint::PaintBrushKind brush);
 QString paintChannelTitle(paint::PaintChannel channel);
 
-} // namespace cre::app
+} // namespace cumadh::app

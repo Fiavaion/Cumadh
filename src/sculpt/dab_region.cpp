@@ -6,7 +6,7 @@
 
 #include <algorithm>
 
-namespace cre::sculpt {
+namespace cumadh::sculpt {
 
 uint32_t DabRegion::indexOf(uint32_t v) const {
     const uint64_t key = uint64_t{v} << 32;
@@ -148,4 +148,4 @@ void DabRegion::scan(const Mesh& level, const LevelBvh& bvh, std::span<const uin
     }
 }
 
-} // namespace cre::sculpt
+} // namespace cumadh::sculpt

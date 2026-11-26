@@ -14,15 +14,15 @@
 #include <optional>
 #include <string>
 
-namespace cre::platform::detail {
+namespace cumadh::platform::detail {
 
-// "<directory>/cre-<sequence>-<UTC yyyyMMdd-HHmmss>-<pid><extension>", the sequence (six or
+// "<directory>/cumadh-<sequence>-<UTC yyyyMMdd-HHmmss>-<pid><extension>", the sequence (six or
 // more digits) one more than the highest crash file's in `directory`.
 std::filesystem::path crashFilePath(const std::filesystem::path& directory, const char* extension);
 
 // The sequence number in a crash file's name: 0 for a file named before numbering
-// ("cre-<yyyyMMdd>-<HHmmss>-<pid>", so the oldest), none if `fileName` is not a crash file
-// ("cre-*.dmp" or "cre-*.txt").
+// ("cumadh-<yyyyMMdd>-<HHmmss>-<pid>", so the oldest), none if `fileName` is not a crash file
+// ("cumadh-*.dmp" or "cumadh-*.txt").
 std::optional<uint64_t> crashSequence(const std::string& fileName);
 
 // Creates `directory` and removes all but the `keep` crash files with the highest numbers
@@ -30,4 +30,4 @@ std::optional<uint64_t> crashSequence(const std::string& fileName);
 // a convenience.
 void prepareCrashDirectory(const std::filesystem::path& directory, int keep);
 
-} // namespace cre::platform::detail
+} // namespace cumadh::platform::detail

@@ -26,7 +26,7 @@ class QListWidget;
 class QPushButton;
 class QSpinBox;
 
-namespace cre::app {
+namespace cumadh::app {
 
 class AlphaShelf;
 class StrokeController;
@@ -64,4 +64,4 @@ class StampDock final : public QDockWidget {
     QPushButton* m_add = nullptr;
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

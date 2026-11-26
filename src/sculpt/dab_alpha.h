@@ -43,12 +43,12 @@
 #include <memory>
 #include <span>
 
-namespace cre {
+namespace cumadh {
 struct Mesh;
 class WorkerPool;
-} // namespace cre
+} // namespace cumadh
 
-namespace cre::sculpt {
+namespace cumadh::sculpt {
 
 struct Dab;
 
@@ -126,4 +126,4 @@ class DabAlpha {
     WorkerPool* m_pool = nullptr;
 };
 
-} // namespace cre::sculpt
+} // namespace cumadh::sculpt

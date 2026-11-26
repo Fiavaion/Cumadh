@@ -33,7 +33,7 @@
 
 // Qt Test's input injection, exported by QtGui (declared in qtestkeyboard.h and
 // qtestmouse.h). They feed QWindowSystemInterface synchronously, like the platform
-// plugin does for hardware input. Qt Test itself is not a dependency of Cré.
+// plugin does for hardware input. Qt Test itself is not a dependency of Cumadh.
 Q_GUI_EXPORT void qt_handleMouseEvent(QWindow* window, const QPointF& local, const QPointF& global,
                                       Qt::MouseButtons state, Qt::MouseButton button, QEvent::Type type,
                                       Qt::KeyboardModifiers modifiers, int timestamp);
@@ -41,7 +41,7 @@ Q_GUI_EXPORT void qt_handleKeyEvent(QWindow* window, QEvent::Type type, int key,
                                     Qt::KeyboardModifiers modifiers, const QString& text = QString(),
                                     bool autorepeat = false, ushort count = 1);
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 constexpr int kWarmupFrames = 5;
@@ -660,4 +660,4 @@ void NavigationSmokeTest::finish(SmokeResult result, const QString& message) {
     QCoreApplication::exit(static_cast<int>(result));
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

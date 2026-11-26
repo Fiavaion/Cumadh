@@ -15,7 +15,7 @@
 #include <cstdint>
 #include <vector>
 
-namespace cre::app::tutorial {
+namespace cumadh::app::tutorial {
 
 // What the tutorial watches. Counters are cumulative since the tutorial started.
 struct State {
@@ -103,4 +103,4 @@ class Progress {
     State m_baseline;
 };
 
-} // namespace cre::app::tutorial
+} // namespace cumadh::app::tutorial

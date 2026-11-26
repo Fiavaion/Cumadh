@@ -7,7 +7,7 @@
 #include <limits>
 #include <utility>
 
-namespace cre::sculpt {
+namespace cumadh::sculpt {
 
 uint64_t steadyNowNs() {
     return static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(
@@ -311,4 +311,4 @@ void StrokeWorker::flushPatch(uint64_t sourceNs) {
     m_sink(m_object, std::move(patch), sourceNs);
 }
 
-} // namespace cre::sculpt
+} // namespace cumadh::sculpt

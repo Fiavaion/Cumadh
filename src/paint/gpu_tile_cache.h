@@ -46,7 +46,7 @@
 #include <utility>
 #include <vector>
 
-namespace cre::paint {
+namespace cumadh::paint {
 
 // One stroke mask slot: a float per texel of a 64 x 64 tile (the engine's mask pool).
 inline constexpr std::size_t kMaskTileBytes = std::size_t{kTileSide} * kTileSide * sizeof(float);
@@ -136,4 +136,4 @@ class GpuTileCache {
     uint32_t m_masksUsed = 0;
 };
 
-} // namespace cre::paint
+} // namespace cumadh::paint

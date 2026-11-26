@@ -4,7 +4,7 @@
 
 ## The window
 
-Cré has one main window:
+Cumadh has one main window:
 
 - **The viewport** in the middle shows your model. You sculpt and paint here.
 - **The menu bar**: File, Edit, Mesh, Sculpt, Paint, View and Help.
@@ -42,7 +42,7 @@ Tray**). In panels and dialogs `Tab` moves the keyboard focus as usual; from the
 
 ## Moving around the model
 
-Cré uses Mudbox's navigation by default (the Maya scheme):
+Cumadh uses Mudbox's navigation by default (the Maya scheme):
 
 | Do this | To |
 |---|---|
@@ -67,13 +67,13 @@ point the centre you tumble around.
 ## Opening a model
 
 - **File > Import…** (`Ctrl+I`) opens a mesh: OBJ, FBX, PLY or STL. An FBX file can hold
-  several meshes; Cré asks whether to keep them as separate objects or combine them into one.
-- **File > Open Project…** (`Ctrl+O`) opens a Cré project (`.cre`) with everything you did:
+  several meshes; Cumadh asks whether to keep them as separate objects or combine them into one.
+- **File > Open Project…** (`Ctrl+O`) opens a Cumadh project (`.cumadh`) with everything you did:
   levels, layers, paint, materials, lights and camera.
-- You can also open a file by double-clicking a `.cre` file, or by starting Cré with a file
-  name: `cre head.obj`.
+- You can also open a file by double-clicking a `.cumadh` file, or by starting Cumadh with a file
+  name: `cumadh head.obj`.
 
-Importing replaces the current scene. If you have unsaved changes, Cré asks first whether to
+Importing replaces the current scene. If you have unsaved changes, Cumadh asks first whether to
 save them.
 
 Good meshes to sculpt are made of quads (four-sided faces) of even size. If yours is a scan or

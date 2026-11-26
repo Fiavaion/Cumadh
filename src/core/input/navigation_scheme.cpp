@@ -1,18 +1,20 @@
 #include "core/input/navigation_scheme.h"
 
+#include "core/json/format_name.h"
+
 #include <array>
 #include <cstdlib>
 
-namespace cre::input {
+namespace cumadh::input {
 namespace {
 
-constexpr std::string_view kFormat = "cre-navigation-scheme";
+constexpr std::string_view kFormat = "cumadh-navigation-scheme";
 constexpr int kVersion = 1;
 
-// §2 / PRD D8: the Maya scheme, Cré's default. Alt+MMB click sets the pivot when
+// §2 / PRD D8: the Maya scheme, Cumadh's default. Alt+MMB click sets the pivot when
 // "Tumble on object" is on (§2).
 constexpr std::string_view kMaya = R"({
-  "format": "cre-navigation-scheme", "version": 1,
+  "format": "cumadh-navigation-scheme", "version": 1,
   "id": "maya", "name": "Maya",
   "bindings": [
     { "action": "tumble", "input": "left-drag", "modifiers": ["alt"] },
@@ -26,7 +28,7 @@ constexpr std::string_view kMaya = R"({
 // §2 "ZBrush" preset: right button without Alt tumbles, as with ZBrush's right-drag
 // navigation; Alt pans and Ctrl zooms on the same button.
 constexpr std::string_view kZBrush = R"({
-  "format": "cre-navigation-scheme", "version": 1,
+  "format": "cumadh-navigation-scheme", "version": 1,
   "id": "zbrush", "name": "ZBrush",
   "bindings": [
     { "action": "tumble", "input": "right-drag", "modifiers": [] },
@@ -40,7 +42,7 @@ constexpr std::string_view kZBrush = R"({
 // §2 "Blender" preset: middle button orbits, Shift pans, Ctrl zooms, Alt+MMB click
 // centres on the point under the cursor.
 constexpr std::string_view kBlender = R"({
-  "format": "cre-navigation-scheme", "version": 1,
+  "format": "cumadh-navigation-scheme", "version": 1,
   "id": "blender", "name": "Blender",
   "bindings": [
     { "action": "tumble", "input": "middle-drag", "modifiers": [] },
@@ -192,13 +194,13 @@ std::optional<NavigationScheme> parseNavigationScheme(std::string_view jsonText,
         return std::nullopt;
     }
     const std::string* format = stringMember(*document, "format");
-    if (format == nullptr || *format != kFormat) {
-        error = "not a navigation scheme (\"format\" must be \"cre-navigation-scheme\")";
+    if (format == nullptr || !json::isFormatName(*format, kFormat)) {
+        error = "not a navigation scheme (\"format\" must be \"cumadh-navigation-scheme\")";
         return std::nullopt;
     }
     const json::Value* version = document->find("version");
     if (version == nullptr || !version->isNumber() || version->asNumber() != kVersion) {
-        error = "unsupported navigation scheme version (this Cré reads version 1)";
+        error = "unsupported navigation scheme version (this Cumadh reads version 1)";
         return std::nullopt;
     }
     NavigationScheme scheme;
@@ -264,4 +266,4 @@ std::string_view inputName(const NavBinding& binding) {
     return "none";
 }
 
-} // namespace cre::input
+} // namespace cumadh::input

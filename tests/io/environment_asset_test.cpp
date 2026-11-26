@@ -1,4 +1,4 @@
-// The default studio environment Cré ships (assets/environments/studio.exr, written by
+// The default studio environment Cumadh ships (assets/environments/studio.exr, written by
 // tools/gen_environment.py with its own EXR writer; ADR-018) reads through io/image as the
 // lit viewport needs it.
 
@@ -12,16 +12,17 @@
 #include <numbers>
 
 TEST_CASE("Default environment: a linear float RGB panorama with bright softboxes", "[io][image]") {
-    const std::filesystem::path path = std::filesystem::path(CRE_ASSETS_DIR) / "environments" / "studio.exr";
-    const cre::io::ImageReadResult read = cre::io::readImage(path);
+    const std::filesystem::path path =
+        std::filesystem::path(CUMADH_ASSETS_DIR) / "environments" / "studio.exr";
+    const cumadh::io::ImageReadResult read = cumadh::io::readImage(path);
     INFO(read.error);
     REQUIRE(read.ok());
-    const cre::Image& image = read.image;
+    const cumadh::Image& image = read.image;
     CHECK(image.width() == 512);
     CHECK(image.height() == 256);
     CHECK(image.channels() == 3);
-    CHECK(image.type() == cre::PixelType::Float32);
-    CHECK(image.colorSpace() == cre::ColorSpace::Linear);
+    CHECK(image.type() == cumadh::PixelType::Float32);
+    CHECK(image.colorSpace() == cumadh::ColorSpace::Linear);
     float darkest = 1e9f;
     float brightest = 0.0f;
     for (int y = 0; y < image.height(); ++y) {

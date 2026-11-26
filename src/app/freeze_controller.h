@@ -15,7 +15,7 @@
 //   every mesh job they are refused while a stroke, level command, undo or redo runs.
 //   Show Freeze (a toggle) and Freeze Overlay Opacity… change only the display.
 // Every command is in the hotkey table (Preferences) without a default key: §8 lists
-// none for them (§7's Ctrl+F is "freeze from selection", and Cré has no selection yet).
+// none for them (§7's Ctrl+F is "freeze from selection", and Cumadh has no selection yet).
 
 #include <QObject>
 #include <QString>
@@ -27,11 +27,11 @@ class QAction;
 class QMenu;
 class QWidget;
 
-namespace cre {
+namespace cumadh {
 enum class FreezeOperation : uint8_t;
 }
 
-namespace cre::app {
+namespace cumadh::app {
 
 class HotkeyManager;
 class LevelController;
@@ -77,4 +77,4 @@ class FreezeController final : public QObject {
     double m_lastCurvature = kDefaultCurvature;
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

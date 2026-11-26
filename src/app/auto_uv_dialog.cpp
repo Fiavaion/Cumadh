@@ -11,7 +11,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace cre::app {
+namespace cumadh::app {
 
 AutoUvDialog::AutoUvDialog(const QString& objectName, const uv::UnwrapOptions& options,
                            const QString& controls, QWidget* parent)
@@ -98,4 +98,4 @@ uv::UnwrapOptions AutoUvDialog::options() const {
     return options;
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

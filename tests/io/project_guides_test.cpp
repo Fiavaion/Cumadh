@@ -1,4 +1,4 @@
-// Guide curves in a .cre project (io/project, ADR-020's optional entries, ADR-026): they
+// Guide curves in a .cumadh project (io/project, ADR-020's optional entries, ADR-026): they
 // round-trip bit for bit, files without them still open, stale sets are not written, and a
 // damaged or oversized entry is refused from the manifest's counts before it is read.
 
@@ -14,7 +14,7 @@
 
 #include <random>
 
-namespace cre {
+namespace cumadh {
 
 using namespace project_test;
 using test::TempFile;
@@ -58,7 +58,7 @@ void save(const Scene& scene, const std::filesystem::path& path) {
 
 TEST_CASE("Guide curves survive saving and opening a project bit for bit", "[io][project][guides]") {
     const Scene scene = guidedScene();
-    TempFile file("cre_project_guides", ".cre");
+    TempFile file("cumadh_project_guides", ".cumadh");
     save(scene, file.path());
     json::Value manifest = manifestOf(file.path());
     const json::Value& entry = memberOf(memberOf(manifest, "objects").asArray()[0], "guideCurves");
@@ -85,7 +85,7 @@ TEST_CASE("Guide curves and Auto UV controls on one object both survive a round 
         head.uvControls.protect.push_back(v % 2 == 0 ? 1.0f : 0.0f);
         head.uvControls.seams.push_back(v % 7 == 0 ? 1.0f : 0.0f);
     }
-    TempFile file("cre_project_guides_uv", ".cre");
+    TempFile file("cumadh_project_guides_uv", ".cumadh");
     save(scene, file.path());
     json::Value manifest = manifestOf(file.path());
     const json::Value& entry = memberOf(manifest, "objects").asArray()[0];
@@ -113,7 +113,7 @@ TEST_CASE("A project without guide curves opens with none, and stale curves are 
 
     Scene scene = guidedScene();
     scene.objects[0].guides.baseTopology ^= 1; // drawn on another base (before a remesh)
-    TempFile file("cre_project_stale_guides", ".cre");
+    TempFile file("cumadh_project_stale_guides", ".cumadh");
     save(scene, file.path());
     json::Value manifest = manifestOf(file.path());
     CHECK(memberOf(manifest, "objects").asArray()[0].find("guideCurves") == nullptr);
@@ -121,9 +121,9 @@ TEST_CASE("A project without guide curves opens with none, and stale curves are 
 
 TEST_CASE("Damaged or oversized guide curve entries are refused", "[io][project][guides][limits]") {
     const Scene scene = guidedScene();
-    TempFile good("cre_project_guides_good", ".cre");
+    TempFile good("cumadh_project_guides_good", ".cumadh");
     save(scene, good.path());
-    TempFile bad("cre_project_guides_bad", ".cre");
+    TempFile bad("cumadh_project_guides_bad", ".cumadh");
     const auto withManifest = [&](auto&& change) {
         json::Value manifest = manifestOf(good.path());
         change(memberOf(memberOf(manifest, "objects").asArray()[0], "guideCurves"));
@@ -168,4 +168,4 @@ TEST_CASE("Damaged or oversized guide curve entries are refused", "[io][project]
     }
 }
 
-} // namespace cre
+} // namespace cumadh

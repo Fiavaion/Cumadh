@@ -3,7 +3,7 @@
 // What a thread's entry function does with an exception. An exception that leaves the
 // function a std::thread or QThread runs ends the whole process (std::terminate), so
 // every worker and job thread runs its work through runCatching and turns a failure into
-// an error result its owner reports (M4 review B1: a hostile .cre ran a job thread out of
+// an error result its owner reports (M4 review B1: a hostile .cumadh ran a job thread out of
 // memory and the application vanished with it). Running out of memory is told apart, so
 // the message can say so.
 
@@ -11,7 +11,7 @@
 #include <new>
 #include <string>
 
-namespace cre {
+namespace cumadh {
 
 struct ThreadFailure {
     enum class Kind { None, OutOfMemory, Exception };
@@ -50,4 +50,4 @@ ThreadFailure runCatching(Work&& work) noexcept {
     return failure;
 }
 
-} // namespace cre
+} // namespace cumadh

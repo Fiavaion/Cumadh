@@ -40,7 +40,7 @@ Q_GUI_EXPORT void qt_handleMouseEvent(QWindow* window, const QPointF& local, con
                                       Qt::MouseButtons state, Qt::MouseButton button, QEvent::Type type,
                                       Qt::KeyboardModifiers modifiers, int timestamp);
 
-namespace cre::app {
+namespace cumadh::app {
 
 // Holds the mesh lock on a thread of its own (a std::timed_mutex must be unlocked by
 // the thread that locked it) until release(), or for `releaseAfter` at most, so a
@@ -354,7 +354,7 @@ void ConcurrencySmokeTest::checkLayerCommands() {
 }
 
 // While a layer job runs (the worker may be changing the layer stack), every layer and
-// freeze command is refused before it reads the stack: each says only that Cré is busy.
+// freeze command is refused before it reads the stack: each says only that Cumadh is busy.
 // Moving the only layer up or down would otherwise say "already the top/bottom layer",
 // read from the stack under the job. The Layers panel's commands are disabled meanwhile.
 void ConcurrencySmokeTest::checkCommandsRefusedDuringJob(uint32_t id) {
@@ -467,4 +467,4 @@ void ConcurrencySmokeTest::quitMidStroke() {
     QCoreApplication::exit(static_cast<int>(SmokeResult::Pass)); // at once, the worker still behind
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

@@ -17,7 +17,7 @@
 #include <string>
 #include <string_view>
 
-namespace cre::io {
+namespace cumadh::io {
 
 using SceneReader = SceneReadResult (*)(const std::filesystem::path& path);
 
@@ -36,7 +36,7 @@ const ImportFormat* findImportFormat(const std::filesystem::path& path);
 
 struct ImportOptions {
     // Merge every object into one mesh named after the file (per-corner UVs kept, see
-    // cre::combineObjects). Off by default: a multi-object file imports as separate
+    // cumadh::combineObjects). Off by default: a multi-object file imports as separate
     // objects (user decision 2026-09-28).
     bool combineObjects = false;
 };
@@ -52,4 +52,4 @@ SceneReadResult importScene(const std::filesystem::path& path, const ImportOptio
 // without its extension, as UTF-8 ("mesh" if that is empty).
 std::string objectNameForFile(const std::filesystem::path& path);
 
-} // namespace cre::io
+} // namespace cumadh::io

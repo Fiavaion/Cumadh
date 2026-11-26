@@ -173,7 +173,7 @@ void Parametrizer::FixFlipHierarchy() {
 }
 
 void Parametrizer::FixFlipSat() {
-    // Cré: the SAT pass (Hierarchy::FixFlipSat, an external minisat) is removed.
+    // Cumadh: the SAT pass (Hierarchy::FixFlipSat, an external minisat) is removed.
 }
 
 void Parametrizer::AdvancedExtractQuad() {

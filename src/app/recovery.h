@@ -2,12 +2,12 @@
 
 // Sessions, autosave folders and crash recovery on disk (PRD M6 "Autosave + crash
 // recovery"; ADR-028). Qt Core only: no widgets, so the headless crash and recovery tests
-// (cre --crash-test, --recover-test) use it as the application does.
+// (cumadh --crash-test, --recover-test) use it as the application does.
 //
 //   <data>/sessions/<session>.lock                 the running session (QLockFile: pid, host, app)
-//   <data>/autosave/<session>/<scene>/scene.json   {"name": shown name, "source": the .cre or "",
-//                                                   "sourceModified": the .cre's time then, in ms}
-//   <data>/autosave/<session>/<scene>/autosave-<sequence>.cre   (000001, 000002, ...)
+//   <data>/autosave/<session>/<scene>/scene.json   {"name": shown name, "source": the .cumadh or "",
+//                                                   "sourceModified": the .cumadh's time then, in ms}
+//   <data>/autosave/<session>/<scene>/autosave-<sequence>.cumadh   (000001, 000002, ...)
 //
 // Autosaves are numbered in their folder and ordered by that number, never by the clock: a
 // clock set back (a time-zone or time-server correction) must not make the newest copy look
@@ -36,7 +36,7 @@
 
 class QLockFile;
 
-namespace cre::app {
+namespace cumadh::app {
 
 struct RecoveryCandidate {
     QString folder;               // the orphaned scene folder
@@ -44,7 +44,7 @@ struct RecoveryCandidate {
     QStringList files;            // all its autosaves, newest first (file first): the older ones stand in
                                   // for a newest copy that a crash left unreadable (review F1)
     QString name;                 // the scene's shown name
-    QString source;               // the scene's own .cre, or empty for an unsaved scene
+    QString source;               // the scene's own .cumadh, or empty for an unsaved scene
     QDateTime when;               // the autosave's time (local)
     bool olderThanSource = false; // `source` was saved after this autosave (see above)
 };
@@ -109,4 +109,4 @@ void pruneAutosaves(const QString& folder, int keep);
 // Deletes `folder` and everything in it, then its parent if that is left empty.
 void removeSceneFolder(const QString& folder);
 
-} // namespace cre::app
+} // namespace cumadh::app

@@ -47,13 +47,13 @@
 #include <utility>
 #include <vector>
 
-namespace cre {
+namespace cumadh {
 class MultiresMesh;
 class StrokeRecorder;
 struct MirrorMap;
-} // namespace cre
+} // namespace cumadh
 
-namespace cre::sculpt {
+namespace cumadh::sculpt {
 
 class DabAlpha;
 class DabRegion;
@@ -170,4 +170,4 @@ class SymmetricDabs {
     WriteFilter m_written;        // the part of the combined write that may move
 };
 
-} // namespace cre::sculpt
+} // namespace cumadh::sculpt

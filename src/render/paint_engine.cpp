@@ -14,7 +14,7 @@
 #include <cstring>
 #include <limits>
 
-namespace cre::render {
+namespace cumadh::render {
 namespace {
 
 constexpr uint32_t kSlots = 3;
@@ -388,4 +388,4 @@ bool PaintEngine::run(PaintJob& job, std::string& error) {
     return true;
 }
 
-} // namespace cre::render
+} // namespace cumadh::render

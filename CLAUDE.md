@@ -1,6 +1,6 @@
-# CLAUDE.md — Cré
+# CLAUDE.md — Cumadh
 
-Cré is a from-scratch, free and open-source digital sculpting application. The MVP is
+Cumadh is a from-scratch, free and open-source digital sculpting application. The MVP is
 feature parity with the final release of Autodesk Mudbox (2025), plus a quad remesher
 (ZRemesher-class) and automatic UV unwrapping (UV Master-class). Post-MVP it grows
 toward challenging ZBrush with new workflows (surface flow curves, AI-assisted features).
@@ -39,7 +39,7 @@ If a task conflicts with the PRD, stop and say so rather than silently deviating
 ## Repo layout
 
 ```
-cre/
+cumadh/
   CMakeLists.txt  CMakePresets.json  vcpkg.json
   src/
     core/        mesh, topology, multires, layers, undo, math   (no Qt, no Vulkan)
@@ -51,7 +51,7 @@ cre/
     gpu/         Vulkan RHI, shaders (GLSL → SPIR-V via glslc at build)
     render/      viewport renderer, materials, lights, picking
     app/         Qt UI: main window, docks, viewport widget, preferences, hotkeys
-    io/          file formats, project (.cre) format
+    io/          file formats, project (.cumadh) format
     platform/    the ONLY place OS-specific code may live
   shaders/       GLSL sources
   tests/         mirrors src/
@@ -72,7 +72,7 @@ cre/
 - Prefer explicit over clever. This is a teaching codebase as much as a product.
 - Licences: only MIT / BSD / Apache-2 / MPL-2 / LGPL (dynamically linked) dependencies.
   GPL is not acceptable (we want studios and students to embed and fork freely).
-  Cré itself is Apache-2.0.
+  Cumadh itself is Apache-2.0.
 
 ## Workflow with Claude Code
 
@@ -96,8 +96,8 @@ cre/
 
 # Success Metric
 
-On a fresh Windows 11 lab image, a student can silently install Cré, launch it, import
-a mesh, sculpt with a tablet, save a `.cre` project and reopen it intact (PRD §6 M6
+On a fresh Windows 11 lab image, a student can silently install Cumadh, launch it, import
+a mesh, sculpt with a tablet, save a `.cumadh` project and reopen it intact (PRD §6 M6
 smoke test). That is the gate, not feature count or coverage %.
 
 Until M6, each milestone's PRD §6 **must**-list is the interim gate — a milestone is
@@ -139,7 +139,7 @@ direct tests — do not touch shared/common code unless a failing test proves yo
 - Build: `cmake --build --preset windows-msvc-debug`.
 - Test: `ctest --preset windows-msvc-debug`.
 - Scope a run: `ctest --preset windows-msvc-debug -R <regex>`.
-- Tests labelled `gpu` (e.g. `cre_smoke`, running `cre --smoke` for the Vulkan clear
+- Tests labelled `gpu` (e.g. `cumadh_smoke`, running `cumadh --smoke` for the Vulkan clear
   check) need a real GPU; excluded on GitHub Windows/macOS runners.
 - Format check: `python tools/check_format.py`.
 - **Green tests are not done.** A viewport, brush, or any visually-observable change is

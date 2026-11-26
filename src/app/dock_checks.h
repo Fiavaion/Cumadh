@@ -1,6 +1,6 @@
 #pragma once
 
-// Checks of the Sculpt Tools and Falloff panels, run by `cre --smoke-nav` with the other
+// Checks of the Sculpt Tools and Falloff panels, run by `cumadh --smoke-nav` with the other
 // UI checks (smoke_ui_checks.h; .claude/rules/accessibility.md).
 //
 // checkMnemonicFocusInView: with the window short enough that the panels scroll, every
@@ -16,11 +16,11 @@
 
 #include <QStringList>
 
-namespace cre::app {
+namespace cumadh::app {
 
 class MainWindow;
 
 void checkMnemonicFocusInView(MainWindow* window, QStringList& notes, QStringList& failures);
 void checkStrokeSettings(MainWindow* window, QStringList& notes, QStringList& failures);
 
-} // namespace cre::app
+} // namespace cumadh::app

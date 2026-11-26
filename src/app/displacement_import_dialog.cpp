@@ -27,7 +27,7 @@
 #include <array>
 #include <string>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 // The Type choices, in the combo box's order.
@@ -39,7 +39,7 @@ constexpr std::array<TypeChoice, 4> kTypes{{
     {bake::DisplacementKind::Scalar, bake::VectorSpace::AbsoluteTangent},
     {bake::DisplacementKind::Vector, bake::VectorSpace::AbsoluteTangent},
     {bake::DisplacementKind::Vector, bake::VectorSpace::RelativeTangent},
-    // Cré's objects have no transform (ADR-017 World: the object's linear transform), so
+    // Cumadh's objects have no transform (ADR-017 World: the object's linear transform), so
     // world space is object space.
     {bake::DisplacementKind::Vector, bake::VectorSpace::Object},
 }};
@@ -94,7 +94,7 @@ DisplacementImportDialog::DisplacementImportDialog(const QString& objectName, st
     m_type = new QComboBox(this);
     m_type->addItem(tr("Displacement (along the normal)"));
     m_type->addItem(tr("Vector displacement, absolute tangent"));
-    m_type->addItem(tr("Vector displacement, relative tangent (Cré)"));
+    m_type->addItem(tr("Vector displacement, relative tangent (Cumadh)"));
     m_type->addItem(tr("Vector displacement, object or world"));
     m_type->setCurrentIndex(1);
     m_type->setAccessibleName(tr("Map type"));
@@ -119,7 +119,7 @@ DisplacementImportDialog::DisplacementImportDialog(const QString& objectName, st
     m_baseLevel = new QSpinBox(this);
     m_baseLevel->setRange(0, static_cast<int>(levels) - 2);
     m_baseLevel->setAccessibleName(tr("Level the map was made on"));
-    m_baseLevel->setToolTip(tr("The level the map was extracted against; maps from Mudbox and Cré are "
+    m_baseLevel->setToolTip(tr("The level the map was extracted against; maps from Mudbox and Cumadh are "
                                "usually made on level 0"));
 
     m_level = new QSpinBox(this);
@@ -301,4 +301,4 @@ DisplacementImportRequest DisplacementImportDialog::request() const {
     return request;
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

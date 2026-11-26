@@ -8,8 +8,8 @@
 // files say 0.9045. Reading it back and narrowing to float gives the original float;
 // the round-trip tests check that for every preset.
 
-namespace cre::sculpt {
+namespace cumadh::sculpt {
 
 double shortestDecimal(float value);
 
-} // namespace cre::sculpt
+} // namespace cumadh::sculpt

@@ -10,7 +10,7 @@
 
 #include <system_error>
 
-namespace cre::platform {
+namespace cumadh::platform {
 
 std::string flushFileToDisk(const std::filesystem::path& path) {
     // FlushFileBuffers needs a handle with write access; it writes every cached block of the
@@ -31,4 +31,4 @@ std::string flushFileToDisk(const std::filesystem::path& path) {
     return error;
 }
 
-} // namespace cre::platform
+} // namespace cumadh::platform

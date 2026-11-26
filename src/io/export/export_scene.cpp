@@ -13,7 +13,7 @@
 #include <deque>
 #include <system_error>
 
-namespace cre::io {
+namespace cumadh::io {
 
 namespace {
 
@@ -369,4 +369,4 @@ ExportResult exportScene(const ExportInput& input, const ExportOptions& options)
     return result;
 }
 
-} // namespace cre::io
+} // namespace cumadh::io

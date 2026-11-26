@@ -54,13 +54,13 @@
 #include <span>
 #include <vector>
 
-namespace cre {
+namespace cumadh {
 class MultiresMesh;
 struct Scene;
 struct VertexPatch;
-} // namespace cre
+} // namespace cumadh
 
-namespace cre::app {
+namespace cumadh::app {
 
 // A presented frame copied back to the CPU, decoded to RGB whatever the swapchain's
 // channel order was (B8G8R8A8 or R8G8B8A8).
@@ -175,7 +175,7 @@ class VulkanViewport final : public QWindow {
     float aspectRatio() const;
     // Frames every visible object (MUDBOX_PARITY §2, `A`), keeping the view direction.
     void frameAll();
-    // Frames the selection (MUDBOX_PARITY §2, `F`). Cré has no selection yet, so this
+    // Frames the selection (MUDBOX_PARITY §2, `F`). Cumadh has no selection yet, so this
     // frames the visible objects: the same view as frameAll() until M3 brings face and
     // object selection.
     void frameSelection();
@@ -228,10 +228,10 @@ class VulkanViewport final : public QWindow {
     const render::PaintEngineInfo& paintBudget() const { return m_info.paintBudget; }
     // The swapchain's present mode ("mailbox", "fifo", ...; ADR-032), empty before it started.
     const std::string& presentMode() const { return m_info.presentMode; }
-    // Smaller GPU paint limits than the device's (`cre --paint-gpu-budget`, tests); used by
+    // Smaller GPU paint limits than the device's (`cumadh --paint-gpu-budget`, tests); used by
     // the next render thread that starts.
     void setPaintBudgetOverride(render::PaintBudgetOverride budget) { m_paintBudgetOverride = budget; }
-    // Test switches for frame pacing (ADR-032; `cre --present-mode`, `--pace-hz`): the present
+    // Test switches for frame pacing (ADR-032; `cumadh --present-mode`, `--pace-hz`): the present
     // mode the next render thread asks for, and a refresh rate to pace by instead of the
     // screen's (0: the screen's).
     void setPacingOverride(gpu::PresentPreference preference, double paceHz) {
@@ -324,4 +324,4 @@ class VulkanViewport final : public QWindow {
     int m_framesPresented = 0;
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

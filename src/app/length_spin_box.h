@@ -13,7 +13,7 @@
 
 #include <QDoubleSpinBox>
 
-namespace cre::app {
+namespace cumadh::app {
 
 class LengthSpinBox final : public QDoubleSpinBox {
     Q_OBJECT
@@ -45,4 +45,4 @@ class LengthSpinBox final : public QDoubleSpinBox {
     bool m_showing = false; // the shown value is being set from m_length
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

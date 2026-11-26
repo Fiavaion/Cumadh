@@ -44,7 +44,7 @@
 #include <cstring>
 #include <new>
 
-namespace cre::app {
+namespace cumadh::app {
 
 namespace {
 
@@ -276,7 +276,7 @@ void ProjectSmokeTest::start() {
 void ProjectSmokeTest::buildSteps() {
     ProjectController* project = m_window->project();
     MaterialController* materials = m_window->materials();
-    const QString path = m_folder.filePath(QStringLiteral("grid.cre"));
+    const QString path = m_folder.filePath(QStringLiteral("grid.cumadh"));
     Material skin = defaultMaterial();
     skin.name = "Skin";
     skin.channel(MaterialChannel::Diffuse).value = Vec3{0.7f, 0.4f, 0.3f};
@@ -398,7 +398,7 @@ void ProjectSmokeTest::buildSteps() {
     m_steps.push_back({QStringLiteral("a damaged project is refused in plain words"),
                        [=, this] {
                            m_opened = -1;
-                           const QString damaged = m_folder.filePath(QStringLiteral("damaged.cre"));
+                           const QString damaged = m_folder.filePath(QStringLiteral("damaged.cumadh"));
                            QFile in(path);
                            QFile out(damaged);
                            if (in.open(QIODevice::ReadOnly) && out.open(QIODevice::WriteOnly)) {
@@ -792,4 +792,4 @@ void ProjectSmokeTest::finish(SmokeResult result, const QString& message) {
     QCoreApplication::exit(static_cast<int>(result));
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

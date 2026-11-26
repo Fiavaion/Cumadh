@@ -31,7 +31,7 @@
 #include <span>
 #include <vector>
 
-namespace cre::sculpt {
+namespace cumadh::sculpt {
 
 // The factor on vertex v's brush weight.
 inline float unfrozen(const Mesh& level, uint32_t v) { return 1.0f - freezeAt(level, v); }
@@ -54,4 +54,4 @@ class WriteFilter {
     std::span<const Vec3> m_positionSpan;
 };
 
-} // namespace cre::sculpt
+} // namespace cumadh::sculpt

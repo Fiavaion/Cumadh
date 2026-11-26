@@ -29,7 +29,7 @@ class QDoubleSpinBox;
 class QGroupBox;
 class QLabel;
 
-namespace cre::app {
+namespace cumadh::app {
 
 class ColourButton;
 class LightingController;
@@ -72,4 +72,4 @@ class LightsDock final : public QDockWidget {
     QString m_lastDirectory;
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

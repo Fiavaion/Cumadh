@@ -22,7 +22,7 @@
 #include <cstring>
 #include <string>
 
-namespace cre::platform {
+namespace cumadh::platform {
 namespace {
 
 // Built at install time; read by the filter.
@@ -83,7 +83,7 @@ LONG WINAPI onUnhandledException(EXCEPTION_POINTERS* info) {
             CloseHandle(writer);
         }
     }
-    writeToStderr("Cré crashed: ");
+    writeToStderr("Cumadh crashed: ");
     writeToStderr(describe(info->ExceptionRecord->ExceptionCode));
     writeToStderr("\n");
     if (dumped) {
@@ -125,4 +125,4 @@ void crashForTest() {
     std::abort(); // not reached
 }
 
-} // namespace cre::platform
+} // namespace cumadh::platform

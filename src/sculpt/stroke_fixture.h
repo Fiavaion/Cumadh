@@ -4,13 +4,13 @@
 // stroke paths"): which mesh and level, the camera and viewport it was drawn in, the
 // brush, its pointer samples and, for a golden reference, the positions the stroke left.
 //
-// Readers: the brushes' golden tests (cre_headless compares positions; `cre
-// --golden-brushes` renders the result and compares images) and `cre --bench-stroke`,
+// Readers: the brushes' golden tests (cumadh_headless compares positions; `cumadh
+// --golden-brushes` renders the result and compares images) and `cumadh --bench-stroke`,
 // which replays the paths through the stroke worker. Written only by
 // tools/regen_golden.py (brushes), whose diffs must be reviewed.
 //
 //   {
-//     "format": "cre-stroke-fixture", "version": 1,
+//     "format": "cumadh-stroke-fixture", "version": 1,
 //     "mesh": "tests/data/quad_sphere.obj",    relative to the repository root
 //     "level": 3,                              subdivision level the stroke is drawn on
 //     "after": "brush_sculpt.json",            optional: a fixture in the same directory
@@ -54,11 +54,11 @@
 #include <string_view>
 #include <vector>
 
-namespace cre {
+namespace cumadh {
 class MultiresMesh;
 }
 
-namespace cre::sculpt {
+namespace cumadh::sculpt {
 
 struct MovedVertex {
     uint32_t vertex = 0;
@@ -98,4 +98,4 @@ std::unique_ptr<StrokeDelta> replayStroke(MultiresMesh& mesh, const StrokeFixtur
 // The vertices whose positions differ (in any bit) between `before` and `after`.
 std::vector<MovedVertex> movedVertices(std::span<const Vec3> before, std::span<const Vec3> after);
 
-} // namespace cre::sculpt
+} // namespace cumadh::sculpt

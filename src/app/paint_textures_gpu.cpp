@@ -10,7 +10,7 @@
 #include <cstring>
 #include <utility>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 // Whether any visible layer of `stack` holds tile `key` (ChannelStack::updateComposite's test:
@@ -179,4 +179,4 @@ void PaintChannelTextures::showGpu(const paint::ChannelStack& stack, std::span<c
     }
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

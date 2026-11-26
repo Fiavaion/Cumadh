@@ -6,14 +6,14 @@
 //
 // Every term is a sizeof times a count, so the estimate can be checked against the
 // vectors' real capacities (MultiresMesh::allocatedBytes) and against the process's
-// memory (cre_multires_bench). Catmull-Clark refinement predicts the next level's
+// memory (cumadh_multires_bench). Catmull-Clark refinement predicts the next level's
 // counts exactly: a level with V vertices, E edges, F faces and C face corners
 // becomes one with V + E + F vertices, 2E + C edges, C faces (every n-gon becomes n
 // quads) and 4C corners.
 
 #include <cstdint>
 
-namespace cre {
+namespace cumadh {
 
 struct LevelCounts {
     uint64_t vertices = 0;
@@ -64,4 +64,4 @@ struct MemoryBudget {
     uint64_t gpuBytes = 0; // GPU memory for the displayed level
 };
 
-} // namespace cre
+} // namespace cumadh

@@ -37,7 +37,7 @@ Q_GUI_EXPORT void qt_handleMouseEvent(QWindow* window, const QPointF& local, con
                                       Qt::MouseButtons state, Qt::MouseButton button, QEvent::Type type,
                                       Qt::KeyboardModifiers modifiers, int timestamp);
 
-namespace cre::app {
+namespace cumadh::app {
 
 namespace {
 
@@ -92,7 +92,7 @@ QStringList meshFingerprint(const MultiresMesh& mesh) {
     return lines;
 }
 
-QString WorkflowSmokeTest::projectFileName() { return QStringLiteral("workflow.cre"); }
+QString WorkflowSmokeTest::projectFileName() { return QStringLiteral("workflow.cumadh"); }
 
 WorkflowSmokeTest::WorkflowSmokeTest(MainWindow* window, Mode mode, QString path)
     : m_window(window), m_mode(mode), m_path(std::move(path)) {
@@ -260,7 +260,7 @@ bool WorkflowSmokeTest::sculpt() {
     return true;
 }
 
-// Process 2: the .cre main() opened from the command line, compared with the fingerprint.
+// Process 2: the .cumadh main() opened from the command line, compared with the fingerprint.
 bool WorkflowSmokeTest::reopen() {
     ProjectController* project = m_window->project();
     QElapsedTimer timer;
@@ -333,4 +333,4 @@ void WorkflowSmokeTest::finish() {
     QCoreApplication::exit(static_cast<int>(result));
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

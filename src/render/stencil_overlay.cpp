@@ -5,7 +5,7 @@
 
 #include <span>
 
-namespace cre::render {
+namespace cumadh::render {
 namespace {
 
 // Laid out as shaders/stencil_overlay.frag declares it.
@@ -155,4 +155,4 @@ void StencilOverlayPass::record(VkCommandBuffer commands, const StencilOverlay& 
     vk.vkCmdDraw(commands, 3, 1, 0, 0);
 }
 
-} // namespace cre::render
+} // namespace cumadh::render

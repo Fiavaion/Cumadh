@@ -41,7 +41,7 @@ class QLineEdit;
 class QPushButton;
 class QSpinBox;
 
-namespace cre::app {
+namespace cumadh::app {
 
 class LengthSpinBox;
 
@@ -134,4 +134,4 @@ class ExtractMapsDialog final : public QDialog {
     QPushButton* m_extract = nullptr; // off while the target has no UVs
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

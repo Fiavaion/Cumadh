@@ -150,7 +150,7 @@
 -#include <boost/graph/edmonds_karp_max_flow.hpp>
 -#include <boost/graph/push_relabel_max_flow.hpp>
 +#include <algorithm>
-+#include <boykov_kolmogorov/boykov_kolmogorov_max_flow.hpp> // Cré: replaces Boost.Graph
++#include <boykov_kolmogorov/boykov_kolmogorov_max_flow.hpp> // Cumadh: replaces Boost.Graph
  
  #include <lemon/network_simplex.h>
  #include <lemon/preflow.h>
@@ -164,7 +164,7 @@
      virtual void applyTo(std::vector<Vector2i>& edge_diff) = 0;
  };
  
-+// Cré: upstream's BoykovMaxFlowHelper ran Boost.Graph's boykov_kolmogorov_max_flow; this
++// Cumadh: upstream's BoykovMaxFlowHelper ran Boost.Graph's boykov_kolmogorov_max_flow; this
 +// one runs the same algorithm from 3rd/boykov_kolmogorov (Boost.Graph's implementation on
 +// plain arrays, as adapted by Blender; MIT), so QuadriFlow needs no Boost. Not LEMON's
 +// push-relabel Preflow: a maximum flow is not unique, and QuadriFlow's quads depend on the
@@ -238,7 +238,7 @@
 +        variables.emplace_back(v, 1);
 +    }
 +    int compute() { return flow.max_flow(0, vertices - 1); }
-+    // Cré: the net flow from x to y of the k-th addEdge pair after compute() (negative: it
++    // Cumadh: the net flow from x to y of the k-th addEdge pair after compute() (negative: it
 +    // went from y to x), for the two-step solve in Optimizer::optimize_integer_constraints.
 +    int pairFlow(int k) { return flow.edge_capacity(2 * k) - flow.edge_residual_capacity(2 * k); }
      void applyTo(std::vector<Vector2i>& edge_diff) {
@@ -300,7 +300,7 @@
  
 -    //Set random seed
 -    srand(rng_seed);
-+    // Cré: pcg32 instead of srand/rand (RAND_MAX differs between platforms).
++    // Cumadh: pcg32 instead of srand/rand (RAND_MAX differs between platforms).
 +    pcg32 init_rng;
 +    init_rng.seed(rng_seed);
  
@@ -580,7 +580,7 @@
 -    lprintf("[FlipH] FlipArea, Before: %d After %d\n", flip_before, flip_after);
 -    return flip_after;
 -}
-+// Cré: Hierarchy::FixFlipSat (external minisat through system()) is removed.
++// Cumadh: Hierarchy::FixFlipSat (external minisat through system()) is removed.
  
  void Hierarchy::PushDownwardFlip(int depth) {
      auto& EdgeDiff = mEdgeDiff[depth];
@@ -607,7 +607,7 @@
  
      double mScale;
      int rng_seed;
-+    // Cré: optimize_scale's target scale per vertex of the finest level in adaptive mode
++    // Cumadh: optimize_scale's target scale per vertex of the finest level in adaptive mode
 +    // (upstream: 1 everywhere, which this is when empty). The caller sets it after Initialize.
 +    std::vector<double> mTargetScale;
  
@@ -628,7 +628,7 @@
  #endif
  
 -#ifndef EIGEN_MPL2_ONLY
-+// Cré: SimplicialLLT also under EIGEN_MPL2_ONLY. Upstream fell back to SparseLU there
++// Cumadh: SimplicialLLT also under EIGEN_MPL2_ONLY. Upstream fell back to SparseLU there
 +// because Eigen's simplicial Cholesky was LGPL; since Eigen 3.4 it is MPL-2.0 (LDL was
 +// relicensed), and SparseLU took a second per solve of the final position pass.
  template<class T>
@@ -645,7 +645,7 @@
          for (int i = 0; i < V.cols(); ++i) {
              for (int j = 0; j < 2; ++j) {
 -                S(j, i) = 1.0;
-+                S(j, i) = mRes.mTargetScale.empty() ? 1.0 : mRes.mTargetScale[i]; // Cré: was 1.0
++                S(j, i) = mRes.mTargetScale.empty() ? 1.0 : mRes.mTargetScale[i]; // Cumadh: was 1.0
                  double sc1 = std::max(0.75 * S(j, i), rho[i] * 1.0 / mRes.mScale);
                  S(j, i) = std::min(S(j, i), sc1);
              }
@@ -679,7 +679,7 @@
 -    }
 -    os.close();
 -    exit(0);
-+    return; // Cré: upstream's debug dump of the sharp loops that followed is removed
++    return; // Cumadh: upstream's debug dump of the sharp loops that followed is removed
  }
  
  void Optimizer::optimize_positions_fixed(
@@ -710,7 +710,7 @@
 -                solver = std::make_unique<NetworkSimplexFlowHelper>();
 -            } else if (supply < 20) {
 -                solver = std::make_unique<ECMaxFlowHelper>();
-+            // Cré: Boykov-Kolmogorov on the whole graph took 12 s on a 2 M-face mesh for a few
++            // Cumadh: Boykov-Kolmogorov on the whole graph took 12 s on a 2 M-face mesh for a few
 +            // hundred units of flow, most of which travel a few arcs (and a few, hundreds).
 +            // So the flow is solved in two steps that give a maximum flow of the whole graph:
 +            // first on the region within 16 arcs of an unbalanced equation (initial != 0),
@@ -912,7 +912,7 @@
 -        fh.UpdateGraphValue(face_edgeOrients, face_edgeIds, edge_diff);
 -        if (nflip == 0) break;
 -    }
-+    // Cré: the SAT pass (Hierarchy::FixFlipSat, an external minisat) is removed.
++    // Cumadh: the SAT pass (Hierarchy::FixFlipSat, an external minisat) is removed.
  }
  
  void Parametrizer::AdvancedExtractQuad() {
@@ -948,7 +948,7 @@
      scale = sqrt(surface_area / V.cols());
  #endif
  
-+    // Cré: a surface with no area (every vertex on one line or at one point) has a target
++    // Cumadh: a surface with no area (every vertex on one line or at one point) has a target
 +    // length of 0, and subdivide would split its edges until memory ran out.
 +    if (!(target_len > 0)) {
 +        throw std::runtime_error("QuadriFlow: the surface has no area to place quads on");
@@ -957,9 +957,9 @@
          while (!compute_direct_graph(V, F, V2E, E2E, boundary, nonManifold))
              ;
 -        subdivide(F, V, rho, V2E, E2E, boundary, nonManifold, target_len);
-+        // Cré: at most 64 x (area / target_len^2 + input triangles) splits. Splitting a
++        // Cumadh: at most 64 x (area / target_len^2 + input triangles) splits. Splitting a
 +        // surface to edges of target_len makes about 2.8 x area / target_len^2 new vertices
-+        // (Cré's [remesh] inputs: at most 2.7, and at most 10.8 per target quad); the input
++        // (Cumadh's [remesh] inputs: at most 2.7, and at most 10.8 per target quad); the input
 +        // term covers triangles thinner than target_len, split along their length more
 +        // often than their area accounts for. Only a nearly degenerate surface (needles and
 +        // slivers far thinner than a quad) reaches the bound.
@@ -1012,7 +1012,7 @@
      VectorXi E2E;
      VectorXi boundary;
      VectorXi nonManifold;  // nonManifold vertices, in boolean
-+    // Cré: the two vertices each vertex added by Initialize's subdivision splits, in the
++    // Cumadh: the two vertices each vertex added by Initialize's subdivision splits, in the
 +    // order they were added (vertex V.cols() + i has split_parents[i]).
 +    std::vector<Vector2i> split_parents;
      AdjacentMatrix adj;
@@ -1041,7 +1041,7 @@
              continue;
          }
          int v1p = is_boundary ? -1 : F((e1 + 2) % 3, f1);
-+        // Cré: a bound on the splits (subdivide.hpp), so a surface too thin for the target
++        // Cumadh: a bound on the splits (subdivide.hpp), so a surface too thin for the target
 +        // length ends with an error instead of splitting until memory runs out.
 +        if (maxSplits >= 0 && nSplit >= maxSplits) {
 +            throw std::runtime_error("QuadriFlow: the surface is too thin for the target: its edges would "
@@ -1055,7 +1055,7 @@
          /* Update V */
          V.col(vn) = (V.col(v0) + V.col(v1)) * 0.5f;
 -        rho[vn] = 0.5f * (rho[v0], rho[v1]);
-+        rho[vn] = 0.5f * (rho[v0] + rho[v1]); // Cré: upstream's comma kept rho[v1] only
++        rho[vn] = 0.5f * (rho[v0] + rho[v1]); // Cumadh: upstream's comma kept rho[v1] only
 +        if (parents) parents->push_back(Vector2i(v0, v1));
          nonmanifold[vn] = false;
          boundary[vn] = is_boundary;
@@ -1084,7 +1084,7 @@
  
  namespace qflow {
  
-+// Cré: `parents`, when given, receives the two vertices each new vertex splits (in order).
++// Cumadh: `parents`, when given, receives the two vertices each new vertex splits (in order).
 +// `maxSplits`, when not negative, is the most edges it may split: one more throws.
  void subdivide(MatrixXi &F, MatrixXd &V, VectorXd& rho, VectorXi &V2E, VectorXi &E2E, VectorXi &boundary,
 -               VectorXi &nonmanifold, double maxLength);

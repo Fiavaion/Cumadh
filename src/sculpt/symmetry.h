@@ -4,7 +4,7 @@
 // Tangent/Topological)", §8 "X / Y / Z mirror axis toggles"; PRD M2 "Symmetry: X/Y/Z
 // world, local, tangent, topological"; ARCHITECTURE §3; ADR-012).
 //
-// The modes, as Cré defines them (MUDBOX_PARITY names them without describing them):
+// The modes, as Cumadh defines them (MUDBOX_PARITY names them without describing them):
 //
 //   World X/Y/Z   each dab is duplicated by reflecting its hit point, radius and
 //                 directions across the plane through the world origin normal to the
@@ -22,7 +22,7 @@
 //                 direction) are carried from the hit triangle's tangent frame to the
 //                 mirror triangle's with the side axis flipped. It follows a posed model
 //                 (halves no longer mirrored in space), as Mudbox's tangent mirror does.
-//                 Mudbox reads that correspondence from UVs mirrored about U = 0.5; Cré
+//                 Mudbox reads that correspondence from UVs mirrored about U = 0.5; Cumadh
 //                 reads it from topology (the same map as Topological), so UVs never
 //                 matter.
 //   Topological   the dab's vertex set is duplicated through the topological map
@@ -48,11 +48,11 @@
 #include <optional>
 #include <string_view>
 
-namespace cre {
+namespace cumadh {
 class LevelMirrors;
 }
 
-namespace cre::sculpt {
+namespace cumadh::sculpt {
 
 enum class SymmetryMode : uint8_t { Off, World, Local, Tangent, Topological };
 enum class SymmetryAxis : uint8_t { X, Y, Z };
@@ -86,4 +86,4 @@ struct StrokeSymmetry {
     bool active() const { return mode != SymmetryMode::Off; }
 };
 
-} // namespace cre::sculpt
+} // namespace cumadh::sculpt

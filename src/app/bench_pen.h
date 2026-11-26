@@ -1,6 +1,6 @@
 #pragma once
 
-// What the latency benchmarks (`cre --bench-stroke`, `cre --bench-paint`) share about their
+// What the latency benchmarks (`cumadh --bench-stroke`, `cumadh --bench-paint`) share about their
 // synthetic pen and the screen they measure on (ADR-032).
 //
 // BenchPenClock ticks at the pen's rate from a thread of its own that sleeps with
@@ -20,7 +20,7 @@
 
 class QScreen;
 
-namespace cre::app {
+namespace cumadh::app {
 
 class BenchPenClock final : public QObject {
     Q_OBJECT
@@ -50,4 +50,4 @@ QScreen* benchScreen(const QString& choice);
 // "name, W x H at R Hz" of every screen, for an error message.
 QString screenList();
 
-} // namespace cre::app
+} // namespace cumadh::app

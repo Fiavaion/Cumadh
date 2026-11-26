@@ -1,12 +1,12 @@
 #pragma once
 
 // Summary statistics of a list of measurements (frame times in the viewport
-// benchmark, `cre --bench-render`).
+// benchmark, `cumadh --bench-render`).
 
 #include <cstddef>
 #include <vector>
 
-namespace cre {
+namespace cumadh {
 
 struct Summary {
     std::size_t count = 0;
@@ -24,4 +24,4 @@ double percentile(std::vector<double> values, double p);
 // All zeros for no values.
 Summary summarize(const std::vector<double>& values);
 
-} // namespace cre
+} // namespace cumadh

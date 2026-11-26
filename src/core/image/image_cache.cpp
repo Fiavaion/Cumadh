@@ -3,7 +3,7 @@
 #include <utility>
 #include <vector>
 
-namespace cre {
+namespace cumadh {
 
 std::shared_ptr<const Image> ImageCache::find(const std::string& key) {
     const auto it = m_entries.find(key);
@@ -50,4 +50,4 @@ void ImageCache::trim() {
     }
 }
 
-} // namespace cre
+} // namespace cumadh

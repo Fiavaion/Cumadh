@@ -50,7 +50,7 @@
 #include <span>
 #include <string_view>
 
-namespace cre::paint {
+namespace cumadh::paint {
 
 enum class BlendMode : uint8_t {
     Normal,
@@ -143,4 +143,4 @@ inline Rgba paintOver(const Rgba& texel, const Rgba& colour, float amount) {
             (k * colour.b + kept * texel.b) * inverse, a};
 }
 
-} // namespace cre::paint
+} // namespace cumadh::paint

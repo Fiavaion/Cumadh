@@ -14,12 +14,12 @@
 
 #include <algorithm>
 
-namespace cre::app {
+namespace cumadh::app {
 
 namespace {
 
 const QString kSceneInfo = QStringLiteral("scene.json");
-const QString kAutosaveFilter = QStringLiteral("autosave-*.cre");
+const QString kAutosaveFilter = QStringLiteral("autosave-*.cumadh");
 const QString kSourceModified = QStringLiteral("sourceModified");
 
 QString sessionsFolder(const QString& data) { return data + QStringLiteral("/sessions"); }
@@ -47,10 +47,10 @@ bool sessionIsOver(const QString& data, const QString& id) {
     return false;
 }
 
-// An autosave's sequence number, from its name ("autosave-000042.cre"), or -1 for a name
+// An autosave's sequence number, from its name ("autosave-000042.cumadh"), or -1 for a name
 // without one.
 qint64 sequenceOf(const QString& name) {
-    static const QRegularExpression pattern(QStringLiteral("^autosave-(\\d{1,15})\\.cre$"));
+    static const QRegularExpression pattern(QStringLiteral("^autosave-(\\d{1,15})\\.cumadh$"));
     const QRegularExpressionMatch match = pattern.match(name);
     return match.hasMatch() ? match.captured(1).toLongLong() : -1;
 }
@@ -242,7 +242,7 @@ QString freeSceneKey(const QString& sessionFolder, const QString& key) {
 QString nextAutosavePath(const QString& folder) {
     const QStringList files = autosavesIn(folder);
     const qint64 last = files.isEmpty() ? 0 : std::max<qint64>(0, sequenceOf(files.last()));
-    return QDir(folder).filePath(QStringLiteral("autosave-%1.cre").arg(last + 1, 6, 10, QLatin1Char('0')));
+    return QDir(folder).filePath(QStringLiteral("autosave-%1.cumadh").arg(last + 1, 6, 10, QLatin1Char('0')));
 }
 
 bool writeSceneInfo(const QString& folder, const QString& name, const QString& source) {
@@ -270,4 +270,4 @@ void removeSceneFolder(const QString& folder) {
     QDir().rmdir(QFileInfo(folder).absolutePath()); // the session's folder, if now empty
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

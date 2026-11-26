@@ -1,6 +1,6 @@
 #pragma once
 
-// `cre --bench-render [--bench-generate <triangles>] [--bench-frames <n>]
+// `cumadh --bench-render [--bench-generate <triangles>] [--bench-frames <n>]
 // [--bench-shading matcap|lit] [--bench-textured] [mesh]`: the viewport performance
 // benchmark (PRD §5 and M1: "20 M-poly OBJ renders at >= 30 fps on RTX 4060 / M2 in
 // matcap mode"; PRD §7 benchmark binary). --bench-shading lit measures the lit mode
@@ -33,7 +33,7 @@
 #include <cstdint>
 #include <vector>
 
-namespace cre::app {
+namespace cumadh::app {
 
 class MainWindow;
 struct OffscreenRun;
@@ -86,4 +86,4 @@ class RenderBenchmark final : public QObject {
     std::vector<double> m_offScreenLatenessMs;
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

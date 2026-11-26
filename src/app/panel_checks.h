@@ -1,6 +1,6 @@
 #pragma once
 
-// Panels and the keyboard, checked on the real window by `cre --smoke-nav`
+// Panels and the keyboard, checked on the real window by `cumadh --smoke-nav`
 // (dock_panels.h; .claude/rules/accessibility.md "logical tab order, no traps"; M3
 // review B1):
 //   - every View > <panel> command shows its panel on screen, in front of its tab group,
@@ -13,10 +13,10 @@
 
 #include <QStringList>
 
-namespace cre::app {
+namespace cumadh::app {
 
 class MainWindow;
 
 void checkPanelKeyboard(MainWindow* window, QStringList& notes, QStringList& failures);
 
-} // namespace cre::app
+} // namespace cumadh::app

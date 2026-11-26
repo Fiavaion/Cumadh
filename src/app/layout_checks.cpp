@@ -13,7 +13,7 @@
 #include <algorithm>
 #include <utility>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 void settle() {
@@ -144,4 +144,4 @@ void checkNarrowWindows(MainWindow* window, const QString& outputDirectory, QStr
     settle();
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

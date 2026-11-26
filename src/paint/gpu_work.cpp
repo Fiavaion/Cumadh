@@ -1,6 +1,6 @@
 #include "paint/gpu_work.h"
 
-namespace cre::paint {
+namespace cumadh::paint {
 
 uint32_t gpuTypeCode(PixelType type) {
     switch (type) {
@@ -67,4 +67,4 @@ std::string GpuReadback::error() const {
     return m_error;
 }
 
-} // namespace cre::paint
+} // namespace cumadh::paint

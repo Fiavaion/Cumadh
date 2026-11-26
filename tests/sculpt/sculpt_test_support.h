@@ -22,10 +22,10 @@
 #include <string>
 #include <vector>
 
-namespace cre::sculpt::test {
+namespace cumadh::sculpt::test {
 
 inline std::filesystem::path repoRoot() {
-    return std::filesystem::path(CRE_GOLDEN_DIR).parent_path().parent_path();
+    return std::filesystem::path(CUMADH_GOLDEN_DIR).parent_path().parent_path();
 }
 
 // tests/data/quad_sphere.obj (1536 quads, radius 1) with `levels` levels, the highest
@@ -96,4 +96,4 @@ inline std::string readText(const std::filesystem::path& path) {
     return text.str();
 }
 
-} // namespace cre::sculpt::test
+} // namespace cumadh::sculpt::test

@@ -11,7 +11,7 @@
 #include <QPushButton>
 #include <QVBoxLayout>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 constexpr int kRefreshMs = 50;
@@ -165,4 +165,4 @@ void TabletDock::refresh() {
 QString TabletDock::pressureText() const { return m_pressure->text(); }
 QString TabletDock::pointerText() const { return m_pointer->text(); }
 
-} // namespace cre::app
+} // namespace cumadh::app

@@ -22,7 +22,7 @@
 #include <string>
 #include <vector>
 
-namespace cre::io {
+namespace cumadh::io {
 
 struct ImageTile {
     int udim = kFirstUdim;
@@ -39,4 +39,4 @@ struct ImageTilesResult {
 
 ImageTilesResult readImageTiles(const std::filesystem::path& path, uint64_t byteBudget = Image::kMaxBytes);
 
-} // namespace cre::io
+} // namespace cumadh::io

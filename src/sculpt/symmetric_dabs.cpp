@@ -16,7 +16,7 @@
 #include <cmath>
 #include <span>
 
-namespace cre::sculpt {
+namespace cumadh::sculpt {
 namespace {
 
 // The stroke cross-section's samples (SymmetricDabs::measureSection), over 0 to 1 radius.
@@ -438,4 +438,4 @@ std::size_t SymmetricDabs::combineAndWrite(DabContext& context, bool& mirrored) 
                : 0;
 }
 
-} // namespace cre::sculpt
+} // namespace cumadh::sculpt

@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace cre::sculpt {
+namespace cumadh::sculpt {
 
 StrokeSampler::StrokeSampler(const BrushPreset& preset) : m_preset(preset) {
     const double halfWindow =
@@ -171,4 +171,4 @@ std::vector<Dab> sampleStroke(std::span<const input::PointerSample> samples, con
     return dabs;
 }
 
-} // namespace cre::sculpt
+} // namespace cumadh::sculpt

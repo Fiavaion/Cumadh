@@ -23,7 +23,7 @@ void settle() {
 
 TEST_CASE("A long status message is elided before the level indicator, whole in the tooltip",
           "[app][status]") {
-    cre::app::StatusBar bar;
+    cumadh::app::StatusBar bar;
     auto* level = new QLabel(QStringLiteral("Level 3 of 5"));
     bar.addPermanentWidget(level);
     bar.resize(420, 28);
@@ -31,7 +31,7 @@ TEST_CASE("A long status message is elided before the level indicator, whole in 
     settle();
 
     const QString longMessage = QStringLiteral(
-        "Extracted 3 maps to C:/Users/student/Documents/Cre/maps; the normal map is now the material's "
+        "Extracted 3 maps to C:/Users/student/Documents/Cumadh/maps; the normal map is now the material's "
         "Normal channel, shown in lit shading");
     bar.showMessage(longMessage, 10000);
     settle();

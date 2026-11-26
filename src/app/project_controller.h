@@ -1,7 +1,7 @@
 #pragma once
 
-// File > New, Open, Save, Save As and Open Recent for .cre projects (MUDBOX_PARITY §1
-// File menu, §8 Ctrl+N / Ctrl+O / Ctrl+S; PRD D11, M4 "Paint layers survive .cre save/load
+// File > New, Open, Save, Save As and Open Recent for .cumadh projects (MUDBOX_PARITY §1
+// File menu, §8 Ctrl+N / Ctrl+O / Ctrl+S; PRD D11, M4 "Paint layers survive .cumadh save/load
 // bit-exactly"; ADR-020).
 //
 // What a project holds: the scene (objects, levels, sculpt layers, freeze), each object's
@@ -40,11 +40,11 @@
 class QMenu;
 class QWidget;
 
-namespace cre::paint {
+namespace cumadh::paint {
 class PaintDocument;
 }
 
-namespace cre::app {
+namespace cumadh::app {
 
 class BackgroundJob;
 class LevelController;
@@ -148,7 +148,7 @@ class ProjectController final : public QObject {
     // happened in plain words, with `technical` (the reader's reason) under Details.
     void showOpenFailure(const QString& fileName, const QString& technical);
     // A file that is not there (moved, deleted, a drive not connected; QA 2026-10: it was
-    // reported as damaged): a box saying Cré cannot find it, which for a file in Open
+    // reported as damaged): a box saying Cumadh cannot find it, which for a file in Open
     // Recent offers to remove it from the list.
     void showMissingFile(const QString& path);
     void removeRecent(const QString& path);
@@ -171,4 +171,4 @@ class ProjectController final : public QObject {
     bool m_recovered = false; // a recovered autosave, unsaved until saved to a file
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

@@ -1,4 +1,4 @@
-# Cré formatting. Checked in CI with clang-format 23 (tools/check_format.py).
+# Cumadh formatting. Checked in CI with clang-format 23 (tools/check_format.py).
 BasedOnStyle: LLVM
 Language: Cpp
 Standard: c++20

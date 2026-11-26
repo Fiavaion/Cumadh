@@ -18,10 +18,10 @@
 #include <string>
 
 using Catch::Matchers::WithinAbs;
-using cre::Mesh;
-using cre::Vec2;
-using cre::Vec3;
-using cre::Vec4;
+using cumadh::Mesh;
+using cumadh::Vec2;
+using cumadh::Vec3;
+using cumadh::Vec4;
 
 namespace {
 
@@ -49,7 +49,7 @@ Mesh planeGrid(int n, bool mirrorU) {
 }
 
 std::vector<Vec4> tangentsOf(const Mesh& mesh) {
-    return cre::bake::MikkTangentGenerator().cornerTangents(mesh, cre::computeVertexNormals(mesh));
+    return cumadh::bake::MikkTangentGenerator().cornerTangents(mesh, cumadh::computeVertexNormals(mesh));
 }
 
 } // namespace
@@ -76,7 +76,7 @@ TEST_CASE("Tangents: mirrored UVs turn the tangent and the handedness", "[tangen
 }
 
 TEST_CASE("Tangents: on a sphere they are unit and orthogonal to the normals", "[tangents]") {
-    Mesh sphere = cre::makeQuadSphere(6);
+    Mesh sphere = cumadh::makeQuadSphere(6);
     // Longitude/latitude UVs per corner, with a seam where the longitude wraps.
     for (uint32_t f = 0; f < sphere.faceCount(); ++f) {
         float longitudes[4] = {};
@@ -93,14 +93,14 @@ TEST_CASE("Tangents: on a sphere they are unit and orthogonal to the normals", "
             sphere.uvs.push_back({u, std::acos(std::clamp(p.y, -1.0f, 1.0f)) / std::numbers::pi_v<float>});
         }
     }
-    const std::vector<Vec3> normals = cre::computeVertexNormals(sphere);
-    const std::vector<Vec4> tangents = cre::bake::MikkTangentGenerator().cornerTangents(sphere, normals);
+    const std::vector<Vec3> normals = cumadh::computeVertexNormals(sphere);
+    const std::vector<Vec4> tangents = cumadh::bake::MikkTangentGenerator().cornerTangents(sphere, normals);
     REQUIRE(tangents.size() == sphere.corners.size());
     for (std::size_t c = 0; c < tangents.size(); ++c) {
         const Vec3 t{tangents[c].x, tangents[c].y, tangents[c].z};
         const Vec3 n = normals[sphere.corners[c]];
-        CHECK_THAT(cre::length(t), WithinAbs(1.0f, 1e-5f));
-        CHECK_THAT(cre::dot(t, n), WithinAbs(0.0f, 1e-5f));
+        CHECK_THAT(cumadh::length(t), WithinAbs(1.0f, 1e-5f));
+        CHECK_THAT(cumadh::dot(t, n), WithinAbs(0.0f, 1e-5f));
         CHECK(std::abs(tangents[c].w) == 1.0f);
     }
 }
@@ -124,17 +124,17 @@ TEST_CASE("Tangents: no UVs gives no tangents", "[tangents]") {
 }
 
 TEST_CASE("Tangents: the registered generator is used until it is replaced", "[tangents]") {
-    struct Fixed final : cre::TangentGenerator {
+    struct Fixed final : cumadh::TangentGenerator {
         std::vector<Vec4> cornerTangents(const Mesh& mesh, std::span<const Vec3>) const override {
             return std::vector<Vec4>(mesh.corners.size(), Vec4{0.0f, 1.0f, 0.0f, -1.0f});
         }
     };
-    CHECK(cre::tangentGenerator() == nullptr); // no built-in one: the app registers MikkTSpace
+    CHECK(cumadh::tangentGenerator() == nullptr); // no built-in one: the app registers MikkTSpace
     auto fixed = std::make_shared<Fixed>();
-    cre::setTangentGenerator(fixed);
-    CHECK(cre::tangentGenerator() == fixed);
-    cre::setTangentGenerator(nullptr);
-    CHECK(cre::tangentGenerator() == nullptr);
+    cumadh::setTangentGenerator(fixed);
+    CHECK(cumadh::tangentGenerator() == fixed);
+    cumadh::setTangentGenerator(nullptr);
+    CHECK(cumadh::tangentGenerator() == nullptr);
 }
 
 TEST_CASE("Tangents: each corner has the bake's MikkTSpace frame", "[tangents][bake]") {
@@ -142,19 +142,19 @@ TEST_CASE("Tangents: each corner has the bake's MikkTSpace frame", "[tangents][b
     // bake computes, the generator gives its mesh corner the same tangent and sign, bit
     // for bit. Mutant: the generator keeps the last triangle corner of a mesh corner
     // instead of the first, or recomputes tangents its own way.
-    Mesh sphere = cre::makeQuadSphere(4);
+    Mesh sphere = cumadh::makeQuadSphere(4);
     for (uint32_t f = 0; f < sphere.faceCount(); ++f) {
         for (const uint32_t v : sphere.faceVertices(f)) {
             const Vec3 p = sphere.positions[v];
             sphere.uvs.push_back({0.5f + 0.4f * p.x + 0.05f * p.z * p.z, 0.5f + 0.4f * p.y});
         }
     }
-    const std::vector<Vec3> normals = cre::computeVertexNormals(sphere);
-    const std::vector<Vec4> viewport = cre::bake::MikkTangentGenerator().cornerTangents(sphere, normals);
-    const cre::bake::FanTriangles triangles = cre::bake::fanTriangles(sphere);
-    cre::bake::CornerTangents baked;
+    const std::vector<Vec3> normals = cumadh::computeVertexNormals(sphere);
+    const std::vector<Vec4> viewport = cumadh::bake::MikkTangentGenerator().cornerTangents(sphere, normals);
+    const cumadh::bake::FanTriangles triangles = cumadh::bake::fanTriangles(sphere);
+    cumadh::bake::CornerTangents baked;
     std::string error;
-    REQUIRE(cre::bake::computeMikkTangents(sphere, normals, triangles, baked, error));
+    REQUIRE(cumadh::bake::computeMikkTangents(sphere, normals, triangles, baked, error));
     REQUIRE(viewport.size() == sphere.corners.size());
     for (std::size_t i = 0; i < triangles.corners.size(); ++i) {
         const Vec4 t = viewport[triangles.corners[i]];
@@ -181,11 +181,11 @@ TEST_CASE("Normals: the viewport and the bake weigh faces by their angle", "[nor
         const Vec3 p = fan.positions[fan.corners[c]];
         fan.uvs.push_back({p.x * 0.1f + 0.5f, p.y * 0.1f + 0.5f});
     }
-    const std::vector<Vec3> display = cre::computeVertexNormals(fan);
-    CHECK(display == cre::bake::angleWeightedNormals(fan));
-    cre::bake::TargetSurface target;
+    const std::vector<Vec3> display = cumadh::computeVertexNormals(fan);
+    CHECK(display == cumadh::bake::angleWeightedNormals(fan));
+    cumadh::bake::TargetSurface target;
     std::string error;
-    REQUIRE(cre::bake::buildTargetSurface(fan, 0, true, target, error));
+    REQUIRE(cumadh::bake::buildTargetSurface(fan, 0, true, target, error));
     REQUIRE(target.normals.size() == display.size());
     CHECK(target.normals == display);
 
@@ -193,20 +193,20 @@ TEST_CASE("Normals: the viewport and the bake weigh faces by their angle", "[nor
     Vec3 expected;
     for (uint32_t f = 0; f < fan.faceCount(); ++f) {
         const auto v = fan.faceVertices(f);
-        const Vec3 a = cre::normalize(fan.positions[v[1]] - fan.positions[v[0]]);
-        const Vec3 b = cre::normalize(fan.positions[v[2]] - fan.positions[v[0]]);
-        const Vec3 unit = cre::normalize(
-            cre::cross(fan.positions[v[1]] - fan.positions[v[0]], fan.positions[v[2]] - fan.positions[v[0]]));
-        expected += unit * std::acos(std::clamp(cre::dot(a, b), -1.0f, 1.0f));
+        const Vec3 a = cumadh::normalize(fan.positions[v[1]] - fan.positions[v[0]]);
+        const Vec3 b = cumadh::normalize(fan.positions[v[2]] - fan.positions[v[0]]);
+        const Vec3 unit = cumadh::normalize(cumadh::cross(fan.positions[v[1]] - fan.positions[v[0]],
+                                                          fan.positions[v[2]] - fan.positions[v[0]]));
+        expected += unit * std::acos(std::clamp(cumadh::dot(a, b), -1.0f, 1.0f));
     }
-    expected = cre::normalize(expected);
+    expected = cumadh::normalize(expected);
     CHECK_THAT(display[0].x, WithinAbs(expected.x, 1e-6f));
     CHECK_THAT(display[0].y, WithinAbs(expected.y, 1e-6f));
     CHECK_THAT(display[0].z, WithinAbs(expected.z, 1e-6f));
     // Area weighting (the old display normals) points elsewhere: the large face dominates.
     Vec3 area;
     for (uint32_t f = 0; f < fan.faceCount(); ++f) {
-        area += cre::polygonNormalTimesTwoArea(fan, f);
+        area += cumadh::polygonNormalTimesTwoArea(fan, f);
     }
-    CHECK(cre::dot(cre::normalize(area), display[0]) < 0.99f);
+    CHECK(cumadh::dot(cumadh::normalize(area), display[0]) < 0.99f);
 }

@@ -8,7 +8,7 @@
 #include <cstring>
 #include <tuple>
 
-namespace cre::render {
+namespace cumadh::render {
 namespace {
 
 // Copy offsets in the staging buffer: a multiple of every texel size (4 and 8 bytes) and
@@ -236,4 +236,4 @@ bool LiveTextureStore::read(const LiveTexture* texture, int level, int x, int y,
     return true;
 }
 
-} // namespace cre::render
+} // namespace cumadh::render

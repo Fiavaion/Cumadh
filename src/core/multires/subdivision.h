@@ -1,7 +1,7 @@
 #pragma once
 
 // One Catmull-Clark subdivision step, by Pixar's OpenSubdiv (PRD D6, ADR-008). This
-// file is the only one that includes OpenSubdiv; the rest of Cré sees plain meshes.
+// file is the only one that includes OpenSubdiv; the rest of Cumadh sees plain meshes.
 //
 // Rules chosen (OpenSubdiv's Sdc::Options):
 // - Scheme: Catmull-Clark. Triangles and n-gons become n quads, so every level above
@@ -30,7 +30,7 @@
 #include <string>
 #include <vector>
 
-namespace cre {
+namespace cumadh {
 
 struct SubdivisionResult {
     // The new level: topology, smoothed positions, UVs if the input had them, and its
@@ -66,4 +66,4 @@ bool subdivideUvs(const Mesh& coarse, std::span<const Vec2> coarseUvs, std::vect
 // of mesh.positions (what readers guarantee, and what OpenSubdiv needs to be safe).
 bool cornersInRange(const Mesh& mesh);
 
-} // namespace cre
+} // namespace cumadh

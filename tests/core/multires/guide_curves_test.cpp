@@ -14,7 +14,7 @@
 #include <random>
 #include <vector>
 
-using namespace cre;
+using namespace cumadh;
 
 namespace {
 

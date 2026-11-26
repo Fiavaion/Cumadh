@@ -6,7 +6,7 @@
 #include <cmath>
 #include <utility>
 
-namespace cre::remesh {
+namespace cumadh::remesh {
 
 std::vector<float> smoothVertexValues(const Mesh& mesh, std::vector<float> values, uint32_t passes) {
     const uint32_t n = mesh.vertexCount();
@@ -97,4 +97,4 @@ QuadScale quadScale(const Mesh& mesh, uint32_t targetFaces) {
     return scale;
 }
 
-} // namespace cre::remesh
+} // namespace cumadh::remesh

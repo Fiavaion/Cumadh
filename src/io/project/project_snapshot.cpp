@@ -1,4 +1,4 @@
-// Copying what a .cre stores out of a scene, and writing the copy (project_snapshot.h,
+// Copying what a .cumadh stores out of a scene, and writing the copy (project_snapshot.h,
 // ADR-028).
 
 #include "io/project/project_snapshot.h"
@@ -12,7 +12,7 @@
 #include <stdexcept>
 #include <string>
 
-namespace cre::io {
+namespace cumadh::io {
 
 using project::LevelSource;
 using project::ObjectSource;
@@ -183,4 +183,4 @@ ProjectSaveResult writeProjectSnapshot(const std::filesystem::path& path, const 
     return project::writeProject(path, snapshot.contents().source, control);
 }
 
-} // namespace cre::io
+} // namespace cumadh::io

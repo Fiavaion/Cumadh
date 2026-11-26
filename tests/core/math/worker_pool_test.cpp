@@ -11,7 +11,7 @@
 #include <thread>
 #include <vector>
 
-using namespace cre;
+using namespace cumadh;
 
 TEST_CASE("A worker pool hands every index to exactly one call, call after call", "[math][parallel]") {
     for (const unsigned threads : {1u, 2u, 7u, 16u}) {

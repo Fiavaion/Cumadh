@@ -20,7 +20,7 @@
 #include <utility>
 #include <vector>
 
-namespace cre {
+namespace cumadh {
 
 struct SceneObject {
     // A constructor rather than aggregate initialisation, so that `SceneObject{name, mesh,
@@ -34,7 +34,7 @@ struct SceneObject {
     bool visible = true;
     // Protect, attract and seam masks for Auto UV over the base's vertices (ADR-025).
     UvControls uvControls{};
-    // The remesher's guide curves (Cré extension, PRD M5; ADR-026), anchored on the base.
+    // The remesher's guide curves (Cumadh extension, PRD M5; ADR-026), anchored on the base.
     // Written like the mesh: by its writer under the mesh lock, through undoable commands.
     GuideCurves guides{};
 };
@@ -81,4 +81,4 @@ IndexFit appendMesh(Mesh& target, const Mesh& source);
 // scene with no objects is left empty.
 IndexFit combineObjects(Scene& scene, std::string name);
 
-} // namespace cre
+} // namespace cumadh

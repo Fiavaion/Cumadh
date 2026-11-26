@@ -1,6 +1,6 @@
 #pragma once
 
-// Undoable changes of an object's guide curves (core/multires/guide_curves.h, ADR-026; Cré
+// Undoable changes of an object's guide curves (core/multires/guide_curves.h, ADR-026; Cumadh
 // extension, PRD M5). Drawing a curve, erasing curves and clearing them all replace the
 // object's GuideCurves with another set; the command keeps both sets (curves are a few
 // kilobytes, so a snapshot is simpler than a delta and as cheap). No mesh changes.
@@ -12,7 +12,7 @@
 #include <string>
 #include <vector>
 
-namespace cre {
+namespace cumadh {
 
 // Core labels (English identifiers, TD-004); the app's Edit menu translates them.
 inline constexpr const char* kDrawGuideCurveLabel = "Draw guide curve";
@@ -42,4 +42,4 @@ class GuideCurvesCommand final : public Command {
     std::string m_label;
 };
 
-} // namespace cre
+} // namespace cumadh

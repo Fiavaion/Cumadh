@@ -10,7 +10,7 @@
 #include <string>
 #include <string_view>
 
-namespace cre::sculpt {
+namespace cumadh::sculpt {
 
 // A range limit as the user would type it ("0.01", not "0.010000").
 std::string numberText(float value);
@@ -22,4 +22,4 @@ bool readBool(const json::Value& object, std::string_view key, bool& target, std
 // A string (any, including empty).
 bool readString(const json::Value& object, std::string_view key, std::string& target, std::string& error);
 
-} // namespace cre::sculpt
+} // namespace cumadh::sculpt

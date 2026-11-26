@@ -4,7 +4,7 @@
 #include <cmath>
 #include <numeric>
 
-namespace cre {
+namespace cumadh {
 
 double percentile(std::vector<double> values, double p) {
     if (values.empty()) {
@@ -33,4 +33,4 @@ Summary summarize(const std::vector<double>& values) {
     return summary;
 }
 
-} // namespace cre
+} // namespace cumadh

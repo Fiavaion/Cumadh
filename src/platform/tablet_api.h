@@ -3,7 +3,7 @@
 // Which operating-system tablet API delivers pen input (RESEARCH §3.8, PRD M1/M6
 // "Preferences: tablet API choice", MUDBOX_PARITY §1 Tablet preferences tab).
 //
-// Qt reads pen input through the platform's own API; Cré never talks to a tablet
+// Qt reads pen input through the platform's own API; Cumadh never talks to a tablet
 // driver itself. Only Windows has a choice:
 //   Windows Ink  WM_POINTER messages, Qt 6's default on Windows. Works with any pen that
 //                has a Windows Ink driver (Wacom, Huion, XP-Pen, Surface).
@@ -15,11 +15,11 @@
 // X11, the tablet protocol on Wayland) always use the system API.
 //
 // This header is Qt-free; the implementation needs a running QGuiApplication, so it
-// lives in cre_platform_gui, which only the application links.
+// lives in cumadh_platform_gui, which only the application links.
 
 #include <string_view>
 
-namespace cre::platform {
+namespace cumadh::platform {
 
 enum class TabletApi {
     SystemDefault, // the only API on macOS and Linux
@@ -42,4 +42,4 @@ TabletApi activeTabletApi();
 std::string_view tabletApiId(TabletApi api);
 TabletApi tabletApiFromId(std::string_view id); // unknown ids give SystemDefault
 
-} // namespace cre::platform
+} // namespace cumadh::platform

@@ -8,7 +8,7 @@
 #include <cmath>
 #include <numbers>
 
-namespace cre::render {
+namespace cumadh::render {
 namespace {
 
 constexpr float kPi = std::numbers::pi_v<float>;
@@ -368,4 +368,4 @@ std::vector<uint16_t> brdfLut(int size, int samples) {
     return texels;
 }
 
-} // namespace cre::render
+} // namespace cumadh::render

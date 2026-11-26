@@ -10,7 +10,7 @@
 // level.
 //
 // Tolerance: kTolerance world units per coordinate, a thousandth of a level-3 edge.
-// cre_core and cre_sculpt compile without floating-point contraction, so on one
+// cumadh_core and cumadh_sculpt compile without floating-point contraction, so on one
 // platform the result is bit-exact (the test also checks that); across platforms the C
 // libraries' std::tan (world radius) and std::hypot (the stroke sampler's path length)
 // may round differently by an ulp, which moves weights and so positions by about 1e-7.
@@ -20,9 +20,9 @@
 //
 // The fixtures are rewritten only by `python tools/regen_golden.py brushes`, which runs
 // the hidden test below (keeping each file's inputs, recomputing "moved"); the diff
-// must be reviewed and the brushes looked at (`cre --golden-brushes` renders them)
-// before it is committed. The image half of the golden test is `cre --golden-brushes`
-// (ctest cre_golden_brushes, label gpu), which renders the same strokes and compares
+// must be reviewed and the brushes looked at (`cumadh --golden-brushes` renders them)
+// before it is committed. The image half of the golden test is `cumadh --golden-brushes`
+// (ctest cumadh_golden_brushes, label gpu), which renders the same strokes and compares
 // them with tests/golden/brush_<id>.png.
 
 #include "alpha_test_support.h"
@@ -40,9 +40,9 @@
 #include <string>
 #include <vector>
 
-using namespace cre;
-using namespace cre::sculpt;
-using namespace cre::sculpt::test;
+using namespace cumadh;
+using namespace cumadh::sculpt;
+using namespace cumadh::sculpt::test;
 
 namespace {
 
@@ -50,7 +50,7 @@ constexpr float kTolerance = 1e-5f;
 constexpr uint32_t kGoldenLevel = 3; // PRD M2: "a fixed sphere at level 3"
 
 std::filesystem::path fixturePath(BrushKind kind) {
-    return std::filesystem::path(CRE_GOLDEN_DIR) / ("brush_" + std::string(brushId(kind)) + ".json");
+    return std::filesystem::path(CUMADH_GOLDEN_DIR) / ("brush_" + std::string(brushId(kind)) + ".json");
 }
 
 // The inputs a new fixture starts from (regeneration keeps an existing file's inputs).
@@ -124,7 +124,7 @@ MultiresMesh fixtureMesh(const StrokeFixture& fixture) {
     if (!fixture.after.empty()) {
         std::string error;
         auto first =
-            parseStrokeFixture(readText(std::filesystem::path(CRE_GOLDEN_DIR) / fixture.after), error);
+            parseStrokeFixture(readText(std::filesystem::path(CUMADH_GOLDEN_DIR) / fixture.after), error);
         INFO(fixture.after << ": " << error);
         REQUIRE(first.has_value());
         resolveGoldenAlphas(*first);

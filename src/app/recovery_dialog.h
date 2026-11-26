@@ -1,6 +1,6 @@
 #pragma once
 
-// The crash recovery prompt (PRD M6 "Autosave + crash recovery"; ADR-028; a Cré extension).
+// The crash recovery prompt (PRD M6 "Autosave + crash recovery"; ADR-028; a Cumadh extension).
 //
 // Shown, not modal, once the window is up when the last session did not end cleanly and
 // left autosaves: a list of the copies (scene name and time) and Recover (the default),
@@ -22,7 +22,7 @@ class QListWidget;
 class QMessageBox;
 class QPushButton;
 
-namespace cre::app {
+namespace cumadh::app {
 
 class RecoveryDialog final : public QDialog {
     Q_OBJECT
@@ -47,8 +47,8 @@ class RecoveryDialog final : public QDialog {
     void setConfirmation(std::function<bool(const RecoveryCandidate&)> confirm);
 
   signals:
-    void chosen(cre::app::RecoveryDialog::Choice choice);
-    void discarded(const cre::app::RecoveryCandidate& candidate);
+    void chosen(cumadh::app::RecoveryDialog::Choice choice);
+    void discarded(const cumadh::app::RecoveryCandidate& candidate);
 
   protected:
     void reject() override; // Escape and the close button mean Later
@@ -66,4 +66,4 @@ class RecoveryDialog final : public QDialog {
 // Delete Copy and Cancel, with Cancel the default and the Escape answer.
 std::unique_ptr<QMessageBox> makeDiscardConfirmation(const RecoveryCandidate& candidate, QWidget* parent);
 
-} // namespace cre::app
+} // namespace cumadh::app

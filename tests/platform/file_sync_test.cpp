@@ -10,15 +10,15 @@
 #include <string>
 
 TEST_CASE("A written file can be flushed to the disk, and keeps its bytes", "[platform][file-sync]") {
-    const cre::test::TempFile file("cre_file_sync", ".bin");
-    REQUIRE(cre::test::writeFile(file.path(), "autosave bytes"));
-    CHECK(cre::platform::flushFileToDisk(file.path()).empty());
+    const cumadh::test::TempFile file("cumadh_file_sync", ".bin");
+    REQUIRE(cumadh::test::writeFile(file.path(), "autosave bytes"));
+    CHECK(cumadh::platform::flushFileToDisk(file.path()).empty());
     std::ifstream in(file.path(), std::ios::binary);
     const std::string read((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
     CHECK(read == "autosave bytes");
 }
 
 TEST_CASE("Flushing a file that is not there says why", "[platform][file-sync]") {
-    const cre::test::TempFile missing("cre_file_sync_missing", ".bin");
-    CHECK_FALSE(cre::platform::flushFileToDisk(missing.path()).empty());
+    const cumadh::test::TempFile missing("cumadh_file_sync_missing", ".bin");
+    CHECK_FALSE(cumadh::platform::flushFileToDisk(missing.path()).empty());
 }

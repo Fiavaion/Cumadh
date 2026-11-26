@@ -24,9 +24,9 @@
 
 #include <vector>
 
-using namespace cre;
-using namespace cre::sculpt;
-using namespace cre::sculpt::test;
+using namespace cumadh;
+using namespace cumadh::sculpt;
+using namespace cumadh::sculpt::test;
 using Catch::Approx;
 
 namespace {

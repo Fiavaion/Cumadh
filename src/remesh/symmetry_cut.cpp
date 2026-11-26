@@ -5,7 +5,7 @@
 #include <utility>
 #include <vector>
 
-namespace cre::remesh {
+namespace cumadh::remesh {
 namespace {
 
 uint64_t edgeKey(uint32_t a, uint32_t b) {
@@ -154,4 +154,4 @@ uint64_t mirrorAndWeld(Mesh& half, const MirrorPlane& plane, float snap) {
     return unwelded;
 }
 
-} // namespace cre::remesh
+} // namespace cumadh::remesh

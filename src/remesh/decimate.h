@@ -1,7 +1,7 @@
 #pragma once
 
 // Quadric decimation (PRD M5 "Decimation (quadric) for export"; ADR-024 amendment "Pre-
-// coarsening"). Cré extension, PRD M5: Mudbox's own export has no decimation, so no
+// coarsening"). Cumadh extension, PRD M5: Mudbox's own export has no decimation, so no
 // MUDBOX_PARITY section applies.
 //
 // Garland and Heckbert's quadric error metric ("Surface Simplification Using Quadric
@@ -40,7 +40,7 @@
 #include <string>
 #include <vector>
 
-namespace cre::remesh {
+namespace cumadh::remesh {
 
 struct DecimateOptions {
     // Triangles wanted. 0: `ratio` of the input's triangles.
@@ -77,4 +77,4 @@ uint64_t triangleCount(const Mesh& mesh);
 // Decimates `input` (see above). Never throws: out-of-memory comes back as `error`.
 DecimateResult decimate(const Mesh& input, const DecimateOptions& options);
 
-} // namespace cre::remesh
+} // namespace cumadh::remesh

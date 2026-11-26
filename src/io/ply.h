@@ -19,7 +19,7 @@
 #include <filesystem>
 #include <string_view>
 
-namespace cre::io {
+namespace cumadh::io {
 
 // Parses PLY file contents (text or binary). On failure the mesh is empty and the
 // error says what was wrong: a header line number, or the element and item for data.
@@ -29,4 +29,4 @@ MeshReadResult readPly(std::string_view data);
 // Reads and parses a file. Errors include I/O failures.
 MeshReadResult loadPlyFile(const std::filesystem::path& path);
 
-} // namespace cre::io
+} // namespace cumadh::io

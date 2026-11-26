@@ -12,13 +12,13 @@
 #include <limits>
 
 using Catch::Matchers::WithinAbs;
-using cre::Aabb;
-using cre::Camera;
-using cre::Mat4;
-using cre::ProjectionMode;
-using cre::Vec3;
-using cre::Vec4;
-using cre::ViewAxis;
+using cumadh::Aabb;
+using cumadh::Camera;
+using cumadh::Mat4;
+using cumadh::ProjectionMode;
+using cumadh::Vec3;
+using cumadh::Vec4;
+using cumadh::ViewAxis;
 
 namespace {
 
@@ -56,7 +56,7 @@ TEST_CASE("Mat4: identity, product and point transform", "[math][mat4]") {
     Mat4 scale = Mat4::identity();
     scale.at(1, 1) = 2;
     // Scale first, then translate.
-    checkVec(cre::transformPoint(translate * scale, {1, 1, 1}), {6, 2, 1});
+    checkVec(cumadh::transformPoint(translate * scale, {1, 1, 1}), {6, 2, 1});
     CHECK(Mat4::identity() * translate == translate);
     const Vec4 v = translate * Vec4{1, 0, 0, 0}; // directions ignore translation
     CHECK(v == Vec4{1, 0, 0, 0});
@@ -72,7 +72,7 @@ TEST_CASE("Bounds: empty, extend, centre and radius", "[math][bounds]") {
     checkVec(b.size(), {2, 2, 2});
     CHECK_THAT(b.radius(), WithinAbs(std::sqrt(3.0), 1e-6));
     const Vec3 points[] = {{3, 0, 0}, {-3, 1, 0}};
-    CHECK(cre::boundsOf(points).max == Vec3{3, 1, 0});
+    CHECK(cumadh::boundsOf(points).max == Vec3{3, 1, 0});
 }
 
 TEST_CASE("Camera: axes form a right-handed orthonormal frame", "[camera]") {
@@ -80,13 +80,13 @@ TEST_CASE("Camera: axes form a right-handed orthonormal frame", "[camera]") {
     const Vec3 f = camera.forward();
     const Vec3 r = camera.right();
     const Vec3 u = camera.up();
-    CHECK_THAT(cre::length(f), WithinAbs(1.0, 1e-6));
-    CHECK_THAT(cre::length(r), WithinAbs(1.0, 1e-6));
-    CHECK_THAT(cre::length(u), WithinAbs(1.0, 1e-6));
-    CHECK_THAT(cre::dot(f, r), WithinAbs(0.0, 1e-6));
-    CHECK_THAT(cre::dot(f, u), WithinAbs(0.0, 1e-6));
-    checkVec(cre::cross(r, u), -f); // right x up = back
-    CHECK(f.y < 0.0f);              // negative pitch looks down
+    CHECK_THAT(cumadh::length(f), WithinAbs(1.0, 1e-6));
+    CHECK_THAT(cumadh::length(r), WithinAbs(1.0, 1e-6));
+    CHECK_THAT(cumadh::length(u), WithinAbs(1.0, 1e-6));
+    CHECK_THAT(cumadh::dot(f, r), WithinAbs(0.0, 1e-6));
+    CHECK_THAT(cumadh::dot(f, u), WithinAbs(0.0, 1e-6));
+    checkVec(cumadh::cross(r, u), -f); // right x up = back
+    CHECK(f.y < 0.0f);                 // negative pitch looks down
 }
 
 TEST_CASE("Camera: default front view looks along -Z from +Z", "[camera]") {
@@ -98,10 +98,10 @@ TEST_CASE("Camera: default front view looks along -Z from +Z", "[camera]") {
 TEST_CASE("Camera: view matrix puts the eye at the origin and the focus ahead", "[camera]") {
     const Camera camera = tiltedCamera();
     const Mat4 view = camera.viewMatrix();
-    checkVec(cre::transformPoint(view, camera.eye()), {0, 0, 0});
-    checkVec(cre::transformPoint(view, camera.focus), {0, 0, -7});
-    checkVec(cre::transformPoint(view, camera.focus + camera.up()), {0, 1, -7});
-    checkVec(cre::transformPoint(view, camera.focus + camera.right()), {1, 0, -7});
+    checkVec(cumadh::transformPoint(view, camera.eye()), {0, 0, 0});
+    checkVec(cumadh::transformPoint(view, camera.focus), {0, 0, -7});
+    checkVec(cumadh::transformPoint(view, camera.focus + camera.up()), {0, 1, -7});
+    checkVec(cumadh::transformPoint(view, camera.focus + camera.right()), {1, 0, -7});
 }
 
 TEST_CASE("Camera: perspective uses Vulkan clip space with reversed depth", "[camera]") {
@@ -110,15 +110,15 @@ TEST_CASE("Camera: perspective uses Vulkan clip space with reversed depth", "[ca
     camera.farClip = 50.0f;
     const Mat4 proj = camera.projectionMatrix(2.0f);
 
-    checkVec(cre::transformPoint(proj, {0, 0, -0.5f}), {0, 0, 1});  // near -> depth 1
-    checkVec(cre::transformPoint(proj, {0, 0, -50.0f}), {0, 0, 0}); // far  -> depth 0
+    checkVec(cumadh::transformPoint(proj, {0, 0, -0.5f}), {0, 0, 1});  // near -> depth 1
+    checkVec(cumadh::transformPoint(proj, {0, 0, -50.0f}), {0, 0, 0}); // far  -> depth 0
     // A point on the top edge of the view: +Y view space maps to -1 (top) in Vulkan.
     const float t = std::tan(camera.fieldOfViewY * 0.5f);
-    CHECK_THAT(cre::transformPoint(proj, {0, t * 10, -10}).y, WithinAbs(-1.0, 1e-5));
+    CHECK_THAT(cumadh::transformPoint(proj, {0, t * 10, -10}).y, WithinAbs(-1.0, 1e-5));
     // The right edge at aspect 2 is twice as far out as the top edge.
-    CHECK_THAT(cre::transformPoint(proj, {2 * t * 10, 0, -10}).x, WithinAbs(1.0, 1e-5));
+    CHECK_THAT(cumadh::transformPoint(proj, {2 * t * 10, 0, -10}).x, WithinAbs(1.0, 1e-5));
     // Nearer points get larger depth.
-    CHECK(cre::transformPoint(proj, {0, 0, -1}).z > cre::transformPoint(proj, {0, 0, -2}).z);
+    CHECK(cumadh::transformPoint(proj, {0, 0, -1}).z > cumadh::transformPoint(proj, {0, 0, -2}).z);
 }
 
 TEST_CASE("Camera: orthographic keeps the focus-plane size and never clips near the eye", "[camera]") {
@@ -131,20 +131,20 @@ TEST_CASE("Camera: orthographic keeps the focus-plane size and never clips near 
 
     // A point on the focus plane lands on the same pixel in both projections.
     const Vec3 onFocusPlane{2.0f, -1.5f, -10.0f};
-    const Vec3 a = cre::transformPoint(persp, onFocusPlane);
-    const Vec3 b = cre::transformPoint(ortho, onFocusPlane);
+    const Vec3 a = cumadh::transformPoint(persp, onFocusPlane);
+    const Vec3 b = cumadh::transformPoint(ortho, onFocusPlane);
     CHECK_THAT(a.x, WithinAbs(b.x, 1e-5));
     CHECK_THAT(a.y, WithinAbs(b.y, 1e-5));
 
     // Points behind the eye are still inside the depth range, and depth is reversed.
-    const float behind = cre::transformPoint(ortho, {0, 0, 5}).z;
-    const float ahead = cre::transformPoint(ortho, {0, 0, -5}).z;
+    const float behind = cumadh::transformPoint(ortho, {0, 0, 5}).z;
+    const float ahead = cumadh::transformPoint(ortho, {0, 0, -5}).z;
     CHECK(behind < 1.0f);
     CHECK(ahead > 0.0f);
     CHECK(behind > ahead);
     // Size does not depend on depth in orthographic.
-    CHECK_THAT(cre::transformPoint(ortho, {1, 0, -1}).x,
-               WithinAbs(cre::transformPoint(ortho, {1, 0, -90}).x, 1e-6));
+    CHECK_THAT(cumadh::transformPoint(ortho, {1, 0, -1}).x,
+               WithinAbs(cumadh::transformPoint(ortho, {1, 0, -90}).x, 1e-6));
 }
 
 TEST_CASE("Camera: frame fits the whole box in view", "[camera]") {
@@ -162,7 +162,7 @@ TEST_CASE("Camera: frame fits the whole box in view", "[camera]") {
         for (int corner = 0; corner < 8; ++corner) {
             const Vec3 p{(corner & 1) ? b.max.x : b.min.x, (corner & 2) ? b.max.y : b.min.y,
                          (corner & 4) ? b.max.z : b.min.z};
-            const Vec3 ndc = cre::transformPoint(viewProj, p);
+            const Vec3 ndc = cumadh::transformPoint(viewProj, p);
             CHECK(std::abs(ndc.x) <= 1.0f);
             CHECK(std::abs(ndc.y) <= 1.0f);
             CHECK(ndc.z > 0.0f);
@@ -181,7 +181,7 @@ TEST_CASE("Camera: zooming far out keeps the framed model in front of the far pl
         camera.frame(b, 1.0f);
         for (int notch = 0; notch < 200; ++notch) {
             camera.dolly(1.0f / 0.9f);
-            const Vec3 ndc = cre::transformPoint(camera.viewProjection(1.0f), b.center());
+            const Vec3 ndc = cumadh::transformPoint(camera.viewProjection(1.0f), b.center());
             INFO("notch " << notch + 1);
             REQUIRE(camera.farClip > camera.distance + b.radius());
             REQUIRE(ndc.z > 0.0f); // reversed depth: 0 is the far plane
@@ -241,16 +241,16 @@ TEST_CASE("Camera: orbit about a pivot off the focus keeps its view-space positi
         Camera camera = tiltedCamera();
         camera.projection = mode;
         camera.pivot = camera.focus + camera.right() * 1.5f + camera.up() * 0.7f - camera.forward() * 2.0f;
-        const Vec3 inView = cre::transformPoint(camera.viewMatrix(), camera.pivot);
-        const Vec3 onScreen = cre::transformPoint(camera.viewProjection(1.5f), camera.pivot);
+        const Vec3 inView = cumadh::transformPoint(camera.viewMatrix(), camera.pivot);
+        const Vec3 onScreen = cumadh::transformPoint(camera.viewProjection(1.5f), camera.pivot);
         const float focusDistance = camera.distance;
 
         camera.orbit(0.8f, -0.4f);
-        checkVec(cre::transformPoint(camera.viewMatrix(), camera.pivot), inView, 1e-4);
-        checkVec(cre::transformPoint(camera.viewProjection(1.5f), camera.pivot), onScreen, 1e-4);
+        checkVec(cumadh::transformPoint(camera.viewMatrix(), camera.pivot), inView, 1e-4);
+        checkVec(cumadh::transformPoint(camera.viewProjection(1.5f), camera.pivot), onScreen, 1e-4);
         CHECK_THAT(camera.distance, WithinAbs(focusDistance, 1e-6));
         // The focus turned with the camera: it is no longer where it was.
-        CHECK(cre::length(camera.focus - tiltedCamera().focus) > 0.1f);
+        CHECK(cumadh::length(camera.focus - tiltedCamera().focus) > 0.1f);
     }
 }
 
@@ -259,7 +259,7 @@ TEST_CASE("Camera: orbit tumbles about the focus point when the pivot is there",
     const Vec3 focus = camera.focus;
     camera.orbit(1.0f, 0.5f);
     checkVec(camera.focus, focus);
-    CHECK_THAT(cre::length(camera.eye() - focus), WithinAbs(7.0, 1e-4));
+    CHECK_THAT(cumadh::length(camera.eye() - focus), WithinAbs(7.0, 1e-4));
 
     // Tumbling over the top is allowed (no clamp) and the angles stay wrapped.
     for (int i = 0; i < 100; ++i) {
@@ -267,7 +267,7 @@ TEST_CASE("Camera: orbit tumbles about the focus point when the pivot is there",
     }
     CHECK(std::abs(camera.yaw) <= 3.1416f);
     CHECK(std::abs(camera.pitch) <= 3.1416f);
-    CHECK_THAT(cre::length(camera.eye() - focus), WithinAbs(7.0, 1e-3));
+    CHECK_THAT(cumadh::length(camera.eye() - focus), WithinAbs(7.0, 1e-3));
 }
 
 TEST_CASE("Camera: track moves focus and eye together in the view plane", "[camera]") {
@@ -283,9 +283,9 @@ TEST_CASE("Camera: track moves focus and eye together in the view plane", "[came
     const float heightPx = 800.0f;
     Camera still = tiltedCamera();
     const Vec3 point = still.focus;
-    const float before = cre::transformPoint(still.viewProjection(1.0f), point).x;
+    const float before = cumadh::transformPoint(still.viewProjection(1.0f), point).x;
     still.track(-100.0f * still.worldUnitsPerPixel(heightPx), 0.0f);
-    const float after = cre::transformPoint(still.viewProjection(1.0f), point).x;
+    const float after = cumadh::transformPoint(still.viewProjection(1.0f), point).x;
     // NDC spans 2 units over the viewport width (= height at aspect 1).
     CHECK_THAT((after - before) * heightPx / 2.0f, WithinAbs(100.0, 1e-2));
 }

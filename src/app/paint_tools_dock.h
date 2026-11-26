@@ -27,7 +27,7 @@ class QSlider;
 class QSpinBox;
 class QToolButton;
 
-namespace cre::app {
+namespace cumadh::app {
 
 class ColourButton;
 class PaintController;
@@ -65,4 +65,4 @@ class PaintToolsDock final : public QDockWidget {
     QDoubleSpinBox* m_cloneV = nullptr;
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

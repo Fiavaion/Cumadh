@@ -21,7 +21,7 @@
 #include <string>
 #include <string_view>
 
-namespace cre::io {
+namespace cumadh::io {
 
 // On a parse error, `error` reads "line N: what went wrong".
 using ObjReadResult = MeshReadResult;
@@ -41,4 +41,4 @@ std::string writeObj(const Mesh& mesh);
 // fills `error` on failure.
 bool saveObjFile(const std::filesystem::path& path, const Mesh& mesh, std::string& error);
 
-} // namespace cre::io
+} // namespace cumadh::io

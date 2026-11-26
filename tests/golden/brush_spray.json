@@ -1,5 +1,5 @@
 {
-  "format": "cre-stroke-fixture",
+  "format": "cumadh-stroke-fixture",
   "version": 1,
   "note": "Regenerated only by tools/regen_golden.py brushes; review the diff before committing.",
   "mesh": "tests/data/quad_sphere.obj",
@@ -26,7 +26,7 @@
   "brush": "spray",
   "invert": false,
   "preset": {
-    "format": "cre-brush-preset",
+    "format": "cumadh-brush-preset",
     "version": 2,
     "name": "Spray",
     "brush": "spray",

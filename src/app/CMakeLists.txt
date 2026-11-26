@@ -1,35 +1,35 @@
-# cre_recovery: sessions, autosave folders and crash recovery on disk (recovery.h, ADR-028).
-# Qt Core only, so its unit tests (tests/app, cre_app_tests) need no window.
-add_library(cre_recovery STATIC
+# cumadh_recovery: sessions, autosave folders and crash recovery on disk (recovery.h, ADR-028).
+# Qt Core only, so its unit tests (tests/app, cumadh_app_tests) need no window.
+add_library(cumadh_recovery STATIC
   recovery.h
   recovery.cpp)
-target_include_directories(cre_recovery PUBLIC "${PROJECT_SOURCE_DIR}/src")
-target_compile_features(cre_recovery PUBLIC cxx_std_20)
-target_link_libraries(cre_recovery PUBLIC Qt6::Core PRIVATE spdlog::spdlog)
-cre_set_warnings(cre_recovery)
+target_include_directories(cumadh_recovery PUBLIC "${PROJECT_SOURCE_DIR}/src")
+target_compile_features(cumadh_recovery PUBLIC cxx_std_20)
+target_link_libraries(cumadh_recovery PUBLIC Qt6::Core PRIVATE spdlog::spdlog)
+cumadh_set_warnings(cumadh_recovery)
 
-# cre_help: the parts of the in-app help that need no main window (ADR-030): finding the user
-# guide, its window, and the tutorial's step rules. A library so that cre_app_tests
+# cumadh_help: the parts of the in-app help that need no main window (ADR-030): finding the user
+# guide, its window, and the tutorial's step rules. A library so that cumadh_app_tests
 # (tests/app) can test them without the whole application.
-add_library(cre_help STATIC
+add_library(cumadh_help STATIC
   help/docs_locator.h
   help/docs_locator.cpp
   help/help_browser.h
   help/help_browser.cpp
   help/tutorial_steps.h
   help/tutorial_steps.cpp)
-set_target_properties(cre_help PROPERTIES AUTOMOC ON)
-target_include_directories(cre_help PUBLIC "${PROJECT_SOURCE_DIR}/src")
-target_link_libraries(cre_help PUBLIC Qt6::Widgets)
+set_target_properties(cumadh_help PROPERTIES AUTOMOC ON)
+target_include_directories(cumadh_help PUBLIC "${PROJECT_SOURCE_DIR}/src")
+target_link_libraries(cumadh_help PUBLIC Qt6::Widgets)
 # The source tree's guide, for a build run in place (help/docs_locator.h).
-target_compile_definitions(cre_help PRIVATE CRE_SOURCE_DOCS_DIR="${PROJECT_SOURCE_DIR}/docs/user")
-cre_set_warnings(cre_help)
+target_compile_definitions(cumadh_help PRIVATE CUMADH_SOURCE_DOCS_DIR="${PROJECT_SOURCE_DIR}/docs/user")
+cumadh_set_warnings(cumadh_help)
 
-# cre_ui_settings: the interface settings that need no main window (PRD M6 preferences):
+# cumadh_ui_settings: the interface settings that need no main window (PRD M6 preferences):
 # the colour theme (colour_theme.h), length units and the fields that show lengths
 # (length_units.h, length_spin_box.h), WCAG contrast (colour_contrast.h) and keeping windows on
-# a screen (window_placement.h). A library so that cre_app_tests (tests/app) can test them.
-add_library(cre_ui_settings STATIC
+# a screen (window_placement.h). A library so that cumadh_app_tests (tests/app) can test them.
+add_library(cumadh_ui_settings STATIC
   colour_contrast.h
   colour_contrast.cpp
   colour_theme.h
@@ -40,16 +40,16 @@ add_library(cre_ui_settings STATIC
   length_spin_box.cpp
   window_placement.h
   window_placement.cpp)
-set_target_properties(cre_ui_settings PROPERTIES AUTOMOC ON)
-target_include_directories(cre_ui_settings PUBLIC "${PROJECT_SOURCE_DIR}/src")
-target_link_libraries(cre_ui_settings PUBLIC Qt6::Widgets)
-cre_set_warnings(cre_ui_settings)
+set_target_properties(cumadh_ui_settings PROPERTIES AUTOMOC ON)
+target_include_directories(cumadh_ui_settings PUBLIC "${PROJECT_SOURCE_DIR}/src")
+target_link_libraries(cumadh_ui_settings PUBLIC Qt6::Widgets)
+cumadh_set_warnings(cumadh_ui_settings)
 
-# cre: the Qt application, the only layer that uses Qt. Vulkan is reached through Qt's
+# cumadh: the Qt application, the only layer that uses Qt. Vulkan is reached through Qt's
 # QVulkanInstance, which loads the Vulkan loader at run time and gives the viewport its
-# window surface; the renderer (cre_render, cre_gpu) fetches its function pointers from
+# window surface; the renderer (cumadh_render, cumadh_gpu) fetches its function pointers from
 # there, so nothing links the loader. The viewport renders on its own thread (ADR-006).
-add_executable(cre
+add_executable(cumadh
   main.cpp
   alpha_list.h
   alpha_list.cpp
@@ -299,60 +299,60 @@ add_executable(cre
   viewport/vulkan_viewport.h
   viewport/vulkan_viewport.cpp)
 
-set_target_properties(cre PROPERTIES
+set_target_properties(cumadh PROPERTIES
   AUTOMOC ON
   WIN32_EXECUTABLE ON) # no console window on Windows; smoke output still reaches pipes
 
-target_compile_definitions(cre PRIVATE CRE_VERSION="${PROJECT_VERSION}")
+target_compile_definitions(cumadh PRIVATE CUMADH_VERSION="${PROJECT_VERSION}")
 # The default stamp and stencil libraries (MUDBOX_PARITY §5): copied next to the
 # executable after every build (assets/), with the source tree's as the fallback for a
 # build run in place (app/alpha_shelf.h defaultAssetsDirectory).
-target_compile_definitions(cre PRIVATE CRE_SOURCE_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets")
-add_custom_command(TARGET cre POST_BUILD
-  COMMAND "${CMAKE_COMMAND}" -E copy_directory_if_different "${PROJECT_SOURCE_DIR}/assets" "$<TARGET_FILE_DIR:cre>/assets"
+target_compile_definitions(cumadh PRIVATE CUMADH_SOURCE_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets")
+add_custom_command(TARGET cumadh POST_BUILD
+  COMMAND "${CMAKE_COMMAND}" -E copy_directory_if_different "${PROJECT_SOURCE_DIR}/assets" "$<TARGET_FILE_DIR:cumadh>/assets"
   VERBATIM)
 # The user guide (ADR-030), beside the executable as the installed layouts have it
 # (app/help/docs_locator.h), so the build tree shows the same pages as an installed copy.
-add_custom_command(TARGET cre POST_BUILD
-  COMMAND "${CMAKE_COMMAND}" -E copy_directory_if_different "${PROJECT_SOURCE_DIR}/docs/user" "$<TARGET_FILE_DIR:cre>/docs"
+add_custom_command(TARGET cumadh POST_BUILD
+  COMMAND "${CMAKE_COMMAND}" -E copy_directory_if_different "${PROJECT_SOURCE_DIR}/docs/user" "$<TARGET_FILE_DIR:cumadh>/docs"
   VERBATIM)
 # Qt6::GuiPrivate gives smoke_tablet.cpp QWindowSystemInterface, the entry point Qt's
 # platform plugins use for input: Qt has no public way to inject tablet events.
-target_link_libraries(cre PRIVATE
-  cre_core cre_sculpt cre_paint cre_bake cre_remesh cre_uv cre_io cre_render cre_platform cre_platform_gui
-  cre_recovery cre_help cre_ui_settings
+target_link_libraries(cumadh PRIVATE
+  cumadh_core cumadh_sculpt cumadh_paint cumadh_bake cumadh_remesh cumadh_uv cumadh_io cumadh_render cumadh_platform cumadh_platform_gui
+  cumadh_recovery cumadh_help cumadh_ui_settings
   Qt6::Gui Qt6::GuiPrivate Qt6::Widgets Vulkan::Headers)
-cre_set_warnings(cre)
+cumadh_set_warnings(cumadh)
 if(WIN32)
   # The icon and the version resource, with the project version filled in.
-  configure_file(cre.rc.in "${CMAKE_CURRENT_BINARY_DIR}/cre.rc" @ONLY)
-  target_sources(cre PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/cre.rc")
+  configure_file(cumadh.rc.in "${CMAKE_CURRENT_BINARY_DIR}/cumadh.rc" @ONLY)
+  target_sources(cumadh PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/cumadh.rc")
 endif()
 
 # Interface translations (PRD §5: strings externalised from M1; English + Irish).
 # Build target `update_translations` runs lupdate to refresh the .ts files from tr()
 # calls; the build runs lrelease and embeds the .qm files under :/i18n.
-qt_add_translations(TARGETS cre
-  SOURCE_TARGETS cre cre_help cre_ui_settings # their strings are shown in cre, which holds the .qm files
+qt_add_translations(TARGETS cumadh
+  SOURCE_TARGETS cumadh cumadh_help cumadh_ui_settings # their strings are shown in cumadh, which holds the .qm files
   TS_FILES
-    "${PROJECT_SOURCE_DIR}/translations/cre_en.ts"
-    "${PROJECT_SOURCE_DIR}/translations/cre_ga.ts"
+    "${PROJECT_SOURCE_DIR}/translations/cumadh_en.ts"
+    "${PROJECT_SOURCE_DIR}/translations/cumadh_ga.ts"
   RESOURCE_PREFIX /i18n
   LUPDATE_OPTIONS -locations none) # no line numbers: code edits do not churn the .ts files
 
-# Windows build tree: copy the DLLs cre.exe needs next to it (vcpkg's applocal step
+# Windows build tree: copy the DLLs cumadh.exe needs next to it (vcpkg's applocal step
 # does this only for vcpkg-built libraries, not for a prebuilt Qt), then the platform
 # and style plugins, which Qt looks for relative to Qt6Core.dll. macOS and Linux find
 # libraries and plugins through RPATH and Qt's install prefix.
-# Installed copies: cmake/CreInstall.cmake.
+# Installed copies: cmake/CumadhInstall.cmake.
 if(WIN32)
-  add_custom_command(TARGET cre POST_BUILD
-    COMMAND "${CMAKE_COMMAND}" -E copy_if_different $<TARGET_RUNTIME_DLLS:cre> "$<TARGET_FILE_DIR:cre>"
-    COMMAND "${CMAKE_COMMAND}" -E make_directory "$<TARGET_FILE_DIR:cre>/platforms" "$<TARGET_FILE_DIR:cre>/styles"
+  add_custom_command(TARGET cumadh POST_BUILD
+    COMMAND "${CMAKE_COMMAND}" -E copy_if_different $<TARGET_RUNTIME_DLLS:cumadh> "$<TARGET_FILE_DIR:cumadh>"
+    COMMAND "${CMAKE_COMMAND}" -E make_directory "$<TARGET_FILE_DIR:cumadh>/platforms" "$<TARGET_FILE_DIR:cumadh>/styles"
     COMMAND "${CMAKE_COMMAND}" -E copy_if_different
-      "$<TARGET_FILE:Qt6::QWindowsIntegrationPlugin>" "$<TARGET_FILE_DIR:cre>/platforms/"
+      "$<TARGET_FILE:Qt6::QWindowsIntegrationPlugin>" "$<TARGET_FILE_DIR:cumadh>/platforms/"
     COMMAND "${CMAKE_COMMAND}" -E copy_if_different
-      "$<TARGET_FILE:Qt6::QModernWindowsStylePlugin>" "$<TARGET_FILE_DIR:cre>/styles/"
+      "$<TARGET_FILE:Qt6::QModernWindowsStylePlugin>" "$<TARGET_FILE_DIR:cumadh>/styles/"
     COMMAND_EXPAND_LISTS
     VERBATIM)
 endif()

@@ -63,11 +63,11 @@
 #include <limits>
 #include <memory>
 
-namespace cre::app {
+namespace cumadh::app {
 
 MainWindow::MainWindow(QVulkanInstance* vulkan)
     : m_viewport(new VulkanViewport), m_hotkeys(new HotkeyManager(this)) {
-    setWindowTitle(QStringLiteral("Cré"));
+    setWindowTitle(QStringLiteral("Cumadh"));
     resize(1280, 800);
 
     m_viewport->setVulkanInstance(vulkan);
@@ -145,7 +145,7 @@ MainWindow::~MainWindow() {
     stopBackgroundWork();
     // The viewport (the scene's owner) goes first, before the controllers that report on
     // it, as it did when it was simply the first child: with tabbed docks Qt no longer
-    // destroys the children in creation order (cre --smoke-quit-mid-stroke saw the
+    // destroys the children in creation order (cumadh --smoke-quit-mid-stroke saw the
     // controllers go first).
     delete centralWidget();
 }
@@ -180,7 +180,7 @@ void MainWindow::stopBackgroundWork() {
 
 QString MainWindow::sceneChangeRefused() const {
     if (m_levels->busy()) {
-        return tr("Cré is still working on the last command (a subdivision level, undo or redo).");
+        return tr("Cumadh is still working on the last command (a subdivision level, undo or redo).");
     }
     if (m_strokes->strokeInProgress()) {
         return tr("A stroke is still being applied.");
@@ -273,7 +273,7 @@ void MainWindow::createMenus() {
     fileMenu->addSeparator();
     QAction* quitAction =
         addCommand(fileMenu, QStringLiteral("file.quit"), tr("&Quit"),
-                   QKeySequence(QKeySequence::Quit).toString(QKeySequence::PortableText), tr("Close Cré"));
+                   QKeySequence(QKeySequence::Quit).toString(QKeySequence::PortableText), tr("Close Cumadh"));
     connect(quitAction, &QAction::triggered, this, &QWidget::close);
 
     QMenu* editMenu = menuBar()->addMenu(tr("&Edit"));
@@ -571,7 +571,7 @@ void MainWindow::createCameraMenus(QMenu* viewMenu) {
 }
 
 void MainWindow::setOrthographicView(ViewAxis axis) {
-    cre::setOrthographicView(m_viewport->camera(), axis); // §2 orthographic presets
+    cumadh::setOrthographicView(m_viewport->camera(), axis); // §2 orthographic presets
     m_viewport->notifyCameraChanged();
 }
 
@@ -619,7 +619,7 @@ void MainWindow::showPreferences() {
             m_tabletApiInUse != platform::TabletApi::Wintab) {
             QMessageBox::warning(
                 this, tr("Preferences"),
-                tr("Wintab could not be started, so Cré keeps using Windows Ink. Wintab needs "
+                tr("Wintab could not be started, so Cumadh keeps using Windows Ink. Wintab needs "
                    "the tablet maker's driver (wintab32.dll)."));
         }
     }
@@ -683,7 +683,7 @@ bool MainWindow::importMeshFile(const QString& path, QString* error) {
     }
     if (!QFileInfo(path).isFile()) { // QA 2026-10: a file named on the command line that is gone
         //: %1 the file's full path
-        const QString message = tr("Cré cannot find the file %1.").arg(QDir::toNativeSeparators(path));
+        const QString message = tr("Cumadh cannot find the file %1.").arg(QDir::toNativeSeparators(path));
         statusBar()->showMessage(message, 10'000);
         if (error != nullptr) {
             *error = message;
@@ -738,7 +738,7 @@ bool MainWindow::importMeshFile(const QString& path, QString* error) {
     QApplication::restoreOverrideCursor();
     statusBar()->showMessage(message);
     if (ok) { // a refused import leaves the scene, and so the title, as it was
-        setWindowTitle(tr("%1 - Cré").arg(fileName));
+        setWindowTitle(tr("%1 - Cumadh").arg(fileName));
     }
     if (!ok && error != nullptr) {
         *error = message;
@@ -748,10 +748,10 @@ bool MainWindow::importMeshFile(const QString& path, QString* error) {
 
 void MainWindow::showRenderError(const QString& message) {
     statusBar()->showMessage(message);
-    // Window-modal but not blocking: the event loop (and `cre --smoke`) keeps running.
+    // Window-modal but not blocking: the event loop (and `cumadh --smoke`) keeps running.
     auto* box = new QMessageBox(QMessageBox::Critical, tr("Viewport"), message, QMessageBox::Ok, this);
     box->setAttribute(Qt::WA_DeleteOnClose);
     box->open();
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

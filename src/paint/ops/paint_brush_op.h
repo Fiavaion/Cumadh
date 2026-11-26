@@ -7,7 +7,7 @@
 
 #include "paint/ops/paint_op.h"
 
-namespace cre::paint {
+namespace cumadh::paint {
 
 class PaintBrushOp final : public PaintOp {
   public:
@@ -20,4 +20,4 @@ class PaintBrushOp final : public PaintOp {
     Rgba m_colour;
 };
 
-} // namespace cre::paint
+} // namespace cumadh::paint

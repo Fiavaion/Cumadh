@@ -3,7 +3,7 @@
 #include <stdexcept>
 #include <string>
 
-namespace cre::paint {
+namespace cumadh::paint {
 
 TiledTexture::TiledTexture(const TextureFormat& format, int side) : m_format(format), m_side(side) {
     std::string error;
@@ -122,4 +122,4 @@ bool sameContent(const TiledTexture& a, const TiledTexture& b) {
     return true;
 }
 
-} // namespace cre::paint
+} // namespace cumadh::paint

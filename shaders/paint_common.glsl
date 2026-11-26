@@ -183,7 +183,7 @@ void storeTexel(uint slot, uint texel, vec4 value) {
 // promise one, and lavapipe computes fma() as a multiply and an add), and the correction is
 // added by fma(), a single rounding where the GPU fuses it (NVIDIA, AMD, Apple, Intel). Then
 // the result is the correctly rounded one for finite, normal operands, so a weight computed
-// on the GPU is the CPU's to the last bit (on the RTX 3080 every case of `cre
+// on the GPU is the CPU's to the last bit (on the RTX 3080 every case of `cumadh
 // --smoke-gpu-paint`); without a fused fma it is within an ULP far more often (ADR-023 (c)). Zero, infinite, NaN and subnormal
 // cases, and operands so large the split could overflow, keep the hardware's answer.
 

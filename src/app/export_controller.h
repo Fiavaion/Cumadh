@@ -32,11 +32,11 @@ class QLineEdit;
 class QSpinBox;
 class QWidget;
 
-namespace cre::io {
+namespace cumadh::io {
 struct ExportOptions;
 }
 
-namespace cre::app {
+namespace cumadh::app {
 
 class BackgroundJob;
 class MaterialController;
@@ -96,4 +96,4 @@ class ExportController final : public QObject {
     QPointer<BackgroundJob> m_job;
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

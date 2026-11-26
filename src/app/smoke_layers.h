@@ -1,6 +1,6 @@
 #pragma once
 
-// `cre --smoke-layers [--smoke-output <dir>]`: sculpt layers in the real application
+// `cumadh --smoke-layers [--smoke-output <dir>]`: sculpt layers in the real application
 // (PRD M3 "Editing level 1 with a layer at level 5 preserves the layer's detail (visual +
 // numeric test)"; MUDBOX_PARITY §7; ADR-013).
 //
@@ -30,7 +30,7 @@
 #include <utility>
 #include <vector>
 
-namespace cre::app {
+namespace cumadh::app {
 
 class MainWindow;
 
@@ -85,4 +85,4 @@ class LayersSmokeTest final : public QObject {
     QStringList m_log;
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

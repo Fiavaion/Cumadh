@@ -1,5 +1,6 @@
 #include "sculpt/stroke_fixture.h"
 
+#include "core/json/format_name.h"
 #include "core/json/json.h"
 #include "core/multires/multires_mesh.h"
 #include "sculpt/json_number.h"
@@ -10,10 +11,10 @@
 #include <cmath>
 #include <utility>
 
-namespace cre::sculpt {
+namespace cumadh::sculpt {
 namespace {
 
-constexpr std::string_view kFormat = "cre-stroke-fixture";
+constexpr std::string_view kFormat = "cumadh-stroke-fixture";
 constexpr double kVersion = 1;
 
 // Shortest round-trip text of a float, or of a double.
@@ -159,8 +160,8 @@ std::optional<StrokeFixture> parseStrokeFixture(std::string_view text, std::stri
     }
     const json::Value* format = document->find("format");
     const json::Value* version = document->find("version");
-    if (format == nullptr || !format->isString() || format->asString() != kFormat) {
-        error = "not a stroke fixture (\"format\" must be \"cre-stroke-fixture\")";
+    if (format == nullptr || !format->isString() || !json::isFormatName(format->asString(), kFormat)) {
+        error = "not a stroke fixture (\"format\" must be \"cumadh-stroke-fixture\")";
         return std::nullopt;
     }
     if (version == nullptr || !version->isNumber() || version->asNumber() != kVersion) {
@@ -382,4 +383,4 @@ std::vector<MovedVertex> movedVertices(std::span<const Vec3> before, std::span<c
     return moved;
 }
 
-} // namespace cre::sculpt
+} // namespace cumadh::sculpt

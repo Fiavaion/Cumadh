@@ -6,12 +6,12 @@
 
 #include <string>
 
-using namespace cre::input;
+using namespace cumadh::input;
 
 namespace {
 
 std::string schemeWith(std::string_view bindings) {
-    return std::string(R"({"format": "cre-navigation-scheme", "version": 1, "id": "mine", "name": "Mine",
+    return std::string(R"({"format": "cumadh-navigation-scheme", "version": 1, "id": "mine", "name": "Mine",
         "bindings": [)") +
            std::string(bindings) + "]}";
 }
@@ -66,7 +66,7 @@ TEST_CASE("Scheme JSON: invalid documents are rejected with a reason", "[scheme]
     CHECK(parseError("[]").find("JSON object") != std::string::npos);
     CHECK(parseError(R"({"format": "other", "version": 1})").find("not a navigation scheme") !=
           std::string::npos);
-    CHECK(parseError(R"({"format": "cre-navigation-scheme", "version": 2})").find("version") !=
+    CHECK(parseError(R"({"format": "cumadh-navigation-scheme", "version": 2})").find("version") !=
           std::string::npos);
     CHECK(parseError(schemeWith(R"({"action": "spin", "input": "left-drag"})")).find("unknown action") !=
           std::string::npos);

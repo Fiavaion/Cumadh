@@ -11,7 +11,7 @@
 #include <utility>
 #include <vector>
 
-namespace cre::bake {
+namespace cumadh::bake {
 
 namespace {
 
@@ -372,4 +372,4 @@ std::size_t ImportLayerCommand::byteSize() const {
            (m_held ? m_held->offsets.byteSize() + m_held->name.capacity() : 0);
 }
 
-} // namespace cre::bake
+} // namespace cumadh::bake

@@ -26,9 +26,9 @@
 #include <memory>
 #include <vector>
 
-using namespace cre;
-using namespace cre::sculpt;
-using namespace cre::sculpt::test;
+using namespace cumadh;
+using namespace cumadh::sculpt;
+using namespace cumadh::sculpt::test;
 
 namespace {
 
@@ -96,7 +96,7 @@ TEST_CASE("A stamped Freeze stroke with World symmetry freezes the mirror image 
           "[sculpt][freeze][stamp][symmetry]") {
     MultiresMesh mesh = goldenSphere(3);
     const std::vector<Vec3> before = mesh.active().positions;
-    const std::vector<uint32_t> pair = cre::test::geometricMirror(before, 0, 1e-4f);
+    const std::vector<uint32_t> pair = cumadh::test::geometricMirror(before, 0, 1e-4f);
     StrokeSettings settings = settingsFor(BrushKind::Freeze, SymmetryMode::World);
     settings.preset.stamp.enabled = true;
     settings.preset.stamp.scale = 1.5f;
@@ -111,7 +111,7 @@ TEST_CASE("A stamped Freeze stroke with World symmetry freezes the mirror image 
     std::size_t minus = 0;
     float asymmetry = 0.0f;
     for (uint32_t v = 0; v < level.positions.size(); ++v) {
-        REQUIRE(pair[v] != cre::test::kUnpaired);
+        REQUIRE(pair[v] != cumadh::test::kUnpaired);
         if (freezeAt(level, v) > 0.0f) {
             (before[v].x > 0.0f ? plus : minus) += 1;
         }
@@ -180,7 +180,7 @@ TEST_CASE("A topological partner takes the stencil at its own pixel, as a World 
     INFO(brushId(kind));
     MultiresMesh mesh = goldenSphere(2);
     const std::vector<Vec3> before = mesh.active().positions;
-    const std::vector<uint32_t> pair = cre::test::geometricMirror(before, 0, 1e-4f);
+    const std::vector<uint32_t> pair = cumadh::test::geometricMirror(before, 0, 1e-4f);
     const std::shared_ptr<LevelMirrors> topology = topologyOf(mesh);
     const std::vector<input::PointerSample> samples =
         kind == BrushKind::Grab ? dragUp(kRightOfCentre) : std::vector{penAt(0.0, kRightOfCentre, 1.0f)};

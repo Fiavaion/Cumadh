@@ -15,7 +15,7 @@
 #include <mutex>
 #include <utility>
 
-namespace cre::app {
+namespace cumadh::app {
 
 void RenderThread::postTexturePatch(std::shared_ptr<const render::TexturePatch> patch, uint64_t sourceNs) {
     if (!patch) {
@@ -97,4 +97,4 @@ uint64_t RenderThread::recordTexturePatches(FrameSlot& slot, uint64_t& earliestP
     return earliestSource;
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

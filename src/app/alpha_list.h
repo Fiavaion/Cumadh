@@ -11,7 +11,7 @@
 class QListWidget;
 class QWidget;
 
-namespace cre::app {
+namespace cumadh::app {
 
 class AlphaShelf;
 
@@ -23,4 +23,4 @@ void selectAlphaRow(QListWidget* list, const QString& name);
 // The name in `row`; empty for "None" or no row.
 QString alphaNameAt(const QListWidget* list, int row);
 
-} // namespace cre::app
+} // namespace cumadh::app

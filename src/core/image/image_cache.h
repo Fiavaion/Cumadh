@@ -16,7 +16,7 @@
 #include <memory>
 #include <string>
 
-namespace cre {
+namespace cumadh {
 
 class ImageCache {
   public:
@@ -55,4 +55,4 @@ class ImageCache {
     std::map<std::string, Entry> m_entries;
 };
 
-} // namespace cre
+} // namespace cumadh

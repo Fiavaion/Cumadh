@@ -16,12 +16,12 @@
 
 using Catch::Matchers::WithinAbs;
 using Catch::Matchers::WithinRel;
-using cre::Camera;
-using cre::NavigationSettings;
-using cre::ProjectionMode;
-using cre::Vec2;
-using cre::Vec3;
-using cre::ViewAxis;
+using cumadh::Camera;
+using cumadh::NavigationSettings;
+using cumadh::ProjectionMode;
+using cumadh::Vec2;
+using cumadh::Vec3;
+using cumadh::ViewAxis;
 
 namespace {
 
@@ -46,7 +46,7 @@ Camera tiltedCamera() {
 
 // Where a world point lands in the viewport, in pixels (top-left origin, +y down).
 Vec2 toPixel(const Camera& camera, Vec3 point) {
-    const Vec3 ndc = cre::transformPoint(camera.viewProjection(kViewport.x / kViewport.y), point);
+    const Vec3 ndc = cumadh::transformPoint(camera.viewProjection(kViewport.x / kViewport.y), point);
     return {(ndc.x + 1.0f) * 0.5f * kViewport.x, (ndc.y + 1.0f) * 0.5f * kViewport.y};
 }
 
@@ -63,10 +63,10 @@ TEST_CASE("Tumble with the pivot at the focus orbits about the focus and keeps t
     const Vec3 focus = camera.focus;
     const NavigationSettings settings;
     const Vec2 drag = GENERATE(Vec2{120, 0}, Vec2{0, -80}, Vec2{35, 250}, Vec2{-400, 90});
-    cre::tumble(camera, drag, settings);
+    cumadh::tumble(camera, drag, settings);
     checkVec(camera.focus, focus);
     CHECK_THAT(camera.distance, WithinAbs(7.0, 1e-6));
-    CHECK_THAT(cre::length(camera.eye() - camera.focus), WithinAbs(7.0, 1e-4));
+    CHECK_THAT(cumadh::length(camera.eye() - camera.focus), WithinAbs(7.0, 1e-4));
 }
 
 TEST_CASE("Tumble rate and direction: pixels to degrees, the model follows the cursor",
@@ -74,10 +74,10 @@ TEST_CASE("Tumble rate and direction: pixels to degrees, the model follows the c
     Camera camera; // front view
     NavigationSettings settings;
     settings.tumbleDegreesPerPixel = 0.5f;
-    cre::tumble(camera, {90, 0}, settings); // 90 px right = 45 degrees
+    cumadh::tumble(camera, {90, 0}, settings); // 90 px right = 45 degrees
     CHECK_THAT(camera.yaw, WithinAbs(-45 * kDegrees, 1e-5));
-    CHECK(camera.eye().x < 0.0f);           // the eye moved left, so the model turned right
-    cre::tumble(camera, {0, 60}, settings); // 60 px down = 30 degrees, the eye rises
+    CHECK(camera.eye().x < 0.0f);              // the eye moved left, so the model turned right
+    cumadh::tumble(camera, {0, 60}, settings); // 60 px down = 30 degrees, the eye rises
     CHECK_THAT(camera.pitch, WithinAbs(-30 * kDegrees, 1e-5));
     CHECK(camera.eye().y > 0.0f);
 }
@@ -87,7 +87,7 @@ TEST_CASE("Tumble upside down keeps the horizontal sense on screen", "[navigatio
     camera.pitch = 150 * kDegrees; // tumbled over the top
     REQUIRE(camera.up().y < 0.0f);
     const float yaw = camera.yaw;
-    cre::tumble(camera, {10, 0}, NavigationSettings{});
+    cumadh::tumble(camera, {10, 0}, NavigationSettings{});
     CHECK(camera.yaw > yaw); // opposite to the upright case
 }
 
@@ -98,7 +98,7 @@ TEST_CASE("Track moves focus and eye together and keeps the picked point under t
     const Vec3 onFocusPlane = camera.focus + camera.right() * 1.3f + camera.up() * -0.4f;
     const Vec2 before = toPixel(camera, onFocusPlane);
 
-    cre::track(camera, {37, -21}, kViewport.y);
+    cumadh::track(camera, {37, -21}, kViewport.y);
     checkVec(camera.eye() - camera.focus, offset); // same orientation and distance
     CHECK_THAT(camera.distance, WithinAbs(7.0, 1e-6));
     checkPixel(toPixel(camera, onFocusPlane), {before.x + 37, before.y - 21});
@@ -109,7 +109,7 @@ TEST_CASE("Track works the same in orthographic views", "[navigation][track]") {
     camera.projection = ProjectionMode::Orthographic;
     const Vec3 point = camera.focus + camera.right() * 0.5f;
     const Vec2 before = toPixel(camera, point);
-    cre::track(camera, {-12, 30}, kViewport.y);
+    cumadh::track(camera, {-12, 30}, kViewport.y);
     checkPixel(toPixel(camera, point), {before.x - 12, before.y + 30});
 }
 
@@ -120,26 +120,26 @@ TEST_CASE("Dolly is proportional to the distance and never crosses the focus", "
     NavigationSettings settings;
     settings.dollyRatePerPixel = 0.005f;
 
-    cre::dollyDrag(camera, {200, 0}, settings); // right: in, by a factor of e
+    cumadh::dollyDrag(camera, {200, 0}, settings); // right: in, by a factor of e
     CHECK_THAT(camera.distance, WithinRel(7.0 / std::exp(1.0), 1e-5));
     checkVec(camera.focus, focus);
     checkVec(camera.forward(), forward);
 
-    cre::dollyDrag(camera, {0, 200}, settings); // down: out again
+    cumadh::dollyDrag(camera, {0, 200}, settings); // down: out again
     CHECK_THAT(camera.distance, WithinRel(7.0, 1e-5));
-    cre::dollyDrag(camera, {0, -200}, settings); // up: in
+    cumadh::dollyDrag(camera, {0, -200}, settings); // up: in
     CHECK_THAT(camera.distance, WithinRel(7.0 / std::exp(1.0), 1e-5));
 
     // The same drag in pixels is the same fraction at any distance.
     Camera far = tiltedCamera();
     far.distance = 700;
-    cre::dollyDrag(far, {50, 0}, settings);
+    cumadh::dollyDrag(far, {50, 0}, settings);
     CHECK_THAT(far.distance / 700.0, WithinRel(std::exp(-0.25), 1e-5));
 
     // A huge drag stops short of the focus: the eye stays in front of it.
-    cre::dollyDrag(camera, {1e6f, 0}, settings);
+    cumadh::dollyDrag(camera, {1e6f, 0}, settings);
     CHECK(camera.distance > 0.0f);
-    CHECK(cre::dot(camera.focus - camera.eye(), forward) > 0.0f);
+    CHECK(cumadh::dot(camera.focus - camera.eye(), forward) > 0.0f);
     checkVec(camera.focus, focus);
 }
 
@@ -150,10 +150,10 @@ TEST_CASE("Wheel zooms in on forward notches, toward the centre or the cursor", 
     SECTION("toward the centre") {
         settings.wheelTowardCursor = false;
         Camera camera = tiltedCamera();
-        cre::wheelZoom(camera, 2.0f, Vec2{100, 100}, kViewport, settings);
+        cumadh::wheelZoom(camera, 2.0f, Vec2{100, 100}, kViewport, settings);
         CHECK_THAT(camera.distance, WithinRel(7.0 * 0.81, 1e-5));
         checkVec(camera.focus, tiltedCamera().focus);
-        cre::wheelZoom(camera, -2.0f, std::nullopt, kViewport, settings);
+        cumadh::wheelZoom(camera, -2.0f, std::nullopt, kViewport, settings);
         CHECK_THAT(camera.distance, WithinRel(7.0, 1e-5));
     }
     SECTION("toward the cursor keeps the focus-plane point under it") {
@@ -161,11 +161,11 @@ TEST_CASE("Wheel zooms in on forward notches, toward the centre or the cursor", 
         Camera camera = tiltedCamera();
         camera.projection = mode;
         const Vec2 cursor{620, 150};
-        const cre::Ray ray = cre::rayThroughPixel(camera, cursor, kViewport);
-        const float t =
-            cre::dot(camera.focus - ray.origin, camera.forward()) / cre::dot(ray.direction, camera.forward());
+        const cumadh::Ray ray = cumadh::rayThroughPixel(camera, cursor, kViewport);
+        const float t = cumadh::dot(camera.focus - ray.origin, camera.forward()) /
+                        cumadh::dot(ray.direction, camera.forward());
         const Vec3 underCursor = ray.origin + ray.direction * t;
-        cre::wheelZoom(camera, 3.0f, cursor, kViewport, settings);
+        cumadh::wheelZoom(camera, 3.0f, cursor, kViewport, settings);
         CHECK(camera.distance < 7.0f);
         checkPixel(toPixel(camera, underCursor), {cursor.x, cursor.y}, 0.1);
     }
@@ -180,7 +180,7 @@ TEST_CASE("Orthographic presets look down the right axes", "[navigation][ortho]"
                             Case{ViewAxis::Right, {-1, 0, 0}}, Case{ViewAxis::Left, {1, 0, 0}},
                             Case{ViewAxis::Top, {0, -1, 0}}, Case{ViewAxis::Bottom, {0, 1, 0}});
     Camera camera = tiltedCamera();
-    cre::setOrthographicView(camera, c.axis);
+    cumadh::setOrthographicView(camera, c.axis);
     CHECK(camera.projection == ProjectionMode::Orthographic);
     checkVec(camera.forward(), c.forward, 1e-6);
     checkVec(camera.focus, tiltedCamera().focus);
@@ -195,9 +195,9 @@ TEST_CASE("Orthographic presets look down the right axes", "[navigation][ortho]"
 
 TEST_CASE("Space toggles perspective and orthographic and keeps the view", "[navigation][ortho]") {
     Camera camera = tiltedCamera();
-    cre::togglePerspective(camera);
+    cumadh::togglePerspective(camera);
     CHECK(camera.projection == ProjectionMode::Orthographic);
-    cre::togglePerspective(camera);
+    cumadh::togglePerspective(camera);
     CHECK(camera.projection == ProjectionMode::Perspective);
     checkVec(camera.eye(), tiltedCamera().eye());
 }
@@ -207,8 +207,8 @@ TEST_CASE("Pixel rays go through the pixel they were made for", "[navigation][pi
     Camera camera = tiltedCamera();
     camera.projection = mode;
     const Vec2 pixel = GENERATE(Vec2{400, 300}, Vec2{10, 590}, Vec2{777, 42});
-    const cre::Ray ray = cre::rayThroughPixel(camera, pixel, kViewport);
-    CHECK_THAT(cre::length(ray.direction), WithinAbs(1.0, 1e-5));
+    const cumadh::Ray ray = cumadh::rayThroughPixel(camera, pixel, kViewport);
+    CHECK_THAT(cumadh::length(ray.direction), WithinAbs(1.0, 1e-5));
     const Vec3 somewhereAhead = ray.origin + ray.direction * (camera.farClip + 5.0f);
     checkPixel(toPixel(camera, somewhereAhead), pixel, 0.05);
     if (mode == ProjectionMode::Perspective && pixel == Vec2{400, 300}) {
@@ -223,17 +223,17 @@ TEST_CASE("Orthographic pixel rays start on the view plane, offset by the pixel,
     const float halfHeight = camera.distance * std::tan(camera.fieldOfViewY * 0.5f);
     const float aspect = kViewport.x / kViewport.y;
     for (const Vec2 pixel : {Vec2{400, 300}, Vec2{10, 590}, Vec2{777, 42}}) {
-        const cre::Ray ray = cre::rayThroughPixel(camera, pixel, kViewport);
+        const cumadh::Ray ray = cumadh::rayThroughPixel(camera, pixel, kViewport);
         checkVec(ray.direction, camera.forward(), 1e-5); // parallel rays
         // Sideways, the origin is where the pixel is on the view plane, not at the eye.
         const Vec3 fromEye = ray.origin - camera.eye();
         const float ndcX = 2.0f * pixel.x / kViewport.x - 1.0f;
         const float ndcY = 1.0f - 2.0f * pixel.y / kViewport.y;
-        CHECK_THAT(cre::dot(fromEye, camera.right()), WithinAbs(ndcX * halfHeight * aspect, 1e-3));
-        CHECK_THAT(cre::dot(fromEye, camera.up()), WithinAbs(ndcY * halfHeight, 1e-3));
+        CHECK_THAT(cumadh::dot(fromEye, camera.right()), WithinAbs(ndcX * halfHeight * aspect, 1e-3));
+        CHECK_THAT(cumadh::dot(fromEye, camera.up()), WithinAbs(ndcY * halfHeight, 1e-3));
         // Along the view axis it starts where the orthographic depth range starts,
         // farClip behind the eye, so a visible point behind the eye can still be picked.
-        CHECK_THAT(cre::dot(fromEye, camera.forward()), WithinRel(-camera.farClip, 1e-5f));
+        CHECK_THAT(cumadh::dot(fromEye, camera.forward()), WithinRel(-camera.farClip, 1e-5f));
     }
 }
 
@@ -252,14 +252,14 @@ TEST_CASE("Setting the tumble pivot leaves the view and projection bit-identical
     Camera camera = tiltedCamera();
     camera.projection = mode;
     const float aspect = kViewport.x / kViewport.y;
-    const cre::Mat4 view = camera.viewMatrix();
-    const cre::Mat4 projection = camera.projectionMatrix(aspect);
+    const cumadh::Mat4 view = camera.viewMatrix();
+    const cumadh::Mat4 projection = camera.projectionMatrix(aspect);
     const Vec3 point = offCentrePoint(camera);
 
-    cre::setTumblePivot(camera, point);
+    cumadh::setTumblePivot(camera, point);
     CHECK(camera.pivot == point);
-    const cre::Mat4 viewAfter = camera.viewMatrix();
-    const cre::Mat4 projectionAfter = camera.projectionMatrix(aspect);
+    const cumadh::Mat4 viewAfter = camera.viewMatrix();
+    const cumadh::Mat4 projectionAfter = camera.projectionMatrix(aspect);
     for (int row = 0; row < 4; ++row) {
         for (int column = 0; column < 4; ++column) {
             CHECK(viewAfter.at(row, column) == view.at(row, column));
@@ -276,14 +276,14 @@ TEST_CASE("A tumble after a pivot pick keeps the picked point on its pixel and a
     camera.projection = mode;
     const Vec3 point = offCentrePoint(camera);
     const Vec2 pixelAtClick = toPixel(camera, point);
-    const float distanceAtClick = cre::length(point - camera.eye());
+    const float distanceAtClick = cumadh::length(point - camera.eye());
 
-    cre::setTumblePivot(camera, point);
-    cre::tumble(camera, drag, NavigationSettings{});
+    cumadh::setTumblePivot(camera, point);
+    cumadh::tumble(camera, drag, NavigationSettings{});
 
     // The point never moved on screen: not on the click, not during the tumble.
     checkPixel(toPixel(camera, point), pixelAtClick, 0.05);
-    CHECK_THAT(cre::length(point - camera.eye()), WithinRel(distanceAtClick, 1e-5f));
+    CHECK_THAT(cumadh::length(point - camera.eye()), WithinRel(distanceAtClick, 1e-5f));
     CHECK_THAT(camera.distance, WithinAbs(7.0, 1e-6)); // focus distance (ortho zoom) kept
     CHECK(camera.pivot == point);
     const bool turned = camera.yaw != tiltedCamera().yaw || camera.pitch != tiltedCamera().pitch;
@@ -293,25 +293,25 @@ TEST_CASE("A tumble after a pivot pick keeps the picked point on its pixel and a
 TEST_CASE("Track, dolly and wheel leave the pivot where it is in the world", "[navigation][pivot]") {
     Camera camera = tiltedCamera();
     const Vec3 point = offCentrePoint(camera);
-    cre::setTumblePivot(camera, point);
-    cre::track(camera, {37, -21}, kViewport.y);
-    cre::dollyDrag(camera, {60, 0}, NavigationSettings{});
-    cre::wheelZoom(camera, 2.0f, Vec2{620, 150}, kViewport, NavigationSettings{});
+    cumadh::setTumblePivot(camera, point);
+    cumadh::track(camera, {37, -21}, kViewport.y);
+    cumadh::dollyDrag(camera, {60, 0}, NavigationSettings{});
+    cumadh::wheelZoom(camera, 2.0f, Vec2{620, 150}, kViewport, NavigationSettings{});
     CHECK(camera.pivot == point);
 }
 
 TEST_CASE("Camera bookmarks round-trip the whole camera", "[navigation][bookmarks]") {
-    cre::CameraBookmarks bookmarks;
+    cumadh::CameraBookmarks bookmarks;
     Camera camera = tiltedCamera();
     camera.projection = ProjectionMode::Orthographic;
     camera.fieldOfViewY = 0.5f;
-    cre::setTumblePivot(camera, offCentrePoint(camera));
+    cumadh::setTumblePivot(camera, offCentrePoint(camera));
     bookmarks.store(3, camera);
     CHECK(bookmarks.isStored(3));
     CHECK_FALSE(bookmarks.isStored(1));
 
     Camera moved = camera;
-    cre::tumble(moved, {100, 50}, NavigationSettings{});
+    cumadh::tumble(moved, {100, 50}, NavigationSettings{});
     bookmarks.store(9, moved);
     const std::optional<Camera> recalled = bookmarks.recall(3);
     REQUIRE(recalled);
@@ -336,9 +336,9 @@ TEST_CASE("Pixel projection is the inverse of the pixel ray and agrees with the 
     const ProjectionMode mode = GENERATE(ProjectionMode::Perspective, ProjectionMode::Orthographic);
     Camera camera = tiltedCamera();
     camera.projection = mode;
-    const cre::PixelProjection project(camera, kViewport);
+    const cumadh::PixelProjection project(camera, kViewport);
     for (const Vec2 pixel : {Vec2{400, 300}, Vec2{10, 590}, Vec2{777, 42}}) {
-        const cre::Ray ray = cre::rayThroughPixel(camera, pixel, kViewport);
+        const cumadh::Ray ray = cumadh::rayThroughPixel(camera, pixel, kViewport);
         const Vec3 point = ray.origin + ray.direction * (camera.farClip * 0.5f + 3.0f);
         const std::optional<Vec2> projected = project(point);
         REQUIRE(projected.has_value());

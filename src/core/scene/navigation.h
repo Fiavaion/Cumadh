@@ -17,9 +17,9 @@
 
 #include <optional>
 
-namespace cre {
+namespace cumadh {
 
-// Rates and directions. The defaults are Cré's reading of the Mudbox feel at default
+// Rates and directions. The defaults are Cumadh's reading of the Mudbox feel at default
 // sensitivity; they are the first thing a side-by-side "feel" check tunes.
 struct NavigationSettings {
     // §2 tumble: degrees of orbit per pixel of drag, horizontally and vertically.
@@ -121,4 +121,4 @@ inline void setTumblePivot(Camera& camera, Vec3 point) { camera.pivot = point; }
 // to the box centre with the focus.
 inline void frameBox(Camera& camera, const Aabb& box, float aspect) { camera.frame(box, aspect); }
 
-} // namespace cre
+} // namespace cumadh

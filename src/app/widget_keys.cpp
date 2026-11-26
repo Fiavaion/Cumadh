@@ -18,7 +18,7 @@
 
 #include <initializer_list>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 bool isOneOf(int key, std::initializer_list<int> keys) {
@@ -92,7 +92,7 @@ class SpinBoxDeselect final : public QObject {
     }
 };
 
-constexpr const char* kFocusFrameProperty = "creFocusFrame";
+constexpr const char* kFocusFrameProperty = "cumadhFocusFrame";
 
 } // namespace
 
@@ -137,7 +137,7 @@ bool widgetTakesKey(const QWidget* widget, const QKeyEvent* event) {
     if (qobject_cast<const QLabel*>(widget) != nullptr) { // makeKeyboardReadable: the caret moves
         return arrow || ends;
     }
-    // Cré's own controls (the falloff curve editor: arrows choose a point, Insert, +, =, -,
+    // Cumadh's own controls (the falloff curve editor: arrows choose a point, Insert, +, =, -,
     // Delete and Backspace add and remove points).
     return press || arrow || ends ||
            isOneOf(key, {Qt::Key_Insert, Qt::Key_Delete, Qt::Key_Backspace, Qt::Key_Plus, Qt::Key_Minus,
@@ -167,4 +167,4 @@ void makeKeyboardReadable(QLabel* label) {
 
 bool hasFocusFrame(const QLabel* label) { return label->property(kFocusFrameProperty).toBool(); }
 
-} // namespace cre::app
+} // namespace cumadh::app

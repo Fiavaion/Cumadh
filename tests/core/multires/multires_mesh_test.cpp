@@ -20,11 +20,11 @@
 #include <vector>
 
 using Catch::Matchers::ContainsSubstring;
-using cre::AddLevelStatus;
-using cre::Mesh;
-using cre::MultiresMesh;
-using cre::TangentFrame;
-using cre::Vec3;
+using cumadh::AddLevelStatus;
+using cumadh::Mesh;
+using cumadh::MultiresMesh;
+using cumadh::TangentFrame;
+using cumadh::Vec3;
 
 namespace {
 
@@ -48,8 +48,8 @@ std::vector<Vec3> offsetsInFrames(const MultiresMesh& mesh, std::size_t k) {
     const Mesh& level = mesh.level(k);
     std::vector<Vec3> smoothed(level.positions.size());
     std::string error;
-    REQUIRE(cre::smoothInto(below, below.positions, smoothed, error));
-    const std::vector<TangentFrame> frames = cre::computeTangentFrames(level, smoothed);
+    REQUIRE(cumadh::smoothInto(below, below.positions, smoothed, error));
+    const std::vector<TangentFrame> frames = cumadh::computeTangentFrames(level, smoothed);
     std::vector<Vec3> offsets(level.positions.size());
     for (std::size_t v = 0; v < offsets.size(); ++v) {
         offsets[v] = frames[v].toLocal(level.positions[v] - smoothed[v]);
@@ -61,7 +61,7 @@ float largestDifference(const std::vector<Vec3>& a, const std::vector<Vec3>& b) 
     REQUIRE(a.size() == b.size());
     float largest = 0.0f;
     for (std::size_t i = 0; i < a.size(); ++i) {
-        largest = std::max(largest, cre::length(a[i] - b[i]));
+        largest = std::max(largest, cumadh::length(a[i] - b[i]));
     }
     return largest;
 }
@@ -87,11 +87,11 @@ Vec3 turn(Vec3 p) { return {-p.y, p.x, p.z}; } // 90 degrees about Z
 
 TEST_CASE("Multires: adding levels follows Catmull-Clark counts", "[core][multires]") {
     for (const uint32_t n : {1u, 4u}) { // a cube, and a 96-quad sphere
-        MultiresMesh mesh(cre::makeQuadSphere(n));
+        MultiresMesh mesh(cumadh::makeQuadSphere(n));
         CHECK(mesh.levelCount() == 1);
         // An imported base's edges are counted only when asked (not on import).
         CHECK_FALSE(mesh.levelData(0).edgeCount.has_value());
-        CHECK(mesh.counts(0).edges == cre::uniqueEdges(mesh.base()).size());
+        CHECK(mesh.counts(0).edges == cumadh::uniqueEdges(mesh.base()).size());
         addLevels(mesh, 3);
         CHECK(mesh.levelData(0).edgeCount.has_value()); // learnt from the first build
         CHECK(mesh.levelCount() == 4);
@@ -100,13 +100,13 @@ TEST_CASE("Multires: adding levels follows Catmull-Clark counts", "[core][multir
             const uint64_t faces = 6ull * n * n * (1ull << (2 * k));
             CHECK(mesh.level(k).faces.size() == faces);
             CHECK(mesh.level(k).positions.size() == faces + 2);
-            CHECK(mesh.counts(k).edges == cre::uniqueEdges(mesh.level(k)).size());
+            CHECK(mesh.counts(k).edges == cumadh::uniqueEdges(mesh.level(k)).size());
         }
     }
 }
 
 TEST_CASE("Multires: detail survives an edit of a lower level (PRD D7)", "[core][multires]") {
-    MultiresMesh mesh(cre::makeQuadSphere(4));
+    MultiresMesh mesh(cumadh::makeQuadSphere(4));
     addLevels(mesh, 3);
     sculptWaves(mesh, 0.05f);
     const std::vector<Vec3> detailBefore = offsetsInFrames(mesh, 3);
@@ -148,10 +148,10 @@ TEST_CASE("Multires: detail survives an edit of a lower level (PRD D7)", "[core]
 }
 
 // PRD M2: "Editing level 2 then stepping to level 5 shows the edit propagated as Mudbox
-// does (smooth propagation, detail preserved)". The numeric half; `cre --smoke-multires`
+// does (smooth propagation, detail preserved)". The numeric half; `cumadh --smoke-multires`
 // shows the picture.
 TEST_CASE("Multires: an edit at level 2 reaches level 5 smoothly, keeping its detail", "[core][multires]") {
-    MultiresMesh mesh(cre::makeQuadSphere(2)); // 24 quads; level 5 has 24 576
+    MultiresMesh mesh(cumadh::makeQuadSphere(2)); // 24 quads; level 5 has 24 576
     addLevels(mesh, 5);
     sculptWaves(mesh, 0.01f); // level-5 detail
     const std::vector<Vec3> detailBefore = offsetsInFrames(mesh, 5);
@@ -167,7 +167,7 @@ TEST_CASE("Multires: an edit at level 2 reaches level 5 smoothly, keeping its de
     std::vector<Vec3> moved;
     for (uint32_t v = 0; v < level2.positions.size(); ++v) {
         const Vec3 p = level2.positions[v];
-        const float s = cre::length(p - pole) / kRadius;
+        const float s = cumadh::length(p - pole) / kRadius;
         if (s < 1.0f) {
             bumped.push_back(v);
             moved.push_back(p + mesh.levelData(2).frames[v].normal * (kHeight * (1 - s * s) * (1 - s * s)));
@@ -187,9 +187,9 @@ TEST_CASE("Multires: an edit at level 2 reaches level 5 smoothly, keeping its de
     float largest = 0.0f;
     for (std::size_t v = 0; v < delta.size(); ++v) {
         delta[v] = smoothedAfter[v] - smoothedBefore[v];
-        largest = std::max(largest, cre::length(delta[v]));
-        if (cre::length(smoothedBefore[v] - pole) > kRadius + 0.6f) {
-            REQUIRE(cre::length(delta[v]) < 1e-6f); // Catmull-Clark support is local
+        largest = std::max(largest, cumadh::length(delta[v]));
+        if (cumadh::length(smoothedBefore[v] - pole) > kRadius + 0.6f) {
+            REQUIRE(cumadh::length(delta[v]) < 1e-6f); // Catmull-Clark support is local
         }
     }
     CHECK(largest > 0.5f * kHeight);
@@ -199,16 +199,16 @@ TEST_CASE("Multires: an edit at level 2 reaches level 5 smoothly, keeping its de
     // bump's own steepest slope (1.54 h / r). Moving only the edited vertices' children,
     // a step at one level-5 edge, is about 20 times steeper.
     float steepest = 0.0f;
-    for (const cre::Edge& edge : cre::uniqueEdges(level5)) {
-        const float along = cre::length(smoothedBefore[edge.v0] - smoothedBefore[edge.v1]);
-        steepest = std::max(steepest, cre::length(delta[edge.v0] - delta[edge.v1]) / along);
+    for (const cumadh::Edge& edge : cumadh::uniqueEdges(level5)) {
+        const float along = cumadh::length(smoothedBefore[edge.v0] - smoothedBefore[edge.v1]);
+        steepest = std::max(steepest, cumadh::length(delta[edge.v0] - delta[edge.v1]) / along);
     }
     CHECK(steepest < 4.0f * kHeight / kRadius);
     UNSCOPED_INFO("level-5 rise " << largest << ", steepest change " << steepest << " per unit");
 }
 
 TEST_CASE("Multires: stepping, deleting the highest level and deleting lower levels", "[core][multires]") {
-    MultiresMesh mesh(cre::makeQuadSphere(2));
+    MultiresMesh mesh(cumadh::makeQuadSphere(2));
     CHECK_FALSE(mesh.stepUp());
     CHECK_FALSE(mesh.stepDown());
     CHECK_FALSE(mesh.deleteHighestLevel()); // the base stays
@@ -256,14 +256,14 @@ TEST_CASE("Multires: stepping, deleting the highest level and deleting lower lev
 }
 
 TEST_CASE("Multires: stale levels are updated before they are shown or built on", "[core][multires]") {
-    MultiresMesh mesh(cre::makeQuadSphere(2));
+    MultiresMesh mesh(cumadh::makeQuadSphere(2));
     addLevels(mesh, 2);
     REQUIRE(mesh.setActiveLevel(0));
     std::vector<Vec3> moved = mesh.base().positions;
     moved[0] = moved[0] * 1.5f;
     REQUIRE(mesh.setPositions(0, std::vector<uint32_t>{0}, std::vector<Vec3>{moved[0]}));
     CHECK_FALSE(mesh.isCurrent(1));
-    const cre::LevelBuild stale = mesh.buildNextLevel();
+    const cumadh::LevelBuild stale = mesh.buildNextLevel();
     CHECK_FALSE(stale.level.has_value());
     CHECK_THAT(stale.error, ContainsSubstring("must be updated"));
     // Editing a stale level is refused.
@@ -277,14 +277,14 @@ TEST_CASE("Multires: stale levels are updated before they are shown or built on"
     }
     Mesh coarse = mesh.base();
     for (std::size_t k = 1; k <= 3; ++k) {
-        const Mesh expected = cre::subdivide(coarse, coarse.positions).mesh;
+        const Mesh expected = cumadh::subdivide(coarse, coarse.positions).mesh;
         CHECK(largestDifference(mesh.level(k).positions, expected.positions) == 0.0f); // no detail anywhere
         coarse = expected;
     }
 }
 
 TEST_CASE("Multires: setPositions refuses bad input and changes nothing", "[core][multires]") {
-    MultiresMesh mesh(cre::makeQuadSphere(1));
+    MultiresMesh mesh(cumadh::makeQuadSphere(1));
     addLevels(mesh, 1);
     const std::vector<Vec3> before = mesh.active().positions;
     CHECK_FALSE(mesh.setPositions(1, std::vector<uint32_t>{0, 999}, std::vector<Vec3>{Vec3{}, Vec3{}}));
@@ -295,7 +295,7 @@ TEST_CASE("Multires: setPositions refuses bad input and changes nothing", "[core
 }
 
 TEST_CASE("Multires: copies do not share levels", "[core][multires]") {
-    MultiresMesh original(cre::makeQuadSphere(2));
+    MultiresMesh original(cumadh::makeQuadSphere(2));
     addLevels(original, 1);
     MultiresMesh copy = original;
     sculptWaves(copy, 0.05f);
@@ -309,17 +309,17 @@ TEST_CASE("Multires: copies do not share levels", "[core][multires]") {
 }
 
 TEST_CASE("Multires: the memory estimate matches what a level allocates", "[core][multires]") {
-    Mesh withUvs = cre::makeQuadSphere(3);
+    Mesh withUvs = cumadh::makeQuadSphere(3);
     withUvs.uvs.resize(withUvs.corners.size());
     for (std::size_t c = 0; c < withUvs.uvs.size(); ++c) {
         const Vec3 p = withUvs.positions[withUvs.corners[c]];
         withUvs.uvs[c] = {0.5f + 0.5f * p.x, 0.5f + 0.5f * p.y}; // any values; seams where they differ
     }
-    for (Mesh base : {cre::makeQuadSphere(4), withUvs}) {
+    for (Mesh base : {cumadh::makeQuadSphere(4), withUvs}) {
         MultiresMesh mesh(std::move(base));
         for (int k = 1; k <= 3; ++k) {
             const uint64_t before = mesh.allocatedBytes();
-            const cre::MemoryEstimate estimate = mesh.estimateNextLevel();
+            const cumadh::MemoryEstimate estimate = mesh.estimateNextLevel();
             REQUIRE(mesh.addLevel().status == AddLevelStatus::Added);
             const uint64_t added = mesh.allocatedBytes() - before;
             // PRD M2 allows 10 %; the arrays are sized exactly, so it is exact here.
@@ -335,8 +335,8 @@ TEST_CASE("Multires: the memory estimate matches what a level allocates", "[core
             // GPU: what render::GpuMesh::upload allocates for this level.
             const Mesh& level = mesh.active();
             const uint64_t gpu = level.positions.size() * (2 * sizeof(Vec3) + sizeof(float)) +
-                                 cre::triangleCount(level) * 12 +
-                                 cre::uniqueEdges(level).size() * sizeof(cre::Edge);
+                                 cumadh::triangleCount(level) * 12 +
+                                 cumadh::uniqueEdges(level).size() * sizeof(cumadh::Edge);
             CHECK(estimate.gpuBytes == gpu);
             CHECK(estimate.transientBytes > 0);
         }
@@ -344,20 +344,20 @@ TEST_CASE("Multires: the memory estimate matches what a level allocates", "[core
 }
 
 TEST_CASE("Multires: a level over the memory budget is refused with its estimate", "[core][multires]") {
-    MultiresMesh mesh(cre::makeQuadSphere(4));
-    const cre::MemoryEstimate next = mesh.estimateNextLevel();
+    MultiresMesh mesh(cumadh::makeQuadSphere(4));
+    const cumadh::MemoryEstimate next = mesh.estimateNextLevel();
     const uint64_t peak =
         mesh.allocatedBytes() + mesh.indexBytes() + next.cpuBytes + next.bvhBytes + next.transientBytes;
 
-    const cre::AddLevelResult overRam = mesh.addLevel(cre::MemoryBudget{peak - 1, 0});
+    const cumadh::AddLevelResult overRam = mesh.addLevel(cumadh::MemoryBudget{peak - 1, 0});
     CHECK(overRam.status == AddLevelStatus::OverBudget);
     CHECK(overRam.estimate.cpuBytes == next.cpuBytes);
     CHECK(mesh.levelCount() == 1);
 
-    const cre::AddLevelResult overGpu = mesh.addLevel(cre::MemoryBudget{0, next.gpuBytes - 1});
+    const cumadh::AddLevelResult overGpu = mesh.addLevel(cumadh::MemoryBudget{0, next.gpuBytes - 1});
     CHECK(overGpu.status == AddLevelStatus::OverBudget);
     CHECK(mesh.levelCount() == 1);
 
-    CHECK(mesh.addLevel(cre::MemoryBudget{peak, next.gpuBytes}).status == AddLevelStatus::Added);
+    CHECK(mesh.addLevel(cumadh::MemoryBudget{peak, next.gpuBytes}).status == AddLevelStatus::Added);
     CHECK(mesh.levelCount() == 2);
 }

@@ -26,7 +26,7 @@
 #include <string>
 #include <vector>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 enum Column { CommandColumn, ShortcutColumn, StatusColumn, ColumnCount };
@@ -336,10 +336,10 @@ bool HotkeyPage::importFrom(const QString& path, QString& report) {
                  ? tr("Imported the hotkeys from %1: %n shortcut(s) changed.", nullptr, changed).arg(file)
                  : tr("Imported the hotkeys from %1: every shortcut already matched the file.").arg(file);
     if (!ignored.empty()) {
-        report +=
-            QStringLiteral(" ") + tr("%n command(s) in the file do not exist in this version of Cré and were "
-                                     "skipped.",
-                                     nullptr, static_cast<int>(ignored.size()));
+        report += QStringLiteral(" ") +
+                  tr("%n command(s) in the file do not exist in this version of Cumadh and were "
+                     "skipped.",
+                     nullptr, static_cast<int>(ignored.size()));
     }
     report += QStringLiteral(" ") + tr("Press OK to keep them, Cancel to go back.");
     return true;
@@ -347,7 +347,7 @@ bool HotkeyPage::importFrom(const QString& path, QString& report) {
 
 void HotkeyPage::exportFile() {
     const QString path = QFileDialog::getSaveFileName(
-        this, tr("Export Hotkeys"), QStringLiteral("cre-hotkeys.json"), tr("Hotkey files (*.json)"));
+        this, tr("Export Hotkeys"), QStringLiteral("cumadh-hotkeys.json"), tr("Hotkey files (*.json)"));
     if (path.isEmpty()) {
         return;
     }
@@ -372,4 +372,4 @@ bool HotkeyPage::exportTo(const QString& path, QString& report) const {
     return true;
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

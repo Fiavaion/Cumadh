@@ -1,8 +1,8 @@
-# Moving your work from Mudbox to Cré
+# Moving your work from Mudbox to Cumadh
 
-Cré cannot open Mudbox scene files (`.mud`). This page explains why, and how to bring a
+Cumadh cannot open Mudbox scene files (`.mud`). This page explains why, and how to bring a
 Mudbox model across through files both programs read: OBJ (or FBX) for the mesh, and images
-for the sculpted detail and the painted textures. It describes only what the current Cré can
+for the sculpted detail and the painted textures. It describes only what the current Cumadh can
 actually do; what it cannot do yet is listed at the end.
 
 ## Why there is no `.mud` import
@@ -15,10 +15,10 @@ does not exist:
 - No open-source program reads `.mud` (neither Blender nor the common mesh libraries do), so
   there is no public description to work from either.
 - The only way left would be to reverse-engineer the format from files or from Mudbox
-  itself, which Cré does not do: Cré aims to behave like Mudbox, not to take apart
+  itself, which Cumadh does not do: Cumadh aims to behave like Mudbox, not to take apart
   Autodesk's files or programs.
 
-So `.mud` import is not feasible, and Cré offers the migration path below instead. If
+So `.mud` import is not feasible, and Cumadh offers the migration path below instead. If
 Autodesk ever publishes the format, this decision can be revisited.
 
 ## Before you start: export from Mudbox
@@ -35,16 +35,16 @@ Open the scene in Mudbox and export, for each model you want to keep:
    way you want them first: the map holds the shape you see, with the visible layers in it.
    The UVs must not overlap, or two parts of the model would share one area of the map.
 3. **Optionally, the mesh at its highest subdivision level, as OBJ**, for ways 2 and 3 below
-   (or as a reference to compare with). The same rule holds: Cré receives the shape you see.
+   (or as a reference to compare with). The same rule holds: Cumadh receives the shape you see.
 4. **The painted textures, as images.** Export each paint channel (or each paint layer you
-   want to keep) as EXR, TIFF or PNG. Cré reads those three (and JPEG); it does not read PSD,
+   want to keep) as EXR, TIFF or PNG. Cumadh reads those three (and JPEG); it does not read PSD,
    so choose one of them rather than a Photoshop file.
 
-FBX works for the mesh too: Cré reads an FBX file's geometry, so use it if that is easier.
+FBX works for the mesh too: Cumadh reads an FBX file's geometry, so use it if that is easier.
 Mudbox's menu names differ between versions; its own help describes exporting meshes and
 paint layers.
 
-## Bringing the model into Cré
+## Bringing the model into Cumadh
 
 Way 1 keeps the most: Mudbox's base mesh, its UVs and textures, and subdivision levels with
 the detail on a sculpt layer. Ways 2 and 3 need only the highest-level OBJ.
@@ -77,7 +77,7 @@ the detail on a sculpt layer. Ways 2 and 3 need only the highest-level OBJ.
 What to know: the detail arrives as one layer, with Mudbox's visible layers in it. Both
 programs smooth the base with Catmull-Clark subdivision before adding the map; where their
 rules differ (open borders, corners of UV islands), the detail can sit slightly differently
-than in Mudbox. Cré's own maps (**Mesh > Extract Texture Maps…**) import back onto the same
+than in Mudbox. Cumadh's own maps (**Mesh > Extract Texture Maps…**) import back onto the same
 model exactly, and the dialog picks the type from their file names; maps written by Mudbox
 have not yet been checked against Mudbox itself.
 
@@ -90,7 +90,7 @@ have not yet been checked against Mudbox itself.
 3. Sculpt on, paint new paint layers, or add subdivision levels above it
    (**Mesh > Add New Subdivision Level**).
 
-What you lose: the levels below the one you exported (Cré cannot work out a coarser mesh
+What you lose: the levels below the one you exported (Cumadh cannot work out a coarser mesh
 from a finer one), and the separate sculpt layers (they arrive flattened). A dense mesh with
 no lower levels is slower to sculpt broad changes on.
 
@@ -98,25 +98,25 @@ no lower levels is slower to sculpt broad changes on.
 
 1. **File > Import** the highest-level OBJ, as above.
 2. **Mesh > Remesh…** it to a clean quad base (for example as many quads as your Mudbox
-   level 0 had), with **Levels to rebuild** on Automatic: Cré builds a new base mesh and
+   level 0 had), with **Levels to rebuild** on Automatic: Cumadh builds a new base mesh and
    subdivision levels on it that carry the imported detail.
 3. Make new UVs with **Mesh > UV > Auto UV…** if you will paint.
 
 What you lose: Mudbox's base topology and its UVs, so the textures exported from Mudbox no
-longer fit the model (Cré cannot yet transfer a texture from one set of UVs to another), and
+longer fit the model (Cumadh cannot yet transfer a texture from one set of UVs to another), and
 the separate sculpt layers.
 
 ### Save
 
-Save the result as a Cré project (**File > Save Project**, `.cre`). From then on, work in
-Cré's own format, which keeps levels, sculpt layers, paint layers and materials.
+Save the result as a Cumadh project (**File > Save Project**, `.cumadh`). From then on, work in
+Cumadh's own format, which keeps levels, sculpt layers, paint layers and materials.
 
-## What Cré cannot import yet
+## What Cumadh cannot import yet
 
 These gaps make the migration lossier than it needs to be; each is on the list for a later version:
 
 - a mesh file as a **subdivision level** of the model already open (Mudbox's level 0 and its
-  higher levels as one multires model): Cré numbers a level's vertices the way OpenSubdiv
+  higher levels as one multires model): Cumadh numbers a level's vertices the way OpenSubdiv
   subdivides, which need not match the vertex order of a mesh Mudbox subdivided;
 - a mesh file as a **sculpt layer** (so Mudbox's layers could come across one by one);
 - an image as a **paint layer**, rather than as a material channel's texture, and PSD files;

@@ -20,7 +20,7 @@
 #include <map>
 #include <sstream>
 
-namespace cre {
+namespace cumadh {
 namespace {
 
 using namespace project_test;
@@ -28,7 +28,7 @@ using namespace project_test;
 // A folder removed with everything in it when the test ends.
 class TempFolder {
   public:
-    TempFolder() : m_path(test::uniqueTempPath("cre_export", "")) {
+    TempFolder() : m_path(test::uniqueTempPath("cumadh_export", "")) {
         std::filesystem::create_directories(m_path);
     }
     ~TempFolder() {
@@ -298,7 +298,7 @@ TEST_CASE("FBX export reads back through ufbx: counts, UVs, material and texture
     REQUIRE(result.ok());
     const std::filesystem::path fbx = fixture.out.path() / "tile.fbx";
 
-    // Cré's own reader (ufbx inside) gives the same mesh back.
+    // Cumadh's own reader (ufbx inside) gives the same mesh back.
     const io::SceneReadResult read = io::loadFbxFile(fbx);
     REQUIRE(read.ok());
     REQUIRE(read.scene.objects.size() == 1);
@@ -345,4 +345,4 @@ TEST_CASE("map references are relative inside the export folder, absolute outsid
     CHECK(io::fileNamePart("Créatúr") == "Créatúr");
 }
 
-} // namespace cre
+} // namespace cumadh

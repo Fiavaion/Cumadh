@@ -12,7 +12,7 @@
 #include <thread>
 #include <vector>
 
-namespace cre {
+namespace cumadh {
 
 inline constexpr unsigned kMostParallelThreads = 16;
 
@@ -62,4 +62,4 @@ void parallelFor(std::size_t count, std::size_t minParallel, Body&& body) {
     }
 }
 
-} // namespace cre
+} // namespace cumadh

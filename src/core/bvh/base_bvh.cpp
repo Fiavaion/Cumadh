@@ -9,7 +9,7 @@
 #include <thread>
 #include <utility>
 
-namespace cre {
+namespace cumadh {
 namespace {
 
 // Below this many faces one thread orders the base; above, subtrees are ordered in
@@ -161,4 +161,4 @@ uint64_t BaseBvh::allocatedBytes() const {
     return (m_faceOfRank.capacity() + m_rankOfFace.capacity()) * sizeof(uint32_t);
 }
 
-} // namespace cre
+} // namespace cumadh

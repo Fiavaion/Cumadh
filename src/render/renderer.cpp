@@ -15,7 +15,7 @@
 #include <cmath>
 #include <cstring>
 
-namespace cre::render {
+namespace cumadh::render {
 namespace {
 
 // Push constants, laid out exactly as the shaders declare them (shaders/*.vert).
@@ -593,4 +593,4 @@ void Renderer::recordCursor(VkCommandBuffer commands, VkExtent2D extent, const B
     draw(kCursorInnerColor, kCursorInnerHalfWidth);
 }
 
-} // namespace cre::render
+} // namespace cumadh::render

@@ -5,13 +5,13 @@
 #include <QFileInfo>
 #include <QRegularExpression>
 
-namespace cre::app {
+namespace cumadh::app {
 
 QString findDocsDirectory(const QString& executableDir, const QString& fallbackDir) {
     const QDir dir(executableDir);
-    for (const QString& relative : {QStringLiteral("docs"),                 // Windows, every build tree
-                                    QStringLiteral("../Resources/docs"),    // Cre.app/Contents/MacOS
-                                    QStringLiteral("../share/cre/docs")}) { // Linux, <prefix>/bin
+    for (const QString& relative : {QStringLiteral("docs"),                    // Windows, every build tree
+                                    QStringLiteral("../Resources/docs"),       // Cumadh.app/Contents/MacOS
+                                    QStringLiteral("../share/cumadh/docs")}) { // Linux, <prefix>/bin
         const QString candidate = QDir::cleanPath(dir.filePath(relative));
         if (QFileInfo::exists(QDir(candidate).filePath(QLatin1String(kGuideIndexPage)))) {
             return candidate;
@@ -21,7 +21,7 @@ QString findDocsDirectory(const QString& executableDir, const QString& fallbackD
 }
 
 QString defaultDocsDirectory() {
-    return findDocsDirectory(QCoreApplication::applicationDirPath(), QStringLiteral(CRE_SOURCE_DOCS_DIR));
+    return findDocsDirectory(QCoreApplication::applicationDirPath(), QStringLiteral(CUMADH_SOURCE_DOCS_DIR));
 }
 
 QStringList localLinkTargets(const QString& markdown) {
@@ -43,4 +43,4 @@ QStringList localLinkTargets(const QString& markdown) {
     return targets;
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

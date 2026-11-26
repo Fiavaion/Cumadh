@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace cre::input {
+namespace cumadh::input {
 namespace {
 
 float finiteOrZero(float value) { return std::isfinite(value) ? value : 0.0f; }
@@ -43,4 +43,4 @@ PointerSample mouseSample(double timeSeconds, Vec2 position, PointerPhase phase,
     return sample;
 }
 
-} // namespace cre::input
+} // namespace cumadh::input

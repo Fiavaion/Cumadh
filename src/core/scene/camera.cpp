@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace cre {
+namespace cumadh {
 namespace {
 
 constexpr float kHalfPi = 1.57079632679f;
@@ -175,4 +175,4 @@ void Camera::setViewAxis(ViewAxis axis) {
     pitch = angles.pitch;
 }
 
-} // namespace cre
+} // namespace cumadh

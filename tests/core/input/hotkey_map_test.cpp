@@ -9,8 +9,8 @@
 #include <string>
 #include <vector>
 
-using cre::input::HotkeyMap;
-using cre::input::normalizeShortcut;
+using cumadh::input::HotkeyMap;
+using cumadh::input::normalizeShortcut;
 
 namespace {
 
@@ -101,7 +101,7 @@ TEST_CASE("Import keeps unnamed actions, reports unknown ones, rejects bad files
     HotkeyMap map = sampleMap();
     std::string error;
     std::vector<std::string> ignored;
-    REQUIRE(map.applyJson(R"({"format": "cre-hotkeys", "version": 1,
+    REQUIRE(map.applyJson(R"({"format": "cumadh-hotkeys", "version": 1,
         "hotkeys": {"view.frameAll": "B", "old.command": "X"}})",
                           error, &ignored));
     CHECK(map.shortcut("view.frameAll") == "B");
@@ -109,17 +109,17 @@ TEST_CASE("Import keeps unnamed actions, reports unknown ones, rejects bad files
     CHECK(ignored == std::vector<std::string>{"old.command"});
 
     const HotkeyMap before = map;
-    CHECK_FALSE(
-        map.applyJson(R"({"format": "cre-hotkeys", "version": 1, "hotkeys": {"view.frameAll": 5}})", error));
+    CHECK_FALSE(map.applyJson(
+        R"({"format": "cumadh-hotkeys", "version": 1, "hotkeys": {"view.frameAll": 5}})", error));
     CHECK(error.find("must be a string") != std::string::npos);
     CHECK_FALSE(map.applyJson(R"({"format": "something-else", "version": 1, "hotkeys": {}})", error));
-    CHECK_FALSE(map.applyJson(R"({"format": "cre-hotkeys", "version": 7, "hotkeys": {}})", error));
+    CHECK_FALSE(map.applyJson(R"({"format": "cumadh-hotkeys", "version": 7, "hotkeys": {}})", error));
     CHECK_FALSE(map.applyJson("{not json", error));
     CHECK(map.toJson() == before.toJson()); // failed imports change nothing
 }
 
 TEST_CASE("Hotkeys persist to a file and load back", "[hotkeys]") {
-    cre::test::TempFile file("cre_hotkeys", ".json");
+    cumadh::test::TempFile file("cumadh_hotkeys", ".json");
     HotkeyMap saved = sampleMap();
     saved.setShortcut("camera.store1", "Alt+1");
     std::string error;
@@ -168,7 +168,7 @@ TEST_CASE("Equivalent spellings of a key are the same shortcut", "[hotkeys]") {
 TEST_CASE("Clearing conflicts keeps the first binding and clears the later ones", "[hotkeys]") {
     HotkeyMap map = sampleMap();
     std::string error;
-    REQUIRE(map.applyJson(R"({"format": "cre-hotkeys", "version": 1,
+    REQUIRE(map.applyJson(R"({"format": "cumadh-hotkeys", "version": 1,
         "hotkeys": {"view.wireframe": "F", "file.import": "f", "camera.store1": "Ctrl+1"}})",
                           error));
     const auto cleared = map.clearConflicts();
@@ -185,11 +185,12 @@ TEST_CASE("Clearing conflicts keeps the first binding and clears the later ones"
 }
 
 TEST_CASE("Hotkey files over 1 MiB are refused", "[hotkeys]") {
-    cre::test::TempFile file("cre_hotkeys_large", ".json");
+    cumadh::test::TempFile file("cumadh_hotkeys_large", ".json");
     // A valid hotkey file, padded with whitespace past the limit.
-    const std::string text = R"({"format": "cre-hotkeys", "version": 1, "hotkeys": {"view.frameAll": "B"}})" +
-                             std::string(1024 * 1024, ' ');
-    REQUIRE(cre::test::writeFile(file.path(), text));
+    const std::string text =
+        R"({"format": "cumadh-hotkeys", "version": 1, "hotkeys": {"view.frameAll": "B"}})" +
+        std::string(1024 * 1024, ' ');
+    REQUIRE(cumadh::test::writeFile(file.path(), text));
     HotkeyMap map = sampleMap();
     std::string error;
     CHECK_FALSE(map.load(file.path(), error));

@@ -12,7 +12,7 @@
 
 class QMouseEvent;
 
-namespace cre::app {
+namespace cumadh::app {
 
 class VulkanViewport;
 
@@ -46,4 +46,4 @@ class ViewportNavigator final : public QObject {
     bool m_tumbleOnObject = false;
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

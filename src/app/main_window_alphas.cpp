@@ -30,7 +30,7 @@
 #include <QMenu>
 #include <QStatusBar>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 QString userFolder(const QString& name) {
@@ -173,4 +173,4 @@ void MainWindow::arrangeDocks() {
     trackPanelFocus(this);
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

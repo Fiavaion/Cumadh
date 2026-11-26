@@ -8,7 +8,7 @@
 #include <string>
 #include <string_view>
 
-namespace cre::sculpt {
+namespace cumadh::sculpt {
 
 double shortestDecimal(float value) {
     if (!std::isfinite(value)) {
@@ -24,4 +24,4 @@ double shortestDecimal(float value) {
     return parsed && parsed->isNumber() ? parsed->asNumber() : static_cast<double>(value);
 }
 
-} // namespace cre::sculpt
+} // namespace cumadh::sculpt

@@ -2,7 +2,7 @@
 
 #include <QApplication>
 
-namespace cre::app {
+namespace cumadh::app {
 
 RecoveryOptions::RecoveryOptions()
     : profile(QStringLiteral("profile"),
@@ -47,4 +47,4 @@ bool RecoveryOptions::smoke(const QCommandLineParser& parser) const {
     return parser.isSet(smokeAutosave) || parser.isSet(smokeAutosaveRecover);
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

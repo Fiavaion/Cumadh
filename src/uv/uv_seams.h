@@ -17,7 +17,7 @@
 #include <span>
 #include <vector>
 
-namespace cre::uv {
+namespace cumadh::uv {
 
 // A vertex counts as painted at or above this mask value.
 inline constexpr float kSeamPainted = 0.5f;
@@ -32,4 +32,4 @@ inline uint64_t edgeKey(uint32_t a, uint32_t b) {
     return a < b ? (uint64_t{a} << 32) | b : (uint64_t{b} << 32) | a;
 }
 
-} // namespace cre::uv
+} // namespace cumadh::uv

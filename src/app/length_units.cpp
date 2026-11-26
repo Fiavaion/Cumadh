@@ -4,7 +4,7 @@
 
 #include <algorithm>
 
-namespace cre::app {
+namespace cumadh::app {
 
 double centimetresPer(LengthUnit unit) {
     switch (unit) {
@@ -52,13 +52,13 @@ LengthUnit lengthUnitFromId(const QString& id) {
 QString lengthUnitSuffix(LengthUnit unit) {
     switch (unit) {
     //: The unit after a length's number: centimetres
-    case LengthUnit::Centimetres: return QCoreApplication::translate("cre::app::LengthUnits", " cm");
+    case LengthUnit::Centimetres: return QCoreApplication::translate("cumadh::app::LengthUnits", " cm");
     //: The unit after a length's number: millimetres
-    case LengthUnit::Millimetres: return QCoreApplication::translate("cre::app::LengthUnits", " mm");
+    case LengthUnit::Millimetres: return QCoreApplication::translate("cumadh::app::LengthUnits", " mm");
     //: The unit after a length's number: metres
-    case LengthUnit::Metres: return QCoreApplication::translate("cre::app::LengthUnits", " m");
+    case LengthUnit::Metres: return QCoreApplication::translate("cumadh::app::LengthUnits", " m");
     //: The unit after a length's number: inches
-    case LengthUnit::Inches: return QCoreApplication::translate("cre::app::LengthUnits", " in");
+    case LengthUnit::Inches: return QCoreApplication::translate("cumadh::app::LengthUnits", " in");
     }
     return {};
 }
@@ -66,11 +66,11 @@ QString lengthUnitSuffix(LengthUnit unit) {
 QString lengthUnitName(LengthUnit unit) {
     switch (unit) {
     case LengthUnit::Centimetres:
-        return QCoreApplication::translate("cre::app::LengthUnits", "Centimetres (cm)");
+        return QCoreApplication::translate("cumadh::app::LengthUnits", "Centimetres (cm)");
     case LengthUnit::Millimetres:
-        return QCoreApplication::translate("cre::app::LengthUnits", "Millimetres (mm)");
-    case LengthUnit::Metres: return QCoreApplication::translate("cre::app::LengthUnits", "Metres (m)");
-    case LengthUnit::Inches: return QCoreApplication::translate("cre::app::LengthUnits", "Inches (in)");
+        return QCoreApplication::translate("cumadh::app::LengthUnits", "Millimetres (mm)");
+    case LengthUnit::Metres: return QCoreApplication::translate("cumadh::app::LengthUnits", "Metres (m)");
+    case LengthUnit::Inches: return QCoreApplication::translate("cumadh::app::LengthUnits", "Inches (in)");
     }
     return {};
 }
@@ -88,4 +88,4 @@ void LengthUnits::setUnit(LengthUnit unit) {
     emit changed(unit);
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

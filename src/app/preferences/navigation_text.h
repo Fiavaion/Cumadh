@@ -7,9 +7,9 @@
 
 #include <QString>
 
-namespace cre::app {
+namespace cumadh::app {
 
 QString describeNavAction(input::NavAction action);
 QString describeNavInput(const input::NavBinding& binding);
 
-} // namespace cre::app
+} // namespace cumadh::app

@@ -59,7 +59,7 @@ void subdivide(MatrixXi &F, MatrixXd &V, VectorXd& rho, VectorXi &V2E, VectorXi 
             continue;
         }
         int v1p = is_boundary ? -1 : F((e1 + 2) % 3, f1);
-        // Cré: a bound on the splits (subdivide.hpp), so a surface too thin for the target
+        // Cumadh: a bound on the splits (subdivide.hpp), so a surface too thin for the target
         // length ends with an error instead of splitting until memory runs out.
         if (maxSplits >= 0 && nSplit >= maxSplits) {
             throw std::runtime_error("QuadriFlow: the surface is too thin for the target: its edges would "
@@ -78,7 +78,7 @@ void subdivide(MatrixXi &F, MatrixXd &V, VectorXd& rho, VectorXi &V2E, VectorXi 
 
         /* Update V */
         V.col(vn) = (V.col(v0) + V.col(v1)) * 0.5f;
-        rho[vn] = 0.5f * (rho[v0] + rho[v1]); // Cré: upstream's comma kept rho[v1] only
+        rho[vn] = 0.5f * (rho[v0] + rho[v1]); // Cumadh: upstream's comma kept rho[v1] only
         if (parents) parents->push_back(Vector2i(v0, v1));
         nonmanifold[vn] = false;
         boundary[vn] = is_boundary;

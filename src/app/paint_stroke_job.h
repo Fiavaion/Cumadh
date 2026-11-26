@@ -43,13 +43,13 @@
 #include <string>
 #include <vector>
 
-namespace cre {
+namespace cumadh {
 class LevelBvh;
 class MultiresMesh;
 class WorkerPool;
-} // namespace cre
+} // namespace cumadh
 
-namespace cre::app {
+namespace cumadh::app {
 
 struct PaintObject {
     paint::PaintDocument document;
@@ -132,4 +132,4 @@ class PaintStrokeJob final : public sculpt::WorkerStroke {
     double m_flushMs = 0.0;
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

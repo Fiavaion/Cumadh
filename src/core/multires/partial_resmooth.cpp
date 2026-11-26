@@ -7,7 +7,7 @@
 
 #include <algorithm>
 
-namespace cre {
+namespace cumadh {
 namespace {
 
 constexpr uint32_t kMissing = IndexMap::kMissing;
@@ -419,4 +419,4 @@ bool resmoothRegion(const Mesh& base, const CompressedRows& vertexFaces, std::si
     return true;
 }
 
-} // namespace cre
+} // namespace cumadh

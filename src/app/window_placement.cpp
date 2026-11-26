@@ -9,7 +9,7 @@
 
 #include <algorithm>
 
-namespace cre::app {
+namespace cumadh::app {
 
 QRect placeOnScreens(const QRect& frame, const QList<QRect>& available, const QRect& primary,
                      const QSize& minimum) {
@@ -118,7 +118,7 @@ void keepOnScreen(QWidget* window, WindowPlacement placement) {
     if (window->isVisible()) {
         keeper->apply();
     } else if (placement == WindowPlacement::PrimaryScreen) {
-        // Placed by Cré, not the system: an unshown window has no frame yet, so this puts
+        // Placed by Cumadh, not the system: an unshown window has no frame yet, so this puts
         // its client area on the primary screen (and in it); the check after show() adds
         // the frame. AsPlaced leaves the first placement to the system.
         if (const QScreen* primary = QGuiApplication::primaryScreen(); primary != nullptr) {
@@ -128,4 +128,4 @@ void keepOnScreen(QWidget* window, WindowPlacement placement) {
     }
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

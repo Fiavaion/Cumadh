@@ -19,7 +19,7 @@
 #include "sculpt/ops/spray_op.h"
 #include "sculpt/ops/wax_op.h"
 
-namespace cre::sculpt {
+namespace cumadh::sculpt {
 
 std::string_view brushId(BrushKind kind) {
     switch (kind) {
@@ -157,4 +157,4 @@ std::unique_ptr<BrushOp> makeBrushOp(BrushKind kind) {
     return std::make_unique<SculptOp>();
 }
 
-} // namespace cre::sculpt
+} // namespace cumadh::sculpt

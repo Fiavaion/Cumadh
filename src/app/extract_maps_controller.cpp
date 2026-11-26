@@ -17,7 +17,7 @@
 #include <memory>
 #include <mutex>
 
-namespace cre::app {
+namespace cumadh::app {
 
 namespace {
 
@@ -229,4 +229,4 @@ void ExtractMapsController::shutDown() {
     }
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

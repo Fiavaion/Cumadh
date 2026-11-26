@@ -7,8 +7,8 @@
 #include <span>
 #include <vector>
 
-using cre::Edge;
-using cre::Mesh;
+using cumadh::Edge;
+using cumadh::Mesh;
 
 namespace {
 
@@ -38,7 +38,7 @@ TEST_CASE("Single quad: four boundary edges", "[mesh][adjacency]") {
     mesh.positions = {{0, 0, 0}, {1, 0, 0}, {1, 1, 0}, {0, 1, 0}};
     mesh.addFace({0, 1, 2, 3});
     mesh.rebuildAdjacency();
-    const cre::Adjacency& adj = mesh.adjacency;
+    const cumadh::Adjacency& adj = mesh.adjacency;
 
     // Edges are stored once each, as (low, high), sorted.
     CHECK(adj.edges == std::vector<Edge>{{0, 1}, {0, 3}, {1, 2}, {2, 3}});
@@ -63,7 +63,7 @@ TEST_CASE("Single quad: four boundary edges", "[mesh][adjacency]") {
 
 TEST_CASE("Cube: closed manifold", "[mesh][adjacency]") {
     const Mesh mesh = makeCube();
-    const cre::Adjacency& adj = mesh.adjacency;
+    const cumadh::Adjacency& adj = mesh.adjacency;
 
     // Euler characteristic of a sphere-like surface: V - E + F = 8 - 12 + 6 = 2.
     REQUIRE(adj.edges.size() == 12);
@@ -103,7 +103,7 @@ TEST_CASE("Non-manifold edge: three triangles share one edge", "[mesh][adjacency
     mesh.addFace({1, 0, 3});
     mesh.addFace({0, 1, 4});
     mesh.rebuildAdjacency();
-    const cre::Adjacency& adj = mesh.adjacency;
+    const cumadh::Adjacency& adj = mesh.adjacency;
 
     // The spine plus two boundary edges per page.
     REQUIRE(adj.edges.size() == 7);
@@ -131,7 +131,7 @@ TEST_CASE("Degenerate corners and unused vertices", "[mesh][adjacency]") {
     mesh.positions = {{0, 0, 0}, {1, 0, 0}, {0, 1, 0}, {5, 5, 5}}; // vertex 3 is unused
     mesh.addFace({0, 1, 1, 2});                                    // repeated vertex: 1-1 is not an edge
     mesh.rebuildAdjacency();
-    const cre::Adjacency& adj = mesh.adjacency;
+    const cumadh::Adjacency& adj = mesh.adjacency;
 
     CHECK(adj.edges == std::vector<Edge>{{0, 1}, {0, 2}, {1, 2}});
     CHECK(toVector(adj.facesAroundVertex(1)) == std::vector<uint32_t>{0}); // listed once

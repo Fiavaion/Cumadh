@@ -11,10 +11,10 @@
 #include <utility>
 #include <vector>
 
-using cre::Command;
-using cre::MeshChange;
-using cre::UndoEvent;
-using cre::UndoStack;
+using cumadh::Command;
+using cumadh::MeshChange;
+using cumadh::UndoEvent;
+using cumadh::UndoStack;
 
 namespace {
 
@@ -424,8 +424,8 @@ TEST_CASE("Accounting follows a command whose size changes when undone", "[undo]
 }
 
 TEST_CASE("undoBudgetForRam takes a clamped fraction of RAM", "[undo]") {
-    CHECK(cre::undoBudgetForRam(16ull << 30, 0.125) == (2ull << 30));
-    CHECK(cre::undoBudgetForRam(1000, 2.0) == 1000);
-    CHECK(cre::undoBudgetForRam(1000, -1.0) == 0);
+    CHECK(cumadh::undoBudgetForRam(16ull << 30, 0.125) == (2ull << 30));
+    CHECK(cumadh::undoBudgetForRam(1000, 2.0) == 1000);
+    CHECK(cumadh::undoBudgetForRam(1000, -1.0) == 0);
     CHECK(UndoStack{}.byteBudget() == UndoStack::kDefaultByteBudget);
 }

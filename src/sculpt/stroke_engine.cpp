@@ -10,7 +10,7 @@
 #include <optional>
 #include <utility>
 
-namespace cre::sculpt {
+namespace cumadh::sculpt {
 namespace {
 
 using Clock = std::chrono::steady_clock;
@@ -267,4 +267,4 @@ void StrokeEngine::applyDab(const Dab& dab) {
     }
 }
 
-} // namespace cre::sculpt
+} // namespace cumadh::sculpt

@@ -12,7 +12,7 @@
 #include <chrono>
 #include <utility>
 
-namespace cre {
+namespace cumadh {
 namespace {
 
 template <typename T>
@@ -139,7 +139,7 @@ LevelCounts MultiresMesh::counts(std::size_t index) const {
 }
 
 MemoryEstimate MultiresMesh::estimateNextLevel() const {
-    MemoryEstimate estimate = cre::estimateNextLevel(counts(highestLevel()));
+    MemoryEstimate estimate = cumadh::estimateNextLevel(counts(highestLevel()));
     // The BVH keeps, per cell (a base face, or part of one on a dense level), its face
     // run (8 bytes), its base face's rank (4) and its leaf (4).
     estimate.bvhBytes +=
@@ -584,4 +584,4 @@ void MultiresMesh::gather(Vec3 centre, float radius, std::vector<GatherHit>& hit
     }
 }
 
-} // namespace cre
+} // namespace cumadh

@@ -16,8 +16,8 @@
 #include <set>
 #include <unordered_set>
 
-using namespace cre;
-using namespace cre::uv_test;
+using namespace cumadh;
+using namespace cumadh::uv_test;
 
 namespace {
 

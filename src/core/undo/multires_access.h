@@ -30,7 +30,7 @@
 #include <span>
 #include <vector>
 
-namespace cre {
+namespace cumadh {
 
 // Everything deleteLowerLevels() discards: the levels below the one that became the
 // base, that level's smoothed positions, frames and detail (meaningless without the
@@ -108,4 +108,4 @@ class MultiresUndoAccess {
     static std::size_t levelBytes(const MultiresLevel& level);
 };
 
-} // namespace cre
+} // namespace cumadh

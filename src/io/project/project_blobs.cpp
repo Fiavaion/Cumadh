@@ -5,11 +5,13 @@
 #include <cmath>
 #include <cstring>
 
-namespace cre::io {
+namespace cumadh::io {
 
 namespace {
 
-constexpr std::array<char, 4> kMagic = {'C', 'R', 'E', 'B'};
+constexpr std::array<char, 4> kMagic = {'C', 'M', 'D', 'B'};
+// Written before the rename from Cré (ADR-033); still read (PRD D11).
+constexpr std::array<char, 4> kLegacyMagic = {'C', 'R', 'E', 'B'};
 constexpr std::array<char, 4> kMesh = {'M', 'E', 'S', 'H'};
 constexpr std::array<char, 4> kOffsets = {'O', 'F', 'F', 'S'};
 constexpr std::array<char, 4> kMask = {'M', 'A', 'S', 'K'};
@@ -56,7 +58,9 @@ class ByteReader {
     explicit ByteReader(std::span<const uint8_t> bytes) : m_bytes(bytes) {}
 
     bool header(const std::array<char, 4>& kind, std::string& error) {
-        if (m_bytes.size() < kHeaderBytes || std::memcmp(m_bytes.data(), kMagic.data(), 4) != 0 ||
+        if (m_bytes.size() < kHeaderBytes ||
+            (std::memcmp(m_bytes.data(), kMagic.data(), 4) != 0 &&
+             std::memcmp(m_bytes.data(), kLegacyMagic.data(), 4) != 0) ||
             std::memcmp(m_bytes.data() + 4, kind.data(), 4) != 0) {
             error = "it is not a " + std::string(kind.begin(), kind.end()) + " entry";
             return false;
@@ -68,7 +72,7 @@ class ByteReader {
         u32(reserved);
         if (version != kVersion) {
             error = "its " + std::string(kind.begin(), kind.end()) + " version " + std::to_string(version) +
-                    " is newer than this Cré reads (1)";
+                    " is newer than this Cumadh reads (1)";
             return false;
         }
         return true;
@@ -262,7 +266,7 @@ std::optional<Mesh> decodeMeshBlob(std::span<const uint8_t> blob, std::string& e
         return std::nullopt;
     }
     if ((flags & ~1u) != 0) {
-        error = "its mesh has flags this Cré does not know";
+        error = "its mesh has flags this Cumadh does not know";
         return std::nullopt;
     }
     const bool uvs = (flags & 1u) != 0;
@@ -464,4 +468,4 @@ std::string positionsHash(std::span<const Vec3> positions) {
     return text;
 }
 
-} // namespace cre::io
+} // namespace cumadh::io

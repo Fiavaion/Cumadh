@@ -1,12 +1,12 @@
 #pragma once
 
-// The binary entries of a .cre project (ARCHITECTURE §8, ADR-020): a level's base mesh,
+// The binary entries of a .cumadh project (ARCHITECTURE §8, ADR-020): a level's base mesh,
 // offsets (base detail and sculpt layers) and freeze masks. Each is self-describing and
 // versioned on its own, so a later format can add a kind or a version of one without
 // touching the others (PRD D11: readers accept every older version forever).
 //
 // Every blob starts with a 16-byte header:
-//   bytes 0-3   "CREB"
+//   bytes 0-3   "CMDB" (read: also "CREB", written before the rename from Cré, ADR-033)
 //   bytes 4-7   the kind: "MESH", "OFFS" or "MASK"
 //   bytes 8-11  the kind's version (uint32, 1 for all three in format v1)
 //   bytes 12-15 zero (reserved)
@@ -40,7 +40,7 @@
 #include <string>
 #include <vector>
 
-namespace cre::io {
+namespace cumadh::io {
 
 std::vector<uint8_t> encodeMeshBlob(const Mesh& mesh);
 // The mesh, or nothing (with `error`) for a blob that is not a valid MESH v1: wrong
@@ -85,4 +85,4 @@ std::optional<GuideCurves> decodeGuidesBlob(std::span<const uint8_t> blob, uint6
 // positions are checked against on load.
 std::string positionsHash(std::span<const Vec3> positions);
 
-} // namespace cre::io
+} // namespace cumadh::io

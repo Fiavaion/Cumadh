@@ -8,7 +8,7 @@
 #include <cmath>
 #include <limits>
 
-namespace cre::uv {
+namespace cumadh::uv {
 namespace {
 
 // The share of a tile charts are first assumed to fill, for the first density tried.
@@ -171,4 +171,4 @@ Packed packCharts(const PackInput& input, const PackSettings& settings,
     return result;
 }
 
-} // namespace cre::uv
+} // namespace cumadh::uv

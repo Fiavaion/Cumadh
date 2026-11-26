@@ -14,7 +14,7 @@
 #include <string>
 #include <vector>
 
-namespace cre::render {
+namespace cumadh::render {
 
 inline constexpr int kShaderPaint = 0;
 inline constexpr int kShaderComposite = 1;
@@ -68,4 +68,4 @@ struct PaintEngine::Channel {
     paint::GpuReadback::Failure refusedKind = paint::GpuReadback::Failure::Lost;
 };
 
-} // namespace cre::render
+} // namespace cumadh::render

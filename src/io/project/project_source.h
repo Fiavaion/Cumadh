@@ -1,6 +1,6 @@
 #pragma once
 
-// What the .cre writer writes, as views (project.h, ADR-020; ADR-028). Internal to cre_io.
+// What the .cumadh writer writes, as views (project.h, ADR-020; ADR-028). Internal to cumadh_io.
 //
 // Save views the live scene (viewOf) and writes it while its caller keeps the scene from
 // changing; an autosave first copies what the file stores (project_snapshot.h) and views the
@@ -24,7 +24,7 @@
 #include <string>
 #include <vector>
 
-namespace cre::io::project {
+namespace cumadh::io::project {
 
 // One level above the base: its stored state (ADR-013, ADR-014).
 struct LevelSource {
@@ -74,4 +74,4 @@ ProjectSource viewOf(const ProjectSave& project);
 ProjectSaveResult writeProject(const std::filesystem::path& path, const ProjectSource& source,
                                const ProjectControl& control);
 
-} // namespace cre::io::project
+} // namespace cumadh::io::project

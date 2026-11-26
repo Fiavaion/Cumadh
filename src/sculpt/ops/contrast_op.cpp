@@ -2,7 +2,7 @@
 
 #include "core/mesh/mesh.h"
 
-namespace cre::sculpt {
+namespace cumadh::sculpt {
 
 void ContrastOp::apply(const BrushInput& input, std::span<Vec3> positions) const {
     const Vec3 n = input.dab.planeNormal;
@@ -14,4 +14,4 @@ void ContrastOp::apply(const BrushInput& input, std::span<Vec3> positions) const
     }
 }
 
-} // namespace cre::sculpt
+} // namespace cumadh::sculpt

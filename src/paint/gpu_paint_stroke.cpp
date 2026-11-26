@@ -14,7 +14,7 @@
 #include <optional>
 #include <utility>
 
-namespace cre::paint {
+namespace cumadh::paint {
 namespace {
 
 using Clock = std::chrono::steady_clock;
@@ -680,4 +680,4 @@ std::vector<TileKey> GpuPaintStroke::touchedKeys() const {
     return keys;
 }
 
-} // namespace cre::paint
+} // namespace cumadh::paint

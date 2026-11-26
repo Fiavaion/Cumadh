@@ -1,4 +1,4 @@
-# ARCHITECTURE.md — Cré
+# ARCHITECTURE.md — Cumadh
 
 Module layout, data model, threading and rendering design. Keep in sync with the
 code; ADRs at the end record changes.
@@ -21,7 +21,7 @@ code; ADRs at the end record changes.
 ```
 
 Dependencies point downward only. `core` and the engines are separate CMake targets
-that link neither Qt nor Vulkan; a `cre_headless` test executable proves it.
+that link neither Qt nor Vulkan; a `cumadh_headless` test executable proves it.
 
 ## 2. Core data model
 
@@ -75,7 +75,7 @@ of every write (`sculpt/frozen_filter.h`), so they move exactly 0.0.
 
 ### 2.4 `Scene`
 Objects (each a `MultiresMesh` + materials + paint layers), cameras, lights, bookmarks,
-stamps/stencils libraries, brush presets. Serialises to `.cre`.
+stamps/stencils libraries, brush presets. Serialises to `.cumadh`.
 
 ### 2.5 Undo
 Command pattern with **delta records**: a stroke stores (level, node id, vertex ids,
@@ -206,7 +206,7 @@ joins them before its children are destroyed (ADR-011 "Lifetime"). A remesh (ADR
 runs on a `BackgroundJob` holding the lock only while it copies the source level, and is
 applied on the level worker under the lock.
 
-## 8. Project format (`.cre`)
+## 8. Project format (`.cumadh`)
 
 Zip container (store, not deflate, for large blobs):
 ```
@@ -227,7 +227,7 @@ ADR-025) adds each object's optional `uvControls`: the Auto UV protect, attract 
 masks (`uv_<mask>.f32`, MASK blobs over the base's vertices); version 1 files read as before.
 Since M6 (ADR-028) an older file's manifest is upgraded by an explicit chain of steps
 (`io/project/project_migrate.h`), oldest first, before anything else is read; autosaves are
-ordinary `.cre` files written by the same writer.
+ordinary `.cumadh` files written by the same writer.
 
 ## 9. Architecture Decision Records
 
@@ -247,22 +247,22 @@ ordinary `.cre` files written by the same writer.
 | ADR-012 | 2026-09-30 | Symmetry: world/local mirrors duplicate the dab across a plane, tangent duplicates it through the surface, topological duplicates its vertex set through a mirror map built from topology alone (flood from a centre-line edge, propagated to levels through the Catmull-Clark child layout); overlapping copies share the dab (each 1 / (1 + overlap), summed where both reach; amended 2026-10-10, was the nearer copy); both sides are one write and one undo entry |
 | ADR-013 | 2026-09-30 | Sculpt layers: a stack per level above the base, beside the level's base detail; offsets in the level's tangent frames stored in 64-vertex blocks allocated on write; final = smoothed + frame * (detail + visible layers x opacity, bottom first, zero offsets skipped); brush writes land where aimed (the change divided by the opacity); every layer operation an undo command that recomputes only the vertices its layers touch, run on the level worker with its patch built there |
 | ADR-014 | 2026-10-01 | Freeze mask: a dense float per vertex per level on the level's `Mesh` (empty until used), carried up to finer levels linearly; every brush scales its weight by 1 − freeze; shown as a blue tinted, striped overlay with adjustable opacity |
-| ADR-015 | 2026-10-02 | Image files through OpenImageIO, linked by `cre_io` alone (a link-graph check and a source scan keep it out of core and the engines); images travel as a core `Image` value (1-4 channels of 8-bit, 16-bit or float samples, a linear/sRGB tag); samples pass through unconverted; UDIM tiles 1001 + u + 10 v named by `<UDIM>` |
+| ADR-015 | 2026-10-02 | Image files through OpenImageIO, linked by `cumadh_io` alone (a link-graph check and a source scan keep it out of core and the engines); images travel as a core `Image` value (1-4 channels of 8-bit, 16-bit or float samples, a linear/sRGB tag); samples pass through unconverted; UDIM tiles 1001 + u + 10 v named by `<UDIM>` |
 | ADR-016 | 2026-10-02 | Map extraction bakes against the smoothed target (Catmull-Clark to the source level, Mudbox's "Smooth Target Model") in MikkTSpace frames; the source point is found by the subdivision correspondence (same triangle, same barycentric weights) whenever the source has the subdivided target's topology, else by ray casting along the interpolated normal within the search distance with Mudbox's Closest / Furthest outside / Furthest inside choices; texels sampled n x n with conservative coverage per UDIM tile; deterministic for any thread count |
-| ADR-017 | 2026-10-02 | Vector displacement stores S - P (32-bit float, midlevel 0, scale 1); Absolute Tangent (default) in the orthonormalised MikkTSpace frame with red along the tangent, green along the normal, blue along the signed bitangent, as Blender Cycles' Vector Displacement node and Arnold's vector_map (order XZY) read it; Relative Tangent in the scale-relative UV frame (Cré's own, for stamps and layers); Object; World through the object's transform |
+| ADR-017 | 2026-10-02 | Vector displacement stores S - P (32-bit float, midlevel 0, scale 1); Absolute Tangent (default) in the orthonormalised MikkTSpace frame with red along the tangent, green along the normal, blue along the signed bitangent, as Blender Cycles' Vector Displacement node and Arnold's vector_map (order XZY) read it; Relative Tangent in the scale-relative UV frame (Cumadh's own, for stamps and layers); Object; World through the object's transform |
 | ADR-018 | 2026-10-02 | Materials keep Mudbox's channels (constant or texture, UDIM) and are shaded as spec/gloss GGX (glTF's spec/gloss formulas; metal/rough by conversion); linear shading, exposure, PBR Neutral tone mapping; three camera-relative lights plus an equirect environment prepared on the CPU (SH9 irradiance, GGX-prefiltered mips, split-sum table); one descriptor set per material with a non-uniformly indexed image array and a UDIM tile table; meshes with UVs drawn with display vertices (slots, then seam extras sorted by source slot, so patches stay ranges); MikkTSpace-convention tangents through a `TangentGenerator` interface |
 | ADR-019 | 2026-10-02 | Paint layers per channel stack, each a sparse texture of 64 x 64 tiles per UDIM tile (format per channel: colour 8-bit sRGB, Bump float, Normal 16-bit, alpha last as coverage); W3C blend modes on linear values with an incremental per-tile composite; dabs rasterise the UV triangles of the faces their world sphere reaches, tile by tile on the stroke worker's pool, with padding into uncovered gutter texels; capped brushes rebuild texels from the stroke's start through a max mask, the Airbrush accumulates; undo keeps whole before/after tiles |
-| ADR-020 | 2026-10-02 | `.cre` v1: a zip (minizip-ng, in `cre_io` only; JSON deflated, blobs and images stored) of a versioned manifest, versioned little-endian blobs (base mesh, 64-vertex offset blocks for base detail and sculpt layers, freeze masks), material and light rig JSON and paint layers as PNG/EXR per UDIM tile; levels rebuilt by subdivision on load with their offsets put back (finals bit for bit, a hash to notice otherwise); newer versions refused, damaged files refused by entry; written via a temp file and rename; paint read from and adopted by `PaintController`, its one owner (amended at the m4 merge); reading bounded by a memory budget estimated from the manifest before any level is built, and nothing sized from the archive alone (amended 2026-10-03) |
-| ADR-021 | 2026-10-02 | FBX export through Cré's own binary FBX 7.4 writer (geometry, UVs, Phong material, textures; checked by ufbx and a scripted Blender import), not Assimp; OBJ export with an MTL; export writes the shown or a chosen level, copies textures, paint composites (and layers) per UDIM tile, and sculpt layers flattened or one mesh file per layer |
+| ADR-020 | 2026-10-02 | `.cumadh` v1: a zip (minizip-ng, in `cumadh_io` only; JSON deflated, blobs and images stored) of a versioned manifest, versioned little-endian blobs (base mesh, 64-vertex offset blocks for base detail and sculpt layers, freeze masks), material and light rig JSON and paint layers as PNG/EXR per UDIM tile; levels rebuilt by subdivision on load with their offsets put back (finals bit for bit, a hash to notice otherwise); newer versions refused, damaged files refused by entry; written via a temp file and rename; paint read from and adopted by `PaintController`, its one owner (amended at the m4 merge); reading bounded by a memory budget estimated from the manifest before any level is built, and nothing sized from the archive alone (amended 2026-10-03) |
+| ADR-021 | 2026-10-02 | FBX export through Cumadh's own binary FBX 7.4 writer (geometry, UVs, Phong material, textures; checked by ufbx and a scripted Blender import), not Assimp; OBJ export with an MTL; export writes the shown or a chosen level, copies textures, paint composites (and layers) per UDIM tile, and sculpt layers flattened or one mesh file per layer |
 | ADR-022 | 2026-10-02 | Paint textures on the GPU change in place: one image per painted UDIM tile, made all zero, then written only by patches of the changed 64 x 64 blocks with their mip texels, computed on the CPU exactly as a full upload computes them, recorded into the next frame through the slot's staging buffer and applied in the order they were made |
 | ADR-023 | 2026-10-02 | GPU texture painting (amends ADR-002 for paint, ADR-019's display and ADR-022's patches on GPU-mode channels): the stroke worker keeps the CPU front half (sampler, ray cast, faces, binned UV triangles, op and alpha frames) and posts each batch as a job; the render thread runs compute passes over 64 x 64 texel tiles in a per-channel tile pool (a cache of the CPU tiles), composites, writes the display's blocks and mips, and reads back at pen-up; CPU tiles stay authoritative between strokes, undo/save/export unchanged; GPU within 1 LSB of the CPU reference, deterministic per device; CPU path kept for tests and as fallback; one GPU memory ledger for tile pools, masks and pyramids, kept by the caches and the engine alike, and MoltenVK's fast math off (amended 2026-10-03) |
-| ADR-024 | 2026-10-03 | Remesh: QuadriFlow vendored without Boost, `exit()` or minisat (BSD-3-Clause-LBNL; a two-step max flow, SimplicialLLT, OpenMP), behind `cre_remesh` with field constraints as the guide-curve hook; symmetry by cutting, remeshing one half and welding its mirror; the frozen region's smoothed border as feature edges and line constraints; curvature-driven adaptive density; reprojection level by level through the bake's ray casting correspondence; sculpt layers flattened, the freeze mask carried, paint taken off with the old mesh; one undoable whole-mesh swap; a cancellable background job. Amended 2026-10-03: a source over 40 triangles per target quad is decimated to 10 per quad before QuadriFlow (reprojection samples the full source) |
-| ADR-025 | 2026-10-03 | Auto UV: UVs stay per corner of the base, every level's derived by subdivision (`MultiresMesh::setBaseUvs`); xatlas vendored with a light fork (polygons kept whole, per-edge seam costs, forced seams); two passes (charts, then xatlas's packer at the densest texel density that fits N UDIM tiles with a margin); symmetry unwraps one half (ADR-012's topological mirror) and mirrors it about each tile's centre line; protect/attract/seams are base-vertex masks painted with the Freeze brush, undoable, stored in `.cre` v2; one undoable command, run as a cancellable job; paint is kept (not transferred) after a confirmation |
-| ADR-026 | 2026-10-03 | Guide curves: per object, anchored on the base (face, its level-1 child quad, a point in it), so one anchor names a spot on every level and moves with sculpting, used only while the base is the one they were drawn on (a topology hash); drawn and erased on the stroke worker (Ctrl erases, Mirror applies), undoable snapshots; an orange overlay; to the remesher as world polylines on the source level: orientation constraints hard on a half-quad band carried up QuadriFlow's hierarchy and eased out to two quads on the finest level, plus optional density along them; `.cre` key `guideCurves` (GUID blob, sized from the manifest) |
-| ADR-027 | 2026-10-09 | Windows packaging: an unsigned per-machine MSI built with WiX Toolset 5 from a flat `cmake --install` tree (cre.exe, its DLLs found by `RUNTIME_DEPENDENCY_SET`, Qt's two plugins and a `qt.conf`, assets, licence texts); the Visual C++ and OpenMP runtimes app-local via `InstallRequiredSystemLibraries`; one UpgradeCode for ever, a major upgrade every install; Start-menu shortcut and `.cre` file type, no custom actions; signing deferred to a release step |
-| ADR-028 | 2026-10-09 | Autosave, crash recovery and the migration hook: autosave copies what a `.cre` stores out of the scene on the UI thread under the mesh lock (no finals, so no `finalHash`) and writes it on a worker through Save's own entry writer, atomically, into `<data>/autosave/<session>/<scene>/` (last 3 per scene), only when the scene changed since the last copy and differs from its file; a session is a `QLockFile` in `<data>/sessions/`, removed with its autosaves on a clean exit; a later start offers the newest copy of each orphaned scene, marking one whose file was saved since as older than it and deleting nothing unasked except such a marked copy over 30 days old (Recover / Discard of the selected copy after a confirmation / Later, non-modal; amended at the M6 review), opening it as an unsaved, recovered scene; the Windows crash handler writes a minidump to `<data>/crashes/` (POSIX: a text report); the reader upgrades older manifests through an explicit chain of in-memory steps (v1 to v2 first) |
-| ADR-029 | 2026-10-09 | macOS and Linux packaging, and no `.mud` import: two notarised DMGs (arm64, x86_64; separate builds, not universal) of a `Cre.app` assembled by `cmake --install` (dylibs by `RUNTIME_DEPENDENCY_SET`, install names fixed by Cré's own script, the Khronos Vulkan loader and MoltenVK bundled with Cré's ICD manifest, `QT_VULKAN_LIB` set by the platform layer), signed inside out with a Developer ID under the hardened runtime with no entitlements; an AppImage of an FHS `cmake --install` tree completed by linuxdeploy, with the system's Vulkan loader; `.mud` import not feasible from public knowledge, an OBJ + image migration path documented instead |
-| ADR-031 | 2026-10-10 | A displacement or vector displacement map imported as a sculpt layer: read per corner of the chosen level against the surface it was extracted against (the chosen "made on" level subdivided by Cré's Catmull-Clark, UVs as at extraction), from the UDIM tile of the corner's face, bilinear, (value − midpoint) × scale, decoded in ADR-017's spaces in that corner's frame; a vertex on a seam takes the mean of its distinct (UV, tile) corners; the result added as a new layer in the level's own frames (final + d); map tiles read within a 4 GiB budget checked from their headers; one undoable layer command after a cancellable job |
+| ADR-024 | 2026-10-03 | Remesh: QuadriFlow vendored without Boost, `exit()` or minisat (BSD-3-Clause-LBNL; a two-step max flow, SimplicialLLT, OpenMP), behind `cumadh_remesh` with field constraints as the guide-curve hook; symmetry by cutting, remeshing one half and welding its mirror; the frozen region's smoothed border as feature edges and line constraints; curvature-driven adaptive density; reprojection level by level through the bake's ray casting correspondence; sculpt layers flattened, the freeze mask carried, paint taken off with the old mesh; one undoable whole-mesh swap; a cancellable background job. Amended 2026-10-03: a source over 40 triangles per target quad is decimated to 10 per quad before QuadriFlow (reprojection samples the full source) |
+| ADR-025 | 2026-10-03 | Auto UV: UVs stay per corner of the base, every level's derived by subdivision (`MultiresMesh::setBaseUvs`); xatlas vendored with a light fork (polygons kept whole, per-edge seam costs, forced seams); two passes (charts, then xatlas's packer at the densest texel density that fits N UDIM tiles with a margin); symmetry unwraps one half (ADR-012's topological mirror) and mirrors it about each tile's centre line; protect/attract/seams are base-vertex masks painted with the Freeze brush, undoable, stored in `.cumadh` v2; one undoable command, run as a cancellable job; paint is kept (not transferred) after a confirmation |
+| ADR-026 | 2026-10-03 | Guide curves: per object, anchored on the base (face, its level-1 child quad, a point in it), so one anchor names a spot on every level and moves with sculpting, used only while the base is the one they were drawn on (a topology hash); drawn and erased on the stroke worker (Ctrl erases, Mirror applies), undoable snapshots; an orange overlay; to the remesher as world polylines on the source level: orientation constraints hard on a half-quad band carried up QuadriFlow's hierarchy and eased out to two quads on the finest level, plus optional density along them; `.cumadh` key `guideCurves` (GUID blob, sized from the manifest) |
+| ADR-027 | 2026-10-09 | Windows packaging: an unsigned per-machine MSI built with WiX Toolset 5 from a flat `cmake --install` tree (cumadh.exe, its DLLs found by `RUNTIME_DEPENDENCY_SET`, Qt's two plugins and a `qt.conf`, assets, licence texts); the Visual C++ and OpenMP runtimes app-local via `InstallRequiredSystemLibraries`; one UpgradeCode for ever, a major upgrade every install; Start-menu shortcut and `.cumadh` file type, no custom actions; signing deferred to a release step |
+| ADR-028 | 2026-10-09 | Autosave, crash recovery and the migration hook: autosave copies what a `.cumadh` stores out of the scene on the UI thread under the mesh lock (no finals, so no `finalHash`) and writes it on a worker through Save's own entry writer, atomically, into `<data>/autosave/<session>/<scene>/` (last 3 per scene), only when the scene changed since the last copy and differs from its file; a session is a `QLockFile` in `<data>/sessions/`, removed with its autosaves on a clean exit; a later start offers the newest copy of each orphaned scene, marking one whose file was saved since as older than it and deleting nothing unasked except such a marked copy over 30 days old (Recover / Discard of the selected copy after a confirmation / Later, non-modal; amended at the M6 review), opening it as an unsaved, recovered scene; the Windows crash handler writes a minidump to `<data>/crashes/` (POSIX: a text report); the reader upgrades older manifests through an explicit chain of in-memory steps (v1 to v2 first) |
+| ADR-029 | 2026-10-09 | macOS and Linux packaging, and no `.mud` import: two notarised DMGs (arm64, x86_64; separate builds, not universal) of a `Cumadh.app` assembled by `cmake --install` (dylibs by `RUNTIME_DEPENDENCY_SET`, install names fixed by Cumadh's own script, the Khronos Vulkan loader and MoltenVK bundled with Cumadh's ICD manifest, `QT_VULKAN_LIB` set by the platform layer), signed inside out with a Developer ID under the hardened runtime with no entitlements; an AppImage of an FHS `cmake --install` tree completed by linuxdeploy, with the system's Vulkan loader; `.mud` import not feasible from public knowledge, an OBJ + image migration path documented instead |
+| ADR-031 | 2026-10-10 | A displacement or vector displacement map imported as a sculpt layer: read per corner of the chosen level against the surface it was extracted against (the chosen "made on" level subdivided by Cumadh's Catmull-Clark, UVs as at extraction), from the UDIM tile of the corner's face, bilinear, (value − midpoint) × scale, decoded in ADR-017's spaces in that corner's frame; a vertex on a seam takes the mean of its distinct (UV, tile) corners; the result added as a new layer in the level's own frames (final + d); map tiles read within a 4 GiB budget checked from their headers; one undoable layer command after a cancellable job |
 | ADR-032 | 2026-10-10 | Latency-oriented viewport pacing (amends ADR-006's "FIFO, present paces the frames"): MAILBOX presentation where the surface offers it (no tearing, present never blocks), FIFO otherwise, IMMEDIATE never by default; under MAILBOX the render thread paces itself to at most two frame starts per display refresh and draws nothing when nothing changed; one frame in flight while pen input is arriving (two otherwise); the newest patches, paint jobs, camera and cursor latched after the waits, right before recording; `--present-mode` and `--pace-hz` as test switches; `VK_KHR_present_wait` not used (it would help only the FIFO fallback, and MoltenVK lacks it) |
 
 ADR-009 amended 2026-10-02 (M4 slice 1, TD-006): on dense levels BVH leaves are cut below a base face into *cells* (runs of a lower level's face descendants), so a leaf never exceeds 1024 faces.
@@ -284,7 +284,7 @@ reversed depth (near = 1). Consequence: Qt owns frame pacing and presentation; i
 ever limits us (present modes, frames in flight, a render thread), replacing
 `QVulkanWindow` touches `src/app/viewport` only. *Superseded in part by ADR-006:* Qt
 still creates the instance and the window surface, but the device, swapchain and
-presentation are now Cré's own, on the render thread.
+presentation are now Cumadh's own, on the render thread.
 
 ### ADR-006: a dedicated render thread for the viewport
 
@@ -372,7 +372,7 @@ Review fixes (2026-09-29):
   FIFO). Whether MoltenVK on macOS or a Wayland compositor can block `vkQueuePresentKHR`
   or `vkAcquireNextImageKHR` for an occluded window (the case the bounded waits guard
   against) is unverified; the hands-on Mac check in `docs/STATUS.md` covers macOS.
-  All of it is exercised by `cre --smoke-render-thread`.
+  All of it is exercised by `cumadh --smoke-render-thread`.
 
 ### ADR-007: import yields a scene of objects
 
@@ -383,7 +383,7 @@ one `Mesh` and FBX merged all its mesh nodes into it.
 - Data model: `core/scene/scene.h` holds the M1 subset of §2.4: `Scene` is a list of
   `SceneObject { name, Mesh mesh, visible }`, Qt- and Vulkan-free. Multires levels,
   materials, layers, lock and groups are added to `SceneObject` by the milestones that
-  need them; the list itself is what later work (selection, undo, `.cre`) builds on,
+  need them; the list itself is what later work (selection, undo, `.cumadh`) builds on,
   which is why this is recorded here.
 - Import: `io::importScene(path, ImportOptions)` returns a `SceneReadResult`. FBX gives
   one object per mesh node in depth-first hierarchy order, named after the node and made
@@ -392,7 +392,7 @@ one `Mesh` and FBX merged all its mesh nodes into it.
   per base, O(1) per name however many nodes share one; 10 000 in about 0.2 s in debug,
   where scanning the objects per suffix took 66 s for 4 000); OBJ, PLY and STL give one
   object named after the file (OBJ `o`/`g` groups are not split).
-  `ImportOptions::combineObjects` merges them with `cre::combineObjects` (per-corner UVs
+  `ImportOptions::combineObjects` merges them with `cumadh::combineObjects` (per-corner UVs
   kept, zero-padded), which refuses a result past 32-bit indices and says whether the
   vertex or the corner count is too large (`indexFit`).
 - Rendering: `Renderer::setMeshes` uploads one `GpuMesh` per object in a single
@@ -469,7 +469,7 @@ layer, bake and export depends on.
   `Renderer::replaceMesh`) and switch the active level once it is on the GPU. The UI
   never waits for either; the viewport draws no frames while a level uploads (0.2 s for
   3 M triangles in release).
-- **Not yet:** creases, "Recompute subdivision" (MUDBOX_PARITY §7), levels in `.cre`
+- **Not yet:** creases, "Recompute subdivision" (MUDBOX_PARITY §7), levels in `.cumadh`
   (M6). (Per-BVH-node partial uploads came with ADR-009, undoable level operations
   with ADR-010.)
 
@@ -571,7 +571,7 @@ format, the dirty flags and the render thread's upload path all depend on it.
 
 **Status: accepted and implemented (2026-09-30, M2 undo slice, merged with the stroke pipeline).** PRD M2 requires "Undo
 of 200 strokes restores mesh bit-exactly" with a level-aware, memory-capped history
-(§2.5). Code: `core/undo/` (in `cre_core`, Qt- and Vulkan-free), tests
+(§2.5). Code: `core/undo/` (in `cumadh_core`, Qt- and Vulkan-free), tests
 `tests/core/undo/`.
 
 - **Stroke deltas store offsets.** Per vertex a stroke touched on its level:
@@ -661,7 +661,7 @@ ARCHITECTURE §7 one writer per mesh. How the threads hand samples, meshes, patc
 undo records to each other is hard to reverse: every brush, symmetry, layers (M3) and
 paint (M4) will run inside it.
 
-- **One worker, a queue.** `sculpt::StrokeWorker` (`cre_sculpt`, `std::thread`, no Qt)
+- **One worker, a queue.** `sculpt::StrokeWorker` (`cumadh_sculpt`, `std::thread`, no Qt)
   owns one thread for the app. The UI thread calls `beginStroke` (mesh, object,
   settings, a copy of the camera), `addSample` per recorded sample (with the viewport
   size and the steady-clock time it arrived) and `endStroke`; each appends to a deque
@@ -730,21 +730,21 @@ paint (M4) will run inside it.
   milliseconds); a patch per dab (the normals of shared neighbour leaves would be
   recomputed once per dab instead of once per batch); a lock-free ring (the mutex costs
   nothing measurable at pen rates and is simpler to reason about); Qt threads and
-  signals in the worker (`cre_sculpt` must stay Qt-free, PRD D4); letting the UI read
+  signals in the worker (`cumadh_sculpt` must stay Qt-free, PRD D4); letting the UI read
   meshes without a lock (a data race on vectors the worker writes); a reader-writer lock
   per scene object (`Scene` is a plain struct in core; one lock is enough while one
   worker writes).
 - **Measured** (release, RTX 3080 Laptop, 5 M faces, 200 Hz synthetic pen, 165 Hz
-  panel; docs/STATUS.md M2 slice 5, `cre --bench-stroke`): pen sample to patch p95
+  panel; docs/STATUS.md M2 slice 5, `cumadh --bench-stroke`): pen sample to patch p95
   8.4-8.7 ms; to the submission of the frame showing it p95 15.3-16.8 ms; on a 60 Hz
   display the second is bounded by FIFO presentation (p95 34 ms).
 - **Tested** (review fixes): `tests/sculpt/stroke_worker_test.cpp` (the worker writes
   only under the lock; keeps the mesh and lock alive after the owner drops them; a
   stroke is in progress until its callback returns), `tests/core/undo/
-  undo_stack_test.cpp` (a lent stack refuses every change), `cre --smoke-concurrency`
+  undo_stack_test.cpp` (a lent stack refuses every change), `cumadh --smoke-concurrency`
   (a stroke, then an undo, held back behind the lock: undo, level commands, strokes and
   Import refused, the undo still bit-exact; a restarted render thread draws nothing
-  until the lock is free) and `cre --smoke-quit-mid-stroke`, five runs (the event loop
+  until the lock is free) and `cumadh --smoke-quit-mid-stroke`, five runs (the event loop
   ends right after a release with the worker behind; no stroke may be in flight when
   the viewport goes). Each fails on a mutant restoring the old behaviour
   (docs/STATUS.md).
@@ -798,7 +798,7 @@ symmetry (M5) will reuse, so the choices are recorded here.
   from the hit triangle's tangent frame to the mirror triangle's with the side axis
   flipped; the copy then gathers by radius on its side. It follows posed models.
   (Mudbox's tangent mirror reads the correspondence from UVs mirrored about U = 0.5;
-  Cré reads it from topology, so UVs never matter.) *Topological*: no second gather:
+  Cumadh reads it from topology, so UVs never matter.) *Topological*: no second gather:
   each vertex of the dab's set moves its partner by the same weight and the displacement
   carried into the mirror frame (the same frame pair as Tangent).
 - **The topological map** (`core/mesh/topological_mirror.h`). A flood from a centre-line
@@ -946,7 +946,7 @@ bake, "Displacement Map → Sculpt Layer", export per layer) reads this represen
   runs. Which layer is current (strokes write it) is UI state per object and level in
   `app/layer_controller.h`, not part of the mesh; a stroke onto a locked, hidden or
   transparent layer is refused at the press with a status message.
-- **Performance** (PRD M3, `cre --bench-layers`, release, RTX 3080 Laptop, 165 Hz):
+- **Performance** (PRD M3, `cumadh --bench-layers`, release, RTX 3080 Laptop, 165 Hz):
   toggling one of 10 layers (each 750 k of 5.0 M vertices) at level 5, request to the
   submission of the frame showing it: p50 65-66 ms, p95 69-87 ms over 40 toggles, two
   runs (budget 100 ms). First version: p50 241 ms, p95 1036 ms. What it took: the finals,
@@ -966,7 +966,7 @@ bake, "Displacement Map → Sculpt Layer", export per layer) reads this represen
   lower layer's former state. All of it is counted by `byteSize()` under ADR-010's cap.
 - **Tested** (`tests/core/multires/sculpt_layers_test.cpp`,
   `tests/core/undo/layer_commands_test.cpp`, `tests/sculpt/stroke_engine_test.cpp`,
-  `tests/core/bvh/vertex_patch_test.cpp`, `cre --smoke-layers`, `cre --smoke-concurrency`
+  `tests/core/bvh/vertex_patch_test.cpp`, `cumadh --smoke-layers`, `cumadh --smoke-concurrency`
   part 3): the layered final, writes at opacity 0.25, base-detail writes unchanged by an
   empty layer, the refusals, PRD M3's preservation (level 1 edited under a rippled level-5
   layer: offsets bit-identical and every final on the new surface, partial and full
@@ -1055,7 +1055,7 @@ keep-freeze-as-boundary (PRD M5), read it.
   distance of a vertex from the centre of the bounds: dimensionless and independent of
   scale; a sphere reads about 1, a crease far more, a plane and an open mesh's flat border
   0. The dialog asks for the threshold (default 4). *Border*: §7's "freeze border of
-  level" is not defined in MUDBOX_PARITY; Cré reads it as the shown level's open border
+  level" is not defined in MUDBOX_PARITY; Cumadh reads it as the shown level's open border
   (the vertices on an edge with one face), what keeps an open piece joined to what it
   meets. A closed mesh has none (the command then changes nothing and says so).
 - **Undo (`core/undo/freeze_commands.h`, ADR-010 pattern).** The mask is stored exactly
@@ -1080,7 +1080,7 @@ keep-freeze-as-boundary (PRD M5), read it.
   they run.
 - **Tested** (`tests/sculpt/freeze_test.cpp`, `tests/core/undo/freeze_commands_test.cpp`,
   `tests/core/mesh/freeze_mask_test.cpp`, `tests/core/bvh/vertex_patch_test.cpp`, the
-  200-stroke worker test, `cre --smoke-freeze`): all 18 brushes x {no symmetry, World X,
+  200-stroke worker test, `cumadh --smoke-freeze`): all 18 brushes x {no symmetry, World X,
   Topological} x {base detail, layer} on a half-frozen relief sphere: every frozen
   vertex's position, base detail and layer offset bit-identical, while the same stroke
   without the mask moves some of them; a 0.25 mask scales a dab's motion to 0.75; the
@@ -1092,32 +1092,32 @@ keep-freeze-as-boundary (PRD M5), read it.
 the main window is made and again on every scale change (`VulkanViewport::scaleChanged`:
 `QWindow::screenChanged` and the `DevicePixelRatioChange` event), not only on a Freeze menu
 change: the renderer's default of 12 framebuffer pixels was wrong at any scale but 1, so
-`cre_smoke_freeze` failed 'show-overlay' at 150 %. `cre_smoke_freeze_scale2` runs the smoke at
+`cumadh_smoke_freeze` failed 'show-overlay' at 150 %. `cumadh_smoke_freeze_scale2` runs the smoke at
 `QT_SCALE_FACTOR=2`, since Linux xvfb runs at 1.
 
 ### ADR-015: image files through OpenImageIO in io only; images in core as a plain value
 
 **Status: accepted and implemented (2026-10-02, M4 slice 1).** PRD M4 reads and writes
 images everywhere: paint layers at 4 k / 8 k, UDIM aware; map extraction to "EXR/TIFF/
-PNG" with UDIM output; IBL from EXR; paint layers that survive `.cre` save/load
+PNG" with UDIM output; IBL from EXR; paint layers that survive `.cumadh` save/load
 bit-exactly (§8 stores them as EXR). M3's stamps and stencils were decoded with Qt's
-`QImage`, which reads no EXR and TIFF only with a plugin Cré does not deploy. Where the
+`QImage`, which reads no EXR and TIFF only with a plugin Cumadh does not deploy. Where the
 codec lives and what type images travel in is hard to reverse: bake and paint (engines,
 no Qt, PRD D4) will be written against that type, and every format choice reaches the
-`.cre` format.
+`.cumadh` format.
 
-- **One codec library, OpenImageIO, in `cre_io` only.** `io/image/image_io.h` reads and
+- **One codec library, OpenImageIO, in `cumadh_io` only.** `io/image/image_io.h` reads and
   writes EXR (32-bit float or half, ZIP or PIZ), TIFF (8/16-bit, float; ZIP), PNG
   (8/16-bit) and JPEG (8-bit), choosing the writer by extension and the reader by
-  content. OpenImageIO is linked `PRIVATE` by `cre_io`, and no `cre_io` header names
-  it, so the engines cannot reach it through the link graph (`cre_assert_no_image_codecs`
-  on `cre_core` and `cre_sculpt`) or by an include (`cmake/CheckHeadlessIncludes.cmake`,
+  content. OpenImageIO is linked `PRIVATE` by `cumadh_io`, and no `cumadh_io` header names
+  it, so the engines cannot reach it through the link graph (`cumadh_assert_no_image_codecs`
+  on `cumadh_core` and `cumadh_sculpt`) or by an include (`cmake/CheckHeadlessIncludes.cmake`,
   a ctest over `src/core`, `src/sculpt`, `src/bake` and `src/paint`: vcpkg's shared
   include folder would otherwise let core include `<OpenImageIO/...>` and link inside
-  any executable that also links `cre_io`). The app decodes stamps and stencils through
+  any executable that also links `cumadh_io`). The app decodes stamps and stencils through
   the same functions (`app/alpha_shelf.cpp`), so TIFF and EXR alphas work (§5) and
   `QImage` no longer reads image files.
-- **`cre::Image` in core (`core/image/image.h`).** Width, height, 1-4 interleaved
+- **`cumadh::Image` in core (`core/image/image.h`).** Width, height, 1-4 interleaved
   channels of one sample type (8-bit, 16-bit, 32-bit float), top row first, and a colour
   space tag (linear or sRGB). Samples live in a `std::variant` of three vectors rather
   than raw bytes, so each type is read through its own vector (no aliasing tricks).
@@ -1134,7 +1134,7 @@ no Qt, PRD D4) will be written against that type, and every format choice reache
   `colorInteropID`, TIFF's EXIF sRGB flag; untagged files are linear if float, sRGB if
   integer. TIFF has no linear tag, so a linear integer TIFF reads back as sRGB
   (documented in `image_io.h`; linear data belongs in EXR or float TIFF). OpenImageIO's
-  port at our vcpkg baseline requires OpenColorIO; Cré calls none of it.
+  port at our vcpkg baseline requires OpenColorIO; Cumadh calls none of it.
 - **UDIM** (`io/image/udim.h`): tile 1001 + u + 10 v, patterns with `<UDIM>` in the file
   name, discovery by listing the folder (four digits 1001-9999 in place of the token,
   byte for byte), ascending by tile.
@@ -1143,7 +1143,7 @@ no Qt, PRD D4) will be written against that type, and every format choice reache
   may not be linked below the app (PRD D4). Separate libraries per format (OpenEXR,
   libtiff, libpng) behind our own code: OpenImageIO is in the PRD's stack and RESEARCH
   §5, and wrapping three C APIs ourselves is the work it already does. An `Image` in
-  `io` instead of core: bake and paint are engines and may not depend on `cre_io`'s
+  `io` instead of core: bake and paint are engines and may not depend on `cumadh_io`'s
   link graph. Half as an in-memory type: it needs a half type in core for no gain until
   memory forces it (an 8 k RGBA float layer is 512 MB; revisit with paint layers).
 
@@ -1168,14 +1168,14 @@ Blender and Arnold, and a normal map against a reference bake. What surface the 
 written against, in which frame, and how a texel finds the high-resolution surface decide
 whether those can pass; all three are hard to change once maps exist in users' files.
 
-- **Module** (`src/bake`, target `cre_bake`, Qt- and Vulkan-free and in the isolation
+- **Module** (`src/bake`, target `cumadh_bake`, Qt- and Vulkan-free and in the isolation
   checks). A map is one `BakedTile` per UDIM tile (`baked_tile.h`): a core `Image`
-  (ADR-015; 32-bit float, linear) with the tile and a per-texel coverage. `cre_bake`
+  (ADR-015; 32-bit float, linear) with the tile and a per-texel coverage. `cumadh_bake`
   never links OpenImageIO: the app or a tool writes the `Image` with `io::writeImage`
   (EXR) to the tile's file named by `io/image/udim.h`. Entry point `bakeMaps(BakeInput, BakeSettings, BakeControl)` (`bake_maps.h`);
   `levelsInput` takes a target and a source level of one `MultiresMesh`.
 - **The target surface** (`target_surface.h`). With "Smooth Target Model" (Mudbox's
-  default, on) the target is subdivided by Cré's own Catmull-Clark (`subdivide()`,
+  default, on) the target is subdivided by Cumadh's own Catmull-Clark (`subdivide()`,
   ADR-008's rules) as many steps as the source level is above it, positions without any
   sculpted detail: the surface a renderer displaces when it subdivides the low mesh
   (Blender's Subdivision Surface modifier with Keep Corners UVs and the limit surface
@@ -1228,7 +1228,7 @@ whether those can pass; all three are hard to change once maps exist in users' f
 
 **Status: accepted and implemented (2026-10-02, M4 bake slice).** PRD §9 names vector
 displacement correctness the top risk and a release blocker; the PRD M4 must applies a
-Cré map in Blender (Cycles) and Maya (Arnold) with absolute-tangent settings and wants the
+Cumadh map in Blender (Cycles) and Maya (Arnold) with absolute-tangent settings and wants the
 high-resolution surface back within 0.5 % of its bounding-box diagonal. The space
 definitions are a file format: maps users export must keep meaning the same thing.
 
@@ -1246,7 +1246,7 @@ definitions are a file format: maps users export must keep meaning the same thin
   uses the interpolated tangent as is; the difference from the orthonormalised one is
   second order and bounded by the tests and by the measurements below.
 - **Tangent (relative).** Mudbox keeps its relative frame private and says not to use it
-  outside Mudbox ("apply the image at any scale to any random surface"). Cré's: d = R U
+  outside Mudbox ("apply the image at any scale to any random surface"). Cumadh's: d = R U
   + G s N + B V, with U, V the target triangle's dP/du, dP/dv and s = sqrt(|U x V|), so
   the stored numbers are in UV units and the same map scales with the surface: for
   stamps, stencils and Displacement Map -> Sculpt Layer, not for renderers.
@@ -1267,12 +1267,12 @@ definitions are a file format: maps users export must keep meaning the same thin
 ### ADR-019: paint layers as sparse 64 x 64 tiles per UDIM tile, painted per dab on the CPU
 
 **Status: accepted and implemented (2026-10-02, M4 paint engine slice; UI, viewport
-upload and the `.cre` container come later).** PRD M4: texture painting on the Mudbox
+upload and the `.cumadh` container come later).** PRD M4: texture painting on the Mudbox
 channels, paint layers with blend modes and opacity, projection, clone, dry brush and
 airbrush on the sculpt stroke pipeline and falloff curves, UV painting at 4 k / 8 k, UDIM
-aware, "8 k paint stroke latency <= 32 ms", "paint layers survive `.cre` save/load
+aware, "8 k paint stroke latency <= 32 ms", "paint layers survive `.cumadh` save/load
 bit-exactly"; MUDBOX_PARITY §7 (paint layers and their blend modes) and §9. Code:
-`src/paint/` (`cre_paint`, Qt-, Vulkan- and codec-free, on the include scan and both link
+`src/paint/` (`cumadh_paint`, Qt-, Vulkan- and codec-free, on the include scan and both link
 checks), tests `tests/paint/`, benchmark `tests/bench/paint_bench.cpp`. The number is
 provisional (the bake merge uses 016/017 and the PBR slice likely 018).
 
@@ -1358,7 +1358,7 @@ provisional (the bake merge uses 016/017 and the PBR slice likely 018).
   under the stack's memory cap (an 8 k stroke of the benchmark holds 27 MB), and two
   strokes on one layer merge into the older's befores and the newer's afters. Tile
   copies rather than per-texel deltas: a dab rewrites hundreds of thousands of texels.
-- **Persistence.** A layer becomes one `cre::Image` per UDIM tile it has paint in (its
+- **Persistence.** A layer becomes one `cumadh::Image` per UDIM tile it has paint in (its
   format and colour tag, unallocated tiles zero) and reads back allocating only tiles
   with non-zero bits; the metadata (channel, size, format, layers with id, name, opacity
   as the shortest round-tripping decimal, visibility, lock, blend, UDIM list, next id) is
@@ -1366,7 +1366,7 @@ provisional (the bake merge uses 016/017 and the PBR slice likely 018).
   for float ones, the formats ADR-015 keeps bit for bit; tests round-trip layers through
   images and through real PNG and EXR files at 8, 16 and 32 bits.
 - **Performance** (release, 16 threads on the shared development machine, no GPU upload;
-  `cre_paint_bench`: one 8 k UDIM tile on a 1 M-face plane with four UV islands framed in
+  `cumadh_paint_bench`: one 8 k UDIM tile on a 1 M-face plane with four UV islands framed in
   1920 x 1080, a 50-pixel brush, 200 Hz pen, spacing 0.1, five 216-dab strokes, Paint
   and Airbrush, two runs): a dab reaches about 420 k texels (the Paint Brush rewrites
   the 220 k whose mask grows); per dab p50 5.5-6.2 ms, p95 7.0-9.1 ms (Airbrush 6.4-6.8 /
@@ -1408,7 +1408,7 @@ provisional (the bake merge uses 016/017 and the PBR slice likely 018).
   MUDBOX_PARITY §3 lists Mirror among the sculpt tools' properties and §7 the freeze mask
   among sculpt features; neither says paint follows them (open for the side-by-side check).
   *One owner:* `PaintController::document` and `adoptDocument` hand the documents to a
-  project save or export and take a loaded project's (the `.cre` slice).
+  project save or export and take a loaded project's (the `.cumadh` slice).
 ### ADR-018: the material model, lit shading and how textures are bound
 
 **Status: accepted and implemented (2026-10-02, M4 PBR slice).** PRD M4: "Materials:
@@ -1500,7 +1500,7 @@ hard to reverse.
   normalize(t.x vT + t.y vB + t.z vN). Wired (M4 paint slice): `bake::MikkTangentGenerator`
   calls `bake::fanTriangles` and `computeMikkTangents` and gives each mesh corner its first
   triangle corner's tangent and sign; `main` registers it with `setTangentGenerator`. It
-  lives in `cre_bake` rather than `src/app` so the headless tests prove it equals the
+  lives in `cumadh_bake` rather than `src/app` so the headless tests prove it equals the
   bake's frames corner for corner. The built-in approximate generator is gone; without a
   registered generator meshes get no tangents (normal maps show unperturbed). Tangents are written by full
   uploads (each level shown); a vertex patch does not move them (they would need the faces'
@@ -1525,10 +1525,10 @@ hard to reverse.
   constant at every level and of a spot, the BRDF table against brute-force hemisphere
   integration (within 0.01), energy and mirror limits, texture data and mips, display
   vertices (islands, mirrored corners, patches to extras, `GpuMesh::patchWrites`). GPU:
-  `cre --smoke-pbr` (hotkey both ways with the matcap back pixel for pixel, constant-
+  `cumadh --smoke-pbr` (hotkey both ways with the matcap back pixel for pixel, constant-
   environment diffuse and split-sum pixels within 3 levels, a key light, freeze and stencil
   overlays over lit shading, two UDIM tiles sampled per pixel, the golden
-  `tests/golden/pbr_sphere.png`); `cre --bench-render --bench-shading lit
+  `tests/golden/pbr_sphere.png`); `cumadh --bench-render --bench-shading lit
   [--bench-textured]`.
 - **Measured** (release, RTX 3080 Laptop, 20 M triangles, 640 x 746 viewport with 4x MSAA,
   interleaved runs, other work on the machine): off-screen 247-257 fps matcap, 249-253 lit,
@@ -1550,32 +1550,32 @@ hard to reverse.
   View menu or paint mode) opens the Material and Lights panels in their place, in front,
   without taking the keyboard focus.
 
-### ADR-020: the .cre project format v1: a zip of a manifest, versioned blobs and images; levels rebuilt on load
+### ADR-020: the .cumadh project format v1: a zip of a manifest, versioned blobs and images; levels rebuilt on load
 
 **Status: accepted and implemented (2026-10-02, M4 export slice).** PRD D11 ("Versioned
-`.cre` project format from v1; never break backward reads"), PRD M4 must "Paint layers
-survive `.cre` save/load bit-exactly", PRD M6 (the full project format, autosave, the
+`.cumadh` project format from v1; never break backward reads"), PRD M4 must "Paint layers
+survive `.cumadh` save/load bit-exactly", PRD M6 (the full project format, autosave, the
 migration hook). M4 needs a project file before M6, so this is the minimal v1 that M6
-extends; whatever v1 writes must be readable for as long as Cré exists, which makes the
-layout the hardest thing in this slice to change. Code: `src/io/project/` (in `cre_io`),
-`app/project_controller.h`; tests `tests/io/project_test.cpp`, `cre --smoke-project`.
+extends; whatever v1 writes must be readable for as long as Cumadh exists, which makes the
+layout the hardest thing in this slice to change. Code: `src/io/project/` (in `cumadh_io`),
+`app/project_controller.h`; tests `tests/io/project_test.cpp`, `cumadh --smoke-project`.
 
-- **Container: zip through minizip-ng, in `cre_io` only.** §8's choice of a zip. minizip-ng
+- **Container: zip through minizip-ng, in `cumadh_io` only.** §8's choice of a zip. minizip-ng
   (zlib licence) is already built for OpenColorIO, which OpenImageIO requires, so it costs
   no new port; libzip (BSD-3) and miniz (MIT) were the alternatives in RESEARCH §5. Only
   `io/project/zip_archive.cpp` includes it (its low-level `mz_zip` API, no writer helpers:
-  no hash or NTFS-time extra fields), and nothing outside `cre_io` links it: a link-graph
+  no hash or NTFS-time extra fields), and nothing outside `cumadh_io` links it: a link-graph
   check on the engines and a ctest that scans `src/` and `tests/` for its headers. JSON
   entries are deflated; binary entries and images are stored (§8: "store, not deflate,
   for large blobs"; PNG and EXR are compressed already). Zip64 is chosen per entry from
   its size. Reading looks entries up by name only (never extracts to disk, so a hostile
   name goes nowhere), checks each entry's recorded size and its CRC-32, and caps what one
-  entry may allocate (JSON 64 MiB, blobs 8 GiB). JSON is Cré's own `core/json`
+  entry may allocate (JSON 64 MiB, blobs 8 GiB). JSON is Cumadh's own `core/json`
   (shortest round-trip numbers, so floats come back bit for bit); nlohmann/json was not
   needed.
 - **Layout v1** (`io/project/project.h`, `project_layout.h`):
   ```
-  manifest.json                      {"format": "cre-project", "version": 1, "objects": [...],
+  manifest.json                      {"format": "cumadh-project", "version": 1, "objects": [...],
                                       "lights": "lights.json", "camera": {...},
                                       "bookmarks": [{"slot": 3, "camera": {...}}]}
   lights.json                        the light rig (core/material/light_rig.h, its own version)
@@ -1593,7 +1593,7 @@ layout the hardest thing in this slice to change. Code: `src/io/project/` (in `c
   Every entry is named by the manifest, so a reader never guesses names. `<n>` is the
   object's position. Camera: focus, pivot, distance, yaw, pitch, field of view, clipping,
   projection.
-- **Blobs** (`project_blobs.h`): a 16-byte header ("CREB", a kind, the kind's own version,
+- **Blobs** (`project_blobs.h`): a 16-byte header (magic "CMDB", or "CREB" before ADR-033; a kind, the kind's own version,
   zero) and little-endian numbers, floats as their bits. MESH: counts, a flag word (bit 0
   UVs), positions, faces (first corner, corner count), corners, UVs per corner. OFFS: the
   vertex count and ADR-013's 64-vertex blocks, each stored when any of its values has a
@@ -1622,8 +1622,8 @@ layout the hardest thing in this slice to change. Code: `src/io/project/` (in `c
   8 bits sRGB (two layers, blend and opacity, two UDIM tiles), 16 bits (tile 1011) and float
   (-0.0 and a subnormal kept), every tile compared by bits.
 - **Versions and refusals.** The manifest's `version` is the file's; v1 readers refuse a
-  newer one with "written by a newer version of Cré (project format N; this version reads
-  formats up to 1). Update Cré to open it." A later reader adds its upgrade steps where
+  newer one with "written by a newer version of Cumadh (project format N; this version reads
+  formats up to 1). Update Cumadh to open it." A later reader adds its upgrade steps where
   `loadProject` notes it, oldest first, and keeps reading v1 (D11). Refused with a message
   naming the file and the entry: not a zip, truncated (anywhere), a checksum mismatch, no
   manifest, malformed JSON, another program's zip, a missing or mis-sized entry, a level
@@ -1654,9 +1654,9 @@ layout the hardest thing in this slice to change. Code: `src/io/project/` (in `c
   cannot overwrite it without its paint. New and Import clear paint the same way. The
   temporary holder this slice had (`ProjectController::paint(i)`, `setPaintSource`) is
   gone: no copy of a document exists outside `PaintController`. Tested in the real app by
-  `cre --smoke-paint` steps 8-14 (smoke_paint.h) and 15 mutants (docs/STATUS.md).
+  `cumadh --smoke-paint` steps 8-14 (smoke_paint.h) and 15 mutants (docs/STATUS.md).
 - **Not in v1:** brush presets and the stamp/stencil libraries (§8's `presets/`, M6),
-  object transforms (Cré has none yet), textures embedded in the file (a material's paths
+  object transforms (Cumadh has none yet), textures embedded in the file (a material's paths
   are saved as they are), autosave and crash recovery (M6). Bookmarks a file does not hold
   are left as they were when it opens.
 - **Bounded reading** (amended 2026-10-03, M4 review B1, F1, F2). Nothing is allocated from a
@@ -1666,7 +1666,7 @@ layout the hardest thing in this slice to change. Code: `src/io/project/` (in `c
   Catmull-Clark's exact refinement (`refinedCounts`, `levelCpuBytes`, `buildTransientBytes`, the
   shown level's BVH and GPU bytes): a file that needs more is refused with how much it needs
   and the limit ("it needs about N GB of memory to open (level k of "name"), more than this machine
-  allows (M GB: Cré's memory budget ...)"); a listed vertex count that disagrees and a level past 32-bit
+  allows (M GB: Cumadh's memory budget ...)"); a listed vertex count that disagrees and a level past 32-bit
   indices are refused there too. (A 2 kB file listing thirteen levels of one quad reached 12 GB
   before.) Blobs are read at the size their own head and the manifest call for
   (`ZipReader::readPrefix`, `readExact`): an archive that records another size is refused before
@@ -1676,13 +1676,13 @@ layout the hardest thing in this slice to change. Code: `src/io/project/` (in `c
   paint layers are one running account. Opening at a lower level was not offered: a file's
   higher levels hold detail a lower one cannot show, so the file is refused instead.
 
-### ADR-021: FBX export through Cré's own binary FBX 7.4 writer
+### ADR-021: FBX export through Cumadh's own binary FBX 7.4 writer
 
 **Status: accepted and implemented (2026-10-02, M4 export slice).** PRD M4 "Export OBJ/FBX
 with maps"; MUDBOX_PARITY §12 "Export: ... FBX (with materials + map references)". ufbx
 (ADR-007) only reads. Code: `src/io/export/` (`fbx_export.h`, `obj_export.h`,
 `export_scene.h`), `app/export_controller.h`; tests `tests/io/export_test.cpp`, the
-`cre_fbx_export_imports_in_blender` ctest.
+`cumadh_fbx_export_imports_in_blender` ctest.
 
 - **Own writer, not Assimp.** A hand-off FBX needs meshes with polygons and UVs, a material
   and texture references; that is about 500 lines (`fbx_export.cpp`) against Assimp (BSD-3,
@@ -1707,7 +1707,7 @@ with maps"; MUDBOX_PARITY §12 "Export: ... FBX (with materials + map references
 - **Checked.** ufbx reads the file back (`tests/io/export_test.cpp`): the mesh's positions,
   UVs and corners bit for bit through `io::loadFbxFile`, the material's name and colour, and
   each texture's relative and absolute file name. Blender 5.1.2 imports it (ctest
-  `cre_fbx_export_imports_in_blender`, label `blender`, skipped where Blender is absent):
+  `cumadh_fbx_export_imports_in_blender`, label `blender`, skipped where Blender is absent):
   one object of the right name, 49 vertices and 36 polygons at level 1 of a 3 x 3 grid,
   every position and per-corner UV within 1e-6, the material, and the diffuse texture on
   the Principled BSDF's Base Color, the normal map on Normal through a Normal Map node, the
@@ -1734,7 +1734,7 @@ with maps"; MUDBOX_PARITY §12 "Export: ... FBX (with materials + map references
 **Status: accepted and implemented (2026-10-02, M4 paint slice).** PRD M4 "8 k paint stroke
 latency <= 32 ms": an 8 k RGBA8 UDIM tile with its mips is 341 MB; re-uploading it per dab
 is out of the question, and the display must show exactly what the composite holds (the
-`.cre` and export write the composite, so the viewport must not differ from it).
+`.cumadh` and export write the composite, so the viewport must not differ from it).
 
 - **One image per painted UDIM tile, identity by object** (`render/live_texture.h`): a
   `LiveTexture` is a shape (side, texel format) shared by the paint side and the material
@@ -1766,12 +1766,12 @@ is out of the question, and the display must show exactly what the composite hol
   255 thresholds (no pow per texel; equal to the formula for every float, tested).
 - **Rejected.** Re-uploading a whole UDIM tile per batch (341 MB); generating mips on the
   GPU with `vkCmdBlitImage` (filtering is the driver's, not averaged in linear light for
-  sRGB, and not bit-exact with what `.cre` and export write); a dense CPU mirror of each
+  sRGB, and not bit-exact with what `.cumadh` and export write); a dense CPU mirror of each
   texture to copy regions from (another 341 MB per tile; the composite's sparse tiles and a
   128 x 128 pyramid of block values are enough); reading the composite on the render thread
   (it would need the mesh lock in the frame loop, which a level job may hold while it waits
   for the render thread).
-- **Measured:** docs/STATUS.md M4 paint slice (`cre --bench-paint`, `cre_paint_bench --batch`).
+- **Measured:** docs/STATUS.md M4 paint slice (`cumadh --bench-paint`, `cumadh_paint_bench --batch`).
 
 ### ADR-023: GPU texture painting, CPU tiles authoritative between strokes
 
@@ -1784,7 +1784,7 @@ the deterministic reference and the fallback. PRD D3 holds: Vulkan 1.3 core thro
 compute shaders only, on any 1.3 device (MoltenVK on Apple M2, lavapipe in the Linux tests).
 
 - **(a) Where the paint lives.** The CPU `PaintDocument` (ADR-019) stays the authority
-  between strokes: undo records, `.cre` save (ADR-020), export (ADR-021) and bake read it as
+  between strokes: undo records, `.cumadh` save (ADR-020), export (ADR-021) and bake read it as
   before. The GPU holds, per painted channel, a *tile pool*: one storage buffer of 64 x 64
   tiles in exactly the CPU tile's bytes (the stack's format: 8-bit sRGB or linear, 16-bit,
   float; 2 or 4 channels), used as a cache. The stroke worker (one writer, ADR-011) decides
@@ -1854,7 +1854,7 @@ compute shaders only, on any 1.3 device (MoltenVK on Apple M2, lavapipe in the L
   that does not know the channel's pool (it restarted), is refused and its readback reported
   failed at once, so nothing waits out its timeout for a lost job.
 - **(e) Pass rule** (pre-registered, before any measurement). On the RTX 3080 Laptop here,
-  release, machine idle, `cre --bench-paint 1000000` (1 M faces, one 8192 x 8192 Diffuse
+  release, machine idle, `cumadh --bench-paint 1000000` (1 M faces, one 8192 x 8192 Diffuse
   tile, Paint Brush 50 px, 200 Hz pen moving 10 px a sample, 10 strokes of 120 samples) at
   spacing 0.1 and at spacing 0.25, each run on the CPU path and on the GPU path interleaved
   (CPU, GPU, CPU, GPU per spacing): the GPU path **passes** if every GPU run's pen-sample to
@@ -1883,11 +1883,11 @@ compute shaders only, on any 1.3 device (MoltenVK on Apple M2, lavapipe in the L
   `GpuChannel`, so the engine drops the old ones). A job the engine refuses for the budget
   fails its readback as `Failure::Budget` and the fallback says so; after any refusal the
   channel's later works are refused until a fresh one, so nothing builds on paint the GPU never
-  did. Measured with `cre --paint-gpu-budget` (release, 8 k, 1 M faces, 10 strokes): at 2048 MB
+  did. Measured with `cumadh --paint-gpu-budget` (release, 8 k, 1 M faces, 10 strokes): at 2048 MB
   with the pool limit equal to the budget (a 4 GB card's shape), 512 MB and 512:256 MB, 0
   fallbacks and 0 refused jobs, undo bit-exact (the review's probe at 64 MB: 290 refused jobs);
   at 64 MB, where an 8 k stroke's 125 MB cannot fit, each stroke falls back once with the
-  budget message and no job is refused. `cre_paint_pool_equals_budget` checks the pool-equals-
+  budget message and no job is refused. `cumadh_paint_pool_equals_budget` checks the pool-equals-
   budget shape on every run. A channel's cache is shared, and a paint stroke holds the one it
   paints with (F3); a fallback marks every tile the GPU stroke touched dirty so the replay
   shows them all again (F4).
@@ -1908,7 +1908,7 @@ compute shaders only, on any 1.3 device (MoltenVK on Apple M2, lavapipe in the L
   Tiles stay in the pools between strokes until the CPU changes them (undo, redo, layer
   commands and loading invalidate the cache). Opacity and Incandescence, which no material
   shows, paint on the CPU.
-- **Equivalence (c), measured.** `cre --smoke-gpu-paint`, 64 cases (every brush, a stamp and
+- **Equivalence (c), measured.** `cumadh --smoke-gpu-paint`, 64 cases (every brush, a stamp and
   a stencil, in 8-bit sRGB, 8-bit two-channel, 16-bit, float and float two-channel; every blend
   mode in 8-bit sRGB and float; Paint and Airbrush on 64 islands shuffled in UV 1 texel apart;
   two fallbacks): on the RTX 3080 Laptop every layer and composite sample equals the CPU's bit
@@ -1933,15 +1933,15 @@ integration: target polycount, adaptive density, preserve sharp edges, symmetry,
 keep-freeze-as-boundary" and "Project multires detail from old mesh onto new remeshed base",
 with the musts "Remesh of a 2 M-tri scan to 20 k quads completes < 30 s; output >= 98 % quads;
 no non-manifold edges" and "Reprojected detail after remesh differs from source by < 0.2 %
-bbox diagonal". Cré extension: Mudbox has no remesher, so no MUDBOX_PARITY section applies.
+bbox diagonal". Cumadh extension: Mudbox has no remesher, so no MUDBOX_PARITY section applies.
 What a remesh does to an object's levels, layers, mask and paint, and how it is undone, are
 hard to change once users rely on them; the vendored solver's changes are hard to carry
-forward. Code: `src/remesh` (`cre_remesh`, Qt- and Vulkan-free, in the link-graph and include
+forward. Code: `src/remesh` (`cumadh_remesh`, Qt- and Vulkan-free, in the link-graph and include
 checks), `third_party/quadriflow`, `app/remesh_controller.h`, `app/remesh_dialog.h`; tests
-`tests/remesh` (16 cases, `[remesh]`), `cre_remesh_bench`, `cre --smoke-remesh`.
+`tests/remesh` (16 cases, `[remesh]`), `cumadh_remesh_bench`, `cumadh --smoke-remesh`.
 
-- **QuadriFlow, vendored** (`third_party/quadriflow`, `README.cre.md`, every change in
-  `patches/cre.patch`). Upstream's licence is BSD-3-Clause with the LBNL "Enhancements"
+- **QuadriFlow, vendored** (`third_party/quadriflow`, `README.cumadh.md`, every change in
+  `patches/cumadh.patch`). Upstream's licence is BSD-3-Clause with the LBNL "Enhancements"
   paragraph (RESEARCH §5 had said Apache-2; Blender's README says MIT). Only the remesher's
   files; LEMON 1.3.1's headers (BSL-1.0) header-only; Eigen from vcpkg with `EIGEN_MPL2_ONLY`.
   Changes: no Boost (Boykov-Kolmogorov from Blender's MIT adaptation of Boost.Graph's header:
@@ -1979,7 +1979,7 @@ checks), `third_party/quadriflow`, `app/remesh_controller.h`, `app/remesh_dialog
   follows it, not exactly on a curved border (QuadriFlow's integer solve places the loop's
   vertices; straight borders come out within 0.001 quad sides). *Adaptive density*: QuadriFlow's
   own adaptive mode follows only the field's bending and changed nothing measurable, and its
-  index map ignored the scale; Cré gives its scale solve a target from the relative curvature
+  index map ignored the scale; Cumadh gives its scale solve a target from the relative curvature
   (`core/mesh/freeze_mask.h`) smoothed over a quad's width (density 1 + curvature / mean, at most
   5, normalised so the face count stays near the target) and runs the index map with the scale:
   on a box, quads along the edges are 0.57 of the faces' in area (1.0 without).
@@ -2002,7 +2002,7 @@ checks), `third_party/quadriflow`, `app/remesh_controller.h`, `app/remesh_dialog
   levels reproduce the source level's surface, visible layers at their opacity included; the
   new mesh has no layers; hidden layers and the detail of levels above the source level are not
   carried over. Per-layer reprojection is deferred (TECHNICAL_DEBT TD-014). (2) *The freeze mask*
-  (Cré's mask, ADR-014) is carried: sampled at the new base from the source's nearest points,
+  (Cumadh's mask, ADR-014) is carried: sampled at the new base from the source's nearest points,
   then up the levels as every new level inherits it. (3) *Paint and UVs*: the new mesh has no
   UVs, so the object's paint is taken off with the old mesh and kept by the command; the UV
   slice's unwrap gives the new mesh UVs to paint on. (4) The dialog's note says all this, and
@@ -2020,12 +2020,12 @@ checks), `third_party/quadriflow`, `app/remesh_controller.h`, `app/remesh_dialog
   `LevelController::runMeshCommand` on the level worker under the lock, and the shown level
   uploaded whole. Refused while a stroke, a level command, undo or redo, or another job runs,
   and on a source level waiting to be re-smoothed.
-- **Measured** (`cre_remesh_bench`, release, Ryzen 7 5800H laptop, 8 cores / 16 threads, 32 GB;
+- **Measured** (`cumadh_remesh_bench`, release, Ryzen 7 5800H laptop, 8 cores / 16 threads, 32 GB;
   the generated 1 997 568-triangle scan to 20 000 quads): 18 828 quads, 0 triangles, 0
   non-manifold edges, 0 boundary edges; reprojected to 3 levels (1.2 M faces), the deviation
   from the scan both ways max 0.0054 %, mean 0.0003 % of the diagonal (must < 0.2 %: met); the
   quad remesh 31.1-32.3 s and 2.3 s more for the reprojection (must < 30 s: **not met on this
-  machine**; docs/STATUS.md M5 slice 1 says what would meet it). Before Cré's changes the same
+  machine**; docs/STATUS.md M5 slice 1 says what would meet it). Before Cumadh's changes the same
   run took 106 s on one thread.
 - **Rejected.** Blender's `extern/quadriflow` patch as a whole (its other changes come from a
   GPL project's tree; only the MIT-labelled max-flow header is taken). Push-relabel, Dinic and a
@@ -2048,7 +2048,7 @@ pre-coarsening, 675 k at 20 per quad, 576 k at 10 (200 k split up), and its inte
 it the decimation's own time is not won back (and small remeshes, the tests' among them, behave
 as before). Result: quad remesh 24.0-27.6 s in three loaded runs (of which decimation 2.9-3.6 s),
 detail against the full source max 0.0049 % (must < 0.2 %), 100 % quads, 0 non-manifold edges.
-`RemeshOptions::coarseTrianglesPerQuad = 0` turns it off (`cre_remesh_bench --coarse`).
+`RemeshOptions::coarseTrianglesPerQuad = 0` turns it off (`cumadh_remesh_bench --coarse`).
 Rejected: one priority queue of collapses (16 s for 2 M -> 400 k: a vertex collapsed onto
 repeatedly gathers a large fan, and every collapse recosts it); passes that also froze the
 moved vertex's neighbours (twice the passes, 4 s); vertex clustering (no error bound, does not
@@ -2062,9 +2062,9 @@ with margin, UDIM distribution, UV editor view (view-only in MVP)", with the mus
 test head: zero overlapping charts, stretch metric within xatlas defaults, symmetric halves
 mirrored when symmetry is on" (MUDBOX_PARITY §13: xatlas auto-UV supersedes Mudbox's Quick
 UV mapping dialog). Where UVs live, how they are saved and how they meet paint are hard to
-reverse. Code: `src/uv` (`cre_uv`, Qt- and Vulkan-free), `third_party/xatlas`,
+reverse. Code: `src/uv` (`cumadh_uv`, Qt- and Vulkan-free), `third_party/xatlas`,
 `app/uv_controller.h`, `app/uv_layout_dock.h`; tests `tests/uv/`,
-`tests/io/project_uv_test.cpp`, `cre --smoke-uv`.
+`tests/io/project_uv_test.cpp`, `cumadh --smoke-uv`.
 
 - **Where UVs live.** As before: one UV per corner of the base mesh (`Mesh::uvs`), and every
   level's UVs are what subdivision gives from the base's (ADR-008's face-varying rules,
@@ -2114,7 +2114,7 @@ reverse. Code: `src/uv` (`cre_uv`, Qt- and Vulkan-free), `third_party/xatlas`,
   base (after Delete Lower Levels) is ignored, not cleared, so undo makes it apply again.
   Measured on the test head (crown region): seam length 7.4 unpainted, 3.2 protected, 11.5
   attracted; a painted seam's 30 edges all cut.
-- **Saved in `.cre` format version 2** (amends ADR-020): an object's optional `uvControls`
+- **Saved in `.cumadh` format version 2** (amends ADR-020): an object's optional `uvControls`
   lists its painted masks as MASK blobs (`objects/<n>/uv_<mask>.f32`); the UVs themselves
   already travel in the base's MESH blob. Version 1 files read as before, with no controls
   (`A version 1 project still opens, with no UV controls`); a v1 reader refuses v2 files as
@@ -2157,13 +2157,13 @@ reverse. Code: `src/uv` (`cre_uv`, Qt- and Vulkan-free), `third_party/xatlas`,
 **Status: accepted and implemented (2026-10-03, M5 guides slice).** PRD M5: "Guide curves painted
 on surface → orientation-field constraints (Instant Meshes method); curve density influence",
 with the must "Guide curves visibly steer edge flow on the test head (loops around eyes/mouth) —
-visual golden test with reviewer sign-off". Cré extension: Mudbox has no remesher and no guide
+visual golden test with reviewer sign-off". Cumadh extension: Mudbox has no remesher and no guide
 curves, so no MUDBOX_PARITY section applies. Where curves live, what they are anchored to and
-how they enter the `.cre` format are hard to change once files hold them. Code:
+how they enter the `.cumadh` format are hard to change once files hold them. Code:
 `core/multires/guide_curves.h`, `core/undo/guide_commands.h`, `remesh/guide_field.h`,
 `remesh/quad_remesh.cpp` (`constrainToGuides`), `app/guide_controller.h`,
 `app/guide_stroke_job.h`, `io/project` (`GUID` blob); tests `[guides]` (11 cases),
-`cre --smoke-guides`, `tests/golden/guides_off.png` and `guides_on.png`.
+`cumadh --smoke-guides`, `tests/golden/guides_off.png` and `guides_on.png`.
 
 - **Storage: per object, anchored on the base.** `SceneObject::guides`: curves of
   `SurfaceAnchor {base face, corner, s, t}`: the level-1 child quad of the face's corner and a
@@ -2203,7 +2203,7 @@ how they enter the `.cre` format are hard to change once files hold them. Code:
   by up to that factor with the same weight and turns adaptive density on (ADR-024's target
   scale): at 3 times, edges near the curves 0.067 against 0.086 (2 000 quads, 1 678 faces
   against 1 415).
-- **`.cre`.** An optional per-object manifest key `guideCurves` {file, curves, points} naming
+- **`.cumadh`.** An optional per-object manifest key `guideCurves` {file, curves, points} naming
   `objects/<n>/guides.bin`, a `GUID` v1 blob (project_blobs.h). Read under ADR-020's bounded
   rules: its size from the manifest's counts (`readExact`), checked against the open's memory
   account before it is read, every point checked against the base; a set whose hash names another
@@ -2222,7 +2222,7 @@ how they enter the `.cre` format are hard to change once files hold them. Code:
   with guides against 23.7 s without (headless debug build, QuadriFlow optimised).
 - **Amendment, 2026-10-10 (Linux check): goldens per standard library.** QuadriFlow shuffles
   with `std::shuffle`, whose sequence each standard library defines for itself, so libstdc++ (and
-  libc++) give other quads from the same input and seed, and `cre_smoke_guides`' remeshed frames
+  libc++) give other quads from the same input and seed, and `cumadh_smoke_guides`' remeshed frames
   differ from the signed-off pair. Making the shuffle portable would change the Windows output
   and the signed-off goldens, so it stays. The two remeshed frames (`guides_off`, `guides_on`) are
   compared with their goldens in MSVC builds only (`_MSVC_STL_VERSION`); elsewhere those steps are
@@ -2237,16 +2237,16 @@ launch, sculpt, save, reopen — scripted smoke test"; PRD §5 "MSI (silent-inst
 network required". The users are students on managed Windows 11 lab fleets that IT deploys
 with SCCM or Intune: per-machine and silent. User decision (2026-10-09): unsigned for now,
 signing a later release step. The UpgradeCode and install layout are hard to change once
-machines have the product installed. Code: `cmake/CreInstall.cmake`, `packaging/windows/`
-(`cre.wxs`, `cre.ico`, `qt.conf`), `src/app/cre.rc`, `tools/package_windows.py`,
+machines have the product installed. Code: `cmake/CumadhInstall.cmake`, `packaging/windows/`
+(`cumadh.wxs`, `cumadh.ico`, `qt.conf`), `src/app/cumadh.rc`, `tools/package_windows.py`,
 `tools/gen_icon.py`, `tools/msi_smoke.ps1`; user documentation `docs/user/install-windows.md`.
 
 - **Staging through `cmake --install`.** The install rules lay out a flat, self-contained copy:
-  `cre.exe` at the root with everything beside it, as in the build tree, so the app's one
-  path lookup (`<dir of cre.exe>/assets`, `app/alpha_shelf.h`) is the same installed and built.
+  `cumadh.exe` at the root with everything beside it, as in the build tree, so the app's one
+  path lookup (`<dir of cumadh.exe>/assets`, `app/alpha_shelf.h`) is the same installed and built.
   Shaders (SPIR-V, `.spv.inc`) and translations (`.qm` under `:/i18n`) are compiled into the
   executable, so nothing else is found by path. The DLLs come from
-  `install(RUNTIME_DEPENDENCY_SET)`: resolved transitively from `cre.exe`'s imports in the
+  `install(RUNTIME_DEPENDENCY_SET)`: resolved transitively from `cumadh.exe`'s imports in the
   build output folder (the post-build step copies every DLL there) and Qt's bin folder,
   excluding System32, WinSxS, API sets and `vulkan-1.dll` (the GPU driver's). Qt's plugins
   are the two the build tree has always run with (`platforms/qwindows`,
@@ -2264,10 +2264,10 @@ machines have the product installed. Code: `cmake/CreInstall.cmake`, `packaging/
   Rejected: the VC++ merge modules (deprecated by Microsoft); the `vc_redist` bootstrapper
   (needs a WiX Burn bundle, a second package for IT to deploy, and an EXE instead of an MSI).
 - **WiX Toolset 5, per-machine.** `Scope="perMachine"` (ALLUSERS=1) into
-  `C:\Program Files\Cre`: an ASCII folder name, safe for every script and deployment tool,
-  while the product name, shortcut and Add/Remove Programs entry say "Cré" (code page 1252).
+  `C:\Program Files\Cumadh`: an ASCII folder name, safe for every script and deployment tool,
+  while the product name, shortcut and Add/Remove Programs entry say "Cumadh" (code page 1252).
   Files are harvested with WiX 5's `Files` element from the staging folder (no heat, no file
-  list to keep in step); `cre.exe` alone is authored so the shortcut and file type can name
+  list to keep in step); `cumadh.exe` alone is authored so the shortcut and file type can name
   it. Interactive installs use `WixUI_InstallDir` with the Apache-2.0 licence (LICENSE turned
   into RTF at build time). WiX is a build tool under MS-RL, never shipped (RESEARCH §5).
   Rejected: CPack's WIX generator (another layer over the same `.wxs`, with its own
@@ -2279,38 +2279,38 @@ machines have the product installed. Code: `cmake/CreInstall.cmake`, `packaging/
   any install replaces the installed copy, a same-version rebuild included (development
   builds; ICE61 warns about it, accepted), and a downgrade is refused. The MSI version is
   the CMake project version (major and minor below 256, patch below 65536, checked).
-- **Shell integration, no custom actions.** A Start-menu shortcut (all users), the `.cre`
-  type as ProgId `Cre.Project.1` whose open verb runs `cre.exe "%1"` (`main.cpp` opens a
-  `.cre` argument as a project, any other file is imported), Add/Remove Programs icon from
-  `cre.ico`. The shortcut's key path is an HKCU value because ICE38/43/57 treat the Start
+- **Shell integration, no custom actions.** A Start-menu shortcut (all users), the `.cumadh`
+  type as ProgId `Cumadh.Project.1` whose open verb runs `cumadh.exe "%1"` (`main.cpp` opens a
+  `.cumadh` argument as a project, any other file is imported), Add/Remove Programs icon from
+  `cumadh.ico`. The shortcut's key path is an HKCU value because ICE38/43/57 treat the Start
   menu as profile data. Nothing runs at install time beyond Windows Installer's standard
   actions, and nothing needs the network.
-- **Icon.** `tools/gen_icon.py` draws Cré's own icon (a shaded lump of clay) procedurally
-  into `cre.ico`; `src/app/cre.rc` embeds it in `cre.exe` as `IDI_ICON1`, which Qt also uses
+- **Icon.** `tools/gen_icon.py` draws Cumadh's own icon (a shaded lump of clay) procedurally
+  into `cumadh.ico`; `src/app/cumadh.rc` embeds it in `cumadh.exe` as `IDI_ICON1`, which Qt also uses
   as the default window icon.
 - **Verification.** `tools/msi_smoke.ps1` installs silently, checks files, shortcut, file type
-  and Add/Remove Programs entry, runs the installed `cre.exe` with only Windows' folders on
+  and Add/Remove Programs entry, runs the installed `cumadh.exe` with only Windows' folders on
   PATH under `--smoke`, `--smoke-render`, `--smoke-concurrency`, `--smoke-tablet`,
   `--smoke-project` and the two-process `--smoke-workflow` / `--smoke-workflow-reopen` pair
-  (import, Shift+D, Sculpt strokes, Save, quit; a second process opens the same `.cre` from
+  (import, Shift+D, Sculpt strokes, Save, quit; a second process opens the same `.cumadh` from
   the command line and compares a fingerprint of every level; added in M6 slice 2) (Qt test
-  locations, so `%LOCALAPPDATA%\Cre` stays untouched, which it checks), then uninstalls and
+  locations, so `%LOCALAPPDATA%\Cumadh` stays untouched, which it checks), then uninstalls and
   checks everything is gone. The run on a fresh lab image is TD-023 (its kit:
-  `packaging/windows/sandbox`). Signing (Authenticode on `cre.exe` and the MSI, with a
+  `packaging/windows/sandbox`). Signing (Authenticode on `cumadh.exe` and the MSI, with a
   timestamp) is TD-024.
 
 ### ADR-028: autosave, crash recovery and the project migration hook
 
-**Status: accepted (2026-10-09, M6 autosave slice).** PRD M6 deliverables "`.cre` project
+**Status: accepted (2026-10-09, M6 autosave slice).** PRD M6 deliverables "`.cumadh` project
 format with versioned schema and migration hook" and "Autosave + crash recovery"; PRD §5
-Stability; TD-003. Cré extension where Mudbox has no counterpart (MUDBOX_PARITY specifies no
+Stability; TD-003. Cumadh extension where Mudbox has no counterpart (MUDBOX_PARITY specifies no
 autosave or recovery behaviour). The students this is for work on shared lab PCs where a crash,
 a forced log-off or a killed process must not cost the session. Where autosaves live, what a
 session marker means and how old files are upgraded are hard to change once users depend on
 them. Code: `io/project/project_snapshot.h`, `io/project/project_migrate.h`,
 `app/autosave_controller.h`, `app/recovery.h`, `app/recovery_dialog.h`,
-`platform/crash_handler*.cpp`; tests `[migrate]`, `[autosave]`, `cre_crash_recovery`,
-`cre --smoke-autosave`.
+`platform/crash_handler*.cpp`; tests `[migrate]`, `[autosave]`, `cumadh_crash_recovery`,
+`cumadh --smoke-autosave`.
 
 - **Migration hook** (`project_migrate.h`). After the manifest is read (under ADR-020's 64 MiB
   JSON cap) and its version checked, `migrateManifest` runs every step from the file's version
@@ -2336,7 +2336,7 @@ them. Code: `io/project/project_snapshot.h`, `io/project/project_migrate.h`,
 - **A consistent snapshot without holding strokes up.** The snapshot is taken on the UI thread,
   which is where strokes and commands start, so none can start while it is taken; it also takes
   the viewport's mesh lock (`try_lock_for` 100 ms, else retry) against the render thread's
-  start-up upload. `io::snapshotProject` copies only what a `.cre` stores: the base's positions,
+  start-up upload. `io::snapshotProject` copies only what a `.cumadh` stores: the base's positions,
   faces, corners, UVs and mask (not its adjacency), each level's detail, sculpt layers and
   freeze mask, the UV controls, guide curves that still match the base, materials, the light
   rig, the camera, bookmarks, and each paint layer as its UDIM images (`layerToImages`).
@@ -2350,21 +2350,21 @@ them. Code: `io/project/project_snapshot.h`, `io/project/project_migrate.h`,
   autosave (docs/STATUS.md has the measurement at a large level).
 - **The same writer, written atomically.** `saveProject` is now "view the live scene, then write
   its entries"; an autosave is "copy, then write the same entries" (`io::writeProjectSnapshot`),
-  so an autosave is an ordinary `.cre` that Open reads. It runs on its own thread
+  so an autosave is an ordinary `.cumadh` that Open reads. It runs on its own thread
   (`runCatching`, no progress dialog, nothing modal) and goes through ADR-020's `<file>.tmp` and
   rename, so a crash mid-write leaves the previous autosave intact; the temporary file is flushed
   to the disk before the rename (`platform/file_sync.h`; amended at the review fix pass, F1), so
   a crash of the OS just after cannot leave a renamed copy with unwritten blocks. Undo, the clean marker and
   the window's modified mark are untouched. The status bar says "Autosaved <name> at <time>" or
   why it failed (it retries at the next tick).
-- **Where the files live.** `<data>` is `QStandardPaths::AppLocalDataLocation` (%LOCALAPPDATA%\Cre
+- **Where the files live.** `<data>` is `QStandardPaths::AppLocalDataLocation` (%LOCALAPPDATA%\Cumadh
   on Windows), or the folder given by `--profile <dir>` (tests and manual checks run in a
   scratch profile, never in the user's; the preferences then live in `<dir>/config`):
   ```
   <data>/sessions/<session>.lock                   the running session (QLockFile)
   <data>/autosave/<session>/<scene>/scene.json      {"name", "source", "sourceModified" (ms)}
-  <data>/autosave/<session>/<scene>/autosave-<sequence>.cre   000001, 000002, ...
-  <data>/crashes/cre-<n>-<UTC time>-<pid>.dmp       Windows minidump (.txt report on POSIX); numbered, the last few kept
+  <data>/autosave/<session>/<scene>/autosave-<sequence>.cumadh   000001, 000002, ...
+  <data>/crashes/cumadh-<n>-<UTC time>-<pid>.dmp       Windows minidump (.txt report on POSIX); numbered, the last few kept
   ```
   `<session>` is the start time and the process id; `<scene>` is the file's base name and a hash
   of its absolute path, or `<name>-<n>` for an unsaved scene: its shown name, such as an
@@ -2375,7 +2375,7 @@ them. Code: `io/project/project_snapshot.h`, `io/project/project_migrate.h`,
   the last 10 crash files are kept. `--profile` covers every per-user location: preferences,
   hotkeys, brush presets and the user's stamp and stencil folders all go through
   `configDirectory()` (F3). An autosave never goes near the user's
-  `.cre`: its path is always inside `<data>/autosave`.
+  `.cumadh`: its path is always inside `<data>/autosave`.
 - **Session marker and recovery** (`app/recovery.h`). At start-up a session takes a `QLockFile`
   in `<data>/sessions/` (pid, host and application name inside) and holds it. A clean exit
   (the window closed, Quit, or a scripted run's end) deletes the session's autosave folder, then
@@ -2397,12 +2397,12 @@ them. Code: `io/project/project_snapshot.h`, `io/project/project_migrate.h`,
   reads, so a copy left torn falls back to the one before it (F1). A session that cannot take its
   marker autosaves nothing and says so once in the status bar (F4). Scripted runs other than the autosave and crash tests take no session and
   offer nothing, so a crashed test cannot put a prompt in front of another.
-- **The prompt** (`RecoveryDialog`, non-modal, shown once the window is up): "Cré did not close
+- **The prompt** (`RecoveryDialog`, non-modal, shown once the window is up): "Cumadh did not close
   properly last time", a keyboard-navigable list of the copies (name, time), **Recover**
   (default), **Discard** and **Later** (Escape), every string `tr()`-wrapped, with accessible
   names. Recover asks Save / Don't Save / Cancel first if the current scene has changes, then
   opens the copy as an untitled scene called "<name> (recovered)", marked modified, with no file,
-  so Save goes to Save As and the user's own `.cre` is only replaced if they choose it. The
+  so Save goes to Save As and the user's own `.cumadh` is only replaced if they choose it. The
   recovered folders are deleted at this session's clean exit (a crash meanwhile offers them
   again). Discard deletes the selected copy only, after a confirmation that names it (Cancel is
   the default and the Escape answer); the prompt stays open on the others and closes when none
@@ -2415,10 +2415,10 @@ them. Code: `io/project/project_snapshot.h`, `io/project/project_migrate.h`,
   a stack overflow still gets one; then the stderr line as before, and Windows Error Reporting
   carries on. POSIX: the signal handler writes the same line to stderr and a short text report
   (the signal's name) to a file opened with async-signal-safe calls, then re-raises; the OS's
-  core dump or macOS crash report stays the full record (TD-030). `cre --crash-test` autosaves a
-  generated scene and faults on purpose; `cre_crash_recovery` (ctest, no GPU) runs it in a
+  core dump or macOS crash report stays the full record (TD-030). `cumadh --crash-test` autosaves a
+  generated scene and faults on purpose; `cumadh_crash_recovery` (ctest, no GPU) runs it in a
   scratch profile, expects the abnormal exit, the dump and the stale marker, then runs
-  `cre --recover-test`, which finds the orphaned copy, opens it without UI and compares every
+  `cumadh --recover-test`, which finds the orphaned copy, opens it without UI and compares every
   level bit for bit with the scene the first process autosaved.
 
 ### ADR-029: macOS and Linux packaging; no `.mud` import
@@ -2430,25 +2430,25 @@ public format knowledge only; if not feasible, document an OBJ + layer-export mi
 User decision (2026-10-09): prepare the DMG and notarisation scripts; the user runs them on a
 Mac with their own Apple ID (no Mac here; CI paused for billing). The bundle identifier, the
 layouts and the signing set-up are hard to change once machines have the app. Code:
-`cmake/CreInstall.cmake` (per-layout destinations), `cmake/CreInstallMacOS.cmake`,
-`cmake/CreInstallLinux.cmake`, `cmake/triplets/{arm64,x64}-osx-dynamic-package.cmake`,
-`packaging/macos/` (`Info.plist.in`, `fixup_bundle.cmake`, `cre.entitlements`,
-`MoltenVK_icd.json`, `qt.conf`, `cre.icns`), `packaging/linux/` (`cre.desktop`, `cre-mime.xml`,
-`qt.conf`, `cre.png`), `tools/package_macos.sh`, `tools/package_linux.sh`, `tools/gen_icon.py`,
+`cmake/CumadhInstall.cmake` (per-layout destinations), `cmake/CumadhInstallMacOS.cmake`,
+`cmake/CumadhInstallLinux.cmake`, `cmake/triplets/{arm64,x64}-osx-dynamic-package.cmake`,
+`packaging/macos/` (`Info.plist.in`, `fixup_bundle.cmake`, `cumadh.entitlements`,
+`MoltenVK_icd.json`, `qt.conf`, `cumadh.icns`), `packaging/linux/` (`cumadh.desktop`, `cumadh-mime.xml`,
+`qt.conf`, `cumadh.png`), `tools/package_macos.sh`, `tools/package_linux.sh`, `tools/gen_icon.py`,
 `src/platform/vulkan_environment_apple.cpp`, `src/app/alpha_shelf.cpp`; user documentation
 `docs/user/install-macos.md`, `docs/user/install-linux.md`, `docs/user/migrating-from-mudbox.md`.
 
 - **One install tree per platform, from `cmake --install`,** as on Windows (ADR-027): Windows
-  flat (unchanged, its staged file list identical), macOS a `Cre.app` bundle, Linux an FHS tree
+  flat (unchanged, its staged file list identical), macOS a `Cumadh.app` bundle, Linux an FHS tree
   that is an AppDir's `usr/`. The app finds its assets beside the executable, in the bundle's
-  `Contents/Resources/assets` or in `<prefix>/share/cre/assets` (`defaultAssetsDirectory`, three
+  `Contents/Resources/assets` or in `<prefix>/share/cumadh/assets` (`defaultAssetsDirectory`, three
   candidates, no OS switch).
-- **macOS: the bundle is assembled by install rules,** not by building `cre` as a
+- **macOS: the bundle is assembled by install rules,** not by building `cumadh` as a
   `MACOSX_BUNDLE`, so the build tree and every ctest run stay as they were. `Info.plist` from a
-  template (identifier `com.fiavaion.cre`, the CMake project version, `LSMinimumSystemVersion`
-  from `CMAKE_OSX_DEPLOYMENT_TARGET` 14.0, the `.cre` type exported as
-  `com.fiavaion.cre.project` conforming to `public.data` only, so Archive Utility leaves projects
-  alone). The dylibs come from `RUNTIME_DEPENDENCY_SET` over `cre` and Qt's Cocoa and macOS-style
+  template (identifier `com.fiavaion.cumadh`, the CMake project version, `LSMinimumSystemVersion`
+  from `CMAKE_OSX_DEPLOYMENT_TARGET` 14.0, the `.cumadh` type exported as
+  `com.fiavaion.cumadh.project` conforming to `public.data` only, so Archive Utility leaves projects
+  alone). The dylibs come from `RUNTIME_DEPENDENCY_SET` over `cumadh` and Qt's Cocoa and macOS-style
   plugins (`install(IMPORTED_RUNTIME_ARTIFACTS)`), resolved through their build-tree LC_RPATHs
   with vcpkg's `lib` as the fallback; the system's (`/usr/lib`, `/System/Library`) are left out.
   `packaging/macos/fixup_bundle.cmake` then points every reference into `Contents/Frameworks`
@@ -2458,7 +2458,7 @@ layouts and the signing set-up are hard to change once machines have the app. Co
   Rejected: macdeployqt (vcpkg's Qt has none, as with windeployqt); CMake's BundleUtilities
   `fixup_bundle` (its own library search, weak `@rpath` handling); CPack's DragNDrop generator
   (another layer; signing and notarisation happen outside it anyway).
-- **Two DMGs, not a universal one.** `Cre-<v>-macos-arm64.dmg` and `-x86_64.dmg`, each a
+- **Two DMGs, not a universal one.** `Cumadh-<v>-macos-arm64.dmg` and `-x86_64.dmg`, each a
   separate build in `build/macos-<arch>-package` with its own `vcpkg_installed` and a
   release-only packaging triplet that builds every library for macOS 14
   (`VCPKG_OSX_DEPLOYMENT_TARGET`) and finds the MoltenVK header in either Homebrew prefix. The
@@ -2471,8 +2471,8 @@ layouts and the signing set-up are hard to change once machines have the app. Co
 - **Vulkan bundled.** macOS has no Vulkan: `Contents/Frameworks` carries the Khronos loader
   (`libvulkan.1.dylib`) and MoltenVK (`libMoltenVK.dylib`), both Apache-2.0, from the LunarG
   Vulkan SDK (`VULKAN_SDK`; preferred: universal and built for old macOS versions) or Homebrew
-  (`vulkan-loader`, `molten-vk`), overridable with `CRE_MACOS_VULKAN_LIBRARY_DIR`; configuring and
-  building need neither, only an install stops without them. Cré's own
+  (`vulkan-loader`, `molten-vk`), overridable with `CUMADH_MACOS_VULKAN_LIBRARY_DIR`; configuring and
+  building need neither, only an install stops without them. Cumadh's own
   `Resources/vulkan/icd.d/MoltenVK_icd.json` (`library_path` relative to the manifest,
   `is_portability_driver`) is where the loader looks inside a bundle. Qt opens the loader by its
   bare name, which `dlopen` never looks for in a bundle, so `prepareVulkanEnvironment()` sets
@@ -2485,18 +2485,18 @@ layouts and the signing set-up are hard to change once machines have the app. Co
   app, with `codesign --options runtime --timestamp` and the Developer ID the user names (never
   `--deep`); entitlements deliberately empty (no JIT: MoltenVK compiles through Metal; no
   `disable-library-validation`: every library is in the bundle under the same Team ID); the DMG
-  (`hdiutil`, Cre.app plus an Applications link, ASCII volume name) signed too; `xcrun notarytool
+  (`hdiutil`, Cumadh.app plus an Applications link, ASCII volume name) signed too; `xcrun notarytool
   submit --wait` with a keychain profile (credentials never pass through the script; Apple's log
   saved on rejection); `xcrun stapler staple` on the DMG; verified with `spctl --assess` for the
-  DMG and the app and by `cre --smoke` from the mounted image. `--ad-hoc` makes a local test
+  DMG and the app and by `cumadh --smoke` from the mounted image. `--ad-hoc` makes a local test
   build, `--dry-run` prints the commands. QuadriFlow stays single-threaded on macOS (no libomp,
   TD-015).
-- **Linux: an AppImage by linuxdeploy.** The install rules lay out `bin/cre` with a `qt.conf`,
+- **Linux: an AppImage by linuxdeploy.** The install rules lay out `bin/cumadh` with a `qt.conf`,
   Qt's xcb plugin in `plugins/platforms`, the desktop entry, a 256 px icon and the
-  `application/x-cre` MIME type (a subclass of `application/zip`); linuxdeploy adds the libraries
-  `cre` and the plugin need (`--deploy-deps-only` for the plugin) except those on its exclude list
+  `application/x-cumadh` MIME type (a subclass of `application/zip`); linuxdeploy adds the libraries
+  `cumadh` and the plugin need (`--deploy-deps-only` for the plugin) except those on its exclude list
   and the Vulkan loader, which must be the system's (it finds the GPU driver's ICD); AppRun is
-  linuxdeploy's link to `usr/bin/cre`, as nothing needs setting first. The script then checks
+  linuxdeploy's link to `usr/bin/cumadh`, as nothing needs setting first. The script then checks
   that every ELF file in the AppDir resolves without the build machine's folders. The glibc
   baseline is the build machine's. Rejected: linuxdeploy-plugin-qt (needs the shipped Qt's
   `qmake` and picks its own plugin set); bundling the Vulkan loader; Flatpak, Snap or
@@ -2504,7 +2504,7 @@ layouts and the signing set-up are hard to change once machines have the app. Co
 - **No `.mud` import.** `.mud` is Mudbox's undocumented binary format: Autodesk publishes no
   specification and no SDK reads it, and no open-source reader exists, so the only route would be
   reverse engineering, which CLAUDE.md excludes. Instead `docs/user/migrating-from-mudbox.md`
-  documents the path through files both programs read, limited to what Cré does today: import the
+  documents the path through files both programs read, limited to what Cumadh does today: import the
   highest level as OBJ (keeps shape, UVs and so the textures, which load into material channels
   as EXR/TIFF/PNG), or import it and Remesh with levels rebuilt (levels back; new topology and
   UVs). The gaps (a mesh as a level of an open model, a mesh or displacement map as a sculpt
@@ -2525,7 +2525,7 @@ scene without documentation (usability test, n ≥ 3)". The guide's format and i
 and the first-run flag, are hard to change once lab images and students' settings carry them.
 Code: `src/app/help/` (`docs_locator`, `help_browser`, `hotkey_sheet`, `tutorial_steps`,
 `tutorial_controller`, `tutorial_dock`), `src/app/main_window_help.cpp`,
-`src/app/smoke_tutorial.cpp`, `cmake/CreInstall.cmake`, `cmake/CheckHotkeysDoc.cmake`,
+`src/app/smoke_tutorial.cpp`, `cmake/CumadhInstall.cmake`, `cmake/CheckHotkeysDoc.cmake`,
 `tools/gen_tutorial_scene.py`, `assets/tutorial/`, `docs/user/`, `tests/app/`.
 
 - **The guide is plain Markdown in `docs/user/`, shown by Qt.** Help > User Guide (F1) and Help >
@@ -2536,14 +2536,14 @@ Code: `src/app/help/` (`docs_locator`, `help_browser`, `hotkey_sheet`, `tutorial
   LESSON-BUILD-024, and `.qch` needs a build step); a web page (labs may be offline). English only
   for now (TD-041).
 - **Installed beside the assets, found the same way.** `docs/user/` goes to `<exe>/docs`
-  (Windows and every build tree, by a post-build copy), `Cre.app/Contents/Resources/docs` and
-  `<prefix>/share/cre/docs`; `findDocsDirectory` tries the three relative to the executable (the
+  (Windows and every build tree, by a post-build copy), `Cumadh.app/Contents/Resources/docs` and
+  `<prefix>/share/cumadh/docs`; `findDocsDirectory` tries the three relative to the executable (the
   folder must hold `index.md`) and falls back to the source tree, as `defaultAssetsDirectory`
   does. The MSI picks the folder up with the rest of the staging tree (`package_windows.py`
   requires `docs/index.md` and `docs/hotkeys.md`).
-- **The hotkey cheat sheet is generated.** `cre --write-hotkeys-doc <file>` builds the main
+- **The hotkey cheat sheet is generated.** `cumadh --write-hotkeys-doc <file>` builds the main
   window without showing it or starting Vulkan and writes every registered command's default key
-  by menu, with a column against MUDBOX_PARITY §8; the ctest `cre_hotkeys_doc_is_current` fails
+  by menu, with a column against MUDBOX_PARITY §8; the ctest `cumadh_hotkeys_doc_is_current` fails
   when `docs/user/hotkeys.md` differs. Keys that are platform standards (Quit) are described in
   words so the page is one file for all systems.
 - **The tutorial watches real state.** Eight steps (navigate; Sculpt brush size and strength;
@@ -2557,16 +2557,16 @@ Code: `src/app/help/` (`docs_locator`, `help_browser`, `hotkey_sheet`, `tutorial
   steps' single-key hotkeys (B, M, X, P, Space) keep reaching the window.
 - **The tutorial scene is a generated, shipped OBJ** (`assets/tutorial/tutorial_head.obj`,
   `tools/gen_tutorial_scene.py`): the remesher's test head with UVs, so painting needs no Auto UV
-  step. Rejected: a shipped `.cre` (binary, regenerated on every schema change); generating the
+  step. Rejected: a shipped `.cumadh` (binary, regenerated on every schema change); generating the
   head in the app (no UVs without running Auto UV).
 - **First run is a flag in `preferences.ini`** (`tutorial/firstRunDone`), set when the tutorial
   starts on a launch with no file argument; Help > Start Tutorial runs it again (resuming a
   closed, unfinished tutorial; Restart begins again after offering to save). Scripted runs use
   Qt's test locations, so the smoke never touches a user's flag.
 
-Verified: `cre_app_tests` (step rules, the three layouts, every link in the guide resolving,
+Verified: `cumadh_app_tests` (step rules, the three layouts, every link in the guide resolving,
 every page reachable from the index, the guide window following each link), the hotkey-sheet
-ctest, and `cre --smoke-tutorial` (gpu): first run, the panel's names and the window's keyboard
+ctest, and `cumadh --smoke-tutorial` (gpu): first run, the panel's names and the window's keyboard
 checks with the panel shown (`smoke_ui_checks.h`), Skip and Back, all eight steps through real actions and synthetic input, the last page, and every page
 the index links to opened from Help > User Guide in the build tree.
 ### ADR-031: a displacement or vector displacement map imported as a sculpt layer
@@ -2575,17 +2575,17 @@ the index links to opened from Help > User Guide in the build tree.
 MUDBOX_PARITY §6 lists "Displacement Map → Sculpt Layer" (a scalar or vector map applied back
 to a level as a new layer) as a must, and it is the cheapest of the Mudbox migration gaps
 (TD-039; user decision 2026-10-10). What surface a map is read against, in which frame, and how
-seams and levels are treated decide whether Cré's own maps and Mudbox's come back as the detail
+seams and levels are treated decide whether Cumadh's own maps and Mudbox's come back as the detail
 they hold; they are hard to change once users rely on imported layers. Code:
 `src/bake/displacement_layer.{h,cpp}` (the offsets and the `ImportLayerCommand`),
 `src/io/image/image_tiles.{h,cpp}` (one image or a UDIM set within a memory budget),
 `src/app/displacement_import_{controller,dialog}.{h,cpp}` (Mesh > Import Displacement Map as
 Layer…); tests `tests/bake/displacement_layer_test.cpp`, `tests/io/image_tiles_test.cpp`, and
-`cre --smoke-project` steps 6.
+`cumadh --smoke-project` steps 6.
 
 - **The inverse of extraction, with its conventions (ADR-016, ADR-017).** The map is read against
   the surface it was extracted against: level B ("Map made on level", 0 by default, as Mudbox
-  and Cré extract) subdivided to the chosen level L by Cré's own Catmull-Clark, UVs smoothed or
+  and Cumadh extract) subdivided to the chosen level L by Cumadh's own Catmull-Clark, UVs smoothed or
   linear as at extraction (`buildTargetSurface`). That surface has level L's topology vertex for
   vertex (checked: corners equal), so each vertex reads the map at its own UVs; no ray casting
   and no search distance.
@@ -2595,7 +2595,7 @@ Layer…); tests `tests/bake/displacement_layer_test.cpp`, `tests/io/image_tiles
   unit angle-weighted vertex normal (the normal extraction measured h along). Vector:
   `decodeVectorDisplacement` in that corner's frame (its MikkTSpace tangent and sign and the
   vertex normal for Absolute Tangent; its first triangle's dP/du, dP/dv for Relative Tangent;
-  Object as is; World through the object's transform, which in Cré is the identity, so the
+  Object as is; World through the object's transform, which in Cumadh is the identity, so the
   dialog offers "object or world"). Channel order is ADR-017's (red tangent, green normal, blue
   bitangent: Mudbox's layout); no swizzle or flip options yet (TD-051).
 - **Seams: the mean of the sides.** A vertex's distinct (UV, tile) corners are averaged; inside an
@@ -2637,8 +2637,8 @@ Layer…); tests `tests/bake/displacement_layer_test.cpp`, `tests/io/image_tiles
 **Status: accepted (2026-10-10, M6 final regression fix).** ADR-006 kept FIFO presentation with
 two frames in flight and let present pace the render thread. The final regression audit found
 both latency musts failing end to end on the work desktop (RTX 5070 Ti, 120 Hz screens):
-`cre --bench-stroke 5000000` pen sample to frame submitted p95 32.6-42.9 ms (PRD M2: 16 ms;
-the stroke worker's own part 6.3-12.6 ms) and `cre --bench-paint 1000000` p95 33.5-41.8 ms at
+`cumadh --bench-stroke 5000000` pen sample to frame submitted p95 32.6-42.9 ms (PRD M2: 16 ms;
+the stroke worker's own part 6.3-12.6 ms) and `cumadh --bench-paint 1000000` p95 33.5-41.8 ms at
 spacing 0.1 (PRD M4: 32 ms; the GPU paint job about 1 ms). The time went to the render thread
 waiting on the display (`renderThreadWaitMs` p95 28-35 ms): a patch that arrives while the
 thread is blocked in a FIFO present or acquire, or just after it latched the frame's patches,
@@ -2719,7 +2719,7 @@ Options weighed (each feature-detected; Vulkan's FIFO is the one mode every devi
   oversleeps (review B1). On the work desktop the NVIDIA driver still raises it, so there the
   benchmarks cannot show the difference; the unit test above does.
 - **Measured** (work desktop: RTX 5070 Ti, a 4 k screen at 120 Hz, release, three clean runs each,
-  no other `cre.exe` running; pen sample to submission of the frame that shows it, p95 in ms):
+  no other `cumadh.exe` running; pen sample to submission of the frame that shows it, p95 in ms):
 
   | Benchmark | Before (FIFO, 2 in flight) | After (MAILBOX, paced, 1 in flight while stroking) | After, paced as 60 Hz (`--pace-hz 60`) | After, forced FIFO |
   |---|---|---|---|---|
@@ -2738,7 +2738,7 @@ Options weighed (each feature-detected; Vulkan's FIFO is the one mode every devi
   after (the benchmark asks for the next frame when one is presented). The picture reaches the
   screen at the next refresh after its frame finishes, at most one refresh later.
 - **Measured again after the review fix pass** (timer resolution request, `BenchPenClock`; same
-  desktop, release, three clean runs each after 30 s with no other `cre.exe`; p95 ms):
+  desktop, release, three clean runs each after 30 s with no other `cumadh.exe`; p95 ms):
 
   | Benchmark | 4 k at 120 Hz, MAILBOX | Real 60 Hz screen (`--bench-screen 0`), MAILBOX | Real 60 Hz, forced FIFO |
   |---|---|---|---|
@@ -2763,8 +2763,37 @@ Options weighed (each feature-detected; Vulkan's FIFO is the one mode every devi
   them dropped by MAILBOX, each a light frame on the GPU. Under FIFO nothing changes (present
   paces). Checked: `tests/app/frame_pacer_test.cpp` "three frame starts per refresh while a
   stroke is under way". Measured on the real 60 Hz screen (`--bench-screen 0`, MAILBOX,
-  release, three clean runs each, no other `cre.exe` for 30 s; p95 ms): `--bench-stroke 5000000`
+  release, three clean runs each, no other `cumadh.exe` for 30 s; p95 ms): `--bench-stroke 5000000`
   **9.9 / 10.0 / 9.8** (was 12.6-12.7; the render thread's wait p95 6.1-6.2 ms, the stroke
   worker's part 4.6 ms), `--bench-paint 1000000 --bench-strokes 10 --bench-spacing 0.1`
   **7.1 / 7.2 / 7.3** (was 10.0-10.1); undo bit-exact, 0 validation errors. Idle (the app
   open, nothing changing, 30 s, `--profile` scratch): 0 ms of CPU, as before.
+
+### ADR-033: the project is renamed from Cré to Cumadh; files from before still open
+
+**Status: accepted and implemented (2026-11-25, user decision: full rename).** The product
+was called Cré (Irish: clay); the repository was always `Cumadh` (Irish: shaping, forming).
+The user chose one name everywhere. What is hard to reverse is what Cré wrote to users'
+disks, which PRD D11 says must keep reading.
+
+- **Everything Cumadh writes uses the new name.** Namespace `cumadh::`, CMake targets
+  `cumadh_*`, macros `CUMADH_*`, the executable `cumadh`, translations
+  `translations/cumadh_*.ts`, project files `.cumadh`, every JSON settings file's
+  `"format"` as `cumadh-<kind>` (project, hotkeys, navigation scheme, lights, material,
+  paint channel, alpha library, brush library, brush preset, stroke fixture) and the project
+  blobs' magic `CMDB`.
+- **Everything Cré wrote still reads.** Readers compare format names with
+  `json::isFormatName` (`core/json/format_name.h`), which accepts `cre-<kind>` for the same
+  kind; project blobs accept the `CREB` magic; File > Open lists `*.cre` beside `*.cumadh`.
+  Save writes an opened `.cre` file in place (in the new format, still under its old name);
+  Save As suggests the `.cumadh` name. Tests: `tests/io/project_test.cpp` "a .cre project
+  saved before the rename", `tests/core/json/json_test.cpp` "format names".
+- **Not carried over:** preferences. `QApplication::applicationName` is now `Cumadh`, so
+  settings live in `%LOCALAPPDATA%\Cumadh` (macOS `~/Library/Preferences/Cumadh`, Linux
+  `~/.config/Cumadh`); a Cré install's preferences, recent files and hotkeys are not
+  migrated. Nothing has shipped, so no lab machine has any; revisit only if a pre-rename
+  build was ever deployed. Old records naming throwaway Docker containers and scratch folders
+  (`cre-m4-...` in `docs/STATUS.md`) keep their real names.
+- **Rejected:** keeping `cre` as an internal name (namespace, targets, file format) beside a
+  new display name. Two names for one thing is what this change removes; the cost of the
+  full rename is one mechanical commit.

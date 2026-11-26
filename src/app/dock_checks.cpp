@@ -17,7 +17,7 @@
 
 #include <cmath>
 
-namespace cre::app {
+namespace cumadh::app {
 namespace {
 
 void settle() {
@@ -181,4 +181,4 @@ void checkStrokeSettings(MainWindow* window, QStringList& notes, QStringList& fa
     strokes->setBrush(brushBefore);
 }
 
-} // namespace cre::app
+} // namespace cumadh::app

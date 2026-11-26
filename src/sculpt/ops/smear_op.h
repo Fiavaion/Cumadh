@@ -12,7 +12,7 @@
 
 #include "sculpt/ops/brush_op.h"
 
-namespace cre::sculpt {
+namespace cumadh::sculpt {
 
 class SmearOp final : public BrushOp {
   public:
@@ -21,4 +21,4 @@ class SmearOp final : public BrushOp {
     void apply(const BrushInput& input, std::span<Vec3> positions) const override;
 };
 
-} // namespace cre::sculpt
+} // namespace cumadh::sculpt

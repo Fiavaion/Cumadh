@@ -18,7 +18,7 @@
 
 #include <cstdint>
 
-namespace cre::remesh {
+namespace cumadh::remesh {
 
 struct FrozenBorder {
     Mesh mesh;                    // the triangles, cut along the border
@@ -30,4 +30,4 @@ struct FrozenBorder {
 // frozen or all free, `mesh` is `tri` and there are no constraints.
 FrozenBorder frozenBorder(const Mesh& tri, uint32_t targetFaces);
 
-} // namespace cre::remesh
+} // namespace cumadh::remesh

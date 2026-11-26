@@ -1,6 +1,6 @@
 #pragma once
 
-// `cre --smoke-tutorial [--smoke-output <dir>]`: the first-run tutorial and the in-app help end
+// `cumadh --smoke-tutorial [--smoke-output <dir>]`: the first-run tutorial and the in-app help end
 // to end (PRD M6 "User docs, first-run tutorial scene"; ADR-030; app/help/).
 //
 //   1. First run: with the flag cleared (Qt's test locations, never the user's preferences),
@@ -19,7 +19,7 @@
 //      links to is found and has text; Help > Hotkeys shows hotkeys.md.
 //   5. The window closes without asking (the project was saved).
 // With --smoke-output, the panel after each step and the guide window are saved as PNGs and the
-// project as tutorial.cre there; otherwise the project goes to a temporary folder.
+// project as tutorial.cumadh there; otherwise the project goes to a temporary folder.
 // Exit code 0 (SmokeResult::Pass) means pass.
 
 #include <QObject>
@@ -32,7 +32,7 @@
 
 class QWidget;
 
-namespace cre::app {
+namespace cumadh::app {
 
 class MainWindow;
 
@@ -74,4 +74,4 @@ class TutorialSmokeTest final : public QObject {
     QStringList m_notes;
 };
 
-} // namespace cre::app
+} // namespace cumadh::app

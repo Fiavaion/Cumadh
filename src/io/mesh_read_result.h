@@ -8,7 +8,7 @@
 
 #include <string>
 
-namespace cre::io {
+namespace cumadh::io {
 
 struct MeshReadResult {
     Mesh mesh;
@@ -24,4 +24,4 @@ struct SceneReadResult {
     bool ok() const { return error.empty(); }
 };
 
-} // namespace cre::io
+} // namespace cumadh::io

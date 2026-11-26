@@ -4,7 +4,7 @@
 #include <array>
 #include <cmath>
 
-namespace cre::paint {
+namespace cumadh::paint {
 namespace detail {
 namespace {
 
@@ -50,4 +50,4 @@ float srgbToLinear(float encoded) {
     return static_cast<float>(e <= 0.04045 ? e / 12.92 : std::pow((e + 0.055) / 1.055, 2.4));
 }
 
-} // namespace cre::paint
+} // namespace cumadh::paint
