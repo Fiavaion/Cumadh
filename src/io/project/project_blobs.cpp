@@ -176,6 +176,10 @@ bool decodeOffsets(std::span<const uint8_t> blob, std::size_t vertexCount, std::
         for (std::size_t i = 0; i < kBlock; ++i) {
             Vec3 value;
             in.vec3(value);
+            if (!std::isfinite(value.x) || !std::isfinite(value.y) || !std::isfinite(value.z)) {
+                error = "an offset is not a finite number";
+                return false;
+            }
             const std::size_t v = std::size_t{b} * kBlock + i;
             if (v < vertexCount) {
                 store(v, value);

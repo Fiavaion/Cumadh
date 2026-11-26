@@ -297,6 +297,24 @@ TEST_CASE("Manifest checks the review's mutants removed each refuse a file", "[i
         CHECK_FALSE(io::decodeOffsetsSparse(repeated, offsets.size(), error));
         CHECK(error.find("out of order") != std::string::npos);
     }
+    // Audit 2026-11-25 M2: positions and masks were checked, offsets were not.
+    SECTION("an offset that is not a number, or is infinite") {
+        std::vector<Vec3> offsets(64);
+        offsets[0] = Vec3{1.0f, 0.0f, 0.0f};
+        std::vector<uint8_t> blob = io::encodeOffsetsBlob(offsets);
+        REQUIRE(io::decodeOffsetsDense(blob, offsets.size(), error));
+        // The first value's x is at 24 + 4; its last two bytes make it a NaN or an infinity.
+        std::vector<uint8_t> notANumber = blob;
+        notANumber[30] = 0xC0;
+        notANumber[31] = 0x7F;
+        CHECK_FALSE(io::decodeOffsetsDense(notANumber, offsets.size(), error));
+        CHECK(error.find("not a finite number") != std::string::npos);
+        std::vector<uint8_t> infinite = blob;
+        infinite[30] = 0x80;
+        infinite[31] = 0x7F;
+        CHECK_FALSE(io::decodeOffsetsSparse(infinite, offsets.size(), error));
+        CHECK(error.find("not a finite number") != std::string::npos);
+    }
 }
 
 } // namespace cumadh
