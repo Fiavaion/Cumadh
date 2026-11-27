@@ -41,6 +41,8 @@ constexpr int kTimeoutMs = 1'800'000;
 constexpr int kSettleMs = 30;       // between toggles, so each is measured on its own
 constexpr int kFrameWaitMs = 2000;  // a patch not shown after this: fail
 constexpr double kBudgetMs = 100.0; // PRD M3
+// A timing target counts as met within 10 % of it (PRD §5, user decision 2026-11-27).
+constexpr double kTolerance = 1.10;
 constexpr float kReliefHeight = 0.01f;
 
 double rounded(double value, int decimals = 3) {
@@ -282,7 +284,8 @@ void LayerBenchmark::report() {
                      {"toggleToFrameSubmittedMs", summaryJson(m_latencies)},
                      {"toggleToCommandDoneMs", summaryJson(m_jobs)},
                      {"budgetMs", kBudgetMs},
-                     {"meetsBudgetAtP95", !m_latencies.empty() && latency.p95 < kBudgetMs},
+                     {"tolerancePercent", 10},
+                     {"meetsBudgetAtP95", !m_latencies.empty() && latency.p95 < kBudgetMs * kTolerance},
                      {"restoredBitExactly",
                       allVisible ? json::Value(restored) : json::Value("not checked: layers left hidden")},
                      {"validationErrors", validationErrorCount()}};

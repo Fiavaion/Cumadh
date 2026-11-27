@@ -60,6 +60,8 @@ class PaintBenchmark final : public QObject {
     static constexpr int kSamplesPerStroke = 120;
     static constexpr float kBrushPixels = 50.0f;
     static constexpr double kBudgetMs = 32.0; // PRD M4
+    // A timing target counts as met within 10 % of it (PRD §5, user decision 2026-11-27).
+    static constexpr double kTolerance = 1.10;
 
     PaintBenchmark(MainWindow* window, const PaintBenchOptions& options);
 

@@ -94,7 +94,8 @@ int main(int argc, char** argv) {
         d = remesh_test::twoSidedDeviation(result.mesh->level(result.mesh->highestLevel()), source.surface);
         deviationSeconds = seconds(t3, now());
     }
-    const bool timePass = r.quadSeconds < 30.0;
+    // A timing target counts as met within 10 % of it (PRD §5, user decision 2026-11-27).
+    const bool timePass = r.quadSeconds < 30.0 * 1.10;
     const bool quadPass = r.base.quadFraction() >= 0.98;
     const bool manifoldPass = r.base.nonManifoldEdges == 0;
     const bool detailPass = deviation && d.max < 0.002 * diagonal;

@@ -29,6 +29,12 @@ are green on all four jobs).
   p95 150-225 ms (must 100), remesh 30.5 s (must 30). October's `m6` build, built and run in
   the same minutes, measured the same, so nothing has regressed; the musts rest on the
   October figures until re-measured on a quiet machine (TD-086, 15 minutes).
+- **2026-11-27: 10 % tolerance on timing targets (user decision).** PRD §5 says so and the
+  stroke, paint, layer, render and remesh benchmarks apply it and report `tolerancePercent`.
+  Re-measured in the evening on the same laptop, still loaded (about 7 GB of 32 free): 8 k paint
+  p95 24.5 and 26.1 ms (limit 35.2, pass), layer toggle p95 75 ms (limit 110, pass), remesh
+  26.8 s (limit 33, pass). **Stroke latency still fails:** p95 28-32 ms against 17.6 (p50
+  16-17 ms); it is the one must TD-086 still waits on a quiet machine for.
 - **Mutation sample:** 16 deliberate bugs in headless code (undo, multires, sculpt, paint,
   bake, project I/O, remesh, UV, recovery), each built and run against its module's tests: 13
   caught, 3 not. Two of the three now have a test (the write filter around a frozen vertex; a

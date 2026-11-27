@@ -63,6 +63,8 @@ poly drawing (ZBrush ZModeler-style), VR, mobile.
 
 - **Performance:** 30 fps viewport at 20 M polys on an RTX 4060-class GPU and Apple
   M2; brush latency ≤ 16 ms at 5 M polys on the active level.
+  **Tolerance (user decision 2026-11-27):** every timing target in this document (frame
+  rate, latency, duration) counts as met when the measured figure is within 10 % of it.
 - **Memory:** ≤ 1.5× Mudbox for equivalent scene (measure once M2 exists).
 - **Startup:** < 3 s cold on lab SSD.
 - **Install:** MSI (silent-install capable), signed/notarised `.dmg`, AppImage.
