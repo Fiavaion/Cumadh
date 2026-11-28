@@ -5,6 +5,7 @@
 #include "app/viewport/vulkan_viewport.h"
 #include "core/json/json.h"
 #include "io/image/image_io.h"
+#include "platform/crash_handler.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -101,6 +102,7 @@ void LightingController::startWorker(Request request) {
                          : request.path.isEmpty() ? tr("Default studio")
                                                   : QFileInfo(request.path).fileName();
     m_worker = std::thread([this, path, name, image = std::move(request.image)] {
+        platform::prepareThreadForCrashes(); // a stack overflow here still gets a crash file (TD-045)
         QElapsedTimer timer;
         timer.start();
         std::shared_ptr<const render::EnvironmentMaps> maps;

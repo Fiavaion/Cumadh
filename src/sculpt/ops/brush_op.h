@@ -18,6 +18,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <span>
 #include <string_view>
@@ -116,6 +117,11 @@ class BrushOp {
     // Spray: each dab of the stroke is replaced by this many smaller dabs at random
     // places within its radius (StrokeEngine, seeded per stroke); 0 for other brushes.
     virtual int scatterCount() const { return 0; }
+    // The weight at which the brush's move stops growing, for brushes that move a vertex by
+    // t = min(1, gain x weight) of the way to a target (1 / gain); infinite for the others,
+    // whose move is linear in the weight. Topological symmetry needs it to carry a source's
+    // move to a partner with another freeze value (SymmetricDabs::mirrorVertexSet).
+    virtual float saturationWeight() const { return std::numeric_limits<float>::infinity(); }
 
     // Writes the new position of every input vertex to `positions` (same length).
     virtual void apply(const BrushInput& input, std::span<Vec3> positions) const = 0;

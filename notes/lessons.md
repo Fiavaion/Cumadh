@@ -725,3 +725,21 @@ retrospectively.
 - **LESSON-TEST-045:** Measure the thing the user sees before choosing a fix: the paint data of
   QA's saved project already had its 2-texel gutter, so "missing dilation" was ruled out in
   minutes, and a 1-D model of box-filtered mips gave the padding needed per level.
+- **LESSON-BUILD-033:** This repository is worked on from more than one machine: `git fetch` and
+  compare with `origin/main` before starting a session's work. The 2026-11-25 audit was made on a
+  local `m5` 157 commits behind `main`, and its findings had to be re-checked.
+- **LESSON-BUILD-034:** With the Visual Studio generator `CMAKE_BUILD_TYPE` is empty, so
+  `if(CMAKE_BUILD_TYPE STREQUAL "Release")` around an `add_test` adds nothing on Windows ("No
+  tests were found"). A release-only test is `add_test(NAME ... CONFIGURATIONS Release ...)`.
+- **LESSON-TEST-046:** Do not edit sources under a background build that feeds a gate: files
+  compiled before and after the edit end up in one binary, and the gate's record names neither
+  tree. And a chain `build; ctest` goes on to `ctest` when the build is killed: stop the whole
+  chain. Build, then gate, then edit.
+- **LESSON-TEST-047:** A smoke step that needs the event loop between its actions (destroy a
+  surface, create it again, wait for it) is a small state machine in the step's polled check, not
+  a nested event loop in its action: injected mouse events are only delivered once the action
+  has returned.
+- **LESSON-PERF-024:** Read the machine before the benchmark: on 2026-11-26 the stroke latency
+  came out at p95 55-95 ms against a recorded 7-9 ms with 73 GB committed on a 32 GB machine
+  (WSL, an LLM server). The bench's own `availableGbBefore` and page-fault count said so. A
+  latency figure means something only beside a baseline run in the same minutes.

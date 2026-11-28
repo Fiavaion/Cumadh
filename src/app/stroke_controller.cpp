@@ -14,6 +14,7 @@
 #include "core/scene/navigation.h"
 #include "core/scene/scene.h"
 #include "core/undo/guide_commands.h"
+#include "platform/crash_handler.h"
 #include "sculpt/stroke_fixture.h"
 
 #include <QEvent>
@@ -95,6 +96,9 @@ StrokeController::StrokeController(VulkanViewport* viewport, ViewportNavigator* 
             QMetaObject::invokeMethod(
                 this, [this, finished] { onStrokeFinished(*finished); }, Qt::QueuedConnection);
         });
+    // The worker's first job, on its own thread: a stack overflow there still gets a crash
+    // file (TD-045; sculpt/ may not call platform/ itself).
+    m_worker->run([] { platform::prepareThreadForCrashes(); }, nullptr, nullptr);
     m_levels->setStrokeBusy([this] { return strokeInProgress(); });
     connect(m_input, &PointerInputRecorder::recorded, this, &StrokeController::onRecorded);
     m_viewport->installEventFilter(this);

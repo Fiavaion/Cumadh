@@ -9,7 +9,10 @@
 // by the time the handler was installed (the session's start) and the process id:
 //   Windows      a minidump, cumadh-<UTC yyyyMMdd-HHmmss>-<pid>.dmp (dbghelp's
 //                MiniDumpWriteDump: threads, stacks, the exception record), written on a
-//                helper thread so a stack overflow still gets one;
+//                helper thread so a stack overflow still gets one. abort() (and with it
+//                std::terminate), an invalid parameter in a C runtime call and a pure
+//                virtual call get the same dump, with the handler's own stack in place
+//                of an exception record (TD-031);
 //   macOS/Linux  a short text report, cumadh-<UTC time>-<pid>.txt, naming the signal; the OS's
 //                core dump or crash report stays the full record (TD-030).
 // Little else runs in the handler: after a crash the heap may be corrupt and other
@@ -28,8 +31,23 @@ namespace cumadh::platform {
 // last directory wins. Keeps the newest `keep` crash files there, removing older ones.
 void installCrashHandler(const std::filesystem::path& crashDirectory = {}, int keep = 10);
 
-// Crashes the process on purpose with an invalid memory access, as a real fault would, so
-// the handler runs (cumadh --crash-test, TD-003). Does not return.
-[[noreturn]] void crashForTest();
+// Gives the calling thread what the handler needs to report a stack overflow on it: stack
+// kept back for the handler on Windows, an alternate signal stack elsewhere. Both are per
+// thread, and installCrashHandler does it for the thread that calls it only, so each
+// long-lived worker thread calls this once when it starts (TD-045). Safe before the handler
+// is installed and more than once.
+void prepareThreadForCrashes();
+
+// How crashForTest ends the process.
+enum class TestCrash {
+    InvalidAccess,       // a write through a null pointer
+    Abort,               // std::abort()
+    InvalidParameter,    // an invalid parameter in a C runtime call (Windows; abort() elsewhere)
+    WorkerStackOverflow, // endless recursion on a thread that called prepareThreadForCrashes
+};
+
+// Crashes the process on purpose, as a real fault would, so the handler runs
+// (cumadh --crash-test, TD-003). No dialog waits for a click. Does not return.
+[[noreturn]] void crashForTest(TestCrash kind = TestCrash::InvalidAccess);
 
 } // namespace cumadh::platform

@@ -295,13 +295,26 @@ add_test(NAME cumadh_crash_recovery
 add_test(NAME cumadh_crash_recovery_torn
   COMMAND "${CMAKE_COMMAND}" "-DCUMADH=$<TARGET_FILE:cumadh>" "-DPROFILE=${CMAKE_CURRENT_BINARY_DIR}/crash_recovery_torn_profile"
     -DMODE=torn -P "${CMAKE_CURRENT_SOURCE_DIR}/recovery_test.cmake")
-set_tests_properties(cumadh_crash_recovery cumadh_crash_recovery_torn PROPERTIES TIMEOUT 180)
+# The ends that are not a plain invalid access leave the same crash file (TD-031, TD-045):
+# abort(), an invalid parameter in a C runtime call (abort() off Windows), and a stack overflow
+# on a worker thread.
+set(cumadh_crash_kind_tests "")
+foreach(kind abort invalid-parameter worker-overflow)
+  string(REPLACE "-" "_" kind_name "${kind}")
+  add_test(NAME cumadh_crash_dump_${kind_name}
+    COMMAND "${CMAKE_COMMAND}" "-DCUMADH=$<TARGET_FILE:cumadh>"
+      "-DPROFILE=${CMAKE_CURRENT_BINARY_DIR}/crash_dump_${kind_name}_profile"
+      -DMODE=dump "-DKIND=${kind}" -P "${CMAKE_CURRENT_SOURCE_DIR}/recovery_test.cmake")
+  list(APPEND cumadh_crash_kind_tests cumadh_crash_dump_${kind_name})
+endforeach()
+set_tests_properties(cumadh_crash_recovery cumadh_crash_recovery_torn ${cumadh_crash_kind_tests}
+  PROPERTIES TIMEOUT 180)
 if(APPLE)
   # The macOS Qt build has the cocoa and minimal plugins only.
-  set_property(TEST cumadh_crash_recovery cumadh_crash_recovery_torn APPEND PROPERTY ENVIRONMENT "QT_QPA_PLATFORM=minimal")
+  set_property(TEST cumadh_crash_recovery cumadh_crash_recovery_torn ${cumadh_crash_kind_tests} APPEND PROPERTY ENVIRONMENT "QT_QPA_PLATFORM=minimal")
 elseif(NOT WIN32)
   # No display on the CI runners: Qt needs a platform plugin even without a window.
-  set_property(TEST cumadh_crash_recovery cumadh_crash_recovery_torn APPEND PROPERTY ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+  set_property(TEST cumadh_crash_recovery cumadh_crash_recovery_torn ${cumadh_crash_kind_tests} APPEND PROPERTY ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 endif()
 
 # The same in the running application (smoke_autosave.h): sculpt, autosave, crash, then

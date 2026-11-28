@@ -418,6 +418,28 @@ bool PaintEngine::record(PaintJob& job, Slot& slot, Channel& channel, std::strin
     }
     f.vkUpdateDescriptorSets(m_device.handle(), 8, writes, 0, nullptr);
 
+    // Two device limits no desktop GPU comes near (TD-084): each buffer is bound whole, and
+    // each dispatch below has one group per tile, composite or block. Past either the job is
+    // refused here, and the stroke goes on on the CPU as for any other GPU failure.
+    const VkPhysicalDeviceLimits& limits = m_device.properties().limits;
+    for (const gpu::Buffer* buffer : bound) {
+        if (buffer->size() > limits.maxStorageBufferRange) {
+            error = "a paint buffer is larger than the device binds";
+            return false;
+        }
+    }
+    uint32_t mostGroups = std::max(static_cast<uint32_t>(work.composites.size()), displayCount);
+    for (const paint::GpuPaintPass& pass : work.passes) {
+        mostGroups = std::max(mostGroups, pass.tileCount);
+    }
+    for (const Level& level : levels) {
+        mostGroups = std::max(mostGroups, (level.count + 63) / 64);
+    }
+    if (mostGroups > limits.maxComputeWorkGroupCount[0]) {
+        error = "a paint job has more tiles than the device runs in one pass";
+        return false;
+    }
+
     const paint::TextureFormat& format = channel.format;
     const uint32_t type = paint::gpuTypeCode(format.type);
     const auto channels = static_cast<uint32_t>(format.channels);

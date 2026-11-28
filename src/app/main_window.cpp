@@ -176,6 +176,9 @@ void MainWindow::stopBackgroundWork() {
         m_export->shutDown();
         m_remesh->shutDown();
     }
+    if (m_displacementImport != nullptr) {
+        m_displacementImport->shutDown(); // with the other jobs, not left to aboutToQuit (TD-060)
+    }
 }
 
 QString MainWindow::sceneChangeRefused() const {

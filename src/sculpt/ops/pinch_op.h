@@ -21,6 +21,7 @@ class PinchOp final : public BrushOp {
     static constexpr float kGain = 0.5f;
 
     BrushKind kind() const override { return BrushKind::Pinch; }
+    float saturationWeight() const override { return 1.0f / kGain; }
     void apply(const BrushInput& input, std::span<Vec3> positions) const override;
 };
 

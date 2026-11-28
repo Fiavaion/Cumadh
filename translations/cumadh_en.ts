@@ -4777,6 +4777,10 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>It was made by an older version of Cumadh: saving it writes the current format, which older versions cannot open.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Note: %1.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -6700,6 +6704,10 @@ Unwrap %1 anyway?</source>
     </message>
     <message>
         <source>With --profile: autosave a generated scene, then crash on purpose, leaving a crash file and the session marker (tests).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>With --crash-test: how to crash: access (the default), abort, invalid-parameter or worker-overflow (tests).</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

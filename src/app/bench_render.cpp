@@ -37,6 +37,8 @@ constexpr int kWarmupFrames = 30;
 constexpr int kTimeoutMs = 900'000; // loading 20 M triangles from disk takes a while
 constexpr double kTwoPi = 6.283185307179586;
 constexpr double kTargetFps = 30.0; // PRD §5
+// A timing target counts as met within 10 % of it (PRD §5, user decision 2026-11-27).
+constexpr double kTolerance = 1.10; // on the frame time: 27.3 fps
 constexpr int kUiProbeMs = 4;       // UI-thread timer period while measuring
 
 double rounded(double value, int decimals = 2) {
@@ -370,7 +372,8 @@ void RenderBenchmark::report(const OffscreenRun& run, const std::vector<double>&
                                            {"offScreen", summaryJson(m_offScreenLatenessMs)}}},
         {"gpuLimitedFps", gpuFps},
         {"targetFps", kTargetFps},
-        {"meetsTarget", offscreenFps >= kTargetFps || onScreenFps >= kTargetFps},
+        {"tolerancePercent", 10},
+        {"meetsTarget", offscreenFps * kTolerance >= kTargetFps || onScreenFps * kTolerance >= kTargetFps},
         {"validationErrors", validationErrorCount()}};
     const std::string text = json::write(report);
     std::fputs(text.c_str(), stdout);

@@ -326,6 +326,13 @@ void ProjectController::startOpen(const QStringList& paths, const QString& recov
                         tr("The newest autosave could not be read (%1), so an older one was recovered.")
                             .arg(QString::fromStdString(*newestError));
             }
+            // An older file is upgraded in memory (ADR-028), and Save writes the current
+            // format: said once, since an older Cumadh cannot open that (TD-057).
+            if (!recovering && project.formatVersion < io::kProjectFormatVersion) {
+                text += QStringLiteral(" ") + tr("It was made by an older version of Cumadh: saving it "
+                                                 "writes the current format, which older versions "
+                                                 "cannot open.");
+            }
             for (const std::string& warning : project.warnings) {
                 text += QStringLiteral(" ") + tr("Note: %1.").arg(QString::fromStdString(warning));
             }

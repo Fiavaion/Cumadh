@@ -26,11 +26,18 @@
 // autosave is more than kOlderCopyKeepDays old; an unmarked copy never is. Discard deletes a
 // candidate; adopt() marks one recovered, to be deleted at this session's clean exit (a crash
 // meanwhile offers it again); a candidate left alone (Later) is offered again at the next start.
+//
+// Two windows started together after a crash would both find the same orphans, and one could
+// discard what the other had just opened. So findOrphans() claims each scene folder it
+// returns (a QLockFile "claim.lock" in it) and leaves out the folders another running
+// session holds; the claim is given up when the candidate is discarded and when the session
+// ends, cleanly or not (TD-046).
 
 #include <QDateTime>
 #include <QString>
 #include <QStringList>
 
+#include <map>
 #include <memory>
 #include <vector>
 
@@ -73,7 +80,8 @@ class RecoverySession {
     // The folder for a scene's autosaves (created), from its key (sceneKey).
     QString sceneFolder(const QString& key) const;
 
-    // Orphaned scenes from sessions that did not end cleanly (see above), newest first.
+    // Orphaned scenes from sessions that did not end cleanly (see above), newest first,
+    // without those another running session has claimed.
     std::vector<RecoveryCandidate> findOrphans();
     void discard(const RecoveryCandidate& candidate);
     void adopt(const RecoveryCandidate& candidate);
@@ -82,11 +90,15 @@ class RecoverySession {
     void endCleanly();
 
   private:
+    // Gives up this session's claim on `folder`, then deletes it.
+    void discardFolder(const QString& folder);
+
     QString m_data;
     QString m_id;
     std::unique_ptr<QLockFile> m_marker;
     QString m_markerFailure;
     QStringList m_adopted;
+    std::map<QString, std::unique_ptr<QLockFile>> m_claims; // by scene folder (see above)
     bool m_ended = false;
 };
 

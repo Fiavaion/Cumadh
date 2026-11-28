@@ -377,6 +377,59 @@ void PaintSmokeTest::buildSteps() {
                            }
                            return checkTile(kCrossBlock[0], kCrossBlock[1], 5, false);
                        }});
+    // M4 review F3: the render thread restarts in the middle of a paint stroke (a surface
+    // lost and made again). PaintController::resendAll queues every painted tile behind the
+    // open stroke on the worker; the stroke must end as any other, and the new renderer's
+    // textures must hold the composite, this stroke included. The stroke runs along the red
+    // one: on the Multiply layer it darkens it.
+    m_steps.push_back({QStringLiteral("restart-mid-stroke"),
+                       [this] {
+                           m_restartPhase = 0;
+                           stroke(pixelOf(0.2f, 0.52f), pixelOf(0.8f, 0.52f), false);
+                       },
+                       [this]() -> QString {
+                           VulkanViewport* viewport = m_window->viewport();
+                           switch (m_restartPhase) {
+                           case 0: // the press and the moves have reached the worker
+                               if (m_window->strokes()->strokeInProgress()) {
+                                   viewport->destroy(); // SurfaceAboutToBeDestroyed: the render thread stops
+                                   m_restartPhase = 1;
+                               }
+                               return QStringLiteral("wait");
+                           case 1:
+                               viewport->create();
+                               viewport->show();
+                               m_restartPhase = 2;
+                               return QStringLiteral("wait");
+                           case 2:
+                               if (viewport->isExposed() && viewport->rendererRunning()) {
+                                   releaseAt(pixelOf(0.8f, 0.52f));
+                                   m_restartPhase = 3;
+                               }
+                               return QStringLiteral("wait");
+                           default: break;
+                           }
+                           if (const QString busy = idle(); !busy.isEmpty()) {
+                               return busy;
+                           }
+                           return workerDrained(); // the resend queued behind the stroke
+                       },
+                       Picture::Changes, QString(), QString(),
+                       [this, paint](const ReadbackImage&) {
+                           // On the GPU path the open stroke's GPU state went with the old renderer: it may
+                           // finish on the CPU (ADR-023's fallback), once. The picture changed by the whole
+                           // stroke and the new textures equal the composite, so no dab was lost.
+                           if (paint->fallbacks() > 1) {
+                               return QStringLiteral("%1 strokes fell back to the CPU after one restart")
+                                   .arg(paint->fallbacks());
+                           }
+                           m_log << QStringLiteral("fallbacks %1").arg(paint->fallbacks());
+                           if (const QString wrong = checkTile(kRedBlock[0], kRedBlock[1], 0, false);
+                               !wrong.isEmpty()) {
+                               return wrong;
+                           }
+                           return checkTile(kRedBlock[0], kRedBlock[1], 3, false);
+                       }});
     buildProjectSteps();
 }
 

@@ -51,6 +51,8 @@ constexpr float kRadiusOfDiagonal = 0.02f;
 constexpr float kStrokeArc = 1.2f; // radians of the ring per stroke
 constexpr float kLookDown = -0.9f; // camera pitch, radians
 constexpr double kBudgetMs = 16.0; // PRD §5
+// A timing target counts as met within 10 % of it (PRD §5, user decision 2026-11-27).
+constexpr double kTolerance = 1.10;
 
 double rounded(double value, int decimals = 3) {
     const double scale = std::pow(10.0, decimals);
@@ -378,7 +380,8 @@ void StrokeBenchmark::report() {
         {"renderThreadWaitMs", summaryJson(m_renderWaits)},
         {"pacing", framePacingJson(*m_window->viewport(), m_stages)},
         {"budgetMs", kBudgetMs},
-        {"meetsBudgetAtP95", !m_latencies.empty() && latency.p95 <= kBudgetMs},
+        {"tolerancePercent", 10},
+        {"meetsBudgetAtP95", !m_latencies.empty() && latency.p95 <= kBudgetMs * kTolerance},
         {"undoneStrokes", static_cast<double>(m_undone)},
         {"undoRestoredBitExactly", restored},
         {"validationErrors", validationErrorCount()}};

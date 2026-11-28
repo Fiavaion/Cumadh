@@ -135,7 +135,11 @@ cumadh_set_warnings(cumadh_headless)
 
 include(Catch)
 # PRE_TEST: discover at ctest time, after the build has copied any runtime DLLs.
-catch_discover_tests(cumadh_headless DISCOVERY_MODE PRE_TEST)
+# The timer tests time real waits against a tolerance that assumes a free core, so they run
+# alone and not beside the rest of a parallel run (TD-080).
+catch_discover_tests(cumadh_headless TEST_SPEC "~[timer-resolution]" DISCOVERY_MODE PRE_TEST)
+catch_discover_tests(cumadh_headless TEST_SPEC "[timer-resolution]" DISCOVERY_MODE PRE_TEST
+  PROPERTIES RUN_SERIAL TRUE)
 # The degenerate-input remesh tests are hidden from discovery ([.]) and run here with a
 # timeout: a regression there splits edges without end, and must fail, not hang the suite
 # (tests/remesh/degenerate_input_test.cpp). They take well under a second when correct.
@@ -261,6 +265,13 @@ target_link_libraries(cumadh_remesh_bench PRIVATE cumadh_core cumadh_bake cumadh
 cumadh_set_warnings(cumadh_remesh_bench)
 add_test(NAME cumadh_remesh_bench_small COMMAND cumadh_remesh_bench --triangles 50000 --faces 2000)
 set_tests_properties(cumadh_remesh_bench_small PROPERTIES LABELS bench TIMEOUT 300)
+# The must itself, at its own size (TD-022): the bench exits non-zero past 30 s, under 98 %
+# quads or on a non-manifold edge. Release only (a debug build takes minutes): ctest runs it
+# when given the Release configuration, as the windows-msvc-release test preset does. Alone on
+# the machine, since QuadriFlow slows down badly beside other busy threads (TD-075).
+add_test(NAME cumadh_remesh_bench_must CONFIGURATIONS Release
+  COMMAND cumadh_remesh_bench --triangles 2000000 --faces 20000)
+set_tests_properties(cumadh_remesh_bench_must PROPERTIES LABELS bench TIMEOUT 300 RUN_SERIAL TRUE)
 
 # cumadh_render_tests: CPU-side tests of the renderer's module. It links Vulkan headers
 # (through cumadh_render) but never calls Vulkan, so it runs without a GPU.

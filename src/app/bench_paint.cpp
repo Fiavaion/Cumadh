@@ -371,7 +371,8 @@ void PaintBenchmark::report() {
         {"recordMs", summaryJson(m_uploads)},
         {"pacing", framePacingJson(*m_window->viewport(), m_stages)},
         {"budgetMs", kBudgetMs},
-        {"meetsBudgetAtP95", !m_latencies.empty() && latency.p95 <= kBudgetMs},
+        {"tolerancePercent", 10},
+        {"meetsBudgetAtP95", !m_latencies.empty() && latency.p95 <= kBudgetMs * kTolerance},
         {"undoneStrokes", static_cast<double>(m_undone)},
         {"undoRestoredBitExactly", restored},
         {"validationErrors", validationErrorCount()}};

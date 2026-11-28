@@ -1,7 +1,8 @@
 # Script mode: crash recovery across two processes (PRD M6 "Autosave + crash recovery";
 # ADR-028; TD-003).
 #
-#   cmake -DCUMADH=<cumadh executable> -DPROFILE=<scratch folder> -DMODE=crash|torn|smoke -P recovery_test.cmake
+#   cmake -DCUMADH=<cumadh executable> -DPROFILE=<scratch folder> -DMODE=crash|torn|smoke|dump
+#         [-DKIND=<--crash-kind value>] -P recovery_test.cmake
 #
 # crash: `cumadh --crash-test` autosaves a generated scene and crashes on purpose; this checks
 #        the abnormal exit, the crash file (a minidump on Windows, a text report elsewhere),
@@ -10,6 +11,8 @@
 #        cleanly, leaving no marker and no autosave.
 # torn:  as crash, with a newer autosave beside the good one that does not open (a copy a
 #        crash left torn, review F1): the recovery must fall back to the good one.
+# dump:  the first half of crash only, for the other ways to end (KIND: abort, invalid-parameter,
+#        worker-overflow; TD-031, TD-045): each must leave the same crash file and stderr line.
 # smoke: the same with the application running: `cumadh --smoke-autosave` sculpts, autosaves and
 #        crashes; `cumadh --smoke-autosave-recover` recovers from the prompt (smoke_autosave.h).
 
@@ -18,21 +21,24 @@ foreach(required CUMADH PROFILE MODE)
     message(FATAL_ERROR "recovery_test: ${required} is not set")
   endif()
 endforeach()
-if(MODE STREQUAL "crash" OR MODE STREQUAL "torn")
+if(MODE STREQUAL "crash" OR MODE STREQUAL "torn" OR MODE STREQUAL "dump")
   set(first --crash-test)
+  if(DEFINED KIND)
+    list(APPEND first --crash-kind "${KIND}")
+  endif()
   set(second --recover-test)
 elseif(MODE STREQUAL "smoke")
   set(first --smoke-autosave)
   set(second --smoke-autosave-recover)
 else()
-  message(FATAL_ERROR "recovery_test: MODE must be crash, torn or smoke")
+  message(FATAL_ERROR "recovery_test: MODE must be crash, torn, smoke or dump")
 endif()
 
 file(REMOVE_RECURSE "${PROFILE}")
 file(MAKE_DIRECTORY "${PROFILE}")
 
 execute_process(COMMAND "${CUMADH}" ${first} --profile "${PROFILE}"
-  RESULT_VARIABLE crashed OUTPUT_VARIABLE first_out ERROR_VARIABLE first_err)
+  RESULT_VARIABLE crashed OUTPUT_VARIABLE first_out ERROR_VARIABLE first_err ENCODING UTF-8)
 message("${CUMADH} ${first}: ${crashed}\n${first_out}${first_err}")
 if(crashed STREQUAL "0")
   message(FATAL_ERROR "${first} exited normally; it should have crashed")
@@ -69,6 +75,10 @@ if(NOT autosaves)
   message(FATAL_ERROR "the crashed session left no autosave")
 endif()
 message("crash file ${crash_files} (${crash_size} bytes), marker ${markers}, autosaves ${autosaves}")
+if(MODE STREQUAL "dump")
+  message("PASS: ${first} left a crash file, the session marker and the autosave")
+  return()
+endif()
 if(MODE STREQUAL "torn")
   list(GET autosaves 0 good_copy)
   get_filename_component(scene_folder "${good_copy}" DIRECTORY)
@@ -76,13 +86,26 @@ if(MODE STREQUAL "torn")
 endif()
 
 execute_process(COMMAND "${CUMADH}" ${second} --profile "${PROFILE}"
-  RESULT_VARIABLE recovered OUTPUT_VARIABLE second_out ERROR_VARIABLE second_err)
+  RESULT_VARIABLE recovered OUTPUT_VARIABLE second_out ERROR_VARIABLE second_err ENCODING UTF-8)
 message("${CUMADH} ${second}: ${recovered}\n${second_out}${second_err}")
 if(NOT recovered STREQUAL "0")
   message(FATAL_ERROR "${second} failed (${recovered})")
 endif()
-if(MODE STREQUAL "torn" AND NOT second_out MATCHES "recovered [^
-]*${good_copy}")
+# The path is compared as text, not as a pattern: a profile path may hold regex characters,
+# and cumadh writes UTF-8 (hence ENCODING above; TD-059).
+set(recovered_good FALSE)
+if(MODE STREQUAL "torn")
+  string(REPLACE "
+" ";" second_lines "${second_out}")
+  foreach(line IN LISTS second_lines)
+    string(FIND "${line}" "recovered " at_word)
+    string(FIND "${line}" "${good_copy}" at_path)
+    if(at_word GREATER -1 AND at_path GREATER at_word)
+      set(recovered_good TRUE)
+    endif()
+  endforeach()
+endif()
+if(MODE STREQUAL "torn" AND NOT recovered_good)
   message(FATAL_ERROR "the torn copy did not give way to ${good_copy}")
 endif()
 file(GLOB markers_left "${PROFILE}/sessions/*.lock")
