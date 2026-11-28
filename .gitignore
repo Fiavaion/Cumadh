@@ -21,3 +21,6 @@ CLAUDE.local.md
 Thumbs.db
 
 *.log
+
+# Per-machine restart note written by the transfer workflow (holds local paths and identity)
+000_start.md
