@@ -743,3 +743,14 @@ retrospectively.
   came out at p95 55-95 ms against a recorded 7-9 ms with 73 GB committed on a 32 GB machine
   (WSL, an LLM server). The bench's own `availableGbBefore` and page-fault count said so. A
   latency figure means something only beside a baseline run in the same minutes.
+- **LESSON-BUILD-035:** GitHub Actions on a private repository of a personal account stops when
+  the included minutes or the spending limit run out, and says only "recent account payments
+  have failed or your spending limit needs to be increased". Standard runners are free on a
+  public repository: making Cumadh public (2026-11-27) ended three refused runs at no cost.
+- **LESSON-BUILD-036:** Before a repository goes public, look for per-machine files as well as
+  secrets: gitleaks found nothing, but the transfer workflow's `000_start.md` was tracked and
+  held a personal email address and the name of a private repository. Untracking it leaves it
+  in history, as does the commit author address; set a noreply identity before the first commit.
+- **LESSON-BUILD-037:** A branch with commits "not in main" may still be fully there under
+  other titles (a redone or rebased line of work). Compare its added lines with `main`'s files
+  per commit, then read the few that differ, before a forced delete.

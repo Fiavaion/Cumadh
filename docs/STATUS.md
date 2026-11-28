@@ -1,7 +1,31 @@
 # STATUS.md: Cumadh
 
-Short and current. Updated 2026-11-26, night (final regression pass on local branch
-`final-regression`; before that the rename, the audit fixes and PR #5, merged the same day).
+Short and current. Updated 2026-11-28 (the repository went public; the final regression pass,
+the public-readiness files and the issue templates are merged; old branches deleted).
+
+**2026-11-27 and 28: merged and public.** `main` is `df13127`; it is the only branch, here and
+on the remote.
+
+- **PR #6** (final regression pass and the 10 % timing tolerance, `b749155`): merged without
+  CI on the user's word, because Actions refused every job on the private repository for
+  billing. **The repository was made public on 2026-11-27**, which makes standard runners
+  free; the run on `main` then passed on all four jobs (run 46138507173), the first macOS and
+  Linux build of that work.
+- **PR #7** (`907c330`): README rewritten for outside readers, `CONTRIBUTING.md`,
+  `SECURITY.md`; `000_start.md` untracked and ignored (a per-machine note).
+  **PR #8** (`df13127`): issue forms and a pull request template under `.github/` (user
+  approval 2026-11-28). Both merged on green CI.
+- **Secrets:** gitleaks over all 447 commits found none. The user's personal email address
+  is the author and committer address of every commit, and is in the old `000_start.md` in
+  history. History was not rewritten.
+- **GitHub settings:** description and topics, secret scanning with push protection, private
+  vulnerability reporting, Dependabot alerts, delete-branch-on-merge.
+- **Branches:** every merged remote and local branch deleted. `m5-stale-2026-11-25` was
+  force-deleted (tip `622f12b`) after its ten commits without a same-titled commit on `main`
+  were compared with `main`: the work is there, some of it in a later form.
+- **Gate record:** no local gate was run for these documentation changes. CI on PR #8,
+  `38b41a2`: clang-format, linux-gcc-debug, macos-clang-debug, windows-msvc-debug all pass.
+  The last local full suite is the one below (`28fd0bd`, 750 of 751).
 
 **2026-11-26, night: final regression pass, on `final-regression` off `main` (local, not
 pushed; eleven commits).** `main` is `03c52c7` (PR #5 merged; its CI run and the run on `main`
@@ -56,7 +80,7 @@ loss on a failed save, non-finite offsets, a stroke stuck after a lost pen relea
 material and light saves, the UV layout's tile grid, preferences write failures, export
 overwrite and map base names, an empty bake reported as success, Merge Down onto a locked
 layer, two fence failure paths in the GPU paint engine. The report's open items were not
-re-checked against `main`. The stale branch is kept locally as `m5-stale-2026-11-25`.
+re-checked against `main`. The stale branch `m5-stale-2026-11-25` was deleted on 2026-11-28 (above).
 
 **Gate record:** `ctest --preset windows-msvc-debug` | `bc65486` + refreshed translations |
 **734 passed, 11 failed of 745** (1747 s). All 11 then fixed and re-run (18 recovery, autosave
@@ -95,16 +119,28 @@ Linux issue, not a merge blocker (TD-085, user decision 2026-11-26).
 
 ## Now
 
-**M0-M6 are on `main`** (PR #5, `03c52c7`), CI green on Windows, macOS and Linux. The final
-regression pass's fixes are on local branch `final-regression`, waiting for the user's word
-to push (a PR runs the platform matrix on them).
+**M0-M6 and the final regression pass are on `main`** (`df13127`), CI green on Windows, macOS
+and Linux. The repository is public. No code work is open; the first release waits on the
+hands-on items.
 
-**What remains is the user's:** pushing `final-regression`; the benchmarks on a quiet machine
-(TD-086); the hands-on test of the MSI and the fresh Windows 11 image run (TD-023); the Mac DMG
-build, notarisation and launch (TD-035); the usability test (n >= 3); confirming the normal-map
-threshold in `tools/vdm_validate.py` (backlog F7); the code-signing certificate (TD-024).
-Housekeeping not done without asking: the remote branch `cumadh-rename` (merged), the local
-`m5-stale-2026-11-25` and the old `m1`-`m5` and `worktree-agent-*` branches.
+**Next, in order (all need the user or hardware):**
+
+1. Stroke latency on a quiet machine (TD-086, 15 minutes): the one performance must still
+   failing, p95 28-32 ms against 17.6 on a loaded laptop. Quit Docker Desktop, `wsl
+   --shutdown`, on mains, then `cumadh --bench-stroke 5000000` (release).
+2. The MSI on a fresh Windows 11 image (TD-023; this laptop is Windows Home, so no Windows
+   Sandbox), then the Mac DMG build, notarisation and launch (TD-035).
+3. The usability test (n >= 3).
+
+**Also the user's:** the normal-map threshold in `tools/vdm_validate.py` (backlog F7); the
+code-signing certificate (TD-024); turning on GitHub's "Keep my email addresses private", after
+which the repository's git identity moves to the noreply address; a contact address for a code
+of conduct (the one item GitHub's community checklist still lacks).
+
+**Blockers:** none for code. A release is blocked on items 1 to 3.
+
+**Unseen:** the issue forms have not been looked at rendered
+(github.com/Fiavaion/Cumadh/issues/new/choose).
 
 The sections below are the record of earlier sessions, newest first.
 
