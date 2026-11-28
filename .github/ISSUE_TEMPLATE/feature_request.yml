@@ -1,0 +1,42 @@
+name: Feature request
+description: Suggest a feature or a change to how something works
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The scope up to the first release is fixed in
+        [docs/PRD.md](https://github.com/Fiavaion/Cumadh/blob/main/docs/PRD.md)
+        (milestones M0 to M6: Mudbox parity, quad remeshing and automatic UVs). Requests
+        outside it are welcome, but they are likely to wait until after that release.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do
+      description: The task or workflow, and where Cumadh gets in the way today.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you would like
+      description: How you imagine it working. A sketch or screenshot is welcome.
+    validations:
+      required: true
+  - type: dropdown
+    id: parity
+    attributes:
+      label: Does Mudbox do this
+      description: >-
+        Behaviour Mudbox has and Cumadh lacks is a parity gap, which is in scope. Please
+        describe it in your own words; do not paste Autodesk documentation.
+      options:
+        - "Yes, Mudbox does this"
+        - "No, this is new"
+        - "I don't know"
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Workarounds you use now
