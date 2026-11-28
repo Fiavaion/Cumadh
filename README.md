@@ -1,71 +1,109 @@
 # Cumadh
 
 Free, open-source digital sculpting. A from-scratch replacement for the discontinued
-Autodesk Mudbox, with ZBrush-class quad remeshing and automatic UVs, built for art and
+Autodesk Mudbox, with a quad remesher and automatic UV unwrapping, built for art and
 design students on Windows, macOS and Linux.
 
 *Cumadh* is Irish for shaping or forming. Until 2026-11-25 it was called *Cré* (clay); its
-`.cre` projects and `cre-*` settings files still open (ARCHITECTURE ADR-033).
+`.cre` projects and `cre-*` settings files still open.
 
 ## Status
 
-M0 (Foundation) in progress: build system, core mesh and OBJ I/O, and an empty Vulkan
-viewport. Current state and open items: `docs/STATUS.md`. Milestone plan: `docs/PRD.md`.
+**Pre-release (0.0.1). There are no downloads yet: you build it from source.**
 
-## Documents
+The planned feature set (milestones M0 to M6 in [docs/PRD.md](docs/PRD.md)) is implemented
+on `main`, and CI builds and tests it on Windows, macOS and Linux. What is still open before
+a first release:
 
-| File | Purpose |
-|---|---|
-| `CLAUDE.md` | Instructions for Claude Code: stack, layout, rules, workflow |
-| `docs/PRD.md` | Vision, scope, binding decisions, milestones M0–M6 with acceptance criteria, roadmap M7+ |
-| `docs/ARCHITECTURE.md` | Module layering, data model, stroke pipeline, rendering, threading, file format, ADRs |
-| `docs/MUDBOX_PARITY.md` | Behavioural spec: what parity with the final Mudbox release means, section by section |
-| `docs/RESEARCH.md` | Prior art, technical problem analysis, library survey, licences, open questions |
-| `docs/STATUS.md` | Created by Claude Code at M0; short, current list of what's in progress |
+- the installer has not been run on a fresh Windows 11 lab image;
+- the macOS app bundle has never been built or launched on a real Mac;
+- the Windows installer and the app are not code-signed;
+- no usability test with students has been held yet.
+
+The current state, in detail, is in [docs/STATUS.md](docs/STATUS.md); known gaps and their
+cost are in [TECHNICAL_DEBT.md](TECHNICAL_DEBT.md). Expect bugs, and keep copies of work
+you care about.
+
+## What it does
+
+- **Sculpting:** Mudbox-style brushes with falloff curves, stamps and stencils, mirror and
+  topological symmetry, freezing, and pressure-sensitive tablet input.
+- **Subdivision levels and sculpt layers:** Catmull-Clark multiresolution (OpenSubdiv), with
+  layers you can blend and toggle.
+- **Painting:** texture painting on the GPU with paint layers, materials and lights.
+- **Map extraction:** normal, displacement, vector displacement, ambient occlusion and
+  cavity maps.
+- **Quad remeshing and automatic UVs:** QuadriFlow and xatlas, with guide curves and
+  decimation.
+- **Files:** `.cumadh` projects with autosave and crash recovery; OBJ, FBX, PLY and STL
+  import; OBJ and FBX export.
+
+The user guide starts at [docs/user/index.md](docs/user/index.md). If you are coming from
+Mudbox, see [Moving your work from Mudbox](docs/user/migrating-from-mudbox.md).
 
 ## System requirements
 
-- A GPU with a Vulkan 1.3 driver (Windows, Linux; macOS through MoltenVK).
-- **NVIDIA RTX-class GPU highly recommended** (other Vulkan 1.3 GPUs supported, including
-  Apple Silicon via MoltenVK). Texture painting runs on the GPU (ARCHITECTURE ADR-023): on an
-  RTX 3080 Laptop GPU an 8 k paint stroke (one 8192 x 8192 texture on a 1 M-face mesh, a
-  50-pixel brush, a 200 Hz pen moving 2000 px/s) has each pen sample's paint submitted for
-  display within 15-22 ms at the 95th percentile (spacing 0.1 and 0.25 of the radius; target
-  32 ms; measured to the frame's submission, not to the moment the display shows it), where the
-  CPU path needs 2.2-2.8 s at spacing 0.1 and 0.3-0.4 s at 0.25. GPU work is about 1-2 ms per
-  dab. Equality with the CPU reference was checked on an NVIDIA RTX 3080 Laptop GPU (every
-  sample bit-identical) and on Mesa's lavapipe software driver (within the pre-registered
-  tolerance of ADR-023); other GPUs are expected to agree within that tolerance but have not
-  been measured, nor has their latency. GPUs that cannot run the paint shaders paint on the
-  CPU, and so does `cumadh --paint-cpu`.
-- GPU painting uses up to half the GPU's memory, all channels together (an 8 k layer fully
-  painted is 256 MB in 8-bit RGBA, 1 GB in float); a stroke that needs more is painted on the
-  CPU, with a message saying so.
+- A GPU with a Vulkan 1.3 driver (Windows and Linux; macOS through MoltenVK).
+- An NVIDIA RTX-class GPU is recommended. Other Vulkan 1.3 GPUs are supported, including
+  Apple silicon, but most measurements so far were taken on an RTX 3080 Laptop GPU. GPUs
+  that cannot run the paint shaders paint on the CPU, which is much slower at large texture
+  sizes.
+- GPU painting uses up to half the GPU's memory (an 8 k layer fully painted is 256 MB in
+  8-bit RGBA, 1 GB in float); a stroke that needs more is painted on the CPU, with a message
+  saying so.
 
-## Getting started
+## Building from source
 
-Prerequisites: CMake 3.28 or newer, a C++20 compiler (Visual Studio 2022 on Windows,
-Clang on macOS, GCC on Linux), Ninja on macOS/Linux, a Vulkan-capable GPU driver, and
+Prerequisites: CMake 3.28 or newer, a C++20 compiler (Visual Studio 2022 on Windows, Clang
+on macOS, GCC on Linux), Ninja on macOS and Linux, a Vulkan-capable GPU driver, and
 [vcpkg](https://github.com/microsoft/vcpkg). The `VCPKG_ROOT` environment variable must
 point at your vcpkg checkout; the presets load its toolchain from there.
 
 ```
-git clone <repo> cumadh && cd cumadh
+git clone https://github.com/Fiavaion/Cumadh.git
+cd Cumadh
 cmake --preset windows-msvc-debug     # or macos-clang-debug / linux-gcc-debug
 cmake --build --preset windows-msvc-debug
 ctest --preset windows-msvc-debug
 ```
 
-The first configure builds every dependency, including Qt, from source through vcpkg.
-That takes around 90 minutes on a fast machine; later configures reuse vcpkg's binary
-cache and take seconds. To use an already-installed Qt 6.7+ instead, configure with
-`-DVCPKG_MANIFEST_FEATURES= -DCMAKE_PREFIX_PATH=<path to Qt>` (CI does this on Windows and Linux).
-The Qt must be built with Vulkan support; the official prebuilt macOS Qt is not, so on
-macOS use the vcpkg-built Qt.
+The first configure builds every dependency, including Qt, from source through vcpkg. That
+takes around 90 minutes on a fast machine; later configures reuse vcpkg's binary cache and
+take seconds. To use an already-installed Qt 6.7+ instead, configure with
+`-DVCPKG_MANIFEST_FEATURES= -DCMAKE_PREFIX_PATH=<path to Qt>` (CI does this on Windows and
+Linux). The Qt must be built with Vulkan support; the official prebuilt macOS Qt is not, so
+on macOS use the vcpkg-built Qt.
 
-`cumadh --smoke` opens the viewport, checks that it clears to the expected colour, and
-exits 0 on success.
+`cumadh --smoke` opens the viewport, checks that it clears to the expected colour, and exits
+0 on success. Tests labelled `gpu` need a real GPU.
+
+Packaging (an MSI on Windows, a DMG on macOS, an AppImage on Linux) is described in the
+install pages of the user guide: [Windows](docs/user/install-windows.md),
+[macOS](docs/user/install-macos.md), [Linux](docs/user/install-linux.md).
+
+## Documentation
+
+| File | Purpose |
+|---|---|
+| [docs/user/](docs/user/index.md) | The user guide (also opened by F1 in the app) |
+| [docs/PRD.md](docs/PRD.md) | Vision, scope, binding decisions, milestones with acceptance criteria |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Module layout, data model, threading, rendering, file format, decision records |
+| [docs/MUDBOX_PARITY.md](docs/MUDBOX_PARITY.md) | What behavioural parity with the final Mudbox release means |
+| [docs/RESEARCH.md](docs/RESEARCH.md) | Prior art, library survey, licences |
+| [docs/STATUS.md](docs/STATUS.md) | What works, what is broken, what is next |
+| [CLAUDE.md](CLAUDE.md) | Working rules for AI coding agents; much of Cumadh is written with Claude Code |
+
+## Contributing and security
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for how to build, test and send a change, and
+[SECURITY.md](SECURITY.md) for how to report a vulnerability privately.
 
 ## Licence
 
-Apache-2.0. No GPL dependencies (see `docs/RESEARCH.md` §5).
+Apache-2.0; see [LICENSE](LICENSE). Cumadh has no GPL dependencies
+([docs/RESEARCH.md](docs/RESEARCH.md), Licences). The libraries vendored under
+[third_party/](third_party/) (QuadriFlow, ufbx, xatlas) keep their own licence files.
+
+Cumadh is an independent project. It is not affiliated with or endorsed by Autodesk or
+Maxon, and contains none of their code or assets. Mudbox is a trademark of Autodesk, Inc.;
+ZBrush is a trademark of Maxon Computer GmbH.
