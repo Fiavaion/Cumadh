@@ -1,0 +1,80 @@
+name: Bug report
+description: Something in Cumadh crashes, misbehaves or looks wrong
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting this. Cumadh is pre-release and built from source, so the
+        commit you built matters as much as the steps.
+
+        **Security problems do not go here.** Report them privately: see
+        [SECURITY.md](https://github.com/Fiavaion/Cumadh/blob/main/SECURITY.md).
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you saw, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: >-
+        The shortest sequence that shows the problem, starting from launching Cumadh.
+        Name the brush, tool or menu item, and attach the mesh or project if it only
+        happens with one file.
+      placeholder: |
+        1. Import the attached OBJ
+        2. Subdivide to level 3
+        3. Sculpt with the Wax brush across the seam
+    validations:
+      required: true
+  - type: input
+    id: commit
+    attributes:
+      label: Cumadh commit
+      description: The output of `git rev-parse --short HEAD` in the checkout you built.
+      placeholder: 907c330
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - Windows 11
+        - Windows 10
+        - macOS (Apple silicon)
+        - macOS (Intel)
+        - Linux
+    validations:
+      required: true
+  - type: input
+    id: os-version
+    attributes:
+      label: Operating system version
+      placeholder: Windows 11 24H2, macOS 15.1, Ubuntu 24.04
+  - type: input
+    id: gpu
+    attributes:
+      label: GPU and driver version
+      description: Most rendering and painting problems depend on this.
+      placeholder: NVIDIA RTX 3080 Laptop, driver 566.14
+    validations:
+      required: true
+  - type: input
+    id: input-device
+    attributes:
+      label: Input device
+      description: Mouse, or the tablet model and its driver version.
+      placeholder: Wacom Intuos Pro M, driver 6.4.7
+  - type: textarea
+    id: crash-report
+    attributes:
+      label: Crash report, log or screenshot
+      description: >-
+        If Cumadh crashed, attach the newest report from its `crashes` folder (on
+        Windows, `%LOCALAPPDATA%\Cumadh\crashes\`). A screenshot or short recording
+        helps for anything visual. Check that files you attach hold nothing private.
