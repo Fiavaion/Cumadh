@@ -16,8 +16,14 @@ testing the Charts method, "Keep seams off the front" on by default, density pai
   longer counts as a fit (changes large charts' layout; the reported density is now true).
 - **Formatting:** `d466198` (remesh) was not clang-formatted, so CI would fail again; fixed in
   its own commit.
-- **Gate record:** see the C-004 commit's report (targeted `[uv],[io],[remesh]` and four
-  smokes). Full suite not run (user rule).
+- **Review:** one fresh-context pass; its two bugs (few seams could not be cancelled until it
+  finished, Male Body 11 s in debug; a one-edge painted seam made a closed piece fall back)
+  are fixed in `5a4d4ac` with regression tests.
+- **Gate record:** `cumadh_headless "[uv],[io],[remesh]"` | `5a4d4ac` | 161 test cases, 493 391
+  assertions, all pass; `ctest -R` hotkeys doc, tutorial, uv and remesh smokes | `5a4d4ac` | 4
+  of 4. Format check clean. Full suite not run (user rule).
+- **Commits:** `5c620de` (remesh formatting), `5a4d4ac` (C-004). Local `main` is now seven
+  commits ahead of `origin/main`.
 
 **2026-12-02, night: animal starters, more human starters, CI repair (local, not pushed).**
 `origin/main` is `71ae998` (pushed on the user's word that afternoon). Local `main` adds four
@@ -182,8 +188,8 @@ Linux issue, not a merge blocker (TD-085, user decision 2026-11-26).
 ## Now
 
 **M0-M6 and the final regression pass are on `main`**; CI green on Windows, macOS and Linux at
-`df13127`; `origin/main` is `71ae998` (red: see 2026-12-02, night). Local `main` is ahead
-with the CI repair and C-004: **the user pushes it.** Open code work: none requested; next
+`df13127`; `origin/main` is `71ae998` (red: see 2026-12-02, night). Local `main` is seven
+commits ahead, with the CI repair and C-004: **the user pushes it.** Open code work: none requested; next
 Auto UV work is TD-093 and TD-094.
 
 **Next, in order (all need the user or hardware):**
