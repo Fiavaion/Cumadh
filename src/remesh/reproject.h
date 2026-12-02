@@ -42,6 +42,9 @@ struct ReprojectSettings {
     uint32_t maxLevels = 6;     // the most the automatic choice takes
     MemoryBudget budget;        // zero: no limit
     uint64_t heldElsewhere = 0; // RAM the budget must also cover (the old mesh, the history)
+    // The surface size, in quads, the automatic choice matches; 0: the source's own. The
+    // remesh sets the user's level here when it reprojects from a smoothed copy of it.
+    uint64_t sourceQuads = 0;
 };
 
 struct ReprojectResult {

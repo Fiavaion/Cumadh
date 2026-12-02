@@ -1,8 +1,12 @@
 #include "remesh/remesh.h"
 
+#include "bake/correspondence.h"
 #include "core/math/bounds.h"
+#include "core/mesh/adjacency.h"
 #include "core/mesh/freeze_mask.h"
 #include "core/mesh/normals.h"
+#include "core/multires/subdivision.h"
+#include "remesh/closest_point.h"
 #include "remesh/decimate.h"
 #include "remesh/frozen_border.h"
 #include "remesh/guide_field.h"
@@ -102,6 +106,98 @@ void applyGuides(const Mesh& tri, const RemeshOptions& options, uint32_t targetF
     input.constraints.guides = std::move(curves);
 }
 
+// Untangling (fix request C-002): on a narrow, sharply curved part (the test head's nose)
+// QuadriFlow can leave a knot of tiny quads folded over each other, faces meeting at more
+// than 150 degrees along an edge (nearly back to back: a box's sharp edges, kept by
+// preserveSharpEdges, are 90). Each round finds those edges, takes the vertices of their
+// faces and kUntangleRings rings around them, relaxes them by kUntanglePasses passes (each
+// vertex to its edge neighbours' mean), then puts them back onto `surface` (the triangles
+// QuadriFlow solved on), until no fold is left or kUntangleRounds have run. Snapping only
+// after the passes matters: snapped every pass, a knot on a narrow ridge collapses into
+// slivers instead of opening. Border vertices stay (with symmetry the cut, which must stay
+// on the plane). Returns the vertices moved, counted once each.
+constexpr float kFoldedCosine = -0.866f; // cos 150 degrees
+constexpr int kUntangleRounds = 10;
+constexpr int kUntangleRings = 2;
+constexpr int kUntanglePasses = 8;
+
+uint64_t untangleFolds(Mesh& mesh, const Mesh& surface) {
+    if (mesh.faceCount() == 0) {
+        return 0;
+    }
+    const Adjacency adjacency = buildAdjacency(mesh);
+    std::vector<char> border(mesh.vertexCount(), 0);
+    for (uint32_t e = 0; e < adjacency.edges.size(); ++e) {
+        if (adjacency.facesAroundEdge(e).size() != 2) {
+            border[adjacency.edges[e].v0] = border[adjacency.edges[e].v1] = 1;
+        }
+    }
+    bake::SourceSurface target;
+    std::string error;
+    if (!bake::buildSourceSurface(surface, true, target, error)) {
+        return 0;
+    }
+    std::vector<char> moved(mesh.vertexCount(), 0);
+    std::vector<Vec3> normals(mesh.faceCount());
+    for (int round = 0; round < kUntangleRounds; ++round) {
+        for (uint32_t f = 0; f < mesh.faceCount(); ++f) {
+            normals[f] = normalize(polygonNormalTimesTwoArea(mesh, f));
+        }
+        std::vector<char> knot(mesh.vertexCount(), 0);
+        bool folded = false;
+        for (uint32_t e = 0; e < adjacency.edges.size(); ++e) {
+            const std::span<const uint32_t> faces = adjacency.facesAroundEdge(e);
+            if (faces.size() == 2 && dot(normals[faces[0]], normals[faces[1]]) < kFoldedCosine) {
+                folded = true;
+                for (const uint32_t f : faces) {
+                    for (const uint32_t v : mesh.faceVertices(f)) {
+                        knot[v] = 1;
+                    }
+                }
+            }
+        }
+        if (!folded) {
+            break;
+        }
+        for (int ring = 0; ring < kUntangleRings; ++ring) {
+            std::vector<char> grown = knot;
+            for (uint32_t v = 0; v < mesh.vertexCount(); ++v) {
+                if (knot[v]) {
+                    for (const uint32_t n : adjacency.verticesAroundVertex(v)) {
+                        grown[n] = 1;
+                    }
+                }
+            }
+            knot = std::move(grown);
+        }
+        for (int pass = 0; pass < kUntanglePasses; ++pass) {
+            std::vector<Vec3> next = mesh.positions;
+            for (uint32_t v = 0; v < mesh.vertexCount(); ++v) {
+                const std::span<const uint32_t> around = adjacency.verticesAroundVertex(v);
+                if (!knot[v] || border[v] || around.empty()) {
+                    continue;
+                }
+                Vec3 mean{};
+                for (const uint32_t n : around) {
+                    mean += mesh.positions[n];
+                }
+                next[v] = mean / static_cast<float>(around.size());
+                moved[v] = 1;
+            }
+            mesh.positions = std::move(next);
+        }
+        for (uint32_t v = 0; v < mesh.vertexCount(); ++v) {
+            if (knot[v] && !border[v]) {
+                const ClosestPoint onSurface = closestPoint(*target.bvh, surface, mesh.positions[v]);
+                if (onSurface.found) {
+                    mesh.positions[v] = onSurface.point;
+                }
+            }
+        }
+    }
+    return static_cast<uint64_t>(std::count(moved.begin(), moved.end(), char{1}));
+}
+
 // A control reporting into [from, to] of the caller's.
 RemeshControl part(const RemeshControl& control, double from, double to) {
     RemeshControl sub;
@@ -169,6 +265,39 @@ RemeshResult run(const RemeshSource& source, const RemeshOptions& options, Repro
         result.error = "the surface has no area to remesh: its faces have collapsed to lines or points";
         return result;
     }
+    // A level coarser than the target, once it has passed the checks above (fix request
+    // C-002): its flat polygons are larger than the new quads, so the quads would copy every
+    // crease between them, and the fan triangulation splits mirrored quads along unmirrored
+    // diagonals, so a symmetric shape's two sides would crease differently (the tutorial
+    // head's eye sockets). The level is first smoothed by Catmull-Clark steps, as its
+    // subdivision levels would be, until it has the target's faces: the remesh then follows
+    // the smooth surface the levels approach, and reprojection samples the same. Not with
+    // sharp edges kept: there the level's creases are what the user asked to keep.
+    const Mesh* surface = &source.surface;
+    Mesh smoothed;
+    if (!options.preserveSharpEdges) {
+        for (uint32_t step = 0; step < kMaxSmoothingSteps && quadEquivalent(*surface) < options.targetFaces;
+             ++step) {
+            SubdivisionResult finer = subdivide(*surface, surface->positions);
+            if (!finer.ok()) {
+                break; // topology OpenSubdiv refuses: remesh the level as it is
+            }
+            smoothed = std::move(finer.mesh);
+            surface = &smoothed;
+            report.smoothingSteps = step + 1;
+        }
+    }
+    if (report.smoothingSteps > 0) {
+        tri = triangulated(*surface);
+        if (levels.sourceQuads == 0) {
+            levels.sourceQuads = quadEquivalent(source.surface); // the user's level sets the automatic levels
+        }
+    }
+    if (control.cancelled()) {
+        result.cancelled = true;
+        return result;
+    }
+
     uint32_t targetFaces = std::max<uint32_t>(options.targetFaces, 4);
     if (options.symmetry) {
         const float low = options.symmetry->signedDistance(bounds.min);
@@ -248,6 +377,7 @@ RemeshResult run(const RemeshSource& source, const RemeshOptions& options, Repro
     }
     Mesh base = std::move(quads.mesh);
     report.cleanup = cleanQuadMesh(base);
+    report.untangledVertices = untangleFolds(base, tri);
     if (options.symmetry) {
         // A quad of the target's size has sides of about sqrt(area / faces); a border
         // vertex within a quarter of that of the plane belongs on it.
@@ -272,7 +402,7 @@ RemeshResult run(const RemeshSource& source, const RemeshOptions& options, Repro
         levels.levels = options.levels;
     }
     const auto reprojectStart = Clock::now();
-    ReprojectResult reprojected = reproject(std::move(base), source.surface, levels, part(control, 0.6, 1.0));
+    ReprojectResult reprojected = reproject(std::move(base), *surface, levels, part(control, 0.6, 1.0));
     report.reprojectSeconds = std::chrono::duration<double>(Clock::now() - reprojectStart).count();
     report.levels = reprojected.levels;
     report.wantedLevels = reprojected.wantedLevels;

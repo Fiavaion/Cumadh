@@ -141,9 +141,11 @@ TEST_CASE("Curve density makes the quads along guide curves smaller", "[remesh][
     // Density 3 shortens the edges near the curves, both outright and against the edges away
     // from them. QuadriFlow's std::shuffle differs between standard libraries, and so do the
     // quads (near: MSVC 0.78 of density 1's, libstdc++ 0.86; near over away: 0.84 and 0.87):
-    // bars both meet, where density 1 against itself measures 1.
+    // bars both meet, where density 1 against itself measures 1. Since the remesh untangles
+    // QuadriFlow's folds (fix request C-002), density 1's knots along the curves no longer
+    // stretch its near edges: MSVC near 0.87, near over away 0.92.
     CHECK(denseEdges.near < 0.9 * plainEdges.near);
-    CHECK(denseEdges.near / denseEdges.far < 0.92 * (plainEdges.near / plainEdges.far));
+    CHECK(denseEdges.near / denseEdges.far < 0.95 * (plainEdges.near / plainEdges.far));
     CHECK(dense.base.faceCount() < 2 * kQuads); // the density is normalised: near the target
 }
 

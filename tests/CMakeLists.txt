@@ -88,6 +88,7 @@ add_executable(cumadh_headless
   remesh/degenerate_input_test.cpp
   remesh/guide_remesh_test.cpp
   remesh/quad_remesh_test.cpp
+  remesh/remesh_head_test.cpp
   remesh/remesh_options_test.cpp
   remesh/remesh_test_meshes.h
   remesh/remesh_test_meshes.cpp

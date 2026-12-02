@@ -57,9 +57,12 @@ ReprojectResult reproject(Mesh base, const Mesh& source, const ReprojectSettings
     }
     const uint64_t baseFaces = base.faceCount();
     MultiresMesh mesh(std::move(base));
-    result.wantedLevels = settings.levels > 0
-                              ? settings.levels
-                              : automaticLevels(baseFaces, quadEquivalent(source), settings.maxLevels);
+    result.wantedLevels =
+        settings.levels > 0
+            ? settings.levels
+            : automaticLevels(baseFaces,
+                              settings.sourceQuads != 0 ? settings.sourceQuads : quadEquivalent(source),
+                              settings.maxLevels);
 
     // Progress by vertices: each level has about four times the one below.
     double total = 0.0;
