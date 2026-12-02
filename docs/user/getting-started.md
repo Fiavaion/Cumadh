@@ -68,7 +68,9 @@ point the centre you tumble around.
 
 - **File > New From Starter** starts from a ready-made model, with no file to find. Under
   **Primitives** are a sphere, cube, plane, cylinder and torus: all quads of even size, with UVs, so
-  they subdivide cleanly and take paint without Auto UV.
+  they subdivide cleanly and take paint without Auto UV. Under **Models** are a head, a male body,
+  a female body and a hand, realistic base meshes from Blender Studio, free to use for anything
+  (CC0). They are in real-world size, in metres.
 - **File > Import…** (`Ctrl+I`) opens a mesh: OBJ, FBX, PLY or STL. An FBX file can hold
   several meshes; Cumadh asks whether to keep them as separate objects or combine them into one.
 - **File > Open Project…** (`Ctrl+O`) opens a Cumadh project (`.cumadh`) with everything you did:
