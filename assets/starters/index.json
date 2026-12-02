@@ -50,38 +50,200 @@
     {
       "id": "head",
       "name": "Head",
-      "kind": "model",
+      "kind": "human",
       "file": "Head.obj",
       "description": "A realistic human head and neck made for sculpting: 3,300 faces, 99 % quads.",
       "source": "Blender Studio, Human Base Meshes bundle v1.4.1 (https://download.blender.org/demo/asset-bundles/human-base-meshes/human-base-meshes-bundle-v1.4.1.zip): asset \"Head (Sculpting) - Realistic\" by Dan Ulrich, its base cage exported by tools/export_blender_starters.py",
       "licence": "CC0-1.0"
     },
     {
+      "id": "head-stylized",
+      "name": "Head (Stylized)",
+      "kind": "human",
+      "file": "Head (Stylized).obj",
+      "description": "A stylised head and neck with ears: 4,134 faces, 99 % quads.",
+      "source": "Blender Studio, Human Base Meshes bundle v1.4.1 (https://download.blender.org/demo/asset-bundles/human-base-meshes/human-base-meshes-bundle-v1.4.1.zip): asset \"Head - Stylized\" by Julien Kaspar, its base cage exported by tools/export_blender_starters.py",
+      "licence": "CC0-1.0"
+    },
+    {
+      "id": "planar-head",
+      "name": "Planar Head",
+      "kind": "human",
+      "file": "Planar Head.obj",
+      "description": "The head as large flat planes, for blocking in its forms: 316 quads.",
+      "source": "Blender Studio, Human Base Meshes bundle v1.4.1 (https://download.blender.org/demo/asset-bundles/human-base-meshes/human-base-meshes-bundle-v1.4.1.zip): asset \"Head - Planar\" by Paul Kotelevets, its base cage exported by tools/export_blender_starters.py",
+      "licence": "CC0-1.0"
+    },
+    {
+      "id": "skull",
+      "name": "Skull",
+      "kind": "human",
+      "file": "Skull.obj",
+      "description": "A realistic skull with the jaw and teeth as separate pieces: 11,634 quads.",
+      "source": "Blender Studio, Human Base Meshes bundle v1.4.1 (https://download.blender.org/demo/asset-bundles/human-base-meshes/human-base-meshes-bundle-v1.4.1.zip): asset \"Skull - Realistic\" by Paul Kotelevets, Tonatiuh de San Julián, its base cage exported by tools/export_blender_starters.py",
+      "licence": "CC0-1.0"
+    },
+    {
+      "id": "planar-skull",
+      "name": "Planar Skull",
+      "kind": "human",
+      "file": "Planar Skull.obj",
+      "description": "The skull as large flat planes: 898 quads.",
+      "source": "Blender Studio, Human Base Meshes bundle v1.4.1 (https://download.blender.org/demo/asset-bundles/human-base-meshes/human-base-meshes-bundle-v1.4.1.zip): asset \"Skull - Planar\" by Tonatiuh de San Julián, its base cage exported by tools/export_blender_starters.py",
+      "licence": "CC0-1.0"
+    },
+    {
       "id": "male-body",
       "name": "Male Body",
-      "kind": "model",
+      "kind": "human",
       "file": "Male Body.obj",
       "description": "A realistic male body in an A pose: 10,590 faces, all quads but 20.",
       "source": "Blender Studio, Human Base Meshes bundle v1.4.1 (https://download.blender.org/demo/asset-bundles/human-base-meshes/human-base-meshes-bundle-v1.4.1.zip): asset \"Body Male - Realistic\" by Dan Ulrich, its base cage exported by tools/export_blender_starters.py",
       "licence": "CC0-1.0"
     },
     {
+      "id": "male-body-stylized",
+      "name": "Male Body (Stylized)",
+      "kind": "human",
+      "file": "Male Body (Stylized).obj",
+      "description": "A stylised male body in an A pose: 12,500 quads.",
+      "source": "Blender Studio, Human Base Meshes bundle v1.4.1 (https://download.blender.org/demo/asset-bundles/human-base-meshes/human-base-meshes-bundle-v1.4.1.zip): asset \"Body Male - Stylized\" by Julien Kaspar, its base cage exported by tools/export_blender_starters.py",
+      "licence": "CC0-1.0"
+    },
+    {
       "id": "female-body",
       "name": "Female Body",
-      "kind": "model",
+      "kind": "human",
       "file": "Female Body.obj",
       "description": "A realistic female body in an A pose: 10,590 faces, all quads but 20.",
       "source": "Blender Studio, Human Base Meshes bundle v1.4.1 (https://download.blender.org/demo/asset-bundles/human-base-meshes/human-base-meshes-bundle-v1.4.1.zip): asset \"Body Female - Realistic\" by Dan Ulrich, its base cage exported by tools/export_blender_starters.py",
       "licence": "CC0-1.0"
     },
     {
+      "id": "female-body-stylized",
+      "name": "Female Body (Stylized)",
+      "kind": "human",
+      "file": "Female Body (Stylized).obj",
+      "description": "A stylised female body in an A pose: 12,500 quads.",
+      "source": "Blender Studio, Human Base Meshes bundle v1.4.1 (https://download.blender.org/demo/asset-bundles/human-base-meshes/human-base-meshes-bundle-v1.4.1.zip): asset \"Body Female - Stylized\" by Julien Kaspar, its base cage exported by tools/export_blender_starters.py",
+      "licence": "CC0-1.0"
+    },
+    {
       "id": "hand",
       "name": "Hand",
-      "kind": "model",
+      "kind": "human",
       "file": "Hand.obj",
       "description": "A realistic hand with the wrist capped: 820 faces.",
       "source": "Blender Studio, Human Base Meshes bundle v1.4.1 (https://download.blender.org/demo/asset-bundles/human-base-meshes/human-base-meshes-bundle-v1.4.1.zip): asset \"Hand  - Realistic\" by Dan Ulrich, its base cage exported by tools/export_blender_starters.py",
       "licence": "CC0-1.0"
+    },
+    {
+      "id": "hand-stylized",
+      "name": "Hand (Stylized)",
+      "kind": "human",
+      "file": "Hand (Stylized).obj",
+      "description": "A stylised hand with the wrist capped: 880 faces, 97 % quads.",
+      "source": "Blender Studio, Human Base Meshes bundle v1.4.1 (https://download.blender.org/demo/asset-bundles/human-base-meshes/human-base-meshes-bundle-v1.4.1.zip): asset \"Hand - Stylized \" by Julien Kaspar, its base cage exported by tools/export_blender_starters.py",
+      "licence": "CC0-1.0"
+    },
+    {
+      "id": "foot",
+      "name": "Foot",
+      "kind": "human",
+      "file": "Foot.obj",
+      "description": "A realistic foot with the ankle capped: 1,481 faces, all quads but one.",
+      "source": "Blender Studio, Human Base Meshes bundle v1.4.1 (https://download.blender.org/demo/asset-bundles/human-base-meshes/human-base-meshes-bundle-v1.4.1.zip): asset \"Foot - Realistic\" by Dan Ulrich, its base cage exported by tools/export_blender_starters.py",
+      "licence": "CC0-1.0"
+    },
+    {
+      "id": "foot-stylized",
+      "name": "Foot (Stylized)",
+      "kind": "human",
+      "file": "Foot (Stylized).obj",
+      "description": "A stylised foot with the ankle capped: 798 faces, 96 % quads.",
+      "source": "Blender Studio, Human Base Meshes bundle v1.4.1 (https://download.blender.org/demo/asset-bundles/human-base-meshes/human-base-meshes-bundle-v1.4.1.zip): asset \"Foot - Stylized \" by Julien Kaspar, its base cage exported by tools/export_blender_starters.py",
+      "licence": "CC0-1.0"
+    },
+    {
+      "id": "dog",
+      "name": "Dog",
+      "kind": "animal",
+      "file": "Dog.obj",
+      "description": "A standing dog, ears up: 4,231 even quads, mirrored.",
+      "source": "Generated by tools/build_animal_starters.py (Cumadh's own work)",
+      "licence": "Apache-2.0"
+    },
+    {
+      "id": "cat",
+      "name": "Cat",
+      "kind": "animal",
+      "file": "Cat.obj",
+      "description": "A walking cat, tail raised: 3,826 even quads, mirrored.",
+      "source": "Generated by tools/build_animal_starters.py (Cumadh's own work)",
+      "licence": "Apache-2.0"
+    },
+    {
+      "id": "horse",
+      "name": "Horse",
+      "kind": "animal",
+      "file": "Horse.obj",
+      "description": "A standing horse: 4,846 even quads, mirrored.",
+      "source": "Generated by tools/build_animal_starters.py (Cumadh's own work)",
+      "licence": "Apache-2.0"
+    },
+    {
+      "id": "cow",
+      "name": "Cow",
+      "kind": "animal",
+      "file": "Cow.obj",
+      "description": "A standing cow with horns: 7,867 even quads, mirrored.",
+      "source": "Generated by tools/build_animal_starters.py (Cumadh's own work)",
+      "licence": "Apache-2.0"
+    },
+    {
+      "id": "pig",
+      "name": "Pig",
+      "kind": "animal",
+      "file": "Pig.obj",
+      "description": "A standing pig: 4,642 even quads, mirrored.",
+      "source": "Generated by tools/build_animal_starters.py (Cumadh's own work)",
+      "licence": "Apache-2.0"
+    },
+    {
+      "id": "bear",
+      "name": "Bear",
+      "kind": "animal",
+      "file": "Bear.obj",
+      "description": "A bear on all fours: 6,980 even quads, mirrored.",
+      "source": "Generated by tools/build_animal_starters.py (Cumadh's own work)",
+      "licence": "Apache-2.0"
+    },
+    {
+      "id": "rabbit",
+      "name": "Rabbit",
+      "kind": "animal",
+      "file": "Rabbit.obj",
+      "description": "A crouching rabbit, ears up: 7,048 even quads, mirrored.",
+      "source": "Generated by tools/build_animal_starters.py (Cumadh's own work)",
+      "licence": "Apache-2.0"
+    },
+    {
+      "id": "bird",
+      "name": "Bird",
+      "kind": "animal",
+      "file": "Bird.obj",
+      "description": "A standing bird, wings folded: 6,624 even quads, mirrored.",
+      "source": "Generated by tools/build_animal_starters.py (Cumadh's own work)",
+      "licence": "Apache-2.0"
+    },
+    {
+      "id": "fish",
+      "name": "Fish",
+      "kind": "animal",
+      "file": "Fish.obj",
+      "description": "A fish with its fins and tail: 2,958 even quads, mirrored.",
+      "source": "Generated by tools/build_animal_starters.py (Cumadh's own work)",
+      "licence": "Apache-2.0"
     }
   ]
 }

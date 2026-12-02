@@ -73,10 +73,12 @@ bool readEntry(const json::Value& value, const std::filesystem::path& folder, St
     }
     if (kind == "primitive") {
         entry.kind = StarterKind::Primitive;
-    } else if (kind == "model") {
-        entry.kind = StarterKind::Model;
+    } else if (kind == "human") {
+        entry.kind = StarterKind::Human;
+    } else if (kind == "animal") {
+        entry.kind = StarterKind::Animal;
     } else {
-        error = "\"kind\" must be \"primitive\" or \"model\"";
+        error = "\"kind\" must be \"primitive\", \"human\" or \"animal\"";
         return false;
     }
     std::string file;

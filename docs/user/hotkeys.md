@@ -154,7 +154,9 @@ Preferences > Interface chooses the navigation scheme. Maya is the default and w
 
 These have no key until you give them one in Preferences > Hotkeys.
 
-- **File > New From Starter:** Sphere, Cube, Plane, Cylinder, Torus, Head, Male Body, Female Body, Hand
+- **File > New From Starter > Primitives:** Sphere, Cube, Plane, Cylinder, Torus
+- **File > New From Starter > Humans:** Head, Head (Stylized), Planar Head, Skull, Planar Skull, Male Body, Male Body (Stylized), Female Body, Female Body (Stylized), Hand, Hand (Stylized), Foot, Foot (Stylized)
+- **File > New From Starter > Animals:** Dog, Cat, Horse, Cow, Pig, Bear, Rabbit, Bird, Fish
 - **Mesh:** Delete Highest Level, Delete Lower Levels, Extract Texture Maps, Import Displacement Map as Layer, Remesh
 - **Mesh > Sculpt Layers:** New Layer, Duplicate Layer, Merge Layer Down, Move Layer Up, Move Layer Down, Rename Layer, Show or Hide Layer, Lock or Unlock Layer
 - **Mesh > Freeze:** Invert Freeze, Clear Freeze, Freeze by Curvature, Freeze Border, Show Freeze, Freeze Overlay Opacity

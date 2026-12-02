@@ -22,6 +22,15 @@ MODELS = {
     "Male Body": "GEO-body_male_realistic",
     "Female Body": "GEO-body_female_realistic",
     "Hand": "Hand  - Realistic",
+    "Foot": "Foot - Realistic",
+    "Skull": "Skull - Realistic",
+    "Head (Stylized)": "GEO-head_stylized",
+    "Male Body (Stylized)": "GEO-body_male_stylized",
+    "Female Body (Stylized)": "GEO-body_female_stylized",
+    "Hand (Stylized)": "Hand - Stylized ",
+    "Foot (Stylized)": "Foot - Stylized ",
+    "Planar Head": "Head - Planar",
+    "Planar Skull": "Skull - Planar",
 }
 
 

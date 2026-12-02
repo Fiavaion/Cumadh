@@ -45,6 +45,7 @@
 // flushing it delivers the synthetic input at once (as smoke_workflow.cpp does).
 #include <qpa/qwindowsysteminterface.h>
 
+#include <algorithm>
 #include <optional>
 #include <string>
 #include <utility>
@@ -460,7 +461,8 @@ bool TutorialSmokeTest::help() {
 }
 
 // 5. File > New From Starter (fix request C-003): every starter the library lists has its
-// menu item, named as the index names it (the item's text is its accessible name), and opens
+// item in its kind's submenu, named as the index names it (the item's text is its accessible
+// name), and opens
 // as one unmodified object of that name. The saved tutorial project asks nothing first.
 bool TutorialSmokeTest::starters() {
     std::string error;
@@ -477,7 +479,11 @@ bool TutorialSmokeTest::starters() {
         const QString id = QStringLiteral("file.starter.") + QString::fromStdString(entry.id);
         const QString name = QString::fromStdString(entry.name);
         QAction* action = m_window->hotkeys()->action(id);
-        check(action != nullptr && menu->actions().contains(action) && action->text() == name,
+        const QList<QMenu*> submenus = menu->findChildren<QMenu*>();
+        const bool listed = std::any_of(submenus.begin(), submenus.end(), [action](const QMenu* submenu) {
+            return submenu->actions().contains(action);
+        });
+        check(action != nullptr && listed && action->text() == name,
               QStringLiteral("%1 is not in File > New From Starter as \"%2\"").arg(id, name));
         if (action == nullptr) {
             continue;
