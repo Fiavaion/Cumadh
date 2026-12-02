@@ -1,5 +1,6 @@
 #include "app/smoke_tutorial.h"
 
+#include "app/alpha_shelf.h"
 #include "app/app_settings.h"
 #include "app/dock_panels.h"
 #include "app/help/docs_locator.h"
@@ -13,12 +14,14 @@
 #include "app/main_window.h"
 #include "app/paint_controller.h"
 #include "app/project_controller.h"
+#include "app/qt_paths.h"
 #include "app/smoke_test.h"
 #include "app/smoke_ui_checks.h"
 #include "app/stroke_controller.h"
 #include "app/viewport/vulkan_viewport.h"
 #include "app/vulkan_validation.h"
 #include "core/scene/scene.h"
+#include "io/starter_library.h"
 #include "paint/channel.h"
 
 #include <QAction>
@@ -29,6 +32,7 @@
 #include <QEventLoop>
 #include <QFile>
 #include <QListWidget>
+#include <QMenu>
 #include <QPixmap>
 #include <QPushButton>
 #include <QSpinBox>
@@ -41,6 +45,8 @@
 // flushing it delivers the synthetic input at once (as smoke_workflow.cpp does).
 #include <qpa/qwindowsysteminterface.h>
 
+#include <optional>
+#include <string>
 #include <utility>
 
 // Qt Test's input injection, exported by QtGui (see smoke_nav.cpp).
@@ -178,7 +184,9 @@ void TutorialSmokeTest::run() {
     }
     check(waitFrames(3, 30000), QStringLiteral("no frames at start"));
     if (m_failures.isEmpty() && firstRun() && panelChecks() && steps()) {
-        help();
+        if (help()) {
+            starters();
+        }
     }
     finish();
 }
@@ -448,6 +456,40 @@ bool TutorialSmokeTest::help() {
     savePicture(browser, QStringLiteral("help_hotkeys"));
     m_notes << QStringLiteral("guide: %1 pages from %2").arg(links.size()).arg(browser->docsDirectory());
     browser->close();
+    return m_failures.isEmpty();
+}
+
+// 5. File > New From Starter (fix request C-003): every starter the library lists has its
+// menu item, named as the index names it (the item's text is its accessible name), and opens
+// as one unmodified object of that name. The saved tutorial project asks nothing first.
+bool TutorialSmokeTest::starters() {
+    std::string error;
+    const std::optional<io::StarterLibrary> library = io::loadStarterLibrary(
+        toPath(QDir(defaultAssetsDirectory()).filePath(QStringLiteral("starters"))), error);
+    check(library.has_value(),
+          QStringLiteral("the starter library did not load: %1").arg(QString::fromStdString(error)));
+    const QMenu* menu = m_window->findChild<QMenu*>(QStringLiteral("file.starterMenu"));
+    check(menu != nullptr, QStringLiteral("File > New From Starter is missing"));
+    if (!library || menu == nullptr) {
+        return false;
+    }
+    for (const io::StarterEntry& entry : library->entries) {
+        const QString id = QStringLiteral("file.starter.") + QString::fromStdString(entry.id);
+        const QString name = QString::fromStdString(entry.name);
+        QAction* action = m_window->hotkeys()->action(id);
+        check(action != nullptr && menu->actions().contains(action) && action->text() == name,
+              QStringLiteral("%1 is not in File > New From Starter as \"%2\"").arg(id, name));
+        if (action == nullptr) {
+            continue;
+        }
+        action->trigger();
+        check(waitIdle(30000) && waitFrames(2, 30000), QStringLiteral("%1 did not open").arg(name));
+        const Scene* scene = m_window->viewport()->scene();
+        check(scene != nullptr && scene->objects.size() == 1 && scene->objects.front().name == entry.name,
+              QStringLiteral("%1 did not open as one object named %1").arg(name));
+        check(!m_window->project()->isModified(), QStringLiteral("%1 opened marked modified").arg(name));
+    }
+    m_notes << QStringLiteral("%1 starters opened from File > New From Starter").arg(library->entries.size());
     return m_failures.isEmpty();
 }
 

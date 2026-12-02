@@ -231,6 +231,8 @@ class MainWindow final : public QMainWindow {
     QAction* addCommand(QMenu* menu, const QString& id, const QString& text, const QString& defaultShortcut,
                         const QString& statusTip);
     void importMeshWithDialog();
+    QMenu* createStarterMenu(QMenu* fileMenu);
+    void openStarter(const QString& path);
     void showPreferences();
     // main_window_recovery.cpp.
     // Whether the preferences file was written.

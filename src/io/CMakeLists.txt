@@ -47,6 +47,8 @@ add_library(cumadh_io STATIC
   project/project_write.cpp
   project/zip_archive.h
   project/zip_archive.cpp
+  starter_library.h
+  starter_library.cpp
   stl.h
   stl.cpp)
 

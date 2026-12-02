@@ -66,6 +66,9 @@ point the centre you tumble around.
 
 ## Opening a model
 
+- **File > New From Starter** starts from a ready-made model, with no file to find. Under
+  **Primitives** are a sphere, cube, plane, cylinder and torus: all quads of even size, with UVs, so
+  they subdivide cleanly and take paint without Auto UV.
 - **File > Import…** (`Ctrl+I`) opens a mesh: OBJ, FBX, PLY or STL. An FBX file can hold
   several meshes; Cumadh asks whether to keep them as separate objects or combine them into one.
 - **File > Open Project…** (`Ctrl+O`) opens a Cumadh project (`.cumadh`) with everything you did:
@@ -73,7 +76,7 @@ point the centre you tumble around.
 - You can also open a file by double-clicking a `.cumadh` file, or by starting Cumadh with a file
   name: `cumadh head.obj`.
 
-Importing replaces the current scene. If you have unsaved changes, Cumadh asks first whether to
+Importing or starting from a starter replaces the current scene. If you have unsaved changes, Cumadh asks first whether to
 save them.
 
 Good meshes to sculpt are made of quads (four-sided faces) of even size. If yours is a scan or

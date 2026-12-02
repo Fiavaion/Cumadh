@@ -68,6 +68,7 @@ add_executable(cumadh_headless
   io/project_test.cpp
   io/project_test_support.h
   io/project_uv_test.cpp
+  io/starter_library_test.cpp
   io/stl_test.cpp
   io/temp_file.h
   io/udim_test.cpp

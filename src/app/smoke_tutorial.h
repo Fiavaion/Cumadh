@@ -17,7 +17,9 @@
 //      must be on the next step, having said the last one was done.
 //   4. The panel ends at its last page; Help > User Guide shows index.md and every page it
 //      links to is found and has text; Help > Hotkeys shows hotkeys.md.
-//   5. The window closes without asking (the project was saved).
+//   5. File > New From Starter: each starter (assets/starters) opens from its menu item as one
+//      unmodified object named as the item (fix request C-003).
+//   6. The window closes without asking.
 // With --smoke-output, the panel after each step and the guide window are saved as PNGs and the
 // project as tutorial.cumadh there; otherwise the project goes to a temporary folder.
 // Exit code 0 (SmokeResult::Pass) means pass.
@@ -51,6 +53,7 @@ class TutorialSmokeTest final : public QObject {
     bool panelChecks();
     bool steps();
     bool help();
+    bool starters();
     // Triggers the action with object name `id` (as its hotkey or menu item does).
     bool trigger(const QString& id);
     void drag(Qt::MouseButton button, Qt::KeyboardModifiers modifiers, QPointF from, QPointF to);

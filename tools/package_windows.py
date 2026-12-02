@@ -41,7 +41,8 @@ REQUIRED_FILES = [
     "platforms/qwindows.dll", "styles/qmodernwindowsstyle.dll",
     "vcruntime140.dll", "msvcp140.dll", "vcomp140.dll",
     "assets/stamps/index.json", "assets/stencils/index.json", "assets/environments/studio.exr",
-    "assets/tutorial/tutorial_head.obj", "docs/index.md", "docs/hotkeys.md",
+    "assets/tutorial/tutorial_head.obj", "assets/starters/index.json", "assets/starters/Sphere.obj",
+    "docs/index.md", "docs/hotkeys.md",
     "LICENSE",
 ]
 

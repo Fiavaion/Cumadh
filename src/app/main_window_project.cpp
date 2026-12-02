@@ -2,6 +2,7 @@
 // §8 Ctrl+N / Ctrl+O / Ctrl+S, §12; PRD M4; ADR-020, ADR-021). Each is a QAction with a
 // stable id registered with the hotkey system, so every shortcut is remappable.
 
+#include "app/alpha_shelf.h"
 #include "app/displacement_import_controller.h"
 #include "app/export_controller.h"
 #include "app/extract_maps_controller.h"
@@ -10,15 +11,70 @@
 #include "app/main_window.h"
 #include "app/material_controller.h"
 #include "app/project_controller.h"
+#include "app/qt_paths.h"
 #include "app/remesh_controller.h"
 #include "app/viewport/vulkan_viewport.h"
+#include "io/starter_library.h"
 
 #include <QAction>
+#include <QDir>
 #include <QKeySequence>
 #include <QMenu>
+#include <QMessageBox>
 #include <QStatusBar>
 
+#include <spdlog/spdlog.h>
+
+#include <optional>
+#include <string>
+
 namespace cumadh::app {
+
+// Fix request C-003, MUDBOX_PARITY §11 "Create menu: sphere, cube, plane, cylinder, basic
+// head/body base meshes": File > New From Starter, the starter library's meshes
+// (assets/starters, io/starter_library.h) grouped as primitives and models, each opening with
+// no file dialog. Each item's text is its accessible name (UI Automation reads it).
+QMenu* MainWindow::createStarterMenu(QMenu* fileMenu) {
+    auto* menu = new QMenu(tr("New From S&tarter"), fileMenu);
+    menu->setObjectName(QStringLiteral("file.starterMenu"));
+    std::string error;
+    const std::optional<io::StarterLibrary> library =
+        io::loadStarterLibrary(toPath(QDir(defaultAssetsDirectory()).filePath(QStringLiteral("starters"))), error);
+    if (!library || library->entries.empty()) {
+        spdlog::warn("No starter library: {}", error);
+        QAction* none = menu->addAction(tr("No starter models found"));
+        none->setEnabled(false);
+        return menu;
+    }
+    std::optional<io::StarterKind> group;
+    for (const io::StarterEntry& entry : library->entries) {
+        if (group != entry.kind) {
+            menu->addSection(entry.kind == io::StarterKind::Primitive ? tr("Primitives") : tr("Models"));
+            group = entry.kind;
+        }
+        QAction* action = addCommand(menu, QStringLiteral("file.starter.") + QString::fromStdString(entry.id),
+                                     QString::fromStdString(entry.name), QString(),
+                                     QString::fromStdString(entry.description));
+        const QString path = toQString(entry.file);
+        connect(action, &QAction::triggered, this, [this, path] { openStarter(path); });
+    }
+    return menu;
+}
+
+// A starter opens as Help > Start Tutorial opens its scene: it replaces the scene (unsaved
+// changes are offered a save first, ADR-020) and is unmodified until the user's first change,
+// an untitled project named after the model.
+void MainWindow::openStarter(const QString& path) {
+    if (!m_project->maybeSave([this, path] { openStarter(path); })) {
+        return;
+    }
+    QString error;
+    if (importMeshFile(path, &error)) {
+        m_project->markUnmodified();
+    } else {
+        QMessageBox::warning(this, tr("New From Starter"), error);
+    }
+}
 
 void MainWindow::createProjectCommands(QMenu* fileMenu) {
     const auto refusal = [this] { return sceneChangeRefused(); };
@@ -58,6 +114,7 @@ void MainWindow::createProjectCommands(QMenu* fileMenu) {
         fileMenu->insertAction(m_importAction, action);
     }
     fileMenu->insertMenu(saveAction, recent);
+    fileMenu->insertMenu(openAction, createStarterMenu(fileMenu));
     fileMenu->insertSeparator(m_importAction);
     fileMenu->removeAction(exportAction);
     const QList<QAction*> items = fileMenu->actions();
