@@ -80,11 +80,13 @@ TEST_CASE("A starter index refuses an entry without a licence, id or known kind"
     REQUIRE(parseStarterIndex(withEntry(good), folder, error));
 
     CHECK_FALSE(parseStarterIndex(
-        withEntry(R"({"id": "a", "name": "A", "kind": "primitive", "file": "a.obj", "source": "s"})"), folder, error));
+        withEntry(R"({"id": "a", "name": "A", "kind": "primitive", "file": "a.obj", "source": "s"})"), folder,
+        error));
     CHECK(error.find("licence") != std::string::npos);
-    CHECK_FALSE(parseStarterIndex(withEntry(R"({"id": "A b", "name": "A", "kind": "primitive", "file": "a.obj",
+    CHECK_FALSE(
+        parseStarterIndex(withEntry(R"({"id": "A b", "name": "A", "kind": "primitive", "file": "a.obj",
                                                "source": "s", "licence": "l"})"),
-                                  folder, error));
+                          folder, error));
     CHECK_FALSE(parseStarterIndex(withEntry(R"({"id": "a", "name": "A", "kind": "animal", "file": "a.obj",
                                                "source": "s", "licence": "l"})"),
                                   folder, error));

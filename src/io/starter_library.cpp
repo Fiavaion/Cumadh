@@ -25,7 +25,8 @@ std::filesystem::path fromUtf8(std::string_view text) {
 
 // A file name with no directory part, not "." or "..".
 bool isPlainFileName(std::string_view name) {
-    return !name.empty() && name != "." && name != ".." && name.find_first_of("/\\:") == std::string_view::npos;
+    return !name.empty() && name != "." && name != ".." &&
+           name.find_first_of("/\\:") == std::string_view::npos;
 }
 
 bool isId(std::string_view id) {
@@ -55,7 +56,8 @@ bool readEntry(const json::Value& value, const std::filesystem::path& folder, St
         error = "must be an object";
         return false;
     }
-    if (!readString(value, "id", true, entry.id, error) || !readString(value, "name", true, entry.name, error) ||
+    if (!readString(value, "id", true, entry.id, error) ||
+        !readString(value, "name", true, entry.name, error) ||
         !readString(value, "description", false, entry.description, error) ||
         !readString(value, "source", true, entry.source, error) ||
         !readString(value, "licence", true, entry.licence, error)) {

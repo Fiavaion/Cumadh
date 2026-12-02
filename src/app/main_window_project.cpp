@@ -38,8 +38,8 @@ QMenu* MainWindow::createStarterMenu(QMenu* fileMenu) {
     auto* menu = new QMenu(tr("New From S&tarter"), fileMenu);
     menu->setObjectName(QStringLiteral("file.starterMenu"));
     std::string error;
-    const std::optional<io::StarterLibrary> library =
-        io::loadStarterLibrary(toPath(QDir(defaultAssetsDirectory()).filePath(QStringLiteral("starters"))), error);
+    const std::optional<io::StarterLibrary> library = io::loadStarterLibrary(
+        toPath(QDir(defaultAssetsDirectory()).filePath(QStringLiteral("starters"))), error);
     if (!library || library->entries.empty()) {
         spdlog::warn("No starter library: {}", error);
         QAction* none = menu->addAction(tr("No starter models found"));
