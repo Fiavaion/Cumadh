@@ -1,11 +1,34 @@
 # STATUS.md: Cumadh
 
-Short and current. Updated 2026-12-02 (development moved to the work desktop; FiavaionTuts fix
-requests C-002 and C-003).
+Short and current. Updated 2026-12-02, night (C-003's animals and the rest of the human
+base meshes; a C-002 follow-up after CI's macOS run).
+
+**2026-12-02, night: animal starters, more human starters, CI repair (local, not pushed).**
+`origin/main` is `71ae998` (pushed on the user's word that afternoon). Local `main` adds four
+commits. **Their push was refused by this session's permission check: the user pushes them.**
+
+- **CI on `71ae998` (run 46930539516) is red:** clang-format (the C-003 files were not
+  formatted; fixed in `f9b1113`) and two macOS tests. `The tutorial head's eye sockets remesh
+  alike and without a crease` left 12 folded edges on macOS: on Windows, targets 19 000 and
+  30 000 left 20 and 4 the same way. `d466198`: without preserveSharpEdges a fold is any edge
+  past 90 degrees (150 with it), relaxed 32 passes a round for up to 20 rounds; new regression
+  test for both targets. The other macOS failure is a stroke-timing test 0.06 ms over
+  (TD-092, not touched by that push). Linux and Windows passed.
+- **C-003, part 3, `df0ac93`:** File > New From Starter has submenus Primitives, Humans,
+  Animals (index kinds `primitive`, `human`, `animal`; `model` is gone). **Animals** (Dog, Cat,
+  Horse, Cow, Pig, Bear, Rabbit, Bird, Fish) are Cumadh's own, from skeletons in
+  `tools/build_animal_starters.py`: one closed, all-quad, mirrored piece each, 2 958 to 7 867
+  quads, UVs; the script rebuilds the committed files byte for byte. **Humans** gain nine CC0
+  meshes from the same Blender bundle (stylised head, bodies, hand and foot; realistic foot and
+  skull; planar head and skull). 27 starters, about 13 MB of OBJ in `assets/starters`.
+- **Not started:** C-004 (density-aware Auto UV): it needs an ADR and the user's review first.
+- **Gate record:** `cumadh_headless "[io],[remesh]"` | `df0ac93` | 136 test cases, 408 618
+  assertions, all pass; `ctest -R` hotkeys doc, tutorial, remesh and guides smokes | `df0ac93` |
+  4 of 4. Format check clean. Full suite not run (user rule: only when asked).
 
 **2026-12-02: work desktop, fix requests from FiavaionTuts (`docs/fix-requests.md`).** The user
-made this PC the development PC (memory `cumadh-project-setup`). `main` is local, 9 commits ahead
-of `origin/main` (`df13127`), **not pushed** (waiting for the user).
+made this PC the development PC (memory `cumadh-project-setup`). This work was pushed that
+afternoon (`df13127..71ae998`).
 
 - **Fresh-image smoke (TD-023, partly):** PASS on this PC with the kit's MSI after
   `755c66e` (msi_smoke.ps1 still looked for the product as "Cré"). This PC has developer tools,
@@ -16,9 +39,8 @@ of `origin/main` (`df13127`), **not pushed** (waiting for the user).
 - **C-003, `3bd8747`, `bbc95ae`:** File > New From Starter (assets/starters, io/starter_library.h):
   five generated quad primitives (tools/gen_primitives.py) and four CC0 human base meshes from
   Blender Studio (Head, Male Body, Female Body, Hand; tools/export_blender_starters.py). Each
-  replaces the scene (TD-090: Mudbox's Create adds to it). **Open:** dog, horse, cow and other
-  animals: no sculpt-grade CC0 quadruped was found (only low-poly stylised ones, mostly without
-  UVs); the user decides between those and new base meshes.
+  replaces the scene (TD-090: Mudbox's Create adds to it). No sculpt-grade CC0 quadruped was
+  found, so the user chose new animal base meshes of Cumadh's own (done that night, above).
 - **C-004 (Auto UV), widened by the user:** results like a dedicated auto-UV tool: painted attract,
   protect and **density**; on a head no seams on the face, a denser face, seams and less density at
   the back. Not started: it needs an ADR (seam placement for few charts, a parameterisation that
@@ -144,8 +166,8 @@ Linux issue, not a merge blocker (TD-085, user decision 2026-11-26).
 ## Now
 
 **M0-M6 and the final regression pass are on `main`**; CI green on Windows, macOS and Linux at
-`df13127`. Local `main` adds the 2026-12-02 work above, not pushed. Open code work: C-003's
-animals (a user decision first) and C-004 (an ADR first).
+`df13127`; `origin/main` is `71ae998` (red: see 2026-12-02, night). Local `main` is four
+commits ahead, with the CI repair: **the user pushes it.** Open code work: C-004 (an ADR first).
 
 **Next, in order (all need the user or hardware):**
 
