@@ -108,20 +108,25 @@ void applyGuides(const Mesh& tri, const RemeshOptions& options, uint32_t targetF
 
 // Untangling (fix request C-002): on a narrow, sharply curved part (the test head's nose)
 // QuadriFlow can leave a knot of tiny quads folded over each other, faces meeting at more
-// than 150 degrees along an edge (nearly back to back: a box's sharp edges, kept by
-// preserveSharpEdges, are 90). Each round finds those edges, takes the vertices of their
-// faces and kUntangleRings rings around them, relaxes them by kUntanglePasses passes (each
-// vertex to its edge neighbours' mean), then puts them back onto `surface` (the triangles
-// QuadriFlow solved on), until no fold is left or kUntangleRounds have run. Snapping only
-// after the passes matters: snapped every pass, a knot on a narrow ridge collapses into
-// slivers instead of opening. Border vertices stay (with symmetry the cut, which must stay
-// on the plane). Returns the vertices moved, counted once each.
-constexpr float kFoldedCosine = -0.866f; // cos 150 degrees
-constexpr int kUntangleRounds = 10;
+// than 90 degrees along an edge, which a remesh that rounds sharp edges should never leave.
+// With preserveSharpEdges a box's kept edges are 90 degrees, so there only faces nearly back
+// to back, at more than 150, count as folded. Each round finds those edges, takes the
+// vertices of their faces and kUntangleRings rings around them, relaxes them by
+// kUntanglePasses passes (each vertex to its edge neighbours' mean), then puts them back onto
+// `surface` (the triangles QuadriFlow solved on), until no fold is left or kUntangleRounds
+// have run. Snapping only after the passes matters: snapped every pass, a knot on a narrow
+// ridge collapses into slivers instead of opening. A pleat (a strip of quads folded under
+// its neighbours, as at 19 000 target quads on the test head) opens only a little each
+// round, hence the many passes and rounds; the knots are small, so they cost little. Border
+// vertices stay (with symmetry the cut, which must stay on the plane). Returns the vertices
+// moved, counted once each.
+constexpr float kFoldedCosine = 0.0f;          // cos 90 degrees
+constexpr float kFoldedCosineSharp = -0.866f;  // cos 150 degrees
+constexpr int kUntangleRounds = 20;
 constexpr int kUntangleRings = 2;
-constexpr int kUntanglePasses = 8;
+constexpr int kUntanglePasses = 32;
 
-uint64_t untangleFolds(Mesh& mesh, const Mesh& surface) {
+uint64_t untangleFolds(Mesh& mesh, const Mesh& surface, float foldedCosine) {
     if (mesh.faceCount() == 0) {
         return 0;
     }
@@ -147,7 +152,7 @@ uint64_t untangleFolds(Mesh& mesh, const Mesh& surface) {
         bool folded = false;
         for (uint32_t e = 0; e < adjacency.edges.size(); ++e) {
             const std::span<const uint32_t> faces = adjacency.facesAroundEdge(e);
-            if (faces.size() == 2 && dot(normals[faces[0]], normals[faces[1]]) < kFoldedCosine) {
+            if (faces.size() == 2 && dot(normals[faces[0]], normals[faces[1]]) < foldedCosine) {
                 folded = true;
                 for (const uint32_t f : faces) {
                     for (const uint32_t v : mesh.faceVertices(f)) {
@@ -377,7 +382,8 @@ RemeshResult run(const RemeshSource& source, const RemeshOptions& options, Repro
     }
     Mesh base = std::move(quads.mesh);
     report.cleanup = cleanQuadMesh(base);
-    report.untangledVertices = untangleFolds(base, tri);
+    report.untangledVertices =
+        untangleFolds(base, tri, options.preserveSharpEdges ? kFoldedCosineSharp : kFoldedCosine);
     if (options.symmetry) {
         // A quad of the target's size has sides of about sqrt(area / faces); a border
         // vertex within a quarter of that of the plane belongs on it.

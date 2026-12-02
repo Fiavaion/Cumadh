@@ -112,3 +112,22 @@ TEST_CASE("The tutorial head's eye sockets remesh alike and without a crease", "
     // No knot of faces folded over each other anywhere (before: a knot of them beside the nose).
     CHECK(foldedEdges(top) == 0);
 }
+
+// Where QuadriFlow leaves a knot depends on the target and on the platform (CI's macOS run
+// left 12 folded edges at the default target that Windows and Linux did not). These two
+// targets left a fold on Windows before the untangling took faces meeting at more than 90
+// degrees and relaxed longer: at 19 000 a pleat of 20 folded edges, at 30 000 four.
+TEST_CASE("The tutorial head remeshes without a fold at targets that used to leave one", "[remesh]") {
+    for (const uint32_t target : {19000u, 30000u}) {
+        INFO("target " << target);
+        RemeshSource source;
+        source.surface = makeTestHead(16);
+        RemeshOptions options;
+        options.targetFaces = target;
+        const RemeshResult result = remeshSurface(source, options, {}, {});
+        INFO(result.error);
+        REQUIRE(result.ok);
+        CHECK(result.report.untangledVertices > 0);
+        CHECK(foldedEdges(result.mesh->level(result.mesh->highestLevel())) == 0);
+    }
+}
