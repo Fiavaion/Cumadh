@@ -1,7 +1,31 @@
 # STATUS.md: Cumadh
 
-Short and current. Updated 2026-11-28 (the repository went public; the final regression pass,
-the public-readiness files and the issue templates are merged; old branches deleted).
+Short and current. Updated 2026-12-02 (development moved to the work desktop; FiavaionTuts fix
+requests C-002 and C-003).
+
+**2026-12-02: work desktop, fix requests from FiavaionTuts (`docs/fix-requests.md`).** The user
+made this PC the development PC (memory `cumadh-project-setup`). `main` is local, 9 commits ahead
+of `origin/main` (`df13127`), **not pushed** (waiting for the user).
+
+- **Fresh-image smoke (TD-023, partly):** PASS on this PC with the kit's MSI after
+  `755c66e` (msi_smoke.ps1 still looked for the product as "Cré"). This PC has developer tools,
+  so it is not a clean image; Windows Sandbox did not start (memory pressure from the user's VMs).
+- **C-002, `95399d8`:** Remesh smooths a level coarser than the target by Catmull-Clark steps first
+  and untangles QuadriFlow's folded knots. Tutorial head, defaults: sockets' largest fold 27.6 /
+  25.0 degrees before, 9.3 / 9.9 after; no folded edge. Target quads default unchanged (20 000).
+- **C-003, `3bd8747`, `bbc95ae`:** File > New From Starter (assets/starters, io/starter_library.h):
+  five generated quad primitives (tools/gen_primitives.py) and four CC0 human base meshes from
+  Blender Studio (Head, Male Body, Female Body, Hand; tools/export_blender_starters.py). Each
+  replaces the scene (TD-090: Mudbox's Create adds to it). **Open:** dog, horse, cow and other
+  animals: no sculpt-grade CC0 quadruped was found (only low-poly stylised ones, mostly without
+  UVs); the user decides between those and new base meshes.
+- **C-004 (Auto UV), widened by the user:** results like a dedicated auto-UV tool: painted attract,
+  protect and **density**; on a head no seams on the face, a denser face, seams and less density at
+  the back. Not started: it needs an ADR (seam placement for few charts, a parameterisation that
+  honours density) before code.
+- **Gate record:** `ctest --preset windows-msvc-debug -j 4` | `bbc95ae` plus TECHNICAL_DEBT.md |
+  755 of 757: `cumadh_hotkeys_doc_is_current` (the page then regenerated, `6399c6c`, passes) and
+  TD-091 (a recovery test that fails on this PC only).
 
 **2026-11-27 and 28: merged and public.** `main` is `df13127`; it is the only branch, here and
 on the remote.
@@ -119,9 +143,9 @@ Linux issue, not a merge blocker (TD-085, user decision 2026-11-26).
 
 ## Now
 
-**M0-M6 and the final regression pass are on `main`** (`df13127`), CI green on Windows, macOS
-and Linux. The repository is public. No code work is open; the first release waits on the
-hands-on items.
+**M0-M6 and the final regression pass are on `main`**; CI green on Windows, macOS and Linux at
+`df13127`. Local `main` adds the 2026-12-02 work above, not pushed. Open code work: C-003's
+animals (a user decision first) and C-004 (an ADR first).
 
 **Next, in order (all need the user or hardware):**
 
