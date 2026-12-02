@@ -120,8 +120,8 @@ void applyGuides(const Mesh& tri, const RemeshOptions& options, uint32_t targetF
 // round, hence the many passes and rounds; the knots are small, so they cost little. Border
 // vertices stay (with symmetry the cut, which must stay on the plane). Returns the vertices
 // moved, counted once each.
-constexpr float kFoldedCosine = 0.0f;          // cos 90 degrees
-constexpr float kFoldedCosineSharp = -0.866f;  // cos 150 degrees
+constexpr float kFoldedCosine = 0.0f;         // cos 90 degrees
+constexpr float kFoldedCosineSharp = -0.866f; // cos 150 degrees
 constexpr int kUntangleRounds = 20;
 constexpr int kUntangleRings = 2;
 constexpr int kUntanglePasses = 32;
