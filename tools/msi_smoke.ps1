@@ -51,7 +51,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path -Parent $PSScriptRoot
-$productName = "Cr$([char]0x00E9)" # "Cr" + e-acute, written so the script's own encoding does not matter
+$productName = 'Cumadh'
 $installDir = Join-Path $env:ProgramFiles 'Cumadh'
 $installedExe = Join-Path $installDir 'cumadh.exe'
 $shortcut = Join-Path $env:ProgramData "Microsoft\Windows\Start Menu\Programs\$productName.lnk"
