@@ -76,6 +76,7 @@ UvController::UvController(VulkanViewport* viewport, LevelController* levels, Pa
         {uv::UvMask::Protect, "protect", tr("&Protect"), tr("where seams must not run")},
         {uv::UvMask::Attract, "attract", tr("A&ttract"), tr("where seams should run")},
         {uv::UvMask::Seams, "seams", tr("&Seams"), tr("seams that must be cut, one path per stroke")},
+        {uv::UvMask::Density, "density", tr("&Density"), tr("where the UVs get more texels")},
     };
     for (const Mask& mask : masks) {
         QMenu* sub = menu->addMenu(mask.menu);
@@ -110,9 +111,13 @@ void UvController::shutDown() {
 }
 
 QString UvController::maskName(uv::UvMask mask) const {
-    return mask == uv::UvMask::Protect   ? tr("Protect")
-           : mask == uv::UvMask::Attract ? tr("Attract")
-                                         : tr("Seams");
+    switch (mask) {
+    case uv::UvMask::Protect: return tr("Protect");
+    case uv::UvMask::Attract: return tr("Attract");
+    case uv::UvMask::Density: return tr("Density");
+    case uv::UvMask::Seams: break;
+    }
+    return tr("Seams");
 }
 
 QString UvController::controlsText() const {
@@ -124,13 +129,15 @@ QString UvController::controlsText() const {
     const SceneObject& target = scene->objects[*object];
     const std::size_t count = target.mesh.base().vertexCount();
     QStringList painted;
-    for (const uv::UvMask mask : {uv::UvMask::Protect, uv::UvMask::Attract, uv::UvMask::Seams}) {
+    for (const uv::UvMask mask :
+         {uv::UvMask::Protect, uv::UvMask::Attract, uv::UvMask::Seams, uv::UvMask::Density}) {
         if (maskApplies(uv::maskOf(target.uvControls, mask), count)) {
             painted << maskName(mask);
         }
     }
     return painted.isEmpty()
-               ? tr("No protect, attract or seam areas are painted (Mesh > UV, with the Freeze brush).")
+               ? tr("No protect, attract, seam or density areas are painted (Mesh > UV, with the Freeze "
+                    "brush).")
                : tr("Painted controls used: %1.").arg(painted.join(QStringLiteral(", ")));
 }
 
@@ -249,6 +256,13 @@ void UvController::autoUnwrap(const uv::UnwrapOptions& options) {
             spdlog::info("Auto UV of '{}': {} charts on {} tile(s), {} mirrored and {} split faces, {:.2f} s",
                          name.toStdString(), result->charts, result->tilesUsed, result->mirroredFaces,
                          result->repairedFaces, result->seconds);
+            if (!result->fallback.empty()) {
+                spdlog::info("Auto UV of '{}' used xatlas's charts: few seams could not chart it ({})",
+                             name.toStdString(), result->fallback);
+            } else if (result->fallbackFaces > 0) {
+                spdlog::info("Auto UV of '{}': {} faces few seams could not chart well got xatlas's charts",
+                             name.toStdString(), result->fallbackFaces);
+            }
             std::vector<Vec2> uvs = std::move(result->uvs);
             m_last = *result;
             //: %1 object, %2 "12 charts", %n UDIM tiles, %3 seconds
@@ -256,7 +270,11 @@ void UvController::autoUnwrap(const uv::UnwrapOptions& options) {
                                     static_cast<int>(result->tilesUsed))
                                      .arg(name)
                                      .arg(tr("%Ln charts", nullptr, static_cast<int>(result->charts)))
-                                     .arg(QLocale().toString(result->seconds, 'f', 1));
+                                     .arg(QLocale().toString(result->seconds, 'f', 1)) +
+                                 (options.method == uv::UnwrapMethod::FewSeams &&
+                                          (!result->fallback.empty() || result->fallbackFaces > 0)
+                                      ? tr(" (parts few seams could not flatten well got more charts)")
+                                      : QString());
             m_levels->runLayerCommand(
                 target, std::make_unique<uv::AutoUvCommand>(scene->objects[target].mesh, std::move(uvs)),
                 done, [this, name](bool applied) {

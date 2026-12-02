@@ -57,7 +57,7 @@ class AutoUvCommand final : public Command {
     std::string m_label = "Auto UV";
 };
 
-enum class UvMask : uint8_t { Protect, Attract, Seams };
+enum class UvMask : uint8_t { Protect, Attract, Seams, Density };
 
 std::vector<float>& maskOf(UvControls& controls, UvMask mask);
 const std::vector<float>& maskOf(const UvControls& controls, UvMask mask);

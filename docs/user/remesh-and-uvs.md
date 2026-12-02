@@ -41,11 +41,24 @@ mouth.
 least, packed into UDIM tiles. The model's old UVs are replaced; **Edit > Undo** brings them
 back.
 
+- **Method**: **Few seams** (the default) opens each piece of the model as one piece of UVs,
+  cut along a few short seams; a head gets one piece with its seams round the back. Parts that
+  would stretch too much as one piece, such as legs, arms and fingers, get more pieces
+  automatically, and the status bar says so. **Charts** cuts the model into more, smaller
+  pieces with less stretch.
+- **Keep seams off the front** (Few seams, on by default): seams avoid the side the Front view
+  looks at, which is a model's face when it faces the front.
 - **Texture size** and **Margin**: the texture the UVs are laid out for, and the space between
   pieces.
 - **UDIM tiles**: how many tiles to spread the pieces over.
 - **Symmetry**: lay out mirrored halves the same way.
 - **Protect / attract strength**: how strongly the painted controls below are followed.
+- **Density strength**: how many times the texels per unit length a painted Density area gets
+  (2 by default: twice as sharp).
+
+With **Symmetry** on, Few seams lays out one half, so a seam runs down the middle of the model.
+Turn Symmetry off for a face with no seam on it. A model Few seams opens as one piece fills one
+UDIM tile, however many you ask for; use Charts to spread it over more.
 
 ### Painted controls
 
@@ -56,6 +69,8 @@ You can steer the seams by painting with the Freeze brush and storing what you p
 - **Mesh > UV > Attract > Set from Freeze**: seams should run through it (behind the ears, for
   example).
 - **Mesh > UV > Seams > Set from Freeze**: seams that must be cut, one path per stroke.
+- **Mesh > UV > Density > Set from Freeze**: the frozen area gets more texels (a face, for
+  example), so the rest, such as the back of the head, gets fewer.
 
 **Show as Freeze** turns a stored control back into frozen areas so you can see and repaint
 it; **Clear** removes it. The Auto UV dialog lists which controls it will use. If the model

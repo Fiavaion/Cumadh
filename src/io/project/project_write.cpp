@@ -135,7 +135,8 @@ std::optional<json::Value> writeObject(Writer& out, std::size_t n, const ObjectS
     for (const auto& [name, mask] :
          {std::pair<const char*, const std::vector<float>*>{"protect", &object.uvControls->protect},
           {"attract", &object.uvControls->attract},
-          {"seams", &object.uvControls->seams}}) {
+          {"seams", &object.uvControls->seams},
+          {"density", &object.uvControls->density}}) {
         if (!maskApplies(*mask, baseVertices)) {
             continue;
         }

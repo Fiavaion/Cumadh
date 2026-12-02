@@ -199,7 +199,7 @@ void UvSmokeTest::buildSteps() {
              QStringList problems = duplicateMnemonics(&dialog);
              const QList<QLabel*> labels = dialog.findChildren<QLabel*>();
              for (QWidget* field : dialog.findChildren<QWidget*>()) {
-                 if (qobject_cast<QSpinBox*>(field) == nullptr &&
+                 if (qobject_cast<QAbstractSpinBox*>(field) == nullptr &&
                      qobject_cast<QComboBox*>(field) == nullptr) {
                      continue;
                  }
@@ -210,8 +210,10 @@ void UvSmokeTest::buildSteps() {
                  }
              }
              const uv::UnwrapOptions back = dialog.options();
+             const uv::UnwrapOptions given = firstOptions();
              if (back.resolution != 1024 || back.margin != 4 || back.tiles != 1 ||
-                 back.symmetryAxis != std::optional<int>(0)) {
+                 back.symmetryAxis != std::optional<int>(0) || back.method != given.method ||
+                 back.seamsOffFront != given.seamsOffFront || back.densityStrength != given.densityStrength) {
                  problems << QStringLiteral("the dialog changed the options it was given");
              }
              return problems.join(QStringLiteral("; "));
@@ -314,7 +316,8 @@ void UvSmokeTest::buildSteps() {
                         : QStringLiteral("cancelling the question still changed the UVs");
          },
          Picture::Any});
-    // Answered Unwrap: two tiles this time; the paint stays as it was.
+    // Answered Unwrap: two tiles this time, with xatlas's charts (few seams gives the head
+    // one chart, which one tile holds); the paint stays as it was.
     m_steps.push_back(
         {QStringLiteral("paint-unwrap"),
          [this, uv] {
@@ -325,6 +328,7 @@ void UvSmokeTest::buildSteps() {
              uv::UnwrapOptions options = firstOptions();
              options.symmetryAxis.reset();
              options.tiles = 2;
+             options.method = uv::UnwrapMethod::Charts;
              uv->autoUnwrap(options);
          },
          [this, topCommand, checkUvs, mesh] {

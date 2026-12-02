@@ -13,7 +13,7 @@
 //                   BackgroundJob with progress on a copy of the base mesh, then its result
 //                   is applied as one undoable command (uv/uv_commands.h) on the level
 //                   worker, which uploads the shown level again.
-//   Protect, Attract, Seams (one submenu each), painted with the Freeze brush:
+//   Protect, Attract, Seams, Density (one submenu each), painted with the Freeze brush:
 //     Set from Freeze     the shown level's freeze mask becomes the control (base vertex v
 //                         is vertex v of every level, so any level can be painted)
 //     Show as Freeze      the control is loaded into the base level's freeze mask, to see

@@ -156,6 +156,11 @@ TEST_CASE("UV control masks are set and cleared by undoable commands", "[uv][und
     CHECK(controls.attract == painted);
     CHECK(controls.protect.empty());
     CHECK(controls.seams.empty());
+    REQUIRE(history.execute(
+        std::make_unique<uv::UvControlsCommand>(controls, uv::UvMask::Density, painted, false)));
+    CHECK(controls.density == painted);
+    CHECK(history.command(history.index() - 1).label() == "Set UV density");
+    CHECK(controls.attract == painted);
 }
 
 TEST_CASE("UV control masks come from the Freeze brush's mask and go back into it", "[uv][undo]") {

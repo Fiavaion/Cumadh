@@ -1,7 +1,23 @@
 # STATUS.md: Cumadh
 
-Short and current. Updated 2026-12-02, night (C-003's animals and the rest of the human
-base meshes; a C-002 follow-up after CI's macOS run).
+Short and current. Updated 2026-12-02, late (C-004: few-seams Auto UV and painted density).
+
+**2026-12-02, late: C-004, few-seams Auto UV (ADR-034; local, not pushed).** Owner decisions
+the same day: limbed meshes fall back to xatlas's charts (TD-093), the PRD M5 must keeps
+testing the Charts method, "Keep seams off the front" on by default, density painted only.
+- **Few seams is the default Auto UV method:** one chart per piece, cut along cheap seams
+  (protect, attract and the front rule set the cost), flattened by LSCM then ARAP
+  (`src/uv/few_seams.h`, `src/uv/flatten.h`, Eigen SparseLU in `cumadh_uv_solver`). The
+  tutorial head: 1 chart, seam 3.94 (0.36 on the front) against 8 charts and 23.9; L2 stretch
+  1.094, 0 overlaps. Head, Dog, Male Body, Hand and Torus fall back whole to Charts (TD-093).
+- **Painted Density** (Mesh > UV > Density; `.cumadh` v2 optional key `density`, no version
+  bump); dialog: Method, Keep seams off the front, Density strength (1-4, default 2).
+- **Packer fix:** a packing in which xatlas silently shrank a chart larger than the tile no
+  longer counts as a fit (changes large charts' layout; the reported density is now true).
+- **Formatting:** `d466198` (remesh) was not clang-formatted, so CI would fail again; fixed in
+  its own commit.
+- **Gate record:** see the C-004 commit's report (targeted `[uv],[io],[remesh]` and four
+  smokes). Full suite not run (user rule).
 
 **2026-12-02, night: animal starters, more human starters, CI repair (local, not pushed).**
 `origin/main` is `71ae998` (pushed on the user's word that afternoon). Local `main` adds four
@@ -166,8 +182,9 @@ Linux issue, not a merge blocker (TD-085, user decision 2026-11-26).
 ## Now
 
 **M0-M6 and the final regression pass are on `main`**; CI green on Windows, macOS and Linux at
-`df13127`; `origin/main` is `71ae998` (red: see 2026-12-02, night). Local `main` is four
-commits ahead, with the CI repair: **the user pushes it.** Open code work: C-004 (an ADR first).
+`df13127`; `origin/main` is `71ae998` (red: see 2026-12-02, night). Local `main` is ahead
+with the CI repair and C-004: **the user pushes it.** Open code work: none requested; next
+Auto UV work is TD-093 and TD-094.
 
 **Next, in order (all need the user or hardware):**
 

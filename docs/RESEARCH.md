@@ -200,7 +200,7 @@ the first commit. Rationale in PRD §Decisions D1–D3.
 | ufbx | MIT (or public domain, Unlicense) | FBX read (M1). Vendored in `third_party/ufbx` at release v0.23.1 (`ufbx.c`, `ufbx.h`, `LICENSE`): vcpkg has no `ufbx` port at our baseline |
 | Assimp | BSD-3 | Misc import/export. Not used for FBX export: Cumadh writes binary FBX 7.4 itself (ADR-021) |
 | GLM | MIT | Maths |
-| Eigen (vcpkg `eigen3` 5.0.1) | MPL-2 | QuadriFlow's linear solves (M5, ADR-024). Header-only, used through `cumadh_quadriflow` only, built with `EIGEN_MPL2_ONLY` (refuses the few files under other licences; since Eigen 3.4 the simplicial Cholesky QuadriFlow prefers is MPL-2 too) and `EIGEN_DONT_PARALLELIZE`. No transitive dependencies |
+| Eigen (vcpkg `eigen3` 5.0.1) | MPL-2 | QuadriFlow's linear solves (M5, ADR-024) and Auto UV's few-seams flattening (LSCM and ARAP with SparseLU, ADR-034). Header-only, used through `cumadh_quadriflow` and `cumadh_uv_solver` only, built with `EIGEN_MPL2_ONLY` (refuses the few files under other licences; since Eigen 3.4 the simplicial Cholesky QuadriFlow prefers is MPL-2 too) and `EIGEN_DONT_PARALLELIZE`. No transitive dependencies |
 | Catch2 | BSL-1.0 | Tests |
 | spdlog | MIT | Logging |
 | nlohmann/json | MIT | Not used: the `.cumadh` manifest and its JSON entries use Cumadh's own `core/json` (shortest round-trip numbers; ADR-020) |

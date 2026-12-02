@@ -153,15 +153,19 @@ QString commandText(const Command& command) {
         {"Set UV protect", QT_TRANSLATE_NOOP("cumadh::app::LevelController", "Set UV Protect")},
         {"Set UV attract", QT_TRANSLATE_NOOP("cumadh::app::LevelController", "Set UV Attract")},
         {"Set UV seams", QT_TRANSLATE_NOOP("cumadh::app::LevelController", "Set UV Seams")},
+        {"Set UV density", QT_TRANSLATE_NOOP("cumadh::app::LevelController", "Set UV Density")},
         {"Clear UV protect", QT_TRANSLATE_NOOP("cumadh::app::LevelController", "Clear UV Protect")},
         {"Clear UV attract", QT_TRANSLATE_NOOP("cumadh::app::LevelController", "Clear UV Attract")},
         {"Clear UV seams", QT_TRANSLATE_NOOP("cumadh::app::LevelController", "Clear UV Seams")},
+        {"Clear UV density", QT_TRANSLATE_NOOP("cumadh::app::LevelController", "Clear UV Density")},
         {"Load UV protect into freeze",
          QT_TRANSLATE_NOOP("cumadh::app::LevelController", "Show UV Protect as Freeze")},
         {"Load UV attract into freeze",
          QT_TRANSLATE_NOOP("cumadh::app::LevelController", "Show UV Attract as Freeze")},
         {"Load UV seams into freeze",
          QT_TRANSLATE_NOOP("cumadh::app::LevelController", "Show UV Seams as Freeze")},
+        {"Load UV density into freeze",
+         QT_TRANSLATE_NOOP("cumadh::app::LevelController", "Show UV Density as Freeze")},
     };
     for (const auto& [id, text] : kUv) {
         if (label == id) {

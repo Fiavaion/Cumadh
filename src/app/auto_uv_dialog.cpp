@@ -1,7 +1,9 @@
 #include "app/auto_uv_dialog.h"
 
+#include <QCheckBox>
 #include <QComboBox>
 #include <QDialogButtonBox>
+#include <QDoubleSpinBox>
 #include <QFormLayout>
 #include <QLabel>
 #include <QPushButton>
@@ -25,6 +27,22 @@ AutoUvDialog::AutoUvDialog(const QString& objectName, const uv::UnwrapOptions& o
     layout->addWidget(intro);
 
     auto* form = new QFormLayout;
+    m_method = new QComboBox(this);
+    m_method->addItem(tr("Few seams"));
+    m_method->addItem(tr("Charts"));
+    m_method->setCurrentIndex(options.method == uv::UnwrapMethod::Charts ? 1 : 0);
+    m_method->setAccessibleName(tr("Method"));
+    m_method->setToolTip(tr("Few seams: one chart per piece, opened along short seams where they show "
+                            "least. Charts: more, smaller charts with less stretch"));
+
+    m_front = new QCheckBox(tr("Keep seams off the &front"), this);
+    m_front->setChecked(options.seamsOffFront);
+    m_front->setToolTip(tr("Few seams: run the seams round the side the Front view does not look at, "
+                           "so a face has none"));
+    connect(m_method, &QComboBox::currentIndexChanged, m_front,
+            [this](int index) { m_front->setEnabled(index == 0); });
+    m_front->setEnabled(m_method->currentIndex() == 0);
+
     m_size = new QComboBox(this);
     for (const int size : kSizes) {
         m_size->addItem(tr("%1 x %1").arg(size), size);
@@ -67,11 +85,24 @@ AutoUvDialog::AutoUvDialog(const QString& objectName, const uv::UnwrapOptions& o
     m_strength->setToolTip(
         tr("How strongly painted Protect keeps seams away and painted Attract draws them in"));
 
+    m_density = new QDoubleSpinBox(this);
+    m_density->setRange(1.0, 4.0);
+    m_density->setSingleStep(0.5);
+    m_density->setDecimals(1);
+    m_density->setValue(options.densityStrength);
+    //: The unit of the density strength: times the texels per unit length
+    m_density->setSuffix(tr(" x"));
+    m_density->setAccessibleName(tr("Density strength"));
+    m_density->setToolTip(tr("How many times the texels per unit length painted Density gets"));
+
+    form->addRow(tr("Me&thod:"), m_method);
+    form->addRow(QString(), m_front);
     form->addRow(tr("Texture &size:"), m_size);
     form->addRow(tr("&Margin:"), m_margin);
     form->addRow(tr("&UDIM tiles:"), m_tiles);
     form->addRow(tr("S&ymmetry:"), m_symmetry);
     form->addRow(tr("&Protect / attract strength:"), m_strength);
+    form->addRow(tr("&Density strength:"), m_density);
     layout->addLayout(form);
 
     auto* controlsLabel = new QLabel(controls, this);
@@ -88,6 +119,8 @@ AutoUvDialog::AutoUvDialog(const QString& objectName, const uv::UnwrapOptions& o
 
 uv::UnwrapOptions AutoUvDialog::options() const {
     uv::UnwrapOptions options;
+    options.method = m_method->currentIndex() == 1 ? uv::UnwrapMethod::Charts : uv::UnwrapMethod::FewSeams;
+    options.seamsOffFront = m_front->isChecked();
     options.resolution = m_size->currentData().toInt();
     options.margin = m_margin->value();
     options.tiles = m_tiles->value();
@@ -95,6 +128,7 @@ uv::UnwrapOptions AutoUvDialog::options() const {
         options.symmetryAxis = m_symmetry->currentIndex() - 1;
     }
     options.controlStrength = static_cast<float>(m_strength->value()) / 100.0f;
+    options.densityStrength = static_cast<float>(m_density->value());
     return options;
 }
 

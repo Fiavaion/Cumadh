@@ -32,21 +32,36 @@ void AutoUvCommand::collectChanges(std::vector<MeshChange>& out) const {
     out.push_back(MeshChange{m_mesh, m_mesh->activeLevel(), {}, true});
 }
 
+namespace {
+
+const char* maskName(UvMask mask) {
+    switch (mask) {
+    case UvMask::Protect: return "protect";
+    case UvMask::Attract: return "attract";
+    case UvMask::Seams: return "seams";
+    case UvMask::Density: return "density";
+    }
+    return "seams";
+}
+
+} // namespace
+
 std::vector<float>& maskOf(UvControls& controls, UvMask mask) {
-    return mask == UvMask::Protect   ? controls.protect
-           : mask == UvMask::Attract ? controls.attract
-                                     : controls.seams;
+    switch (mask) {
+    case UvMask::Protect: return controls.protect;
+    case UvMask::Attract: return controls.attract;
+    case UvMask::Density: return controls.density;
+    case UvMask::Seams: break;
+    }
+    return controls.seams;
 }
 
 const std::vector<float>& maskOf(const UvControls& controls, UvMask mask) {
-    return mask == UvMask::Protect   ? controls.protect
-           : mask == UvMask::Attract ? controls.attract
-                                     : controls.seams;
+    return maskOf(const_cast<UvControls&>(controls), mask);
 }
 
 std::string maskLabel(UvMask mask, bool clear) {
-    const char* name = mask == UvMask::Protect ? "protect" : mask == UvMask::Attract ? "attract" : "seams";
-    return std::string(clear ? "Clear UV " : "Set UV ") + name;
+    return std::string(clear ? "Clear UV " : "Set UV ") + maskName(mask);
 }
 
 UvControlsCommand::UvControlsCommand(UvControls& controls, UvMask mask, std::vector<float> after, bool clear)
@@ -101,9 +116,8 @@ std::unique_ptr<Command> loadMaskIntoFreeze(MultiresMesh& mesh, std::span<const 
     if (vertices.empty()) {
         return nullptr;
     }
-    const char* name = which == UvMask::Protect ? "protect" : which == UvMask::Attract ? "attract" : "seams";
     return std::make_unique<FreezeDelta>(mesh, 0, std::move(vertices), std::move(before), std::move(after),
-                                         std::string("Load UV ") + name + " into freeze");
+                                         std::string("Load UV ") + maskName(which) + " into freeze");
 }
 
 } // namespace cumadh::uv

@@ -21,6 +21,14 @@ using namespace cumadh::uv_test;
 
 namespace {
 
+// xatlas's charts (ADR-025): the method the PRD M5 stretch must and the chart-level checks
+// below are about. Few seams has its own tests (few_seams_test.cpp).
+uv::UnwrapOptions chartsMethod() {
+    uv::UnwrapOptions options;
+    options.method = uv::UnwrapMethod::Charts;
+    return options;
+}
+
 // Checks the face-by-face mirror of `mesh` against `truth` (each vertex's X mirror from
 // the head's symmetric construction, independent of the code under test): the corner of
 // the mirror face at a vertex's mirror has the corner's UV reflected about its tile's
@@ -109,7 +117,7 @@ TEST_CASE("The P99 stretch ignores a sliver that sets the worst stretch", "[uv]"
 TEST_CASE("Auto UV of the test head: no overlapping charts, stretch within xatlas defaults",
           "[uv][acceptance]") {
     const Mesh head = testHead();
-    const uv::UnwrapResult result = uv::unwrap(head, {}, uv::UnwrapOptions{});
+    const uv::UnwrapResult result = uv::unwrap(head, {}, chartsMethod());
     INFO(result.error);
     REQUIRE(result.ok());
     REQUIRE(result.uvs.size() == head.corners.size());
@@ -208,8 +216,8 @@ TEST_CASE("A painted seam becomes one path of edges and is cut", "[uv]") {
     }
     CHECK(ends == 2);
 
-    const uv::UnwrapResult plain = uv::unwrap(head, {}, uv::UnwrapOptions{});
-    const uv::UnwrapResult seamed = uv::unwrap(head, controls, uv::UnwrapOptions{});
+    const uv::UnwrapResult plain = uv::unwrap(head, {}, chartsMethod());
+    const uv::UnwrapResult seamed = uv::unwrap(head, controls, chartsMethod());
     REQUIRE(plain.ok());
     REQUIRE(seamed.ok());
     CHECK(seamed.seamEdges == path.size());
@@ -235,13 +243,13 @@ TEST_CASE("Protect keeps seams out of a painted area and attract draws them in",
     const Mesh head = testHead();
     // The crown and forehead.
     const auto region = [](Vec3 p) { return p.y > 0.35f; };
-    const uv::UnwrapResult plain = uv::unwrap(head, {}, uv::UnwrapOptions{});
+    const uv::UnwrapResult plain = uv::unwrap(head, {}, chartsMethod());
     UvControls protect;
     protect.protect = maskWhere(head, region);
     UvControls attract;
     attract.attract = maskWhere(head, region);
-    const uv::UnwrapResult kept = uv::unwrap(head, protect, uv::UnwrapOptions{});
-    const uv::UnwrapResult drawn = uv::unwrap(head, attract, uv::UnwrapOptions{});
+    const uv::UnwrapResult kept = uv::unwrap(head, protect, chartsMethod());
+    const uv::UnwrapResult drawn = uv::unwrap(head, attract, chartsMethod());
     REQUIRE(plain.ok());
     REQUIRE(kept.ok());
     REQUIRE(drawn.ok());
@@ -262,7 +270,7 @@ TEST_CASE("Packing keeps the margin between charts at the chosen resolution", "[
     for (const int margin : {2, 5, 8}) {
         for (const bool symmetric : {false, true}) {
             INFO("margin " << margin << (symmetric ? ", symmetric" : ""));
-            uv::UnwrapOptions options;
+            uv::UnwrapOptions options = chartsMethod();
             options.resolution = 1024;
             options.margin = margin;
             if (symmetric) {
@@ -284,7 +292,7 @@ TEST_CASE("Packing keeps the margin between charts at the chosen resolution", "[
 
 TEST_CASE("UDIM distribution spreads the charts over the tiles asked for", "[uv]") {
     const Mesh head = testHead();
-    uv::UnwrapOptions one;
+    uv::UnwrapOptions one = chartsMethod();
     one.resolution = 1024;
     uv::UnwrapOptions four = one;
     four.tiles = 4;
@@ -336,6 +344,11 @@ TEST_CASE("Auto UV is deterministic, can be cancelled and refuses bad input", "[
     uv::UnwrapOptions bad;
     bad.tiles = 0;
     CHECK_FALSE(uv::unwrap(head, {}, bad).error.empty());
+    for (const float density : {0.5f, 4.5f}) {
+        uv::UnwrapOptions badDensity;
+        badDensity.densityStrength = density;
+        CHECK_FALSE(uv::unwrap(head, {}, badDensity).error.empty());
+    }
     CHECK_FALSE(uv::unwrap(Mesh{}, {}, uv::UnwrapOptions{}).error.empty());
     // A mask painted for another vertex count is ignored, not an error.
     UvControls stale;

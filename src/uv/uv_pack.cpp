@@ -18,6 +18,9 @@ constexpr double kFirstGuessFill = 0.6;
 constexpr double kBracketStep = 1.25;
 constexpr int kMaxBracketSteps = 32;
 constexpr int kBisections = 3;
+// A packing whose charts cover less than this share of the area asked for was shrunk by
+// xatlas (sub-texel fitting moves area by far less).
+constexpr double kShrunk = 0.97;
 
 double triangleArea(Vec2 a, Vec2 b, Vec2 c) {
     return 0.5 * std::abs(static_cast<double>(b.x - a.x) * (c.y - a.y) -
@@ -104,6 +107,20 @@ Packed packCharts(const PackInput& input, const PackSettings& settings,
         ++step;
         options.texelsPerUnit = static_cast<float>(density);
         xatlas::PackCharts(atlas.get(), options);
+        // xatlas shrinks a chart too big for a tile until it fits, silently: a packing
+        // with less area than the density asks for has a chart that does not fit.
+        const xatlas::Mesh& packed = atlas.get()->meshes[0];
+        double packedArea = 0.0;
+        for (uint32_t i = 0; i + 2 < packed.indexCount; i += 3) {
+            const xatlas::Vertex* v[3] = {&packed.vertexArray[packed.indexArray[i]],
+                                          &packed.vertexArray[packed.indexArray[i + 1]],
+                                          &packed.vertexArray[packed.indexArray[i + 2]]};
+            packedArea += triangleArea(Vec2{v[0]->uv[0], v[0]->uv[1]}, Vec2{v[1]->uv[0], v[1]->uv[1]},
+                                       Vec2{v[2]->uv[0], v[2]->uv[1]});
+        }
+        if (packedArea < kShrunk * area * density * density) {
+            return tiles + 1;
+        }
         return static_cast<int>(std::max(1u, atlas.get()->atlasCount));
     };
     double fits = 0.0;

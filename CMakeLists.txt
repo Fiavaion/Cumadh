@@ -58,7 +58,7 @@ add_subdirectory(tests)
 include(CumadhInstall)
 
 # PRD D4: everything below the UI layer must stay Qt- and Vulkan-free.
-foreach(headless_target IN ITEMS cumadh_core cumadh_sculpt cumadh_bake cumadh_remesh cumadh_quadriflow cumadh_paint cumadh_uv cumadh_xatlas cumadh_io cumadh_platform
+foreach(headless_target IN ITEMS cumadh_core cumadh_sculpt cumadh_bake cumadh_remesh cumadh_quadriflow cumadh_paint cumadh_uv cumadh_uv_solver cumadh_xatlas cumadh_io cumadh_platform
                                  cumadh_headless cumadh_multires_bench cumadh_vdm_assets cumadh_paint_bench cumadh_remesh_bench
                                  cumadh_fbx_export_sample)
   cumadh_assert_no_qt_or_vulkan(${headless_target})

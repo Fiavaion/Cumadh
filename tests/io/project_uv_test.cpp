@@ -36,6 +36,7 @@ Scene unwrappedScene() {
         head.uvControls.protect.push_back(v % 2 == 0 ? 1.0f : 0.0f);
         head.uvControls.attract.push_back(static_cast<float>(v % 5) / 4.0f);
         head.uvControls.seams.push_back(v % 7 == 0 ? 1.0f : 0.0f);
+        head.uvControls.density.push_back(static_cast<float>(v % 3) / 2.0f);
     }
     head.uvControls.attract[1] = std::numeric_limits<float>::denorm_min(); // bits, not just values
     return scene;
@@ -50,8 +51,8 @@ TEST_CASE("Auto UV's UVs and controls survive a .cumadh round trip bit for bit",
     {
         io::ZipReader reader;
         REQUIRE(reader.open(file.path()).empty());
-        for (const char* name :
-             {"objects/0/uv_protect.f32", "objects/0/uv_attract.f32", "objects/0/uv_seams.f32"}) {
+        for (const char* name : {"objects/0/uv_protect.f32", "objects/0/uv_attract.f32",
+                                 "objects/0/uv_seams.f32", "objects/0/uv_density.f32"}) {
             INFO(name);
             CHECK(reader.contains(name));
         }
@@ -73,7 +74,8 @@ TEST_CASE("Auto UV's UVs and controls survive a .cumadh round trip bit for bit",
         }
         const UvControls& ca = scene.objects[n].uvControls;
         const UvControls& cb = loaded.objects[n].uvControls;
-        for (const auto mask : {uv::UvMask::Protect, uv::UvMask::Attract, uv::UvMask::Seams}) {
+        for (const auto mask :
+             {uv::UvMask::Protect, uv::UvMask::Attract, uv::UvMask::Seams, uv::UvMask::Density}) {
             const std::vector<float>& va = uv::maskOf(ca, mask);
             const std::vector<float>& vb = uv::maskOf(cb, mask);
             REQUIRE(va.size() == vb.size());

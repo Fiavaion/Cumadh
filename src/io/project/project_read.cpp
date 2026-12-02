@@ -490,7 +490,8 @@ bool readObject(Reader& in, std::size_t n, const json::Value& entry, ProjectLoad
         for (const auto& [key, mask] :
              {std::pair<const char*, std::vector<float>*>{"protect", &controls.protect},
               {"attract", &controls.attract},
-              {"seams", &controls.seams}}) {
+              {"seams", &controls.seams},
+              {"density", &controls.density}}) {
             if (uvControls->find(key) == nullptr) {
                 continue;
             }

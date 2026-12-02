@@ -224,7 +224,8 @@ masks are versioned binary blobs (`base.bin`, `level<n>/detail.f32`, `level<n>/l
 material, light rig and paint channel metadata are JSON; paint layers are PNG (8/16-bit)
 or EXR (float) per UDIM tile; `presets/` is not written yet (M6). Format version 2 (M5,
 ADR-025) adds each object's optional `uvControls`: the Auto UV protect, attract and seam
-masks (`uv_<mask>.f32`, MASK blobs over the base's vertices); version 1 files read as before.
+masks, and since ADR-034 density (`uv_<mask>.f32`, MASK blobs over the base's vertices; a v2
+reader skips a mask key it does not know); version 1 files read as before.
 Since M6 (ADR-028) an older file's manifest is upgraded by an explicit chain of steps
 (`io/project/project_migrate.h`), oldest first, before anything else is read; autosaves are
 ordinary `.cumadh` files written by the same writer.
@@ -264,6 +265,7 @@ ordinary `.cumadh` files written by the same writer.
 | ADR-029 | 2026-10-09 | macOS and Linux packaging, and no `.mud` import: two notarised DMGs (arm64, x86_64; separate builds, not universal) of a `Cumadh.app` assembled by `cmake --install` (dylibs by `RUNTIME_DEPENDENCY_SET`, install names fixed by Cumadh's own script, the Khronos Vulkan loader and MoltenVK bundled with Cumadh's ICD manifest, `QT_VULKAN_LIB` set by the platform layer), signed inside out with a Developer ID under the hardened runtime with no entitlements; an AppImage of an FHS `cmake --install` tree completed by linuxdeploy, with the system's Vulkan loader; `.mud` import not feasible from public knowledge, an OBJ + image migration path documented instead |
 | ADR-031 | 2026-10-10 | A displacement or vector displacement map imported as a sculpt layer: read per corner of the chosen level against the surface it was extracted against (the chosen "made on" level subdivided by Cumadh's Catmull-Clark, UVs as at extraction), from the UDIM tile of the corner's face, bilinear, (value − midpoint) × scale, decoded in ADR-017's spaces in that corner's frame; a vertex on a seam takes the mean of its distinct (UV, tile) corners; the result added as a new layer in the level's own frames (final + d); map tiles read within a 4 GiB budget checked from their headers; one undoable layer command after a cancellable job |
 | ADR-032 | 2026-10-10 | Latency-oriented viewport pacing (amends ADR-006's "FIFO, present paces the frames"): MAILBOX presentation where the surface offers it (no tearing, present never blocks), FIFO otherwise, IMMEDIATE never by default; under MAILBOX the render thread paces itself to at most two frame starts per display refresh and draws nothing when nothing changed; one frame in flight while pen input is arriving (two otherwise); the newest patches, paint jobs, camera and cursor latched after the waits, right before recording; `--present-mode` and `--pace-hz` as test switches; `VK_KHR_present_wait` not used (it would help only the FIFO fallback, and MoltenVK lacks it) |
+| ADR-034 | 2026-12-02 | Auto UV "few seams" (fix request C-004; amends ADR-025): the default method cuts each piece into one chart along few, cheap seams (a cut graph from a maximum-cost dual spanning tree, a closed piece opened between its two farthest points, then cone cuts at the most squeezed points while they pay) and flattens it with LSCM then ARAP (Eigen SparseLU, `cumadh_uv_solver`); seams cost more on +Z-facing surface ("Keep seams off the front", on), less where attract is painted, more where protect is; a chart that still flips, overlaps or stretches past 1.5 gets xatlas's charts; painted density scales the flattening targets (xatlas charts: whole charts); xatlas's "Charts" stays a choice and is what the PRD M5 must tests; the packer now refuses a packing in which xatlas shrank a chart |
 
 ADR-009 amended 2026-10-02 (M4 slice 1, TD-006): on dense levels BVH leaves are cut below a base face into *cells* (runs of a lower level's face descendants), so a leaf never exceeds 1024 faces.
 
@@ -2147,6 +2149,10 @@ reverse. Code: `src/uv` (`cumadh_uv`, Qt- and Vulkan-free), `third_party/xatlas`
   7.48), so the test now compares L2 and the area-weighted 99th percentile of the triangles'
   largest stretch (`Stretch::p99`: all but the worst 1 % of the surface; MSVC 1.133 against
   1.143), each within 5 % of stock, and bounds Linf at 10 only to rule out a broken chart.
+- **Amended 2026-12-02 (ADR-034).** Few seams is now the default pass 1; this ADR's xatlas
+  charts are the **Charts** method, which the PRD must above still tests. The packer refuses a
+  packing in which xatlas shrank a chart (ADR-034), which changes the layout of charts larger
+  than a tile. A fourth mask, Density, joins protect, attract and seams.
 - **Rejected.** Per-face weights only (a seam runs along edges; a painted band of faces became
   sliver charts); forcing every edge of a painted seam band (slivers again); repairing a split
   polygon by extending its chart (it overlapped neighbours); packing both halves independently
@@ -2797,3 +2803,76 @@ disks, which PRD D11 says must keep reading.
 - **Rejected:** keeping `cre` as an internal name (namespace, targets, file format) beside a
   new display name. Two names for one thing is what this change removes; the cost of the
   full rename is one mechanical commit.
+
+### ADR-034: Auto UV "few seams": one chart per piece, few seams off the face, painted density
+
+**Status: accepted and implemented (2026-12-02, fix request C-004; amends ADR-025).** FiavaionTuts
+found that Auto UV cuts the tutorial head into 8 charts with seams across the face (23.9 units of
+seam, 8.8 of it on the front) and asked for one piece with few seams. The owner widened it to
+"results like ZBrush's UV Master: attract, protect, and areas of more and less density; for a
+head, no seams on the face, a denser layout there, and the back of the head less dense, with the
+seams". Owner decisions (2026-12-02): meshes with limbs ship with a fallback to xatlas's charts
+(costed debt, TD-093); the PRD M5 must ("stretch within xatlas defaults") keeps testing the
+Charts method, few seams has its own bounds; "Keep seams off the front" is on by default;
+density is painted only (no automatic density from curvature or view). Code:
+`src/uv/few_seams.h`, `src/uv/flatten.h`, `src/uv/unwrap.cpp`; tests
+`tests/uv/few_seams_test.cpp`.
+
+- **Methods.** `UnwrapOptions::method`: **Few seams** (the default) or **Charts** (ADR-025's
+  xatlas pass 1). Pass 2 (orientation, packing, symmetry, UDIM tiles) is shared.
+- **Cut.** Per piece (faces joined across edges that are not forced seams): every edge gets a
+  cost, its length times a multiplier `2^(-3 x strength x mean(attract - protect)) x (1 + 8 x
+  max(0, mean normal.z))` (the second factor only with "Keep seams off the front": the Front
+  view looks at +Z, a model's face by Cumadh's convention). The cut graph is the edges a
+  maximum-cost spanning tree of the dual graph does not cross, with dangling branches pruned
+  (so the seams are the cheap edges that still make the piece a disk, and painted seams are
+  always in it). A closed genus-0 piece has no cut left: it is opened along the cheapest path
+  between its two farthest points.
+- **Flatten** (`flatten.h`). LSCM (two border points pinned; Tutte on a circle if it fails),
+  rescaled to the surface's area, then ARAP (local/global, cotangent weights, one SparseLU
+  factorisation per chart) with a flip-safe line search tried when the whole steps flip a
+  triangle. Each triangle's target is its own shape at its density (below).
+- **Cone cuts.** While the chart is stretched (ARAP L2 stretch over 1.10, or anything flipped),
+  the point LSCM squeezes most (largest -log area ratio, at least 8 % of the piece's extent from
+  the border, scored down by its seam cost) is cut to the border along the cheapest path; the
+  cut is kept if LSCM's mean log area error drops by at least 1 %, up to 12 cuts a piece (24
+  tries).
+- **Validation and fallback.** A chart is kept if it has no flipped triangle, no overlapping
+  triangle pair (`uv_metrics` at the packing scale) and L2 stretch at most 1.5. The faces of any
+  other chart get xatlas's charts (in the same unwrap, `UnwrapResult::fallbackFaces`); a mesh
+  few seams cannot chart at all (an edge on three faces) falls back whole
+  (`UnwrapResult::fallback` says why, and the app's status line and log say so).
+- **Density.** A fourth painted mask, **Density** (`UvControls::density`, Mesh > UV > Density,
+  stored as the optional key `"density"` in `.cumadh` v2's `uvControls`: older v2 builds skip a
+  key they do not know, so no version bump). A vertex's texel density factor is
+  `densityStrength^paint` (strength 1 to 4, default 2: fully painted, twice the texels per unit
+  length); with symmetry the larger of a vertex's and its mirror's. Few seams scales each
+  triangle's flattening target by its corners' mean factor; xatlas's charts are scaled whole by
+  their area-weighted mean factor. Measured (tutorial head, density on the +Z-facing vertices,
+  strength 2): fully painted faces get 2.35 times the UV area per surface area of unpainted ones
+  with few seams and 2.28 with Charts (4 at most: ARAP blends the scale across the paint's edge,
+  Charts averages it over a chart).
+- **Packer fix (changes ADR-025's output for large charts).** xatlas's packer silently scales
+  down a chart bigger than the tile; the density search took that as a fit, so the density
+  reported was too high and the chart smaller than asked. `uv_pack.cpp` now sums the packed
+  area and treats a packing more than 3 % short as not fitting. The texel density reported for
+  few seams is measured (UV area over density-weighted surface area), since ARAP does not keep
+  the area exactly.
+- **Measured** (debug build, this PC; few seams against Charts): tutorial head (1 536 faces) 1
+  chart against 8, seam 3.94 against 23.9 (front 0.36 against 8.8), L2 stretch 1.094 (1.005),
+  p99 1.53 (1.18), 0 overlaps, 1.2 s (1.0 s); cube 1 chart against 6, seam 6 against 24. Head,
+  Dog, Male Body, Hand and Torus from `assets/starters` fall back whole to xatlas's charts
+  (L2 1.58 to 4.3, or overlaps), with the same result as Charts, after up to 15 s more in debug
+  (Male Body 19.7 s against 4.1 s). Protect and attract steer it (front rule off: front seam
+  3.06 unsteered, 0.36 with the front protected; back seam 0.36 unsteered, 3.01 with the back
+  attracted).
+- **Limits** (TECHNICAL_DEBT TD-093, TD-094): a piece with limbs (an animal, a body, a hand)
+  stretches too far as one chart and gets xatlas's charts, so few seams helps heads, simple
+  shapes and pieces; with symmetry the unwrapped half's border runs along the centre line, so a
+  seam runs down the middle of the face; one chart cannot be spread over several UDIM tiles, so
+  more tiles add no texels to a one-chart model.
+- **Rejected.** xatlas with fewer, larger charts (`maxCost` 8, 16, 32 and the other chart
+  options barely lowered the chart count and kept seams on the face). Tutte as the start
+  (collapses limbs to slivers that ARAP cannot open). Cutting by stretch (the unbounded measure
+  cut slivers forever) instead of the bounded squeeze. A third-party parameterisation
+  dependency: Eigen is already vendored by vcpkg for QuadriFlow (RESEARCH, MPL-2 only).

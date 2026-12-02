@@ -119,6 +119,7 @@ add_executable(cumadh_headless
   sculpt/stroke_worker_test.cpp
   sculpt/symmetry_golden_test.cpp
   sculpt/symmetry_test.cpp
+  uv/few_seams_test.cpp
   uv/unwrap_test.cpp
   uv/uv_commands_test.cpp
   uv/uv_test_support.h)

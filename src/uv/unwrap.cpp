@@ -2,7 +2,9 @@
 
 #include "core/image/udim.h"
 #include "core/mesh/adjacency.h"
+#include "core/mesh/normals.h"
 #include "core/multires/subdivision.h"
+#include "uv/few_seams.h"
 #include "uv/uv_pack.h"
 #include "uv/uv_seams.h"
 #include "uv/uv_symmetry.h"
@@ -13,6 +15,8 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <optional>
+#include <string>
 #include <unordered_set>
 #include <utility>
 
@@ -74,7 +78,8 @@ std::string checkInput(const Mesh& base, const UnwrapOptions& options) {
     }
     if (options.resolution < 64 || options.resolution > 16384 || options.margin < 0 || options.margin > 64 ||
         options.tiles < 1 || options.tiles > 100 || !(options.controlStrength >= 0.0f) ||
-        options.controlStrength > 4.0f ||
+        options.controlStrength > 4.0f || !(options.densityStrength >= 1.0f) ||
+        options.densityStrength > 4.0f ||
         (options.symmetryAxis && (*options.symmetryAxis < 0 || *options.symmetryAxis > 2))) {
         return "the Auto UV settings are out of range";
     }
@@ -144,6 +149,26 @@ std::vector<float> controlWeights(const UvControls& controls, std::size_t vertex
         weight[v] = a - p;
     }
     return weight;
+}
+
+// The painted density's texel density factor per vertex, `strength` to the power of the
+// paint (the larger of a vertex's and its mirror's when mirrored), or empty when none is
+// painted.
+std::vector<float> densityFactors(const UvControls& controls, std::size_t vertexCount, float strength,
+                                  const MirrorHalves* halves) {
+    std::vector<float> factor;
+    if (!maskApplies(controls.density, vertexCount) || strength == 1.0f) {
+        return factor;
+    }
+    factor.assign(vertexCount, 1.0f);
+    for (std::size_t v = 0; v < vertexCount; ++v) {
+        float paint = std::clamp(controls.density[v], 0.0f, 1.0f);
+        if (halves != nullptr && v < halves->vertexMirror.size() && halves->vertexMirror[v] != kNone) {
+            paint = std::max(paint, std::clamp(controls.density[halves->vertexMirror[v]], 0.0f, 1.0f));
+        }
+        factor[v] = std::pow(strength, paint);
+    }
+    return factor;
 }
 
 // Pass 1's result read back per corner: each unwrapped corner's chart vertex.
@@ -268,6 +293,150 @@ void orientCharts(const Mesh& base, const ChartInput& input, Charted& charted, b
     }
 }
 
+// The area of face `f` in 3D, over its fan triangles.
+double faceArea(const Mesh& base, uint32_t f) {
+    const std::span<const uint32_t> c = base.faceVertices(f);
+    double area = 0.0;
+    for (std::size_t i = 1; i + 1 < c.size(); ++i) {
+        const Vec3 p0 = base.positions[c[0]];
+        area += 0.5 * length(cross(base.positions[c[i]] - p0, base.positions[c[i + 1]] - p0));
+    }
+    return area;
+}
+
+// The mean of `factor` over face `f`'s vertices (1 when `factor` is empty).
+double meanFactor(const Mesh& base, uint32_t f, const std::vector<float>& factor) {
+    if (factor.empty()) {
+        return 1.0;
+    }
+    const std::span<const uint32_t> c = base.faceVertices(f);
+    double sum = 0.0;
+    for (const uint32_t v : c) {
+        sum += factor[v];
+    }
+    return sum / static_cast<double>(c.size());
+}
+
+// Scales each of xatlas's charts by its faces' area-weighted density factor, so a painted
+// chart gets more texels (few seams scales per triangle instead, few_seams.h). `faces`: the
+// faces charted.
+void scaleByDensity(const Mesh& base, const std::vector<uint32_t>& faces, Charted& charted,
+                    const std::vector<float>& factor) {
+    if (factor.empty()) {
+        return;
+    }
+    std::vector<double> weighted;
+    std::vector<double> area;
+    for (const uint32_t f : faces) {
+        const uint32_t chart = charted.faceChart[f];
+        if (chart == kNone) {
+            continue;
+        }
+        if (chart >= area.size()) {
+            area.resize(chart + 1, 0.0);
+            weighted.resize(chart + 1, 0.0);
+        }
+        const double surface = faceArea(base, f);
+        area[chart] += surface;
+        weighted[chart] += surface * meanFactor(base, f, factor);
+    }
+    for (std::size_t v = 0; v < charted.vertexUvs.size(); ++v) {
+        const uint32_t chart = charted.vertexChart[v];
+        if (chart != kNone && chart < area.size() && area[chart] > 0.0) {
+            charted.vertexUvs[v] = charted.vertexUvs[v] * static_cast<float>(weighted[chart] / area[chart]);
+        }
+    }
+}
+
+// Few seams' cost multiplier per adjacency edge: painted attract halves it per unit of
+// strength-weighted paint (protect doubles it), and with `seamsOffFront` an edge facing +Z
+// costs up to 1 + kFrontCost times as much.
+constexpr float kFrontCost = 8.0f;
+
+std::vector<float> seamCosts(const Mesh& base, const Adjacency& adjacency, const std::vector<float>& weight,
+                             const UnwrapOptions& options) {
+    std::vector<float> costs(adjacency.edges.size(), 1.0f);
+    const std::vector<Vec3> normals =
+        options.seamsOffFront ? computeVertexNormals(base) : std::vector<Vec3>{};
+    for (std::size_t e = 0; e < adjacency.edges.size(); ++e) {
+        const Edge& edge = adjacency.edges[e];
+        float cost = 1.0f;
+        if (!weight.empty()) {
+            cost *= std::exp2(-kControlCost * options.controlStrength * 0.5f *
+                              (weight[edge.v0] + weight[edge.v1]));
+        }
+        if (!normals.empty()) {
+            const float facing = 0.5f * (normals[edge.v0].z + normals[edge.v1].z);
+            cost *= 1.0f + kFrontCost * std::max(facing, 0.0f);
+        }
+        costs[e] = cost;
+    }
+    return costs;
+}
+
+// The faces of `input` that `keep` marks, with their triangles.
+ChartInput subset(const ChartInput& input, const std::vector<uint8_t>& keep) {
+    ChartInput out;
+    for (std::size_t i = 0; i < input.faces.size(); ++i) {
+        if (!keep[input.faces[i]]) {
+            continue;
+        }
+        const uint32_t first = input.firstTriangle[i];
+        const uint32_t end = i + 1 < input.faces.size() ? input.firstTriangle[i + 1]
+                                                        : static_cast<uint32_t>(input.polygons.size());
+        out.faces.push_back(input.faces[i]);
+        out.firstTriangle.push_back(static_cast<uint32_t>(out.polygons.size()));
+        for (uint32_t t = first; t < end; ++t) {
+            out.triangles.insert(out.triangles.end(), input.triangles.begin() + 3 * t,
+                                 input.triangles.begin() + 3 * t + 3);
+            out.polygons.push_back(input.polygons[t]);
+            out.edgeCosts.insert(out.edgeCosts.end(), input.edgeCosts.begin() + 3 * t,
+                                 input.edgeCosts.begin() + 3 * t + 3);
+        }
+    }
+    return out;
+}
+
+// Pass 1, charts: xatlas's default chart options (Cumadh's fork adds polygons and costs).
+// Nothing on success; an empty string when cancelled; else the error.
+std::optional<std::string> xatlasCharts(const Mesh& base, const ChartInput& input,
+                                        const std::function<bool(double)>& progress, Charted& charted,
+                                        float& texelsPerUnit) {
+    AtlasHandle atlas;
+    ProgressRange range(progress);
+    xatlas::SetProgressCallback(atlas.get(), &ProgressRange::callback, &range);
+    xatlas::MeshDecl decl;
+    decl.vertexPositionData = base.positions.data();
+    decl.vertexPositionStride = sizeof(Vec3);
+    decl.vertexCount = base.vertexCount();
+    decl.indexData = input.triangles.data();
+    decl.indexCount = static_cast<uint32_t>(input.triangles.size());
+    decl.indexFormat = xatlas::IndexFormat::UInt32;
+    decl.facePolygonData = input.polygons.data();
+    decl.edgeCostData = input.edgeCosts.data();
+    range.set(0.0, 0.05);
+    if (const xatlas::AddMeshError added = xatlas::AddMesh(atlas.get(), decl);
+        added != xatlas::AddMeshError::Success) {
+        return std::string("xatlas refused the mesh: ") + xatlas::StringForEnum(added);
+    }
+    range.set(0.05, 0.5);
+    xatlas::ComputeCharts(atlas.get(), xatlas::ChartOptions{});
+    if (!range.cancelled()) {
+        range.set(0.55, 0.05);
+        xatlas::PackCharts(atlas.get(), xatlas::PackOptions{});
+    }
+    if (range.cancelled()) {
+        return std::string();
+    }
+    const xatlas::Atlas& charts = *atlas.get();
+    if (charts.meshCount != 1 || charts.meshes[0].indexCount != input.triangles.size()) {
+        return std::string("xatlas returned unexpected charts");
+    }
+    charted = readCharts(base, input, charts.meshes[0], charts.chartCount, charts.texelsPerUnit);
+    texelsPerUnit = charts.texelsPerUnit;
+    return std::nullopt;
+}
+
 } // namespace
 
 UnwrapResult unwrap(const Mesh& base, const UvControls& controls, const UnwrapOptions& options,
@@ -291,6 +460,8 @@ UnwrapResult unwrap(const Mesh& base, const UvControls& controls, const UnwrapOp
     }
     const MirrorHalves* mirror = symmetric ? &halves : nullptr;
     const std::vector<float> weight = controlWeights(controls, base.vertexCount(), mirror);
+    const std::vector<float> density =
+        densityFactors(controls, base.vertexCount(), options.densityStrength, mirror);
     std::unordered_set<uint64_t> seams;
     if (maskApplies(controls.seams, base.vertexCount())) {
         for (const Edge& edge : seamPaths(base, adjacency, controls.seams)) {
@@ -307,42 +478,113 @@ UnwrapResult unwrap(const Mesh& base, const UvControls& controls, const UnwrapOp
         return result;
     }
 
-    // Pass 1: charts (xatlas's default chart options; Cumadh's fork adds polygons and costs).
-    AtlasHandle atlas;
-    ProgressRange range(progress);
-    xatlas::SetProgressCallback(atlas.get(), &ProgressRange::callback, &range);
-    xatlas::MeshDecl decl;
-    decl.vertexPositionData = base.positions.data();
-    decl.vertexPositionStride = sizeof(Vec3);
-    decl.vertexCount = base.vertexCount();
-    decl.indexData = input.triangles.data();
-    decl.indexCount = static_cast<uint32_t>(input.triangles.size());
-    decl.indexFormat = xatlas::IndexFormat::UInt32;
-    decl.facePolygonData = input.polygons.data();
-    decl.edgeCostData = input.edgeCosts.data();
-    range.set(0.0, 0.05);
-    if (const xatlas::AddMeshError added = xatlas::AddMesh(atlas.get(), decl);
-        added != xatlas::AddMeshError::Success) {
-        result.error = std::string("xatlas refused the mesh: ") + xatlas::StringForEnum(added);
-        return result;
+    // Pass 1, few seams: one chart per piece (few_seams.h). A mesh it cannot chart (an edge
+    // on three faces) falls back to xatlas's charts.
+    Charted charted;
+    float passOneTexelsPerUnit = 1.0f; // few seams' charts are in surface units
+    result.method = options.method;
+    // `progress` with [0, span] mapped onto [from, to] (xatlasCharts reports 0 to 0.6).
+    const auto mapped = [&progress](double from, double to, double span) -> std::function<bool(double)> {
+        if (!progress) {
+            return nullptr;
+        }
+        return [&progress, from, to, span](double f) { return progress(from + (to - from) * f / span); };
+    };
+    if (options.method == UnwrapMethod::FewSeams) {
+        FewSeamsInput few;
+        few.faces = input.faces;
+        few.forcedSeams = seams;
+        few.edgeCost = seamCosts(base, adjacency, weight, options);
+        few.vertexDensity = density;
+        // Progress: few seams 0 to 0.5, xatlas's charts for what it leaves (or all of it) 0.5
+        // to 0.6, then the packing.
+        FewSeamsCharts charts = fewSeamCharts(base, adjacency, few, mapped(0.0, 0.5, 1.0));
+        if (charts.cancelled) {
+            result.cancelled = true;
+            return result;
+        }
+        if (charts.ok()) {
+            charted.vertexUvs = std::move(charts.vertexUvs);
+            charted.vertexChart = std::move(charts.vertexChart);
+            charted.cornerVertex = std::move(charts.cornerVertex);
+            charted.faceChart = std::move(charts.faceChart);
+            if (!charts.leftOut.empty()) {
+                // The pieces few seams could not chart well get xatlas's charts, scaled
+                // from its texels to surface units like the rest.
+                std::vector<uint8_t> keep(base.faceCount(), 0);
+                for (const uint32_t f : charts.leftOut) {
+                    keep[f] = 1;
+                }
+                const ChartInput rest = subset(input, keep);
+                Charted more;
+                float texels = 1.0f;
+                if (const std::optional<std::string> failed =
+                        xatlasCharts(base, rest, mapped(0.5, 0.6, 0.6), more, texels)) {
+                    result.cancelled = failed->empty();
+                    result.error = *failed;
+                    return result;
+                }
+                scaleByDensity(base, rest.faces, more, density);
+                const auto chartOffset = charts.charts;
+                const auto vertexOffset = static_cast<uint32_t>(charted.vertexUvs.size());
+                for (std::size_t v = 0; v < more.vertexUvs.size(); ++v) {
+                    charted.vertexUvs.push_back(more.vertexUvs[v] / texels);
+                    charted.vertexChart.push_back(
+                        more.vertexChart[v] == kNone ? kNone : more.vertexChart[v] + chartOffset);
+                }
+                for (const uint32_t f : rest.faces) {
+                    charted.faceChart[f] =
+                        more.faceChart[f] == kNone ? kNone : more.faceChart[f] + chartOffset;
+                    const Face& face = base.faces[f];
+                    for (uint32_t c = face.firstCorner; c < face.firstCorner + face.cornerCount; ++c) {
+                        charted.cornerVertex[c] = more.cornerVertex[c] + vertexOffset;
+                    }
+                }
+                result.repairedFaces = more.repaired;
+                result.fallbackFaces = static_cast<uint32_t>(charts.leftOut.size());
+            }
+        } else {
+            result.method = UnwrapMethod::Charts;
+            result.fallback = charts.error;
+        }
+        if (result.method == UnwrapMethod::FewSeams) {
+            // xatlas's packer works to fixed tolerances that suit its own texel units: the
+            // charts go to it at about a 1024-texel square's area. Flattening does not keep
+            // the area exactly, so the density reported is measured: UV area over surface
+            // area, each face's surface weighted by its density factor squared.
+            double area = 0.0;
+            double surface = 0.0;
+            for (const uint32_t f : input.faces) {
+                const double factor = meanFactor(base, f, density);
+                surface += faceArea(base, f) * factor * factor;
+                const Face& face = base.faces[f];
+                const Vec2 a = charted.vertexUvs[charted.cornerVertex[face.firstCorner]];
+                for (uint32_t i = 1; i + 1 < face.cornerCount; ++i) {
+                    area += std::abs(
+                        signedArea2(a, charted.vertexUvs[charted.cornerVertex[face.firstCorner + i]],
+                                    charted.vertexUvs[charted.cornerVertex[face.firstCorner + i + 1]]));
+                }
+            }
+            if (area > 0.0 && surface > 0.0) {
+                const auto scale = static_cast<float>(1024.0 / std::sqrt(0.5 * area));
+                for (Vec2& uv : charted.vertexUvs) {
+                    uv = uv * scale;
+                }
+                passOneTexelsPerUnit = static_cast<float>(1024.0 / std::sqrt(surface));
+            }
+        }
     }
-    range.set(0.05, 0.5);
-    xatlas::ComputeCharts(atlas.get(), xatlas::ChartOptions{});
-    if (!range.cancelled()) {
-        range.set(0.55, 0.05);
-        xatlas::PackCharts(atlas.get(), xatlas::PackOptions{});
+    if (result.method == UnwrapMethod::Charts) {
+        if (const std::optional<std::string> failed = xatlasCharts(
+                base, input, options.method == UnwrapMethod::FewSeams ? mapped(0.5, 0.6, 0.6) : progress,
+                charted, passOneTexelsPerUnit)) {
+            result.cancelled = failed->empty();
+            result.error = *failed;
+            return result;
+        }
+        scaleByDensity(base, input.faces, charted, density);
+        result.repairedFaces = charted.repaired;
     }
-    if (range.cancelled()) {
-        result.cancelled = true;
-        return result;
-    }
-    const xatlas::Atlas& charts = *atlas.get();
-    if (charts.meshCount != 1 || charts.meshes[0].indexCount != input.triangles.size()) {
-        result.error = "xatlas returned unexpected charts";
-        return result;
-    }
-    Charted charted = readCharts(base, input, charts.meshes[0], charts.chartCount, charts.texelsPerUnit);
-    result.repairedFaces = charted.repaired;
     orientCharts(base, input, charted, symmetric);
 
     // Pass 2: packing, over the chart vertices the corners use.
@@ -431,8 +673,8 @@ UnwrapResult unwrap(const Mesh& base, const UvControls& controls, const UnwrapOp
     }
     result.charts = static_cast<uint32_t>(chartsUsed.size() + chartsMirrored.size());
     result.tilesUsed = packed.tilesUsed;
-    // Pass 2's density is per pass 1 texel, and its texels are the tile's.
-    result.texelsPerUnit = charts.texelsPerUnit * packed.texelsPerUnit;
+    // Pass 2's density is per pass 1 unit, and its texels are the tile's.
+    result.texelsPerUnit = passOneTexelsPerUnit * packed.texelsPerUnit;
     result.seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
     return result;
 }

@@ -164,6 +164,7 @@ These have no key until you give them one in Preferences > Hotkeys.
 - **Mesh > UV > Protect:** Set from Freeze, Show as Freeze, Clear
 - **Mesh > UV > Attract:** Set from Freeze, Show as Freeze, Clear
 - **Mesh > UV > Seams:** Set from Freeze, Show as Freeze, Clear
+- **Mesh > UV > Density:** Set from Freeze, Show as Freeze, Clear
 - **Mesh > Guide Curves:** Draw Guide Curves, Clear Guide Curves, Show Guide Curves
 - **Sculpt:** Sculpt, Smooth, Grab, Pinch, Flatten, Foamy, Spray, Repeat, Imprint, Wax, Scrape, Fill, Knife, Smear, Bulge, Amplify, Contrast, Freeze
 - **Sculpt > Mirror Mode:** Off, Local X, Local Y, Local Z, Tangent, Topological, Find Centre Edge, Pick Centre Edge

@@ -79,6 +79,7 @@ uint64_t objectBytes(const SceneObject& object, const paint::PaintDocument* pain
     const MultiresMesh& mesh = object.mesh;
     uint64_t bytes = baseBytes(mesh.base()) + bytesOf(object.uvControls.protect) +
                      bytesOf(object.uvControls.attract) + bytesOf(object.uvControls.seams) +
+                     bytesOf(object.uvControls.density) +
                      uint64_t{object.guides.pointCount()} * sizeof(SurfaceAnchor);
     for (std::size_t k = 1; k < mesh.levelCount(); ++k) {
         const MultiresLevel& level = mesh.levelData(k);

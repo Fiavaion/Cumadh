@@ -36,7 +36,17 @@
 
 namespace cumadh::uv {
 
+// How pass 1 makes its charts.
+enum class UnwrapMethod {
+    FewSeams, // one chart per piece, opened along few, cheap seams (few_seams.h, ADR-034)
+    Charts,   // xatlas's charts (ADR-025): more seams, less stretch
+};
+
 struct UnwrapOptions {
+    UnwrapMethod method = UnwrapMethod::FewSeams;
+    // Few seams: seams cost more the more an edge faces +Z, the side the Front view looks
+    // at (a model's face, by Cumadh's convention), so they go round the back.
+    bool seamsOffFront = true;
     int resolution = 2048; // texels per tile side, for the margin and the packing
     int margin = 4;        // texels kept free between charts at `resolution`
     int tiles = 1;         // UDIM tiles to spread the charts over, 1001 upwards (1..100)
@@ -45,6 +55,9 @@ struct UnwrapOptions {
     // How strongly painted protect / attract steer the seams (0 ignores them, 1 default,
     // up to 4).
     float controlStrength = 1.0f;
+    // Painted density: a fully painted area gets this many times the texels per unit length
+    // of an unpainted one (1 ignores the paint, up to 4); part-painted, a power between.
+    float densityStrength = 2.0f;
 };
 
 // The cost a fully attracting edge adds to growing a chart across it (a fully protected
@@ -59,7 +72,14 @@ struct UnwrapResult {
     uint32_t seamEdges = 0;     // painted seam edges forced into the cut (both halves)
     uint32_t mirroredFaces = 0; // faces given their mirror's UVs
     uint32_t repairedFaces = 0; // polygons xatlas split between charts, put back in one
-    float texelsPerUnit = 0.0f; // texels per world unit at `resolution`
+    // Few seams: the method used (Charts when few seams could not chart the mesh, with
+    // `fallback` saying why).
+    UnwrapMethod method = UnwrapMethod::FewSeams;
+    std::string fallback;
+    uint32_t fallbackFaces = 0; // few seams: faces of pieces it could not chart well, which
+                                // got xatlas's charts instead
+    float texelsPerUnit = 0.0f; // texels per world unit at `resolution`, where no density
+                                // is painted
     double seconds = 0.0;
     std::string error; // English, for the log; empty on success
     bool cancelled = false;
