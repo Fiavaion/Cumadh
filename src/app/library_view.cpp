@@ -301,6 +301,16 @@ LibraryView::LibraryView(LibraryStore* store, const QString& accessibleName, QWi
     connect(m_store, &LibraryStore::changed, this, &LibraryView::rebuild);
 }
 
+LibraryView::~LibraryView() {
+    // ~QWidget deletes the model and the grid after this, with the connections to this view still
+    // in place. The grid giving up the focus then disables the shared Favourites action, whose
+    // changed signal would rebuild this half-destroyed view (its members gone, the model deleted):
+    // an access violation when a popup was deleted with the focus still in its grid.
+    if (m_favouriteAction != nullptr) {
+        disconnect(m_favouriteAction, nullptr, this, nullptr);
+    }
+}
+
 QSize LibraryView::tileSize() const {
     const QFontMetrics metrics = fontMetrics();
     return QSize(kPictureSize + 2 * kTilePadding,

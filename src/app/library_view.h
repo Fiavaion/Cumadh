@@ -90,6 +90,7 @@ class LibraryView final : public QWidget {
     enum class Section { None, Favourites, Recent, All, Search };
 
     LibraryView(LibraryStore* store, const QString& accessibleName, QWidget* parent);
+    ~LibraryView() override;
 
     // The library's items, "None" (an empty name) first if it has one.
     void setItems(std::vector<LibraryItem> items);

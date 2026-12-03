@@ -273,6 +273,22 @@ void StampsSmokeTest::checkPopups() {
               QStringLiteral("the focus did not go back to the Stamp button after Esc"));
     }
 
+    // A popup deleted while its grid still has the focus (its hide did not move the focus back,
+    // as when Windows refuses to activate the main window): the grid giving the focus up
+    // disables the shared Favourites action, and that change must not reach the half-destroyed
+    // library view (an access violation in an earlier build).
+    button->click();
+    popup = openPopup();
+    if (popup != nullptr) {
+        popup->library()->grid()->setFocus(Qt::OtherFocusReason);
+        check(popup->library()->grid()->hasFocus(),
+              QStringLiteral("the stamp popup's grid did not take the focus before its delete"));
+        delete popup;
+        settle();
+        button->setFocus(Qt::OtherFocusReason);
+        check(openPopup() == nullptr, QStringLiteral("a deleted stamp popup is still open"));
+    }
+
     // Near the screen's bottom right corner: opens above its button, inside the screen.
     {
         auto* corner = new QWidget(nullptr, Qt::Tool | Qt::FramelessWindowHint);
