@@ -6,31 +6,39 @@ Short and current. Updated 2026-12-03 (remesh rework R1 to R6; UI overhaul S1 to
 hand test: "remesh is all over the place", "maintain volume and shape". R1 quality tool
 (`cumadh_remesh_quality`), R2 fold-safe reprojection and per-piece remesh, R3 cage fit, R4
 adaptive density (curvature and thinness) on by default, R5 guide curves that steer, R6: seed
-retries dropped, the short-piece retry bounded (QuadriFlow's slope walk could run out of memory
+retries dropped and then restored (owner's decision: shape first), now kept by the fitted base's
+folds and limit-surface distance (ADR-024 R4 amendment), the short-piece retry bounded (QuadriFlow's slope walk could run out of memory
 on the guided Skull, 202 s; now 16 s), the TD-021 estimate refitted, Head and Skull close-ups in
 `--smoke-remesh --smoke-output`, user guide. Top level at the defaults, % of the diagonal
 (`cumadh_remesh_quality --all`, release; before = before the rework):
 
 | Case | out max | back max | volume % | cage max | folded edges |
 |---|---|---|---|---|---|
-| Head | 0.746 → 0.337 | 2.497 → 0.936 | -0.113 → -0.005 | 3.017 → 0.934 | 1 256 → 720 |
-| Skull | 2.219 → 1.401 | 5.348 → 2.133 | -2.876 → -0.079 | 5.936 → 3.390 | 12 949 → 2 386 |
+| Head | 0.746 → 0.295 | 2.497 → 0.441 | -0.113 → -0.003 | 3.017 → 0.755 | 1 256 → 382 |
+| Skull | 2.219 → 1.401 | 5.348 → 1.895 | -2.876 → -0.072 | 5.936 → 3.390 | 12 949 → 2 355 |
 | Rabbit | 0.135 → 0.044 | 0.121 → 0.033 | -0.007 → -0.005 | 1.332 → 0.411 | 34 → 1 |
 | Foot | 0.132 → 0.026 | 0.052 → 0.029 | -0.007 → -0.005 | 0.631 → 0.240 | 60 → 5 |
 | Female Body | 1.069 → 0.446 | 5.830 → 0.354 | -0.752 → -0.025 | 6.918 → 0.618 | 3 646 → 2 104 |
-| Head, guides | 0.814 → 0.187 | 2.113 → 0.409 | -0.099 → -0.003 | 3.076 → 0.761 | 1 484 → 719 |
+| Head, guides | 0.814 → 0.147 | 2.113 → 0.367 | -0.099 → -0.004 | 3.076 → 0.765 | 1 484 → 691 |
 
 Targets: distance < 0.2 both ways, volume < 0.5 %, cage < 1 %, no folds. **Met in full only by
 Planar Head and Hand** (Rabbit 1 folded edge, Foot 5). Misses: the Head's distance and folds (ear,
-eye corners, mouth corners; with R4's seed retries it was 0.295 / 0.441 and 382 folds, at three
-times the time); the Skull's nasal cavity and thin walls still fold; Female Body folds; volume
-is within target everywhere. Guide row (10 degrees, 1.10 times the singularities): Head 8.87,
-1.01 (met); Skull 12.49, 1.06 (angle missed; R5's 9.53 came from a cranium at 1.8 times its
-share). 2 M bench: 23.9 s quad remesh, 3.1 s reprojection (must 30 s; §2's 3 s for reprojection
-and cage fit together is missed by reprojection alone), peak 1 309 MiB, estimate 1 670 (28 %
-above). `tests/golden/guides_on.png` no longer matches (R5): a candidate waits for the owner's
+eye corners, mouth corners; without the seed retries it was 0.337 / 0.936 and 720 folds, at a
+third of the time: 19 s against about 60); the Skull's nasal cavity and thin walls still fold; Female Body folds; volume
+is within target everywhere. Guide row (10 degrees, 1.10 times the singularities): Head 10.56,
+1.00 (angle just missed; 8.87 without the seed retries); Skull 11.21, 1.03 (angle missed; R5's
+9.53 came from a cranium at 1.8 times its share). 2 M bench (no seed retry on it): 23.9 s quad
+remesh, 3.1 s reprojection, 27.0 s in all at `dea1ac7` on an idle machine; with the seed retries
+back (`7a0d3aa`) 28.1 + 3.4 = 31.5 s, measured beside another project's narration job, which
+slowed the unchanged pre-coarsening by the same 16 %: to be re-measured idle (must 30 s; §2's 3 s
+for reprojection and cage fit together is missed by reprojection alone), peak 1 310 MiB, estimate
+1 670 (28 % above). `tests/golden/guides_on.png` no longer matches (R5): a candidate waits for the owner's
 sign-off. Open: the owner's look at the pictures and hand test, one fresh-context review of R2
-and R3, the new golden, the MSI. **Gate records** (R6): `cumadh_headless "[remesh]~[.]"` (Debug)
+and R3, the new golden, the MSI. **Gate records** (seed retries restored):
+`cumadh_headless "[remesh]~[.]"` (Debug) | `7a0d3aa` | 49 test cases, 13 818 assertions, all
+pass; `ctest -R "cumadh_remesh_quality_small|^cumadh_smoke_remesh$"` | `7a0d3aa` | 2 of 2;
+`cumadh_remesh_quality --all` (release) | `498b79d` (`7a0d3aa` changes only when the BVH is built)
+| 18 cases run. (R6): `cumadh_headless "[remesh]~[.]"` (Debug)
 | `dea1ac7` | 46 test cases, 13 756 assertions, all pass; `ctest -R` remesh degenerate input,
 bench small, quality small, `cumadh_smoke_remesh` | `dea1ac7` | 4 of 4; `cumadh_smoke_guides` |
 `dea1ac7` | fails on `guides_on.png` only (mean 8.19, limit 2), as since R5. Full suite not run.
