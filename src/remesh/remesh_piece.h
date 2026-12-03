@@ -30,11 +30,30 @@ struct PieceRemesh {
 };
 
 // Pre-coarsening, the frozen border, the density and guide constraints, QuadriFlow, its
-// clean-up and the untangling for `piece` (one piece of the triangulated, cut source, or the
-// whole of it) to `targetFaces` quads, its counts and times in the result's `report`.
-// `control` reports into the caller's QuadriFlow share.
+// clean-up, the untangling and the cage fit for `piece` (one piece of the triangulated, cut
+// source, or the whole of it) to `targetFaces` quads, its counts and times in the result's
+// `report`. `control` reports into the caller's QuadriFlow share. `seedRetries`: a piece still
+// folded is solved again with other seeds (remesh_piece.cpp); off for the finer retries of a
+// piece that came out short, so the two retries do not stack.
 PieceRemesh remeshPiece(const Mesh& piece, uint32_t targetFaces, const RemeshOptions& options,
-                        const RemeshControl& control);
+                        const RemeshControl& control, bool seedRetries = true);
+
+// One QuadriFlow attempt at a piece, as the seed retries compare them.
+struct AttemptScore {
+    uint64_t folds = 0; // folded edges of the fitted base
+    // The largest distance, both ways, of the fitted base's limit surface from the piece.
+    float distance = 0.0f;
+};
+
+// How much worse one measure must be than the other's to count as clearly worse.
+inline constexpr float kAttemptRatio = 1.3f;
+
+// Whether a later attempt, `candidate`, is kept over the attempt kept so far (ADR-024 R4
+// amendment): when one lies more than kAttemptRatio times farther from the piece than the
+// other, the nearer wins, unless it also has more than kAttemptRatio times the folds (then
+// neither is clearly better and the kept one stays); otherwise the fewer folds win, then the
+// smaller distance. Ties keep the kept attempt, so seed 0 wins them.
+bool preferAttempt(const AttemptScore& candidate, const AttemptScore& kept);
 
 // An attempt's report added to the run's: its times for every attempt (they are shares of
 // quadSeconds, which every attempt took), its counts for the attempt kept only, so a retried

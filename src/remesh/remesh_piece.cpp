@@ -1,6 +1,7 @@
 #include "remesh/remesh_piece.h"
 
 #include "bake/correspondence.h"
+#include "core/math/parallel_for.h"
 #include "core/mesh/adjacency.h"
 #include "core/mesh/normals.h"
 #include "remesh/cage_fit.h"
@@ -235,6 +236,70 @@ Untangled untangleFolds(Mesh& mesh, const Mesh& surface, float foldedCosine) {
     return result;
 }
 
+// QuadriFlow runs on a piece with other seeds while it leaves folds (remeshPiece), when the
+// piece is asked for at least kSeedRetryQuads and is not already being remeshed finer: a piece
+// that comes out short (a tooth, or the Skull's cranium with guides) is remeshed finer instead
+// (remesh.cpp), and seeds on top of that took the Skull with guides from 52 to 250 s.
+constexpr uint32_t kSeedAttempts = 3;
+constexpr uint32_t kSeedRetryQuads = 1000;
+// The piece's vertices fittedDistance measures from, at most (every n-th beyond).
+constexpr uint32_t kBackSamples = 1u << 18;
+
+// The largest distance, both ways, between `base`'s limit surface and the piece `surface`
+// (whose BVH is built): from each base vertex's limit position (cage_fit.h limitPositions) to
+// the piece, and from the piece's vertices (at most kBackSamples of them) to the base's faces
+// at their limit positions, a cage of the limit surface as fine as the base. The base level
+// itself if OpenSubdiv refuses its topology.
+float fittedDistance(const Mesh& base, const bake::SourceSurface& surface) {
+    Mesh limit = base;
+    if (std::vector<Vec3> limits = limitPositions(base, base.positions); !limits.empty()) {
+        limit.positions = std::move(limits);
+    }
+    std::vector<float> outward(limit.vertexCount(), 0.0f);
+    parallelFor(limit.vertexCount(), 1024, [&](std::size_t begin, std::size_t end) {
+        for (std::size_t v = begin; v < end; ++v) {
+            const ClosestPoint nearest = closestPoint(*surface.bvh, *surface.mesh, limit.positions[v]);
+            outward[v] = nearest.found ? nearest.distance : 0.0f;
+        }
+    });
+    float farthest = outward.empty() ? 0.0f : *std::max_element(outward.begin(), outward.end());
+    bake::SourceSurface limitSurface;
+    std::string error;
+    if (!bake::buildSourceSurface(limit, true, limitSurface, error)) {
+        return farthest;
+    }
+    const std::vector<Vec3>& from = surface.mesh->positions;
+    const std::size_t stride = std::max<std::size_t>(1, (from.size() + kBackSamples - 1) / kBackSamples);
+    std::vector<float> back((from.size() + stride - 1) / stride, 0.0f);
+    parallelFor(back.size(), 1024, [&](std::size_t begin, std::size_t end) {
+        for (std::size_t i = begin; i < end; ++i) {
+            const ClosestPoint nearest = closestPoint(*limitSurface.bvh, limit, from[i * stride]);
+            back[i] = nearest.found ? nearest.distance : 0.0f;
+        }
+    });
+    if (!back.empty()) {
+        farthest = std::max(farthest, *std::max_element(back.begin(), back.end()));
+    }
+    return farthest;
+}
+
+// The edges of `mesh` whose faces turn more than `foldedCosine` (the untangling's fold
+// angle) against each other. Unlike the untangling's count it does not leave out where the
+// surface itself folds as much, which is the same for every attempt at a piece.
+uint64_t foldedEdges(const Mesh& mesh, float foldedCosine) {
+    const Adjacency adjacency = buildAdjacency(mesh);
+    uint64_t folded = 0;
+    for (uint32_t e = 0; e < adjacency.edges.size(); ++e) {
+        const std::span<const uint32_t> faces = adjacency.facesAroundEdge(e);
+        folded +=
+            faces.size() == 2 && dot(normalize(polygonNormalTimesTwoArea(mesh, faces[0])),
+                                     normalize(polygonNormalTimesTwoArea(mesh, faces[1]))) < foldedCosine
+                ? 1
+                : 0;
+    }
+    return folded;
+}
+
 // A base vertex within this many quad sides of a frozen-border feature edge is on the loop
 // QuadriFlow made along it, which the cage fit holds.
 constexpr float kHeldOnLoop = 0.1f;
@@ -335,7 +400,24 @@ RemeshControl part(const RemeshControl& control, double from, double to) {
     return sub;
 }
 
+bool preferAttempt(const AttemptScore& candidate, const AttemptScore& kept) {
+    // Shape first (the Head's out/back distance was what the retries were for), but a much
+    // nearer attempt does not win by folding far more: then neither is clearly better.
+    const bool candidateNearer = kAttemptRatio * candidate.distance < kept.distance;
+    const bool keptNearer = kAttemptRatio * kept.distance < candidate.distance;
+    if (candidateNearer || keptNearer) {
+        const bool candidateFolds =
+            static_cast<double>(candidate.folds) > kAttemptRatio * static_cast<double>(kept.folds);
+        return candidateNearer && !candidateFolds;
+    }
+    if (candidate.folds != kept.folds) {
+        return candidate.folds < kept.folds;
+    }
+    return candidate.distance < kept.distance;
+}
+
 void addPieceTimes(RemeshReport& into, const RemeshReport& attempt) {
+    into.seedRetries += attempt.seedRetries; // runs made, like the times
     into.coarsenSeconds += attempt.coarsenSeconds;
     into.densitySeconds += attempt.densitySeconds;
     into.cageFitSeconds += attempt.cageFitSeconds;
@@ -355,7 +437,7 @@ void addPieceCounts(RemeshReport& into, const RemeshReport& attempt) {
 }
 
 PieceRemesh remeshPiece(const Mesh& piece, uint32_t targetFaces, const RemeshOptions& options,
-                        const RemeshControl& control) {
+                        const RemeshControl& control, bool seedRetries) {
     using Clock = std::chrono::steady_clock;
     PieceRemesh out;
     RemeshReport& report = out.report;
@@ -369,7 +451,7 @@ PieceRemesh remeshPiece(const Mesh& piece, uint32_t targetFaces, const RemeshOpt
     // diagonal; the top level's source-to-new distance 1.49 to 0.82 %, the Skull's 2.33 to
     // 1.83 %, with the rework's reprojection and cage fit). Not on every starter: on the decimated Rabbit
     // QuadriFlow left a knot at a paw that the untangling did not open (folded edges 4 to 126; since
-    // rework R4, adaptive density). Borders
+    // rework R4, adaptive density and the seed retries below). Borders
     // (the symmetry cut among them, which must stay on the plane) and the frozen region's
     // border stay; no detail is lost: reprojection samples `source.surface`.
     const uint64_t coarse = static_cast<uint64_t>(options.coarseTrianglesPerQuad) * targetFaces;
@@ -425,44 +507,83 @@ PieceRemesh remeshPiece(const Mesh& piece, uint32_t targetFaces, const RemeshOpt
         applyGuides(*tri, options, targetFaces, input);
     }
     // QuadriFlow can leave a knot the untangling does not open (on the decimated Rabbit, one at
-    // a paw: all of its top level's folds); the folded edges left are counted. Solving such a
-    // piece again with other seeds (rework R4) did not open the Rabbit's knot and tripled the
-    // Head's QuadriFlow time, so it was removed in R6.
-    input.seed = options.seed;
-    QuadRemeshOutput quads = quadRemesh(input, control);
-    if (quads.cancelled || control.cancelled()) {
-        out.cancelled = true;
-        return out;
-    }
-    if (!quads.ok) {
-        out.error = quads.error;
-        return out;
-    }
-    out.base = std::move(quads.mesh);
-    const CleanupStats cleanup = cleanQuadMesh(out.base);
-    report.cleanup.degenerate += cleanup.degenerate;
-    report.cleanup.duplicates += cleanup.duplicates;
-    report.cleanup.nonManifold += cleanup.nonManifold;
-    report.cleanup.unusedVertices += cleanup.unusedVertices;
-    const Untangled untangled =
-        untangleFolds(out.base, *tri, options.preserveSharpEdges ? kFoldedCosineSharp : kFoldedCosine);
-    report.untangledVertices += untangled.moved;
-    report.untangleFoldsLeft += untangled.folded;
+    // a paw: all of its top level's folds). Where it does, the piece is solved again with the
+    // next seeds, at most kSeedAttempts in all (on pieces asked for kSeedRetryQuads or more, not
+    // already being remeshed finer), each attempt cleaned, untangled and cage-fitted, and kept by
+    // preferAttempt: the fitted base's folded edges and the largest distance both ways between its
+    // limit surface and the piece (fittedDistance). The same options and seed give the same mesh.
+    const float foldedCosine = options.preserveSharpEdges ? kFoldedCosineSharp : kFoldedCosine;
     out.solvedArea = surfaceArea(*tri);
-
-    // The cage fit (cage_fit.h) against the piece's own full surface (not the coarsened one),
-    // the frozen region's loop and open borders held, the symmetry cut kept on its plane.
-    const auto fitStart = Clock::now();
     const auto side = static_cast<float>(std::sqrt(out.solvedArea / static_cast<double>(targetFaces)));
+    // The cage fit (cage_fit.h) against the piece's own full surface (not the coarsened one),
+    // the frozen region's loop and open borders held, the symmetry cut kept on its plane. Its
+    // BVH is built once, for every attempt's fit and distance.
     CageFitOptions fitting;
     fitting.seam = options.symmetry;
     fitting.seamSnap = 0.25f * side;
     fitting.sharpDegrees = options.preserveSharpEdges ? kSharpDegrees : 0.0f;
-    fitting.held = onFeatureEdges(out.base, *tri, input.constraints.featureEdges, kHeldOnLoop * side);
-    const CageFit fit = fitCage(out.base, piece, fitting);
-    report.cageFitVertices += fit.moved;
-    report.cageFitUndone += fit.undone;
-    report.cageFitSeconds += std::chrono::duration<double>(Clock::now() - fitStart).count();
+    bake::SourceSurface surface;
+    std::string surfaceError;
+    const bool indexed = bake::buildSourceSurface(piece, true, surface, surfaceError);
+
+    const uint32_t attempts = seedRetries && targetFaces >= kSeedRetryQuads ? kSeedAttempts : 1;
+    AttemptScore best;
+    CleanupStats keptCleanup;
+    Untangled keptUntangled;
+    CageFit keptFit;
+    for (uint32_t attempt = 0; attempt < attempts; ++attempt) {
+        input.seed = options.seed + attempt;
+        report.seedRetries += attempt > 0 ? 1 : 0;
+        QuadRemeshOutput quads = quadRemesh(input, control);
+        if (quads.cancelled || control.cancelled()) {
+            out.cancelled = true;
+            return out;
+        }
+        if (!quads.ok) {
+            if (attempt == 0) {
+                out.error = quads.error;
+                return out;
+            }
+            continue; // the attempt kept so far stands
+        }
+        Mesh base = std::move(quads.mesh);
+        const CleanupStats cleanup = cleanQuadMesh(base);
+        const Untangled untangled = untangleFolds(base, *tri, foldedCosine);
+        CageFit fit;
+        if (indexed) {
+            const auto fitStart = Clock::now();
+            fitting.held = onFeatureEdges(base, *tri, input.constraints.featureEdges, kHeldOnLoop * side);
+            fit = fitCage(base, surface, fitting);
+            report.cageFitSeconds += std::chrono::duration<double>(Clock::now() - fitStart).count();
+        }
+        // Measured only when attempts are compared: seed 0 left folds and more may follow. The
+        // folds are the fitted base's, not those the untangling left: on the Rabbit those were 2,
+        // 2 and 1 for seeds 0 to 2, the fitted base's 1, 4 and 6, and its top level's 1, 47 and 75.
+        AttemptScore score;
+        if (indexed && attempts > 1 && (attempt > 0 || untangled.folded > 0)) {
+            score.folds = foldedEdges(base, foldedCosine);
+            score.distance = fittedDistance(base, surface);
+        }
+        if (attempt == 0 || preferAttempt(score, best)) {
+            out.base = std::move(base);
+            best = score;
+            keptCleanup = cleanup;
+            keptUntangled = untangled;
+            keptFit = fit;
+        }
+        // Retried while the attempt kept still has folds the untangling left, as R4 did.
+        if (keptUntangled.folded == 0) {
+            break;
+        }
+    }
+    report.cleanup.degenerate += keptCleanup.degenerate;
+    report.cleanup.duplicates += keptCleanup.duplicates;
+    report.cleanup.nonManifold += keptCleanup.nonManifold;
+    report.cleanup.unusedVertices += keptCleanup.unusedVertices;
+    report.untangledVertices += keptUntangled.moved;
+    report.untangleFoldsLeft += keptUntangled.folded;
+    report.cageFitVertices += keptFit.moved;
+    report.cageFitUndone += keptFit.undone;
     return out;
 }
 

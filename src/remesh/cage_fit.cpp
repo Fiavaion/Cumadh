@@ -220,16 +220,22 @@ std::vector<Vec3> limitPositions(const Mesh& mesh, std::span<const Vec3> positio
 }
 
 CageFit fitCage(Mesh& base, const Mesh& surface, const CageFitOptions& options) {
-    CageFit fit;
-    const uint32_t count = base.vertexCount();
-    if (count == 0 || base.faceCount() == 0) {
-        return fit;
-    }
     bake::SourceSurface target;
     std::string error;
-    if (!bake::buildSourceSurface(surface, true, target, error)) {
+    if (base.vertexCount() == 0 || base.faceCount() == 0 ||
+        !bake::buildSourceSurface(surface, true, target, error)) {
+        return {};
+    }
+    return fitCage(base, target, options);
+}
+
+CageFit fitCage(Mesh& base, const bake::SourceSurface& target, const CageFitOptions& options) {
+    CageFit fit;
+    const uint32_t count = base.vertexCount();
+    if (count == 0 || base.faceCount() == 0 || target.mesh == nullptr || !target.bvh) {
         return fit;
     }
+    const Mesh& surface = *target.mesh;
     const Adjacency adjacency = buildAdjacency(base);
     // Held vertices, and those on the cut, which move along the plane only.
     std::vector<uint8_t> held(count, 0);

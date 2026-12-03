@@ -70,6 +70,7 @@ struct RemeshReport {
     CleanupStats cleanup;
     uint64_t untangledVertices = 0; // moved to undo QuadriFlow's folds (remesh_piece.cpp untangleFolds)
     uint64_t untangleFoldsLeft = 0; // folded base edges the untangling could not open
+    uint32_t seedRetries = 0;       // QuadriFlow runs again with another seed, as folds were left
     double densitySeconds = 0.0;    // of quadSeconds: adaptive density (remesh_density.h)
     uint64_t cageFitVertices = 0;   // base vertices the cage fit moved (cage_fit.h)
     uint64_t cageFitUndone = 0;     // of its moves, undone because they would have folded a face

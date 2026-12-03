@@ -211,7 +211,7 @@ RemeshResult run(const RemeshSource& source, const RemeshOptions& options, Repro
             if (asked <= unusableAsk) {
                 break;
             }
-            PieceRemesh finer = remeshPiece(parts[p], asked, options, part(control, from, to));
+            PieceRemesh finer = remeshPiece(parts[p], asked, options, part(control, from, to), false);
             addPieceTimes(report, finer.report);
             got = usable(finer) ? finer.base.faceCount() : 0;
             unusableAsk = got == 0 ? std::max(unusableAsk, asked) : unusableAsk;

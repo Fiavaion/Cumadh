@@ -21,6 +21,7 @@
 #include "remesh/mesh_cleanup.h"
 #include "remesh/mesh_pieces.h"
 #include "remesh/remesh.h"
+#include "remesh/remesh_piece.h"
 #include "remesh/symmetry_cut.h"
 #include "remesh_render.h"
 #include "remesh_test_meshes.h"
@@ -103,6 +104,35 @@ TEST_CASE("A short piece is retried by its shortfall, between 1 and 4 times its 
     CHECK(static_cast<double>(next) <= kRetryCeiling * 12873.0);
     // An attempt over the target never asks for less than the target.
     CHECK(retryTarget(1000, 1000, 3000) == 1000);
+}
+
+TEST_CASE("A seed retry is kept only when clearly better, nearer first", "[remesh]") {
+    const AttemptScore seed0{100, 1.0f};
+    // Ties, and an attempt no better on either measure, keep seed 0.
+    CHECK_FALSE(preferAttempt(seed0, seed0));
+    CHECK_FALSE(preferAttempt({110, 1.1f}, seed0));
+    // Comparable distances (within kAttemptRatio): the fewer folds win, then the smaller distance.
+    CHECK(preferAttempt({80, 1.2f}, seed0));
+    CHECK_FALSE(preferAttempt({120, 0.8f}, seed0));
+    CHECK(preferAttempt({100, 0.9f}, seed0));
+    // Swapped, the comparable pair goes the other way.
+    CHECK(preferAttempt(seed0, AttemptScore{120, 0.8f}));
+    // Much nearer wins despite more folds, unless it also has more than kAttemptRatio times as many.
+    CHECK(preferAttempt({120, 0.7f}, seed0));
+    CHECK_FALSE(preferAttempt({140, 0.7f}, seed0));
+    // Much farther loses despite fewer folds.
+    CHECK_FALSE(preferAttempt({50, 1.4f}, seed0));
+
+    // As measured (fitted base's folds, distance in model units). The Head: seed 1 is much
+    // nearer than seed 0, then seed 2 has fewer folds at a comparable distance.
+    CHECK(preferAttempt({86, 0.00348f}, AttemptScore{83, 0.00475f}));
+    CHECK(preferAttempt({63, 0.00397f}, AttemptScore{86, 0.00348f}));
+    // The Rabbit: seed 0's single fold stays (its top level 1 folded edge, seed 1's 47, seed 2's 75).
+    CHECK_FALSE(preferAttempt({4, 0.00261f}, AttemptScore{1, 0.00328f}));
+    CHECK_FALSE(preferAttempt({6, 0.00535f}, AttemptScore{1, 0.00328f}));
+    // The Female Body: seed 0 is much nearer than either other, which have far fewer folds.
+    CHECK_FALSE(preferAttempt({141, 0.03265f}, AttemptScore{233, 0.01299f}));
+    CHECK_FALSE(preferAttempt({171, 0.01850f}, AttemptScore{233, 0.01299f}));
 }
 
 TEST_CASE("A region search takes only the surface facing its way, inside its sphere", "[remesh]") {

@@ -25,6 +25,7 @@
 // (fitting it as an open border left a groove along the plane); a cut face is also undone if
 // it would fold against its mirror image.
 
+#include "bake/correspondence.h"
 #include "core/mesh/adjacency.h"
 #include "core/mesh/mesh.h"
 #include "remesh/remesh_options.h"
@@ -69,5 +70,8 @@ uint32_t undoFolds(Mesh& mesh, const Adjacency& adjacency, std::span<const Vec3>
 
 // Fits `base` to `surface` (see above).
 CageFit fitCage(Mesh& base, const Mesh& surface, const CageFitOptions& options);
+// The same against a surface whose BVH is built (bake::buildSourceSurface with its BVH), so
+// several attempts at a piece (remesh_piece.cpp, the seed retries) build it once.
+CageFit fitCage(Mesh& base, const bake::SourceSurface& surface, const CageFitOptions& options);
 
 } // namespace cumadh::remesh
