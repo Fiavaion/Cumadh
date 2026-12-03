@@ -98,19 +98,30 @@ void constrainBoundary(qflow::Hierarchy& h) {
     }
 }
 
-// Guide curves (FieldConstraints::guides, guide_field.h) on the hierarchy's finest level, in
-// two passes, as Instant Meshes constrains its strokes. The hard pass, before the constraints
-// are carried up, sets weight 1 on every vertex within the band: QuadriFlow carries a
-// constrained vertex's direction to the coarser levels, so the coarse fields turn with the
-// curves too. The soft pass, after, eases the vertices between the band and the reach
-// toward the curve with guideWeight (carried up, those weights would turn hard: QuadriFlow
-// makes every carried weight 1). A vertex a constraint already holds as firmly (an open or
-// frozen border) keeps it. QuadriFlow's coordinates are the normalised ones (world =
-// normalised * scale + offset). Tried and rejected (ADR-026): the same per-level weights on
-// every level (coarse vertices far from a loop get its tangent: worse quads), position (line)
-// constraints on the band (no better), a wider band or reach (worse alignment).
+// Guide curves (FieldConstraints::guides, guide_field.h; ADR-026 amended by the remesh
+// rework's R5), set after the other constraints are carried up and on the finest levels of the
+// hierarchy only: those whose vertices are at most kGuideLevelSpacing target quad sides apart
+// (QuadriFlow's mScale is the target side in its normalised units). A coarser vertex stands
+// for a wide area and, near a loop, for many curve directions at once: constrained there (as
+// before R5, hard on a half-quad band carried up the whole hierarchy) the coarse field turned
+// far from the curves and scattered singularities over the cheeks and the neck (Head starter:
+// 96 to 150, about 60 % of the increase more than two quads from any curve). Each vertex near a
+// curve is pulled along it by GuideField::steer's weight (eased from the curve out to the
+// reach, the weaker of two curves crossing far from 90 degrees giving way) times
+// kGuideWeight, unless a constraint already holds it as firmly (an open or frozen
+// border). QuadriFlow's coordinates are the normalised ones (world = normalised * scale +
+// offset). Tried and rejected before R5 (ADR-026): position (line) constraints on the band, a
+// wider band or reach. Measured on the Head and Skull starters' guide cases (R5, 20 000 quads):
+// levels up to 1, 2, 3 and 4 quad sides apart, a peak weight of 0.9 to 1 and a firm band of 0 to
+// 0.75 quads; the mean edge angle to the curves moves between 8.8 and 15 degrees without a
+// trend (QuadriFlow's integer solve), the singularities stay within 1.11 times the unguided
+// case's at 3 quad sides or finer. Kept: 3 sides, weight 1 within half a quad (guideBand)
+// easing to 0 at two quads: 8.9 and 8.8 degrees, 1.03 and 1.07 times the singularities.
+constexpr double kGuideLevelSpacing = 3.0;
+constexpr double kGuideWeight = 1.0;
+
 void constrainToGuides(qflow::Hierarchy& h, const FieldConstraints& constraints, double scale,
-                       const Eigen::Vector3d& offset, bool hard) {
+                       const Eigen::Vector3d& offset) {
     std::vector<std::vector<Vec3>> curves = constraints.guides;
     for (std::vector<Vec3>& curve : curves) {
         for (Vec3& p : curve) {
@@ -121,24 +132,28 @@ void constrainToGuides(qflow::Hierarchy& h, const FieldConstraints& constraints,
     }
     const auto band = static_cast<float>(constraints.guideBand / scale);
     const auto reach = static_cast<float>(constraints.guideReach / scale);
-    const GuideField field(curves, hard ? band : reach);
-    for (Eigen::Index i = 0; i < h.mV[0].cols(); ++i) {
-        const Eigen::Vector3d v = h.mV[0].col(i);
-        const GuideField::Nearest closest =
-            field.nearest({static_cast<float>(v.x()), static_cast<float>(v.y()), static_cast<float>(v.z())});
-        if (!closest.found) {
-            continue;
+    const GuideField field(curves, reach);
+    for (std::size_t level = 0; level < h.mV.size(); ++level) {
+        const Eigen::Index count = h.mV[level].cols();
+        if (count == 0 ||
+            std::sqrt(h.mA[level].sum() / static_cast<double>(count)) > kGuideLevelSpacing * h.mScale) {
+            break; // this level and all coarser
         }
-        const double weight = hard ? 1.0 : guideWeight(closest.distance, band, reach);
-        if (weight <= h.mCQw[0][i]) {
-            continue;
-        }
-        const Eigen::Vector3d n = h.mN[0].col(i);
-        Eigen::Vector3d q(closest.tangent.x, closest.tangent.y, closest.tangent.z);
-        q -= n * n.dot(q);
-        if (q.squaredNorm() > 1e-12) {
-            h.mCQ[0].col(i) = q.normalized();
-            h.mCQw[0][i] = weight;
+        for (Eigen::Index i = 0; i < count; ++i) {
+            const Eigen::Vector3d v = h.mV[level].col(i);
+            const GuideField::Steer steer = field.steer(
+                {static_cast<float>(v.x()), static_cast<float>(v.y()), static_cast<float>(v.z())}, band);
+            const double weight = kGuideWeight * static_cast<double>(steer.weight);
+            if (!steer.found || weight <= h.mCQw[level][i]) {
+                continue;
+            }
+            const Eigen::Vector3d n = h.mN[level].col(i);
+            Eigen::Vector3d q(steer.tangent.x, steer.tangent.y, steer.tangent.z);
+            q -= n * n.dot(q);
+            if (q.squaredNorm() > 1e-12) {
+                h.mCQ[level].col(i) = q.normalized();
+                h.mCQw[level][i] = weight;
+            }
         }
     }
 }
@@ -271,13 +286,9 @@ QuadRemeshOutput run(const QuadRemeshInput& input, const RemeshControl& control)
             }
         }
     }
-    const bool guided = !input.constraints.guides.empty() && input.constraints.guideReach > 0.0f;
-    if (guided) {
-        constrainToGuides(h, input.constraints, scale, offset, true);
-    }
     h.propagateConstraints();
-    if (guided) {
-        constrainToGuides(h, input.constraints, scale, offset, false);
+    if (!input.constraints.guides.empty() && input.constraints.guideReach > 0.0f) {
+        constrainToGuides(h, input.constraints, scale, offset);
     }
 
     qflow::Optimizer::optimize_orientations(h);

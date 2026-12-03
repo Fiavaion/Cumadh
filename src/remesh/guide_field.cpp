@@ -31,11 +31,75 @@ float guideWeight(float distance, float band, float reach) {
     return x * x * (3.0f - 2.0f * x);
 }
 
+std::vector<std::vector<Vec3>> smoothGuideCurves(const std::vector<std::vector<Vec3>>& curves,
+                                                 float spacing) {
+    constexpr int kPasses = 8; // each spreads a point's place about half a sample
+    std::vector<std::vector<Vec3>> out;
+    if (!(spacing > 0.0f)) {
+        return out;
+    }
+    for (const std::vector<Vec3>& curve : curves) {
+        if (curve.size() < 2) {
+            continue;
+        }
+        std::vector<Vec3> points{curve.front()};
+        float carried = 0.0f; // length since the last point kept
+        for (std::size_t i = 0; i + 1 < curve.size(); ++i) {
+            const Vec3 a = curve[i];
+            const Vec3 b = curve[i + 1];
+            const float span = length(b - a);
+            if (!(span > 0.0f)) {
+                continue;
+            }
+            float at = spacing - carried;
+            for (; at <= span; at += spacing) {
+                points.push_back(a + (b - a) * (at / span));
+            }
+            carried = span - (at - spacing);
+        }
+        const bool closed = curve.size() > 2 && length(curve.back() - curve.front()) <= spacing;
+        if (closed) {
+            if (points.size() > 1 && length(points.back() - points.front()) < 0.5f * spacing) {
+                points.pop_back(); // the end lands on the start
+            }
+        } else if (length(points.back() - curve.back()) > 0.01f * spacing) {
+            points.push_back(curve.back());
+        }
+        if (points.size() < 2) {
+            continue;
+        }
+        const std::size_t n = points.size();
+        for (int pass = 0; pass < kPasses && n > 2; ++pass) {
+            std::vector<Vec3> next = points;
+            for (std::size_t i = 0; i < n; ++i) {
+                if (!closed && (i == 0 || i + 1 == n)) {
+                    continue;
+                }
+                const Vec3 before = points[(i + n - 1) % n];
+                const Vec3 after = points[(i + 1) % n];
+                next[i] = points[i] * 0.5f + (before + after) * 0.25f;
+            }
+            points = std::move(next);
+        }
+        if (closed) {
+            points.push_back(points.front());
+        }
+        out.push_back(std::move(points));
+    }
+    return out;
+}
+
 GuideField::GuideField(const std::vector<std::vector<Vec3>>& curves, float reach) : m_reach(reach) {
     if (!(reach > 0.0f)) {
         return;
     }
     for (const std::vector<Vec3>& curve : curves) {
+        const auto index = static_cast<uint32_t>(m_strength.size());
+        float strength = 0.0f;
+        for (std::size_t i = 0; i + 1 < curve.size(); ++i) {
+            strength += length(curve[i + 1] - curve[i]);
+        }
+        m_strength.push_back(strength);
         for (std::size_t i = 0; i + 1 < curve.size(); ++i) {
             // Pieces no longer than the reach, so each lands in a few cells.
             const Vec3 a = curve[i];
@@ -48,7 +112,7 @@ GuideField::GuideField(const std::vector<std::vector<Vec3>>& curves, float reach
             for (int k = 0; k < pieces; ++k) {
                 const float from = static_cast<float>(k) / static_cast<float>(pieces);
                 const float to = static_cast<float>(k + 1) / static_cast<float>(pieces);
-                m_segments.push_back({a + (b - a) * from, a + (b - a) * to});
+                m_segments.push_back({a + (b - a) * from, a + (b - a) * to, index});
             }
         }
     }
@@ -102,6 +166,67 @@ GuideField::Nearest GuideField::nearest(Vec3 p) const {
     }
     best.distance = best.found ? std::sqrt(bestSquared) : 0.0f;
     return best;
+}
+
+GuideField::Steer GuideField::steer(Vec3 p, float band) const {
+    Steer result;
+    if (m_segments.empty()) {
+        return result;
+    }
+    const auto cell = m_cells.find(cellKey(cellOf(p.x), cellOf(p.y), cellOf(p.z)));
+    if (cell == m_cells.end()) {
+        return result;
+    }
+    // The nearest segment of each curve within the reach (few curves meet in one cell).
+    struct Near {
+        uint32_t curve;
+        float squared;
+        Vec3 tangent;
+        float weight;
+    };
+    std::vector<Near> near;
+    for (const uint32_t s : cell->second) {
+        const Segment& segment = m_segments[s];
+        const Vec3 q = segment.a + (segment.b - segment.a) * nearestOnSegment(p, segment.a, segment.b);
+        const float squared = dot(q - p, q - p);
+        if (squared > m_reach * m_reach) {
+            continue;
+        }
+        auto it =
+            std::find_if(near.begin(), near.end(), [&](const Near& n) { return n.curve == segment.curve; });
+        if (it == near.end()) {
+            near.push_back({segment.curve, squared, normalize(segment.b - segment.a), 0.0f});
+        } else if (squared < it->squared) {
+            it->squared = squared;
+            it->tangent = normalize(segment.b - segment.a);
+        }
+    }
+    for (Near& n : near) {
+        n.weight = guideWeight(std::sqrt(n.squared), band, m_reach);
+    }
+    // Tangents at angle a cross far from along or across (more than kGuideCrossingDegrees from
+    // both) when sin 2a exceeds sin (2 kGuideCrossingDegrees).
+    const auto conflict = static_cast<float>(std::sin(2.0 * kGuideCrossingDegrees / kDegreesPerRadian));
+    const auto stronger = [this](const Near& a, const Near& b) {
+        return m_strength[a.curve] > m_strength[b.curve] ||
+               (m_strength[a.curve] == m_strength[b.curve] && a.curve < b.curve);
+    };
+    for (const Near& n : near) {
+        float weight = n.weight;
+        for (const Near& other : near) {
+            const float c = std::min(1.0f, std::abs(dot(n.tangent, other.tangent)));
+            const float sinTwice = 2.0f * c * std::sqrt(1.0f - c * c);
+            if (other.curve != n.curve && stronger(other, n) && sinTwice > conflict) {
+                weight *= 1.0f - other.weight;
+            }
+        }
+        if (weight > result.weight) {
+            result.found = true;
+            result.weight = weight;
+            result.tangent = n.tangent;
+        }
+    }
+    return result;
 }
 
 GuideAlignment measureGuideAlignment(const Mesh& mesh, const GuideField& field, float band) {

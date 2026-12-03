@@ -31,8 +31,9 @@ struct PieceRemesh {
 // Pre-coarsening, the frozen border, the density and guide constraints, QuadriFlow, its
 // clean-up and the untangling for `piece` (one piece of the triangulated, cut source, or the
 // whole of it) to `targetFaces` quads, adding to `report`'s counts. `control` reports into
-// the caller's QuadriFlow share.
+// the caller's QuadriFlow share. `seedRetries`: a piece still folded is solved again with other
+// seeds (remesh_piece.cpp); off for the finer retries of a piece that came out short.
 PieceRemesh remeshPiece(const Mesh& piece, uint32_t targetFaces, const RemeshOptions& options,
-                        RemeshReport& report, const RemeshControl& control);
+                        RemeshReport& report, const RemeshControl& control, bool seedRetries = true);
 
 } // namespace cumadh::remesh

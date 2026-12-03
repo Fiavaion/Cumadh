@@ -15,6 +15,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -162,4 +163,56 @@ TEST_CASE("A guide curve on one side steers both halves of a symmetric remesh", 
     REQUIRE(drawn.edges > 30);
     CHECK(drawn.meanDegrees < 19.0);
     CHECK(std::abs(drawn.meanDegrees - mirrored.meanDegrees) < 1.0); // the halves mirror each other
+}
+
+// Rework R5 (ADR-026 amendment): the curves are resampled and smoothed before they steer.
+TEST_CASE("Guide curves are resampled evenly and smoothed, closed loops staying closed", "[remesh][guides]") {
+    // A zigzag along x (0.1 up and down every 0.2) and a square loop of side 2.
+    std::vector<Vec3> zigzag;
+    for (int i = 0; i <= 20; ++i) {
+        zigzag.push_back({0.2f * static_cast<float>(i), i % 2 == 0 ? 0.0f : 0.1f, 0.0f});
+    }
+    const std::vector<Vec3> square = {{-1, -1, 0}, {1, -1, 0}, {1, 1, 0}, {-1, 1, 0}, {-1, -1, 0}};
+    const std::vector<std::vector<Vec3>> smoothed = smoothGuideCurves({zigzag, square, {{0, 0, 0}}}, 0.05f);
+    REQUIRE(smoothed.size() == 2); // the one-point curve is dropped
+    const std::vector<Vec3>& line = smoothed[0];
+    CHECK(line.front() == zigzag.front());
+    CHECK(line.back() == zigzag.back());
+    float wobble = 0.0f;
+    for (std::size_t i = 4; i + 4 < line.size(); ++i) {
+        wobble = std::max(wobble, std::abs(line[i].y - 0.05f));
+    }
+    INFO("largest distance from the zigzag's middle line " << wobble);
+    CHECK(wobble < 0.035f); // the corners at 0 and 0.1 smoothed toward 0.05
+    const std::vector<Vec3>& loop = smoothed[1];
+    CHECK(loop.front() == loop.back());
+    CHECK(loop.size() > 150); // 8 units at 0.05
+    for (std::size_t i = 0; i + 1 < loop.size(); ++i) {
+        CHECK(length(loop[i + 1] - loop[i]) < 0.06f);
+    }
+}
+
+TEST_CASE("Where two guide curves cross far from 90 degrees the shorter gives way", "[remesh][guides]") {
+    // A long curve along x and a short one at 45 degrees through the origin; a third, short,
+    // along y, crossing the long one at 90 degrees farther along.
+    const std::vector<Vec3> along = {{-2, 0, 0}, {6, 0, 0}};
+    const std::vector<Vec3> diagonal = {{-0.5f, -0.5f, 0}, {0.5f, 0.5f, 0}};
+    const std::vector<Vec3> across = {{4, -0.5f, 0}, {4, 0.5f, 0}};
+    const GuideField field({along, diagonal, across}, 0.4f);
+    const auto angleTo = [](Vec3 t, Vec3 d) { return std::abs(dot(t, normalize(d))); };
+    // At the crossing the long curve wins.
+    const GuideField::Steer atCrossing = field.steer({0.01f, 0.02f, 0}, 0.1f);
+    REQUIRE(atCrossing.found);
+    CHECK(angleTo(atCrossing.tangent, {1, 0, 0}) > 0.999f);
+    // On the short curve away from the long one, it steers alone, fully.
+    const GuideField::Steer onDiagonal = field.steer({0.45f, 0.45f, 0}, 0.1f);
+    REQUIRE(onDiagonal.found);
+    CHECK(angleTo(onDiagonal.tangent, {1, 1, 0}) > 0.999f);
+    CHECK(onDiagonal.weight == 1.0f);
+    // A crossing at 90 degrees: a cross field follows both, so neither gives way; on the short
+    // curve, just off the long one, the short curve is the nearer and steers.
+    const GuideField::Steer onAcross = field.steer({4.0f, 0.25f, 0}, 0.1f);
+    REQUIRE(onAcross.found);
+    CHECK(angleTo(onAcross.tangent, {0, 1, 0}) > 0.999f);
+    CHECK(onAcross.weight == 1.0f);
 }

@@ -22,14 +22,17 @@
 namespace cumadh::remesh {
 namespace {
 
-// Guide curves (RemeshOptions::guideCurves, ADR-026): orientation constraints for the whole
-// curve band (FieldConstraints::guides), hard within half a quad of a curve and easing out
-// at two quads; and, with guideDensity above 1, that much more density wanted along the
-// curves with the same weight (adaptive density, which this turns on). With symmetry only
-// one half is remeshed: a curve on the other half is mirrored onto it.
+// Guide curves (RemeshOptions::guideCurves, ADR-026, amended by the remesh rework's R5):
+// resampled to a quarter of a quad and smoothed (smoothGuideCurves), then orientation
+// constraints (FieldConstraints::guides) pulling the finest levels' field along them, firmest
+// within half a quad of a curve and easing out at two quads; and, with guideDensity
+// above 1, that much more density wanted along the curves, eased from the curve out to two
+// quads (adaptive density, which this turns on). With symmetry only one half is remeshed: a
+// curve on the other half is mirrored onto it.
 void applyGuides(const Mesh& tri, const RemeshOptions& options, uint32_t targetFaces,
                  QuadRemeshInput& input) {
-    std::vector<std::vector<Vec3>> curves = options.guideCurves;
+    const auto side = static_cast<float>(std::sqrt(surfaceArea(tri) / static_cast<double>(targetFaces)));
+    std::vector<std::vector<Vec3>> curves = smoothGuideCurves(options.guideCurves, 0.25f * side);
     if (options.symmetry) {
         for (std::size_t c = 0, count = curves.size(); c < count; ++c) {
             std::vector<Vec3> mirrored = curves[c];
@@ -39,7 +42,6 @@ void applyGuides(const Mesh& tri, const RemeshOptions& options, uint32_t targetF
             curves.push_back(std::move(mirrored));
         }
     }
-    const auto side = static_cast<float>(std::sqrt(surfaceArea(tri) / static_cast<double>(targetFaces)));
     input.constraints.guideBand = 0.5f * side;
     input.constraints.guideReach = 2.0f * side;
     const float density = std::clamp(options.guideDensity, 1.0f, RemeshOptions::kMaxGuideDensity);
@@ -51,8 +53,7 @@ void applyGuides(const Mesh& tri, const RemeshOptions& options, uint32_t targetF
         for (uint32_t v = 0; v < tri.vertexCount(); ++v) {
             const GuideField::Nearest closest = field.nearest(tri.positions[v]);
             if (closest.found) {
-                const float w =
-                    guideWeight(closest.distance, input.constraints.guideBand, input.constraints.guideReach);
+                const float w = guideWeight(closest.distance, 0.0f, input.constraints.guideReach);
                 input.density[v] *= 1.0f + (density - 1.0f) * w;
             }
         }
@@ -235,9 +236,9 @@ Untangled untangleFolds(Mesh& mesh, const Mesh& surface, float foldedCosine) {
 }
 
 // QuadriFlow runs on a piece with other seeds while it leaves folds (remeshPiece), when the
-// piece is asked for at least kSeedRetryQuads: a smaller one (a tooth) that comes out short is
-// remeshed finer instead (remesh.cpp), and seeds on top of that multiplied the Skull starter's
-// time five times over.
+// piece is asked for at least kSeedRetryQuads and is not already being remeshed finer: a piece
+// that comes out short (a tooth, or the Skull's cranium with guides) is remeshed finer instead
+// (remesh.cpp), and seeds on top of that took the Skull with guides from 52 to 250 s.
 constexpr uint32_t kSeedAttempts = 3;
 constexpr uint32_t kSeedRetryQuads = 1000;
 
@@ -360,7 +361,7 @@ RemeshControl part(const RemeshControl& control, double from, double to) {
 }
 
 PieceRemesh remeshPiece(const Mesh& piece, uint32_t targetFaces, const RemeshOptions& options,
-                        RemeshReport& report, const RemeshControl& control) {
+                        RemeshReport& report, const RemeshControl& control, bool seedRetries) {
     using Clock = std::chrono::steady_clock;
     PieceRemesh out;
     // Pre-coarsening (ADR-024 amendment): QuadriFlow's time grows with the mesh it solves
@@ -437,7 +438,7 @@ PieceRemesh remeshPiece(const Mesh& piece, uint32_t targetFaces, const RemeshOpt
     std::optional<bake::SourceSurface> indexed;
     uint64_t bestFolds = 0;
     float bestDistance = 0.0f;
-    const uint32_t attempts = targetFaces >= kSeedRetryQuads ? kSeedAttempts : 1;
+    const uint32_t attempts = seedRetries && targetFaces >= kSeedRetryQuads ? kSeedAttempts : 1;
     for (uint32_t attempt = 0; attempt < attempts; ++attempt) {
         input.seed = options.seed + attempt;
         report.seedRetries += attempt > 0 ? 1 : 0;
