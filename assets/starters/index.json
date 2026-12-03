@@ -58,9 +58,9 @@
     },
     {
       "id": "head-stylized",
-      "name": "Head (Stylized)",
+      "name": "Head (Stylised)",
       "kind": "human",
-      "file": "Head (Stylized).obj",
+      "file": "Head (Stylised).obj",
       "description": "A stylised head and neck with ears: 4,134 faces, 99 % quads.",
       "source": "Blender Studio, Human Base Meshes bundle v1.4.1 (https://download.blender.org/demo/asset-bundles/human-base-meshes/human-base-meshes-bundle-v1.4.1.zip): asset \"Head - Stylized\" by Julien Kaspar, its base cage exported by tools/export_blender_starters.py",
       "licence": "CC0-1.0"
@@ -103,9 +103,9 @@
     },
     {
       "id": "male-body-stylized",
-      "name": "Male Body (Stylized)",
+      "name": "Male Body (Stylised)",
       "kind": "human",
-      "file": "Male Body (Stylized).obj",
+      "file": "Male Body (Stylised).obj",
       "description": "A stylised male body in an A pose: 12,500 quads.",
       "source": "Blender Studio, Human Base Meshes bundle v1.4.1 (https://download.blender.org/demo/asset-bundles/human-base-meshes/human-base-meshes-bundle-v1.4.1.zip): asset \"Body Male - Stylized\" by Julien Kaspar, its base cage exported by tools/export_blender_starters.py",
       "licence": "CC0-1.0"
@@ -121,9 +121,9 @@
     },
     {
       "id": "female-body-stylized",
-      "name": "Female Body (Stylized)",
+      "name": "Female Body (Stylised)",
       "kind": "human",
-      "file": "Female Body (Stylized).obj",
+      "file": "Female Body (Stylised).obj",
       "description": "A stylised female body in an A pose: 12,500 quads.",
       "source": "Blender Studio, Human Base Meshes bundle v1.4.1 (https://download.blender.org/demo/asset-bundles/human-base-meshes/human-base-meshes-bundle-v1.4.1.zip): asset \"Body Female - Stylized\" by Julien Kaspar, its base cage exported by tools/export_blender_starters.py",
       "licence": "CC0-1.0"
@@ -139,9 +139,9 @@
     },
     {
       "id": "hand-stylized",
-      "name": "Hand (Stylized)",
+      "name": "Hand (Stylised)",
       "kind": "human",
-      "file": "Hand (Stylized).obj",
+      "file": "Hand (Stylised).obj",
       "description": "A stylised hand with the wrist capped: 880 faces, 97 % quads.",
       "source": "Blender Studio, Human Base Meshes bundle v1.4.1 (https://download.blender.org/demo/asset-bundles/human-base-meshes/human-base-meshes-bundle-v1.4.1.zip): asset \"Hand - Stylized \" by Julien Kaspar, its base cage exported by tools/export_blender_starters.py",
       "licence": "CC0-1.0"
@@ -157,9 +157,9 @@
     },
     {
       "id": "foot-stylized",
-      "name": "Foot (Stylized)",
+      "name": "Foot (Stylised)",
       "kind": "human",
-      "file": "Foot (Stylized).obj",
+      "file": "Foot (Stylised).obj",
       "description": "A stylised foot with the ankle capped: 798 faces, 96 % quads.",
       "source": "Blender Studio, Human Base Meshes bundle v1.4.1 (https://download.blender.org/demo/asset-bundles/human-base-meshes/human-base-meshes-bundle-v1.4.1.zip): asset \"Foot - Stylized \" by Julien Kaspar, its base cage exported by tools/export_blender_starters.py",
       "licence": "CC0-1.0"
