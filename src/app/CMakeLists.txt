@@ -142,6 +142,20 @@ add_executable(cumadh
   material_dock.cpp
   preset_dock.h
   preset_dock.cpp
+  properties_dock.h
+  properties_dock.cpp
+  properties/brush_section.h
+  properties/brush_section.cpp
+  properties/collapsible_section.h
+  properties/collapsible_section.cpp
+  properties/falloff_section.h
+  properties/falloff_section.cpp
+  properties/stamp_section.h
+  properties/stamp_section.cpp
+  properties/stencil_section.h
+  properties/stencil_section.cpp
+  properties/stroke_section.h
+  properties/stroke_section.cpp
   smoke_stamps.h
   smoke_stamps.cpp
   stamp_dock.h
@@ -172,8 +186,6 @@ add_executable(cumadh
   dock_checks.cpp
   dock_panels.h
   dock_panels.cpp
-  falloff_dock.h
-  falloff_dock.cpp
   freeze_controller.h
   freeze_controller.cpp
   golden_brushes.h

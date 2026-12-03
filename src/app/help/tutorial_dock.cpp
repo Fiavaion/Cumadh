@@ -45,8 +45,8 @@ QString TutorialDock::stepInstructions(Step step) {
         return tr(
             "Choose the <b>Sculpt</b> brush in the Sculpt Tools panel (or Sculpt > Sculpt). Press "
             "<b>B</b> and drag left or right in the viewport to change its size, then press <b>M</b> and "
-            "drag to change its strength.<br><br>The Size and Strength sliders, Ctrl+middle drag and "
-            "Ctrl+right drag do the same.");
+            "drag to change its strength.<br><br>The Size and Strength sliders in the Properties panel, "
+            "Ctrl+middle drag and Ctrl+right drag do the same.");
     case Step::MirrorStroke:
         return tr(
             "Press <b>X</b> to mirror strokes across the head's centre (Sculpt > Mirror Mode > X "
@@ -69,7 +69,7 @@ QString TutorialDock::stepInstructions(Step step) {
     case Step::Paint:
         return tr(
             "Press <b>P</b> for Paint Mode. Choose <b>Paint > Set Up Channel…</b> and accept it to give "
-            "the Diffuse channel its texture. Pick a colour in the Paint Tools panel, then paint on the "
+            "the Diffuse channel its texture. Pick a colour in the Properties panel, then paint on the "
             "head.");
     case Step::Save:
         return tr("Choose <b>File > Save Project As…</b> and save the project as a .cumadh file in your own "

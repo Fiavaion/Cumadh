@@ -6,7 +6,6 @@
 #include "app/displacement_import_controller.h"
 #include "app/export_controller.h"
 #include "app/extract_maps_controller.h"
-#include "app/falloff_dock.h"
 #include "app/freeze_controller.h"
 #include "app/hotkeys.h"
 #include "app/import_options_dialog.h"
@@ -382,12 +381,12 @@ void MainWindow::createSculptMenu() {
     connect(adjustSize, &QAction::triggered, m_strokes, &StrokeController::armSizeAdjust);
     connect(adjustStrength, &QAction::triggered, m_strokes, &StrokeController::armStrengthAdjust);
 
-    m_brushDock = new BrushDock(m_strokes, brushActions, this);
+    m_brushDock = new BrushDock(brushActions, this);
     addDockWidget(Qt::BottomDockWidgetArea, m_brushDock); // the tool tray, MUDBOX_PARITY §1
-    m_brushDock->addSection(new SymmetryPanel(m_symmetry, sculptMenu, m_hotkeys, m_brushDock));
-    // MUDBOX_PARITY §4: the current brush's falloff and pressure curves.
-    m_falloffDock = new FalloffDock(m_strokes, this);
-    addDockWidget(Qt::BottomDockWidgetArea, m_falloffDock);
+    // The Mirror submenu now, in its place in the Sculpt menu; the controls go to the Properties
+    // panel (createPropertiesPanel).
+    m_symmetryPanel = new SymmetryPanel(m_symmetry, sculptMenu, m_hotkeys, this);
+    m_symmetryPanel->hide();
     createAlphaPanels(sculptMenu); // MUDBOX_PARITY §5 stamps and stencils, PRD M3 brush presets
 }
 
@@ -497,6 +496,7 @@ void MainWindow::createViewMenu() {
     createMaterialPanels(viewMenu); // §10 Lit Shading, and the Material and Lights panels
     createPaintPanels(viewMenu);    // §7 paint layers, §9 painting (before the panel commands)
     createUvPanels();               // PRD M5 Auto UV and the UV Layout panel (after paint)
+    createPropertiesPanel();        // MUDBOX_PARITY §1 Properties (after the paint panels)
     viewMenu->addSeparator();
 
     createCameraMenus(viewMenu);

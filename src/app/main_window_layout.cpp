@@ -26,12 +26,17 @@ void MainWindow::resizeEvent(QResizeEvent* event) {
 
 void MainWindow::childEvent(QChildEvent* event) {
     QMainWindow::childEvent(event);
-    // The tab bars of tabbed panels (made by the main window's layout, its direct children):
-    // with scroll arrows a column can be narrower than all its tabs side by side (the
-    // Objects, Layers, Camera and Paint Layers tabs alone took 258 px, Stamps, Stencils and
-    // Brush Presets 231). The arrows show only when the tabs do not fit.
+    // The tab bars of tabbed panels (made by the main window's layout, its direct children, and
+    // made again whenever a tab group changes, so set up each as it is polished): with scroll
+    // arrows a column can be narrower than all its tabs side by side (the Objects, Layers, Camera
+    // and Paint Layers tabs alone took 258 px, Stamps, Stencils and Brush Presets 231). The
+    // arrows show only when the tabs do not fit. Labels are never elided: Qt's default cut
+    // "Objects" to "Obje…" at 1920 wide and "Sculpt Tools" to "Sc…" in a narrow window (UI
+    // overhaul S1 screenshots); whole labels and the arrows read better than guessed words.
     if (event->polished()) {
         if (auto* tabs = qobject_cast<QTabBar*>(event->child())) {
+            tabs->setElideMode(Qt::ElideNone);
+            tabs->setExpanding(false);
             tabs->setUsesScrollButtons(true);
         }
     }

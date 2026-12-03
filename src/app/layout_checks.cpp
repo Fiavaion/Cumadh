@@ -1,6 +1,12 @@
 #include "app/layout_checks.h"
 
+#include "app/dock_panels.h"
+#include "app/help/tutorial_controller.h"
+#include "app/help/tutorial_dock.h"
+#include "app/layout_presets.h"
 #include "app/main_window.h"
+#include "app/properties_dock.h"
+#include "app/shell_layout_checks.h"
 
 #include <QAction>
 #include <QCoreApplication>
@@ -22,6 +28,9 @@ void settle() {
     while (timer.elapsed() < 300) {
         QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
     }
+    // Qt retires the tab bars of dock groups that Reset Layout breaks up with deleteLater, which a
+    // nested processEvents never runs (shell_layout_checks.cpp).
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
 }
 
 // "Sculpt Tools 180 (least 150)" for each docked panel in view.
@@ -133,9 +142,48 @@ void checkNarrowWindows(MainWindow* window, const QString& outputDirectory, QStr
                             .arg(spare)
                             .arg(panels);
         }
+        for (const QString& tab : elidedDockTabs(window)) {
+            failures
+                << QStringLiteral("%1 %2: the dock tab %3").arg(where, QString::fromLatin1(target.name), tab);
+        }
+        // The Tutorial, shown, in its own place between Properties and Layers (layout_presets.h):
+        // the three on screen, each tall enough to use.
+        QDockWidget* tutorial = window->tutorial()->dock();
+        QDockWidget* properties = window->propertiesDock();
+        // The panel in front of the Layers group (Qt moves the others off screen).
+        QDockWidget* layers = window->findChild<QDockWidget*>(QStringLiteral("dock.layers"));
+        for (QDockWidget* dock : window->tabifiedDockWidgets(layers)) {
+            if (!panelOnScreen(layers) && panelOnScreen(dock)) {
+                layers = dock;
+            }
+        }
+        const bool tutorialShown = tutorial->isVisible();
+        tutorial->show();
+        settle();
+        // As the preset shares the column out at this size (Qt scales whatever split the checks
+        // before left): Reset Layout.
+        window->layoutPresets()->reset();
+        settle();
+        notes << QStringLiteral("%1 %2 with the Tutorial: Properties %3 high, Tutorial %4, %5 %6")
+                     .arg(where, QString::fromLatin1(target.name))
+                     .arg(properties->height())
+                     .arg(tutorial->height())
+                     .arg(layers->windowTitle())
+                     .arg(layers->height());
+        constexpr int kLeastUsableHeight = 80;
+        for (QDockWidget* dock : {properties, tutorial, layers}) {
+            if (!panelOnScreen(dock) || dock->height() < kLeastUsableHeight) {
+                failures << QStringLiteral("%1 %2: with the Tutorial shown, %3 is %4 high or off screen")
+                                .arg(where, QString::fromLatin1(target.name), dock->windowTitle())
+                                .arg(dock->height());
+            }
+        }
+        // The picture with the Tutorial in its place, as the preset shares the column out.
         if (!outputDirectory.isEmpty()) {
             window->grab().save(QDir(outputDirectory).filePath(QString::fromLatin1(target.file)));
         }
+        tutorial->setVisible(tutorialShown);
+        settle();
     }
     window->resize(savedSize);
     if (savedMaximised) {

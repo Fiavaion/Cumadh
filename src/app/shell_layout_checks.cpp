@@ -1,15 +1,24 @@
 #include "app/shell_layout_checks.h"
 
 #include "app/app_settings.h"
+#include "app/dock_panels.h"
+#include "app/help/tutorial_controller.h"
+#include "app/help/tutorial_dock.h"
 #include "app/hotkeys.h"
 #include "app/layout_presets.h"
 #include "app/main_window.h"
+#include "app/properties/collapsible_section.h"
+#include "app/properties/falloff_section.h"
+#include "app/properties_dock.h"
 
 #include <QAction>
+#include <QApplication>
 #include <QCoreApplication>
 #include <QDockWidget>
 #include <QElapsedTimer>
 #include <QMenu>
+#include <QScrollArea>
+#include <QScrollBar>
 #include <QSettings>
 #include <QTabBar>
 
@@ -109,9 +118,17 @@ void checkArrangement(MainWindow* window, QStringList& notes, QStringList& failu
         settle();
     }
     checkGroup(window, "tool tray", Qt::BottomDockWidgetArea,
-               {"dock.sculptTools", "dock.paintTools", "dock.stamps", "dock.stencils", "dock.falloff",
-                "dock.brushPresets", "dock.material"},
+               {"dock.sculptTools", "dock.paintTools", "dock.stamps", "dock.stencils", "dock.brushPresets",
+                "dock.material"},
                failures);
+    if (QDockWidget* tray = dockNamed(window, "dock.sculptTools")) {
+        const qsizetype together = window->tabifiedDockWidgets(tray).size() + 1;
+        notes << QStringLiteral("shell: the tool tray has %1 panels").arg(together);
+        if (together != 6 || dockNamed(window, "dock.falloff") != nullptr) {
+            failures
+                << QStringLiteral("shell: the tool tray has %1 panels, not 6 (no Falloff)").arg(together);
+        }
+    }
     checkGroup(window, "right column", Qt::RightDockWidgetArea,
                {"dock.layers", "dock.paintLayers", "dock.objects"}, failures);
     if (material != nullptr && !materialShown) {
@@ -141,6 +158,89 @@ void checkArrangement(MainWindow* window, QStringList& notes, QStringList& failu
     }
 }
 
+// MUDBOX_PARITY §1 Properties (right): alone at the top of the right column, above the Layers
+// group; the Tutorial, when shown, in its own place between them, so Layers stays on screen
+// beside it (S1's screenshots: its step "in the Layers panel, click New" hid Layers).
+void checkRightColumn(MainWindow* window, QStringList& notes, QStringList& failures) {
+    PropertiesDock* properties = window->propertiesDock();
+    QDockWidget* layers = dockNamed(window, "dock.layers");
+    QDockWidget* tutorial = window->tutorial()->dock();
+    if (properties == nullptr || layers == nullptr || tutorial == nullptr) {
+        failures << QStringLiteral("shell: no Properties, Layers or Tutorial panel");
+        return;
+    }
+    // The panel in front of the Layers group (Qt moves the others off screen).
+    for (QDockWidget* dock : window->tabifiedDockWidgets(layers)) {
+        if (!panelOnScreen(layers) && panelOnScreen(dock)) {
+            layers = dock;
+        }
+    }
+    notes << QStringLiteral("shell: in front of the Layers group: %1").arg(layers->objectName());
+    if (window->dockWidgetArea(properties) != Qt::RightDockWidgetArea || properties->isFloating() ||
+        !window->tabifiedDockWidgets(properties).isEmpty() || !panelOnScreen(properties)) {
+        failures << QStringLiteral("shell: Properties is not on screen alone in the right column");
+    }
+    if (properties->geometry().bottom() >= layers->geometry().top()) {
+        failures << QStringLiteral("shell: Properties (bottom %1) is not above Layers (top %2)")
+                        .arg(properties->geometry().bottom())
+                        .arg(layers->geometry().top());
+    }
+    const bool tutorialShown = tutorial->isVisible();
+    tutorial->show();
+    settle();
+    const QRect p = properties->geometry();
+    const QRect t = tutorial->geometry();
+    const QRect l = layers->geometry();
+    notes << QStringLiteral(
+                 "shell: right column with the Tutorial: Properties %1 high, Tutorial %2, Layers %3")
+                 .arg(p.height())
+                 .arg(t.height())
+                 .arg(l.height());
+    if (window->dockWidgetArea(tutorial) != Qt::RightDockWidgetArea ||
+        !window->tabifiedDockWidgets(tutorial).isEmpty() || !panelOnScreen(tutorial) ||
+        !panelOnScreen(layers) || !(p.bottom() < t.top() && t.bottom() < l.top())) {
+        failures << QStringLiteral("shell: the Tutorial (y %1 to %2) is not in a place of its own between "
+                                   "Properties (to %3) and Layers (from %4), both on screen")
+                        .arg(t.top())
+                        .arg(t.bottom())
+                        .arg(p.bottom())
+                        .arg(l.top());
+    }
+    tutorial->setVisible(tutorialShown);
+    settle();
+}
+
+// Windows > Falloff Panel shows the Properties panel with its Falloff section expanded and the
+// focus in it (the Falloff panel's command and key, kept for its section).
+void checkFalloffCommand(MainWindow* window, QStringList& notes, QStringList& failures) {
+    QAction* falloff = window->hotkeys()->action(QStringLiteral("window.falloffPanel"));
+    PropertiesDock* properties = window->propertiesDock();
+    CollapsibleSection* section = properties->section(PropertiesDock::Section::Falloff);
+    const bool expanded = section->isExpanded();
+    section->setExpanded(false);
+    if (falloff == nullptr) {
+        failures << QStringLiteral("shell: no Windows > Falloff Panel command");
+        return;
+    }
+    falloff->trigger();
+    settle();
+    QWidget* focus = QApplication::focusWidget();
+    if (!section->isExpanded() || focus == nullptr || !properties->falloff()->isAncestorOf(focus)) {
+        failures << QStringLiteral("shell: Falloff Panel left the section %1 and the focus on %2")
+                        .arg(section->isExpanded() ? QStringLiteral("expanded") : QStringLiteral("collapsed"),
+                             focus == nullptr ? QStringLiteral("nothing") : focus->objectName());
+    } else {
+        notes << QStringLiteral("shell: Falloff Panel expanded the Properties Falloff section, focus on %1")
+                     .arg(QString::fromLatin1(focus->metaObject()->className()));
+    }
+    section->setExpanded(expanded);
+    window->centralWidget()->setFocus(Qt::OtherFocusReason);
+    // Scrolled back to the top, as the panel starts (the focus scrolled it to Falloff).
+    if (auto* area = qobject_cast<QScrollArea*>(properties->widget())) {
+        area->verticalScrollBar()->setValue(0);
+    }
+}
+
 void checkWindowsMenu(MainWindow* window, QStringList& notes, QStringList& failures) {
     QMenu* windows = menuOf(window, "window.closePanel");
     QMenu* view = menuOf(window, "view.wireframe");
@@ -160,14 +260,19 @@ void checkWindowsMenu(MainWindow* window, QStringList& notes, QStringList& failu
         if (!inWindows) {
             failures << QStringLiteral("shell: %1 is not in the Windows menu").arg(id);
         }
-        panels += menu == windows && id != QStringLiteral("window.closePanel") ? 1 : 0;
+        // Falloff Panel shows a section of Properties, which has its own command too.
+        panels += menu == windows && id != QStringLiteral("window.closePanel") &&
+                          id != QStringLiteral("window.falloffPanel")
+                      ? 1
+                      : 0;
     }
     for (QAction* action : view->actions()) {
         if (action->objectName().startsWith(QStringLiteral("window."))) {
             failures << QStringLiteral("shell: %1 is still in the View menu").arg(action->objectName());
         }
     }
-    // One command per panel; the Tutorial panel opens from Help > Start Tutorial.
+    // One command per panel (and Falloff Panel for Properties' Falloff section); the Tutorial
+    // panel opens from Help > Start Tutorial.
     const int docks = static_cast<int>(window->findChildren<QDockWidget*>(Qt::FindDirectChildrenOnly).size());
     notes << QStringLiteral("shell: Windows menu has %1 panel commands for %2 panels").arg(panels).arg(docks);
     if (panels != docks - 1) {
@@ -239,10 +344,51 @@ void checkRoundTrip(MainWindow* window, QStringList& notes, QStringList& failure
 
 } // namespace
 
+QStringList elidedDockTabs(QMainWindow* window) {
+    QStringList elided;
+    for (QTabBar* bar : window->findChildren<QTabBar*>(Qt::FindDirectChildrenOnly)) {
+        if (!bar->isVisible()) {
+            continue;
+        }
+        if (bar->elideMode() != Qt::ElideNone || !bar->usesScrollButtons()) {
+            elided << QStringLiteral("a tab bar (%1) elides its labels or has no scroll buttons")
+                          .arg(bar->tabText(0));
+        }
+        for (int i = 0; i < bar->count(); ++i) {
+            const int needed = bar->fontMetrics().horizontalAdvance(bar->tabText(i));
+            if (bar->tabRect(i).width() < needed) {
+                elided << QStringLiteral("'%1' %2 px for %3 px of text")
+                              .arg(bar->tabText(i))
+                              .arg(bar->tabRect(i).width())
+                              .arg(needed);
+            }
+        }
+    }
+    return elided;
+}
+
 void checkShellLayout(MainWindow* window, QStringList& notes, QStringList& failures) {
     checkTabsOnTop(window, notes, failures);
     checkArrangement(window, notes, failures);
+    checkRightColumn(window, notes, failures);
+    checkFalloffCommand(window, notes, failures);
     checkWindowsMenu(window, notes, failures);
+    // Whole tab labels at a common laptop size (the narrow windows: layout_checks.h).
+    {
+        const QSize saved = window->size();
+        window->resize(1366, 768);
+        settle();
+        const QStringList elided = elidedDockTabs(window);
+        for (const QString& tab : elided) {
+            failures << QStringLiteral("shell: at 1366 x 768 the dock tab %1").arg(tab);
+        }
+        notes << QStringLiteral("shell: at 1366 x 768 (window %1 x %2) %3 dock tab labels elided")
+                     .arg(window->width())
+                     .arg(window->height())
+                     .arg(elided.size());
+        window->resize(saved);
+        settle();
+    }
     checkRoundTrip(window, notes, failures);
     window->layoutPresets()->reset(); // the Sculpting preset, for the checks after these
     settle();

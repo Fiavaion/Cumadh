@@ -1,13 +1,13 @@
 // The main window's stamps, stencils and brush presets (MUDBOX_PARITY §5, §8 Q and S;
-// PRD M3 "stamp library panel", "stencil library panel", "Brush presets"), the Windows menu's
-// panel commands and the dock arrangement (main_window.h, layout_presets.h).
+// PRD M3 "stamp library panel", "stencil library panel", "Brush presets"), the Properties panel
+// (§1, properties_dock.h), the Windows menu's panel commands and the dock arrangement
+// (main_window.h, layout_presets.h).
 
 #include "app/alpha_shelf.h"
 #include "app/brush_dock.h"
 #include "app/brush_presets.h"
 #include "app/camera_dock.h"
 #include "app/dock_panels.h"
-#include "app/falloff_dock.h"
 #include "app/help/tutorial_controller.h"
 #include "app/help/tutorial_dock.h"
 #include "app/hotkeys.h"
@@ -21,6 +21,7 @@
 #include "app/paint_tools_dock.h"
 #include "app/preferences/app_preferences.h"
 #include "app/preset_dock.h"
+#include "app/properties_dock.h"
 #include "app/stamp_dock.h"
 #include "app/stencil_controller.h"
 #include "app/stencil_dock.h"
@@ -30,8 +31,11 @@
 
 #include <QAction>
 #include <QDir>
+#include <QListWidget>
 #include <QMenu>
 #include <QStatusBar>
+
+#include <optional>
 
 namespace cumadh::app {
 namespace {
@@ -80,13 +84,48 @@ void MainWindow::createAlphaPanels(QMenu* sculptMenu) {
     }
 
     m_stampDock = new StampDock(m_strokes, m_stamps, this);
-    m_stencilDock = new StencilDock(m_stencil, m_stencils, show, transform, this);
+    m_showStencilAction = show;
+    m_transformStencilAction = transform;
+    m_stencilDock = new StencilDock(m_stencil, m_stencils, this);
     m_presetDock = new PresetDock(m_brushPresets, m_strokes, this);
     connect(m_presetDock, &PresetDock::message, this, showMessage);
     for (QDockWidget* dock :
          {static_cast<QDockWidget*>(m_stampDock), static_cast<QDockWidget*>(m_stencilDock),
           static_cast<QDockWidget*>(m_presetDock)}) {
         addDockWidget(Qt::BottomDockWidgetArea, dock); // in the tool tray (layout_presets.h)
+    }
+}
+
+void MainWindow::createPropertiesPanel() {
+    // MUDBOX_PARITY §1 "Properties (right)": the active tool's settings, top of the right column.
+    PropertiesDock::Sources sources;
+    sources.strokes = m_strokes;
+    sources.paint = m_paint;
+    sources.stamps = m_stamps;
+    sources.stencils = m_stencils;
+    sources.stencil = m_stencil;
+    sources.showStencil = m_showStencilAction;
+    sources.transformStencil = m_transformStencilAction;
+    sources.setUpChannel = m_setUpChannelAction;
+    sources.mirror = m_symmetryPanel;
+    m_propertiesDock = new PropertiesDock(sources, this);
+    addDockWidget(Qt::RightDockWidgetArea, m_propertiesDock);
+    connect(m_propertiesDock, &PropertiesDock::chooseStampRequested, this,
+            [this] { chooseAlpha(sculpt::AlphaKind::Stamp); });
+    connect(m_propertiesDock, &PropertiesDock::chooseStencilRequested, this,
+            [this] { chooseAlpha(sculpt::AlphaKind::Stencil); });
+}
+
+void MainWindow::chooseAlpha(sculpt::AlphaKind kind) {
+    // The library panel in front of the tool tray, the focus in its list on the current choice:
+    // the arrow keys then choose (MUDBOX_PARITY §5 library panels).
+    const bool stamp = kind == sculpt::AlphaKind::Stamp;
+    QDockWidget* dock = stamp ? static_cast<QDockWidget*>(m_stampDock) : m_stencilDock;
+    QListWidget* list = stamp ? m_stampDock->list() : m_stencilDock->list();
+    showPanel(dock);
+    list->setFocus(Qt::ShortcutFocusReason);
+    if (QListWidgetItem* current = list->currentItem()) {
+        list->scrollToItem(current);
     }
 }
 
@@ -97,6 +136,8 @@ void MainWindow::addPanelCommands(QMenu* windowsMenu) {
         QString text;
         QString tip;
         const char* shortcut;
+        // A section of the panel to expand and focus instead of its first control.
+        std::optional<PropertiesDock::Section> section = std::nullopt;
     };
     const Panel panels[] = {
         // MUDBOX_PARITY §11: the objects in the scene, with their visibility.
@@ -104,19 +145,25 @@ void MainWindow::addPanelCommands(QMenu* windowsMenu) {
          tr("Show the list of objects and their visibility, and move the keyboard focus to it"), ""},
         {m_layersDock, "window.layersPanel", tr("La&yers Panel"),
          tr("Show the sculpt layers of the shown level, and move the keyboard focus to them"), ""},
+        // MUDBOX_PARITY §1 Properties: every setting of the active brush.
+        {m_propertiesDock, "window.propertiesPanel", tr("P&roperties Panel"),
+         tr("Show the active brush's settings, and move the keyboard focus to them"), ""},
         {m_brushDock, "window.sculptToolsPanel", tr("Sculpt Too&ls Panel"),
-         tr("Show the brushes and their size and strength, and move the keyboard focus to them"), ""},
+         tr("Show the sculpt brushes, and move the keyboard focus to them"), ""},
         // PRD M4, MUDBOX_PARITY §1 Paint Tools tray, §7 and §9: painting and paint layers.
         {m_paintToolsDock, "window.paintToolsPanel", tr("Paint Tools Panel"),
-         tr("Show the paint brushes, colour and channel, and move the keyboard focus to them"), ""},
+         tr("Show the paint brushes and Paint Mode, and move the keyboard focus to them"), ""},
         {m_paintLayersDock, "window.paintLayersPanel", tr("Paint Layers Panel"),
          tr("Show the paint layers of the current channel, and move the keyboard focus to them"), ""},
-        {m_falloffDock, "window.falloffPanel", tr("Falloff Pa&nel"),
-         tr("Show the current brush's falloff and pressure curves, and move the keyboard focus to them"), ""},
+        // MUDBOX_PARITY §4: the curves are the Properties panel's Falloff section now; the command
+        // keeps its id (and any key the user gave it) and shows that section, focused.
+        {m_propertiesDock, "window.falloffPanel", tr("Falloff Pa&nel"),
+         tr("Show the current brush's falloff and pressure curves, and move the keyboard focus to them"), "",
+         PropertiesDock::Section::Falloff},
         {m_stampDock, "window.stampsPanel", tr("Stamps Panel"),
-         tr("Show the stamp library and options, and move the keyboard focus to them"), ""},
+         tr("Show the stamp library, and move the keyboard focus to it"), ""},
         {m_stencilDock, "window.stencilsPanel", tr("Stencils Panel"),
-         tr("Show the stencil library and options, and move the keyboard focus to them"), ""},
+         tr("Show the stencil library, and move the keyboard focus to it"), ""},
         {m_presetDock, "window.brushPresetsPanel", tr("Brush Presets Panel"),
          tr("Show the brush presets, and move the keyboard focus to them"), ""},
         // PRD M4, MUDBOX_PARITY §9 and §10: the current object's material, the lights.
@@ -138,7 +185,14 @@ void MainWindow::addPanelCommands(QMenu* windowsMenu) {
         QAction* action = addCommand(windowsMenu, QString::fromLatin1(panel.id), panel.text,
                                      QString::fromLatin1(panel.shortcut), panel.tip);
         QDockWidget* dock = panel.dock;
-        connect(action, &QAction::triggered, dock, [dock] { showPanel(dock); });
+        if (const std::optional<PropertiesDock::Section> section = panel.section) {
+            connect(action, &QAction::triggered, dock, [this, dock, section] {
+                showPanel(dock);
+                m_propertiesDock->focusSection(*section);
+            });
+        } else {
+            connect(action, &QAction::triggered, dock, [dock] { showPanel(dock); });
+        }
     }
     QAction* close = addCommand(windowsMenu, QStringLiteral("window.closePanel"), tr("Clos&e Panel"),
                                 QString(), tr("Close the panel that has the keyboard focus"));
@@ -155,9 +209,9 @@ void MainWindow::arrangeDocks() {
     docks.paintTools = m_paintToolsDock;
     docks.stamps = m_stampDock;
     docks.stencils = m_stencilDock;
-    docks.falloff = m_falloffDock;
     docks.brushPresets = m_presetDock;
     docks.material = m_materialDock;
+    docks.properties = m_propertiesDock;
     docks.layers = m_layersDock;
     docks.paintLayers = m_paintLayersDock;
     docks.objects = m_objectsDock;

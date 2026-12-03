@@ -8,12 +8,13 @@ Cumadh has one main window:
 
 - **The viewport** in the middle shows your model. You sculpt and paint here.
 - **The menu bar**: File, Edit, Mesh, Sculpt, Paint, View, Windows and Help.
-- **The tool tray** under the viewport: Sculpt Tools, Paint Tools, Stamps, Stencils, Falloff,
-  Brush Presets and Material, as tabs.
-- **Panels** down the right: Layers, Paint Layers and Objects, as tabs (Camera, Lights, UV
-  Layout and the Tutorial open there too). The tabs are above their panels; click a tab (or use
-  the Windows menu) to bring one to the front. You can drag a panel by its title to another
-  place, or float it as its own window.
+- **The tool tray** under the viewport: Sculpt Tools, Paint Tools, Stamps, Stencils, Brush
+  Presets and Material, as tabs.
+- **Down the right:** the **Properties** panel at the top, with every setting of the brush you
+  are using; under it Layers, Paint Layers and Objects, as tabs (Camera, Lights and UV Layout
+  open there too). While the tutorial runs, its panel sits between Properties and Layers. The
+  tabs are above their panels; click a tab (or use the Windows menu) to bring one to the front.
+  You can drag a panel by its title to another place, or float it as its own window.
 - **The status bar** at the bottom shows messages on the left and, on the right, the current
   model's subdivision level, for example `Head: level 2 of 0–3`.
 
@@ -24,19 +25,30 @@ Cumadh has one main window:
 | Objects | The models in the scene; tick a box to show or hide one |
 | Layers | Sculpt layers of the level you are on |
 | Camera | Field of view, clipping and camera bookmarks |
-| Sculpt Tools | The sculpt brushes, Size, Strength, spacing, steady stroke and mirror |
-| Falloff | The brush's falloff curve and its pressure curves |
-| Paint Tools | Paint brushes, colour and channel |
+| Properties | Every setting of the current brush, in sections: Brush, Stamp, Stencil, Falloff, Stroke and Mirror |
+| Sculpt Tools | The sculpt brushes |
+| Paint Tools | Paint Mode and the paint brushes |
 | Paint Layers | Paint layers of the current channel, with blend modes |
-| Stamps | Images that shape each dab of a brush |
-| Stencils | An image laid over the viewport that masks your strokes |
+| Stamps | The library of images that shape each dab of a brush |
+| Stencils | The library of images to lay over the viewport and mask your strokes |
 | Brush Presets | Saved brush settings |
 | Material, Lights | The model's material and the lighting (for lit shading and painting) |
 | UV Layout | The model's UVs |
 | Tutorial | The first-run tutorial's steps |
 
 **Windows > *name* Panel** shows any panel and moves the keyboard focus into it.
+**Windows > Falloff Panel** opens the Falloff section of Properties.
 **Windows > Close Panel** closes the panel that has the focus.
+
+### The Properties panel
+
+Properties shows the settings of the brush you are using and nothing else: the sculpt brush in
+sculpt mode, the paint brush in paint mode. Its title says which. Each section has a heading
+with an arrow; click it, or press `Space` or `Enter` on it, to show or hide the section.
+**Brush**, **Stamp** and **Falloff** start open; **Stencil**, **Stroke** and **Mirror** start
+closed. Cumadh remembers which sections you left open. The **Stamp** and **Stencil** sections
+start with a button showing the current image: press it to choose another in the Stamps or
+Stencils library.
 
 **Windows > Layout** arranges the panels: **Sculpting** (Sculpt Tools and Layers in front),
 **Painting** (Paint Tools, Material and Paint Layers) or **Custom**, the arrangement you kept

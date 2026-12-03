@@ -5,10 +5,14 @@
 //
 // The built-in presets are made in code, never from a stored blob, so they cannot go stale:
 //   - the tool tray: one tab group in the bottom dock area, full width under the viewport (§1
-//     "tool trays (bottom)"): Sculpt Tools, Paint Tools, Stamps, Stencils, Falloff, Brush
-//     Presets, Material;
-//   - the right column, full height: Layers, Paint Layers and Objects in one tab group, where
-//     Tutorial, Camera, Lights, UV Layout and Tablet Diagnostics also open (closed by default);
+//     "tool trays (bottom)"): Sculpt Tools, Paint Tools, Stamps, Stencils, Brush Presets,
+//     Material (the falloff curves are the Properties panel's, slice S2);
+//   - the right column, full height, split top to bottom: Properties (§1 "Properties (right)",
+//     the active tool's settings) alone at the top; the Tutorial, while it runs, in a place of
+//     its own under it, so the panels its steps name are never behind it (S1's screenshots: tabbed
+//     with Layers, the step "in the Layers panel, click New" hid Layers); then Layers, Paint Layers and
+//     Objects in one tab group, where Camera, Lights, UV Layout and Tablet Diagnostics also open (closed by
+//     default);
 //   - no left column.
 // Sculpting puts Sculpt Tools and Layers in front; Painting puts Paint Tools and Paint Layers
 // in front and opens the Material panel in the tray. Every tab bar is above its panels
@@ -45,7 +49,7 @@ class LayoutPresets final : public QObject {
   public:
     // Bump when a dock is added, removed or renamed: older saved layouts then fall back to the
     // Sculpting preset instead of restoring a partial window.
-    static constexpr int kStateVersion = 1;
+    static constexpr int kStateVersion = 2; // 2: Properties added, Falloff removed (S2)
 
     enum class Preset { Sculpting, Painting, Custom };
 
@@ -56,22 +60,23 @@ class LayoutPresets final : public QObject {
         QDockWidget* paintTools = nullptr;
         QDockWidget* stamps = nullptr;
         QDockWidget* stencils = nullptr;
-        QDockWidget* falloff = nullptr;
         QDockWidget* brushPresets = nullptr;
         QDockWidget* material = nullptr;
-        // The right column, in tab order.
+        // The right column: Properties on top, the Tutorial under it, then the tab group.
+        QDockWidget* properties = nullptr;
+        QDockWidget* tutorial = nullptr;
+        // The right column's tab group, in tab order.
         QDockWidget* layers = nullptr;
         QDockWidget* paintLayers = nullptr;
         QDockWidget* objects = nullptr;
-        // Also in the right column, closed unless opened.
-        QDockWidget* tutorial = nullptr;
+        // Also in the tab group, closed unless opened.
         QDockWidget* camera = nullptr;
         QDockWidget* lights = nullptr;
         QDockWidget* uvLayout = nullptr;
         QDockWidget* tablet = nullptr;
 
         std::vector<QDockWidget*> tray() const;
-        std::vector<QDockWidget*> column() const; // all of the right column, tutorial included
+        std::vector<QDockWidget*> column() const; // the right column's tab group
     };
 
     // Registers a remappable command (MainWindow::addCommand): menu, id, text, default key, tip.
@@ -114,8 +119,11 @@ class LayoutPresets final : public QObject {
     // Places every dock as `preset` (Sculpting or Painting) does. With `closeOthers`, the panels
     // that are not the preset's own (Camera, Lights, UV Layout, Tablet Diagnostics, and Material
     // in Sculpting) close; otherwise they stay as the user left them. The Tutorial panel is the
-    // tutorial's to open and close, and stays in front while it is shown.
+    // tutorial's to open and close.
     void arrange(Preset preset, bool closeOthers);
+    // Shares the right column's height out: most to Properties, then the Tutorial (when shown) and
+    // the tab group.
+    void balanceColumn();
     bool restoreCustom();
     void syncActions();
 

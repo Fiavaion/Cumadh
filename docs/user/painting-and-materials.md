@@ -18,16 +18,18 @@ again.
 ## Channels
 
 A material has channels: **Diffuse** (colour), Specular, Gloss, Bump, Normal, Reflection,
-Emissive, Opacity and Incandescence. Choose the channel to paint in the Paint Tools panel.
+Emissive, Opacity and Incandescence. Choose the channel to paint in the Brush section of the
+Properties panel (in paint mode).
 
 A channel needs its textures before you can paint it: choose **Paint > Set Up Channel…** (or
-the button in Paint Tools or Paint Layers). Pick the **Size** (1024 to 8192 texels) and the
+the button in Properties or Paint Layers). Pick the **Size** (1024 to 8192 texels) and the
 **Format**; the dialog shows how much memory a fully painted layer takes. If the model's UVs
 use several UDIM tiles, each tile gets its own texture.
 
 ## Paint brushes
 
-In the Paint Tools panel or the Paint menu:
+Choose one in the Paint Tools panel or the Paint menu; its settings are in the Properties
+panel:
 
 | Brush | What it does |
 |---|---|

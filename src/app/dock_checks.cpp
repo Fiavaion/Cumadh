@@ -1,7 +1,10 @@
 #include "app/dock_checks.h"
 
-#include "app/brush_dock.h"
 #include "app/main_window.h"
+#include "app/properties/brush_section.h"
+#include "app/properties/collapsible_section.h"
+#include "app/properties/stroke_section.h"
+#include "app/properties_dock.h"
 #include "app/stroke_controller.h"
 #include "sculpt/ops/brush_op.h"
 
@@ -59,6 +62,15 @@ QSpinBox* spinBoxNamed(MainWindow* window, const QString& accessibleName) {
 
 void checkMnemonicFocusInView(MainWindow* window, QStringList& notes, QStringList& failures) {
     const QSize savedSize = window->size();
+    // Every Properties section expanded, so the collapsed ones' mnemonics (Alt+H String length,
+    // Alt+Y Mirror type) are reached too; as they were afterwards.
+    PropertiesDock* properties = window->propertiesDock();
+    bool expanded[PropertiesDock::kSectionCount] = {};
+    for (int i = 0; i < PropertiesDock::kSectionCount; ++i) {
+        CollapsibleSection* section = properties->section(static_cast<PropertiesDock::Section>(i));
+        expanded[i] = section->isExpanded();
+        section->setExpanded(true);
+    }
     window->resize(savedSize.width(), 480); // short: the panels scroll
     settle();
     int reached = 0;
@@ -116,30 +128,40 @@ void checkMnemonicFocusInView(MainWindow* window, QStringList& notes, QStringLis
         failures << QStringLiteral(
             "no mnemonic needed a panel to scroll: the focus-in-view check proved nothing");
     }
+    for (int i = 0; i < PropertiesDock::kSectionCount; ++i) {
+        properties->section(static_cast<PropertiesDock::Section>(i))->setExpanded(expanded[i]);
+    }
     window->resize(savedSize);
     settle();
 }
 
 void checkStrokeSettings(MainWindow* window, QStringList& notes, QStringList& failures) {
-    // Sculpt Tools to the front: it shares the tool tray with Falloff, which the curve editor's
-    // checks bring forward, and a panel behind another tab takes no input (dock_panels.h).
-    if (auto* tools = window->findChild<QDockWidget*>(QStringLiteral("dock.sculptTools"))) {
-        tools->raise();
-        settle();
-    }
+    // The Properties panel's Brush (Dab spacing) and Stroke sections, expanded (Stroke starts
+    // collapsed) and as they were afterwards.
+    PropertiesDock* properties = window->propertiesDock();
+    CollapsibleSection* brushSection = properties->section(PropertiesDock::Section::Brush);
+    CollapsibleSection* strokeSection = properties->section(PropertiesDock::Section::Stroke);
+    const bool brushExpanded = brushSection->isExpanded();
+    const bool strokeExpanded = strokeSection->isExpanded();
+    properties->show();
+    brushSection->setExpanded(true);
+    strokeSection->setExpanded(true);
+    settle();
     StrokeController* strokes = window->strokes();
     const sculpt::BrushKind brushBefore = strokes->brush();
-    QSpinBox* spacing = spinBoxNamed(window, BrushDock::tr("Dab spacing, percent of the brush radius"));
-    QSpinBox* distance = spinBoxNamed(window, BrushDock::tr("Steady stroke string length in screen pixels"));
-    QSpinBox* smoothing = spinBoxNamed(window, BrushDock::tr("Stroke smoothing in screen pixels"));
+    QSpinBox* spacing = spinBoxNamed(window, BrushSection::tr("Dab spacing, percent of the brush radius"));
+    QSpinBox* distance =
+        spinBoxNamed(window, StrokeSection::tr("Steady stroke string length in screen pixels"));
+    QSpinBox* smoothing = spinBoxNamed(window, StrokeSection::tr("Stroke smoothing in screen pixels"));
     QCheckBox* steady = nullptr;
     for (QCheckBox* box : window->findChildren<QCheckBox*>()) {
-        if (box->text() == BrushDock::tr("Steady stro&ke")) {
+        if (box->text() == StrokeSection::tr("Steady stro&ke")) {
             steady = box;
         }
     }
-    if (spacing == nullptr || distance == nullptr || smoothing == nullptr || steady == nullptr) {
-        failures << QStringLiteral("the Sculpt Tools panel lacks a stroke setting control (spacing, steady "
+    if (spacing == nullptr || distance == nullptr || smoothing == nullptr || steady == nullptr ||
+        !properties->isAncestorOf(spacing) || !properties->isAncestorOf(steady)) {
+        failures << QStringLiteral("the Properties panel lacks a stroke setting control (spacing, steady "
                                    "stroke, string length or smoothing)");
         return;
     }
@@ -185,6 +207,8 @@ void checkStrokeSettings(MainWindow* window, QStringList& notes, QStringList& fa
     strokes->setSteadyStrokeDistance(sculptBefore.steadyStrokeDistance);
     strokes->setSmoothing(sculptBefore.smoothing);
     strokes->setBrush(brushBefore);
+    brushSection->setExpanded(brushExpanded);
+    strokeSection->setExpanded(strokeExpanded);
 }
 
 } // namespace cumadh::app

@@ -1,8 +1,8 @@
 #pragma once
 
-// The Falloff panel (MUDBOX_PARITY §4 "Falloff curves": presets, a curve editor with up
-// to 8 points, reset; §3 "Strength on Pressure, Size on Pressure"): the current brush's
-// falloff and pressure mapping curves, edited in one CurveEditor (curve_editor.h).
+// The Properties panel's Falloff section (properties_dock.h; MUDBOX_PARITY §4 "Falloff curves":
+// presets, a curve editor with up to 8 points, reset; §3 "Strength on Pressure, Size on Pressure"): the
+// current brush's falloff and pressure mapping curves, edited in one CurveEditor (curve_editor.h).
 //
 //   Curve     which curve the editor shows: Falloff, Strength on Pressure, Size on
 //             Pressure
@@ -16,10 +16,9 @@
 //   Strength on pressure / Size on pressure   whether the brush uses those mappings
 //
 // Each brush keeps its own curves for the session; saving them with brush presets is M3
-// (PRD). Every control is a Tab stop with a label; keys without Ctrl or Alt stay with
-// the focused control (widget_keys.h).
+// (PRD). Every control is a Tab stop with a label.
 
-#include <QDockWidget>
+#include <QWidget>
 
 class QCheckBox;
 class QComboBox;
@@ -30,13 +29,13 @@ namespace cumadh::app {
 class CurveEditor;
 class StrokeController;
 
-class FalloffDock final : public QDockWidget {
+class FalloffSection final : public QWidget {
     Q_OBJECT
 
   public:
     enum class Curve { Falloff, StrengthOnPressure, SizeOnPressure };
 
-    FalloffDock(StrokeController* strokes, QWidget* parent);
+    FalloffSection(StrokeController* strokes, QWidget* parent);
 
     CurveEditor* editor() const { return m_editor; }
     QComboBox* curveChooser() const { return m_curve; }

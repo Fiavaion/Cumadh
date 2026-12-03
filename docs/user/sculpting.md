@@ -3,7 +3,7 @@
 [Back to the guide](index.md)
 
 Drag with the left mouse button (or press with the pen) on the model to sculpt. Each brush
-moves the surface in its own way; the **Sculpt Tools** panel shows the current brush's
+moves the surface in its own way; the **Properties** panel shows the current brush's
 settings.
 
 ## Brushes
@@ -42,19 +42,20 @@ you can give each one a key in Edit > Preferences > Hotkeys.
 ## Size and strength
 
 - **Size** is the brush radius in screen pixels; **Strength** runs from 0 to 100.
-- Use the sliders in Sculpt Tools, or press **B** (size) or **M** (strength) and then drag
-  left or right in the viewport.
+- Use the sliders in the Brush section of Properties, or press **B** (size) or **M**
+  (strength) and then drag left or right in the viewport.
 - **Ctrl** + middle drag changes the size and **Ctrl** + right drag the strength, as in
   Mudbox (when your navigation scheme does not use those buttons).
 - Each brush remembers its own size and strength.
 
-Sculpt Tools also has **Dab spacing** (how far apart the dabs of a stroke are),
-**Steady stroke** with its **String length** (the brush trails behind the cursor for clean,
-smooth lines) and **Stroke smoothing**.
+The Brush section also has **Dab spacing** (how far apart the dabs of a stroke are). The
+**Stroke** section has **Steady stroke** with its **String length** (the brush trails behind
+the cursor for clean, smooth lines) and **Stroke smoothing**.
 
 ## Pen pressure and falloff
 
-The **Falloff** panel shows the brush's curves. Choose one in **Curve**:
+The **Falloff** section of Properties shows the brush's curves (**Windows > Falloff Panel**
+opens it). Choose one in **Curve**:
 
 - **Falloff**: how strong the brush is from its centre (left) to its edge (right). Pick a
   shape from **Preset** (Smooth, Linear, Soft, Dome, Sharp, Needle, Plateau, Hard Edge, Flat,
@@ -70,7 +71,7 @@ move them, Insert adds one and Delete removes one. **Reset** puts the preset bac
 
 Mirror sculpts both sides at once. Press **X**, **Y** or **Z** to mirror across the world's
 X, Y or Z plane (press the same key again to turn it off), or choose a mode in
-**Sculpt > Mirror Mode** or the Mirror part of Sculpt Tools:
+**Sculpt > Mirror Mode** or the **Mirror** section of Properties:
 
 - **X (World)**, **Y (World)**, **Z (World)**: across the scene's planes.
 - **Local X**, **Local Y**, **Local Z**: across the model's own planes.
@@ -83,22 +84,24 @@ The status line under Mirror tells you what is mirrored, or why it is not.
 ## Stamps
 
 A stamp is a greyscale image that shapes each dab of the brush (white is full effect, black
-none). In the **Stamps** panel, choose one from the list (or **None (no stamp)**). The panel
-also sets the stamp's **Rotation** (Fixed angle, Follow stroke or Random), **Angle**,
-**Scale**, random rotation, scale and strength, **Random flip**, **Invert stamp**, **Fade**
-and its spacing. **Add Images…** adds your own PNG, TIFF or EXR images to the list.
+none). In the **Stamps** panel, choose one from the list (or **None (no stamp)**); the stamp
+button in the **Stamp** section of Properties shows the brush's stamp and opens the list. The
+Stamp section also sets the stamp's **Rotation** (Fixed angle, Follow stroke or Random),
+**Angle**, **Scale**, random rotation, scale and strength, **Random flip**, **Invert stamp**,
+**Fade** and its spacing. **Add Images…** in the Stamps panel adds your own PNG, TIFF or EXR
+images to the list.
 
 ## Stencils
 
 A stencil is an image laid over the viewport: wherever it is dark, your strokes have less
 effect. It works with sculpt and paint brushes.
 
-- Choose a stencil in the **Stencils** panel. **Q** shows or hides it; a hidden stencil does
-  nothing.
+- Choose a stencil in the **Stencils** panel (the stencil button in the **Stencil** section of
+  Properties opens it). **Q** shows or hides it; a hidden stencil does nothing.
 - Hold **S** and drag in the viewport: the left button moves the stencil, the middle button
   turns it and the right button scales it.
-- The panel also has **Invert stencil**, **Tile stencil**, **Opacity**, position, angle,
-  scale and **Fit to View**.
+- The Stencil section of Properties has **Show stencil**, **Invert stencil**, **Tile
+  stencil**, **Opacity**, position, angle, scale and **Fit to View**.
 
 ## Brush presets
 

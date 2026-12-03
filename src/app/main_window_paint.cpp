@@ -7,8 +7,6 @@
 #include "app/brush_dock.h"
 #include "app/channel_setup_dialog.h"
 #include "app/dock_panels.h"
-#include "app/help/tutorial_controller.h"
-#include "app/help/tutorial_dock.h"
 #include "app/hotkeys.h"
 #include "app/layout_presets.h"
 #include "app/lighting_controller.h"
@@ -112,7 +110,8 @@ void MainWindow::createPaintPanels(QMenu* viewMenu) {
     });
     paintMenu->addSeparator();
 
-    m_paintToolsDock = new PaintToolsDock(m_paint, m_strokes, brushActions, paintMode, setUp, this);
+    m_setUpChannelAction = setUp; // also a button in the Properties panel's Brush section
+    m_paintToolsDock = new PaintToolsDock(brushActions, paintMode, this);
     m_paintLayersDock = new PaintLayersDock(m_paint, m_levels, paintMenu, m_hotkeys, setUp, this);
     addDockWidget(Qt::BottomDockWidgetArea, m_paintToolsDock); // the tool tray, MUDBOX_PARITY §1
     addDockWidget(Qt::RightDockWidgetArea, m_paintLayersDock);
@@ -144,17 +143,14 @@ void MainWindow::createPaintPanels(QMenu* viewMenu) {
 
     // Painting shows only in lit shading, with the material and lights at hand: paint mode
     // turns Lit Shading on, and Lit Shading (by either way) opens the Material and Lights
-    // panels in their place, in front, without taking the keyboard focus.
-    // A running tutorial's panel stays in front, though it shares their place (QA 2026-10:
-    // P at step 7, "Paint a colour", hid the step behind the Material panel).
+    // panels in their place, in front, without taking the keyboard focus. A running tutorial's
+    // panel has its own place above Layers (layout_presets.h), so they cannot hide it (QA
+    // 2026-10: P at step 7, "Paint a colour", hid the step behind the Material panel).
     const auto openMaterialPanels = [this] {
         for (QDockWidget* dock :
              {static_cast<QDockWidget*>(m_lightsDock), static_cast<QDockWidget*>(m_materialDock)}) {
             dock->show();
             dock->raise();
-        }
-        if (m_tutorial != nullptr && m_tutorial->active() && m_tutorial->dock()->isVisible()) {
-            m_tutorial->dock()->raise();
         }
     };
     // MUDBOX_PARITY §1 layout presets: entering paint mode arranges the Painting layout (Paint

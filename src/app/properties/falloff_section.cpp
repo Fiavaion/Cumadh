@@ -1,9 +1,7 @@
-#include "app/falloff_dock.h"
+#include "app/properties/falloff_section.h"
 
 #include "app/curve_editor.h"
-#include "app/scroll_focus.h"
 #include "app/stroke_controller.h"
-#include "app/widget_keys.h"
 #include "sculpt/ops/brush_op.h"
 
 #include <QCheckBox>
@@ -12,7 +10,6 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QPushButton>
-#include <QScrollArea>
 #include <QSignalBlocker>
 #include <QVBoxLayout>
 
@@ -22,71 +19,70 @@ namespace {
 // The preset's name in the interface language (falloffPresets() names are English ids).
 QString presetName(std::string_view id) {
     if (id == "smooth")
-        return FalloffDock::tr("Smooth");
+        return FalloffSection::tr("Smooth");
     if (id == "linear")
-        return FalloffDock::tr("Linear");
+        return FalloffSection::tr("Linear");
     if (id == "soft")
-        return FalloffDock::tr("Soft");
+        return FalloffSection::tr("Soft");
     if (id == "dome")
-        return FalloffDock::tr("Dome");
+        return FalloffSection::tr("Dome");
     if (id == "sharp")
-        return FalloffDock::tr("Sharp");
+        return FalloffSection::tr("Sharp");
     if (id == "needle")
-        return FalloffDock::tr("Needle");
+        return FalloffSection::tr("Needle");
     if (id == "plateau")
-        return FalloffDock::tr("Plateau");
+        return FalloffSection::tr("Plateau");
     if (id == "hard")
-        return FalloffDock::tr("Hard Edge");
+        return FalloffSection::tr("Hard Edge");
     if (id == "flat")
-        return FalloffDock::tr("Flat");
+        return FalloffSection::tr("Flat");
     if (id == "terrace")
-        return FalloffDock::tr("Terrace");
+        return FalloffSection::tr("Terrace");
     if (id == "ring")
-        return FalloffDock::tr("Ring");
+        return FalloffSection::tr("Ring");
     if (id == "rim")
-        return FalloffDock::tr("Rim");
+        return FalloffSection::tr("Rim");
     return QString::fromLatin1(id.data(), static_cast<qsizetype>(id.size()));
 }
 
 } // namespace
 
-FalloffDock::FalloffDock(StrokeController* strokes, QWidget* parent)
-    : QDockWidget(tr("Falloff"), parent), m_strokes(strokes) {
-    setObjectName(QStringLiteral("dock.falloff"));
-    auto* contents = new QWidget(this);
+FalloffSection::FalloffSection(StrokeController* strokes, QWidget* parent)
+    : QWidget(parent), m_strokes(strokes) {
+    setObjectName(QStringLiteral("properties.falloff"));
 
-    m_curve = new QComboBox(contents);
+    m_curve = new QComboBox(this);
     m_curve->addItem(tr("Falloff"));
     m_curve->addItem(tr("Strength on pressure"));
     m_curve->addItem(tr("Size on pressure"));
     m_curve->setAccessibleName(tr("Curve to edit"));
 
-    m_editor = new CurveEditor(contents);
+    m_editor = new CurveEditor(this);
 
-    m_preset = new QComboBox(contents);
+    m_preset = new QComboBox(this);
     for (const sculpt::FalloffPreset& preset : sculpt::falloffPresets()) {
         m_preset->addItem(presetName(preset.id));
     }
     //: The falloff preset list's entry for a curve that matches no preset
     m_preset->addItem(tr("Custom")); // last: shown, not chosen (applyPreset ignores it)
     m_preset->setAccessibleName(tr("Falloff preset"));
-    m_reset = new QPushButton(tr("Rese&t"), contents);
+    m_reset = new QPushButton(tr("Rese&t"), this);
     m_reset->setAccessibleName(tr("Reset the curve"));
     m_reset->setFocusPolicy(Qt::StrongFocus);
 
-    m_strengthOnPressure = new QCheckBox(tr("Strength on pressure"), contents);
-    m_sizeOnPressure = new QCheckBox(tr("Size on pressure"), contents);
+    m_strengthOnPressure = new QCheckBox(tr("Strength on pressure"), this);
+    m_sizeOnPressure = new QCheckBox(tr("Size on pressure"), this);
 
-    auto* curveLabel = new QLabel(tr("C&urve:"), contents);
+    auto* curveLabel = new QLabel(tr("C&urve:"), this);
     curveLabel->setBuddy(m_curve);
-    auto* presetLabel = new QLabel(tr("&Preset:"), contents);
+    auto* presetLabel = new QLabel(tr("&Preset:"), this);
     presetLabel->setBuddy(m_preset);
     auto* form = new QFormLayout;
     form->addRow(curveLabel, m_curve);
     auto* presetRow = new QHBoxLayout;
     presetRow->addWidget(m_preset, 1);
     presetRow->addWidget(m_reset);
-    auto* layout = new QVBoxLayout(contents);
+    auto* layout = new QVBoxLayout(this);
     layout->addLayout(form);
     layout->addWidget(m_editor);
     auto* presetForm = new QFormLayout;
@@ -94,21 +90,12 @@ FalloffDock::FalloffDock(StrokeController* strokes, QWidget* parent)
     layout->addLayout(presetForm);
     layout->addWidget(m_strengthOnPressure);
     layout->addWidget(m_sizeOnPressure);
-    layout->addStretch();
-    // In a scroll area, so the panel does not hold the main window taller than a small
-    // screen (the docks' minimum heights add up).
-    auto* scroll = new QScrollArea(this);
-    scroll->setWidget(contents);
-    scroll->setWidgetResizable(true);
-    scroll->setFrameShape(QFrame::NoFrame);
-    scroll->setFocusPolicy(Qt::NoFocus); // Tab goes to the controls inside
-    setWidget(scroll);
-    keepFocusInView(scroll); // Alt+U, Alt+P, Alt+T may land below the fold
+    layout->setContentsMargins(0, 0, 0, 0);
 
-    connect(m_curve, &QComboBox::currentIndexChanged, this, &FalloffDock::sync);
-    connect(m_editor, &CurveEditor::curveEdited, this, &FalloffDock::applyEdit);
-    connect(m_preset, &QComboBox::activated, this, &FalloffDock::applyPreset);
-    connect(m_reset, &QPushButton::clicked, this, &FalloffDock::reset);
+    connect(m_curve, &QComboBox::currentIndexChanged, this, &FalloffSection::sync);
+    connect(m_editor, &CurveEditor::curveEdited, this, &FalloffSection::applyEdit);
+    connect(m_preset, &QComboBox::activated, this, &FalloffSection::applyPreset);
+    connect(m_reset, &QPushButton::clicked, this, &FalloffSection::reset);
     connect(m_strengthOnPressure, &QCheckBox::toggled, this, [this](bool on) {
         sculpt::PressureMapping mapping = m_strokes->activePreset().strengthOnPressure;
         mapping.enabled = on;
@@ -119,14 +106,15 @@ FalloffDock::FalloffDock(StrokeController* strokes, QWidget* parent)
         mapping.enabled = on;
         m_strokes->setSizeOnPressure(mapping);
     });
-    connect(m_strokes, &StrokeController::settingsChanged, this, &FalloffDock::sync);
+    connect(m_strokes, &StrokeController::settingsChanged, this, &FalloffSection::sync);
     sync();
-    keepKeysForWidgets(contents);
 }
 
-FalloffDock::Curve FalloffDock::shownCurve() const { return static_cast<Curve>(m_curve->currentIndex()); }
+FalloffSection::Curve FalloffSection::shownCurve() const {
+    return static_cast<Curve>(m_curve->currentIndex());
+}
 
-void FalloffDock::sync() {
+void FalloffSection::sync() {
     const sculpt::BrushPreset& preset = m_strokes->activePreset();
     const QString brush = brushName(m_strokes->brush());
     const sculpt::FalloffCurve* shown = &preset.falloff;
@@ -167,7 +155,7 @@ void FalloffDock::sync() {
     m_sizeOnPressure->setChecked(preset.sizeOnPressure.enabled);
 }
 
-void FalloffDock::applyEdit() {
+void FalloffSection::applyEdit() {
     const sculpt::FalloffCurve curve = m_editor->curve();
     const sculpt::BrushPreset& preset = m_strokes->activePreset();
     switch (shownCurve()) {
@@ -187,14 +175,14 @@ void FalloffDock::applyEdit() {
     }
 }
 
-void FalloffDock::applyPreset(int index) {
+void FalloffSection::applyPreset(int index) {
     const auto& presets = sculpt::falloffPresets();
     if (shownCurve() == Curve::Falloff && index >= 0 && index < static_cast<int>(presets.size())) {
         m_strokes->setFalloff(presets[static_cast<std::size_t>(index)].curve);
     }
 }
 
-void FalloffDock::reset() {
+void FalloffSection::reset() {
     // §4 "reset": the brush's own default falloff, or the straight pressure mapping.
     const sculpt::BrushPreset defaults = sculpt::defaultBrushPreset(m_strokes->brush());
     const sculpt::BrushPreset& preset = m_strokes->activePreset();

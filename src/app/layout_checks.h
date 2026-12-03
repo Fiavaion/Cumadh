@@ -7,8 +7,12 @@
 // at 150 % (the window frame included). At each size the window must take that width and the
 // viewport must have its share (MainWindow::kMinimumViewportWidth, or 45 % of the window),
 // unless every side column is already at its least width, and never less than
-// MainWindow::kViewportFloor (main_window_layout.cpp). The sizes found are in the notes; with
-// an output folder, a picture of the window at each size is saved there.
+// MainWindow::kViewportFloor (main_window_layout.cpp). At each size every Sculpt Tools brush
+// button is in view, no dock tab label is elided (shell_layout_checks.h elidedDockTabs), and
+// with the Tutorial shown, Properties, the Tutorial and Layers are all on screen and at least
+// 80 px high (the Tutorial's own place in the right column, layout_presets.h). The sizes found
+// are in the notes; with an output folder, a picture of the window at each size, Tutorial
+// shown and the layout reset, is saved there.
 
 #include <QString>
 #include <QStringList>

@@ -3,6 +3,7 @@
 #include "app/alpha_shelf.h"
 #include "app/brush_presets.h"
 #include "app/check_box_checks.h"
+#include "app/dock_panels.h"
 #include "app/hotkeys.h"
 #include "app/layer_controller.h"
 #include "app/layers_dock.h"
@@ -11,6 +12,10 @@
 #include "app/objects_dock.h"
 #include "app/preferences/app_preferences.h"
 #include "app/preset_dock.h"
+#include "app/properties/collapsible_section.h"
+#include "app/properties/stamp_section.h"
+#include "app/properties/stencil_section.h"
+#include "app/properties_dock.h"
 #include "app/qt_paths.h"
 #include "app/stamp_dock.h"
 #include "app/stencil_controller.h"
@@ -341,6 +346,18 @@ void StampsSmokeTest::checkKeyboardSelection() {
     const sculpt::StampOptions& stamp = strokes->preset(sculpt::BrushKind::Sculpt).stamp;
     check(stamp.enabled && QString::fromStdString(stamp.image) == stamps->item(1)->text(),
           QStringLiteral("Down in the Stamps list did not give the brush the first stamp"));
+    // The Properties panel's Stamp button names the stamp chosen, and pressing it brings the
+    // Stamps panel to the front with the focus in its list (MainWindow::chooseAlpha).
+    QToolButton* stampButton = m_window->propertiesDock()->stamp()->stampButton();
+    check(stampButton->text() == stamps->item(1)->text() && !stampButton->icon().isNull(),
+          QStringLiteral("the Properties Stamp button shows '%1', not the chosen stamp '%2' and its picture")
+              .arg(stampButton->text(), stamps->item(1)->text()));
+    m_window->stencilDock()->raise();
+    pump(50);
+    stampButton->click();
+    pump(50);
+    check(panelOnScreen(m_window->stampDock()) && QApplication::focusWidget() == stamps,
+          QStringLiteral("the Properties Stamp button did not bring the Stamps list to the front, focused"));
     sendKey(stamps, Qt::Key_Down);
     check(QString::fromStdString(strokes->preset(sculpt::BrushKind::Sculpt).stamp.image) ==
               stamps->item(2)->text(),
@@ -355,7 +372,11 @@ void StampsSmokeTest::checkKeyboardSelection() {
     strokes->setBrush(sculpt::BrushKind::Sculpt);
 
     QListWidget* stencils = m_window->stencilDock()->list();
-    m_window->stencilDock()->raise();
+    m_window->propertiesDock()->stencil()->stencilButton()->click();
+    pump(50);
+    check(panelOnScreen(m_window->stencilDock()) && QApplication::focusWidget() == stencils,
+          QStringLiteral(
+              "the Properties Stencil button did not bring the Stencils list to the front, focused"));
     stencils->setFocus(Qt::OtherFocusReason);
     sendKey(stencils, Qt::Key_Down);
     StencilController* stencil = m_window->stencil();
@@ -461,14 +482,18 @@ void StampsSmokeTest::checkStencilDrag() {
     stencil->fitToView();
 }
 
-// WCAG 2.5.7 and PRD §5 (all commands by keyboard): the Stencils panel's Position X/Y,
-// Angle and Scale boxes show the placement the drags left, and the arrow keys in them
-// move, turn and scale the stencil by their steps.
+// WCAG 2.5.7 and PRD §5 (all commands by keyboard): the Properties panel's Stencil section's
+// Position X/Y, Angle and Scale boxes show the placement the drags left, and the arrow keys in
+// them move, turn and scale the stencil by their steps.
 void StampsSmokeTest::checkStencilKeyboard(const sculpt::StencilPlacement& dragged) {
     StencilController* stencil = m_window->stencil();
-    StencilDock* dock = m_window->stencilDock();
-    dock->raise(); // behind the Stamps tab its boxes take no keys
+    PropertiesDock* properties = m_window->propertiesDock();
+    CollapsibleSection* section = properties->section(PropertiesDock::Section::Stencil);
+    const bool expanded = section->isExpanded();
+    properties->show();
+    section->setExpanded(true); // collapsed by default
     pump(50);
+    StencilSection* dock = properties->stencil();
     struct Field {
         QDoubleSpinBox* box;
         double shown;     // what the box must show now
@@ -507,6 +532,7 @@ void StampsSmokeTest::checkStencilKeyboard(const sculpt::StencilPlacement& dragg
         moved << QStringLiteral("%1 %2 -> %3").arg(name).arg(before).arg(now);
     }
     m_notes << QStringLiteral("stencil keyboard: %1").arg(moved.join(QStringLiteral(", ")));
+    section->setExpanded(expanded);
     // The keys of the next steps go to the viewport again, with Stamps in front as before.
     m_window->stampDock()->raise();
     m_window->activateWindow();

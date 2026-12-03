@@ -176,7 +176,7 @@ These have no key until you give them one in Preferences > Hotkeys.
 - **Sculpt > Stencil:** Fit Stencil to View
 - **Paint:** Paint Brush, Airbrush, Dry Brush, Clone, Projection, Paint Erase, Set Up Channel, New Paint Layer, Duplicate Paint Layer, Delete Paint Layer, Merge Paint Layer Down, Move Paint Layer Up, Move Paint Layer Down, Rename Paint Layer
 - **View:** Ground Plane
-- **Windows:** Objects Panel, Layers Panel, Sculpt Tools Panel, Paint Tools Panel, Paint Layers Panel, Falloff Panel, Stamps Panel, Stencils Panel, Brush Presets Panel, Material Panel, Lights Panel, UV Layout Panel, Camera Panel, Close Panel
+- **Windows:** Objects Panel, Layers Panel, Properties Panel, Sculpt Tools Panel, Paint Tools Panel, Paint Layers Panel, Falloff Panel, Stamps Panel, Stencils Panel, Brush Presets Panel, Material Panel, Lights Panel, UV Layout Panel, Camera Panel, Close Panel
 - **Windows > Layout:** Sculpting, Painting, Custom, Save Layout as Custom, Reset Layout
 - **Help:** Hotkeys, Start Tutorial
 

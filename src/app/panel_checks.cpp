@@ -26,8 +26,9 @@ struct PanelCommand {
 constexpr PanelCommand kPanels[] = {
     {"window.objectsPanel", "dock.objects"},
     {"window.layersPanel", "dock.layers"},
+    {"window.propertiesPanel", "dock.properties"},
     {"window.sculptToolsPanel", "dock.sculptTools"},
-    {"window.falloffPanel", "dock.falloff"},
+    {"window.falloffPanel", "dock.properties"}, // its Falloff section (main_window_alphas.cpp)
     {"window.stampsPanel", "dock.stamps"},
     {"window.stencilsPanel", "dock.stencils"},
     {"window.brushPresetsPanel", "dock.brushPresets"},

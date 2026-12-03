@@ -2,6 +2,7 @@
 
 #include "app/preferences/app_preferences.h"
 #include "core/scene/camera.h"
+#include "sculpt/alpha_library.h"
 
 #include <QMainWindow>
 #include <QPointer>
@@ -28,7 +29,6 @@ class DisplacementImportController;
 class ExportController;
 class RemeshController;
 class ExtractMapsController;
-class FalloffDock;
 class FreezeController;
 class GuideController;
 class HelpBrowser;
@@ -47,6 +47,7 @@ class PaintLayersDock;
 class PaintToolsDock;
 class PointerInputRecorder;
 class PresetDock;
+class PropertiesDock;
 class ProjectController;
 class RecoveryDialog;
 class RecoverySession;
@@ -69,11 +70,12 @@ class VulkanViewport;
 //
 // Dock layout (arrangeDocks, layout_presets.h; MUDBOX_PARITY §1): the tool tray, one tab
 // group in the bottom area under the viewport (Sculpt Tools, Paint Tools, Stamps, Stencils,
-// Falloff, Brush Presets, Material), and the right column, full height (Layers, Paint Layers
-// and Objects; Tutorial, Camera, Lights, UV Layout and Tablet Diagnostics open there). Tab
-// bars are above their panels. Windows > Layout chooses Sculpting, Painting or Custom; every
-// panel stays one Windows menu command away. In a narrow window the right column gives way to
-// the viewport (main_window_layout.cpp): its tab bar scrolls, wide panels scroll sideways and
+// Brush Presets, Material), and the right column, full height: Properties (the active tool's
+// settings, properties_dock.h) on top, the Tutorial under it while it runs, then Layers, Paint
+// Layers and Objects as tabs (Camera, Lights, UV Layout and Tablet Diagnostics open there). Tab
+// bars are above their panels and show whole labels (childEvent). Windows > Layout chooses Sculpting,
+// Painting or Custom; every panel stays one Windows menu command away. In a narrow window the right column
+// gives way to the viewport (main_window_layout.cpp): its tab bar scrolls, wide panels scroll sideways and
 // the Sculpt Tools tray reflows.
 //
 // Every command is a QAction with a stable object name (e.g. "view.wireframe")
@@ -111,7 +113,7 @@ class MainWindow final : public QMainWindow {
     PointerInputRecorder* pointerInput() const { return m_pointerInput; }
     TabletDock* tabletDock() const { return m_tabletDock; }
     ObjectsDock* objectsDock() const { return m_objectsDock; }
-    FalloffDock* falloffDock() const { return m_falloffDock; }
+    PropertiesDock* propertiesDock() const { return m_propertiesDock; }
     LevelController* levels() const { return m_levels; }
     StrokeController* strokes() const { return m_strokes; }
     SymmetryController* symmetry() const { return m_symmetry; }
@@ -209,6 +211,12 @@ class MainWindow final : public QMainWindow {
     // main_window_paint.cpp: the Paint menu, the Paint Tools and Paint Layers panels
     // (MUDBOX_PARITY §7, §9, PRD M4, ADR-019). After the material panels.
     void createPaintPanels(QMenu* viewMenu);
+    // main_window_alphas.cpp: the Properties panel (properties_dock.h). After the paint panels.
+    void createPropertiesPanel();
+    // The Stamp or Stencil thumbnail button of the Properties panel: the library to choose from,
+    // now the Stamps or Stencils tray panel in front with the focus in its list (one place, so
+    // the libraries' popup can take its part later).
+    void chooseAlpha(sculpt::AlphaKind kind);
     // main_window_project.cpp: File > New, Open, Open Recent, Save, Save As and Export, and
     // Mesh > Extract Texture Maps (MUDBOX_PARITY §1, §6, §12, ADR-020, ADR-021).
     void createProjectCommands(QMenu* fileMenu);
@@ -261,7 +269,11 @@ class MainWindow final : public QMainWindow {
     StrokeController* m_strokes = nullptr;
     SymmetryController* m_symmetry = nullptr;
     BrushDock* m_brushDock = nullptr;
-    FalloffDock* m_falloffDock = nullptr;
+    PropertiesDock* m_propertiesDock = nullptr;
+    QWidget* m_symmetryPanel = nullptr;          // the Mirror section, until Properties takes it
+    QAction* m_showStencilAction = nullptr;      // §8 Q
+    QAction* m_transformStencilAction = nullptr; // §8 S
+    QAction* m_setUpChannelAction = nullptr;
     LayerController* m_layerController = nullptr;
     FreezeController* m_freeze = nullptr;
     LayersDock* m_layersDock = nullptr;

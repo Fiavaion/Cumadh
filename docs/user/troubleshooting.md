@@ -27,8 +27,8 @@ check the log file (below).
    **Tablet API**. **Windows Ink** is the default and works with most tablets. **Wintab** suits
    older Wacom-compatible drivers and needs the tablet maker's driver installed; if Wintab
    cannot start, Cumadh says so and keeps using Windows Ink.
-3. Check the pressure curve: the **Falloff** panel's **Strength on pressure** and **Size on
-   pressure** curves only act when their boxes are ticked.
+3. Check the pressure curve: the **Strength on pressure** and **Size on pressure** curves in
+   the Falloff section of the **Properties** panel only act when their boxes are ticked.
 4. In Wacom's own settings, make sure Windows Ink is turned on for Cumadh if you use Windows Ink.
 
 ## The model is slow to sculpt

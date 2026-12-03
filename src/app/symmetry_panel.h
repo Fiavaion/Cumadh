@@ -1,7 +1,7 @@
 #pragma once
 
-// The Mirror section of the Sculpt Tools panel and the Sculpt menu's Mirror submenu
-// (MUDBOX_PARITY §3 common property "Mirror (Off/X/Y/Z/Local/Tangent/Topological)",
+// The Mirror section of the Properties panel (properties_dock.h) and the Sculpt menu's Mirror
+// submenu (MUDBOX_PARITY §3 common property "Mirror (Off/X/Y/Z/Local/Tangent/Topological)",
 // §8 "X / Y / Z mirror axis toggles"; symmetry_controller.h).
 //
 // The submenu holds one checkable command per Mirror choice (World X, Y and Z have the

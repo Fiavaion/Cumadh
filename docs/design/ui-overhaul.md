@@ -66,7 +66,8 @@ their remapping, the menus' commands, i18n, keyboard reach.
 Keeps MUDBOX_PARITY §1 to the letter, and adds the patterns above where §1 is silent.
 
 - **Bottom tray** (full width under the viewport), tabs on top: **Sculpt Tools**, **Paint
-  Tools**, **Stamps**, **Stencils**, **Falloff**, **Brush Presets**, **Materials**. Tools are
+  Tools**, **Stamps**, **Stencils**, **Brush Presets**, **Materials** (Falloff was here in the
+  first draft; from S2 its curve editor lives in Properties, so the tray has no Falloff tab). Tools are
   icon + label tiles in one row that scrolls sideways; libraries are thumbnail grids with a
   search box, Favourites and Recent first. The tray's height is one row of tiles (about
   110 px), resizable.

@@ -1,6 +1,6 @@
 #pragma once
 
-// Checks of the Sculpt Tools and Falloff panels, run by `cumadh --smoke-nav` with the other
+// Checks of the Properties panel (properties_dock.h), run by `cumadh --smoke-nav` with the other
 // UI checks (smoke_ui_checks.h; .claude/rules/accessibility.md).
 //
 // checkMnemonicFocusInView: with the window short enough that the panels scroll, every
@@ -9,8 +9,8 @@
 // panel's visible area and under no other dock (scroll_focus.h). At least one of them
 // must have needed a scroll, or the check proved nothing.
 //
-// checkStrokeSettings: the Sculpt Tools panel's Dab spacing, Steady stroke, String
-// length and Stroke smoothing controls (MUDBOX_PARITY §3, PRD M2) are Tab stops with
+// checkStrokeSettings: the Properties panel's Dab spacing (Brush section), Steady stroke,
+// String length and Stroke smoothing controls (Stroke section) (MUDBOX_PARITY §3, PRD M2) are Tab stops with
 // names, set the current brush's preset, and follow the brush when it changes (each
 // brush keeps its own).
 

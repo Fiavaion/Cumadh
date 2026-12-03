@@ -4,6 +4,9 @@
 #include "app/level_controller.h"
 #include "app/main_window.h"
 #include "app/project_controller.h"
+#include "app/properties/brush_section.h"
+#include "app/properties/collapsible_section.h"
+#include "app/properties_dock.h"
 #include "app/stroke_controller.h"
 #include "app/symmetry_controller.h"
 #include "app/viewport/vulkan_viewport.h"
@@ -67,9 +70,7 @@ void checkPageKeysAfterSliderClick(MainWindow* window, QDockWidget* dock, const 
     QAction* stepUp = window->hotkeys()->action(QStringLiteral("mesh.stepUp"));
     QSlider* strength = nullptr;
     for (QSlider* slider : dock->findChildren<QSlider*>()) {
-        if (slider->isVisible() &&
-            slider->accessibleName() ==
-                QCoreApplication::translate("cumadh::app::BrushDock", "Brush strength")) {
+        if (slider->isVisible() && slider->accessibleName() == BrushSection::tr("Brush strength")) {
             strength = slider;
             break;
         }
@@ -230,9 +231,16 @@ void checkHotkeysAfterPanelClick(MainWindow* window, QStringList& notes, QString
         failures << QStringLiteral("%1: the keys started a stroke or changed the scene").arg(where);
     }
 
-    // A clicked spin box takes what is typed: digits (1..9 recall camera bookmarks) and B.
+    // A clicked spin box takes what is typed: digits (1..9 recall camera bookmarks) and B. The
+    // size box and the Strength slider are the Properties panel's Brush section's.
+    PropertiesDock* properties = window->propertiesDock();
+    CollapsibleSection* brushSection = properties->section(PropertiesDock::Section::Brush);
+    const bool brushExpanded = brushSection->isExpanded();
+    properties->show();
+    brushSection->setExpanded(true);
+    settle();
     QSpinBox* size = nullptr;
-    for (QSpinBox* box : dock->findChildren<QSpinBox*>()) {
+    for (QSpinBox* box : properties->findChildren<QSpinBox*>()) {
         if (box->isVisible() && box->value() == static_cast<int>(strokes->activePreset().size)) {
             size = box;
             break;
@@ -271,7 +279,8 @@ void checkHotkeysAfterPanelClick(MainWindow* window, QStringList& notes, QString
         }
         strokes->setSize(sizeBefore);
     }
-    checkPageKeysAfterSliderClick(window, dock, where, failures);
+    checkPageKeysAfterSliderClick(window, properties, where, failures);
+    brushSection->setExpanded(brushExpanded);
     QObject::disconnect(counting);
     if (QWidget* central = window->centralWidget()) {
         central->setFocus(Qt::OtherFocusReason); // the steps after this send keys to the viewport
@@ -279,8 +288,8 @@ void checkHotkeysAfterPanelClick(MainWindow* window, QStringList& notes, QString
     settle();
     notes << QStringLiteral(
                  "%1: B, W, X reached their commands from a focused tray button; 7, 3, B went into "
-                 "the size box; Page Down/Up stepped the level from the clicked Strength slider, Left "
-                 "moved it")
+                 "the Properties size box; Page Down/Up stepped the level from its clicked Strength "
+                 "slider, Left moved it")
                  .arg(where);
 }
 

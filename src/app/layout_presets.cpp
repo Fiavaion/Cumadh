@@ -9,6 +9,7 @@
 #include <QMainWindow>
 #include <QMenu>
 #include <QSettings>
+#include <QTimer>
 
 #include <algorithm>
 namespace cumadh::app {
@@ -16,6 +17,11 @@ namespace {
 
 // The tool tray's height in the built-in presets, as a share of the window's height.
 constexpr int kTrayPercent = 28;
+// The right column's shares, top to bottom: Properties and the tab group; with the Tutorial
+// shown, Properties, the Tutorial and the tab group.
+constexpr int kPropertiesPercent = 55;
+constexpr int kPropertiesWithTutorialPercent = 40;
+constexpr int kTutorialPercent = 25;
 
 const char* presetName(LayoutPresets::Preset preset) {
     switch (preset) {
@@ -39,11 +45,11 @@ LayoutPresets::Preset presetFromName(const QString& name) {
 } // namespace
 
 std::vector<QDockWidget*> LayoutPresets::Docks::tray() const {
-    return {sculptTools, paintTools, stamps, stencils, falloff, brushPresets, material};
+    return {sculptTools, paintTools, stamps, stencils, brushPresets, material};
 }
 
 std::vector<QDockWidget*> LayoutPresets::Docks::column() const {
-    return {layers, paintLayers, objects, tutorial, camera, lights, uvLayout, tablet};
+    return {layers, paintLayers, objects, camera, lights, uvLayout, tablet};
 }
 
 QString LayoutPresets::presetKey() { return QStringLiteral("layout/preset"); }
@@ -53,6 +59,10 @@ QString LayoutPresets::windowKey() { return QStringLiteral("layout/window"); }
 LayoutPresets::LayoutPresets(QMainWindow* window, const Docks& docks)
     : QObject(window), m_window(window), m_docks(docks) {
     arrange(Preset::Sculpting, true);
+    // The Tutorial opening or closing shares the right column out again, once the main window's
+    // layout has placed it.
+    connect(m_docks.tutorial, &QDockWidget::visibilityChanged, this,
+            [this] { QTimer::singleShot(0, this, &LayoutPresets::balanceColumn); });
 }
 
 void LayoutPresets::addCommands(QMenu* windowsMenu, const CommandFactory& addCommand) {
@@ -107,12 +117,17 @@ void LayoutPresets::arrange(Preset preset, bool closeOthers) {
         }
     };
     place(Qt::BottomDockWidgetArea, m_docks.tray());
+    // The right column top to bottom: Properties, then the tab group (each addDockWidget into an
+    // area puts the dock last in it), then the Tutorial split in between, under Properties.
+    place(Qt::RightDockWidgetArea, {m_docks.properties});
     place(Qt::RightDockWidgetArea, m_docks.column());
+    m_docks.tutorial->setFloating(false);
+    m_window->splitDockWidget(m_docks.properties, m_docks.tutorial, Qt::Vertical);
 
     // The preset's own panels are always open.
     for (QDockWidget* dock :
-         {m_docks.sculptTools, m_docks.paintTools, m_docks.stamps, m_docks.stencils, m_docks.falloff,
-          m_docks.brushPresets, m_docks.layers, m_docks.paintLayers, m_docks.objects}) {
+         {m_docks.sculptTools, m_docks.paintTools, m_docks.stamps, m_docks.stencils, m_docks.brushPresets,
+          m_docks.properties, m_docks.layers, m_docks.paintLayers, m_docks.objects}) {
         dock->show();
     }
     if (painting) {
@@ -132,9 +147,28 @@ void LayoutPresets::arrange(Preset preset, bool closeOthers) {
     const int trayHeight =
         std::max(m_docks.sculptTools->minimumSizeHint().height(), m_window->height() * kTrayPercent / 100);
     m_window->resizeDocks({m_docks.sculptTools}, {trayHeight}, Qt::Vertical);
-    // A running tutorial's panel stays in front (QA 2026-10: P at step 7 hid the step).
+    balanceColumn();
+}
+
+void LayoutPresets::balanceColumn() {
+    // Properties takes the larger part of the right column: it holds the most controls. Only
+    // while all three are docked there (not in a Custom layout that moved them).
+    for (QDockWidget* dock : {m_docks.properties, m_docks.tutorial, m_docks.layers}) {
+        if (dock->isFloating() || m_window->dockWidgetArea(dock) != Qt::RightDockWidgetArea) {
+            return;
+        }
+    }
+    const int column = m_window->height();
     if (m_docks.tutorial->isVisibleTo(m_window)) {
-        m_docks.tutorial->raise();
+        const int rest = 100 - kPropertiesWithTutorialPercent - kTutorialPercent;
+        m_window->resizeDocks({m_docks.properties, m_docks.tutorial, m_docks.layers},
+                              {column * kPropertiesWithTutorialPercent / 100, column * kTutorialPercent / 100,
+                               column * rest / 100},
+                              Qt::Vertical);
+    } else {
+        m_window->resizeDocks({m_docks.properties, m_docks.layers},
+                              {column * kPropertiesPercent / 100, column * (100 - kPropertiesPercent) / 100},
+                              Qt::Vertical);
     }
 }
 

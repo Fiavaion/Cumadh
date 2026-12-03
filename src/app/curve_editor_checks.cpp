@@ -1,8 +1,10 @@
 #include "app/curve_editor_checks.h"
 
 #include "app/curve_editor.h"
-#include "app/falloff_dock.h"
 #include "app/main_window.h"
+#include "app/properties/collapsible_section.h"
+#include "app/properties/falloff_section.h"
+#include "app/properties_dock.h"
 #include "app/stroke_controller.h"
 
 #include <QAccessible>
@@ -44,15 +46,18 @@ void recordEvent(QAccessibleEvent* event) {
 
 void checkCurveEditorKeyboard(MainWindow* window, const QString& outputDirectory, QStringList& notes,
                               QStringList& failures) {
-    FalloffDock* dock = window->falloffDock();
+    // The Properties panel's Falloff section, expanded (it is by default; the user may not have).
+    PropertiesDock* properties = window->propertiesDock();
+    FalloffSection* dock = properties->falloff();
     CurveEditor* editor = dock->editor();
     StrokeController* strokes = window->strokes();
     const auto fail = [&failures](const QString& what) {
         failures << QStringLiteral("curve editor: ") + what;
     };
 
-    dock->show();
-    dock->raise();
+    properties->show();
+    properties->raise();
+    properties->section(PropertiesDock::Section::Falloff)->setExpanded(true);
     window->activateWindow();
     dock->curveChooser()->setCurrentIndex(0); // the falloff
     const sculpt::FalloffCurve original = strokes->preset(strokes->brush()).falloff;
@@ -163,7 +168,7 @@ void checkCurveEditorKeyboard(MainWindow* window, const QString& outputDirectory
 }
 
 QString checkFalloffPreview(MainWindow* window, QString& note) {
-    FalloffDock* dock = window->falloffDock();
+    FalloffSection* dock = window->propertiesDock()->falloff();
     CurveEditor* editor = dock->editor();
     dock->curveChooser()->setCurrentIndex(0); // the falloff, which has the disc
     const sculpt::FalloffCurve curve = editor->curve();

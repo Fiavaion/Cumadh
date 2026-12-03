@@ -1,6 +1,6 @@
 #pragma once
 
-// Keyboard-only operation of the Falloff panel's curve editor (curve_editor.h), run by
+// Keyboard-only operation of the Properties panel's Falloff curve editor (curve_editor.h), run by
 // `cumadh --smoke-nav` with the other UI checks (smoke_ui_checks.h;
 // .claude/rules/accessibility.md "operable by keyboard alone ... no traps"): key
 // presses sent through Qt's event path select, move, add and delete points, the edits

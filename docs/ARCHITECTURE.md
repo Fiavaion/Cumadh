@@ -153,7 +153,8 @@ direction in world space (`WorldDab`).
 Presets: Mudbox defaults (see `MUDBOX_PARITY.md` §4). The curve editor widget in
 `app/` edits the same struct used by sculpt and paint. As built (M2 slice 6):
 `app/curve_editor.h` (`CurveEditor`, keyboard-operable, a QAccessible Chart with a
-summary) in the Falloff panel (`app/falloff_dock.h`), which edits the current brush's
+summary) in the Properties panel's Falloff section (`app/properties/falloff_section.h`;
+the Falloff panel until UI overhaul S2), which edits the current brush's
 falloff and its Strength / Size on Pressure curves (the same type) through the
 `StrokeController`; curves are kept per brush for the session.
 

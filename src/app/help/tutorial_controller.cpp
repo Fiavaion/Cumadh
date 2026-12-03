@@ -37,7 +37,7 @@ bool differs(float a, float b, float tolerance) { return std::abs(a - b) > toler
 TutorialController::TutorialController(MainWindow* window) : QObject(window), m_window(window) {
     m_clock.start();
     m_dock = new TutorialDock(this, window);
-    // In the right column's tab group, where the layout presets keep it (layout_presets.h).
+    // In the right column under Properties, where the layout presets keep it (layout_presets.h).
     window->addDockWidget(Qt::RightDockWidgetArea, m_dock);
     m_dock->hide();
 
