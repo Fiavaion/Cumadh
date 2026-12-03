@@ -14,8 +14,8 @@ test, assets/README.md) | 15 test cases, 863 assertions, all pass. MSI rebuilt f
 was built without HarfBuzz (`default-features: false`), and then Qt drops private-use
 characters, so every Windows 11 style icon (Segoe Fluent Icons glyphs) was blank: submenu,
 combo and spin arrows, menu ticks, tree expanders, dock buttons. CI's prebuilt Qt has it.
-Owner approved (vcpkg.json): qtbase `harfbuzz` on Windows, the harfbuzz port without its
-FreeType default; RESEARCH licence row; harfbuzz's licence text in the installer. New check in
+Owner approved (vcpkg.json): qtbase `harfbuzz` on Windows, which brings FreeType (and brotli,
+bzip2) there too; RESEARCH licence rows; their licence texts in the installer. New check in
 the keyboard-UI smokes: a checked submenu item draws its tick and arrow (17 and 14 px).
 LESSON-BUILD-038. `ctest -R` hotkeys doc, smoke, smoke_nav, smoke_tutorial | uncommitted
 (vcpkg.json, cmake/CumadhInstall.cmake, src/app/smoke_ui_checks.cpp, docs) | 4 of 4 pass;

@@ -75,14 +75,15 @@ install(FILES "${PROJECT_SOURCE_DIR}/LICENSE"
 # A port missing from the triplet is skipped. The macOS and Linux additions come from the
 # dependency survey, not yet from a built package (TD-037).
 set(cumadh_vcpkg_runtime_ports
-  qtbase double-conversion pcre2 md4c zlib libpng harfbuzz               # Qt and its libraries
+  qtbase double-conversion pcre2 md4c zlib libpng                        # Qt and its libraries
+  harfbuzz freetype brotli bzip2                    # Qt's text shaping (HarfBuzz pulls in FreeType)
   openimageio openexr imath openjph libdeflate libjpeg-turbo libspng tiff # image files
   opencolorio expat yaml-cpp pystring robin-map                          # OpenImageIO's
   minizip-ng spdlog fmt opensubdiv mikktspace fast-float eigen3
   vulkan-headers vulkan-memory-allocator)
 if(NOT WIN32)
   # What vcpkg's Qt also pulls in on macOS and Linux (RESEARCH §5, transitive table).
-  list(APPEND cumadh_vcpkg_runtime_ports libb2 freetype fontconfig brotli bzip2 libuuid sse2neon)
+  list(APPEND cumadh_vcpkg_runtime_ports libb2 fontconfig libuuid sse2neon)
 endif()
 if(DEFINED VCPKG_INSTALLED_DIR AND DEFINED VCPKG_TARGET_TRIPLET)
   foreach(port IN LISTS cumadh_vcpkg_runtime_ports)
