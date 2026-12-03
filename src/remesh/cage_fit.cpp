@@ -99,6 +99,63 @@ class LimitStencil {
 
 } // namespace
 
+uint32_t undoFolds(Mesh& mesh, const Adjacency& adjacency, std::span<const Vec3> before) {
+    std::vector<Vec3> faceNormals(mesh.faceCount());
+    for (uint32_t f = 0; f < mesh.faceCount(); ++f) {
+        faceNormals[f] = polygonNormalTimesTwoArea(mesh, before, f);
+    }
+    uint32_t undone = 0;
+    const auto undo = [&](uint32_t f) {
+        bool any = false;
+        for (const uint32_t v : mesh.faceVertices(f)) {
+            if (mesh.positions[v] != before[v]) {
+                mesh.positions[v] = before[v];
+                ++undone;
+                any = true;
+            }
+        }
+        return any;
+    };
+    // A corner of face f that was convex and is not (its two edges turn against the face's
+    // normal): Catmull-Clark folds a quad with a reflex corner.
+    const auto corner = [&](std::span<const Vec3> p, std::span<const uint32_t> c, std::size_t i,
+                            Vec3 normal) {
+        const Vec3 at = p[c[i]];
+        return dot(cross(p[c[(i + 1) % c.size()]] - at, p[c[(i + c.size() - 1) % c.size()]] - at), normal);
+    };
+    const auto concave = [&](uint32_t f) {
+        const std::span<const uint32_t> c = mesh.faceVertices(f);
+        const Vec3 normal = polygonNormalTimesTwoArea(mesh, f);
+        for (std::size_t i = 0; i < c.size(); ++i) {
+            if (corner(mesh.positions, c, i, normal) < 0.0f && corner(before, c, i, faceNormals[f]) >= 0.0f) {
+                return true;
+            }
+        }
+        return false;
+    };
+    // Until a pass undoes nothing: an undo only puts vertices back where they were, so each
+    // pass that undoes anything leaves fewer moved, and the loop ends. A bounded number of
+    // passes could stop with the faces beside the last vertices put back still folded.
+    for (bool again = true; again;) {
+        again = false;
+        for (uint32_t f = 0; f < mesh.faceCount(); ++f) {
+            if (dot(polygonNormalTimesTwoArea(mesh, f), faceNormals[f]) < 0.0f || concave(f)) {
+                again = undo(f) || again;
+            }
+        }
+        for (uint32_t e = 0; e < adjacency.edges.size(); ++e) {
+            const std::span<const uint32_t> faces = adjacency.facesAroundEdge(e);
+            if (faces.size() == 2 && dot(faceNormals[faces[0]], faceNormals[faces[1]]) >= 0.0f &&
+                dot(polygonNormalTimesTwoArea(mesh, faces[0]), polygonNormalTimesTwoArea(mesh, faces[1])) <
+                    0.0f) {
+                again = undo(faces[0]) || again;
+                again = undo(faces[1]) || again;
+            }
+        }
+    }
+    return undone;
+}
+
 std::vector<Vec3> limitPositions(const Mesh& mesh, std::span<const Vec3> positions) {
     LimitStencil stencil(mesh, positions);
     std::vector<Vec3> limits;
@@ -193,7 +250,6 @@ CageFit fitCage(Mesh& base, const Mesh& surface, const CageFitOptions& options) 
         }
         return largest;
     };
-    std::vector<Vec3> faceNormals(base.faceCount());
     for (uint32_t round = 0; round < kCageFitRounds; ++round) {
         const double largest = differences();
         if (largest < 0.0) {
@@ -201,9 +257,6 @@ CageFit fitCage(Mesh& base, const Mesh& surface, const CageFitOptions& options) 
         }
         if (round == 0) {
             fit.distanceBefore = largest;
-        }
-        for (uint32_t f = 0; f < base.faceCount(); ++f) {
-            faceNormals[f] = polygonNormalTimesTwoArea(base, f);
         }
         const std::vector<Vec3> before = base.positions;
         for (uint32_t v = 0; v < count; ++v) {
@@ -219,59 +272,7 @@ CageFit fitCage(Mesh& base, const Mesh& surface, const CageFitOptions& options) 
             }
             base.positions[v] += move;
         }
-        // Undo the moves of any face turned over or given a reflex corner, or of the two faces
-        // of an edge folded (their normals more than 90 degrees apart) that was not before,
-        // until none is.
-        const auto undo = [&](uint32_t f) {
-            bool any = false;
-            for (const uint32_t v : base.faceVertices(f)) {
-                if (base.positions[v] != before[v]) {
-                    base.positions[v] = before[v];
-                    ++fit.undone;
-                    any = true;
-                }
-            }
-            return any;
-        };
-        // A corner of face f that was convex and is not (its two edges turn against the
-        // face's normal): Catmull-Clark folds a quad with a reflex corner.
-        const auto corner = [&](const std::vector<Vec3>& p, std::span<const uint32_t> c, std::size_t i,
-                                Vec3 normal) {
-            const Vec3 at = p[c[i]];
-            return dot(cross(p[c[(i + 1) % c.size()]] - at, p[c[(i + c.size() - 1) % c.size()]] - at),
-                       normal);
-        };
-        const auto concave = [&](uint32_t f) {
-            const std::span<const uint32_t> c = base.faceVertices(f);
-            const Vec3 normal = polygonNormalTimesTwoArea(base, f);
-            for (std::size_t i = 0; i < c.size(); ++i) {
-                if (corner(base.positions, c, i, normal) < 0.0f &&
-                    corner(before, c, i, faceNormals[f]) >= 0.0f) {
-                    return true;
-                }
-            }
-            return false;
-        };
-        for (int pass = 0; pass < 8; ++pass) {
-            bool undone = false;
-            for (uint32_t f = 0; f < base.faceCount(); ++f) {
-                if (dot(polygonNormalTimesTwoArea(base, f), faceNormals[f]) < 0.0f || concave(f)) {
-                    undone = undo(f) || undone;
-                }
-            }
-            for (uint32_t e = 0; e < adjacency.edges.size(); ++e) {
-                const std::span<const uint32_t> faces = adjacency.facesAroundEdge(e);
-                if (faces.size() == 2 && dot(faceNormals[faces[0]], faceNormals[faces[1]]) >= 0.0f &&
-                    dot(polygonNormalTimesTwoArea(base, faces[0]),
-                        polygonNormalTimesTwoArea(base, faces[1])) < 0.0f) {
-                    undone = undo(faces[0]) || undone;
-                    undone = undo(faces[1]) || undone;
-                }
-            }
-            if (!undone) {
-                break;
-            }
-        }
+        fit.undone += undoFolds(base, adjacency, before);
         for (uint32_t v = 0; v < count; ++v) {
             moved[v] = moved[v] || base.positions[v] != before[v];
         }

@@ -22,6 +22,7 @@
 // mirror plane, an open-border vertex on the plane (the symmetry cut) moves
 // along the plane only, so the halves still weld.
 
+#include "core/mesh/adjacency.h"
 #include "core/mesh/mesh.h"
 #include "remesh/remesh_options.h"
 
@@ -52,6 +53,12 @@ struct CageFit {
 // The limit positions of `mesh`'s vertices at `positions` (see above). Empty when OpenSubdiv
 // refuses the topology.
 std::vector<Vec3> limitPositions(const Mesh& mesh, std::span<const Vec3> positions);
+
+// The fit's undo (see above): every face of `mesh` (`adjacency` its own) that its moves from
+// `before` turn over, give a reflex corner it did not have, or fold against a neighbour it
+// was not folded against has its vertices put back at `before`, until no face is so.
+// Returns the vertex moves undone.
+uint32_t undoFolds(Mesh& mesh, const Adjacency& adjacency, std::span<const Vec3> before);
 
 // Fits `base` to `surface` (see above).
 CageFit fitCage(Mesh& base, const Mesh& surface, const CageFitOptions& options);

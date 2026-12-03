@@ -127,3 +127,29 @@ TEST_CASE("The cage fit holds open borders, and keeps a symmetry cut on its plan
     }
     CHECK(moved > 0); // the cut moves, along the plane
 }
+
+TEST_CASE("The cage fit's undo goes on until no folded face is left, however long the chain", "[remesh]") {
+    // A strip of 40 quads along x, all but its last column moved 1.5 quads to +x: only the
+    // last quad turns over. Putting its vertices back turns over the one before it, and so
+    // on down the strip: a chain of 40 folds, each found only once the one after it is undone.
+    constexpr uint32_t kQuads = 40;
+    Mesh strip;
+    for (uint32_t i = 0; i <= kQuads; ++i) {
+        strip.positions.push_back({static_cast<float>(i), 0.0f, 0.0f});
+        strip.positions.push_back({static_cast<float>(i), 1.0f, 0.0f});
+    }
+    for (uint32_t i = 0; i < kQuads; ++i) {
+        strip.addFace({2 * i, 2 * i + 2, 2 * i + 3, 2 * i + 1});
+    }
+    const std::vector<Vec3> before = strip.positions;
+    for (uint32_t v = 0; v < 2 * kQuads; ++v) {
+        strip.positions[v].x += 1.5f;
+    }
+    const Adjacency adjacency = buildAdjacency(strip);
+    const uint32_t undone = undoFolds(strip, adjacency, before);
+    CHECK(undone == 2 * kQuads);
+    for (uint32_t f = 0; f < strip.faceCount(); ++f) {
+        CAPTURE(f);
+        CHECK(dot(polygonNormalTimesTwoArea(strip, f), polygonNormalTimesTwoArea(strip, before, f)) > 0.0f);
+    }
+}
