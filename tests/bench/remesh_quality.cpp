@@ -19,6 +19,13 @@
 // target, decimated when denser than pre-coarsening allows; remesh.cpp step 2, as for one
 // piece without symmetry) is from the source.
 //
+// A source coarser than the target (the plain cases) is measured against its smoothed copy,
+// the surface the remesh deliberately reprojects from (fix request C-002; remesh_quality.h):
+// there the F5 column is the smoothing's own distance from the user's level, reported apart
+// and not counted against §2. The srcFld column is the source's own folded edges, which the
+// fold target allows per level; guard and regFb the offsets reprojection's spike guard
+// replaced and the level vertices found by their region's nearest point (reproject.h).
+//
 // Never writes outside --output and --csv.
 
 #include "remesh_quality.h"
@@ -38,6 +45,7 @@
 #include <fstream>
 #include <map>
 #include <memory>
+#include <optional>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -181,7 +189,7 @@ CoarseLoss coarseLoss(const QualitySource& source, const remesh::RemeshOptions& 
     }
     const uint64_t coarse = static_cast<uint64_t>(options.coarseTrianglesPerQuad) * options.targetFaces;
     loss.triangles = remesh::triangleCount(surface);
-    if (coarse > 0 && loss.triangles > 4 * coarse) {
+    if (coarse > 0 && loss.triangles > coarse) {
         remesh::DecimateOptions decimation;
         decimation.targetTriangles = coarse;
         remesh::DecimateResult coarser = remesh::decimate(surface, decimation);
@@ -261,8 +269,15 @@ CaseResult runCase(const QualityCase& spec, const Settings& settings, const Reme
     }
     const Mesh source = std::move(*loaded);
     r.sourceFaces = source.faceCount();
-    const QualitySource indexed(source);
-    const std::vector<std::vector<Vec3>> curves = starterGuideCurves(spec.starter, indexed);
+    // Measured against the surface the remesh reprojects from (remesh_quality.h): a level
+    // coarser than the target is smoothed first, so its smoothed copy.
+    uint32_t smoothing = 0;
+    const Mesh reference = referenceSurface(source, settings.target, false, smoothing);
+    const QualitySource user(source);
+    const std::optional<QualitySource> smoothed =
+        smoothing > 0 ? std::optional<QualitySource>(std::in_place, reference) : std::nullopt;
+    const QualitySource& indexed = smoothed ? *smoothed : user;
+    const std::vector<std::vector<Vec3>> curves = starterGuideCurves(spec.starter, user);
     r.loadSeconds = since(loadStart);
 
     remesh::RemeshOptions options; // the Remesh dialog's defaults (remesh_dialog.cpp)
@@ -290,7 +305,7 @@ CaseResult runCase(const QualityCase& spec, const Settings& settings, const Reme
     r.ok = true;
     const auto measureStart = std::chrono::steady_clock::now();
     r.quality = measureRemesh(indexed, *result.mesh, curves);
-    r.coarse = coarseLoss(indexed, options);
+    r.coarse = coarseLoss(user, options);
     r.measureSeconds = since(measureStart);
     r.failures = targetFailures(r.quality, unguided, spec.guides);
     if (!settings.output.empty()) {
@@ -317,7 +332,8 @@ const char* kCsvHeader =
     "crease_spikes,folded_all,folded_top,flipped_all,flipped_top,samples,nearest_fallbacks,untangled,"
     "smoothing_steps,coarsened_triangles,f5_smoothing,f5_decimated,f5_triangles,f5_out_max,f5_out_mean,"
     "f5_back_max,f5_back_mean,guide_edges,guide_mean_deg,guide_aligned_share,singular_near,singular_far,"
-    "singular_vs_unguided,load_s,coarsen_s,quad_s,reproject_s,remesh_s,measure_s,failures";
+    "singular_vs_unguided,load_s,coarsen_s,quad_s,reproject_s,remesh_s,measure_s,source_folded,"
+    "folded_beyond_source,region_fallbacks,guarded_spikes,unwelded_seam,failures";
 
 std::string csvRow(const CaseResult& r, const Settings& s, const RemeshQuality* unguided) {
     const RemeshQuality& q = r.quality;
@@ -337,7 +353,7 @@ std::string csvRow(const CaseResult& r, const Settings& s, const RemeshQuality* 
         "4f,"
         "%.5f,%.4f,%.5f,%.4f,%llu,%llu,%llu,%llu,%llu,%llu,%llu,%llu,%llu,%u,%llu,%u,%d,%llu,%.4f,%.5f,%.4f,%"
         ".5f,"
-        "%zu,%.3f,%.4f,%llu,%llu,%.3f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,\"%s\"",
+        "%zu,%.3f,%.4f,%llu,%llu,%.3f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%llu,%llu,%llu,%llu,%llu,\"%s\"",
         r.spec.name.c_str(), r.spec.starter.c_str(), r.levelsAdded,
         static_cast<unsigned long long>(r.sourceFaces), s.target, r.spec.adaptive, r.spec.symmetry,
         r.spec.guides, r.ok, q.piecesIn, q.piecesOut, static_cast<unsigned long long>(q.baseFaces),
@@ -357,16 +373,21 @@ std::string csvRow(const CaseResult& r, const Settings& s, const RemeshQuality* 
         q.guides.alignment.edges, q.guides.alignment.meanDegrees, q.guides.alignment.alignedShare,
         static_cast<unsigned long long>(q.guides.singularitiesNear),
         static_cast<unsigned long long>(q.guides.singularitiesFar), ratio, r.loadSeconds, p.coarsenSeconds,
-        p.quadSeconds, p.reprojectSeconds, r.remeshSeconds, r.measureSeconds, failures.c_str());
+        p.quadSeconds, p.reprojectSeconds, r.remeshSeconds, r.measureSeconds,
+        static_cast<unsigned long long>(q.sourceFolded),
+        static_cast<unsigned long long>(q.foldedBeyondSource),
+        static_cast<unsigned long long>(p.regionFallbacks),
+        static_cast<unsigned long long>(p.reprojectSpikes), static_cast<unsigned long long>(p.unweldedSeam),
+        failures.c_str());
     return line;
 }
 
 void printHeader() {
     std::printf("%-16s %7s %6s %5s %5s %2s | %6s %6s %7s | %6s %7s | %5s %5s %6s %6s | %6s | %6s %6s | %5s "
-                "%5s %5s | %s\n",
+                "%5s %5s | %s | %6s %6s %6s\n",
                 "case", "source", "base", "quad%", "sing", "lv", "outMax", "bckMax", "vol%", "cageMx",
                 "cageVol", "spkO", "spkC", "fold", "flip", "F5max", "guideD", "sing/u", "quadS", "reprS",
-                "measS", "fails");
+                "measS", "fails", "srcFld", "guard", "regFb");
 }
 
 void printRow(const CaseResult& r, const RemeshQuality* unguided) {
@@ -382,7 +403,7 @@ void printRow(const CaseResult& r, const RemeshQuality* unguided) {
             : 0.0;
     std::printf(
         "%-16s %7llu %6llu %5.1f %5llu %2u | %6.3f %6.3f %7.3f | %6.3f %7.3f | %5llu %5llu %6llu %6llu | "
-        "%6.3f | %6.2f %6.2f | %5.1f %5.1f %5.1f | %zu\n",
+        "%6.3f | %6.2f %6.2f | %5.1f %5.1f %5.1f | %zu | %6llu %6llu %6llu\n",
         r.spec.name.c_str(), static_cast<unsigned long long>(r.sourceFaces),
         static_cast<unsigned long long>(q.baseFaces), 100.0 * q.quadShare,
         static_cast<unsigned long long>(q.singularities), q.levels, q.top.distance.outMax,
@@ -390,7 +411,10 @@ void printRow(const CaseResult& r, const RemeshQuality* unguided) {
         static_cast<unsigned long long>(q.offsetSpikes), static_cast<unsigned long long>(q.creaseSpikes),
         static_cast<unsigned long long>(q.foldedAll), static_cast<unsigned long long>(q.flippedAll),
         r.coarse.distance.max(), q.guides.measured ? q.guides.alignment.meanDegrees : 0.0, ratio,
-        r.report.quadSeconds, r.report.reprojectSeconds, r.measureSeconds, r.failures.size());
+        r.report.quadSeconds, r.report.reprojectSeconds, r.measureSeconds, r.failures.size(),
+        static_cast<unsigned long long>(q.sourceFolded),
+        static_cast<unsigned long long>(r.report.reprojectSpikes),
+        static_cast<unsigned long long>(r.report.regionFallbacks));
     std::fflush(stdout);
 }
 

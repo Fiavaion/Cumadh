@@ -21,11 +21,14 @@ void checkStarter(const char* starter, uint32_t target) {
     const std::optional<Mesh> source = loadStarter(starter, 0, added, error);
     INFO(error);
     REQUIRE(source.has_value());
-    const QualitySource indexed(*source);
-    remesh::RemeshSource remeshSource;
-    remeshSource.surface = *source;
     remesh::RemeshOptions options;
     options.targetFaces = target;
+    // Measured against the surface the remesh reprojects from (remesh_quality.h).
+    uint32_t smoothing = 0;
+    const Mesh reference = referenceSurface(*source, target, options.preserveSharpEdges, smoothing);
+    const QualitySource indexed(reference);
+    remesh::RemeshSource remeshSource;
+    remeshSource.surface = *source;
     const remesh::RemeshResult result = remesh::remeshSurface(remeshSource, options, {}, {});
     INFO(result.error);
     REQUIRE(result.ok);

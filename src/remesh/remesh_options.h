@@ -71,8 +71,8 @@ struct RemeshOptions {
     uint32_t levels = 0;
     // QuadriFlow's random seed: the same input, options and seed give the same mesh.
     uint32_t seed = 0;
-    // Pre-coarsening (ADR-024 amendment): a source of more than four times this many
-    // triangles per target quad is first decimated to this many (decimate.h, its open borders and,
+    // Pre-coarsening (ADR-024 amendment): a source of more than this many triangles per
+    // target quad is first decimated to this many (decimate.h, its open borders and,
     // with keepFrozenBoundary, the frozen region's border kept); QuadriFlow solves on the
     // coarser surface while reprojection still samples the full source. 0: never.
     uint32_t coarseTrianglesPerQuad = kCoarseTrianglesPerQuad;

@@ -176,6 +176,7 @@ QualitySource::QualitySource(const Mesh& surface) : mesh(&surface) {
         creaseEnd[adj.edges[e].v1] = 1;
     });
     pieces = countPieces(surface);
+    this->foldedEdges = remesh_test::foldedEdges(surface, adj);
 }
 
 uint32_t countPieces(const Mesh& mesh) {
@@ -302,6 +303,7 @@ RemeshQuality measureRemesh(const QualitySource& source, const MultiresMesh& mes
         const uint64_t folded = foldedEdges(level, adj);
         const uint64_t flipped = flippedFaces(source, level);
         q.foldedAll += folded;
+        q.foldedBeyondSource += folded > source.foldedEdges ? folded - source.foldedEdges : 0;
         q.flippedAll += flipped;
         if (k == mesh.highestLevel()) {
             q.foldedTop = folded;
@@ -319,6 +321,7 @@ RemeshQuality measureRemesh(const QualitySource& source, const MultiresMesh& mes
     q.nonManifoldEdges = stats.nonManifoldEdges;
     q.boundaryEdges = stats.boundaryEdges;
     q.piecesIn = source.pieces;
+    q.sourceFolded = source.foldedEdges;
     q.piecesOut = countPieces(base);
 
     // Singular interior base vertices, and the guide measures.
@@ -375,9 +378,14 @@ std::vector<std::string> targetFailures(const RemeshQuality& q, const RemeshQual
         fail("spikes %.0f (offset) + %.0f (crease)", static_cast<double>(q.offsetSpikes),
              static_cast<double>(q.creaseSpikes));
     }
-    if (q.foldedAll > 0) {
-        fail("folded edges %.0f over all levels (%.0f at the top)", static_cast<double>(q.foldedAll),
-             static_cast<double>(q.foldedTop));
+    if (q.foldedBeyondSource > 0) {
+        std::snprintf(
+            line, sizeof line,
+            "folded edges %.0f over all levels (%.0f at the top), %.0f beyond the source's own %.0f "
+            "per level",
+            static_cast<double>(q.foldedAll), static_cast<double>(q.foldedTop),
+            static_cast<double>(q.foldedBeyondSource), static_cast<double>(q.sourceFolded));
+        failures.emplace_back(line);
     }
     if (q.flippedAll > 0) {
         fail("flipped faces %.0f over all levels (%.0f at the top)", static_cast<double>(q.flippedAll),
@@ -391,6 +399,9 @@ std::vector<std::string> targetFailures(const RemeshQuality& q, const RemeshQual
     }
     if (q.quadShare < kMinQuadShare) {
         fail("quad share %.4f < %.2f", q.quadShare, kMinQuadShare);
+    }
+    if (q.piecesOut != q.piecesIn) {
+        fail("pieces %.0f out of %.0f in", static_cast<double>(q.piecesOut), static_cast<double>(q.piecesIn));
     }
     if (q.nonManifoldEdges > 0) {
         fail("non-manifold edges %.0f, limit %.0f", static_cast<double>(q.nonManifoldEdges), 0.0);
@@ -408,6 +419,22 @@ std::vector<std::string> targetFailures(const RemeshQuality& q, const RemeshQual
         }
     }
     return failures;
+}
+
+Mesh referenceSurface(const Mesh& source, uint32_t targetFaces, bool preserveSharpEdges, uint32_t& steps) {
+    // As remesh.cpp's step 2: Catmull-Clark steps until the surface has the target's faces.
+    Mesh surface = source;
+    steps = 0;
+    while (!preserveSharpEdges && steps < remesh::kMaxSmoothingSteps &&
+           remesh::quadEquivalent(surface) < targetFaces) {
+        SubdivisionResult finer = subdivide(surface, surface.positions);
+        if (!finer.ok()) {
+            break;
+        }
+        surface = std::move(finer.mesh);
+        ++steps;
+    }
+    return surface;
 }
 
 std::optional<Mesh> loadStarter(const std::string& file, uint64_t minFaces, uint32_t& levelsAdded,

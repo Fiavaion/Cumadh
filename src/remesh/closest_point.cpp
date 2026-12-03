@@ -1,5 +1,7 @@
 #include "remesh/closest_point.h"
 
+#include "core/mesh/raycast.h"
+
 #include <algorithm>
 #include <cmath>
 #include <utility>
@@ -128,6 +130,140 @@ ClosestPoint closestPoint(const LevelBvh& bvh, const Mesh& mesh, Vec3 p, float m
             }
         }
     }
+    if (best.found) {
+        best.distance = std::sqrt(bestSquared);
+    }
+    return best;
+}
+
+namespace {
+
+// Calls visit(face, fan, a, b, c, tri) for every fan triangle of a leaf whose box reaches
+// `region`'s sphere and that faces the region's way, depth first in node order (so the
+// order, and with the callers' tie-breaks the result, does not depend on anything else).
+// `prune(box distance squared to the centre, node bounds)` may skip more boxes.
+template <typename Prune, typename Visit>
+void forRegionTriangles(const LevelBvh& bvh, const Mesh& mesh, const SurfaceRegion& region, Prune&& prune,
+                        Visit&& visit) {
+    const std::vector<LevelBvh::Node>& nodes = bvh.nodes();
+    if (nodes.empty() || !(region.radius >= 0.0f)) {
+        return;
+    }
+    const float radiusSquared = region.radius * region.radius;
+    std::vector<uint32_t> stack;
+    stack.reserve(64);
+    stack.push_back(0u);
+    while (!stack.empty()) {
+        const uint32_t index = stack.back();
+        stack.pop_back();
+        const LevelBvh::Node& node = nodes[index];
+        if (boxDistanceSquared(node.bounds, region.centre) > radiusSquared || prune(node.bounds)) {
+            continue;
+        }
+        if (node.leaf == LevelBvh::kNoIndex) {
+            stack.push_back(node.right);
+            stack.push_back(index + 1); // the left child, visited first
+            continue;
+        }
+        for (uint32_t cell = node.cellBegin; cell < node.cellEnd; ++cell) {
+            const FaceRun run = bvh.faceRun(cell);
+            for (uint32_t f = run.first; f < run.first + run.count; ++f) {
+                const std::span<const uint32_t> v = mesh.faceVertices(f);
+                for (std::size_t k = 1; k + 1 < v.size(); ++k) {
+                    const std::array<uint32_t, 3> tri{v[0], v[k], v[k + 1]};
+                    const Vec3 a = mesh.positions[tri[0]];
+                    const Vec3 b = mesh.positions[tri[1]];
+                    const Vec3 c = mesh.positions[tri[2]];
+                    if (dot(cross(b - a, c - a), region.facing) < 0.0f) {
+                        continue;
+                    }
+                    visit(f, k, a, b, c, tri);
+                }
+            }
+        }
+    }
+}
+
+// Whether a candidate at `squared` (face f, fan k) beats the best so far, with closestPoint's
+// tie-break (the lower face, then the earlier fan triangle).
+bool beats(float squared, uint32_t f, std::size_t k, const ClosestPoint& best, float bestSquared,
+           std::size_t bestFan) {
+    return !best.found || squared < bestSquared ||
+           (squared == bestSquared && (f < best.face || (f == best.face && k < bestFan)));
+}
+
+} // namespace
+
+ClosestPoint regionHit(const LevelBvh& bvh, const Mesh& mesh, Vec3 origin, Vec3 direction, float reach,
+                       const SurfaceRegion& region) {
+    ClosestPoint best;
+    float bestSquared = 0.0f;
+    std::size_t bestFan = 0;
+    const float radiusSquared = region.radius * region.radius;
+    // Both halves of the segment, as two rays from `origin`.
+    const Ray forward{origin, direction};
+    const Ray backward{origin, direction * -1.0f};
+    forRegionTriangles(
+        bvh, mesh, region, [](const Aabb&) { return false; },
+        [&](uint32_t f, std::size_t k, Vec3 a, Vec3 b, Vec3 c, const std::array<uint32_t, 3>& tri) {
+            for (const Ray* ray : {&forward, &backward}) {
+                const TriangleHit hit = intersectTriangle(*ray, a, b, c);
+                if (hit.distance < 0.0f || hit.distance > reach) {
+                    continue;
+                }
+                const Vec3 point = ray->origin + ray->direction * hit.distance;
+                const Vec3 fromCentre = point - region.centre;
+                const float squared = hit.distance * hit.distance;
+                if (dot(fromCentre, fromCentre) > radiusSquared ||
+                    !beats(squared, f, k, best, bestSquared, bestFan)) {
+                    continue;
+                }
+                best.found = true;
+                best.point = point;
+                best.face = f;
+                best.triangle = tri;
+                best.barycentric = {1.0f - hit.u - hit.v, hit.u, hit.v};
+                bestSquared = squared;
+                bestFan = k;
+            }
+        });
+    if (best.found) {
+        best.distance = std::sqrt(bestSquared);
+    }
+    return best;
+}
+
+ClosestPoint regionClosest(const LevelBvh& bvh, const Mesh& mesh, Vec3 p, const SurfaceRegion& region) {
+    ClosestPoint best;
+    float bestSquared = std::numeric_limits<float>::max();
+    std::size_t bestFan = 0;
+    const float radiusSquared = region.radius * region.radius;
+    forRegionTriangles(
+        bvh, mesh, region,
+        [&](const Aabb& box) { return best.found && boxDistanceSquared(box, p) > bestSquared; },
+        [&](uint32_t f, std::size_t k, Vec3 a, Vec3 b, Vec3 c, const std::array<uint32_t, 3>& tri) {
+            Vec3 w = closestOnTriangle(p, a, b, c);
+            Vec3 q = a * w.x + b * w.y + c * w.z;
+            if (const Vec3 d = q - region.centre; dot(d, d) > radiusSquared) {
+                w = closestOnTriangle(region.centre, a, b, c);
+                q = a * w.x + b * w.y + c * w.z;
+                if (const Vec3 e = q - region.centre; dot(e, e) > radiusSquared) {
+                    return;
+                }
+            }
+            const Vec3 d = q - p;
+            const float squared = dot(d, d);
+            if (!beats(squared, f, k, best, bestSquared, bestFan)) {
+                return;
+            }
+            best.found = true;
+            best.point = q;
+            best.face = f;
+            best.triangle = tri;
+            best.barycentric = w;
+            bestSquared = squared;
+            bestFan = k;
+        });
     if (best.found) {
         best.distance = std::sqrt(bestSquared);
     }

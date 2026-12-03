@@ -28,4 +28,8 @@ Mesh cutAtPlane(const Mesh& tri, const MirrorPlane& plane, float snap);
 // border vertices that were too far from the plane to weld (0 when the seam closed).
 uint64_t mirrorAndWeld(Mesh& half, const MirrorPlane& plane, float snap);
 
+// Whether `mesh` has a vertex on an open border (an edge one face uses) within `snap` of
+// `plane`: a piece the plane cut has, and must keep, such a seam to be welded.
+bool hasSeam(const Mesh& mesh, const MirrorPlane& plane, float snap);
+
 } // namespace cumadh::remesh

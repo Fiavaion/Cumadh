@@ -258,7 +258,7 @@ ordinary `.cumadh` files written by the same writer.
 | ADR-021 | 2026-10-02 | FBX export through Cumadh's own binary FBX 7.4 writer (geometry, UVs, Phong material, textures; checked by ufbx and a scripted Blender import), not Assimp; OBJ export with an MTL; export writes the shown or a chosen level, copies textures, paint composites (and layers) per UDIM tile, and sculpt layers flattened or one mesh file per layer |
 | ADR-022 | 2026-10-02 | Paint textures on the GPU change in place: one image per painted UDIM tile, made all zero, then written only by patches of the changed 64 x 64 blocks with their mip texels, computed on the CPU exactly as a full upload computes them, recorded into the next frame through the slot's staging buffer and applied in the order they were made |
 | ADR-023 | 2026-10-02 | GPU texture painting (amends ADR-002 for paint, ADR-019's display and ADR-022's patches on GPU-mode channels): the stroke worker keeps the CPU front half (sampler, ray cast, faces, binned UV triangles, op and alpha frames) and posts each batch as a job; the render thread runs compute passes over 64 x 64 texel tiles in a per-channel tile pool (a cache of the CPU tiles), composites, writes the display's blocks and mips, and reads back at pen-up; CPU tiles stay authoritative between strokes, undo/save/export unchanged; GPU within 1 LSB of the CPU reference, deterministic per device; CPU path kept for tests and as fallback; one GPU memory ledger for tile pools, masks and pyramids, kept by the caches and the engine alike, and MoltenVK's fast math off (amended 2026-10-03) |
-| ADR-024 | 2026-10-03 | Remesh: QuadriFlow vendored without Boost, `exit()` or minisat (BSD-3-Clause-LBNL; a two-step max flow, SimplicialLLT, OpenMP), behind `cumadh_remesh` with field constraints as the guide-curve hook; symmetry by cutting, remeshing one half and welding its mirror; the frozen region's smoothed border as feature edges and line constraints; curvature-driven adaptive density; reprojection level by level through the bake's ray casting correspondence; sculpt layers flattened, the freeze mask carried, paint taken off with the old mesh; one undoable whole-mesh swap; a cancellable background job. Amended 2026-10-03: a source over 40 triangles per target quad is decimated to 10 per quad before QuadriFlow (reprojection samples the full source) |
+| ADR-024 | 2026-10-03 | Remesh: QuadriFlow vendored without Boost, `exit()` or minisat (BSD-3-Clause-LBNL; a two-step max flow, SimplicialLLT, OpenMP), behind `cumadh_remesh` with field constraints as the guide-curve hook; symmetry by cutting, remeshing one half and welding its mirror; the frozen region's smoothed border as feature edges and line constraints; curvature-driven adaptive density; reprojection level by level through the bake's ray casting correspondence; sculpt layers flattened, the freeze mask carried, paint taken off with the old mesh; one undoable whole-mesh swap; a cancellable background job. Amended 2026-10-03: a source over 40 triangles per target quad is decimated to 10 per quad before QuadriFlow (reprojection samples the full source). Amended 2026-12-03 (rework R2): over 10 per quad is decimated; each piece remeshed on its own (its area's share, at least 200 quads, retried finer or kept as triangles) and reprojected from its own source piece; each level vertex searches only near its parents' found points on facing triangles, then a spike guard |
 | ADR-025 | 2026-10-03 | Auto UV: UVs stay per corner of the base, every level's derived by subdivision (`MultiresMesh::setBaseUvs`); xatlas vendored with a light fork (polygons kept whole, per-edge seam costs, forced seams); two passes (charts, then xatlas's packer at the densest texel density that fits N UDIM tiles with a margin); symmetry unwraps one half (ADR-012's topological mirror) and mirrors it about each tile's centre line; protect/attract/seams are base-vertex masks painted with the Freeze brush, undoable, stored in `.cumadh` v2; one undoable command, run as a cancellable job; paint is kept (not transferred) after a confirmation |
 | ADR-026 | 2026-10-03 | Guide curves: per object, anchored on the base (face, its level-1 child quad, a point in it), so one anchor names a spot on every level and moves with sculpting, used only while the base is the one they were drawn on (a topology hash); drawn and erased on the stroke worker (Ctrl erases, Mirror applies), undoable snapshots; an orange overlay; to the remesher as world polylines on the source level: orientation constraints hard on a half-quad band carried up QuadriFlow's hierarchy and eased out to two quads on the finest level, plus optional density along them; `.cumadh` key `guideCurves` (GUID blob, sized from the manifest) |
 | ADR-027 | 2026-10-09 | Windows packaging: an unsigned per-machine MSI built with WiX Toolset 5 from a flat `cmake --install` tree (cumadh.exe, its DLLs found by `RUNTIME_DEPENDENCY_SET`, Qt's two plugins and a `qt.conf`, assets, licence texts); the Visual C++ and OpenMP runtimes app-local via `InstallRequiredSystemLibraries`; one UpgradeCode for ever, a major upgrade every install; Start-menu shortcut and `.cumadh` file type, no custom actions; signing deferred to a release step |
@@ -2057,6 +2057,58 @@ Rejected: one priority queue of collapses (16 s for 2 M -> 400 k: a vertex colla
 repeatedly gathers a large fan, and every collapse recosts it); passes that also froze the
 moved vertex's neighbours (twice the passes, 4 s); vertex clustering (no error bound, does not
 keep borders or the frozen border).
+
+*Amended 2026-12-03 (remesh rework R2, docs/design/remesh-rework.md): the threshold.* Any
+piece of more than `coarseTrianglesPerQuad` triangles per target quad is decimated, not only
+one of more than 4 x that. QuadriFlow's base is better on the decimated copy than on a source
+of uniform subdivided triangles (the decimation's follow the curvature): the Head starter's
+422 k triangles to 20 k quads, the cage's largest distance from the source 1.74 to 1.23 % of
+the diagonal and the top level's source-to-new distance 1.49 to 0.82 %; the Skull's 2.33 to
+1.83 % (the source-to-new figures with rework R3's cage fit too). The level count was ruled out (the dense Head at 2 levels stays at 0.08 %, the Head at
+3 levels is worse), and so was the triangulation's diagonal (no consistent effect). Not every
+starter gains: on the decimated Rabbit QuadriFlow leaves one knot at a paw the untangling does
+not open. The decimation now also runs in the `[remesh]` tests' larger remeshes.
+
+**Amendment, 2026-12-03 (remesh rework R2): per piece.** A source of several pieces (the
+connected parts, faces sharing a vertex: the Skull starter's cranium, jaw and 28 teeth) is
+remeshed one piece at a time (`mesh_pieces.h`, `remesh_piece.h`): each piece gets its area's
+share of the target, at least `kMinimumPieceQuads` (200; the rest shared by area among the
+larger pieces), and goes through pre-coarsening, the frozen border, QuadriFlow, clean-up and
+untangling on its own; the new pieces are joined, then mirrored and welded. A piece QuadriFlow
+fails on (an error, no faces, under 0.6 of its target, or with symmetry its cut closed so the
+halves cannot weld: the Skull's jaw, which gave 31 pieces from 30) is tried with twice and then
+four times the quads, the usable attempt with the most faces kept; a piece still unusable, or
+of under `kMinimumRemeshTriangles`, is kept as its triangles (`RemeshReport::keptPieces`)
+rather than failing the whole remesh (a single-piece source reports QuadriFlow's error as
+before). Reprojection then searches
+each new piece only on its own source piece (the one most of its base vertices are nearest
+to), so touching or nested pieces do not borrow each other's surface. Why: solved as one mesh,
+QuadriFlow shared one target and one field among all pieces, so a tooth got a handful of quads
+or none, and a level vertex near a piece's contact took the neighbour's surface. `[remesh]`
+tests: pieces found and joined; the targets' shares; two touching spheres; a tiny piece beside
+a big one; with symmetry, two cut pieces weld into as many pieces.
+
+**Amendment, 2026-12-03 (remesh rework R2): fold-safe reprojection.** Replaces the ray along
+the frame's normal, nearest hit on either side (ADR-016's Closest), which inside an ear rim, a
+lip corner or a thin wall took the far side as often as the near one, so neighbours landed on
+opposite sides (spikes and shards). Now (`reproject.h`): the base's vertices take the nearest
+source point on a triangle facing their way; each level vertex then looks only in the sphere
+about its parents' found points (their mean; radius their spread plus `kRegionSlack` (1) of
+its mean edge lengths) and only at triangles facing its frame's normal (`SurfaceRegion`,
+`closest_point.h` `regionHit` / `regionClosest`): the line's hit nearest its smoothed
+position, else the region's nearest point (counted, `regionFallbacks`), else, as a counted last
+resort, the whole surface's nearest point (`nearestFallbacks`). After each level a spike guard
+replaces an offset longer than `kSpikeLength` (3) edge lengths, or `kSpikeDeviation` (2) edge
+lengths from its neighbours' mean, by the unflagged neighbours' mean (clamped, counted
+`reprojectSpikes`), except within `kCreaseReach` (2) edge lengths of a source crease sharper
+than 150 degrees, where a sharp offset is the surface's own. Cost: reprojection about 4 times
+slower (0.3 to 1.2 s for the Head starter, 20 k quads to 2 levels, release; the 2 M bench is
+measured by rework R6). Measured with `cumadh_remesh_quality` (rework R1), with the threshold
+change above: offset spikes 0 on every case (the Head 25, the Skull 155 before), the Skull's
+folded edges 2 176 to 1 483; the remaining folds on the Head sit at the ear, the outer eye
+corners and the mouth corners, where the base is coarser than the part (rework R4). The quality
+tool measures a level coarser than the target against its Catmull-Clark-smoothed copy, the
+surface the remesh reprojects from, and counts folds beyond the source's own.
 
 ### ADR-025: Auto UV: base UVs, xatlas with a light fork, two passes, painted controls
 

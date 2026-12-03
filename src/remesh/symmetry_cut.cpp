@@ -96,23 +96,42 @@ Mesh cutAtPlane(const Mesh& tri, const MirrorPlane& plane, float snap) {
     return out;
 }
 
-uint64_t mirrorAndWeld(Mesh& half, const MirrorPlane& plane, float snap) {
-    const uint32_t n = half.vertexCount();
-    // Open-border vertices: those on an edge only one face uses.
+namespace {
+
+// Per vertex of `mesh`: whether it is on an open border, an edge only one face uses.
+std::vector<uint8_t> openBorder(const Mesh& mesh) {
     std::unordered_map<uint64_t, uint32_t> edgeFaces;
-    for (uint32_t f = 0; f < half.faceCount(); ++f) {
-        const std::span<const uint32_t> v = half.faceVertices(f);
+    for (uint32_t f = 0; f < mesh.faceCount(); ++f) {
+        const std::span<const uint32_t> v = mesh.faceVertices(f);
         for (std::size_t k = 0; k < v.size(); ++k) {
             ++edgeFaces[edgeKey(v[k], v[(k + 1) % v.size()])];
         }
     }
-    std::vector<uint8_t> border(n, 0);
+    std::vector<uint8_t> border(mesh.vertexCount(), 0);
     for (const auto& [key, count] : edgeFaces) {
         if (count == 1) {
             border[static_cast<uint32_t>(key >> 32)] = 1;
             border[static_cast<uint32_t>(key & 0xffffffffu)] = 1;
         }
     }
+    return border;
+}
+
+} // namespace
+
+bool hasSeam(const Mesh& mesh, const MirrorPlane& plane, float snap) {
+    const std::vector<uint8_t> border = openBorder(mesh);
+    for (uint32_t v = 0; v < mesh.vertexCount(); ++v) {
+        if (border[v] && std::fabs(plane.signedDistance(mesh.positions[v])) <= snap) {
+            return true;
+        }
+    }
+    return false;
+}
+
+uint64_t mirrorAndWeld(Mesh& half, const MirrorPlane& plane, float snap) {
+    const uint32_t n = half.vertexCount();
+    const std::vector<uint8_t> border = openBorder(half);
     // Border vertices near the plane go onto it and are shared; every other vertex gets a
     // mirror copy.
     std::vector<uint32_t> mirror(n);

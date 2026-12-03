@@ -11,17 +11,24 @@
 //      new quads then follow the smooth surface, not the level's flat polygons, and
 //      reprojection samples the smoothed copy (fix request C-002).
 //      Triangulated, and refused if it has no area (QuadriFlow cannot place quads on it);
-//      with symmetry, cut at the mirror plane (symmetry_cut.h). A source much
-//      denser than the target needs is decimated to RemeshOptions::coarseTrianglesPerQuad
-//      triangles per target quad (decimate.h, ADR-024 amendment "Pre-coarsening"); only
-//      steps 3 and 4 see the coarser surface, reprojection samples the full source.
+//      with symmetry, cut at the mirror plane (symmetry_cut.h). Then split into its pieces
+//      (mesh_pieces.h, ADR-024 amendment "Per piece"): steps 2-4 run per piece
+//      (remesh_piece.h), each piece given its area's share of the target and at least
+//      kMinimumPieceQuads; a piece QuadriFlow fails on (no faces, far fewer than asked, or,
+//      with symmetry, its cut closed) is tried again with twice and four times the quads and
+//      otherwise kept as its triangles. A piece denser than the target needs is decimated
+//      to RemeshOptions::coarseTrianglesPerQuad triangles per target quad (decimate.h,
+//      ADR-024 amendment "Pre-coarsening"); only steps 3 and 4 see the coarser surface,
+//      reprojection samples the full source.
 //   3. With "keep frozen region as a boundary", the triangles are cut along the frozen
 //      region's smoothed border, whose edges become QuadriFlow's feature edges and field
 //      constraints (frozen_border.h), so the new mesh has an edge loop along it.
 //   4. QuadriFlow (quad_remesh.h), its output cleaned (mesh_cleanup.h) and any knot of
-//      faces folded over each other relaxed back onto the surface; with symmetry, mirrored
-//      and welded.
-//   5. Reprojection (reproject.h): the new base with levels carrying the source's detail.
+//      faces folded over each other, where the source does not fold as much, relaxed back
+//      onto the surface; the pieces joined; with symmetry, mirrored and welded.
+//   5. Reprojection (reproject.h): the new base with levels carrying the source's detail,
+//      each new piece from its own source piece, each level vertex only near where its
+//      parents found the source (ADR-024 amendment "Fold-safe reprojection").
 //
 // Progress: steps 2-4 take the first 60 %, reprojection the rest. Cancellation is checked
 // between and inside the steps; a cancelled remesh returns no mesh and changes nothing.
@@ -58,14 +65,18 @@ struct RemeshReport {
     double reprojectSeconds = 0.0;   // step 5
     MeshStats base;                  // the new base mesh
     CleanupStats cleanup;
-    uint64_t untangledVertices = 0; // moved to undo QuadriFlow's folds (remesh.cpp untangleFolds)
+    uint64_t untangledVertices = 0; // moved to undo QuadriFlow's folds (remesh_piece.cpp untangleFolds)
     uint64_t unweldedSeam = 0;      // symmetry: border vertices too far from the plane to weld
     uint64_t frozenBorderEdges = 0; // feature edges from the frozen region's border
+    uint32_t pieces = 0;            // separate pieces remeshed one by one (mesh_pieces.h)
+    uint32_t keptPieces = 0; // of which kept as their triangles (too few, or QuadriFlow failed on them)
     uint32_t levels = 0;
     uint32_t wantedLevels = 0;
     bool limitedByMemory = false;
-    uint64_t samples = 0;
-    uint64_t nearestFallbacks = 0;
+    uint64_t samples = 0;          // level vertices reprojected (reproject.h)
+    uint64_t regionFallbacks = 0;  // of which found by the nearest point in their region
+    uint64_t nearestFallbacks = 0; // of which by the whole surface's nearest point (last resort)
+    uint64_t reprojectSpikes = 0;  // offsets the spike guard replaced
 };
 
 struct RemeshResult {
@@ -99,6 +110,11 @@ uint32_t largestRemeshTarget(uint64_t triangles, uint64_t availableBytes, const 
 // The fewest triangles (quads count two) a surface must have to be remeshed: fewer are
 // refused up front, with an error saying so (a cube, 12, passes).
 inline constexpr uint32_t kMinimumRemeshTriangles = 12;
+
+// The fewest quads a piece of a model of several pieces is remeshed to (ADR-024 amendment
+// "Per piece"): measured on the Skull starter's teeth, QuadriFlow gives a tooth no faces or a
+// blob at 50 to 100 quads, and its shape within 0.6 % of the model's diagonal at 200.
+inline constexpr uint32_t kMinimumPieceQuads = 200;
 
 // The most Catmull-Clark steps a level coarser than the target is smoothed by before
 // remeshing (fix request C-002): each has four times the faces, so 4 takes a 100-quad level

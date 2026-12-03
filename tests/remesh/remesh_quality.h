@@ -5,6 +5,14 @@
 // (remesh_starters_test.cpp). Every distance is a percentage of the source's bounds
 // diagonal, every volume change a percentage of the source's volume.
 //
+// The source measured against is the surface the remesh reprojects from: the user's level,
+// or, when that level is coarser than the target, its Catmull-Clark smoothed copy
+// (remesh.h step 2, fix request C-002; referenceSurface). A coarse level is smoothed on
+// purpose, as subdividing it in the app would smooth it, so the distance, volume, spike and
+// fold measures are taken against the smoothed surface (lead's decision, 2026-12-03), and the
+// smoothing's own distance from the user's level is reported apart (the quality tool's F5
+// column), not counted against the targets.
+//
 //   Distance, both ways: "out" is how far the new mesh's vertices and face centroids are
 //     from the source's surface (nearest points; the centroids because reprojection puts
 //     every level vertex on the source, so a shard across a fold shows only between them),
@@ -25,7 +33,12 @@
 //   Folded edges: an edge whose two faces' normals point apart (more than 90 degrees), as
 //     remesh_head_test.cpp counts them. Flipped faces: a face whose normal points against
 //     the normal of the source triangle nearest its centroid. Both summed over every level
-//     (the base's polygons included) and given for the top level alone.
+//     (the base's polygons included) and given for the top level alone. The source's own
+//     folded edges are counted too (a thin wall's rim can fold in the source itself); the
+//     target is no folded edge beyond them on any level (foldedBeyondSource: per level, the
+//     folded edges above the source's count, summed).
+//   Pieces: the base's connected pieces, which must be the source's (a lost tooth, or two
+//     halves that did not weld, shows here).
 //   Singularities: interior base vertices (on no boundary edge) whose valence is not 4.
 //   Guides: measureGuideAlignment of the base against the curves within half a base quad
 //     side (guide_field.h), and the singularities split into those within two base quad
@@ -68,6 +81,7 @@ struct QualitySource {
     double volume = 0.0;            // capped (see above)
     std::vector<uint8_t> creaseEnd; // per vertex: an end of an edge sharper than the spike crease
     uint32_t pieces = 0;
+    uint64_t foldedEdges = 0; // its own
 };
 
 struct Distances {
@@ -96,6 +110,8 @@ struct RemeshQuality {
     uint64_t offsetSpikes = 0; // over levels 1 .. top
     uint64_t creaseSpikes = 0; // over every level
     uint64_t foldedAll = 0, foldedTop = 0;
+    uint64_t foldedBeyondSource = 0; // see above
+    uint64_t sourceFolded = 0;       // the source's own folded edges
     uint64_t flippedAll = 0, flippedTop = 0;
     uint64_t baseFaces = 0;
     double quadShare = 0.0;
@@ -122,6 +138,11 @@ std::vector<std::string> targetFailures(const RemeshQuality& quality, const Reme
 // Helpers, exposed for the tool and tests.
 uint32_t countPieces(const Mesh& mesh);
 double cappedVolume(const Mesh& mesh);
+
+// The surface a remesh of `source` to `targetFaces` quads reprojects from (see above): the
+// source, or its copy smoothed by Catmull-Clark steps as remeshSurface smooths a level coarser
+// than the target. `steps` says how many (0: `source` itself, copied).
+Mesh referenceSurface(const Mesh& source, uint32_t targetFaces, bool preserveSharpEdges, uint32_t& steps);
 
 // assets/starters/<file>.obj, given Catmull-Clark levels through MultiresMesh::addLevel (as
 // a user adding levels) until its top level has at least `minFaces` faces; that level's

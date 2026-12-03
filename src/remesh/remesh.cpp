@@ -1,17 +1,10 @@
 #include "remesh/remesh.h"
 
-#include "bake/correspondence.h"
 #include "core/math/bounds.h"
-#include "core/mesh/adjacency.h"
-#include "core/mesh/freeze_mask.h"
-#include "core/mesh/normals.h"
 #include "core/multires/subdivision.h"
-#include "remesh/closest_point.h"
-#include "remesh/decimate.h"
-#include "remesh/frozen_border.h"
-#include "remesh/guide_field.h"
+#include "remesh/mesh_pieces.h"
+#include "remesh/remesh_piece.h"
 #include "remesh/symmetry_cut.h"
-#include "remesh/vertex_smoothing.h"
 
 #include <algorithm>
 #include <chrono>
@@ -19,199 +12,16 @@
 #include <cstdio>
 #include <exception>
 #include <new>
+#include <optional>
 #include <string>
 #include <utility>
 
 namespace cumadh::remesh {
 namespace {
 
-// `mesh`'s polygons as fan triangles, with its positions and freeze mask.
-Mesh triangulated(const Mesh& mesh) {
-    Mesh tri;
-    tri.positions = mesh.positions;
-    tri.freeze = mesh.freeze;
-    tri.faces.reserve(mesh.corners.size());
-    tri.corners.reserve(3 * mesh.corners.size());
-    for (uint32_t f = 0; f < mesh.faceCount(); ++f) {
-        const std::span<const uint32_t> v = mesh.faceVertices(f);
-        for (std::size_t k = 1; k + 1 < v.size(); ++k) {
-            tri.addFace({v[0], v[k], v[k + 1]});
-        }
-    }
-    return tri;
-}
-
-double surfaceArea(const Mesh& mesh) {
-    double area = 0.0;
-    for (uint32_t f = 0; f < mesh.faceCount(); ++f) {
-        area += 0.5 * static_cast<double>(length(polygonNormalTimesTwoArea(mesh, f)));
-    }
-    return area;
-}
-
-// Adaptive density (RemeshOptions::adaptiveDensity, ADR-024): more quads where the
-// surface curves more. The relative curvature (core/mesh/freeze_mask.h, dimensionless:
-// a sphere reads about 1) is smoothed over about a quad's width and taken relative to its
-// mean; the density is 1 plus that, at most 5: a part curving like the average gets twice
-// the quads per area of a flat one.
-std::vector<float> curvatureDensity(const Mesh& tri, uint32_t targetFaces) {
-    std::vector<float> curvature =
-        smoothVertexValues(tri, relativeCurvature(tri), quadScale(tri, targetFaces).passes);
-    double mean = 0.0;
-    for (const float k : curvature) {
-        mean += static_cast<double>(k) / static_cast<double>(curvature.size());
-    }
-    for (float& k : curvature) {
-        k = mean > 0.0 ? 1.0f + std::min(4.0f, static_cast<float>(k / mean)) : 1.0f;
-    }
-    return curvature;
-}
-
-// Guide curves (RemeshOptions::guideCurves, ADR-026): orientation constraints for the whole
-// curve band (FieldConstraints::guides), hard within half a quad of a curve and easing out
-// at two quads; and, with guideDensity above 1, that much more density wanted along the
-// curves with the same weight (adaptive density, which this turns on). With symmetry only
-// one half is remeshed: a curve on the other half is mirrored onto it.
-void applyGuides(const Mesh& tri, const RemeshOptions& options, uint32_t targetFaces,
-                 QuadRemeshInput& input) {
-    std::vector<std::vector<Vec3>> curves = options.guideCurves;
-    if (options.symmetry) {
-        for (std::size_t c = 0, count = curves.size(); c < count; ++c) {
-            std::vector<Vec3> mirrored = curves[c];
-            for (Vec3& p : mirrored) {
-                p = options.symmetry->reflect(p);
-            }
-            curves.push_back(std::move(mirrored));
-        }
-    }
-    const auto side = static_cast<float>(std::sqrt(surfaceArea(tri) / static_cast<double>(targetFaces)));
-    input.constraints.guideBand = 0.5f * side;
-    input.constraints.guideReach = 2.0f * side;
-    const float density = std::clamp(options.guideDensity, 1.0f, RemeshOptions::kMaxGuideDensity);
-    if (density > 1.0f) {
-        const GuideField field(curves, input.constraints.guideReach);
-        if (input.density.size() != tri.vertexCount()) {
-            input.density.assign(tri.vertexCount(), 1.0f);
-        }
-        for (uint32_t v = 0; v < tri.vertexCount(); ++v) {
-            const GuideField::Nearest closest = field.nearest(tri.positions[v]);
-            if (closest.found) {
-                const float w =
-                    guideWeight(closest.distance, input.constraints.guideBand, input.constraints.guideReach);
-                input.density[v] *= 1.0f + (density - 1.0f) * w;
-            }
-        }
-        input.adaptive = true;
-    }
-    input.constraints.guides = std::move(curves);
-}
-
-// Untangling (fix request C-002): on a narrow, sharply curved part (the test head's nose)
-// QuadriFlow can leave a knot of tiny quads folded over each other, faces meeting at more
-// than 90 degrees along an edge, which a remesh that rounds sharp edges should never leave.
-// With preserveSharpEdges a box's kept edges are 90 degrees, so there only faces nearly back
-// to back, at more than 150, count as folded. Each round finds those edges, takes the
-// vertices of their faces and kUntangleRings rings around them, relaxes them by
-// kUntanglePasses passes (each vertex to its edge neighbours' mean), then puts them back onto
-// `surface` (the triangles QuadriFlow solved on), until no fold is left or kUntangleRounds
-// have run. Snapping only after the passes matters: snapped every pass, a knot on a narrow
-// ridge collapses into slivers instead of opening. A pleat (a strip of quads folded under
-// its neighbours, as at 19 000 target quads on the test head) opens only a little each
-// round, hence the many passes and rounds; the knots are small, so they cost little. Border
-// vertices stay (with symmetry the cut, which must stay on the plane). Returns the vertices
-// moved, counted once each.
-constexpr float kFoldedCosine = 0.0f;         // cos 90 degrees
-constexpr float kFoldedCosineSharp = -0.866f; // cos 150 degrees
-constexpr int kUntangleRounds = 20;
-constexpr int kUntangleRings = 2;
-constexpr int kUntanglePasses = 32;
-
-uint64_t untangleFolds(Mesh& mesh, const Mesh& surface, float foldedCosine) {
-    if (mesh.faceCount() == 0) {
-        return 0;
-    }
-    const Adjacency adjacency = buildAdjacency(mesh);
-    std::vector<char> border(mesh.vertexCount(), 0);
-    for (uint32_t e = 0; e < adjacency.edges.size(); ++e) {
-        if (adjacency.facesAroundEdge(e).size() != 2) {
-            border[adjacency.edges[e].v0] = border[adjacency.edges[e].v1] = 1;
-        }
-    }
-    bake::SourceSurface target;
-    std::string error;
-    if (!bake::buildSourceSurface(surface, true, target, error)) {
-        return 0;
-    }
-    std::vector<char> moved(mesh.vertexCount(), 0);
-    std::vector<Vec3> normals(mesh.faceCount());
-    for (int round = 0; round < kUntangleRounds; ++round) {
-        for (uint32_t f = 0; f < mesh.faceCount(); ++f) {
-            normals[f] = normalize(polygonNormalTimesTwoArea(mesh, f));
-        }
-        std::vector<char> knot(mesh.vertexCount(), 0);
-        bool folded = false;
-        for (uint32_t e = 0; e < adjacency.edges.size(); ++e) {
-            const std::span<const uint32_t> faces = adjacency.facesAroundEdge(e);
-            if (faces.size() == 2 && dot(normals[faces[0]], normals[faces[1]]) < foldedCosine) {
-                folded = true;
-                for (const uint32_t f : faces) {
-                    for (const uint32_t v : mesh.faceVertices(f)) {
-                        knot[v] = 1;
-                    }
-                }
-            }
-        }
-        if (!folded) {
-            break;
-        }
-        for (int ring = 0; ring < kUntangleRings; ++ring) {
-            std::vector<char> grown = knot;
-            for (uint32_t v = 0; v < mesh.vertexCount(); ++v) {
-                if (knot[v]) {
-                    for (const uint32_t n : adjacency.verticesAroundVertex(v)) {
-                        grown[n] = 1;
-                    }
-                }
-            }
-            knot = std::move(grown);
-        }
-        for (int pass = 0; pass < kUntanglePasses; ++pass) {
-            std::vector<Vec3> next = mesh.positions;
-            for (uint32_t v = 0; v < mesh.vertexCount(); ++v) {
-                const std::span<const uint32_t> around = adjacency.verticesAroundVertex(v);
-                if (!knot[v] || border[v] || around.empty()) {
-                    continue;
-                }
-                Vec3 mean{};
-                for (const uint32_t n : around) {
-                    mean += mesh.positions[n];
-                }
-                next[v] = mean / static_cast<float>(around.size());
-                moved[v] = 1;
-            }
-            mesh.positions = std::move(next);
-        }
-        for (uint32_t v = 0; v < mesh.vertexCount(); ++v) {
-            if (knot[v] && !border[v]) {
-                const ClosestPoint onSurface = closestPoint(*target.bvh, surface, mesh.positions[v]);
-                if (onSurface.found) {
-                    mesh.positions[v] = onSurface.point;
-                }
-            }
-        }
-    }
-    return static_cast<uint64_t>(std::count(moved.begin(), moved.end(), char{1}));
-}
-
-// A control reporting into [from, to] of the caller's.
-RemeshControl part(const RemeshControl& control, double from, double to) {
-    RemeshControl sub;
-    sub.cancel = control.cancel;
-    if (control.progress) {
-        sub.progress = [&control, from, to](double f) { control.report(from + (to - from) * f); };
-    }
-    return sub;
-}
+// A piece of a model of several that QuadriFlow gives fewer than this share of its target is
+// remeshed again finer (run()).
+constexpr double kPieceShortfall = 0.6;
 
 std::string gigabytes(uint64_t bytes) {
     char text[32];
@@ -319,75 +129,103 @@ RemeshResult run(const RemeshSource& source, const RemeshOptions& options, Repro
         targetFaces = std::max<uint32_t>(targetFaces / 2, 2);
     }
 
-    // Pre-coarsening (ADR-024 amendment): QuadriFlow's time grows with the mesh it solves
-    // on, which it never makes coarser than about 10 triangles per target quad (it splits
-    // longer edges), so a 2 M-triangle scan to 20 k quads is first decimated to 10 per quad.
-    // Only a source over four times that is decimated: below, the decimation's time is not
-    // won back. Borders (the symmetry cut among them, which must stay on the plane) and the
-    // frozen region's border stay; no detail is lost: reprojection samples `source.surface`.
-    const uint64_t coarse = static_cast<uint64_t>(options.coarseTrianglesPerQuad) * targetFaces;
-    if (coarse > 0 && tri.faceCount() > 4 * coarse) {
-        const auto coarsenStart = Clock::now();
-        DecimateOptions decimation;
-        decimation.targetTriangles = coarse;
-        decimation.keepFreezeBorder = options.keepFrozenBoundary && !tri.freeze.empty();
-        decimation.cancel = control.cancel;
-        DecimateResult coarser = decimate(tri, decimation);
-        if (coarser.cancelled || control.cancelled()) {
+    // Per piece (ADR-024 amendment "Per piece"): a model of several separate shells (the
+    // Skull starter's cranium, jaw and 28 teeth) is remeshed one piece at a time, each with
+    // its area's share of the target and at least kMinimumPieceQuads, so a tooth is not a
+    // blob of a few quads or lost, and the untangling snaps each piece back onto its own
+    // surface only. One piece goes through exactly as the whole surface did before.
+    const double cutArea = surfaceArea(tri);
+    const MeshPieces pieces = findPieces(tri);
+    std::vector<Mesh> parts;
+    std::vector<uint32_t> targets;
+    if (pieces.count <= 1) {
+        parts.push_back(std::move(tri));
+        targets.push_back(targetFaces);
+    } else {
+        std::vector<double> areas;
+        for (uint32_t p = 0; p < pieces.count; ++p) {
+            parts.push_back(extractPiece(tri, pieces, p));
+            areas.push_back(surfaceArea(parts.back()));
+        }
+        targets = pieceTargets(areas, targetFaces, kMinimumPieceQuads);
+        tri = Mesh();
+    }
+    report.pieces = static_cast<uint32_t>(parts.size());
+    uint64_t targetSum = 0;
+    for (const uint32_t t : targets) {
+        targetSum += t;
+    }
+    // With symmetry, a piece the plane cut must come out of QuadriFlow with its cut still an
+    // open border on the plane, or its halves cannot weld: QuadriFlow can close a small cut
+    // (the Skull starter's jaw, a 72-edge loop at 764 quads, came out closed and stayed two
+    // pieces). Such a piece is treated as one QuadriFlow failed on.
+    const float seamSnap = 0.25f * static_cast<float>(std::sqrt(cutArea / static_cast<double>(targetFaces)));
+    std::vector<Mesh> bases;
+    bases.reserve(parts.size());
+    double solvedArea = 0.0;
+    uint64_t targetDone = 0;
+    for (std::size_t p = 0; p < parts.size(); ++p) {
+        const double from = 0.55 * static_cast<double>(targetDone) / static_cast<double>(targetSum);
+        targetDone += targets[p];
+        const double to = 0.55 * static_cast<double>(targetDone) / static_cast<double>(targetSum);
+        // A piece of a few triangles has no shape for quads to follow: it is kept as it is.
+        if (parts.size() > 1 && parts[p].faceCount() < kMinimumRemeshTriangles) {
+            ++report.keptPieces;
+            solvedArea += surfaceArea(parts[p]);
+            bases.push_back(std::move(parts[p]));
+            continue;
+        }
+        const bool cutByPlane = options.symmetry && hasSeam(parts[p], *options.symmetry, 1e-6f * diagonal);
+        const auto usable = [&](const PieceRemesh& r) {
+            return r.error.empty() && r.base.faceCount() > 0 &&
+                   (!cutByPlane || hasSeam(r.base, *options.symmetry, seamSnap));
+        };
+        const auto shortOf = [&](const PieceRemesh& r, uint32_t asked) {
+            return !usable(r) ||
+                   static_cast<double>(r.base.faceCount()) < kPieceShortfall * static_cast<double>(asked);
+        };
+        PieceRemesh piece = remeshPiece(parts[p], targets[p], options, report, part(control, from, to));
+        // QuadriFlow can still give a small piece no faces, or far fewer than asked, the rest
+        // of its shape collapsed (on the Skull's thin incisors, 74 to 110 quads of 200, the
+        // well-formed teeth 70 % or more), or close its cut (above): such a piece is
+        // remeshed again with twice the quads, then four times, the usable attempt with the
+        // most faces kept; failing all, it is kept as its triangles rather than lost. A single
+        // piece reports its failure, as before.
+        for (uint32_t retry = 1; parts.size() > 1 && retry <= 2 && !piece.cancelled; ++retry) {
+            if (!shortOf(piece, targets[p] << (retry - 1))) {
+                break;
+            }
+            PieceRemesh finer =
+                remeshPiece(parts[p], targets[p] << retry, options, report, part(control, from, to));
+            if (finer.cancelled ||
+                (usable(finer) && (!usable(piece) || finer.base.faceCount() > piece.base.faceCount()))) {
+                piece = std::move(finer);
+            }
+        }
+        if (piece.cancelled || control.cancelled()) {
             result.cancelled = true;
             return result;
         }
-        if (!coarser.ok) {
-            result.error = coarser.error;
+        if (parts.size() > 1 && !usable(piece)) {
+            ++report.keptPieces;
+            solvedArea += surfaceArea(parts[p]);
+            bases.push_back(std::move(parts[p]));
+            continue;
+        }
+        if (!piece.error.empty()) {
+            result.error = piece.error;
             return result;
         }
-        tri = std::move(coarser.mesh);
-        report.coarsenedTriangles = tri.faceCount();
-        report.coarsenSeconds = std::chrono::duration<double>(Clock::now() - coarsenStart).count();
+        solvedArea += piece.solvedArea;
+        bases.push_back(std::move(piece.base));
     }
-
-    QuadRemeshInput input;
-    if (options.keepFrozenBoundary && !tri.freeze.empty()) {
-        FrozenBorder border = frozenBorder(tri, targetFaces);
-        tri = std::move(border.mesh);
-        input.constraints = std::move(border.constraints);
-        report.frozenBorderEdges = input.constraints.featureEdges.size();
-    }
-    if (control.cancelled()) {
-        result.cancelled = true;
-        return result;
-    }
-    if (options.adaptiveDensity) {
-        input.density = curvatureDensity(tri, targetFaces);
-    }
-    input.triangles = &tri;
-    input.targetFaces = targetFaces;
-    input.adaptive = options.adaptiveDensity;
-    input.preserveSharp = options.preserveSharpEdges;
-    // Open borders keep their shape; with symmetry the cut is one of them and must stay on
-    // the plane for the halves to weld.
-    input.preserveBoundary = true;
-    input.seed = options.seed;
-    if (!options.guideCurves.empty()) {
-        applyGuides(tri, options, targetFaces, input);
-    }
-    QuadRemeshOutput quads = quadRemesh(input, part(control, 0.0, 0.55));
-    if (quads.cancelled || control.cancelled()) {
-        result.cancelled = true;
-        return result;
-    }
-    if (!quads.ok) {
-        result.error = quads.error;
-        return result;
-    }
-    Mesh base = std::move(quads.mesh);
-    report.cleanup = cleanQuadMesh(base);
-    report.untangledVertices =
-        untangleFolds(base, tri, options.preserveSharpEdges ? kFoldedCosineSharp : kFoldedCosine);
+    parts.clear();
+    Mesh base = bases.size() == 1 ? std::move(bases.front()) : joinPieces(bases);
+    bases.clear();
     if (options.symmetry) {
         // A quad of the target's size has sides of about sqrt(area / faces); a border
         // vertex within a quarter of that of the plane belongs on it.
-        const float side = static_cast<float>(std::sqrt(surfaceArea(tri) / static_cast<double>(targetFaces)));
+        const float side = static_cast<float>(std::sqrt(solvedArea / static_cast<double>(targetFaces)));
         report.unweldedSeam = mirrorAndWeld(base, *options.symmetry, 0.25f * side);
         const CleanupStats again = cleanQuadMesh(base);
         report.cleanup.degenerate += again.degenerate;
@@ -414,7 +252,9 @@ RemeshResult run(const RemeshSource& source, const RemeshOptions& options, Repro
     report.wantedLevels = reprojected.wantedLevels;
     report.limitedByMemory = reprojected.limitedByMemory;
     report.samples = reprojected.samples;
+    report.regionFallbacks = reprojected.regionFallbacks;
     report.nearestFallbacks = reprojected.nearestFallbacks;
+    report.reprojectSpikes = reprojected.spikes;
     if (reprojected.cancelled) {
         result.cancelled = true;
         return result;
@@ -464,7 +304,7 @@ uint64_t estimateRemeshBytes(uint64_t triangles, const RemeshOptions& options) {
     // Pre-coarsening as run() does it (symmetry halves both the target and the triangles, so
     // the whole mesh and target are an upper bound).
     const uint64_t coarse = static_cast<uint64_t>(options.coarseTrianglesPerQuad) * target;
-    const uint64_t solved = coarse > 0 && triangles > 4 * coarse ? coarse : triangles;
+    const uint64_t solved = coarse > 0 && triangles > coarse ? coarse : triangles;
     return kFixedBytes + kBytesPerSourceTriangle * triangles + kBytesPerSolvedTriangle * solved +
            kBytesPerTargetQuad * target;
 }

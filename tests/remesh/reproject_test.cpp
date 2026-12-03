@@ -76,7 +76,7 @@ TEST_CASE("Reprojected detail differs from the source by less than 0.2 % of the 
     INFO(result.error);
     REQUIRE(result.ok);
     // QuadriFlow solved on a decimated copy (pre-coarsening, ADR-024 amendment: 60 k
-    // triangles is over four times 10 per target quad); the detail below is measured
+    // triangles is over 10 per target quad); the detail below is measured
     // against the full source, which reprojection samples.
     CHECK(result.report.coarsenedTriangles == 10 * 1500);
     const MultiresMesh& mesh = *result.mesh;
