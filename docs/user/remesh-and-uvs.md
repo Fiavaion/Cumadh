@@ -12,7 +12,11 @@ models whose faces have become stretched.
 
 - **Model** and **Source level**: the surface to remesh (the highest level by default).
 - **Target quads**: about how many quads the new base has (20,000 by default).
-- **Adaptive density**: smaller quads where the surface curves more, larger where it is flat.
+- **Adaptive density** (on by default): smaller quads where the surface curves more or is thin
+  (an ear's rim, the lips, a finger, a nostril's wall, the gap of a closed mouth), larger
+  where it is flat and broad. The total still follows **Target quads**; no quad is more than
+  about 8 times smaller in area than the average. Turn it off for quads of one size
+  everywhere.
 - **Preserve sharp edges**: creases sharper than 60 degrees become edge loops.
 - **Symmetry**: remesh one half and mirror it, so the new mesh is symmetrical.
 - **Keep the frozen region as a boundary**: the edge of the frozen area becomes an edge loop.
@@ -33,7 +37,13 @@ mouth.
   Hold **Ctrl** and drag to erase curves under the brush.
 - **Show Guide Curves** shows or hides them; **Clear Guide Curves** removes them all.
 - In the Remesh dialog, **Follow the guide curves** uses them, and **Density along curves**
-  puts more quads along them.
+  puts more quads along them, easing off over about two quads to either side.
+
+Guide curves steer the flow of the quads near them: within about half a quad of a curve the
+edges line up with it, and the pull fades out over two quads, so the rest of the model keeps
+the flow it would have had without curves. They are not a hard border the quads must stop at,
+and an edge loop does not land exactly on the curve. The remesher smooths a shaky curve first,
+and where two curves cross at a sharp angle the shorter one gives way around the crossing.
 
 ## Auto UV
 

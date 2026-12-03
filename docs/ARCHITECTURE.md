@@ -2368,7 +2368,11 @@ how they enter the `.cumadh` format are hard to change once files hold them. Cod
   integer solve moves; the singularity ratio stayed within 1.11 at three sides or finer. The
   headless guide test: 14.7 against 22.2 degrees (it checks a margin). `cumadh_smoke_guides`'
   guided golden (`guides_on.png`) no longer matches and needs a new signed-off pair; the
-  unguided frame keeps uniform density, as signed off.
+  unguided frame keeps uniform density, as signed off. Rework R6: the Skull's 9.53 degrees came
+  from a cranium remeshed at 1.8 times its share, after its first solve failed in QuadriFlow's
+  slope estimate (ADR-024 per-piece amendment). With that bounded the guided Skull is remeshed
+  at its target (17 499 faces against 30 031, 16 s against 202) and measures 12.49 degrees and
+  1.06 times: the guide row is met on the Head (8.87, 1.01) and missed on the Skull's angle.
 
 ### ADR-027: Windows packaging: WiX 5 MSI, per-machine, app-local runtime
 

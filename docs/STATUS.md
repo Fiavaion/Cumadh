@@ -1,6 +1,39 @@
 # STATUS.md: Cumadh
 
-Short and current. Updated 2026-12-03 (UI overhaul S1 to S6; human starters centred on x = 0; Qt's HarfBuzz on Windows).
+Short and current. Updated 2026-12-03 (remesh rework R1 to R6; UI overhaul S1 to S6; human starters centred on x = 0; Qt's HarfBuzz on Windows).
+
+**2026-12-03: remesh rework R1 to R6 (docs/design/remesh-rework.md; local, not pushed).** Owner's
+hand test: "remesh is all over the place", "maintain volume and shape". R1 quality tool
+(`cumadh_remesh_quality`), R2 fold-safe reprojection and per-piece remesh, R3 cage fit, R4
+adaptive density (curvature and thinness) on by default, R5 guide curves that steer, R6: seed
+retries dropped, the short-piece retry bounded (QuadriFlow's slope walk could run out of memory
+on the guided Skull, 202 s; now 16 s), the TD-021 estimate refitted, Head and Skull close-ups in
+`--smoke-remesh --smoke-output`, user guide. Top level at the defaults, % of the diagonal
+(`cumadh_remesh_quality --all`, release; before = before the rework):
+
+| Case | out max | back max | volume % | cage max | folded edges |
+|---|---|---|---|---|---|
+| Head | 0.746 → 0.337 | 2.497 → 0.936 | -0.113 → -0.005 | 3.017 → 0.934 | 1 256 → 720 |
+| Skull | 2.219 → 1.401 | 5.348 → 2.133 | -2.876 → -0.079 | 5.936 → 3.390 | 12 949 → 2 386 |
+| Rabbit | 0.135 → 0.044 | 0.121 → 0.033 | -0.007 → -0.005 | 1.332 → 0.411 | 34 → 1 |
+| Foot | 0.132 → 0.026 | 0.052 → 0.029 | -0.007 → -0.005 | 0.631 → 0.240 | 60 → 5 |
+| Female Body | 1.069 → 0.446 | 5.830 → 0.354 | -0.752 → -0.025 | 6.918 → 0.618 | 3 646 → 2 104 |
+| Head, guides | 0.814 → 0.187 | 2.113 → 0.409 | -0.099 → -0.003 | 3.076 → 0.761 | 1 484 → 719 |
+
+Targets: distance < 0.2 both ways, volume < 0.5 %, cage < 1 %, no folds. **Met in full only by
+Planar Head and Hand** (Rabbit 1 folded edge, Foot 5). Misses: the Head's distance and folds (ear,
+eye corners, mouth corners; with R4's seed retries it was 0.295 / 0.441 and 382 folds, at three
+times the time); the Skull's nasal cavity and thin walls still fold; Female Body folds; volume
+is within target everywhere. Guide row (10 degrees, 1.10 times the singularities): Head 8.87,
+1.01 (met); Skull 12.49, 1.06 (angle missed; R5's 9.53 came from a cranium at 1.8 times its
+share). 2 M bench: 23.9 s quad remesh, 3.1 s reprojection (must 30 s; §2's 3 s for reprojection
+and cage fit together is missed by reprojection alone), peak 1 309 MiB, estimate 1 670 (28 %
+above). `tests/golden/guides_on.png` no longer matches (R5): a candidate waits for the owner's
+sign-off. Open: the owner's look at the pictures and hand test, one fresh-context review of R2
+and R3, the new golden, the MSI. **Gate records** (R6): `cumadh_headless "[remesh]~[.]"` (Debug)
+| `dea1ac7` | 46 test cases, 13 756 assertions, all pass; `ctest -R` remesh degenerate input,
+bench small, quality small, `cumadh_smoke_remesh` | `dea1ac7` | 4 of 4; `cumadh_smoke_guides` |
+`dea1ac7` | fails on `guides_on.png` only (mean 8.19, limit 2), as since R5. Full suite not run.
 
 **2026-12-03: UI overhaul, option A (docs/design/ui-overhaul.md; local, not pushed).** Owner's hand-test request: tools, stamps, stencils and presets hard to find. Six slices: S1 shell (tabs on top, bottom tool tray, Properties top right, Layers and Objects bottom right, Windows menu, layouts Sculpting / Painting / Custom saved and restored), S2 one Properties panel in collapsible sections (the Falloff dock gone), S3 library grids with search, Favourites (Ctrl+D) and Recent, S4 brush tiles with rendered thumbnails (`tools/brush_thumbnails`, `--check` ctest) and calmer selection colours, S5 quick brush popup (Shift+Space) and Find Command (F3), S6 tool status line, tutorial, guide and translations. A LibraryView crash while a popup was destroyed with focus in its grid is fixed (`178a6b2`, regression step in the stamps smoke). Open: the Painting layout fix, one fresh-context review, the MSI for the owner's hand test.
 
