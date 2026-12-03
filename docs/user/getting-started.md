@@ -42,6 +42,7 @@ the mirror, so the level text always stays whole. Point at the line to read all 
 | Stencils | The library of images to lay over the viewport and mask your strokes (pictures, search, Favourites, Recent) |
 | Brush Presets | Saved brush settings (pictures, search, Favourites, Recent) |
 | Material, Lights | The model's material and the lighting (for lit shading and painting) |
+| Viewport Filters | Shading mode, matcap, wireframe, ambient occlusion and cavity ([more](viewport.md)) |
 | UV Layout | The model's UVs |
 | Tutorial | The first-run tutorial's steps |
 

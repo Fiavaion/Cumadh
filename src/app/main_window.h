@@ -67,6 +67,8 @@ class ToolSummary;
 class TutorialController;
 class UvController;
 class UvLayoutDock;
+class ViewModesController;
+class ViewportFiltersDock;
 class ViewportNavigator;
 class VulkanViewport;
 
@@ -137,6 +139,9 @@ class MainWindow final : public QMainWindow {
     MaterialController* materials() const { return m_materials; }
     MaterialDock* materialDock() const { return m_materialDock; }
     LightsDock* lightsDock() const { return m_lightsDock; }
+    // main_window_view_modes.cpp: the matcap and viewport filters, and their panel (ADR-035).
+    ViewModesController* viewModes() const { return m_viewModes; }
+    ViewportFiltersDock* viewportFiltersDock() const { return m_viewportFiltersDock; }
     PaintController* paint() const { return m_paint; }
     PaintToolsDock* paintToolsDock() const { return m_paintToolsDock; }
     PaintLayersDock* paintLayersDock() const { return m_paintLayersDock; }
@@ -224,6 +229,10 @@ class MainWindow final : public QMainWindow {
     // main_window_materials.cpp: View > Lit Shading and the Material and Lights panels
     // (MUDBOX_PARITY §9, §10, PRD M4, ADR-018).
     void createMaterialPanels(QMenu* viewMenu);
+    // main_window_view_modes.cpp: View > Shading (Matcap, Lit, Flat), View > Matcap and
+    // View > Viewport Filters, and the Viewport Filters panel (MUDBOX_PARITY §1, §10, ADR-035).
+    // Called by createMaterialPanels once the lighting controller exists; sets m_litAction.
+    void createViewModeMenus(QMenu* viewMenu);
     // main_window_paint.cpp: the Paint menu, the Paint Tools and Paint Layers panels
     // (MUDBOX_PARITY §7, §9, PRD M4, ADR-019). After the material panels.
     void createPaintPanels(QMenu* viewMenu);
@@ -342,6 +351,8 @@ class MainWindow final : public QMainWindow {
     QMenu* m_windowsMenu = nullptr;
     LayoutPresets* m_layoutPresets = nullptr;
     QAction* m_litAction = nullptr;
+    ViewModesController* m_viewModes = nullptr;
+    ViewportFiltersDock* m_viewportFiltersDock = nullptr;
     QAction* m_importAction = nullptr;
     QAction* m_undoAction = nullptr;
     QAction* m_redoAction = nullptr;

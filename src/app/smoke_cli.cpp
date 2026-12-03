@@ -136,12 +136,23 @@ SmokeOptions::SmokeOptions()
                           "Write the hotkey cheat sheet (docs/user/hotkeys.md) from the default bindings "
                           "to <file>, then exit."),
                       QStringLiteral("file")),
-      benchShading(QStringLiteral("bench-shading"),
-                   QApplication::translate("main", "With --bench-render: 'matcap' (default) or 'lit'."),
-                   QStringLiteral("mode"), QStringLiteral("matcap")),
+      benchShading(
+          QStringLiteral("bench-shading"),
+          QApplication::translate("main", "With --bench-render: 'matcap' (default), 'lit' or 'flat'."),
+          QStringLiteral("mode"), QStringLiteral("matcap")),
       benchTextured(QStringLiteral("bench-textured"),
                     QApplication::translate(
                         "main", "With --bench-render --bench-generate: give the torus UVs and textures.")),
+      benchFilters(QStringLiteral("bench-filters"),
+                   QApplication::translate("main",
+                                           "With --bench-render: the viewport filters to measure: 'none' "
+                                           "(default), 'ao', 'cavity' or 'both'."),
+                   QStringLiteral("filters"), QStringLiteral("none")),
+      benchViewport(QStringLiteral("bench-viewport"),
+                    QApplication::translate("main",
+                                            "With --bench-render: the viewport's size in pixels, such as "
+                                            "1920x1080 (default: the window's)."),
+                    QStringLiteral("size")),
       smokeOutput(QStringLiteral("smoke-output"),
                   QApplication::translate(
                       "main", "With --smoke-nav, --smoke-tablet, --smoke-multires, --smoke-layers, "
@@ -288,6 +299,8 @@ void SmokeOptions::addTo(QCommandLineParser& parser) const {
     parser.addOption(writeHotkeysDoc);
     parser.addOption(benchShading);
     parser.addOption(benchTextured);
+    parser.addOption(benchFilters);
+    parser.addOption(benchViewport);
     parser.addOption(smokeOutput);
     parser.addOption(benchRender);
     parser.addOption(benchGenerate);
@@ -362,13 +375,31 @@ std::optional<ScriptedRun> readScriptedRun(const SmokeOptions& options, const Re
         run.benchOptions.frames = parser.value(options.benchFrames).toInt(&framesOk);
         const QString shading = parser.value(options.benchShading);
         run.benchOptions.lit = shading == QStringLiteral("lit");
+        run.benchOptions.flat = shading == QStringLiteral("flat");
         run.benchOptions.textured = parser.isSet(options.benchTextured);
-        if (!triangleCountOk || !framesOk || run.benchOptions.frames < 1 ||
+        const QString filters = parser.value(options.benchFilters);
+        run.benchOptions.ambientOcclusion =
+            filters == QStringLiteral("ao") || filters == QStringLiteral("both");
+        run.benchOptions.cavity = filters == QStringLiteral("cavity") || filters == QStringLiteral("both");
+        bool viewportOk = true;
+        if (parser.isSet(options.benchViewport)) {
+            const QStringList size = parser.value(options.benchViewport).split(QLatin1Char('x'));
+            bool widthOk = false;
+            bool heightOk = false;
+            run.benchOptions.viewport =
+                size.size() == 2 ? QSize(size[0].toInt(&widthOk), size[1].toInt(&heightOk)) : QSize();
+            viewportOk = widthOk && heightOk && run.benchOptions.viewport.width() >= 16 &&
+                         run.benchOptions.viewport.height() >= 16;
+        }
+        if (!triangleCountOk || !framesOk || !viewportOk || run.benchOptions.frames < 1 ||
             (run.benchOptions.meshPath.isEmpty() == (run.benchOptions.generateTriangles == 0)) ||
-            (!run.benchOptions.lit && shading != QStringLiteral("matcap")) ||
+            (!run.benchOptions.lit && !run.benchOptions.flat && shading != QStringLiteral("matcap")) ||
+            (filters != QStringLiteral("none") && !run.benchOptions.ambientOcclusion &&
+             !run.benchOptions.cavity) ||
             (run.benchOptions.textured && run.benchOptions.generateTriangles == 0)) {
             std::fputs("cumadh --bench-render: give either a mesh file or --bench-generate <triangles>, "
-                       "--bench-frames >= 1, --bench-shading matcap or lit, and --bench-textured only with "
+                       "--bench-frames >= 1, --bench-shading matcap, lit or flat, --bench-filters none, ao, "
+                       "cavity or both, --bench-viewport <width>x<height>, and --bench-textured only with "
                        "--bench-generate\n",
                        stderr);
             return std::nullopt;

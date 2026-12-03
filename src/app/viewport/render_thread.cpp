@@ -492,6 +492,9 @@ RenderThread::FrameResult RenderThread::drawFrame(const FrameState& state, bool 
     if (std::string error; !m_renderer->setMaterials(state.materials, error)) {
         spdlog::warn("A material is not shown as it should be: {}", error);
     }
+    if (std::string error; !m_renderer->prepareFilters(state.options, error)) {
+        spdlog::warn("The viewport filters are not shown: {}", error);
+    }
     const gpu::DeviceFunctions& vk = m_device->vk();
     const VkDevice device = m_device->handle();
     FrameStages stages;

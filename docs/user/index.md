@@ -13,6 +13,8 @@ you start Cumadh.
 
 - [Getting started](getting-started.md): the window, the tool tray, Properties, the Windows menu
   and layouts, finding a command, the status line, moving around the model, importing a mesh.
+- [Shading and viewport filters](viewport.md): matcap, lit and flat shading, the matcap
+  library, ambient occlusion and cavity.
 - [Sculpting](sculpting.md): brushes, size and strength, falloff, stamps, stencils, mirror,
   freezing.
 - [Levels and layers](levels-and-layers.md): subdivision levels and sculpt layers.

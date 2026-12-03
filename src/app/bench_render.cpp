@@ -4,6 +4,7 @@
 #include "app/main_window.h"
 #include "app/qt_paths.h"
 #include "app/smoke_test.h"
+#include "app/view_modes_controller.h"
 #include "app/viewport/vulkan_viewport.h"
 #include "app/vulkan_validation.h"
 #include "core/image/image.h"
@@ -20,7 +21,9 @@
 #include "render/pbr_pass.h"
 
 #include <QCoreApplication>
+#include <QDockWidget>
 #include <QFileInfo>
+#include <QLayout>
 
 #include <spdlog/spdlog.h>
 
@@ -139,6 +142,13 @@ RenderBenchmark::RenderBenchmark(MainWindow* window, const BenchOptions& options
 
 void RenderBenchmark::start() {
     m_watchdog.start(kTimeoutMs);
+    if (m_options.viewport.isValid()) { // the panels hidden, the viewport at the asked size
+        for (QDockWidget* dock : m_window->findChildren<QDockWidget*>()) {
+            dock->hide();
+        }
+        m_window->layout()->activate();
+        m_window->resize(m_window->size() + m_options.viewport - m_window->centralWidget()->size());
+    }
     m_clock.start();
     m_window->viewport()->requestUpdate();
 }
@@ -245,8 +255,15 @@ void RenderBenchmark::load() {
     render::DisplayOptions options = m_window->viewport()->displayOptions();
     options.wireframe = false; // PRD M1: matcap mode (lit with --bench-shading lit)
     m_window->viewport()->setDisplayOptions(options);
-    if (m_options.lit) {
-        m_window->lighting()->setShading(render::ShadingMode::Lit);
+    if (m_options.lit || m_options.flat) {
+        m_window->lighting()->setShading(m_options.lit ? render::ShadingMode::Lit
+                                                       : render::ShadingMode::Flat);
+    }
+    if (m_options.ambientOcclusion || m_options.cavity) {
+        render::ViewportFilters filters = m_window->viewModes()->filters();
+        filters.ambientOcclusion = m_options.ambientOcclusion;
+        filters.cavity = m_options.cavity;
+        m_window->viewModes()->setFilters(filters);
     }
     if (m_options.textured) {
         auto binding = std::make_shared<render::MaterialBinding>();
@@ -354,8 +371,7 @@ void RenderBenchmark::report(const OffscreenRun& run, const std::vector<double>&
         {"viewport", json::Object{{"width", static_cast<double>(run.extent.width)},
                                   {"height", static_cast<double>(run.extent.height)},
                                   {"msaaSamples", static_cast<double>(run.samples)},
-                                  {"display", m_options.lit ? "lit (PBR), grid and ground plane, no wireframe"
-                                                            : "matcap, grid and ground plane, no wireframe"},
+                                  {"display", displayText().toStdString()},
                                   {"textured", m_options.textured}}},
         {"onScreen", json::Object{{"presentMode", m_window->viewport()->presentMode() + ", render thread"},
                                   {"frames", static_cast<double>(m_presentIntervalsMs.size())},
@@ -384,6 +400,20 @@ void RenderBenchmark::report(const OffscreenRun& run, const std::vector<double>&
     m_watchdog.stop();
     const SmokeResult result = validationErrorCount() > 0 ? SmokeResult::ValidationErrors : SmokeResult::Pass;
     QCoreApplication::exit(static_cast<int>(result));
+}
+
+QString RenderBenchmark::displayText() const {
+    QString text = m_options.lit    ? QStringLiteral("lit (PBR)")
+                   : m_options.flat ? QStringLiteral("flat")
+                                    : QStringLiteral("matcap");
+    text += QStringLiteral(", grid and ground plane, no wireframe");
+    if (m_options.ambientOcclusion) {
+        text += QStringLiteral(", ambient occlusion");
+    }
+    if (m_options.cavity) {
+        text += QStringLiteral(", cavity");
+    }
+    return text;
 }
 
 void RenderBenchmark::fail(const QString& message) {

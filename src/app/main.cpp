@@ -15,6 +15,7 @@
 #include "app/smoke_cli.h"
 #include "app/smoke_runs.h"
 #include "app/smoke_test.h"
+#include "app/view_modes_controller.h"
 #include "app/viewport/vulkan_viewport.h"
 #include "app/vulkan_validation.h"
 #include "app/window_placement.h"
@@ -243,6 +244,7 @@ int main(int argc, char* argv[]) {
     // Sculpting preset, whatever an earlier run saved, so smoke tests stay deterministic.
     if (!smoke) {
         window.layoutPresets()->restoreSaved();
+        window.viewModes()->restoreSaved(); // the shading, matcap and filters (ADR-035), likewise
     }
     // On a screen (TD-072): scripted runs on the primary one; the app where the system puts it,
     // moved only when that is off every screen or when a screen it was on goes away.

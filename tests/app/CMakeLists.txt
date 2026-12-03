@@ -9,7 +9,8 @@
 # screen (cumadh_ui_settings, TD-072), and which keys a focused panel control keeps from the
 # single-key hotkeys (widget_keys.h, QA 2026-10 B1), and British spelling in the interface and
 # the guide (spelling_test.cpp), and quoted paths pasted into path fields (qt_paths.h), and the
-# Sculpt Tools tray's reflowing grid (tray_layout.h). Built into
+# Sculpt Tools tray's reflowing grid (tray_layout.h), and the remembered view modes (view_settings.h,
+# ADR-035). Built into
 # cumadh's folder, where the build has put Qt's DLLs and platform plugin. No GPU: it runs everywhere.
 add_executable(cumadh_app_tests
   app_tests_main.cpp
@@ -23,6 +24,7 @@ add_executable(cumadh_app_tests
   typed_path_test.cpp
   tutorial_steps_test.cpp
   ui_settings_test.cpp
+  view_settings_test.cpp
   widget_keys_test.cpp
   window_placement_test.cpp
   # The recovery prompt (ADR-028) is part of cumadh, not of a library: compiled in here too, with

@@ -111,7 +111,7 @@ Preferences > Interface chooses the navigation scheme. Maya is the default and w
 | `A` | Frame All | View | Same |
 | `W` | Wireframe | View | Same |
 | `G` | Grid | View | Not in Mudbox |
-| `L` | Lit Shading (PBR) | View | Not in Mudbox |
+| `L` | Lit Shading (PBR) | View > Shading | Not in Mudbox |
 | `Tab` | Next Tool Tray | View | Same |
 | `Space` | Orthographic | View | Same |
 | `Num+1` | Front | View > Orthographic Views | Not in Mudbox |
@@ -179,7 +179,10 @@ These have no key until you give them one in Preferences > Hotkeys.
 - **Sculpt > Stencil:** Fit Stencil to View
 - **Paint:** Paint Brush, Airbrush, Dry Brush, Clone, Projection, Paint Erase, Set Up Channel, New Paint Layer, Duplicate Paint Layer, Delete Paint Layer, Merge Paint Layer Down, Move Paint Layer Up, Move Paint Layer Down, Rename Paint Layer
 - **View:** Ground Plane
-- **Windows:** Objects Panel, Layers Panel, Properties Panel, Sculpt Tools Panel, Paint Tools Panel, Paint Layers Panel, Falloff Panel, Stamps Panel, Stencils Panel, Brush Presets Panel, Material Panel, Lights Panel, UV Layout Panel, Camera Panel, Close Panel
+- **View > Shading:** Matcap Shading, Flat Shading
+- **View > Matcap:** Clay, Red Wax, White Porcelain, Dark Slate, Cavity Grey
+- **View > Viewport Filters:** Ambient Occlusion, Cavity
+- **Windows:** Objects Panel, Layers Panel, Properties Panel, Sculpt Tools Panel, Paint Tools Panel, Paint Layers Panel, Falloff Panel, Stamps Panel, Stencils Panel, Brush Presets Panel, Material Panel, Lights Panel, Viewport Filters Panel, UV Layout Panel, Camera Panel, Close Panel
 - **Windows > Layout:** Sculpting, Painting, Custom, Save Layout as Custom, Reset Layout
 - **Help:** Hotkeys, Start Tutorial
 

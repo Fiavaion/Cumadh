@@ -58,7 +58,7 @@ std::vector<QDockWidget*> LayoutPresets::Docks::tray() const {
 }
 
 std::vector<QDockWidget*> LayoutPresets::Docks::column() const {
-    return {layers, paintLayers, objects, camera, lights, uvLayout, tablet};
+    return {layers, paintLayers, objects, camera, lights, viewportFilters, uvLayout, tablet};
 }
 
 QString LayoutPresets::presetKey() { return QStringLiteral("layout/preset"); }
@@ -163,7 +163,8 @@ void LayoutPresets::arrange(Preset preset, bool closeOthers) {
         m_docks.material->hide();
     }
     if (closeOthers) {
-        for (QDockWidget* dock : {m_docks.camera, m_docks.lights, m_docks.uvLayout, m_docks.tablet}) {
+        for (QDockWidget* dock :
+             {m_docks.camera, m_docks.lights, m_docks.viewportFilters, m_docks.uvLayout, m_docks.tablet}) {
             dock->hide();
         }
     }

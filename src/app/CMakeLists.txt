@@ -27,8 +27,9 @@ cumadh_set_warnings(cumadh_help)
 
 # cumadh_ui_settings: the interface settings that need no main window (PRD M6 preferences):
 # the colour theme (colour_theme.h), length units and the fields that show lengths
-# (length_units.h, length_spin_box.h), WCAG contrast (colour_contrast.h) and keeping windows on
-# a screen (window_placement.h). A library so that cumadh_app_tests (tests/app) can test them.
+# (length_units.h, length_spin_box.h), WCAG contrast (colour_contrast.h), keeping windows on
+# a screen (window_placement.h) and the remembered view modes (view_settings.h, ADR-035). A library
+# so that cumadh_app_tests (tests/app) can test them.
 add_library(cumadh_ui_settings STATIC
   colour_contrast.h
   colour_contrast.cpp
@@ -38,6 +39,8 @@ add_library(cumadh_ui_settings STATIC
   length_units.cpp
   length_spin_box.h
   length_spin_box.cpp
+  view_settings.h
+  view_settings.cpp
   window_placement.h
   window_placement.cpp)
 set_target_properties(cumadh_ui_settings PROPERTIES AUTOMOC ON)
@@ -128,6 +131,11 @@ add_executable(cumadh
   lighting_controller.cpp
   lights_dock.h
   lights_dock.cpp
+  view_modes_controller.h
+  view_modes_controller.cpp
+  viewport_filters_dock.h
+  viewport_filters_dock.cpp
+  main_window_view_modes.cpp
   main_window_alphas.cpp
   main_window_layout.cpp
   layout_presets.h
@@ -276,6 +284,7 @@ add_executable(cumadh
   smoke_nav_panels.cpp
   smoke_pbr.h
   smoke_pbr.cpp
+  smoke_pbr_view_modes.cpp
   smoke_paint.h
   smoke_paint.cpp
   smoke_gpu_paint.h

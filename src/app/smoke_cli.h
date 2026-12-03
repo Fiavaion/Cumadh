@@ -53,6 +53,8 @@ struct SmokeOptions {
     QCommandLineOption writeHotkeysDoc;
     QCommandLineOption benchShading;
     QCommandLineOption benchTextured;
+    QCommandLineOption benchFilters;
+    QCommandLineOption benchViewport;
     QCommandLineOption smokeOutput;
     QCommandLineOption smokeTablet;
     QCommandLineOption smokeRenderThread;

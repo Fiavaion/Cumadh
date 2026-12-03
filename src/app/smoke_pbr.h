@@ -26,7 +26,16 @@
 //      its own UDIM tile;
 //   9. the golden: the sphere under the default studio environment and lights, tone
 //      mapped, with a terracotta material, compared with tests/golden/pbr_sphere.png
-//      (golden_image.h, the brush goldens' tolerances), or written with --golden-write.
+//      (golden_image.h, the brush goldens' tolerances), or written with --golden-write;
+//  10. the view modes (MUDBOX_PARITY §10, ADR-035; smoke_pbr_view_modes.cpp), on a coarse
+//      sphere sunk into a plane, so a crease rings it, each through its View menu command:
+//      matcap; Flat, whose sphere row is facets (runs of equal pixels with steps between);
+//      the Red Wax matcap (red) and Clay again (the matcap frame, pixel for pixel); Ambient
+//      Occlusion on, which darkens the plane at the crease and leaves its open corner and
+//      the background as they were; off again (the matcap frame, pixel for pixel); Cavity on
+//      (the crease darkens, the background stays) and off (the matcap frame again). With
+//      --smoke-output, the starter head in every mode and the Viewport Filters panel in the
+//      Light and Dark themes are saved too.
 // --smoke-output saves every frame. Fails on any Vulkan validation error. Exit code 0
 // means pass.
 
@@ -95,6 +104,11 @@ class PbrSmokeTest final : public QObject {
     // The sphere's disk on the frame's middle row: centre x and radius in pixels; 0 if none.
     std::pair<int, int> sphereSpan(const ReadbackImage& image) const;
     QString checkGolden(const ReadbackImage& image);
+    // smoke_pbr_view_modes.cpp: step 10.
+    void addViewModeSteps();
+    void addGallerySteps();
+    void trigger(const QString& commandId);
+    const std::vector<render::Rgb8>* savedFrame(const QString& name) const;
 
     MainWindow* m_window;
     QString m_outputDirectory;

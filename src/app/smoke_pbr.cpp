@@ -452,6 +452,7 @@ void PbrSmokeTest::buildSteps() {
                        },
                        [this] { return waitForLighting(); }, Picture::Changes, QStringLiteral("golden"),
                        QString(), [this](const ReadbackImage& image) { return checkGolden(image); }});
+    addViewModeSteps(); // smoke_pbr_view_modes.cpp
 }
 
 QString PbrSmokeTest::checkGolden(const ReadbackImage& image) {

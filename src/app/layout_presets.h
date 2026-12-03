@@ -11,8 +11,8 @@
 //     the active tool's settings) alone at the top; the Tutorial, while it runs, in a place of
 //     its own under it, so the panels its steps name are never behind it (S1's screenshots: tabbed
 //     with Layers, the step "in the Layers panel, click New" hid Layers); then Layers, Paint Layers and
-//     Objects in one tab group, where Camera, Lights, UV Layout and Tablet Diagnostics also open (closed by
-//     default);
+//     Objects in one tab group, where Camera, Lights, Viewport Filters, UV Layout and Tablet Diagnostics
+//     also open (closed by default);
 //   - no left column.
 // Sculpting puts Sculpt Tools and Layers in front; Painting puts Paint Tools and Paint Layers
 // in front and opens the Material panel in the tray. Both give the tray the same share of the
@@ -53,7 +53,7 @@ class LayoutPresets final : public QObject {
   public:
     // Bump when a dock is added, removed or renamed: older saved layouts then fall back to the
     // Sculpting preset instead of restoring a partial window.
-    static constexpr int kStateVersion = 2; // 2: Properties added, Falloff removed (S2)
+    static constexpr int kStateVersion = 3; // 2: Properties added, Falloff removed (S2); 3: Viewport Filters
 
     enum class Preset { Sculpting, Painting, Custom };
 
@@ -76,6 +76,7 @@ class LayoutPresets final : public QObject {
         // Also in the tab group, closed unless opened.
         QDockWidget* camera = nullptr;
         QDockWidget* lights = nullptr;
+        QDockWidget* viewportFilters = nullptr;
         QDockWidget* uvLayout = nullptr;
         QDockWidget* tablet = nullptr;
 
@@ -125,10 +126,9 @@ class LayoutPresets final : public QObject {
 
   private:
     // Places every dock as `preset` (Sculpting or Painting) does. With `closeOthers`, the panels
-    // that are not the preset's own (Camera, Lights, UV Layout, Tablet Diagnostics, and Material
-    // in Sculpting) close; otherwise they stay as the user left them, and a panel that floats
-    // stays floating where it is (a second monitor). The Tutorial panel is the tutorial's to open
-    // and close.
+    // that are not the preset's own (Camera, Lights, Viewport Filters, UV Layout, Tablet Diagnostics, and
+    // Material in Sculpting) close; otherwise they stay as the user left them, and a panel that floats stays
+    // floating where it is (a second monitor). The Tutorial panel is the tutorial's to open and close.
     void arrange(Preset preset, bool closeOthers);
     // Shares the right column's height out: most to Properties, then the Tutorial (when shown) and
     // the tab group.

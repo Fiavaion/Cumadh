@@ -33,6 +33,7 @@
 #include "app/stroke_controller.h"
 #include "app/tablet_dock.h"
 #include "app/uv_layout_dock.h"
+#include "app/viewport_filters_dock.h"
 
 #include <QAction>
 #include <QApplication>
@@ -223,6 +224,10 @@ void MainWindow::addPanelCommands(QMenu* windowsMenu) {
          tr("Show the current object's material channels, and move the keyboard focus to them"), ""},
         {m_lightsDock, "window.lightsPanel", tr("Lig&hts Panel"),
          tr("Show the lights, the environment and the exposure, and move the keyboard focus to them"), ""},
+        // MUDBOX_PARITY §1 Viewport Filters, §10: shading, matcaps, wireframe, AO and cavity.
+        {m_viewportFiltersDock, "window.viewportFiltersPanel", tr("&Viewport Filters Panel"),
+         tr("Show the shading, matcap and viewport filter settings, and move the keyboard focus to them"),
+         ""},
         // PRD M5: the current object's UVs over their UDIM tiles (view only).
         {m_uvLayoutDock, "window.uvLayoutPanel", tr("UV Layout Panel"),
          tr("Show the current object's UV layout and its UDIM tiles, and move the keyboard focus to it"), ""},
@@ -254,8 +259,8 @@ void MainWindow::addPanelCommands(QMenu* windowsMenu) {
 void MainWindow::arrangeDocks() {
     // MUDBOX_PARITY §1 tool trays at the bottom and layout presets (layout_presets.h): the
     // Sculpting preset now; main.cpp restores the user's saved layout in normal runs. Material,
-    // Lights, UV Layout and Camera start closed and open from the Windows menu in their place
-    // (paint mode or lit shading opens Material and Lights; Auto UV brings UV Layout forward).
+    // Lights, Viewport Filters, UV Layout and Camera start closed and open from the Windows menu in their
+    // place (paint mode or lit shading opens Material and Lights; Auto UV brings UV Layout forward).
     LayoutPresets::Docks docks;
     docks.sculptTools = m_brushDock;
     docks.paintTools = m_paintToolsDock;
@@ -270,6 +275,7 @@ void MainWindow::arrangeDocks() {
     docks.tutorial = m_tutorial->dock();
     docks.camera = m_cameraDock;
     docks.lights = m_lightsDock;
+    docks.viewportFilters = m_viewportFiltersDock;
     docks.uvLayout = m_uvLayoutDock;
     docks.tablet = m_tabletDock;
     m_layoutPresets = new LayoutPresets(this, docks);

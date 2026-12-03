@@ -69,7 +69,8 @@ and **Load Material…** keep materials as files. Painted channels replace the t
 viewport.
 
 Materials show only in lit shading: **View > Lit Shading (PBR)** (`L`). Without it, Cumadh shows
-the model in a plain clay look (matcap), which is best for sculpting.
+the model in a plain clay look (matcap), which is best for sculpting. See
+[Shading and viewport filters](viewport.md).
 
 ## Lights
 

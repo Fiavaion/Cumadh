@@ -45,6 +45,10 @@
         <source>Cumadh projects (*.cumadh)</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source> %</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>cumadh::app::AutoUvDialog</name>
@@ -3727,6 +3731,14 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>&amp;Viewport Filters Panel</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show the shading, matcap and viewport filter settings, and move the keyboard focus to them</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>UV Layout Panel</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3759,11 +3771,59 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>&amp;Shading</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Matcap Shading</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Shade with the chosen matcap, for sculpting</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>L&amp;it Shading (PBR)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Shade with materials, lights and the environment instead of the matcap</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Flat Shading</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show every polygon as a flat facet, to see the mesh&apos;s density</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Mat&amp;cap</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Use this matcap for Matcap shading</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Viewport Fi&amp;lters</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Ambient Occlusion</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Darken creases and hollows that light reaches less</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Cavity</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Darken crevices and lighten ridges, to bring out fine detail</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -7103,6 +7163,137 @@ Unwrap %1 anyway?</source>
     </message>
 </context>
 <context>
+    <name>cumadh::app::ViewportFiltersDock</name>
+    <message>
+        <source>Clay</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Red Wax</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>White Porcelain</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Dark Slate</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cavity Grey</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Viewport Filters</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Shading</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Matcap</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Lit (PBR)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Flat</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Shade with the chosen matcap: lighting painted on a sphere, for sculpting</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Shade with materials, lights and the environment (shows paint)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show every polygon as a flat facet, to see the mesh&apos;s density</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Matcap:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Matcap library</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose the matcap that Matcap shading uses</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Wireframe</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show the mesh&apos;s polygon edges</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Filters</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ambient occlusion</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Darken creases and hollows that light reaches less</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ambient occlusion strength</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>How dark occluded areas become</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ambient occlusion radius, as a percentage of the model&apos;s size</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>How far around each point to look for occluding surface, as a share of the model&apos;s size</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cavity</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Darken crevices and lighten ridges, to bring out fine detail</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cavity strength</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>How strongly crevices darken and ridges lighten</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Strength:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Radius:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cavity strength:</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>cumadh::app::VulkanViewport</name>
     <message>
         <source>The 3D viewport could not start: %1</source>
@@ -7240,10 +7431,6 @@ Unwrap %1 anyway?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>With --bench-render: &apos;matcap&apos; (default) or &apos;lit&apos;.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>With --bench-render --bench-generate: give the torus UVs and textures.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -7265,6 +7452,18 @@ Unwrap %1 anyway?</source>
     </message>
     <message>
         <source>Measure paint stroke latency (PRD M4: 8 k paint stroke &lt;= 32 ms) on a plane of at least &lt;faces&gt; quads with an 8 k Diffuse channel, print a JSON report, then exit.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>With --bench-render: &apos;matcap&apos; (default), &apos;lit&apos; or &apos;flat&apos;.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>With --bench-render: the viewport filters to measure: &apos;none&apos; (default), &apos;ao&apos;, &apos;cavity&apos; or &apos;both&apos;.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>With --bench-render: the viewport&apos;s size in pixels, such as 1920x1080 (default: the window&apos;s).</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
