@@ -25,6 +25,39 @@ images themselves are drawn from integer-hash noise, distance fields and simple
 patterns. No Autodesk (or other third-party) alpha, stamp, stencil or icon was copied,
 traced or used as a reference image.
 
+## brush_thumbnails/
+
+A picture of what each brush does, for the tool tiles of the Sculpt Tools and Paint Tools
+trays (UI overhaul S4; MUDBOX_PARITY §3 and §9): 128 x 128 RGBA PNGs (8-bit sRGB), a
+rounded clay tile with transparent corners, so each sits on the Light and the Dark theme.
+
+- `sculpt/<id>.png`: one per sculpt brush, `<id>` its `sculpt::brushId` (`sculpt`, `smooth`,
+  `grab`, ... `freeze`; `src/sculpt/ops/brush_op.cpp`), the id of its hotkey command
+  `brush.<id>`.
+- `paint/<id>.png`: one per paint brush, `<id>` its `paint::paintBrushId` (`paint`,
+  `airbrush`, `dryBrush`, `clone`, `projection`, `eraser`; `src/paint/paint_settings.h`), the
+  id of its hotkey command `paintBrush.<id>`.
+
+They are **generated** by `cumadh_brush_thumbnails` (`tools/brush_thumbnails/`), which runs
+each brush's own stroke with Cumadh's code: a sculpt brush through the app's `StrokeWorker`
+on a subdivided 2 x 2 patch (given lumps, grain or ridges first where the brush reshapes
+existing form), a paint brush through `PaintStroke` on a UV-mapped patch (over a pattern laid
+down first where it needs one), then renders the result on the CPU: orthographic, 40 degrees
+above, key, fill and rim light, 4 x 4 supersampling. The Freeze tile shows the mask tinted,
+hatched and outlined. Build the target, then
+
+    build/windows-msvc-debug/tools/brush_thumbnails/Debug/cumadh_brush_thumbnails            # rewrites them all
+    build/windows-msvc-debug/tools/brush_thumbnails/Debug/cumadh_brush_thumbnails --check    # fails if one differs
+
+The check (ctest `cumadh_brush_thumbnails_check`) redraws them in memory and fails, naming
+the brushes, if more than 0.5 % of a picture's pixels differ by more than 2 in any channel
+(room for another compiler's rounding, not for a changed brush). So a change to a brush, the
+stroke code or the renderer that alters a picture fails until the images are regenerated and
+looked at. Change them only through the generator.
+
+The pictures are Cumadh's own output under Apache-2.0: rendered from Cumadh's strokes, not
+copied, traced or modelled on any other program's icons or thumbnails.
+
 ## starters/
 
 The starter library, File > New From Starter (MUDBOX_PARITY §11 "Create menu"; fix request

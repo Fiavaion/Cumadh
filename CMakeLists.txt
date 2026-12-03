@@ -54,13 +54,15 @@ endif()
 
 add_subdirectory(src)
 add_subdirectory(tests)
+# tools/brush_thumbnails: the brush thumbnail generator and its --check test (assets/README.md).
+add_subdirectory(tools/brush_thumbnails)
 # `cmake --install`: a self-contained copy of the app, packaged by tools/package_windows.py.
 include(CumadhInstall)
 
 # PRD D4: everything below the UI layer must stay Qt- and Vulkan-free.
 foreach(headless_target IN ITEMS cumadh_core cumadh_sculpt cumadh_bake cumadh_remesh cumadh_quadriflow cumadh_paint cumadh_uv cumadh_uv_solver cumadh_xatlas cumadh_io cumadh_platform
                                  cumadh_headless cumadh_multires_bench cumadh_vdm_assets cumadh_paint_bench cumadh_remesh_bench
-                                 cumadh_fbx_export_sample)
+                                 cumadh_fbx_export_sample cumadh_brush_thumbnails)
   cumadh_assert_no_qt_or_vulkan(${headless_target})
 endforeach()
 # ADR-015: image files are read and written by cumadh_io alone.
