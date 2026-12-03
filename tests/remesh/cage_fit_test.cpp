@@ -7,6 +7,7 @@
 #include "core/mesh/primitives.h"
 #include "core/multires/subdivision.h"
 #include "remesh/cage_fit.h"
+#include "remesh/remesh.h"
 #include "remesh_test_support.h"
 
 #include <catch2/catch_test_macros.hpp>
@@ -152,4 +153,39 @@ TEST_CASE("The cage fit's undo goes on until no folded face is left, however lon
         CAPTURE(f);
         CHECK(dot(polygonNormalTimesTwoArea(strip, f), polygonNormalTimesTwoArea(strip, before, f)) > 0.0f);
     }
+}
+
+TEST_CASE("With symmetry, the base's smooth surface has no groove along the seam", "[remesh]") {
+    // A sphere remeshed with symmetry: the cut is fitted as the interior it becomes once welded,
+    // so no groove runs along the plane. Fitted as an open border, the seam's limit positions
+    // lay 8 times further from the source than the rest's at most and 33 times on average;
+    // fitted as the interior, 2 and 4 times. What is left is the fit's convergence, not the
+    // rule: the seam row starts further in than its neighbours (a ridge one row wide), which
+    // the damped rounds close at about half per round instead of a fifth.
+    RemeshSource source;
+    source.surface = makeQuadSphere(48);
+    RemeshOptions options;
+    options.targetFaces = 600;
+    options.levels = 1;
+    options.symmetry = MirrorPlane{0, 0.0f};
+    ReprojectSettings levels;
+    levels.levels = options.levels;
+    const RemeshResult result = remeshSurface(source, options, levels, {});
+    INFO(result.error);
+    REQUIRE(result.ok);
+    REQUIRE(result.report.unweldedSeam == 0);
+    const Mesh& base = result.mesh->base();
+    const std::vector<Vec3> limits = limitPositions(base, base.positions);
+    REQUIRE(limits.size() == base.vertexCount());
+    Mesh seam;
+    Mesh away;
+    for (uint32_t v = 0; v < base.vertexCount(); ++v) {
+        (base.positions[v].x == 0.0f ? seam : away).positions.push_back(limits[v]);
+    }
+    REQUIRE(seam.vertexCount() > 8);
+    const remesh_test::Deviation onSeam = remesh_test::oneSidedDeviation(seam, source.surface);
+    const remesh_test::Deviation offSeam = remesh_test::oneSidedDeviation(away, source.surface);
+    CAPTURE(seam.vertexCount(), onSeam.max, onSeam.mean, offSeam.max, offSeam.mean);
+    CHECK(onSeam.max <= 2.5 * offSeam.max);
+    CHECK(onSeam.mean <= 6.0 * offSeam.mean);
 }

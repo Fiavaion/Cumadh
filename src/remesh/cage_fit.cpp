@@ -97,9 +97,50 @@ class LimitStencil {
     bool m_ok = false;
 };
 
+// A half (with symmetry, the piece on the plane's positive side) and its mirror image, the
+// vertices of the cut shared, as mirrorAndWeld (symmetry_cut.h) will weld them: the image of
+// half vertex v is vertex image[v], v itself on the cut. The half's vertices keep their numbers.
+struct MirroredWhole {
+    Mesh mesh;
+    std::vector<uint32_t> image;
+
+    MirroredWhole(const Mesh& half, std::span<const uint8_t> onCut) {
+        const uint32_t n = half.vertexCount();
+        image.resize(n);
+        uint32_t next = n;
+        for (uint32_t v = 0; v < n; ++v) {
+            image[v] = onCut[v] ? v : next++;
+        }
+        mesh.positions.resize(next);
+        for (uint32_t f = 0; f < half.faceCount(); ++f) {
+            mesh.addFace(half.faceVertices(f));
+        }
+        std::vector<uint32_t> reversed;
+        for (uint32_t f = 0; f < half.faceCount(); ++f) {
+            const std::span<const uint32_t> v = half.faceVertices(f);
+            reversed.assign(v.rbegin(), v.rend());
+            for (uint32_t& corner : reversed) {
+                corner = image[corner];
+            }
+            mesh.addFace(reversed);
+        }
+    }
+
+    // The whole's positions for the half's `positions`.
+    void place(std::span<const Vec3> positions, const MirrorPlane& plane) {
+        std::copy(positions.begin(), positions.end(), mesh.positions.begin());
+        for (uint32_t v = 0; v < image.size(); ++v) {
+            if (image[v] != v) {
+                mesh.positions[image[v]] = plane.reflect(positions[v]);
+            }
+        }
+    }
+};
+
 } // namespace
 
-uint32_t undoFolds(Mesh& mesh, const Adjacency& adjacency, std::span<const Vec3> before) {
+uint32_t undoFolds(Mesh& mesh, const Adjacency& adjacency, std::span<const Vec3> before,
+                   const std::optional<MirrorPlane>& seam, std::span<const uint8_t> onSeam) {
     std::vector<Vec3> faceNormals(mesh.faceCount());
     for (uint32_t f = 0; f < mesh.faceCount(); ++f) {
         faceNormals[f] = polygonNormalTimesTwoArea(mesh, before, f);
@@ -133,6 +174,12 @@ uint32_t undoFolds(Mesh& mesh, const Adjacency& adjacency, std::span<const Vec3>
         }
         return false;
     };
+    // Face f, on the cut, folded against its own mirror image (`normal` and its image more than
+    // 90 degrees apart): the plane's component of the normal is the larger.
+    const auto againstImage = [&](Vec3 normal) {
+        const float across = seam->axis == 0 ? normal.x : seam->axis == 1 ? normal.y : normal.z;
+        return dot(normal, normal) - 2.0f * across * across < 0.0f;
+    };
     // Until a pass undoes nothing: an undo only puts vertices back where they were, so each
     // pass that undoes anything leaves fewer moved, and the loop ends. A bounded number of
     // passes could stop with the faces beside the last vertices put back still folded.
@@ -150,6 +197,12 @@ uint32_t undoFolds(Mesh& mesh, const Adjacency& adjacency, std::span<const Vec3>
                     0.0f) {
                 again = undo(faces[0]) || again;
                 again = undo(faces[1]) || again;
+            }
+            const Edge& edge = adjacency.edges[e];
+            if (seam && faces.size() == 1 && onSeam[edge.v0] && onSeam[edge.v1] &&
+                !againstImage(faceNormals[faces[0]]) &&
+                againstImage(polygonNormalTimesTwoArea(mesh, faces[0]))) {
+                again = undo(faces[0]) || again;
             }
         }
     }
@@ -175,10 +228,6 @@ CageFit fitCage(Mesh& base, const Mesh& surface, const CageFitOptions& options) 
     bake::SourceSurface target;
     std::string error;
     if (!bake::buildSourceSurface(surface, true, target, error)) {
-        return fit;
-    }
-    LimitStencil stencil(base, base.positions);
-    if (!stencil.ok()) {
         return fit;
     }
     const Adjacency adjacency = buildAdjacency(base);
@@ -211,6 +260,35 @@ CageFit fitCage(Mesh& base, const Mesh& surface, const CageFitOptions& options) 
     for (uint32_t v = 0; v < count && v < options.held.size(); ++v) {
         held[v] = held[v] || options.held[v];
     }
+    // With a cut: its vertices onto the plane, as the weld will put them, and the limit
+    // positions those of the welded whole, so the cut is fitted as the interior it becomes. Its
+    // open-border limit, (a + 4 v + b) / 6, is not the whole's, and fitting it left a groove
+    // along the plane once welded. The half is fitted, the image follows it: the result stays
+    // symmetric. Failing the whole (OpenSubdiv refusing its topology), the half alone.
+    std::optional<MirroredWhole> whole;
+    if (std::find(onSeam.begin(), onSeam.end(), uint8_t{1}) != onSeam.end()) {
+        for (uint32_t v = 0; v < count; ++v) {
+            if (onSeam[v]) {
+                base.positions[v] = options.seam->project(base.positions[v]);
+            }
+        }
+        whole.emplace(base, onSeam);
+        whole->place(base.positions, *options.seam);
+    }
+    std::optional<LimitStencil> stencil;
+    if (whole) {
+        stencil.emplace(whole->mesh, whole->mesh.positions);
+        if (!stencil->ok()) {
+            stencil.reset();
+            whole.reset();
+        }
+    }
+    if (!stencil) {
+        stencil.emplace(base, base.positions);
+        if (!stencil->ok()) {
+            return fit;
+        }
+    }
     // At most half a vertex's mean edge length per round.
     std::vector<float> reach(count, 0.0f);
     for (uint32_t v = 0; v < count; ++v) {
@@ -229,7 +307,11 @@ CageFit fitCage(Mesh& base, const Mesh& surface, const CageFitOptions& options) 
     // The difference from each limit position to its nearest facing surface point.
     const auto differences = [&]() {
         double largest = 0.0;
-        if (!stencil.evaluate(base.positions, limits, normals)) {
+        if (whole) {
+            whole->place(base.positions, *options.seam);
+        }
+        if (!stencil->evaluate(whole ? std::span<const Vec3>(whole->mesh.positions) : base.positions, limits,
+                               normals)) {
             return -1.0;
         }
         std::vector<float> distance(count, 0.0f);
@@ -272,7 +354,7 @@ CageFit fitCage(Mesh& base, const Mesh& surface, const CageFitOptions& options) 
             }
             base.positions[v] += move;
         }
-        fit.undone += undoFolds(base, adjacency, before);
+        fit.undone += undoFolds(base, adjacency, before, options.seam, onSeam);
         for (uint32_t v = 0; v < count; ++v) {
             moved[v] = moved[v] || base.positions[v] != before[v];
         }

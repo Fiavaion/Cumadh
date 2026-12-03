@@ -19,8 +19,11 @@
 // undone for the faces' vertices. Held: vertices of `held` (the frozen region's border loop) and of open
 // borders, and with preserve sharp edges those of the base's sharp edges (the limit surface
 // rounds them, so fitting it would pull the kept edges and corners off the source); with a
-// mirror plane, an open-border vertex on the plane (the symmetry cut) moves
-// along the plane only, so the halves still weld.
+// mirror plane, an open-border vertex on the plane (the symmetry cut) is put on it and moves
+// along it only, so the halves still weld, and the limit positions are those of the half
+// welded to its mirror image, so the cut is fitted as the interior it becomes once welded
+// (fitting it as an open border left a groove along the plane); a cut face is also undone if
+// it would fold against its mirror image.
 
 #include "core/mesh/adjacency.h"
 #include "core/mesh/mesh.h"
@@ -58,7 +61,11 @@ std::vector<Vec3> limitPositions(const Mesh& mesh, std::span<const Vec3> positio
 // `before` turn over, give a reflex corner it did not have, or fold against a neighbour it
 // was not folded against has its vertices put back at `before`, until no face is so.
 // Returns the vertex moves undone.
-uint32_t undoFolds(Mesh& mesh, const Adjacency& adjacency, std::span<const Vec3> before);
+// With `seam`, a face with an edge on the cut (both ends flagged in `onSeam`) that would fold
+// against its mirror image is undone too.
+uint32_t undoFolds(Mesh& mesh, const Adjacency& adjacency, std::span<const Vec3> before,
+                   const std::optional<MirrorPlane>& seam = std::nullopt,
+                   std::span<const uint8_t> onSeam = {});
 
 // Fits `base` to `surface` (see above).
 CageFit fitCage(Mesh& base, const Mesh& surface, const CageFitOptions& options);
