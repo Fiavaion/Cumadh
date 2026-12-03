@@ -370,6 +370,8 @@ void checkRoundTrip(MainWindow* window, QStringList& notes, QStringList& failure
     }
     // The user moves Objects to a left column and saves the layout.
     window->addDockWidget(Qt::LeftDockWidgetArea, objects);
+    const bool tutorialRunning = window->tutorial()->active();
+    window->tutorial()->dock()->show(); // saved open: restoring it must not leave a dead Tutorial panel
     settle();
     save->trigger();
     settle();
@@ -381,6 +383,9 @@ void checkRoundTrip(MainWindow* window, QStringList& notes, QStringList& failure
     custom->trigger();
     settle();
     const Qt::DockWidgetArea afterCustom = window->dockWidgetArea(objects);
+    if (!tutorialRunning && window->tutorial()->dock()->isVisibleTo(window)) {
+        failures << QStringLiteral("shell: choosing Custom re-opened the Tutorial panel with no tutorial");
+    }
     if (!customChosen) {
         failures << QStringLiteral("shell: Save Layout as Custom did not choose Custom");
     }
@@ -409,6 +414,42 @@ void checkRoundTrip(MainWindow* window, QStringList& notes, QStringList& failure
         }
     }
     appSettings().remove(LayoutPresets::customKey()); // the test location's file as it was
+
+    // A mode switch leaves a floating panel where the user put it.
+    if (QDockWidget* camera = dockNamed(window, "dock.camera")) {
+        camera->show();
+        camera->setFloating(true);
+        window->layoutPresets()->followMode(true);
+        settle();
+        if (!camera->isFloating()) {
+            failures << QStringLiteral("shell: a switch to Paint Mode docked the floating Camera panel");
+        }
+        window->layoutPresets()->followMode(false);
+        settle();
+        camera->setFloating(false);
+        camera->hide();
+    }
+
+    // The app starts in sculpt mode: a saved Painting layout restores as Sculpting, with the
+    // Tutorial panel shut when no tutorial runs.
+    {
+        QSettings settings = appSettings();
+        settings.setValue(LayoutPresets::presetKey(), QStringLiteral("painting"));
+        settings.setValue(LayoutPresets::windowKey(), window->saveState(LayoutPresets::kStateVersion));
+        window->tutorial()->dock()->show();
+        window->layoutPresets()->restoreSaved();
+        settle();
+        if (window->layoutPresets()->chosen() != LayoutPresets::Preset::Sculpting ||
+            !sculpting->isChecked()) {
+            failures << QStringLiteral("shell: a saved Painting layout was not restored as Sculpting");
+        }
+        if (!tutorialRunning && window->tutorial()->dock()->isVisibleTo(window)) {
+            failures << QStringLiteral(
+                "shell: the restored window re-opened the Tutorial panel with no tutorial");
+        }
+        settings.remove(LayoutPresets::presetKey());
+        settings.remove(LayoutPresets::windowKey());
+    }
     notes << QStringLiteral(
         "shell: Save Layout as Custom, Reset Layout and Custom round-tripped a moved panel; "
         "another version's and a damaged layout were refused");

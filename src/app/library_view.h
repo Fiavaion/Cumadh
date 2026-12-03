@@ -69,6 +69,8 @@ class LibraryStore final : public QObject {
     void setFavourite(const QString& name, bool favourite);
     // `name` to the front of Recent (at most kRecentCount kept).
     void noteUsed(const QString& name);
+    // Drops the names that are not in `existing` from both lists (an item deleted since).
+    void prune(const QStringList& existing);
     // Reads both lists from preferences.ini again.
     void reload();
 

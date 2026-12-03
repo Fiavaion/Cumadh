@@ -22,12 +22,14 @@
 #include <QApplication>
 #include <QCursor>
 #include <QDir>
+#include <QDockWidget>
 #include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListView>
 #include <QScreen>
 #include <QSpinBox>
+#include <QToolButton>
 #include <QTreeWidget>
 #include <QWindow>
 
@@ -99,6 +101,56 @@ void saveScreen(MainWindow* window, const QRect& around, const QString& path) {
             ->grabWindow(0, area.x() - screen->geometry().x(), area.y() - screen->geometry().y(),
                          area.width(), area.height())
             .save(path);
+    }
+}
+
+// With the keyboard focus on `widget`, Shift+Space (through the platform key path) opens the quick
+// popup and does not press the widget as plain Space would.
+void checkShiftSpaceOnFocused(MainWindow* window, QWidget* widget, const QString& what,
+                              QStringList& failures) {
+    if (window->quickPopup() != nullptr) {
+        window->quickPopup()->close();
+        settle();
+    }
+    QWindowSystemInterface::handleFocusWindowChanged(window->windowHandle(), Qt::ActiveWindowFocusReason);
+    QWindowSystemInterface::flushWindowSystemEvents();
+    widget->setFocus(Qt::OtherFocusReason);
+    settle();
+    if (QApplication::focusWidget() != widget || QGuiApplication::focusWindow() == nullptr) {
+        failures << QStringLiteral("quick popup: could not focus %1").arg(what);
+        return;
+    }
+    int presses = 0;
+    QMetaObject::Connection counting;
+    if (auto* button = qobject_cast<QAbstractButton*>(widget)) {
+        counting = QObject::connect(button, &QAbstractButton::pressed, [&presses] { ++presses; });
+    }
+    pressLikeUser(Qt::Key_Space, QStringLiteral(" "), Qt::ShiftModifier);
+    settle();
+    QObject::disconnect(counting);
+    if (window->quickPopup() == nullptr) {
+        failures << QStringLiteral("quick popup: Shift+Space with the focus on %1 did not open it").arg(what);
+    } else {
+        window->quickPopup()->close();
+        settle();
+    }
+    if (presses != 0) {
+        failures << QStringLiteral("quick popup: Shift+Space pressed %1").arg(what);
+    }
+}
+
+void checkShiftSpaceKept(MainWindow* window, QStringList& failures) {
+    if (QToolButton* tile = trayButton(window, QStringLiteral("brush.sculpt"))) {
+        checkShiftSpaceOnFocused(window, tile, QStringLiteral("a tool tile"), failures);
+    } else {
+        failures << QStringLiteral("quick popup: no Sculpt tray tile to focus");
+    }
+    showPanel(window->stampDock());
+    settle();
+    checkShiftSpaceOnFocused(window, window->stampDock()->library()->grid(),
+                             QStringLiteral("the library grid"), failures);
+    if (auto* sculptTools = window->findChild<QDockWidget*>(QStringLiteral("dock.sculptTools"))) {
+        showPanel(sculptTools);
     }
 }
 
@@ -239,6 +291,7 @@ void checkQuickPopup(MainWindow* window, const QString& outputDirectory, QString
         }
     }
     strokes->setSize(sizeBefore);
+    checkShiftSpaceKept(window, failures);
 }
 
 // The current result after typing `query` into a fresh Find Command popup (null popup on failure).

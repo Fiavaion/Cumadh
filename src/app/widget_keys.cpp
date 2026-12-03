@@ -116,6 +116,9 @@ bool widgetTakesKey(const QWidget* widget, const QKeyEvent* event) {
     if (takesTyping(widget)) {
         return true;
     }
+    if (key == Qt::Key_Space && (event->modifiers() & Qt::ShiftModifier)) {
+        return false; // Shift+Space is the quick popup's key; plain Space presses the button
+    }
     const bool press = isOneOf(key, {Qt::Key_Space, Qt::Key_Select, Qt::Key_Return, Qt::Key_Enter});
     const bool arrow = isOneOf(key, {Qt::Key_Left, Qt::Key_Right, Qt::Key_Up, Qt::Key_Down});
     const bool ends = isOneOf(key, {Qt::Key_Home, Qt::Key_End});

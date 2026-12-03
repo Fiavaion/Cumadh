@@ -117,9 +117,19 @@ void LayoutPresets::arrange(Preset preset, bool closeOthers) {
     const bool inColumn = !m_docks.properties->isFloating() && m_docks.properties->isVisible() &&
                           m_window->dockWidgetArea(m_docks.properties) == Qt::RightDockWidgetArea;
     const int columnBefore = inColumn ? m_docks.properties->width() : 0;
-    const auto place = [this](Qt::DockWidgetArea area, const std::vector<QDockWidget*>& group) {
-        for (QDockWidget* dock : group) {
-            dock->setFloating(false);
+    const auto place = [this, closeOthers](Qt::DockWidgetArea area, std::vector<QDockWidget*> group) {
+        if (closeOthers) {
+            for (QDockWidget* dock : group) {
+                dock->setFloating(false);
+            }
+        } else {
+            // A mode switch leaves floating panels where the user put them.
+            group.erase(std::remove_if(group.begin(), group.end(),
+                                       [](const QDockWidget* dock) { return dock->isFloating(); }),
+                        group.end());
+            if (group.empty()) {
+                return;
+            }
         }
         // addDockWidget moves a dock that is docked elsewhere; tabifyDockWidget then moves each of
         // the others into its tab group, in tab order. (The tab bars of the groups this breaks up
@@ -134,8 +144,12 @@ void LayoutPresets::arrange(Preset preset, bool closeOthers) {
     // area puts the dock last in it), then the Tutorial split in between, under Properties.
     place(Qt::RightDockWidgetArea, {m_docks.properties});
     place(Qt::RightDockWidgetArea, m_docks.column());
-    m_docks.tutorial->setFloating(false);
-    m_window->splitDockWidget(m_docks.properties, m_docks.tutorial, Qt::Vertical);
+    if (closeOthers) {
+        m_docks.tutorial->setFloating(false);
+    }
+    if (!m_docks.properties->isFloating() && !m_docks.tutorial->isFloating()) {
+        m_window->splitDockWidget(m_docks.properties, m_docks.tutorial, Qt::Vertical);
+    }
 
     // The preset's own panels are always open.
     for (QDockWidget* dock :
@@ -241,7 +255,17 @@ void LayoutPresets::choose(Preset preset) {
 bool LayoutPresets::restoreCustom() {
     ++m_arrangement; // a fit still pending from a preset is not for this layout
     const QByteArray state = appSettings().value(customKey()).toByteArray();
-    return !state.isEmpty() && m_window->restoreState(state, kStateVersion);
+    if (state.isEmpty() || !m_window->restoreState(state, kStateVersion)) {
+        return false;
+    }
+    hideIdleTutorial();
+    return true;
+}
+
+void LayoutPresets::hideIdleTutorial() {
+    if (!m_tutorialRunning || !m_tutorialRunning()) {
+        m_docks.tutorial->hide();
+    }
 }
 
 void LayoutPresets::saveCustom() {
@@ -272,6 +296,11 @@ void LayoutPresets::restoreSaved() {
     m_persist = true;
     const QSettings settings = appSettings();
     m_chosen = presetFromName(settings.value(presetKey()).toString());
+    // The app starts in sculpt mode, so a saved Painting is Sculpting now (Custom stays Custom).
+    const bool wasPainting = m_chosen == Preset::Painting;
+    if (wasPainting) {
+        m_chosen = Preset::Sculpting;
+    }
     if (m_chosen == Preset::Custom && settings.value(customKey()).toByteArray().isEmpty()) {
         m_chosen = Preset::Sculpting;
     }
@@ -279,7 +308,13 @@ void LayoutPresets::restoreSaved() {
     ++m_arrangement; // the constructor's pending fit is not for a restored window
     // restoreState refuses another version's or a damaged blob; the window is then (re)arranged
     // as the Sculpting preset, never left half restored.
-    if (last.isEmpty() || !m_window->restoreState(last, kStateVersion)) {
+    if (!last.isEmpty() && m_window->restoreState(last, kStateVersion)) {
+        hideIdleTutorial();
+        if (wasPainting) { // the window was saved in paint mode: the sculpt panels come to the front
+            m_docks.sculptTools->raise();
+            m_docks.layers->raise();
+        }
+    } else {
         arrange(Preset::Sculpting, true);
         if (m_chosen == Preset::Custom && !restoreCustom()) {
             m_chosen = Preset::Sculpting;

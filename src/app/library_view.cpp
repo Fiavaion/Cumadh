@@ -228,6 +228,17 @@ void LibraryStore::setFavourite(const QString& name, bool favourite) {
     emit changed();
 }
 
+void LibraryStore::prune(const QStringList& existing) {
+    const auto gone = [&existing](const QString& name) { return !existing.contains(name); };
+    const qsizetype before = m_favourites.size() + m_recent.size();
+    m_favourites.erase(std::remove_if(m_favourites.begin(), m_favourites.end(), gone), m_favourites.end());
+    m_recent.erase(std::remove_if(m_recent.begin(), m_recent.end(), gone), m_recent.end());
+    if (m_favourites.size() + m_recent.size() != before) {
+        save();
+        emit changed();
+    }
+}
+
 void LibraryStore::noteUsed(const QString& name) {
     if (name.isEmpty() || (!m_recent.isEmpty() && m_recent.front() == name)) {
         return;
@@ -319,6 +330,11 @@ QSize LibraryView::tileSize() const {
 
 void LibraryView::setItems(std::vector<LibraryItem> items) {
     m_items = std::move(items);
+    QStringList names;
+    for (const LibraryItem& item : m_items) {
+        names << item.name;
+    }
+    m_store->prune(names); // an item deleted since stays in neither Favourites nor Recent
     rebuild();
 }
 
@@ -552,6 +568,7 @@ void LibraryView::showMenu(const QPoint& at) {
         return;
     }
     const QString name = current.data(kNameRole).toString();
+    const QPersistentModelIndex currentTile(current); // a rebuild during the menu may drop the tile
     QMenu menu(this);
     QAction* choose = menu.addAction(tr("Choose"));
     QString text = m_store->isFavourite(name) ? tr("Remove from Favourites") : tr("Add to Favourites");
@@ -563,8 +580,11 @@ void LibraryView::showMenu(const QPoint& at) {
     // From the keyboard (the Menu key), at the current tile rather than the pointer.
     const QPoint place = isTile(under) ? at : m_grid->visualRect(current).center();
     QAction* picked = menu.exec(m_grid->viewport()->mapToGlobal(place));
+    if (picked == nullptr || !currentTile.isValid() || currentTile.data(kNameRole).toString() != name) {
+        return; // the library changed under the menu: nothing is chosen
+    }
     if (picked == choose) {
-        chooseIndex(current);
+        chooseIndex(currentTile);
     } else if (picked == favourite) {
         toggleFavourite();
     }

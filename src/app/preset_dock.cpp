@@ -133,16 +133,18 @@ void PresetDock::updateButtons() {
     m_delete->setEnabled(m_presets->isUser(name));
 }
 
-bool PresetDock::load(const QString& name) { return m_library->setCurrentName(name) && loadCurrent(); }
-
-bool PresetDock::loadCurrent() {
-    const sculpt::BrushPreset* preset = m_presets->find(currentName());
+bool PresetDock::load(const QString& name) {
+    // From the store, not the grid: the tray's search may hide the preset.
+    const sculpt::BrushPreset* preset = m_presets->find(name);
     if (preset == nullptr || !m_strokes->applyPreset(*preset)) {
         return false;
     }
-    emit message(tr("Loaded the brush preset “%1”").arg(currentName()));
+    m_library->setCurrentName(name); // the tray follows if it shows the preset
+    emit message(tr("Loaded the brush preset “%1”").arg(name));
     return true;
 }
+
+bool PresetDock::loadCurrent() { return load(currentName()); }
 
 void PresetDock::saveCurrentBrush() {
     const sculpt::BrushPreset& current = m_strokes->preset(m_strokes->brush());

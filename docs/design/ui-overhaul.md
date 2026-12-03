@@ -77,7 +77,9 @@ Keeps MUDBOX_PARITY §1 to the letter, and adds the patterns above where §1 is 
   button + its options), *Stencil* (thumbnail button + options), *Falloff* (curve thumbnail +
   editor), *Mirror*. The thumbnail buttons open the same library as a popup at the button.
 - **Right column, bottom: Layers** (sculpt layers in sculpt mode, paint layers in paint mode)
-  and **Objects**, two tabs on top. Camera, Lights, UV Layout and Tablet Diagnostics open from
+  and **Objects**, tabs on top. As built (S1): three tabs, **Layers**, **Paint Layers** and
+  **Objects**, and the mode brings its layers tab to the front; one tab that swaps its
+  contents by mode would hide the other mode's layers. Camera, Lights, UV Layout and Tablet Diagnostics open from
   the Windows menu as floating or docked panels, closed by default.
 - **Windows menu** (new; View keeps view toggles): every panel, then *Layout: Sculpting /
   Painting / Custom*, *Save Layout as Custom*, *Reset Layout*. Sculpt mode and paint mode

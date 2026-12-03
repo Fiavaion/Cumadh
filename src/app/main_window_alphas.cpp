@@ -273,6 +273,7 @@ void MainWindow::arrangeDocks() {
     docks.uvLayout = m_uvLayoutDock;
     docks.tablet = m_tabletDock;
     m_layoutPresets = new LayoutPresets(this, docks);
+    m_layoutPresets->setTutorialRunning([this] { return m_tutorial->active(); });
     m_windowsMenu->addSeparator();
     m_layoutPresets->addCommands(
         m_windowsMenu, [this](QMenu* menu, const QString& id, const QString& text, const QString& shortcut,

@@ -200,6 +200,36 @@ void StampsSmokeTest::checkLibraryGrid() {
               .arg(names.join(QLatin1Char(','))));
     m_notes << QStringLiteral("grid after a favourite and a choice: %1").arg(names.join(QLatin1Char(',')));
 
+    // An item deleted since leaves Favourites and Recent when the library is filled again.
+    const QString ghost = QStringLiteral("Deleted Ghost");
+    store->setFavourite(ghost, true);
+    store->noteUsed(ghost);
+    stamps->setItems(stamps->items());
+    check(!store->isFavourite(ghost) && !store->recent().contains(ghost) &&
+              !LibraryStore(store->key(), nullptr).isFavourite(ghost),
+          QStringLiteral("a deleted item stayed in Favourites or Recent"));
+
+    // The Properties preset popup and Find Command choose a preset the tray's search hides.
+    {
+        PresetDock* presets = m_window->presetDock();
+        const std::vector<LibraryItem>& items = presets->library()->items();
+        const QString inUse = presets->library()->inUse();
+        QString other;
+        for (const LibraryItem& item : items) {
+            if (!item.name.isEmpty() && item.name != inUse) {
+                other = item.name;
+                break;
+            }
+        }
+        presets->library()->searchBox()->setText(QStringLiteral("zzzz no such preset"));
+        const bool hidden = !presets->library()->shownNames().contains(other);
+        check(
+            !other.isEmpty() && hidden && presets->load(other) &&
+                QString::fromStdString(strokes->preset(strokes->brush()).name) == other,
+            QStringLiteral("choosing the brush preset '%1' the tray's search hides did nothing").arg(other));
+        presets->library()->searchBox()->clear();
+    }
+
     store->setFavourite(noise, false);
     m_window->stampDock()->choose(QString());
 }

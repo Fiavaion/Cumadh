@@ -111,6 +111,10 @@ class LayoutPresets final : public QObject {
     // Writes the choice and the window state, after restoreSaved.
     void saveOnQuit() const;
 
+    // Tells whether the tutorial is running: a restored layout keeps the Tutorial panel open only
+    // then (without a tutorial its Back and Skip do nothing).
+    void setTutorialRunning(std::function<bool()> running) { m_tutorialRunning = std::move(running); }
+
     // Settings keys (preferences.ini).
     static QString presetKey();
     static QString customKey();
@@ -122,8 +126,9 @@ class LayoutPresets final : public QObject {
   private:
     // Places every dock as `preset` (Sculpting or Painting) does. With `closeOthers`, the panels
     // that are not the preset's own (Camera, Lights, UV Layout, Tablet Diagnostics, and Material
-    // in Sculpting) close; otherwise they stay as the user left them. The Tutorial panel is the
-    // tutorial's to open and close.
+    // in Sculpting) close; otherwise they stay as the user left them, and a panel that floats
+    // stays floating where it is (a second monitor). The Tutorial panel is the tutorial's to open
+    // and close.
     void arrange(Preset preset, bool closeOthers);
     // Shares the right column's height out: most to Properties, then the Tutorial (when shown) and
     // the tab group.
@@ -132,12 +137,15 @@ class LayoutPresets final : public QObject {
     // column at `column` wide, as far as the window allows. Only while both are docked in place.
     void fitTrayAndColumn(QDockWidget* frontTray, int column);
     bool restoreCustom();
+    // After a restoreState: the Tutorial panel is the tutorial's, so it closes unless one runs.
+    void hideIdleTutorial();
     void syncActions();
 
     QMainWindow* m_window;
     Docks m_docks;
     Preset m_chosen = Preset::Sculpting;
     bool m_persist = false;
+    std::function<bool()> m_tutorialRunning;
     int m_arrangement = 0; // counts arrange() calls: a deferred fit applies to the latest only
     QActionGroup* m_group = nullptr;
     QAction* m_actions[3] = {nullptr, nullptr, nullptr}; // by Preset
