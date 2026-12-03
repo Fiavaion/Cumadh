@@ -1,6 +1,8 @@
 # STATUS.md: Cumadh
 
-Short and current. Updated 2026-12-03 (human starters centred on x = 0; Qt's HarfBuzz on Windows).
+Short and current. Updated 2026-12-03 (UI overhaul S1 to S6; human starters centred on x = 0; Qt's HarfBuzz on Windows).
+
+**2026-12-03: UI overhaul, option A (docs/design/ui-overhaul.md; local, not pushed).** Owner's hand-test request: tools, stamps, stencils and presets hard to find. Six slices: S1 shell (tabs on top, bottom tool tray, Properties top right, Layers and Objects bottom right, Windows menu, layouts Sculpting / Painting / Custom saved and restored), S2 one Properties panel in collapsible sections (the Falloff dock gone), S3 library grids with search, Favourites (Ctrl+D) and Recent, S4 brush tiles with rendered thumbnails (`tools/brush_thumbnails`, `--check` ctest) and calmer selection colours, S5 quick brush popup (Shift+Space) and Find Command (F3), S6 tool status line, tutorial, guide and translations. A LibraryView crash while a popup was destroyed with focus in its grid is fixed (`178a6b2`, regression step in the stamps smoke). Open: the Painting layout fix, one fresh-context review, the MSI for the owner's hand test.
 
 **2026-12-03: owner hand test, "mirroring and its shortcut doesn't work".** Cause: the 13 human
 starters (C-003 part 2) kept Blender Studio's side-by-side layout (the Head at x = 1.65 to 1.92),

@@ -28,7 +28,7 @@ BrushDock::BrushDock(const std::array<QAction*, sculpt::kBrushKindCount>& brushA
     auto* brushes = new QWidget(panel);
 
     // The brushes in §3's order, row by row (Tab follows the same order).
-    auto* buttons =
+    auto* buttons = m_tiles =
         new TrayLayout(brushes, kFewestButtonColumns, kMostButtonColumns, kPreferredButtonColumns);
     const QDir thumbnails(QDir(defaultAssetsDirectory()).filePath(QStringLiteral("brush_thumbnails/sculpt")));
     for (std::size_t k = 0; k < brushActions.size(); ++k) {
@@ -42,6 +42,7 @@ BrushDock::BrushDock(const std::array<QAction*, sculpt::kBrushKindCount>& brushA
     panelLayout->addWidget(brushes);
     panelLayout->addStretch();
     setWidget(panel);
+    buttons->followDock(this); // its least height counts only while it is in front
     keepKeysForWidgets(brushes);
 }
 

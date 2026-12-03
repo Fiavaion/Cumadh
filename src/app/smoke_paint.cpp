@@ -486,6 +486,18 @@ void PaintSmokeTest::captureDone() {
         finish(SmokeResult::ReadbackUnsupported, QStringLiteral("FAIL, readback: %1").arg(image.error));
         return;
     }
+    // A frame rendered before a layout change settled (Paint Mode re-arranges the panels, and the
+    // viewport took two sizes on the way): read back the next one, at the viewport's size, rather
+    // than compare frames of two sizes.
+    const VulkanViewport* viewport = m_window->viewport();
+    const double scale = viewport->devicePixelRatio();
+    if (image.width != static_cast<int>(std::lround(viewport->width() * scale)) ||
+        image.height != static_cast<int>(std::lround(viewport->height() * scale))) {
+        m_window->viewport()->requestReadback();
+        m_captureRequested = true;
+        m_window->viewport()->requestUpdate();
+        return;
+    }
     const double changed = changedFraction(image.pixels, m_previous);
     m_log << QStringLiteral("%1 %2%").arg(step.name).arg(changed * 100.0, 0, 'f', 2);
     if (step.picture == Picture::Changes && changed < kChangedAtLeast) {

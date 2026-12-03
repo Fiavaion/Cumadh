@@ -1,5 +1,6 @@
 #include "app/tray_layout.h"
 
+#include <QDockWidget>
 #include <QWidget>
 
 #include <algorithm>
@@ -43,6 +44,23 @@ QSize TrayLayout::cell() const {
     return largest;
 }
 
+void TrayLayout::followDock(QDockWidget* dock) {
+    m_inView = dock->isVisible() && !dock->visibleRegion().isEmpty();
+    // Emitted when the dock is shown or hidden, and when its tab becomes current or not.
+    connect(dock, &QDockWidget::visibilityChanged, this, &TrayLayout::setInView);
+}
+
+void TrayLayout::setInView(bool inView) {
+    if (inView == m_inView) {
+        return;
+    }
+    m_inView = inView;
+    invalidate();
+    if (QWidget* tray = parentWidget()) {
+        tray->updateGeometry();
+    }
+}
+
 QSize TrayLayout::sizeFor(int columns) const {
     const QSize c = cell();
     const int gap = std::max(0, spacing());
@@ -69,7 +87,10 @@ int TrayLayout::heightForWidth(int width) const { return sizeFor(columnsFor(widt
 
 QSize TrayLayout::sizeHint() const { return sizeFor(m_preferredColumns); }
 
-QSize TrayLayout::minimumSize() const { return {sizeFor(m_minColumns).width(), sizeFor(m_columns).height()}; }
+QSize TrayLayout::minimumSize() const {
+    // Behind another tab, m_columns may be those of a narrow place the tray only passed through.
+    return {sizeFor(m_minColumns).width(), sizeFor(m_inView ? m_columns : m_maxColumns).height()};
+}
 
 void TrayLayout::setGeometry(const QRect& rect) {
     QLayout::setGeometry(rect);
@@ -82,10 +103,12 @@ void TrayLayout::setGeometry(const QRect& rect) {
             tray->updateGeometry();
         }
     }
+    // Every cell at the shared cell width from the left, never stretched to fill the row.
     const int gap = std::max(0, spacing());
     const QRect inner = rect.marginsRemoved(contentsMargins());
-    const int cellWidth = (inner.width() - (columns - 1) * gap) / columns;
-    const int cellHeight = cell().height();
+    const QSize size = cell();
+    const int cellWidth = size.width();
+    const int cellHeight = size.height();
     for (int i = 0; i < count(); ++i) {
         const int row = i / columns;
         const int column = i % columns;

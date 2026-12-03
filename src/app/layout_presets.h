@@ -15,8 +15,12 @@
 //     default);
 //   - no left column.
 // Sculpting puts Sculpt Tools and Layers in front; Painting puts Paint Tools and Paint Layers
-// in front and opens the Material panel in the tray. Every tab bar is above its panels
-// (MainWindow sets QTabWidget::North): the tab clicked is next to the panel it shows.
+// in front and opens the Material panel in the tray. Both give the tray the same share of the
+// height, tab bar included, and the right column the same width (340 px where the window allows;
+// a mode switch keeps a column the user widened), so Paint Mode moves neither viewport edge
+// (2026-12-03: the Painting tray took 40 % of the window and its column was squeezed).
+// Every tab bar is above its panels (MainWindow sets QTabWidget::North): the tab clicked is next
+// to the panel it shows.
 //
 // Custom is a QMainWindow::saveState() blob the user saved (Windows > Layout > Save Layout as
 // Custom). Entering paint mode applies Painting and leaving it Sculpting, unless Custom is
@@ -124,6 +128,9 @@ class LayoutPresets final : public QObject {
     // Shares the right column's height out: most to Properties, then the Tutorial (when shown) and
     // the tab group.
     void balanceColumn();
+    // The tool tray (`frontTray` in front) at its preset share of the height and the right
+    // column at `column` wide, as far as the window allows. Only while both are docked in place.
+    void fitTrayAndColumn(QDockWidget* frontTray, int column);
     bool restoreCustom();
     void syncActions();
 
@@ -131,6 +138,7 @@ class LayoutPresets final : public QObject {
     Docks m_docks;
     Preset m_chosen = Preset::Sculpting;
     bool m_persist = false;
+    int m_arrangement = 0; // counts arrange() calls: a deferred fit applies to the latest only
     QActionGroup* m_group = nullptr;
     QAction* m_actions[3] = {nullptr, nullptr, nullptr}; // by Preset
 };

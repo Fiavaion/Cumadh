@@ -30,7 +30,7 @@ PaintToolsDock::PaintToolsDock(const std::array<QAction*, 6>& brushActions, QAct
     auto* brushes = new QWidget(panel);
 
     // Paint Mode (a command, so a text-only tile), then the brushes (§9's order of the six).
-    auto* buttons =
+    auto* buttons = m_tiles =
         new TrayLayout(brushes, kFewestButtonColumns, kMostButtonColumns, kPreferredButtonColumns);
     buttons->addWidget(new ToolTile(paintMode, QString(), brushes));
     const QDir thumbnails(QDir(defaultAssetsDirectory()).filePath(QStringLiteral("brush_thumbnails/paint")));
@@ -45,6 +45,7 @@ PaintToolsDock::PaintToolsDock(const std::array<QAction*, 6>& brushActions, QAct
     panelLayout->addWidget(brushes);
     panelLayout->addStretch();
     setWidget(panel);
+    buttons->followDock(this); // its least height counts only while it is in front
     keepKeysForWidgets(brushes);
 }
 

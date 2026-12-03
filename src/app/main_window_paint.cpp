@@ -18,6 +18,7 @@
 #include "app/paint_layers_dock.h"
 #include "app/paint_tools_dock.h"
 #include "app/stroke_controller.h"
+#include "app/tray_layout.h"
 
 #include <QAction>
 #include <QActionGroup>

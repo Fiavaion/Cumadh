@@ -11,6 +11,7 @@
 #include "app/item_delegate.h"
 #include "app/layout_checks.h"
 #include "app/main_window.h"
+#include "app/painting_layout_checks.h"
 #include "app/panel_checks.h"
 #include "app/preferences/hotkey_page.h"
 #include "app/preferences/preferences_dialog.h"
@@ -699,6 +700,7 @@ QStringList runUiChecks(MainWindow* window, const QString& outputDirectory, QStr
     checkPanelKeyboard(window, notes, failures);
     checkHotkeysAfterPanelClick(window, notes, failures);
     checkNarrowWindows(window, outputDirectory, notes, failures);
+    checkPaintingLayout(window, outputDirectory, notes, failures);
     checkDialogsFit(window, outputDirectory, notes, failures);
     checkMirrorStatus(window, failures);
     checkToolSummary(window, notes, failures);

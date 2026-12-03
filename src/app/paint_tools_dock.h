@@ -17,6 +17,8 @@ class QAction;
 
 namespace cumadh::app {
 
+class TrayLayout;
+
 class PaintToolsDock final : public QDockWidget {
     Q_OBJECT
 
@@ -24,6 +26,12 @@ class PaintToolsDock final : public QDockWidget {
     // `brushActions`: the Paint menu's checkable brush actions, in PaintBrushKind order;
     // `paintMode` its Paint Mode command.
     PaintToolsDock(const std::array<QAction*, 6>& brushActions, QAction* paintMode, QWidget* parent);
+
+    // The tiles' grid (shared cell width with the other tool tray: MainWindow::createPaintPanels).
+    TrayLayout* tiles() const { return m_tiles; }
+
+  private:
+    TrayLayout* m_tiles = nullptr;
 };
 
 } // namespace cumadh::app

@@ -220,6 +220,8 @@ add_executable(cumadh
   item_delegate.h
   layout_checks.h
   layout_checks.cpp
+  painting_layout_checks.h
+  painting_layout_checks.cpp
   status_checks.h
   status_checks.cpp
   tool_tile.h

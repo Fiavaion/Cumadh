@@ -1,6 +1,7 @@
 #include "app/layout_presets.h"
 
 #include "app/app_settings.h"
+#include "app/main_window.h"
 
 #include <QAction>
 #include <QActionGroup>
@@ -9,14 +10,22 @@
 #include <QMainWindow>
 #include <QMenu>
 #include <QSettings>
+#include <QTabBar>
 #include <QTimer>
 
 #include <algorithm>
 namespace cumadh::app {
 namespace {
 
-// The tool tray's height in the built-in presets, as a share of the window's height.
+// The tool tray's height in the built-in presets, its tab bar included, as a share of the
+// window's height.
 constexpr int kTrayPercent = 28;
+// The right column's width in the built-in presets (Properties' sliders and labels whole), as
+// far as the viewport's share (MainWindow::fitDocksToWidth) allows.
+constexpr int kColumnWidth = 340;
+// At most this share of a narrower window's width (217 px at 640 wide: the Tutorial's buttons whole).
+constexpr int kColumnPercent = 34;
+constexpr int kViewportPercent = 45; // as fitDocksToWidth
 // The right column's shares, top to bottom: Properties and the tab group; with the Tutorial
 // shown, Properties, the Tutorial and the tab group.
 constexpr int kPropertiesPercent = 55;
@@ -104,6 +113,10 @@ void LayoutPresets::addCommands(QMenu* windowsMenu, const CommandFactory& addCom
 
 void LayoutPresets::arrange(Preset preset, bool closeOthers) {
     const bool painting = preset == Preset::Painting;
+    // The right column's width now, before re-docking moves its panels.
+    const bool inColumn = !m_docks.properties->isFloating() && m_docks.properties->isVisible() &&
+                          m_window->dockWidgetArea(m_docks.properties) == Qt::RightDockWidgetArea;
+    const int columnBefore = inColumn ? m_docks.properties->width() : 0;
     const auto place = [this](Qt::DockWidgetArea area, const std::vector<QDockWidget*>& group) {
         for (QDockWidget* dock : group) {
             dock->setFloating(false);
@@ -140,14 +153,52 @@ void LayoutPresets::arrange(Preset preset, bool closeOthers) {
             dock->hide();
         }
     }
-    (painting ? m_docks.paintTools : m_docks.sculptTools)->raise();
+    QDockWidget* frontTray = painting ? m_docks.paintTools : m_docks.sculptTools;
+    frontTray->raise();
     (painting ? m_docks.paintLayers : m_docks.layers)->raise();
-    // The tray as short as its brushes and first settings need, so the viewport keeps most of the
-    // height: about a quarter of the window, never less than the tray's least height.
-    const int trayHeight =
-        std::max(m_docks.sculptTools->minimumSizeHint().height(), m_window->height() * kTrayPercent / 100);
-    m_window->resizeDocks({m_docks.sculptTools}, {trayHeight}, Qt::Vertical);
+    // The right column at its preset width (a mode switch keeps a column the user widened), so a
+    // column squeezed for a narrow window comes back when the window is wide again.
+    const int column = closeOthers ? kColumnWidth : std::max(kColumnWidth, columnBefore);
+    fitTrayAndColumn(frontTray, column);
+    // Again once the main window has laid the re-docked panels out: until then the trays' least
+    // heights and the tab bar's place are those of the places the panels passed through.
+    QTimer::singleShot(0, this, [this, frontTray, column, arrangement = ++m_arrangement] {
+        if (arrangement == m_arrangement && m_chosen != Preset::Custom) {
+            fitTrayAndColumn(frontTray, column);
+        }
+    });
     balanceColumn();
+}
+
+void LayoutPresets::fitTrayAndColumn(QDockWidget* frontTray, int column) {
+    if (frontTray->isFloating() || m_window->dockWidgetArea(frontTray) != Qt::BottomDockWidgetArea ||
+        m_docks.properties->isFloating() ||
+        m_window->dockWidgetArea(m_docks.properties) != Qt::RightDockWidgetArea) {
+        return;
+    }
+    // The tray as short as its brushes and first settings need, so the viewport keeps most of the
+    // height: about a quarter of the window with its tab bar, never less than the tray's least
+    // height. The same in both presets, so Paint Mode does not move the viewport's bottom edge.
+    int chrome = frontTray->geometry().top() - m_window->centralWidget()->geometry().bottom() - 1;
+    if (chrome <= 0 || chrome > frontTray->height()) { // not laid out yet: the tab bar's own height
+        chrome = 0;
+        for (const QTabBar* tabs : m_window->findChildren<QTabBar*>(Qt::FindDirectChildrenOnly)) {
+            if (tabs->count() > 1 && tabs->tabText(0) == m_docks.sculptTools->windowTitle()) {
+                chrome = std::max(chrome, tabs->sizeHint().height());
+            }
+        }
+    }
+    const int trayHeight =
+        std::max(frontTray->minimumSizeHint().height(), m_window->height() * kTrayPercent / 100 - chrome);
+    m_window->resizeDocks({frontTray}, {trayHeight}, Qt::Vertical);
+    // Never so wide that the viewport loses its share (MainWindow::fitDocksToWidth), nor narrower
+    // than Properties' least width.
+    const int width = m_window->width();
+    const int widest = width - std::max(MainWindow::kMinimumViewportWidth, width * kViewportPercent / 100);
+    m_window->resizeDocks({m_docks.properties},
+                          {std::max(m_docks.properties->minimumSizeHint().width(),
+                                    std::min({column, widest, width * kColumnPercent / 100}))},
+                          Qt::Horizontal);
 }
 
 void LayoutPresets::balanceColumn() {
@@ -188,6 +239,7 @@ void LayoutPresets::choose(Preset preset) {
 }
 
 bool LayoutPresets::restoreCustom() {
+    ++m_arrangement; // a fit still pending from a preset is not for this layout
     const QByteArray state = appSettings().value(customKey()).toByteArray();
     return !state.isEmpty() && m_window->restoreState(state, kStateVersion);
 }
@@ -224,6 +276,7 @@ void LayoutPresets::restoreSaved() {
         m_chosen = Preset::Sculpting;
     }
     const QByteArray last = settings.value(windowKey()).toByteArray();
+    ++m_arrangement; // the constructor's pending fit is not for a restored window
     // restoreState refuses another version's or a damaged blob; the window is then (re)arranged
     // as the Sculpting preset, never left half restored.
     if (last.isEmpty() || !m_window->restoreState(last, kStateVersion)) {

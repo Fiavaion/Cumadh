@@ -16,12 +16,20 @@ class QAction;
 
 namespace cumadh::app {
 
+class TrayLayout;
+
 class BrushDock final : public QDockWidget {
     Q_OBJECT
 
   public:
     // `brushActions`: the checkable Sculpt menu actions, one per BrushKind in order.
     BrushDock(const std::array<QAction*, sculpt::kBrushKindCount>& brushActions, QWidget* parent);
+
+    // The tiles' grid (shared cell width with the other tool tray: MainWindow::createPaintPanels).
+    TrayLayout* tiles() const { return m_tiles; }
+
+  private:
+    TrayLayout* m_tiles = nullptr;
 };
 
 } // namespace cumadh::app
