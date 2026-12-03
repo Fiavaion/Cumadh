@@ -129,6 +129,9 @@ TEST_CASE("Keeping the frozen region as a boundary puts an edge loop on its bord
     RemeshOptions options;
     options.targetFaces = 1200;
     options.levels = 1;
+    // Not pre-coarsened (24 k triangles is over 10 per quad), so the border QuadriFlow is given
+    // is the one computed above on the full scan.
+    options.coarseTrianglesPerQuad = 0;
     const RemeshResult free = run(scan, options);
     options.keepFrozenBoundary = true;
     const RemeshResult kept = run(scan, options);

@@ -93,7 +93,9 @@ TEST_CASE("Reprojected detail differs from the source by less than 0.2 % of the 
                              << 100.0 * reprojected.mean / diagonal << " % of the diagonal");
     CHECK(reprojected.max < 0.002 * diagonal);
 
-    // The detail is what makes it pass: the same levels without it miss by far more.
+    // The detail is what makes it pass: the same levels without it miss the 0.2 % (by less
+    // than before rework R3: the base cage is fitted, so its smooth surface lies near the
+    // source's).
     MultiresMesh smooth(Mesh(mesh.base()));
     for (std::size_t k = 0; k < mesh.highestLevel(); ++k) {
         REQUIRE(smooth.addLevel().status == AddLevelStatus::Added);
@@ -101,7 +103,7 @@ TEST_CASE("Reprojected detail differs from the source by less than 0.2 % of the 
     const remesh_test::Deviation unprojected =
         remesh_test::twoSidedDeviation(smooth.level(smooth.highestLevel()), source.surface);
     INFO("without detail: max " << 100.0 * unprojected.max / diagonal << " % of the diagonal");
-    CHECK(unprojected.max > 0.005 * diagonal);
+    CHECK(unprojected.max > 0.002 * diagonal);
 }
 
 TEST_CASE("A remesh is one undo step, bit for bit both ways", "[remesh]") {

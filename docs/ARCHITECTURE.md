@@ -258,7 +258,7 @@ ordinary `.cumadh` files written by the same writer.
 | ADR-021 | 2026-10-02 | FBX export through Cumadh's own binary FBX 7.4 writer (geometry, UVs, Phong material, textures; checked by ufbx and a scripted Blender import), not Assimp; OBJ export with an MTL; export writes the shown or a chosen level, copies textures, paint composites (and layers) per UDIM tile, and sculpt layers flattened or one mesh file per layer |
 | ADR-022 | 2026-10-02 | Paint textures on the GPU change in place: one image per painted UDIM tile, made all zero, then written only by patches of the changed 64 x 64 blocks with their mip texels, computed on the CPU exactly as a full upload computes them, recorded into the next frame through the slot's staging buffer and applied in the order they were made |
 | ADR-023 | 2026-10-02 | GPU texture painting (amends ADR-002 for paint, ADR-019's display and ADR-022's patches on GPU-mode channels): the stroke worker keeps the CPU front half (sampler, ray cast, faces, binned UV triangles, op and alpha frames) and posts each batch as a job; the render thread runs compute passes over 64 x 64 texel tiles in a per-channel tile pool (a cache of the CPU tiles), composites, writes the display's blocks and mips, and reads back at pen-up; CPU tiles stay authoritative between strokes, undo/save/export unchanged; GPU within 1 LSB of the CPU reference, deterministic per device; CPU path kept for tests and as fallback; one GPU memory ledger for tile pools, masks and pyramids, kept by the caches and the engine alike, and MoltenVK's fast math off (amended 2026-10-03) |
-| ADR-024 | 2026-10-03 | Remesh: QuadriFlow vendored without Boost, `exit()` or minisat (BSD-3-Clause-LBNL; a two-step max flow, SimplicialLLT, OpenMP), behind `cumadh_remesh` with field constraints as the guide-curve hook; symmetry by cutting, remeshing one half and welding its mirror; the frozen region's smoothed border as feature edges and line constraints; curvature-driven adaptive density; reprojection level by level through the bake's ray casting correspondence; sculpt layers flattened, the freeze mask carried, paint taken off with the old mesh; one undoable whole-mesh swap; a cancellable background job. Amended 2026-10-03: a source over 40 triangles per target quad is decimated to 10 per quad before QuadriFlow (reprojection samples the full source). Amended 2026-12-03 (rework R2): over 10 per quad is decimated; each piece remeshed on its own (its area's share, at least 200 quads, retried finer or kept as triangles) and reprojected from its own source piece; each level vertex searches only near its parents' found points on facing triangles, then a spike guard |
+| ADR-024 | 2026-10-03 | Remesh: QuadriFlow vendored without Boost, `exit()` or minisat (BSD-3-Clause-LBNL; a two-step max flow, SimplicialLLT, OpenMP), behind `cumadh_remesh` with field constraints as the guide-curve hook; symmetry by cutting, remeshing one half and welding its mirror; the frozen region's smoothed border as feature edges and line constraints; curvature-driven adaptive density; reprojection level by level through the bake's ray casting correspondence; sculpt layers flattened, the freeze mask carried, paint taken off with the old mesh; one undoable whole-mesh swap; a cancellable background job. Amended 2026-10-03: a source over 40 triangles per target quad is decimated to 10 per quad before QuadriFlow (reprojection samples the full source). Amended 2026-12-03 (rework R2): over 10 per quad is decimated; each piece remeshed on its own (its area's share, at least 200 quads, retried finer or kept as triangles) and reprojected from its own source piece; each level vertex searches only near its parents' found points on facing triangles, then a spike guard; (rework R3) the base cage fitted so its limit surface lies on the source |
 | ADR-025 | 2026-10-03 | Auto UV: UVs stay per corner of the base, every level's derived by subdivision (`MultiresMesh::setBaseUvs`); xatlas vendored with a light fork (polygons kept whole, per-edge seam costs, forced seams); two passes (charts, then xatlas's packer at the densest texel density that fits N UDIM tiles with a margin); symmetry unwraps one half (ADR-012's topological mirror) and mirrors it about each tile's centre line; protect/attract/seams are base-vertex masks painted with the Freeze brush, undoable, stored in `.cumadh` v2; one undoable command, run as a cancellable job; paint is kept (not transferred) after a confirmation |
 | ADR-026 | 2026-10-03 | Guide curves: per object, anchored on the base (face, its level-1 child quad, a point in it), so one anchor names a spot on every level and moves with sculpting, used only while the base is the one they were drawn on (a topology hash); drawn and erased on the stroke worker (Ctrl erases, Mirror applies), undoable snapshots; an orange overlay; to the remesher as world polylines on the source level: orientation constraints hard on a half-quad band carried up QuadriFlow's hierarchy and eased out to two quads on the finest level, plus optional density along them; `.cumadh` key `guideCurves` (GUID blob, sized from the manifest) |
 | ADR-027 | 2026-10-09 | Windows packaging: an unsigned per-machine MSI built with WiX Toolset 5 from a flat `cmake --install` tree (cumadh.exe, its DLLs found by `RUNTIME_DEPENDENCY_SET`, Qt's two plugins and a `qt.conf`, assets, licence texts); the Visual C++ and OpenMP runtimes app-local via `InstallRequiredSystemLibraries`; one UpgradeCode for ever, a major upgrade every install; Start-menu shortcut and `.cumadh` file type, no custom actions; signing deferred to a release step |
@@ -2109,6 +2109,33 @@ folded edges 2 176 to 1 483; the remaining folds on the Head sit at the ear, the
 corners and the mouth corners, where the base is coarser than the part (rework R4). The quality
 tool measures a level coarser than the target against its Catmull-Clark-smoothed copy, the
 surface the remesh reprojects from, and counts folds beyond the source's own.
+
+**Amendment, 2026-12-03 (remesh rework R3): cage fit.** QuadriFlow puts the new base's
+vertices on the source, so its faces are chords and its Catmull-Clark limit surface lies inside
+the source on rounded shapes: the base level lost volume and every level above carried the
+difference as offsets. After clean-up and untangling, and before the halves are mirrored and
+welded, each piece's base is fitted (`cage_fit.h`): `kCageFitRounds` (4) rounds, each taking
+the base's limit positions (one Catmull-Clark step, then the limit stencil: (n^2 v + 4 sum e +
+sum d) / (n (n + 5)) inside, (a + 4 v + b) / 6 along an open border, a corner stays), each
+limit position's nearest source point on a triangle facing its normal's way, and moving the
+vertex by `kCageFitDamping` (0.8) of the difference, at most half its mean edge length. A move
+is undone for a face's vertices when it would turn the face over, give it a reflex corner it
+did not have (Catmull-Clark folds such a quad: on the Bear starter, 8 folded edges at level 1
+without this test), or fold an edge that was not folded. Held: open-border vertices, and with
+"keep the frozen region as a boundary" the vertices within 0.1 quad sides of its feature edges,
+with "preserve sharp edges" the vertices of base edges whose faces turn more than 60 degrees
+(the limit surface rounds them: fitted, a box's corners moved half a quad off);
+with symmetry, a border vertex within a quarter quad of the plane moves along the plane only,
+so the halves still weld. The fit runs against the piece's full surface, not the decimated
+copy. `RemeshReport::cageFitVertices`, `cageFitUndone`, `cageFitSeconds`. `[remesh]` tests: the
+stencil on a regular grid is the B-spline's; a sphere's cage fitted so its smooth surface's
+largest distance and volume error fall to a tenth; open borders held, the cut kept on its
+plane. Measured (`cumadh_remesh_quality`, against R2): the cage's volume error on the Head
+-0.110 to -0.017 %, the Skull -0.727 to -0.234 %, the Female Body -0.880 to -0.072 %, the Hand
+-0.429 to 0.013 % (its cage's largest distance 0.263 to 0.051 %, its 10 folded edges gone);
+the Skull's top-level source-to-new distance 2.20 to 1.83 %. The cage's largest distance on
+the Head (1.23 %) does not move: it is the source's ear rim, which the coarse base does not
+reach (rework R4). Its time (`cageFitSeconds`) is left to rework R6's 2 M bench.
 
 ### ADR-025: Auto UV: base UVs, xatlas with a light fork, two passes, painted controls
 

@@ -4,6 +4,7 @@
 #include "core/mesh/adjacency.h"
 #include "core/mesh/freeze_mask.h"
 #include "core/mesh/normals.h"
+#include "remesh/cage_fit.h"
 #include "remesh/closest_point.h"
 #include "remesh/decimate.h"
 #include "remesh/frozen_border.h"
@@ -15,6 +16,7 @@
 #include <cmath>
 #include <optional>
 #include <string>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -238,6 +240,70 @@ uint64_t untangleFolds(Mesh& mesh, const Mesh& surface, float foldedCosine) {
     return static_cast<uint64_t>(std::count(moved.begin(), moved.end(), char{1}));
 }
 
+// A base vertex within this many quad sides of a frozen-border feature edge is on the loop
+// QuadriFlow made along it, which the cage fit holds.
+constexpr float kHeldOnLoop = 0.1f;
+
+// With preserve sharp edges, a base edge whose faces turn more than this is one QuadriFlow
+// kept (its sharp-edge test, remesh_options.h), which the cage fit holds.
+constexpr float kSharpDegrees = 60.0f;
+
+// Per vertex of `base`, whether it lies within `reach` of one of `edges` (of `tri`): a grid of
+// cells as wide as the longest edge or `reach`, each edge entered in the cells its box meets.
+std::vector<uint8_t> onFeatureEdges(const Mesh& base, const Mesh& tri, std::span<const Edge> edges,
+                                    float reach) {
+    std::vector<uint8_t> on(base.vertexCount(), 0);
+    if (edges.empty() || !(reach > 0.0f)) {
+        return on;
+    }
+    float cell = reach;
+    for (const Edge& e : edges) {
+        cell = std::max(cell, length(tri.positions[e.v1] - tri.positions[e.v0]));
+    }
+    const auto cellOf = [cell](float x) { return static_cast<int64_t>(std::floor(x / cell)); };
+    const auto key = [](int64_t x, int64_t y, int64_t z) {
+        return (static_cast<uint64_t>(x & 0x1fffff) << 42) | (static_cast<uint64_t>(y & 0x1fffff) << 21) |
+               static_cast<uint64_t>(z & 0x1fffff);
+    };
+    std::unordered_map<uint64_t, std::vector<uint32_t>> grid;
+    for (uint32_t i = 0; i < edges.size(); ++i) {
+        const Vec3 a = tri.positions[edges[i].v0];
+        const Vec3 b = tri.positions[edges[i].v1];
+        for (int64_t x = cellOf(std::min(a.x, b.x)); x <= cellOf(std::max(a.x, b.x)); ++x) {
+            for (int64_t y = cellOf(std::min(a.y, b.y)); y <= cellOf(std::max(a.y, b.y)); ++y) {
+                for (int64_t z = cellOf(std::min(a.z, b.z)); z <= cellOf(std::max(a.z, b.z)); ++z) {
+                    grid[key(x, y, z)].push_back(i);
+                }
+            }
+        }
+    }
+    for (uint32_t v = 0; v < base.vertexCount(); ++v) {
+        const Vec3 p = base.positions[v];
+        for (int64_t dx = -1; dx <= 1 && !on[v]; ++dx) {
+            for (int64_t dy = -1; dy <= 1 && !on[v]; ++dy) {
+                for (int64_t dz = -1; dz <= 1 && !on[v]; ++dz) {
+                    const auto it = grid.find(key(cellOf(p.x) + dx, cellOf(p.y) + dy, cellOf(p.z) + dz));
+                    if (it == grid.end()) {
+                        continue;
+                    }
+                    for (const uint32_t i : it->second) {
+                        const Vec3 a = tri.positions[edges[i].v0];
+                        const Vec3 ab = tri.positions[edges[i].v1] - a;
+                        const float squared = dot(ab, ab);
+                        const float t =
+                            squared > 0.0f ? std::clamp(dot(p - a, ab) / squared, 0.0f, 1.0f) : 0.0f;
+                        if (length(p - (a + ab * t)) <= reach) {
+                            on[v] = 1;
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    return on;
+}
+
 } // namespace
 
 // `mesh`'s polygons as fan triangles, with its positions and freeze mask.
@@ -360,6 +426,19 @@ PieceRemesh remeshPiece(const Mesh& piece, uint32_t targetFaces, const RemeshOpt
         untangleFolds(out.base, *tri, options.preserveSharpEdges ? kFoldedCosineSharp : kFoldedCosine);
     out.solvedArea = surfaceArea(*tri);
 
+    // The cage fit (cage_fit.h) against the piece's own full surface (not the coarsened one),
+    // the frozen region's loop and open borders held, the symmetry cut kept on its plane.
+    const auto fitStart = Clock::now();
+    const auto side = static_cast<float>(std::sqrt(out.solvedArea / static_cast<double>(targetFaces)));
+    CageFitOptions fitting;
+    fitting.seam = options.symmetry;
+    fitting.seamSnap = 0.25f * side;
+    fitting.sharpDegrees = options.preserveSharpEdges ? kSharpDegrees : 0.0f;
+    fitting.held = onFeatureEdges(out.base, *tri, input.constraints.featureEdges, kHeldOnLoop * side);
+    const CageFit fit = fitCage(out.base, piece, fitting);
+    report.cageFitVertices += fit.moved;
+    report.cageFitUndone += fit.undone;
+    report.cageFitSeconds += std::chrono::duration<double>(Clock::now() - fitStart).count();
     return out;
 }
 

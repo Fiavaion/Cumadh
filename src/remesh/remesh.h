@@ -25,7 +25,9 @@
 //      constraints (frozen_border.h), so the new mesh has an edge loop along it.
 //   4. QuadriFlow (quad_remesh.h), its output cleaned (mesh_cleanup.h) and any knot of
 //      faces folded over each other, where the source does not fold as much, relaxed back
-//      onto the surface; the pieces joined; with symmetry, mirrored and welded.
+//      onto the surface; the base cage fitted so its limit surface lies on the piece's
+//      surface (cage_fit.h, ADR-024 amendment "Cage fit"); the pieces joined; with
+//      symmetry, mirrored and welded.
 //   5. Reprojection (reproject.h): the new base with levels carrying the source's detail,
 //      each new piece from its own source piece, each level vertex only near where its
 //      parents found the source (ADR-024 amendment "Fold-safe reprojection").
@@ -66,6 +68,9 @@ struct RemeshReport {
     MeshStats base;                  // the new base mesh
     CleanupStats cleanup;
     uint64_t untangledVertices = 0; // moved to undo QuadriFlow's folds (remesh_piece.cpp untangleFolds)
+    uint64_t cageFitVertices = 0;   // base vertices the cage fit moved (cage_fit.h)
+    uint64_t cageFitUndone = 0;     // of its moves, undone because they would have folded a face
+    double cageFitSeconds = 0.0;    // of quadSeconds
     uint64_t unweldedSeam = 0;      // symmetry: border vertices too far from the plane to weld
     uint64_t frozenBorderEdges = 0; // feature edges from the frozen region's border
     uint32_t pieces = 0;            // separate pieces remeshed one by one (mesh_pieces.h)

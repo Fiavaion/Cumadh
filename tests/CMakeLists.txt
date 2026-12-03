@@ -85,6 +85,7 @@ add_executable(cumadh_headless
   platform/crash_files_test.cpp
   platform/file_sync_test.cpp
   platform/timer_resolution_test.cpp
+  remesh/cage_fit_test.cpp
   remesh/decimate_test.cpp
   remesh/degenerate_input_test.cpp
   remesh/guide_remesh_test.cpp

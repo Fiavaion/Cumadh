@@ -8,6 +8,8 @@
 add_subdirectory("${PROJECT_SOURCE_DIR}/third_party/quadriflow" "${CMAKE_CURRENT_BINARY_DIR}/quadriflow")
 
 add_library(cumadh_remesh STATIC
+  cage_fit.h
+  cage_fit.cpp
   closest_point.h
   closest_point.cpp
   decimate.h
