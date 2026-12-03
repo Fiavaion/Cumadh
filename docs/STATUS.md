@@ -27,14 +27,18 @@ eye corners, mouth corners; without the seed retries it was 0.337 / 0.936 and 72
 third of the time: 19 s against about 60); the Skull's nasal cavity and thin walls still fold; Female Body folds; volume
 is within target everywhere. Guide row (10 degrees, 1.10 times the singularities): Head 10.56,
 1.00 (angle just missed; 8.87 without the seed retries); Skull 11.21, 1.03 (angle missed; R5's
-9.53 came from a cranium at 1.8 times its share). 2 M bench (no seed retry on it): 23.9 s quad
-remesh, 3.1 s reprojection, 27.0 s in all at `dea1ac7` on an idle machine; with the seed retries
-back (`7a0d3aa`) 28.1 + 3.4 = 31.5 s, measured beside another project's narration job, which
-slowed the unchanged pre-coarsening by the same 16 %: to be re-measured idle (must 30 s; §2's 3 s
-for reprojection and cage fit together is missed by reprojection alone), peak 1 310 MiB, estimate
+9.53 came from a cranium at 1.8 times its share). 2 M bench (no seed retry on it), idle, release:
+at `73a9bcc` 30.0 s quad remesh (of which the cage fit 5.2 s), 3.35 s reprojection, 33.3 s in all;
+with the region search walked nearest first (same results, `cage_fit_s` now in the bench's JSON)
+26.5 s quad remesh (cage fit 0.62 s), 2.6 s reprojection, **29.1 s** in all, so §2's 3 s for
+reprojection and cage fit together is 3.2 s, within the 10 % tolerance; peak 1 310 MiB, estimate
 1 670 (28 % above). `tests/golden/guides_on.png` no longer matches (R5): a candidate waits for the owner's
-sign-off. Open: the owner's look at the pictures and hand test, one fresh-context review of R2
-and R3, the new golden, the MSI. **Gate records** (seed retries restored):
+sign-off. The fresh-context review of R2 and R3 ran; its fixes are `6988739`, `00baec4`,
+`8d729fb`. Open: the owner's look at the pictures and hand test (MSI built at `73a9bcc`), the new
+golden. **Gate records** (region search nearest first): `cumadh_headless "[remesh]~[.]"`
+(release) | `f568f48` | 50 test cases, 15 601 assertions, all pass; `ctest -R
+"cumadh_remesh_quality_small|^cumadh_smoke_remesh$"` (release) | `f568f48` | 2 of 2;
+`cumadh_remesh_bench` 2 M | `f568f48` | 29.1 s, all four passes. (Seed retries restored):
 `cumadh_headless "[remesh]~[.]"` (Debug) | `7a0d3aa` | 49 test cases, 13 818 assertions, all
 pass; `ctest -R "cumadh_remesh_quality_small|^cumadh_smoke_remesh$"` | `7a0d3aa` | 2 of 2;
 `cumadh_remesh_quality --all` (release) | `498b79d` (`7a0d3aa` changes only when the BVH is built)
