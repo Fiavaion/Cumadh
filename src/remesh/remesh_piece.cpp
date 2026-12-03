@@ -517,14 +517,14 @@ PieceRemesh remeshPiece(const Mesh& piece, uint32_t targetFaces, const RemeshOpt
     const auto side = static_cast<float>(std::sqrt(out.solvedArea / static_cast<double>(targetFaces)));
     // The cage fit (cage_fit.h) against the piece's own full surface (not the coarsened one),
     // the frozen region's loop and open borders held, the symmetry cut kept on its plane. Its
-    // BVH is built once, for every attempt's fit and distance.
+    // BVH is built once, for every attempt's fit and distance, after the first QuadriFlow run so
+    // that run's peak does not hold it (the 2 M bench's peak rose by 116 MiB with it held).
     CageFitOptions fitting;
     fitting.seam = options.symmetry;
     fitting.seamSnap = 0.25f * side;
     fitting.sharpDegrees = options.preserveSharpEdges ? kSharpDegrees : 0.0f;
     bake::SourceSurface surface;
-    std::string surfaceError;
-    const bool indexed = bake::buildSourceSurface(piece, true, surface, surfaceError);
+    bool indexed = false;
 
     const uint32_t attempts = seedRetries && targetFaces >= kSeedRetryQuads ? kSeedAttempts : 1;
     AttemptScore best;
@@ -550,12 +550,16 @@ PieceRemesh remeshPiece(const Mesh& piece, uint32_t targetFaces, const RemeshOpt
         const CleanupStats cleanup = cleanQuadMesh(base);
         const Untangled untangled = untangleFolds(base, *tri, foldedCosine);
         CageFit fit;
+        const auto fitStart = Clock::now();
+        if (attempt == 0) {
+            std::string error;
+            indexed = bake::buildSourceSurface(piece, true, surface, error);
+        }
         if (indexed) {
-            const auto fitStart = Clock::now();
             fitting.held = onFeatureEdges(base, *tri, input.constraints.featureEdges, kHeldOnLoop * side);
             fit = fitCage(base, surface, fitting);
-            report.cageFitSeconds += std::chrono::duration<double>(Clock::now() - fitStart).count();
         }
+        report.cageFitSeconds += std::chrono::duration<double>(Clock::now() - fitStart).count();
         // Measured only when attempts are compared: seed 0 left folds and more may follow. The
         // folds are the fitted base's, not those the untangling left: on the Rabbit those were 2,
         // 2 and 1 for seeds 0 to 2, the fitted base's 1, 4 and 6, and its top level's 1, 47 and 75.
