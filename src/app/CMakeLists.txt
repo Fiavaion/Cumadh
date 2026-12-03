@@ -118,6 +118,8 @@ add_executable(cumadh
   lights_dock.cpp
   main_window_alphas.cpp
   main_window_layout.cpp
+  layout_presets.h
+  layout_presets.cpp
   main_window_materials.cpp
   main_window_paint.cpp
   main_window_uv.cpp
@@ -213,6 +215,8 @@ add_executable(cumadh
   preferences/preferences_dialog.cpp
   preferences/shortcut_capture_dialog.h
   preferences/shortcut_capture_dialog.cpp
+  shell_layout_checks.h
+  shell_layout_checks.cpp
   panel_checks.h
   panel_checks.cpp
   dialog_fit_checks.h

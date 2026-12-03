@@ -3,7 +3,7 @@
 // The Tablet diagnostics panel (PRD M1: "QTabletEvent pressure/tilt logged and
 // visualised"). Shows the latest recorded pointer sample: device and tool, pressure
 // 0..1, tilt, rotation, position, the event rate, the tablet API in use, and a graph
-// of pressure over the last seconds. Hidden by default; View > Tablet Diagnostics and
+// of pressure over the last seconds. Hidden by default; Windows > Tablet Diagnostics and
 // its remappable hotkey show it.
 //
 // Every value is a label that keyboard focus can reach (Tab), so screen readers can

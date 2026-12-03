@@ -1,0 +1,220 @@
+#include "app/layout_presets.h"
+
+#include "app/app_settings.h"
+
+#include <QAction>
+#include <QActionGroup>
+#include <QByteArray>
+#include <QDockWidget>
+#include <QMainWindow>
+#include <QMenu>
+#include <QSettings>
+
+#include <algorithm>
+namespace cumadh::app {
+namespace {
+
+// The tool tray's height in the built-in presets, as a share of the window's height.
+constexpr int kTrayPercent = 28;
+
+const char* presetName(LayoutPresets::Preset preset) {
+    switch (preset) {
+    case LayoutPresets::Preset::Sculpting: return "sculpting";
+    case LayoutPresets::Preset::Painting: return "painting";
+    case LayoutPresets::Preset::Custom: return "custom";
+    }
+    return "sculpting";
+}
+
+LayoutPresets::Preset presetFromName(const QString& name) {
+    if (name == QLatin1String(presetName(LayoutPresets::Preset::Painting))) {
+        return LayoutPresets::Preset::Painting;
+    }
+    if (name == QLatin1String(presetName(LayoutPresets::Preset::Custom))) {
+        return LayoutPresets::Preset::Custom;
+    }
+    return LayoutPresets::Preset::Sculpting; // also for an unknown or missing name
+}
+
+} // namespace
+
+std::vector<QDockWidget*> LayoutPresets::Docks::tray() const {
+    return {sculptTools, paintTools, stamps, stencils, falloff, brushPresets, material};
+}
+
+std::vector<QDockWidget*> LayoutPresets::Docks::column() const {
+    return {layers, paintLayers, objects, tutorial, camera, lights, uvLayout, tablet};
+}
+
+QString LayoutPresets::presetKey() { return QStringLiteral("layout/preset"); }
+QString LayoutPresets::customKey() { return QStringLiteral("layout/custom"); }
+QString LayoutPresets::windowKey() { return QStringLiteral("layout/window"); }
+
+LayoutPresets::LayoutPresets(QMainWindow* window, const Docks& docks)
+    : QObject(window), m_window(window), m_docks(docks) {
+    arrange(Preset::Sculpting, true);
+}
+
+void LayoutPresets::addCommands(QMenu* windowsMenu, const CommandFactory& addCommand) {
+    QMenu* layout = windowsMenu->addMenu(tr("L&ayout"));
+    m_group = new QActionGroup(this); // exclusive: one preset is chosen
+    struct Choice {
+        Preset preset;
+        const char* id;
+        QString text;
+        QString tip;
+    };
+    const Choice choices[] = {
+        {Preset::Sculpting, "window.layoutSculpting", tr("&Sculpting"),
+         tr("Arrange the panels for sculpting: Sculpt Tools and Layers in front")},
+        {Preset::Painting, "window.layoutPainting", tr("&Painting"),
+         tr("Arrange the panels for painting: Paint Tools, Material and Paint Layers")},
+        {Preset::Custom, "window.layoutCustom", tr("C&ustom"),
+         tr("Arrange the panels as you last saved them with Save Layout as Custom")},
+    };
+    for (const Choice& choice : choices) {
+        QAction* action =
+            addCommand(layout, QString::fromLatin1(choice.id), choice.text, QString(), choice.tip);
+        action->setCheckable(true);
+        m_group->addAction(action);
+        connect(action, &QAction::triggered, this, [this, preset = choice.preset] { choose(preset); });
+        m_actions[static_cast<int>(choice.preset)] = action;
+    }
+    layout->addSeparator();
+    QAction* save =
+        addCommand(layout, QStringLiteral("window.saveLayoutAsCustom"), tr("Sa&ve Layout as Custom"),
+                   QString(), tr("Keep the panels as they are now as the Custom layout"));
+    connect(save, &QAction::triggered, this, &LayoutPresets::saveCustom);
+    QAction* reset =
+        addCommand(layout, QStringLiteral("window.resetLayout"), tr("&Reset Layout"), QString(),
+                   tr("Put the panels back as the chosen layout has them (Sculpting for Custom)"));
+    connect(reset, &QAction::triggered, this, &LayoutPresets::reset);
+    syncActions();
+}
+
+void LayoutPresets::arrange(Preset preset, bool closeOthers) {
+    const bool painting = preset == Preset::Painting;
+    const auto place = [this](Qt::DockWidgetArea area, const std::vector<QDockWidget*>& group) {
+        for (QDockWidget* dock : group) {
+            dock->setFloating(false);
+        }
+        // addDockWidget moves a dock that is docked elsewhere; tabifyDockWidget then moves each of
+        // the others into its tab group, in tab order. (The tab bars of the groups this breaks up
+        // are retired with deleteLater, so they go when the event loop next runs.)
+        m_window->addDockWidget(area, group.front());
+        for (std::size_t i = 1; i < group.size(); ++i) {
+            m_window->tabifyDockWidget(group.front(), group[i]);
+        }
+    };
+    place(Qt::BottomDockWidgetArea, m_docks.tray());
+    place(Qt::RightDockWidgetArea, m_docks.column());
+
+    // The preset's own panels are always open.
+    for (QDockWidget* dock :
+         {m_docks.sculptTools, m_docks.paintTools, m_docks.stamps, m_docks.stencils, m_docks.falloff,
+          m_docks.brushPresets, m_docks.layers, m_docks.paintLayers, m_docks.objects}) {
+        dock->show();
+    }
+    if (painting) {
+        m_docks.material->show();
+    } else if (closeOthers) {
+        m_docks.material->hide();
+    }
+    if (closeOthers) {
+        for (QDockWidget* dock : {m_docks.camera, m_docks.lights, m_docks.uvLayout, m_docks.tablet}) {
+            dock->hide();
+        }
+    }
+    (painting ? m_docks.paintTools : m_docks.sculptTools)->raise();
+    (painting ? m_docks.paintLayers : m_docks.layers)->raise();
+    // The tray as short as its brushes and first settings need, so the viewport keeps most of the
+    // height: about a quarter of the window, never less than the tray's least height.
+    const int trayHeight =
+        std::max(m_docks.sculptTools->minimumSizeHint().height(), m_window->height() * kTrayPercent / 100);
+    m_window->resizeDocks({m_docks.sculptTools}, {trayHeight}, Qt::Vertical);
+    // A running tutorial's panel stays in front (QA 2026-10: P at step 7 hid the step).
+    if (m_docks.tutorial->isVisibleTo(m_window)) {
+        m_docks.tutorial->raise();
+    }
+}
+
+void LayoutPresets::choose(Preset preset) {
+    if (preset == Preset::Custom) {
+        if (!restoreCustom()) {
+            emit message(tr("There is no saved Custom layout. Arrange the panels, then choose Windows > "
+                            "Layout > Save Layout as Custom."));
+            syncActions(); // the earlier choice stays checked
+            return;
+        }
+    } else {
+        arrange(preset, true);
+    }
+    m_chosen = preset;
+    syncActions();
+}
+
+bool LayoutPresets::restoreCustom() {
+    const QByteArray state = appSettings().value(customKey()).toByteArray();
+    return !state.isEmpty() && m_window->restoreState(state, kStateVersion);
+}
+
+void LayoutPresets::saveCustom() {
+    QSettings settings = appSettings();
+    settings.setValue(customKey(), m_window->saveState(kStateVersion));
+    settings.sync();
+    m_chosen = Preset::Custom;
+    syncActions();
+    emit message(settings.status() == QSettings::NoError
+                     ? tr("Saved the panels' arrangement as the Custom layout")
+                     : tr("The Custom layout could not be saved to the preferences file"));
+}
+
+void LayoutPresets::reset() {
+    arrange(m_chosen == Preset::Painting ? Preset::Painting : Preset::Sculpting, true);
+}
+
+void LayoutPresets::followMode(bool painting) {
+    if (m_chosen == Preset::Custom) {
+        return; // the user's own arrangement is left alone
+    }
+    m_chosen = painting ? Preset::Painting : Preset::Sculpting;
+    arrange(m_chosen, false); // panels the user opened stay open
+    syncActions();
+}
+
+void LayoutPresets::restoreSaved() {
+    m_persist = true;
+    const QSettings settings = appSettings();
+    m_chosen = presetFromName(settings.value(presetKey()).toString());
+    if (m_chosen == Preset::Custom && settings.value(customKey()).toByteArray().isEmpty()) {
+        m_chosen = Preset::Sculpting;
+    }
+    const QByteArray last = settings.value(windowKey()).toByteArray();
+    // restoreState refuses another version's or a damaged blob; the window is then (re)arranged
+    // as the Sculpting preset, never left half restored.
+    if (last.isEmpty() || !m_window->restoreState(last, kStateVersion)) {
+        arrange(Preset::Sculpting, true);
+        if (m_chosen == Preset::Custom && !restoreCustom()) {
+            m_chosen = Preset::Sculpting;
+            arrange(Preset::Sculpting, true);
+        }
+    }
+    syncActions();
+}
+
+void LayoutPresets::saveOnQuit() const {
+    if (!m_persist) {
+        return; // a scripted run: nothing it did is remembered
+    }
+    QSettings settings = appSettings();
+    settings.setValue(presetKey(), QString::fromLatin1(presetName(m_chosen)));
+    settings.setValue(windowKey(), m_window->saveState(kStateVersion));
+}
+
+void LayoutPresets::syncActions() {
+    if (QAction* action = m_actions[static_cast<int>(m_chosen)]) {
+        action->setChecked(true);
+    }
+}
+
+} // namespace cumadh::app

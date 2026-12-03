@@ -7,10 +7,13 @@
 Cumadh has one main window:
 
 - **The viewport** in the middle shows your model. You sculpt and paint here.
-- **The menu bar**: File, Edit, Mesh, Sculpt, Paint, View and Help.
-- **Panels** down both sides. Panels that share a place appear as tabs; click a tab (or use the
-  View menu) to bring one to the front. You can drag a panel by its title to another place, or
-  float it as its own window.
+- **The menu bar**: File, Edit, Mesh, Sculpt, Paint, View, Windows and Help.
+- **The tool tray** under the viewport: Sculpt Tools, Paint Tools, Stamps, Stencils, Falloff,
+  Brush Presets and Material, as tabs.
+- **Panels** down the right: Layers, Paint Layers and Objects, as tabs (Camera, Lights, UV
+  Layout and the Tutorial open there too). The tabs are above their panels; click a tab (or use
+  the Windows menu) to bring one to the front. You can drag a panel by its title to another
+  place, or float it as its own window.
 - **The status bar** at the bottom shows messages on the left and, on the right, the current
   model's subdivision level, for example `Head: level 2 of 0–3`.
 
@@ -32,8 +35,14 @@ Cumadh has one main window:
 | UV Layout | The model's UVs |
 | Tutorial | The first-run tutorial's steps |
 
-**View > *name* Panel** shows any panel and moves the keyboard focus into it.
-**View > Close Panel** closes the panel that has the focus.
+**Windows > *name* Panel** shows any panel and moves the keyboard focus into it.
+**Windows > Close Panel** closes the panel that has the focus.
+
+**Windows > Layout** arranges the panels: **Sculpting** (Sculpt Tools and Layers in front),
+**Painting** (Paint Tools, Material and Paint Layers) or **Custom**, the arrangement you kept
+with **Save Layout as Custom**. Cumadh switches to Painting when you turn on paint mode and back
+to Sculpting when you leave it, unless you chose Custom. **Reset Layout** puts every panel back
+where the chosen layout has it. The panels are as you left them the next time Cumadh starts.
 
 Sculpt Tools and Paint Tools share one place, like Mudbox's tool trays: when the viewport has
 the keyboard focus (click in it), `Tab` brings the other one to the front (**View > Next Tool

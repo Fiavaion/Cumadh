@@ -3,7 +3,7 @@
 // Panels and the keyboard, checked on the real window by `cumadh --smoke-nav`
 // (dock_panels.h; .claude/rules/accessibility.md "logical tab order, no traps"; M3
 // review B1):
-//   - every View > <panel> command shows its panel on screen, in front of its tab group,
+//   - every Windows > <panel> command shows its panel on screen, in front of its tab group,
 //     with the keyboard focus on a control inside it;
 //   - from there, Tab (all the way round the window's focus order) only ever lands on
 //     widgets that are on screen: shown, with a visible region, and not covered by

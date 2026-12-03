@@ -4,8 +4,10 @@
 // real application (MUDBOX_PARITY §5, §8 Q and S; PRD M3), and two UI fixes that came
 // with them. Runs from Qt's test locations, with the user's stamp, stencil and preset
 // folders emptied first. In order:
-//   docks      Objects, Camera and Layers form one tab group with Layers in front;
-//              Stamps, Stencils and Brush Presets another with Stamps in front
+//   docks      Objects and Layers form one tab group in the right column with Layers in
+//              front (Camera opens there); Stamps, Stencils, Brush Presets and Sculpt Tools
+//              another in the tool tray under the viewport, Sculpt Tools in front
+//              (layout_presets.h)
 //   libraries  the Stamps and Stencils panels list "None" and every image of the
 //              default libraries (assets/), in their order, each with a thumbnail and a
 //              decoded image; no warnings

@@ -25,10 +25,11 @@ namespace {
 
 // Size slider range in screen pixels (the spin box takes up to BrushPreset::kMaxSize).
 constexpr int kSliderMaxSize = 500;
-// The brush buttons: 18 brushes in rows of five (four rows), above the scrolling settings
-// so every brush stays in view at 1366 x 768; in a narrow column, rows of three
-// (tray_layout.h; QA 2026-10, half-screen windows).
-constexpr int kMostButtonColumns = 5;
+// The brush buttons: 18 brushes in rows of up to nine (two rows in the full-width tool tray
+// under the viewport, layout_presets.h), above the scrolling settings so every brush stays in
+// view in the short tray; in a narrow window, rows of three (tray_layout.h; QA 2026-10,
+// half-screen windows).
+constexpr int kMostButtonColumns = 9;
 constexpr int kFewestButtonColumns = 3;
 
 } // namespace

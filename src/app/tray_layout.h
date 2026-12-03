@@ -5,9 +5,10 @@
 // as many columns as the width allows, from `minColumns` to `maxColumns`.
 //
 // QA 2026-10: the tray's fixed five columns set the right panel column's least width, so a
-// window snapped to half a 1920 x 1080 screen could not keep a viewport. Wide, the tray keeps
-// its five columns (four rows, so every brush and the Layers list stay in view at 1366 x 768);
-// in a narrow column it reflows to three. The height follows the width (heightForWidth).
+// window snapped to half a 1920 x 1080 screen could not keep a viewport. Wide (the full-width
+// tool tray under the viewport, layout_presets.h), the tray takes its most columns, so its
+// rows, and the tray, stay short; in a narrow window it reflows to fewer. The height follows
+// the width (heightForWidth).
 
 #include <QLayout>
 #include <QList>

@@ -15,6 +15,7 @@
 #include "app/preferences/hotkey_page.h"
 #include "app/preferences/preferences_dialog.h"
 #include "app/preferences/shortcut_capture_dialog.h"
+#include "app/shell_layout_checks.h"
 #include "app/symmetry_controller.h"
 #include "app/widget_keys.h"
 
@@ -654,8 +655,9 @@ void checkMenuIcons(QStringList& notes, QStringList& failures) {
     const int arrow = inked(image.width() - 28, image.width());
     notes << QStringLiteral("menu icons: tick %1 px, submenu arrow %2 px").arg(tick).arg(arrow);
     if (tick < 4 || arrow < 4) {
-        failures << QStringLiteral("a checked submenu item is drawn without its tick (%1 px) or its arrow (%2 px): "
-                                   "the style's icon glyphs are not drawn")
+        failures << QStringLiteral(
+                        "a checked submenu item is drawn without its tick (%1 px) or its arrow (%2 px): "
+                        "the style's icon glyphs are not drawn")
                         .arg(tick)
                         .arg(arrow);
     }
@@ -667,6 +669,7 @@ QStringList runUiChecks(MainWindow* window, const QString& outputDirectory, QStr
     for (const QString& clash : duplicateMnemonics(window)) {
         failures << QStringLiteral("main window mnemonic clash %1").arg(clash);
     }
+    checkShellLayout(window, notes, failures); // first, on the layout as the window starts
     checkFocusFrames(window, QStringLiteral("main window"), failures);
     checkItemViewFocus(window, QStringLiteral("main window"), outputDirectory, notes, failures);
 

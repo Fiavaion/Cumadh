@@ -18,7 +18,7 @@
 namespace cumadh::app {
 namespace {
 
-// The View menu's panel commands and the panels they show (main_window_alphas.cpp).
+// The Windows menu's panel commands and the panels they show (main_window_alphas.cpp).
 struct PanelCommand {
     const char* action;
     const char* dock;
@@ -146,17 +146,17 @@ void checkPanelKeyboard(MainWindow* window, QStringList& notes, QStringList& fai
         stops << QStringLiteral("%1 %2").arg(panel.dock).arg(tabs);
     }
     notes << QStringLiteral(
-                 "panels: every View panel command showed its panel in front with the focus inside; "
+                 "panels: every Windows panel command showed its panel in front with the focus inside; "
                  "Tab stops round the window from each: %1")
                  .arg(stops.join(QStringLiteral(", ")));
 
-    // Back as arranged: the same panels shown, Layers and Stamps in front, the viewport
-    // focused.
+    // Back as arranged (layout_presets.h): the same panels shown, Layers and Sculpt Tools in
+    // front, the viewport focused.
     for (const auto& [dock, visible] : shown) {
         dock->setVisible(visible);
     }
     window->findChild<QDockWidget*>(QStringLiteral("dock.layers"))->raise();
-    window->findChild<QDockWidget*>(QStringLiteral("dock.stamps"))->raise();
+    window->findChild<QDockWidget*>(QStringLiteral("dock.sculptTools"))->raise();
     if (QWidget* central = window->centralWidget()) {
         central->setFocus(Qt::OtherFocusReason);
     }

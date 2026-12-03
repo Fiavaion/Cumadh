@@ -3,6 +3,7 @@
 #include "app/check_indicator.h"
 #include "app/help/hotkey_sheet.h"
 #include "app/help/tutorial_controller.h"
+#include "app/layout_presets.h"
 #include "app/main_window.h"
 #include "app/paint_controller.h"
 #include "app/preferences/app_preferences.h"
@@ -238,6 +239,11 @@ int main(int argc, char* argv[]) {
         window.viewport()->setPacingOverride(preference, parser.value(smokeOptions.paceHz).toDouble());
     }
     window.setTabletApiInUse(cumadh::platform::activeTabletApi());
+    // The panels as the user left them (layout_presets.h); scripted runs keep the built-in
+    // Sculpting preset, whatever an earlier run saved, so smoke tests stay deterministic.
+    if (!smoke) {
+        window.layoutPresets()->restoreSaved();
+    }
     // On a screen (TD-072): scripted runs on the primary one; the app where the system puts it,
     // moved only when that is off every screen or when a screen it was on goes away.
     cumadh::app::keepOnScreen(&window, smoke ? cumadh::app::WindowPlacement::PrimaryScreen

@@ -39,7 +39,7 @@ On Windows, **Tablet API** chooses how Cumadh reads your pen:
   with Windows Ink; it needs the tablet maker's driver.
 
 On macOS and Linux, Cumadh uses the system's own tablet support and there is nothing to choose.
-**View > Tablet Diagnostics** (`Ctrl+Shift+T`) shows the pen's pressure, tilt and event rate
+**Windows > Tablet Diagnostics** (`Ctrl+Shift+T`) shows the pen's pressure, tilt and event rate
 live, which helps to check a tablet. See [Troubleshooting](troubleshooting.md).
 
 ## General

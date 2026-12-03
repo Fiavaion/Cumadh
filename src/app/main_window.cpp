@@ -12,6 +12,7 @@
 #include "app/import_options_dialog.h"
 #include "app/layer_controller.h"
 #include "app/layers_dock.h"
+#include "app/layout_presets.h"
 #include "app/level_controller.h"
 #include "app/objects_dock.h"
 #include "app/preferences/preferences_dialog.h"
@@ -82,6 +83,11 @@ MainWindow::MainWindow(QVulkanInstance* vulkan)
     // 1000 px wide it did).
     container->setMinimumWidth(kViewportFloor);
     setCentralWidget(container);
+    // Tab bars above their panels, before any dock is added (owner hand test 2026-12-03: with
+    // Qt's default, South, clicking "Sculpt Tools" changed the panel above the click). The
+    // right column keeps its full height beside the bottom tool tray (layout_presets.h).
+    setTabPosition(Qt::AllDockWidgetAreas, QTabWidget::North);
+    setCorner(Qt::BottomRightCorner, Qt::RightDockWidgetArea);
     setStatusBar(new StatusBar(this)); // long messages elided, not cut off under the level
     deselectSpinBoxesOnFocusOut(qApp); // no stale selection after a click in the viewport
     connect(m_viewport, &VulkanViewport::renderError, this, &MainWindow::showRenderError);
@@ -98,7 +104,7 @@ MainWindow::MainWindow(QVulkanInstance* vulkan)
     addDockWidget(Qt::RightDockWidgetArea, m_cameraDock);
     m_tabletDock = new TabletDock(m_pointerInput, this);
     addDockWidget(Qt::RightDockWidgetArea, m_tabletDock);
-    m_tabletDock->hide(); // a diagnostic: shown from the View menu or its hotkey
+    m_tabletDock->hide(); // a diagnostic: shown from the Windows menu or its hotkey
     setTabletApiInUse(m_tabletApiInUse);
 
     // MUDBOX_PARITY §1 heads-up level and §7 levels: the current object's level, in the
@@ -156,7 +162,8 @@ void MainWindow::closeEvent(QCloseEvent* event) {
         event->ignore();
         return;
     }
-    stopBackgroundWork(); // closing during a long level build waits for it
+    stopBackgroundWork();          // closing during a long level build waits for it
+    m_layoutPresets->saveOnQuit(); // the panels as the user left them, next launch (normal runs)
     QMainWindow::closeEvent(event);
 }
 
@@ -376,13 +383,11 @@ void MainWindow::createSculptMenu() {
     connect(adjustStrength, &QAction::triggered, m_strokes, &StrokeController::armStrengthAdjust);
 
     m_brushDock = new BrushDock(m_strokes, brushActions, this);
-    addDockWidget(Qt::RightDockWidgetArea, m_brushDock);
-    splitDockWidget(m_objectsDock, m_brushDock, Qt::Vertical);
+    addDockWidget(Qt::BottomDockWidgetArea, m_brushDock); // the tool tray, MUDBOX_PARITY §1
     m_brushDock->addSection(new SymmetryPanel(m_symmetry, sculptMenu, m_hotkeys, m_brushDock));
     // MUDBOX_PARITY §4: the current brush's falloff and pressure curves.
     m_falloffDock = new FalloffDock(m_strokes, this);
-    addDockWidget(Qt::RightDockWidgetArea, m_falloffDock);
-    splitDockWidget(m_brushDock, m_falloffDock, Qt::Vertical); // both in view: no dock tab to reach
+    addDockWidget(Qt::BottomDockWidgetArea, m_falloffDock);
     createAlphaPanels(sculptMenu); // MUDBOX_PARITY §5 stamps and stencils, PRD M3 brush presets
 }
 
@@ -447,7 +452,6 @@ void MainWindow::createMeshMenu() {
     connect(m_freeze, &FreezeController::message, this,
             [this](const QString& text) { statusBar()->showMessage(text, 10'000); });
     addDockWidget(Qt::RightDockWidgetArea, m_layersDock);
-    splitDockWidget(m_objectsDock, m_layersDock, Qt::Vertical);
 
     connect(m_levels, &LevelController::busyChanged, this, [this](bool busy) {
         for (QAction* action : m_levelActions) {
@@ -496,8 +500,11 @@ void MainWindow::createViewMenu() {
     viewMenu->addSeparator();
 
     createCameraMenus(viewMenu);
-    viewMenu->addSeparator();
-    addPanelCommands(viewMenu);
+
+    // MUDBOX_PARITY §1 menus "... Windows, Help": every panel, then Layout (arrangeDocks). View
+    // keeps the view toggles.
+    m_windowsMenu = menuBar()->addMenu(tr("&Windows"));
+    addPanelCommands(m_windowsMenu);
 }
 
 void MainWindow::setTabletApiInUse(platform::TabletApi api) {

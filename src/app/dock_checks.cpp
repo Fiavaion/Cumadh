@@ -121,6 +121,12 @@ void checkMnemonicFocusInView(MainWindow* window, QStringList& notes, QStringLis
 }
 
 void checkStrokeSettings(MainWindow* window, QStringList& notes, QStringList& failures) {
+    // Sculpt Tools to the front: it shares the tool tray with Falloff, which the curve editor's
+    // checks bring forward, and a panel behind another tab takes no input (dock_panels.h).
+    if (auto* tools = window->findChild<QDockWidget*>(QStringLiteral("dock.sculptTools"))) {
+        tools->raise();
+        settle();
+    }
     StrokeController* strokes = window->strokes();
     const sculpt::BrushKind brushBefore = strokes->brush();
     QSpinBox* spacing = spinBoxNamed(window, BrushDock::tr("Dab spacing, percent of the brush radius"));

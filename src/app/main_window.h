@@ -35,6 +35,7 @@ class HelpBrowser;
 class HotkeyManager;
 class LayerController;
 class LayersDock;
+class LayoutPresets;
 class LevelController;
 class LightingController;
 class LightsDock;
@@ -62,20 +63,18 @@ class UvLayoutDock;
 class ViewportNavigator;
 class VulkanViewport;
 
-// The application shell: the Vulkan viewport, the File, Edit, Mesh, Sculpt and View
-// menus, the Objects, Layers, Sculpt Tools, Camera and Tablet Diagnostics panels, the
-// Stamps, Stencils and Brush Presets panels (main_window_alphas.cpp) and a status bar
-// that also shows the current object's subdivision level. More docks arrive with the
-// milestones that need them.
+// The application shell: the Vulkan viewport, the File, Edit, Mesh, Sculpt, Paint, View,
+// Windows and Help menus, the panels (docks) and a status bar that also shows the current
+// object's subdivision level.
 //
-// Dock layout (arrangeDocks): the right column holds Objects, Camera and Layers as one
-// tab group (Layers in front), then Sculpt Tools, then Falloff; the left column holds
-// Stamps, Stencils, Brush Presets, Material and Lights as another tab group (Stamps in
-// front; Material and Lights closed until opened, so the column, and the viewport, keep
-// their width). So each list gets a usable height on a 1366 x 768 screen; every panel
-// stays one View menu command away. In a narrow window the columns give way to the viewport
-// (main_window_layout.cpp): their tab bars scroll, wide panels scroll sideways and the Sculpt
-// Tools tray reflows.
+// Dock layout (arrangeDocks, layout_presets.h; MUDBOX_PARITY §1): the tool tray, one tab
+// group in the bottom area under the viewport (Sculpt Tools, Paint Tools, Stamps, Stencils,
+// Falloff, Brush Presets, Material), and the right column, full height (Layers, Paint Layers
+// and Objects; Tutorial, Camera, Lights, UV Layout and Tablet Diagnostics open there). Tab
+// bars are above their panels. Windows > Layout chooses Sculpting, Painting or Custom; every
+// panel stays one Windows menu command away. In a narrow window the right column gives way to
+// the viewport (main_window_layout.cpp): its tab bar scrolls, wide panels scroll sideways and
+// the Sculpt Tools tray reflows.
 //
 // Every command is a QAction with a stable object name (e.g. "view.wireframe")
 // registered with the hotkey system (hotkeys.h), which owns its shortcut, so every
@@ -141,6 +140,8 @@ class MainWindow final : public QMainWindow {
     ExportController* exporter() const { return m_export; }
     UvController* uv() const { return m_uv; }
     UvLayoutDock* uvLayoutDock() const { return m_uvLayoutDock; }
+    // Windows > Layout (layout_presets.h). main.cpp restores the saved layout in normal runs.
+    LayoutPresets* layoutPresets() const { return m_layoutPresets; }
     QLabel* levelIndicator() const { return m_levelIndicator; }
     AutosaveController* autosave() const { return m_autosave; }
     RecoveryDialog* recoveryDialog() const; // while it is shown
@@ -221,9 +222,10 @@ class MainWindow final : public QMainWindow {
     // main_window_help.cpp: the Help menu (User Guide, Hotkeys, Start Tutorial) and the
     // tutorial (PRD M6, ADR-030). After createMenus, before arrangeDocks.
     void createHelpMenu();
-    // View > <panel> (show, bring to the front, focus) and View > Close Panel:
+    // Windows > <panel> (show, bring to the front, focus) and Windows > Close Panel:
     // dock_panels.h. In main_window_alphas.cpp with the dock arrangement.
-    void addPanelCommands(QMenu* viewMenu);
+    void addPanelCommands(QMenu* windowsMenu);
+    // The layout presets' arrangement and Windows > Layout (layout_presets.h). After createHelpMenu.
     void arrangeDocks();
     // main_window_layout.cpp: shrinks the side panel columns, each no narrower than its
     // panels allow, until the viewport has its share (kMinimumViewportWidth).
@@ -290,6 +292,8 @@ class MainWindow final : public QMainWindow {
     RecoverySession* m_session = nullptr;
     QPointer<RecoveryDialog> m_recoveryDialog;
     QMenu* m_meshMenu = nullptr;
+    QMenu* m_windowsMenu = nullptr;
+    LayoutPresets* m_layoutPresets = nullptr;
     QAction* m_litAction = nullptr;
     QAction* m_importAction = nullptr;
     QAction* m_undoAction = nullptr;

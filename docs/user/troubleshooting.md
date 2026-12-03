@@ -21,7 +21,7 @@ check the log file (below).
 
 ## Pen pressure does not work
 
-1. Open **View > Tablet Diagnostics** (`Ctrl+Shift+T`) and draw on the tablet. It shows the
+1. Open **Windows > Tablet Diagnostics** (`Ctrl+Shift+T`) and draw on the tablet. It shows the
    device, pressure and tilt Cumadh receives, and which tablet API is in use.
 2. If the pressure stays at the same value, try the other API: **Edit > Preferences > Tablet**,
    **Tablet API**. **Windows Ink** is the default and works with most tablets. **Wintab** suits
@@ -40,8 +40,9 @@ check the log file (below).
 
 ## I cannot find a panel
 
-Use the **View** menu: each panel has a command that shows it and moves the keyboard focus
-to it. Panels can be dragged off the side and float as windows; drag them back by the title.
+Use the **Windows** menu: each panel has a command that shows it and moves the keyboard focus
+to it. Panels can be dragged to another place and float as windows; drag them back by the title,
+or choose **Windows > Layout > Reset Layout** to put every panel back.
 
 ## Keys do not do what this guide says
 

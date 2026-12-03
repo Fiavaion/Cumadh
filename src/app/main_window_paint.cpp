@@ -10,6 +10,7 @@
 #include "app/help/tutorial_controller.h"
 #include "app/help/tutorial_dock.h"
 #include "app/hotkeys.h"
+#include "app/layout_presets.h"
 #include "app/lighting_controller.h"
 #include "app/lights_dock.h"
 #include "app/main_window.h"
@@ -113,11 +114,11 @@ void MainWindow::createPaintPanels(QMenu* viewMenu) {
 
     m_paintToolsDock = new PaintToolsDock(m_paint, m_strokes, brushActions, paintMode, setUp, this);
     m_paintLayersDock = new PaintLayersDock(m_paint, m_levels, paintMenu, m_hotkeys, setUp, this);
-    addDockWidget(Qt::RightDockWidgetArea, m_paintToolsDock);
+    addDockWidget(Qt::BottomDockWidgetArea, m_paintToolsDock); // the tool tray, MUDBOX_PARITY §1
     addDockWidget(Qt::RightDockWidgetArea, m_paintLayersDock);
 
     // MUDBOX_PARITY §8 "Tab: cycle sculpt/paint tool trays": the next tray (Sculpt Tools,
-    // Paint Tools, which share one place, arrangeDocks) to the front; the keyboard focus stays
+    // Paint Tools, which share the tool tray, layout_presets.h) to the front; the keyboard focus stays
     // where it is, so sculpting goes on. The key belongs to the viewport alone (a widget
     // shortcut on it, and eventFilter for keys the viewport window receives): in panels and
     // dialogs Tab keeps moving the keyboard focus, and from the viewport Ctrl+Tab and Shift+Tab
@@ -156,12 +157,17 @@ void MainWindow::createPaintPanels(QMenu* viewMenu) {
             m_tutorial->dock()->raise();
         }
     };
+    // MUDBOX_PARITY §1 layout presets: entering paint mode arranges the Painting layout (Paint
+    // Tools and Paint Layers in front, Material open in the tray) and leaving it Sculpting, unless
+    // the user chose Custom (layout_presets.h). After the material panels open, so the paint
+    // panels are the ones in front.
     connect(m_paint, &PaintController::modeChanged, this, [this, openMaterialPanels](bool on) {
         if (on) {
             m_lighting->setShading(render::ShadingMode::Lit);
             openMaterialPanels();
-            m_paintToolsDock->show();
-            m_paintToolsDock->raise();
+        }
+        if (m_layoutPresets != nullptr) {
+            m_layoutPresets->followMode(on);
         }
     });
     m_wasLit = m_lighting->shading() == render::ShadingMode::Lit;

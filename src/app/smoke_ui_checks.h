@@ -11,8 +11,9 @@
 // text contrast, the hotkey table's selection (the row fill must reach 3:1 against an
 // unselected row and the text 4.5:1 against the fill) and the plain check box's indicator,
 // and, for every item view Tab reaches, that focusing it draws a frame of 3:1 or more
-// (item_delegate.h). The curve editor (curve_editor_checks.h) and the Sculpt Tools
-// and Falloff panels (dock_checks.h) have checks of their own.
+// (item_delegate.h). The curve editor (curve_editor_checks.h), the Sculpt Tools and Falloff
+// panels (dock_checks.h) and the dock arrangement and layout presets (shell_layout_checks.h)
+// have checks of their own.
 
 #include <QString>
 #include <QStringList>

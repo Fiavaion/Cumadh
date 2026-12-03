@@ -262,23 +262,32 @@ void StampsSmokeTest::checkDocks() {
     const auto together = [this](QDockWidget* a, QDockWidget* b) {
         return m_window->tabifiedDockWidgets(a).contains(b);
     };
+    // The Sculpting layout (layout_presets.h): Layers, Paint Layers and Objects in the right
+    // column with Layers in front (Camera, closed, opens there); Stamps, Stencils and Brush Presets in the
+    // tool tray under the viewport, with Sculpt Tools in front.
     QDockWidget* objects = m_window->findChild<QDockWidget*>(QStringLiteral("dock.objects"));
     QDockWidget* camera = m_window->findChild<QDockWidget*>(QStringLiteral("dock.camera"));
+    QDockWidget* tools = m_window->findChild<QDockWidget*>(QStringLiteral("dock.sculptTools"));
     QDockWidget* layers = m_window->layersDock();
-    check(objects != nullptr && camera != nullptr, QStringLiteral("the Objects or Camera panel is missing"));
+    check(objects != nullptr && camera != nullptr && tools != nullptr,
+          QStringLiteral("the Objects, Camera or Sculpt Tools panel is missing"));
     if (objects != nullptr && camera != nullptr) {
-        check(together(layers, objects) && together(layers, camera),
-              QStringLiteral("Objects, Camera and Layers are not one tab group"));
+        // Camera is closed: it opens in the right column, beside Layers.
+        check(
+            together(layers, objects) && m_window->dockWidgetArea(camera) == Qt::RightDockWidgetArea,
+            QStringLiteral("Objects and Layers are not one tab group, or Camera is not in the right column"));
     }
     check(layers->isVisible() && !layers->visibleRegion().isEmpty(),
           QStringLiteral("Layers is not in front"));
     check(together(m_window->stampDock(), m_window->stencilDock()) &&
-              together(m_window->stampDock(), m_window->presetDock()),
-          QStringLiteral("Stamps, Stencils and Brush Presets are not one tab group"));
-    check(!m_window->stampDock()->visibleRegion().isEmpty(), QStringLiteral("Stamps is not in front"));
-    check(m_window->dockWidgetArea(m_window->stampDock()) == Qt::LeftDockWidgetArea &&
+              together(m_window->stampDock(), m_window->presetDock()) &&
+              (tools == nullptr || together(m_window->stampDock(), tools)),
+          QStringLiteral("Stamps, Stencils, Brush Presets and Sculpt Tools are not one tab group"));
+    check(tools != nullptr && !tools->visibleRegion().isEmpty(),
+          QStringLiteral("Sculpt Tools is not in front"));
+    check(m_window->dockWidgetArea(m_window->stampDock()) == Qt::BottomDockWidgetArea &&
               m_window->dockWidgetArea(layers) == Qt::RightDockWidgetArea,
-          QStringLiteral("the tab groups are not in the left and right columns"));
+          QStringLiteral("the tab groups are not in the tool tray and the right column"));
 }
 
 void StampsSmokeTest::checkLibraries() {
@@ -723,6 +732,11 @@ void StampsSmokeTest::checkSizes() {
         pump(100);
         const int layerRows = layers->viewport()->height() / std::max(1, layers->sizeHintForRow(0));
         const int stampRows = stamps->viewport()->height() / std::max(1, stamps->sizeHintForRow(0));
+        // Sculpt Tools shares the tool tray with Stamps: to the front for its brush buttons.
+        if (auto* tools = m_window->findChild<QDockWidget*>(QStringLiteral("dock.sculptTools"))) {
+            tools->raise();
+            pump(100);
+        }
         const QString where = QStringLiteral("%1 x %2 (window %3 x %4)")
                                   .arg(size.width())
                                   .arg(size.height())

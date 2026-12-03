@@ -41,8 +41,8 @@ void MainWindow::createMaterialPanels(QMenu* viewMenu) {
 
     m_materialDock = new MaterialDock(m_materials, m_lighting, this);
     m_lightsDock = new LightsDock(m_lighting, m_litAction, this);
-    addDockWidget(Qt::LeftDockWidgetArea, m_materialDock);
-    addDockWidget(Qt::LeftDockWidgetArea, m_lightsDock);
+    addDockWidget(Qt::BottomDockWidgetArea, m_materialDock); // the tool tray (layout_presets.h)
+    addDockWidget(Qt::RightDockWidgetArea, m_lightsDock);
 }
 
 } // namespace cumadh::app

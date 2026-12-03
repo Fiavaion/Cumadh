@@ -1,6 +1,6 @@
 // The main window's stamps, stencils and brush presets (MUDBOX_PARITY §5, §8 Q and S;
-// PRD M3 "stamp library panel", "stencil library panel", "Brush presets"), and the dock
-// arrangement (main_window.h).
+// PRD M3 "stamp library panel", "stencil library panel", "Brush presets"), the Windows menu's
+// panel commands and the dock arrangement (main_window.h, layout_presets.h).
 
 #include "app/alpha_shelf.h"
 #include "app/brush_dock.h"
@@ -8,8 +8,11 @@
 #include "app/camera_dock.h"
 #include "app/dock_panels.h"
 #include "app/falloff_dock.h"
+#include "app/help/tutorial_controller.h"
+#include "app/help/tutorial_dock.h"
 #include "app/hotkeys.h"
 #include "app/layers_dock.h"
+#include "app/layout_presets.h"
 #include "app/lights_dock.h"
 #include "app/main_window.h"
 #include "app/material_dock.h"
@@ -83,11 +86,11 @@ void MainWindow::createAlphaPanels(QMenu* sculptMenu) {
     for (QDockWidget* dock :
          {static_cast<QDockWidget*>(m_stampDock), static_cast<QDockWidget*>(m_stencilDock),
           static_cast<QDockWidget*>(m_presetDock)}) {
-        addDockWidget(Qt::LeftDockWidgetArea, dock);
+        addDockWidget(Qt::BottomDockWidgetArea, dock); // in the tool tray (layout_presets.h)
     }
 }
 
-void MainWindow::addPanelCommands(QMenu* viewMenu) {
+void MainWindow::addPanelCommands(QMenu* windowsMenu) {
     struct Panel {
         QDockWidget* dock;
         const char* id; // unchanged from the toggles these replace: saved hotkeys still apply
@@ -132,43 +135,44 @@ void MainWindow::addPanelCommands(QMenu* viewMenu) {
          "Ctrl+Shift+T"},
     };
     for (const Panel& panel : panels) {
-        QAction* action = addCommand(viewMenu, QString::fromLatin1(panel.id), panel.text,
+        QAction* action = addCommand(windowsMenu, QString::fromLatin1(panel.id), panel.text,
                                      QString::fromLatin1(panel.shortcut), panel.tip);
         QDockWidget* dock = panel.dock;
         connect(action, &QAction::triggered, dock, [dock] { showPanel(dock); });
     }
-    QAction* close = addCommand(viewMenu, QStringLiteral("window.closePanel"), tr("Clos&e Panel"), QString(),
-                                tr("Close the panel that has the keyboard focus"));
+    QAction* close = addCommand(windowsMenu, QStringLiteral("window.closePanel"), tr("Clos&e Panel"),
+                                QString(), tr("Close the panel that has the keyboard focus"));
     connect(close, &QAction::triggered, this, [this] { closeFocusedPanel(this); });
 }
 
 void MainWindow::arrangeDocks() {
-    // Right: Objects, Camera and Layers share one place (Layers in front, the panel used
-    // most while sculpting), above Sculpt Tools and Falloff. Five panels stacked left
-    // Layers about one row at 1366 x 768.
-    tabifyDockWidget(m_objectsDock, m_layersDock);
-    tabifyDockWidget(m_objectsDock, m_cameraDock);
-    tabifyDockWidget(m_objectsDock, m_paintLayersDock); // per channel, beside the sculpt layers
-    m_layersDock->raise();
-    // Paint Tools shares Sculpt Tools' place (the tool trays, §1); paint mode brings it
-    // to the front (main_window_paint.cpp).
-    tabifyDockWidget(m_brushDock, m_paintToolsDock);
-    m_brushDock->raise();
-    // Left: Stamps, Stencils, Brush Presets, Material and Lights share the column's full
-    // height.
-    tabifyDockWidget(m_stampDock, m_stencilDock);
-    tabifyDockWidget(m_stampDock, m_presetDock);
-    tabifyDockWidget(m_stampDock, m_materialDock);
-    tabifyDockWidget(m_stampDock, m_lightsDock);
-    tabifyDockWidget(m_stampDock, m_uvLayoutDock);
-    m_stampDock->raise();
-    // Material, Lights and UV Layout start closed: more tabs would widen the column (and
-    // narrow the viewport) for every sculpting session. View > Material Panel / Lights
-    // Panel / UV Layout Panel open them in their place in this tab group (and Auto UV
-    // brings UV Layout forward when it has unwrapped).
-    m_materialDock->hide();
-    m_lightsDock->hide();
-    m_uvLayoutDock->hide();
+    // MUDBOX_PARITY §1 tool trays at the bottom and layout presets (layout_presets.h): the
+    // Sculpting preset now; main.cpp restores the user's saved layout in normal runs. Material,
+    // Lights, UV Layout and Camera start closed and open from the Windows menu in their place
+    // (paint mode or lit shading opens Material and Lights; Auto UV brings UV Layout forward).
+    LayoutPresets::Docks docks;
+    docks.sculptTools = m_brushDock;
+    docks.paintTools = m_paintToolsDock;
+    docks.stamps = m_stampDock;
+    docks.stencils = m_stencilDock;
+    docks.falloff = m_falloffDock;
+    docks.brushPresets = m_presetDock;
+    docks.material = m_materialDock;
+    docks.layers = m_layersDock;
+    docks.paintLayers = m_paintLayersDock;
+    docks.objects = m_objectsDock;
+    docks.tutorial = m_tutorial->dock();
+    docks.camera = m_cameraDock;
+    docks.lights = m_lightsDock;
+    docks.uvLayout = m_uvLayoutDock;
+    docks.tablet = m_tabletDock;
+    m_layoutPresets = new LayoutPresets(this, docks);
+    m_windowsMenu->addSeparator();
+    m_layoutPresets->addCommands(
+        m_windowsMenu, [this](QMenu* menu, const QString& id, const QString& text, const QString& shortcut,
+                              const QString& tip) { return addCommand(menu, id, text, shortcut, tip); });
+    connect(m_layoutPresets, &LayoutPresets::message, this,
+            [this](const QString& text) { statusBar()->showMessage(text, 10'000); });
     // A panel behind another tab is off screen: its controls leave the Tab order.
     trackPanelFocus(this);
 }

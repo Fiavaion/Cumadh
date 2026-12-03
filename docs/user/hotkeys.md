@@ -136,7 +136,12 @@ Preferences > Interface chooses the navigation scheme. Maya is the default and w
 | `Ctrl+7` | Store Bookmark 7 | View > Camera Bookmarks | Same |
 | `Ctrl+8` | Store Bookmark 8 | View > Camera Bookmarks | Same |
 | `Ctrl+9` | Store Bookmark 9 | View > Camera Bookmarks | Same |
-| `Ctrl+Shift+T` | Tablet Diagnostics | View | Not in Mudbox |
+
+### Windows
+
+| Key | Command | Menu | Mudbox |
+|---|---|---|---|
+| `Ctrl+Shift+T` | Tablet Diagnostics | Windows | Not in Mudbox |
 
 ### Help
 
@@ -170,7 +175,9 @@ These have no key until you give them one in Preferences > Hotkeys.
 - **Sculpt > Mirror Mode:** Off, Local X, Local Y, Local Z, Tangent, Topological, Find Centre Edge, Pick Centre Edge
 - **Sculpt > Stencil:** Fit Stencil to View
 - **Paint:** Paint Brush, Airbrush, Dry Brush, Clone, Projection, Paint Erase, Set Up Channel, New Paint Layer, Duplicate Paint Layer, Delete Paint Layer, Merge Paint Layer Down, Move Paint Layer Up, Move Paint Layer Down, Rename Paint Layer
-- **View:** Ground Plane, Objects Panel, Layers Panel, Sculpt Tools Panel, Paint Tools Panel, Paint Layers Panel, Falloff Panel, Stamps Panel, Stencils Panel, Brush Presets Panel, Material Panel, Lights Panel, UV Layout Panel, Camera Panel, Close Panel
+- **View:** Ground Plane
+- **Windows:** Objects Panel, Layers Panel, Sculpt Tools Panel, Paint Tools Panel, Paint Layers Panel, Falloff Panel, Stamps Panel, Stencils Panel, Brush Presets Panel, Material Panel, Lights Panel, UV Layout Panel, Camera Panel, Close Panel
+- **Windows > Layout:** Sculpting, Painting, Custom, Save Layout as Custom, Reset Layout
 - **Help:** Hotkeys, Start Tutorial
 
 ## Tab and the keyboard focus

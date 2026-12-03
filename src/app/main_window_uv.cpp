@@ -17,7 +17,7 @@ void MainWindow::createUvPanels() {
     connect(m_uv, &UvController::message, this,
             [this](const QString& text) { statusBar()->showMessage(text, 10'000); });
     m_uvLayoutDock = new UvLayoutDock(m_viewport, m_levels, m_uv, this);
-    addDockWidget(Qt::LeftDockWidgetArea, m_uvLayoutDock);
+    addDockWidget(Qt::RightDockWidgetArea, m_uvLayoutDock); // the right column (layout_presets.h)
     connect(m_objectsDock, &ObjectsDock::currentObjectChanged, m_uvLayoutDock, &UvLayoutDock::refresh);
     // A finished unwrap brings the layout forward (without taking the keyboard focus).
     connect(m_uv, &UvController::unwrapped, this, [this] {

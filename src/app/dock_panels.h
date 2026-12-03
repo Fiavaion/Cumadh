@@ -14,9 +14,9 @@
 //     level job runs) are kept: Qt restores children it did not disable itself.
 //   - A dock's toggleViewAction() only shows or hides it: on a panel shown behind
 //     another tab it hid the panel, and pressing it again showed it behind the tab
-//     again. The View menu's panel commands call showPanel instead: show the panel,
+//     again. The Windows menu's panel commands call showPanel instead: show the panel,
 //     bring its tab to the front and put the keyboard focus on its first control.
-//     View > Close Panel calls closeFocusedPanel (the title bar's close button does the
+//     Windows > Close Panel calls closeFocusedPanel (the title bar's close button does the
 //     same with the mouse).
 
 class QDockWidget;
