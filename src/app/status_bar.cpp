@@ -17,7 +17,80 @@ constexpr int kLeftMargin = 6;
 constexpr int kRightMargin = 12;
 constexpr int kGap = 2; // between the message and the first permanent widget
 
+// The tool line takes at most this share of the bar's width (percent), and never needs more
+// than its own text.
+constexpr int kSummaryShare = 40;
+constexpr int kSummaryMargin = 4; // each side
+// Parts are dropped in this order (indexes into the parts): stencil, stamp, mirror.
+constexpr int kDropOrder[] = {2, 1, 3};
+
 } // namespace
+
+ToolSummary::ToolSummary(QWidget* parent) : QLabel(parent) {
+    setObjectName(QStringLiteral("status.tool"));
+    setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Preferred);
+}
+
+void ToolSummary::setParts(const QStringList& parts) {
+    m_parts = parts; // the indexes kDropOrder names
+    const QString whole = fullText();
+    setText(whole);
+    setAccessibleName(tr("Tool settings: %1").arg(whole));
+    setToolTip(whole);
+    updateGeometry();
+    update();
+}
+
+int ToolSummary::availableWidth() const { return std::max(0, width() - 2 * kSummaryMargin); }
+
+QString ToolSummary::join(const QStringList& parts) {
+    QStringList present;
+    for (const QString& part : parts) {
+        if (!part.isEmpty()) {
+            present << part;
+        }
+    }
+    return present.join(separator());
+}
+
+QString ToolSummary::shownText() const {
+    const QFontMetrics metrics = fontMetrics();
+    const int room = availableWidth();
+    QStringList kept = m_parts;
+    for (const int drop : kDropOrder) {
+        if (metrics.horizontalAdvance(join(kept)) <= room) {
+            break;
+        }
+        if (drop < kept.size()) {
+            kept[drop].clear();
+        }
+    }
+    return metrics.elidedText(join(kept), Qt::ElideRight, room);
+}
+
+QSize ToolSummary::sizeHint() const {
+    // At most its share of the bar (the bar sets the maximum width as it resizes).
+    return {fontMetrics().horizontalAdvance(fullText()) + 2 * kSummaryMargin + 2,
+            QLabel::sizeHint().height()};
+}
+
+QSize ToolSummary::minimumSizeHint() const {
+    return {40, QLabel::minimumSizeHint().height()}; // never holds the bar wider
+}
+
+void ToolSummary::paintEvent(QPaintEvent*) {
+    QPainter painter(this);
+    painter.setPen(palette().windowText().color());
+    painter.drawText(QRect(kSummaryMargin, 0, availableWidth(), height()),
+                     Qt::AlignLeading | Qt::AlignVCenter | Qt::TextSingleLine, shownText());
+}
+
+void ToolSummary::resizeEvent(QResizeEvent* event) {
+    QLabel::resizeEvent(event);
+    const bool elided = shownText() != fullText();
+    setToolTip(fullText()); // always: the elided line is read whole here
+    setAccessibleDescription(elided ? fullText() : QString());
+}
 
 StatusBar::StatusBar(QWidget* parent) : QStatusBar(parent) {
     connect(this, &QStatusBar::messageChanged, this, &StatusBar::updateTexts);
@@ -78,6 +151,9 @@ void StatusBar::paintEvent(QPaintEvent* event) {
 
 void StatusBar::resizeEvent(QResizeEvent* event) {
     QStatusBar::resizeEvent(event);
+    if (auto* summary = findChild<ToolSummary*>(QString(), Qt::FindDirectChildrenOnly)) {
+        summary->setMaximumWidth(width() * kSummaryShare / 100); // its share of the bar
+    }
     updateTexts();
 }
 

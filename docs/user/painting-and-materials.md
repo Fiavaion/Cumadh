@@ -11,9 +11,11 @@ shows a model's UVs.
 ## Paint mode
 
 Press **P** (Paint > Paint Mode). While paint mode is on, strokes paint instead of
-sculpting. Cumadh switches the viewport to lit shading so you can see the paint, and opens the
-Paint Tools, Material and Lights panels. Choose a sculpt brush (or press P again) to sculpt
-again.
+sculpting. Cumadh switches the viewport to lit shading so you can see the paint, and applies the
+**Painting** layout: the **Paint Tools** and **Material** tabs of the tool tray and **Paint
+Layers** come to the front, and the Lights panel opens. The tool line in the status bar changes
+to `Paint: …`. Choose a sculpt brush (or press P again) to sculpt again; the **Sculpting**
+layout returns, unless you chose Custom in **Windows > Layout**.
 
 ## Channels
 
@@ -28,8 +30,8 @@ use several UDIM tiles, each tile gets its own texture.
 
 ## Paint brushes
 
-Choose one in the Paint Tools panel or the Paint menu; its settings are in the Properties
-panel:
+Choose one on the **Paint Tools** tab of the tool tray (a tile for each), in the Paint menu or
+with **F3**; its settings are in the **Properties** panel:
 
 | Brush | What it does |
 |---|---|
@@ -43,7 +45,9 @@ panel:
 **Size** and **Strength** work as for sculpting (for paint, strength is the opacity, or the
 flow for the Airbrush). Click the colour button to choose a colour; **Recent** keeps the last
 colours you painted with. Falloff, stamps, stencils, steady stroke and pen pressure work for
-painting too.
+painting too: their sections in Properties, and the Stamps and Stencils tabs with their search,
+Favourites and Recent, are the same as for sculpting ([Sculpting](sculpting.md)). Mirror does
+not mirror paint strokes.
 
 ## Paint layers
 

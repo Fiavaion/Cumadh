@@ -50,6 +50,7 @@ class TutorialSmokeTest final : public QObject {
   private:
     void run();
     bool firstRun();
+    bool firstRunLayout();
     bool panelChecks();
     bool steps();
     bool help();

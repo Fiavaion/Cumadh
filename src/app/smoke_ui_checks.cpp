@@ -16,6 +16,7 @@
 #include "app/preferences/preferences_dialog.h"
 #include "app/preferences/shortcut_capture_dialog.h"
 #include "app/shell_layout_checks.h"
+#include "app/status_checks.h"
 #include "app/symmetry_controller.h"
 #include "app/widget_keys.h"
 
@@ -700,6 +701,7 @@ QStringList runUiChecks(MainWindow* window, const QString& outputDirectory, QStr
     checkNarrowWindows(window, outputDirectory, notes, failures);
     checkDialogsFit(window, outputDirectory, notes, failures);
     checkMirrorStatus(window, failures);
+    checkToolSummary(window, notes, failures);
     return failures;
 }
 

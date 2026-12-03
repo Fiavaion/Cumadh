@@ -19,6 +19,12 @@ namespace cumadh::app {
 using tutorial::Status;
 using tutorial::Step;
 
+namespace {
+// The scrolling part never gets shorter than this, so the panel always has its heading and
+// buttons wholly in view above some text.
+constexpr int kLeastScrollHeight = 60;
+} // namespace
+
 QString TutorialDock::stepTitle(Step step) {
     switch (step) {
     case Step::Navigate: return tr("Look around");
@@ -43,10 +49,12 @@ QString TutorialDock::stepInstructions(Step step) {
                   "Edit > Preferences > Interface.");
     case Step::Brush:
         return tr(
-            "Choose the <b>Sculpt</b> brush in the Sculpt Tools panel (or Sculpt > Sculpt). Press "
-            "<b>B</b> and drag left or right in the viewport to change its size, then press <b>M</b> and "
-            "drag to change its strength.<br><br>The Size and Strength sliders in the Properties panel, "
-            "Ctrl+middle drag and Ctrl+right drag do the same.");
+            "Choose the <b>Sculpt</b> brush on the <b>Sculpt Tools</b> tab of the tool tray along the bottom "
+            "(or Sculpt > Sculpt). Press <b>B</b> and drag left or right in the viewport to change its size, "
+            "then press <b>M</b> and drag to change its strength.<br><br>The Size and Strength sliders in "
+            "the <b>Properties</b> panel (top right), Ctrl+middle drag and Ctrl+right drag do the same. "
+            "Its <b>Falloff</b> section shapes the brush's edge. The status bar names the brush, stamp, "
+            "stencil and mirror in use.");
     case Step::MirrorStroke:
         return tr(
             "Press <b>X</b> to mirror strokes across the head's centre (Sculpt > Mirror Mode > X "
@@ -60,10 +68,11 @@ QString TutorialDock::stepInstructions(Step step) {
     case Step::SculptLayer:
         return tr(
             "Sculpt layers belong to a subdivision level, so work on level 1 or higher. In the "
-            "<b>Layers</b> panel, click <b>New</b> to add a sculpt layer. Sculpt a stroke on it, then "
+            "<b>Layers</b> panel (bottom right), click <b>New</b> to add a sculpt layer. Sculpt a stroke on "
+            "it, then "
             "change the layer's <b>Opacity</b> (Mudbox's layer strength): the stroke fades in and out.");
     case Step::Freeze:
-        return tr("Choose the <b>Freeze</b> brush (Sculpt > Freeze, or in the Sculpt Tools panel) and paint "
+        return tr("Choose the <b>Freeze</b> brush (Sculpt > Freeze, or on the Sculpt Tools tab) and paint "
                   "over the nose. Frozen areas are tinted blue and striped, and no brush moves them.<br><br>"
                   "Hold Ctrl to unfreeze. Mesh > Freeze has Invert Freeze and Clear Freeze.");
     case Step::Paint:
@@ -84,7 +93,9 @@ TutorialDock::TutorialDock(TutorialController* controller, QWidget* parent)
 
     auto* contents = new QWidget;
     m_intro = new QLabel(tr("A short tour for Mudbox users. Do each step in the viewport and the panels; the "
-                            "tutorial moves on by itself. Skip any step you already know."),
+                            "tutorial moves on by itself. Skip any step you already know. The Windows menu "
+                            "opens any panel and arranges them; Stamps and Stencils are tabs of the tool "
+                            "tray, with a search box."),
                          contents);
     m_intro->setWordWrap(true);
 
@@ -113,12 +124,16 @@ TutorialDock::TutorialDock(TutorialController* controller, QWidget* parent)
     // A Tab stop with a focus frame, so a screen reader reads it and keyboard users can select it.
     makeKeyboardReadable(m_instructions);
 
+    // The buttons stay in view above the scrolling part, so a short panel never hides Back, Skip
+    // Step and Restart (S6: they were scrolled out of reach).
+    auto* top = new QWidget;
     m_feedback = new QLabel(contents);
     m_feedback->setObjectName(QStringLiteral("tutorial.feedback"));
     m_feedback->setAccessibleName(tr("Tutorial progress"));
     m_feedback->setWordWrap(true);
+    m_feedback->hide(); // shown while it has something to say (setFeedback)
 
-    auto* controls = new QWidget(contents);
+    auto* controls = new QWidget(top);
     m_back = new QPushButton(tr("Back"), controls);
     m_back->setObjectName(QStringLiteral("tutorial.back"));
     m_back->setToolTip(tr("Go back to the previous step"));
@@ -134,52 +149,64 @@ TutorialDock::TutorialDock(TutorialController* controller, QWidget* parent)
     for (QPushButton* button : {m_back, m_skip, m_restart, m_guide}) {
         button->setFocusPolicy(Qt::TabFocus); // see the header: never focused by a click
         button->setAutoDefault(false);
+        // The buttons share the row and give way in a narrow column; they never set the least
+        // width of the right column (a row of their natural widths made the Tutorial 267 px wide
+        // at least, and squeezed the column's neighbours).
+        button->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
     }
     keepKeysForWidgets(controls); // Space presses the focused button, not orthographic view
 
     auto* buttons = new QHBoxLayout;
-    buttons->addWidget(m_back);
-    buttons->addWidget(m_skip);
-    buttons->addWidget(m_restart);
-    buttons->addStretch(1);
+    buttons->addWidget(m_back, 1);
+    buttons->addWidget(m_skip, 1);
+    buttons->addWidget(m_restart, 1);
     auto* controlsLayout = new QVBoxLayout(controls);
     controlsLayout->setContentsMargins(0, 0, 0, 0);
     controlsLayout->addLayout(buttons);
     controlsLayout->addWidget(m_guide);
+    auto* topLayout = new QVBoxLayout(top);
+    topLayout->setContentsMargins(0, 0, 0, 0);
+    topLayout->addWidget(controls);
     auto* layout = new QVBoxLayout(contents);
-    layout->addWidget(m_intro);
     layout->addWidget(m_heading);
-    layout->addWidget(m_instructions);
     layout->addWidget(m_feedback);
-    layout->addWidget(controls);
+    layout->addWidget(m_instructions);
+    layout->addWidget(m_intro);
     layout->addWidget(listLabel);
     layout->addWidget(m_steps, 1);
 
-    // Scrolls rather than squeezes at large text sizes and display scales.
+    // The rest scrolls rather than squeezes at large text sizes, display scales and short panels.
     auto* scroll = new QScrollArea(this);
     scroll->setWidgetResizable(true);
     scroll->setFrameShape(QFrame::NoFrame);
     scroll->setFocusPolicy(Qt::NoFocus); // Tab goes to the controls inside
+    scroll->setMinimumHeight(kLeastScrollHeight);
     scroll->setWidget(contents);
     keepFocusInView(scroll);
-    setWidget(scroll);
 
-    setTabOrder(m_instructions, m_back);
+    auto* whole = new QWidget;
+    auto* wholeLayout = new QVBoxLayout(whole);
+    wholeLayout->setContentsMargins(6, 6, 6, 0);
+    wholeLayout->addWidget(top);
+    wholeLayout->addWidget(scroll, 1);
+    setWidget(whole);
+
     setTabOrder(m_back, m_skip);
     setTabOrder(m_skip, m_restart);
     setTabOrder(m_restart, m_guide);
-    setTabOrder(m_guide, m_steps);
+    setTabOrder(m_guide, m_instructions);
+    setTabOrder(m_instructions, m_steps);
 
     connect(m_back, &QPushButton::clicked, this, [this] {
-        m_feedback->clear();
+        setFeedback({});
         m_controller->back();
     });
     connect(m_skip, &QPushButton::clicked, this, [this] {
-        m_feedback->clear();
+        setFeedback({});
         m_controller->skip();
     });
     connect(m_restart, &QPushButton::clicked, this, [this] {
-        m_feedback->clear();
+        setFeedback({});
         m_controller->startOver();
     });
     connect(m_guide, &QPushButton::clicked, this, &TutorialDock::userGuideRequested);
@@ -229,10 +256,9 @@ void TutorialDock::refresh() {
         m_instructions->setText(stepInstructions(progress.step(progress.current())));
     }
     if (!m_controller->sceneError().isEmpty()) {
-        m_feedback->setText(
-            tr("The tutorial scene could not be opened (%1). Import a mesh with File > Import "
-               "to follow the steps.")
-                .arg(m_controller->sceneError()));
+        setFeedback(tr("The tutorial scene could not be opened (%1). Import a mesh with File > Import "
+                       "to follow the steps.")
+                        .arg(m_controller->sceneError()));
     }
     m_back->setEnabled(progress.current() > 0);
     m_skip->setEnabled(!finished);
@@ -241,7 +267,12 @@ void TutorialDock::refresh() {
 
 void TutorialDock::onStepCompleted(std::size_t index) {
     //: %1 the step's title
-    m_feedback->setText(tr("Well done: \"%1\" is done.").arg(stepTitle(tutorial::Progress::step(index))));
+    setFeedback(tr("Well done: \"%1\" is done.").arg(stepTitle(tutorial::Progress::step(index))));
+}
+
+void TutorialDock::setFeedback(const QString& text) {
+    m_feedback->setText(text);
+    m_feedback->setVisible(!text.isEmpty());
 }
 
 QString TutorialDock::heading() const { return m_heading->text(); }

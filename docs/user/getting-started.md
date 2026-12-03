@@ -15,8 +15,17 @@ Cumadh has one main window:
   open there too). While the tutorial runs, its panel sits between Properties and Layers. The
   tabs are above their panels; click a tab (or use the Windows menu) to bring one to the front.
   You can drag a panel by its title to another place, or float it as its own window.
-- **The status bar** at the bottom shows messages on the left and, on the right, the current
-  model's subdivision level, for example `Head: level 2 of 0–3`.
+- **The status bar** at the bottom shows messages on the left. On the right it shows the **tool
+  line** and, at the far end, the current model's subdivision level, for example
+  `Head: level 2 of 0–3`.
+
+### The tool line
+
+The tool line says what your next stroke will do, in words, for example
+`Sculpt: Wax · Stamp: Noise · Stencil: none · Mirror: World X`. It follows the brush you
+choose, the stamp and stencil you pick, the mirror mode and the switch between sculpting and
+painting (`Paint: Airbrush · …`). In a narrow window it drops the stencil, then the stamp, then
+the mirror, so the level text always stays whole. Point at the line to read all of it.
 
 ### The panels
 
@@ -36,9 +45,12 @@ Cumadh has one main window:
 | UV Layout | The model's UVs |
 | Tutorial | The first-run tutorial's steps |
 
-**Windows > *name* Panel** shows any panel and moves the keyboard focus into it.
-**Windows > Falloff Panel** opens the Falloff section of Properties.
-**Windows > Close Panel** closes the panel that has the focus.
+### The Windows menu
+
+- **Windows > *name* Panel** shows any panel and moves the keyboard focus into it.
+- **Windows > Falloff Panel** opens the Falloff section of Properties.
+- **Windows > Close Panel** closes the panel that has the focus.
+- **Windows > Layout** arranges every panel at once (see below).
 
 ### The Properties panel
 
@@ -69,7 +81,10 @@ with **Save Layout as Custom**. Cumadh switches to Painting when you turn on pai
 to Sculpting when you leave it, unless you chose Custom. **Reset Layout** puts every panel back
 where the chosen layout has it. The panels are as you left them the next time Cumadh starts.
 
-Sculpt Tools and Paint Tools share one place, like Mudbox's tool trays: when the viewport has
+**Windows > Layout > Sculpting** and **Painting** are made by Cumadh, so they never go out of
+date. **Save Layout as Custom** keeps the arrangement you have now; **Custom** brings it back.
+
+The tabs of the tool tray share one place, like Mudbox's tool trays: when the viewport has
 the keyboard focus (click in it), `Tab` brings the other one to the front (**View > Next Tool
 Tray**). In panels and dialogs `Tab` moves the keyboard focus as usual; from the viewport,
 `Ctrl+Tab` moves it to the panels and `Shift+Tab` back.
@@ -131,10 +146,12 @@ levels, layers, freezing, remeshing and Auto UV. The menu item names the step it
 
 ## The tutorial
 
-**Help > Start Tutorial** opens a practice head and the **Tutorial** panel. Each step tells
-you what to do; when you have done it in the viewport or the panels, the panel ticks the step
-and shows the next one. **Skip Step** leaves a step you already know, **Back** returns to the
-previous one and **Restart** begins again. If you close the panel, **Help > Start Tutorial**
-brings it back where you left off.
+**Help > Start Tutorial** opens a practice head and the **Tutorial** panel, which also opens by
+itself the first time you start Cumadh. It sits under Properties, so the panels its steps name
+stay in view. **Back**, **Skip Step** and **Restart** are along its top and never scroll away.
+Each step tells you what to do; when you have done it in the viewport or the panels, the panel
+ticks the step and shows the next one. **Skip Step** leaves a step you already know, **Back**
+returns to the previous one and **Restart** begins again. If you close the panel,
+**Help > Start Tutorial** brings it back where you left off.
 
 Next: [Sculpting](sculpting.md)

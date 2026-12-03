@@ -63,6 +63,7 @@ class StencilDock;
 class StrokeController;
 class SymmetryController;
 class TabletDock;
+class ToolSummary;
 class TutorialController;
 class UvController;
 class UvLayoutDock;
@@ -154,6 +155,8 @@ class MainWindow final : public QMainWindow {
     QuickPopup* quickPopup() const;
     CommandSearch* commandSearch() const;
     QLabel* levelIndicator() const { return m_levelIndicator; }
+    // main_window_status.cpp: the status bar's tool line (status_bar.h).
+    ToolSummary* toolSummary() const { return m_toolSummary; }
     AutosaveController* autosave() const { return m_autosave; }
     RecoveryDialog* recoveryDialog() const; // while it is shown
 
@@ -210,6 +213,10 @@ class MainWindow final : public QMainWindow {
     void updateSceneActions();
     void createViewMenu();
     void updateLevelIndicator();
+    // main_window_status.cpp: the tool line left of the level indicator, kept up to date from the
+    // controllers it reads.
+    void createToolSummary();
+    void updateToolSummary();
     void createCameraMenus(QMenu* viewMenu);
     // main_window_alphas.cpp: the stamp and stencil libraries, the stencil, brush presets
     // and their panels and commands (MUDBOX_PARITY §5, PRD M3).
@@ -340,6 +347,7 @@ class MainWindow final : public QMainWindow {
     QAction* m_redoAction = nullptr;
     QAction* m_redoAlternativeAction = nullptr;
     QLabel* m_levelIndicator = nullptr;
+    ToolSummary* m_toolSummary = nullptr;
     std::vector<QAction*> m_levelActions; // disabled while a level is built or uploaded
     platform::TabletApi m_tabletApiInUse = platform::TabletApi::SystemDefault;
     std::vector<input::NavigationScheme> m_schemes;

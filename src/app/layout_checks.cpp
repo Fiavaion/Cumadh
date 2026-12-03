@@ -7,6 +7,7 @@
 #include "app/main_window.h"
 #include "app/properties_dock.h"
 #include "app/shell_layout_checks.h"
+#include "app/status_checks.h"
 
 #include <QAction>
 #include <QCoreApplication>
@@ -117,6 +118,8 @@ void checkNarrowWindows(MainWindow* window, const QString& outputDirectory, QStr
                      .arg(panels)
                      .arg(brushesInView)
                      .arg(brushes);
+        checkToolSummaryFits(window, QStringLiteral("%1 %2").arg(where, QString::fromLatin1(target.name)),
+                             notes, failures);
         if (brushes == 0 || brushesInView != brushes) {
             failures << QStringLiteral("%1 %2: %3 of %4 Sculpt Tools brush buttons in view")
                             .arg(where, QString::fromLatin1(target.name))

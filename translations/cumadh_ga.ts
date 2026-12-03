@@ -57,6 +57,30 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Few seams</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Charts</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Method</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Few seams: one chart per piece, opened along short seams where they show least. Charts: more, smaller charts with less stretch</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Keep seams off the &amp;front</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Few seams: run the seams round the side the Front view does not look at, so a face has none</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>%1 x %1</source>
         <translation type="unfinished"></translation>
     </message>
@@ -126,6 +150,23 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source> x</source>
+        <extracomment>The unit of the density strength: times the texels per unit length</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Density strength</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>How many times the texels per unit length painted Density gets</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Me&amp;thod:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Texture &amp;size:</source>
         <translation type="unfinished"></translation>
     </message>
@@ -143,6 +184,10 @@
     </message>
     <message>
         <source>&amp;Protect / attract strength:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Density strength:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -223,8 +268,22 @@
         <source>Sculpt Tools</source>
         <translation type="unfinished"></translation>
     </message>
+</context>
+<context>
+    <name>cumadh::app::BrushPresets</name>
+    <message>
+        <source>“%1” is not one of your presets (the default presets cannot be deleted).</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>cumadh::app::BrushSection</name>
     <message>
         <source>Brush size in screen pixels</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Preset:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -244,6 +303,22 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Paint brush size in screen pixels</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Paint brush strength: opacity, or the Airbrush&apos;s flow</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Size:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Strength:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source> % of the radius</source>
         <translation type="unfinished"></translation>
     </message>
@@ -252,43 +327,112 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Steady stro&amp;ke</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The brush trails the pointer on a string and moves only when the string is pulled taut, for smooth, deliberate strokes</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Steady stroke string length in screen pixels</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Off</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Stroke smoothing in screen pixels</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>&amp;Dab spacing:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>String lengt&amp;h:</source>
+        <source>Paint colour</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Stroke smoothing:</source>
+        <source>Colour:</source>
         <translation type="unfinished"></translation>
     </message>
-</context>
-<context>
-    <name>cumadh::app::BrushPresets</name>
     <message>
-        <source>“%1” is not one of your presets (the default presets cannot be deleted).</source>
+        <source>Recent:</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Channel to paint</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Channel:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Channel state</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set Up Channel…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Dry Brush depth, a fraction of the brush radius</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Dry Brush depth:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clone offset in U</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clone offset in V</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clone offset (U, V):</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No preset</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Brush preset: %1</source>
+        <extracomment>%1 the preset&apos;s name, or &quot;No preset&quot;</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Press to choose another from the brush presets</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The preset this brush was last given. Press to choose another</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Press to choose a brush preset</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Recent colour %1: %2</source>
+        <extracomment>%1 the swatch&apos;s place (1 newest), %2 its colour as sRGB hex</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Paint with %1 again</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Recent colour %1: none yet</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Colours you paint with appear here</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No object.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is not set up on %2 yet.</source>
+        <extracomment>%1 channel, %2 object</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%1: %2 x %2 texels, %n layer(s).</source>
+        <extracomment>%1 object, %2 size in texels, %n number of layers</extracomment>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
     </message>
 </context>
 <context>
@@ -448,6 +592,25 @@
     </message>
 </context>
 <context>
+    <name>cumadh::app::CollapsibleSection</name>
+    <message>
+        <source>Expanded</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Collapsed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Hide these settings (Space or Enter)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show these settings (Space or Enter)</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>cumadh::app::ColourButton</name>
     <message>
         <source>Choose the %1</source>
@@ -456,6 +619,51 @@
     <message>
         <source>%1, sRGB %2</source>
         <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>cumadh::app::CommandSearch</name>
+    <message>
+        <source>Find Command</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Find a command, brush, stamp, stencil, preset or panel</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Matching commands and items</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1, unavailable now</source>
+        <extracomment>%1 a menu path or a kind (&quot;Windows &gt; Layout&quot;, &quot;Stamp&quot;); said of a command that cannot run now</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1, %2, no key</source>
+        <extracomment>The accessible name of a Find Command result: %1 name, %2 menu path or kind, %3 its key</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1, %2, key %3</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Nothing matches. Try fewer or shorter words.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The first %1 results: type more words to narrow them.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n result(s)</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
     </message>
 </context>
 <context>
@@ -1298,7 +1506,7 @@
     </message>
 </context>
 <context>
-    <name>cumadh::app::FalloffDock</name>
+    <name>cumadh::app::FalloffSection</name>
     <message>
         <source>Smooth</source>
         <translation type="unfinished"></translation>
@@ -2089,6 +2297,65 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
 </context>
 <context>
+    <name>cumadh::app::LayoutPresets</name>
+    <message>
+        <source>L&amp;ayout</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Sculpting</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Arrange the panels for sculpting: Sculpt Tools and Layers in front</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Painting</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Arrange the panels for painting: Paint Tools, Material and Paint Layers</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>C&amp;ustom</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Arrange the panels as you last saved them with Save Layout as Custom</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sa&amp;ve Layout as Custom</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Keep the panels as they are now as the Custom layout</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Reset Layout</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Put the panels back as the chosen layout has them (Sculpting for Custom)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>There is no saved Custom layout. Arrange the panels, then choose Windows &gt; Layout &gt; Save Layout as Custom.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Saved the panels&apos; arrangement as the Custom layout</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The Custom layout could not be saved to the preferences file</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>cumadh::app::LengthUnits</name>
     <message>
         <source> cm</source>
@@ -2290,6 +2557,10 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Set UV Density</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Clear UV Protect</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2302,6 +2573,10 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Clear UV Density</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Show UV Protect as Freeze</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2311,6 +2586,10 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
     <message>
         <source>Show UV Seams as Freeze</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show UV Density as Freeze</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2458,6 +2737,79 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
     <message>
         <source>%1: level %2 is now the base</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>cumadh::app::LibraryPopup</name>
+    <message>
+        <source>Show in Tray</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Close this and show the whole library in its panel in the tool tray</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>cumadh::app::LibraryView</name>
+    <message>
+        <source>Search names and tags</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Search %1</source>
+        <extracomment>%1 the library, such as &quot;Stamps&quot;</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show only the items whose name or tags hold every word typed. Down moves into the pictures, Enter chooses the first, Esc clears the search</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The right-click menu adds it to Favourites or takes it off</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 or the right-click menu adds it to Favourites or takes it off</source>
+        <extracomment>%1 the key of Add to or Remove from Favourites, such as Ctrl+D</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1:</source>
+        <extracomment>a heading in a library&apos;s grid, such as &quot;Favourites:&quot;</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>, favourite</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>, in use</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Favourites</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Recent</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove from Favourites</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add to Favourites</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -3023,6 +3375,10 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>&amp;Windows</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>The preferences could not be saved to disk. They apply until Cumadh closes, and the earlier ones return the next time it starts.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3074,7 +3430,31 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>P&amp;roperties Panel</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show the active brush&apos;s settings, and move the keyboard focus to them</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Sculpt Too&amp;ls Panel</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show the sculpt brushes, and move the keyboard focus to them</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show the paint brushes and Paint Mode, and move the keyboard focus to them</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show the stamp library, and move the keyboard focus to it</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show the stencil library, and move the keyboard focus to it</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3203,7 +3583,51 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>&amp;Quick Brush Settings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show the brush&apos;s size, strength, falloff and stamp at the pointer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Find Command…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Type to find any command, brush, stamp, stencil, preset or panel</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Quick Brush Settings: finish the stroke first, then press %1 again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Find Command: finish the stroke first, then press %1 again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sculpt brush</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Paint brush</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Command</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stamp</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Stencil</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Brush preset</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3235,6 +3659,26 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Add to or Remove from &amp;Favourites</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>In a stamp, stencil or brush preset library: put the current item in Favourites, or take it out</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose a Stamp</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose a Stencil</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose a Brush Preset</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Show the list of objects and their visibility, and move the keyboard focus to it</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3243,15 +3687,7 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Show the brushes and their size and strength, and move the keyboard focus to them</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Paint Tools Panel</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Show the paint brushes, colour and channel, and move the keyboard focus to them</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3268,14 +3704,6 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
     <message>
         <source>Stamps Panel</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Show the stamp library and options, and move the keyboard focus to them</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Show the stencil library and options, and move the keyboard focus to them</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3339,7 +3767,56 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>off</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>World X</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>World Y</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>World Z</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Paint</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sculpt</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: %2</source>
+        <extracomment>%1 sculpt or paint mode, %2 the brush&apos;s name, such as &quot;Wax&quot;</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>none</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 (hidden)</source>
+        <extracomment>%1 the stencil&apos;s name; it is switched off</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stamp: %1</source>
+        <extracomment>%1 the stamp&apos;s name, or &quot;none&quot;</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stencil: %1</source>
+        <extracomment>%1 the stencil&apos;s name, or &quot;none&quot;</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Mirror: %1</source>
+        <extracomment>%1 the mirror mode, such as &quot;World X&quot;, or &quot;off&quot;</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3429,6 +3906,30 @@ Use it for %3 instead, and remove it from %2?</source>
     <message>
         <source>Tool tray: %1</source>
         <extracomment>%1 a panel&apos;s title, such as &quot;Paint Tools&quot;</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>New From S&amp;tarter</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No starter models found</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Primitives</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Humans</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Animals</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>New From Starter</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4323,109 +4824,6 @@ Use it for %3 instead, and remove it from %2?</source>
         <source>Paint Tools</source>
         <translation type="unfinished"></translation>
     </message>
-    <message>
-        <source>Paint brush size in screen pixels</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source> px</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Paint brush strength: opacity, or the Airbrush&apos;s flow</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Size:</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Strength:</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Paint colour</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Colour:</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Recent:</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Channel to paint</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Channel:</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Channel state</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Set Up Channel…</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Dry Brush depth, a fraction of the brush radius</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Dry Brush depth:</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Clone offset in U</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Clone offset in V</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Clone offset (U, V):</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Recent colour %1: %2</source>
-        <extracomment>%1 the swatch&apos;s place (1 newest), %2 its colour as sRGB hex</extracomment>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Paint with %1 again</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Recent colour %1: none yet</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Colours you paint with appear here</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>No object.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1 is not set up on %2 yet.</source>
-        <extracomment>%1 channel, %2 object</extracomment>
-        <translation type="unfinished"></translation>
-    </message>
-    <message numerus="yes">
-        <source>%1: %2 x %2 texels, %n layer(s).</source>
-        <extracomment>%1 object, %2 size in texels, %n number of layers</extracomment>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-        </translation>
-    </message>
 </context>
 <context>
     <name>cumadh::app::Preferences</name>
@@ -4646,6 +5044,14 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
     <message>
         <source>Your preset, for the %1 brush</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>yours</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>default</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4897,6 +5303,125 @@ Use it for %3 instead, and remove it from %2?</source>
     </message>
     <message>
         <source>there is no paint support to give it to.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>cumadh::app::PropertiesDock</name>
+    <message>
+        <source>Properties</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Brush</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stamp</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stencil</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Falloff</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stroke</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Mirror</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Properties: Paint brush (%1)</source>
+        <extracomment>%1 the paint brush&apos;s name, such as &quot;Airbrush&quot;</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Properties: Sculpt brush (%1)</source>
+        <extracomment>%1 the sculpt brush&apos;s name, such as &quot;Wax&quot;</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>cumadh::app::QuickPopup</name>
+    <message>
+        <source>Quick brush settings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source> px</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Size in screen pixels</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Strength</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Custom</source>
+        <extracomment>The falloff list&apos;s entry for a curve that matches no preset</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Falloff preset</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Edit Curve…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Close this and show the falloff curve editor in the Properties panel</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Si&amp;ze:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>S&amp;trength:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Falloff:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>St&amp;amp:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Paint brush: %1</source>
+        <extracomment>%1 the brush&apos;s name, such as &quot;Wax&quot; or &quot;Airbrush&quot;</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sculpt brush: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>None (no stamp)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stamp</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Esc closes this.</source>
+        <extracomment>%1 the quick popup&apos;s own key, such as &quot;Shift+Space&quot;</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Esc or %1 closes this.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -5290,6 +5815,30 @@ Press Esc to cancel.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>None (no stamp)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add Stamp Images</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Images (*.png *.tif *.tiff *.exr)</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>cumadh::app::StampSection</name>
+    <message>
+        <source>%1: %2</source>
+        <extracomment>%1 &quot;Stamp&quot; or &quot;Stencil&quot;, %2 its name</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Press to choose another from the library</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Fixed angle</source>
         <translation type="unfinished"></translation>
     </message>
@@ -5331,18 +5880,6 @@ Press Esc to cancel.</source>
     </message>
     <message>
         <source>Randomise strength, percent</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Randomise rotation:</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Randomise scale:</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Randomise strength:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -5390,6 +5927,18 @@ Press Esc to cancel.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Randomise rotation:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Randomise scale:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Randomise strength:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Fade:</source>
         <translation type="unfinished"></translation>
     </message>
@@ -5402,19 +5951,15 @@ Press Esc to cancel.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Stamp</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Stamp options of the %1 brush%2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source> (no stamp in use)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Add Stamp Images</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Images (*.png *.tif *.tiff *.exr)</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -5450,6 +5995,21 @@ Press Esc to cancel.</source>
         <source>Copy PNG or TIFF images into your stencil folder and list them here</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>None (no stencil)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add Stencil Images</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Images (*.png *.tif *.tiff *.exr)</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>cumadh::app::StencilSection</name>
     <message>
         <source>Show stencil</source>
         <translation type="unfinished"></translation>
@@ -5551,19 +6111,15 @@ Press Esc to cancel.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Stencil</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>To move, turn or scale the stencil, give Transform Stencil a key in Preferences, hold it and drag in the viewport.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Hold %1 and drag in the viewport: the left button moves the stencil, the middle button turns it, the right button scales it.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Add Stencil Images</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Images (*.png *.tif *.tiff *.exr)</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -5677,6 +6233,41 @@ Press Esc to cancel.</source>
     </message>
     <message>
         <source>Brush strength: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>cumadh::app::StrokeSection</name>
+    <message>
+        <source>Steady stro&amp;ke</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The brush trails the pointer on a string and moves only when the string is pulled taut, for smooth, deliberate strokes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source> px</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Steady stroke string length in screen pixels</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stroke smoothing in screen pixels</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>String lengt&amp;h:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stroke smoothing:</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -6070,6 +6661,24 @@ Press Esc to cancel.</source>
     </message>
 </context>
 <context>
+    <name>cumadh::app::ToolSummary</name>
+    <message>
+        <source>Tool settings: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>cumadh::app::ToolTile</name>
+    <message>
+        <source>%1 (no hotkey)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 (%2)</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>cumadh::app::TutorialDock</name>
     <message>
         <source>Look around</source>
@@ -6108,27 +6717,11 @@ Press Esc to cancel.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Choose the &lt;b&gt;Sculpt&lt;/b&gt; brush in the Sculpt Tools panel (or Sculpt &gt; Sculpt). Press &lt;b&gt;B&lt;/b&gt; and drag left or right in the viewport to change its size, then press &lt;b&gt;M&lt;/b&gt; and drag to change its strength.&lt;br&gt;&lt;br&gt;The Size and Strength sliders, Ctrl+middle drag and Ctrl+right drag do the same.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Press &lt;b&gt;X&lt;/b&gt; to mirror strokes across the head&apos;s centre (Sculpt &gt; Mirror Mode &gt; X (World)). Then drag across one cheek: the other cheek changes too.&lt;br&gt;&lt;br&gt;Hold Ctrl to dig in, Shift to smooth.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Press &lt;b&gt;Shift+D&lt;/b&gt; to add a subdivision level (Mesh &gt; Add New Subdivision Level). Then press &lt;b&gt;Page Down&lt;/b&gt; to step down a level and &lt;b&gt;Page Up&lt;/b&gt; to step back up. The status bar shows the level you are on.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Sculpt layers belong to a subdivision level, so work on level 1 or higher. In the &lt;b&gt;Layers&lt;/b&gt; panel, click &lt;b&gt;New&lt;/b&gt; to add a sculpt layer. Sculpt a stroke on it, then change the layer&apos;s &lt;b&gt;Opacity&lt;/b&gt; (Mudbox&apos;s layer strength): the stroke fades in and out.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Choose the &lt;b&gt;Freeze&lt;/b&gt; brush (Sculpt &gt; Freeze, or in the Sculpt Tools panel) and paint over the nose. Frozen areas are tinted blue and striped, and no brush moves them.&lt;br&gt;&lt;br&gt;Hold Ctrl to unfreeze. Mesh &gt; Freeze has Invert Freeze and Clear Freeze.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Press &lt;b&gt;P&lt;/b&gt; for Paint Mode. Choose &lt;b&gt;Paint &gt; Set Up Channel…&lt;/b&gt; and accept it to give the Diffuse channel its texture. Pick a colour in the Paint Tools panel, then paint on the head.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -6140,7 +6733,23 @@ Press Esc to cancel.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>A short tour for Mudbox users. Do each step in the viewport and the panels; the tutorial moves on by itself. Skip any step you already know.</source>
+        <source>Choose the &lt;b&gt;Sculpt&lt;/b&gt; brush on the &lt;b&gt;Sculpt Tools&lt;/b&gt; tab of the tool tray along the bottom (or Sculpt &gt; Sculpt). Press &lt;b&gt;B&lt;/b&gt; and drag left or right in the viewport to change its size, then press &lt;b&gt;M&lt;/b&gt; and drag to change its strength.&lt;br&gt;&lt;br&gt;The Size and Strength sliders in the &lt;b&gt;Properties&lt;/b&gt; panel (top right), Ctrl+middle drag and Ctrl+right drag do the same. Its &lt;b&gt;Falloff&lt;/b&gt; section shapes the brush&apos;s edge. The status bar names the brush, stamp, stencil and mirror in use.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sculpt layers belong to a subdivision level, so work on level 1 or higher. In the &lt;b&gt;Layers&lt;/b&gt; panel (bottom right), click &lt;b&gt;New&lt;/b&gt; to add a sculpt layer. Sculpt a stroke on it, then change the layer&apos;s &lt;b&gt;Opacity&lt;/b&gt; (Mudbox&apos;s layer strength): the stroke fades in and out.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose the &lt;b&gt;Freeze&lt;/b&gt; brush (Sculpt &gt; Freeze, or on the Sculpt Tools tab) and paint over the nose. Frozen areas are tinted blue and striped, and no brush moves them.&lt;br&gt;&lt;br&gt;Hold Ctrl to unfreeze. Mesh &gt; Freeze has Invert Freeze and Clear Freeze.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Press &lt;b&gt;P&lt;/b&gt; for Paint Mode. Choose &lt;b&gt;Paint &gt; Set Up Channel…&lt;/b&gt; and accept it to give the Diffuse channel its texture. Pick a colour in the Properties panel, then paint on the head.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A short tour for Mudbox users. Do each step in the viewport and the panels; the tutorial moves on by itself. Skip any step you already know. The Windows menu opens any panel and arranges them; Stamps and Stencils are tabs of the tool tray, with a search box.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -6278,6 +6887,14 @@ Press Esc to cancel.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>&amp;Density</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>where the UVs get more texels</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>&amp;Set from Freeze</source>
         <translation type="unfinished"></translation>
     </message>
@@ -6314,11 +6931,15 @@ Press Esc to cancel.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Density</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Seams</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>No protect, attract or seam areas are painted (Mesh &gt; UV, with the Freeze brush).</source>
+        <source>No protect, attract, seam or density areas are painted (Mesh &gt; UV, with the Freeze brush).</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -6375,6 +6996,10 @@ Unwrap %1 anyway?</source>
             <numerusform></numerusform>
             <numerusform></numerusform>
         </translation>
+    </message>
+    <message>
+        <source> (parts few seams could not flatten well got more charts)</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Auto UV was not applied: %1 changed while it was being unwrapped.</source>

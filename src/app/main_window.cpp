@@ -135,6 +135,7 @@ MainWindow::MainWindow(QVulkanInstance* vulkan)
     createHelpMenu(); // after the controllers the tutorial watches; before arrangeDocks tracks the panels
     arrangeDocks();
     updateLevelIndicator();
+    createToolSummary();
 
     QString error;
     if (m_hotkeys->load(&error)) {

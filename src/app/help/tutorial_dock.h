@@ -2,7 +2,8 @@
 
 // The Tutorial panel (ADR-030; tutorial_controller.h): a dockable, non-modal panel that lists
 // the tutorial's steps with each one's state in words (not by colour alone), shows the current
-// step's instructions, and has Back, Skip Step and Restart buttons. A step completes by itself
+// step's instructions, and has Back, Skip Step and Restart buttons, pinned above the scrolling
+// text so a short panel never hides them (their widths never set the column's). A step completes by itself
 // when the user does it in the viewport or the panels; the panel then says so and shows the
 // next one.
 //
@@ -56,6 +57,8 @@ class TutorialDock final : public QDockWidget {
 
   private:
     void onStepCompleted(std::size_t index);
+    // The progress line under the buttons: shown only while it has something to say.
+    void setFeedback(const QString& text);
 
     TutorialController* m_controller;
     QLabel* m_intro;

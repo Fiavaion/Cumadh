@@ -60,6 +60,7 @@ add_executable(cumadh
   command_search.h
   command_search.cpp
   main_window_quick.cpp
+    main_window_status.cpp
   quick_popup.h
   quick_popup.cpp
   quick_command_checks.h
@@ -219,6 +220,8 @@ add_executable(cumadh
   item_delegate.h
   layout_checks.h
   layout_checks.cpp
+  status_checks.h
+  status_checks.cpp
   tool_tile.h
   tool_tile.cpp
   tray_layout.h

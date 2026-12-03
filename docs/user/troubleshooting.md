@@ -28,7 +28,8 @@ check the log file (below).
    older Wacom-compatible drivers and needs the tablet maker's driver installed; if Wintab
    cannot start, Cumadh says so and keeps using Windows Ink.
 3. Check the pressure curve: the **Strength on pressure** and **Size on pressure** curves in
-   the Falloff section of the **Properties** panel only act when their boxes are ticked.
+   the **Falloff** section of the **Properties** panel (top right) only act when their boxes are
+   ticked.
 4. In Wacom's own settings, make sure Windows Ink is turned on for Cumadh if you use Windows Ink.
 
 ## The model is slow to sculpt
@@ -38,11 +39,19 @@ check the log file (below).
 - If adding a level is refused, it would not fit in memory: delete the highest level or work
   on part of the model.
 
-## I cannot find a panel
+## I cannot find a panel or a setting
 
-Use the **Windows** menu: each panel has a command that shows it and moves the keyboard focus
-to it. Panels can be dragged to another place and float as windows; drag them back by the title,
-or choose **Windows > Layout > Reset Layout** to put every panel back.
+- Use the **Windows** menu: each panel has a command that shows it and moves the keyboard focus
+  to it. Panels can be dragged to another place and float as windows; drag them back by the
+  title, or choose **Windows > Layout > Reset Layout** to put every panel back.
+- The tool tray along the bottom holds Sculpt Tools, Paint Tools, Stamps, Stencils, Brush
+  Presets and Material as tabs; if a tab is missing, a tab bar arrow at its end scrolls to it.
+- Every setting of the brush is in the **Properties** panel, top right, in sections. A closed
+  section only shows its heading: click it to open it.
+- Press **F3** (**Help > Find Command**) and type what you are looking for. It finds menu
+  commands, brushes, stamps, stencils, presets and panels, and takes you there.
+- The tool line in the status bar names the brush, stamp, stencil and mirror in use. If strokes
+  do something you did not expect, read it first: a stamp, a stencil or a mirror may be on.
 
 ## Keys do not do what this guide says
 

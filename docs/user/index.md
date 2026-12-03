@@ -11,8 +11,8 @@ you start Cumadh.
 
 ## Using Cumadh
 
-- [Getting started](getting-started.md): the window, the panels, moving around the model,
-  importing a mesh.
+- [Getting started](getting-started.md): the window, the tool tray, Properties, the Windows menu
+  and layouts, finding a command, the status line, moving around the model, importing a mesh.
 - [Sculpting](sculpting.md): brushes, size and strength, falloff, stamps, stencils, mirror,
   freezing.
 - [Levels and layers](levels-and-layers.md): subdivision levels and sculpt layers.
@@ -24,8 +24,8 @@ you start Cumadh.
   lighter exports.
 - [Saving, exporting and recovery](saving-and-exporting.md): projects, export formats,
   autosave and crash recovery.
-- [Preferences](preferences.md): navigation schemes, hotkeys, tablet settings, where Cumadh keeps
-  your settings.
+- [Preferences](preferences.md): navigation schemes, hotkeys, tablet settings, what Cumadh remembers
+  and where it keeps your settings.
 - [Hotkeys](hotkeys.md): every default key, and where it matches Mudbox.
 - [Troubleshooting](troubleshooting.md): graphics drivers, tablets, log files.
 

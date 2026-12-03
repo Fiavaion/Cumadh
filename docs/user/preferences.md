@@ -28,7 +28,17 @@ Every command in the menus can have a key.
 - **Export…** saves your keys as a file and **Import…** loads one, for example to take your
   keys from one lab computer to another.
 
-The [Hotkeys](hotkeys.md) page lists every default key.
+The [Hotkeys](hotkeys.md) page lists every default key. The new window commands are here too:
+**Quick Brush Settings** (`Shift+Space`), **Find Command** (`F3`), **Add to or Remove from
+Favourites** (`Ctrl+D`) and the commands of the **Windows** menu, so you can give each another key.
+
+## What Cumadh remembers
+
+Without any dialog, Cumadh remembers how you left the window: the layout you chose in **Windows >
+Layout** (and the **Custom** layout you saved), where the panels are, which **Properties**
+sections are open, and each library's **Favourites** and **Recent** lists. **Windows > Layout >
+Reset Layout** puts the panels back to the chosen layout. These are kept in `preferences.ini`
+(see below).
 
 ## Tablet
 

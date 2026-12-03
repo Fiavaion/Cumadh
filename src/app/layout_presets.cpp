@@ -20,8 +20,8 @@ constexpr int kTrayPercent = 28;
 // The right column's shares, top to bottom: Properties and the tab group; with the Tutorial
 // shown, Properties, the Tutorial and the tab group.
 constexpr int kPropertiesPercent = 55;
-constexpr int kPropertiesWithTutorialPercent = 40;
-constexpr int kTutorialPercent = 25;
+constexpr int kPropertiesWithTutorialPercent = 35;
+constexpr int kTutorialPercent = 32;
 
 const char* presetName(LayoutPresets::Preset preset) {
     switch (preset) {

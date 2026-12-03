@@ -8,8 +8,10 @@ settings.
 
 ## Brushes
 
-Choose a brush in the Sculpt Tools panel or the **Sculpt** menu. None has a key by default;
-you can give each one a key in Edit > Preferences > Hotkeys.
+Choose a brush on the **Sculpt Tools** tab of the tool tray (a tile with a picture for each
+brush) or in the **Sculpt** menu, or press **F3** and type its name. None has a key by default;
+you can give each one a key in Edit > Preferences > Hotkeys. The tool line at the right of the
+status bar always names the brush, stamp, stencil and mirror in use.
 
 | Brush | What it does |
 |---|---|
@@ -87,7 +89,8 @@ X, Y or Z plane (press the same key again to turn it off), or choose a mode in
   posed or moved. For Topological, use **Find Centre Edge**, or **Pick Centre Edge** and then
   click an edge on the model's centre line.
 
-The status line under Mirror tells you what is mirrored, or why it is not.
+The line under the Mirror choice tells you what is mirrored, or why it is not, and the tool
+line in the status bar shows the mode, for example `Mirror: World X`.
 
 ## Stamps
 
@@ -95,8 +98,9 @@ A stamp is a greyscale image that shapes each dab of the brush (white is full ef
 none). The quickest way to change it is the stamp button in the **Stamp** section of
 Properties: it shows the brush's stamp and opens the stamp library next to the button. Click a
 picture, or move with the arrow keys and press Enter; **Esc** or a click outside closes it
-unchanged, and **Show in Tray** opens the **Stamps** panel in the tool tray instead, which
-shows the same library. **None (no stamp)** comes first and turns the stamp off.
+unchanged, and **Show in Tray** opens the **Stamps** tab of the tool tray instead, which
+shows the same library. **None (no stamp)** comes first and turns the stamp off. The tool line
+shows the stamp in use, for example `Stamp: Noise`.
 
 Every library (stamps, stencils and brush presets) works the same way:
 
@@ -111,7 +115,7 @@ Every library (stamps, stencils and brush presets) works the same way:
 
 The Stamp section also sets the stamp's **Rotation** (Fixed angle, Follow stroke or Random),
 **Angle**, **Scale**, random rotation, scale and strength, **Random flip**, **Invert stamp**,
-**Fade** and its spacing. **Add Images…** in the Stamps panel adds your own PNG, TIFF or EXR
+**Fade** and its spacing. **Add Images…** on the Stamps tab adds your own PNG, TIFF or EXR
 images to the library.
 
 ## Stencils
@@ -120,7 +124,9 @@ A stencil is an image laid over the viewport: wherever it is dark, your strokes 
 effect. It works with sculpt and paint brushes.
 
 - Choose a stencil with the stencil button in the **Stencil** section of Properties, which
-  opens the stencil library next to it, or in the **Stencils** panel of the tool tray. **Q** shows or hides it; a hidden stencil does nothing.
+  opens the stencil library next to it, or on the **Stencils** tab of the tool tray. **Q** shows
+  or hides it; a hidden stencil does nothing. The tool line shows the stencil's name
+  (`Stencil: none` without one).
 - Hold **S** and drag in the viewport: the left button moves the stencil, the middle button
   turns it and the right button scales it.
 - The Stencil section of Properties has **Show stencil**, **Invert stencil**, **Tile
@@ -128,7 +134,7 @@ effect. It works with sculpt and paint brushes.
 
 ## Brush presets
 
-The **Brush Presets** panel keeps brush settings (size, strength, falloff, stamp…) under a
+The **Brush Presets** tab of the tool tray keeps brush settings (size, strength, falloff, stamp…) under a
 name; each picture shows the preset's falloff. **Save Current Brush…** saves the brush you are
 using; **Load** (or Enter, or a double click) brings the chosen preset back; **Export…** and
 **Import…** move presets between computers as files. The **Preset** button at the top of the

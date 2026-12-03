@@ -9,11 +9,13 @@
 #include "app/help/tutorial_dock.h"
 #include "app/hotkey_focus_checks.h"
 #include "app/hotkeys.h"
+#include "app/layout_presets.h"
 #include "app/level_controller.h"
 #include "app/lighting_controller.h"
 #include "app/main_window.h"
 #include "app/paint_controller.h"
 #include "app/project_controller.h"
+#include "app/properties_dock.h"
 #include "app/qt_paths.h"
 #include "app/smoke_test.h"
 #include "app/smoke_ui_checks.h"
@@ -28,6 +30,7 @@
 #include <QApplication>
 #include <QCoreApplication>
 #include <QDir>
+#include <QDockWidget>
 #include <QElapsedTimer>
 #include <QEventLoop>
 #include <QFile>
@@ -185,8 +188,8 @@ void TutorialSmokeTest::run() {
     }
     check(waitFrames(3, 30000), QStringLiteral("no frames at start"));
     if (m_failures.isEmpty() && firstRun() && panelChecks() && steps()) {
-        if (help()) {
-            starters();
+        if (help() && starters()) {
+            firstRunLayout(); // last: it resizes the window and leaves it at the narrow size
         }
     }
     finish();
@@ -221,6 +224,81 @@ bool TutorialSmokeTest::firstRun() {
     check(!m_window->project()->isModified() && !m_window->isWindowModified(),
           QStringLiteral("the tutorial scene opened marked modified"));
     savePicture(tutorial->dock(), QStringLiteral("tutorial_step_0"));
+    return m_failures.isEmpty();
+}
+
+// 1b. The tutorial on a first run, at a full-screen and at a half-screen window: its buttons are
+// wholly in view and the right column keeps the width it had without the Tutorial (the columns
+// were squeezed to their least widths, S6 problem b). Each size starts from the built-in
+// Sculpting preset, as a fresh profile's first launch does.
+bool TutorialSmokeTest::firstRunLayout() {
+    TutorialController* tutorial = m_window->tutorial();
+    TutorialDock* dock = tutorial->dock();
+    const auto settle = [] {
+        pump(300);
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    };
+    if (m_window->isMaximized()) {
+        m_window->showNormal();
+    }
+    struct Target {
+        int width;
+        int height;
+        const char* name;
+    };
+    const Target targets[] = {{1920, 1040, "1920 x 1080"}, {640, 690, "half of 1920 x 1080 at 150 %"}};
+    for (const Target& target : targets) {
+        const QString where = QString::fromLatin1(target.name);
+        dock->hide();
+        m_window->layoutPresets()->reset();
+        const QSize frame = m_window->frameGeometry().size() - m_window->size();
+        m_window->resize(QSize(target.width, target.height) - frame);
+        settle();
+        QDockWidget* properties = m_window->propertiesDock();
+        const int widthBefore = properties->width();
+        const int viewportBefore = m_window->centralWidget()->width();
+
+        tutorial->restart(); // what a first launch does once the window is shown
+        settle();
+        m_window->viewport()->frameAll();
+        check(waitIdle(30000), QStringLiteral("%1: not idle after the first-run tutorial").arg(where));
+        settle();
+
+        const int widthAfter = properties->width();
+        const int leastWidth = properties->minimumSizeHint().width();
+        m_notes << QStringLiteral("first run at %1: window %2 wide, viewport %3 (was %4); Properties %5 wide "
+                                  "(was %6, least %7); Tutorial %8 x %9; Properties %10 high")
+                       .arg(where)
+                       .arg(m_window->frameGeometry().width())
+                       .arg(m_window->centralWidget()->width())
+                       .arg(viewportBefore)
+                       .arg(widthAfter)
+                       .arg(widthBefore)
+                       .arg(leastWidth)
+                       .arg(dock->width())
+                       .arg(dock->height())
+                       .arg(properties->height());
+        check(widthAfter >= widthBefore - 2 && widthAfter >= leastWidth - 2,
+              QStringLiteral("first run at %1: the right column is %2 wide, less than it was (%3) or its "
+                             "least (%4)")
+                  .arg(where)
+                  .arg(widthAfter)
+                  .arg(widthBefore)
+                  .arg(leastWidth));
+        for (QPushButton* button : {dock->backButton(), dock->skipButton(), dock->restartButton()}) {
+            const bool whole =
+                button->isVisible() && button->visibleRegion().boundingRect() == button->rect();
+            check(whole, QStringLiteral("first run at %1: the Tutorial's %2 button is clipped or hidden")
+                             .arg(where, button->text()));
+        }
+        check(panelOnScreen(properties) && panelOnScreen(dock),
+              QStringLiteral("first run at %1: the Properties or Tutorial panel is off screen").arg(where));
+        if (!m_outputDirectory.isEmpty()) {
+            check(m_window->grab().save(
+                      QDir(m_outputDirectory).filePath(QStringLiteral("first_run_%1.png").arg(target.width))),
+                  QStringLiteral("cannot save the first-run picture"));
+        }
+    }
     return m_failures.isEmpty();
 }
 

@@ -111,6 +111,19 @@ the separate sculpt layers.
 Save the result as a Cumadh project (**File > Save Project**, `.cumadh`). From then on, work in
 Cumadh's own format, which keeps levels, sculpt layers, paint layers and materials.
 
+## Finding your way around
+
+Cumadh's window follows Mudbox's, with a few differences:
+
+| In Mudbox, or what you want | In Cumadh |
+|---|---|
+| Tool trays | The **tool tray** along the bottom: Sculpt Tools, Paint Tools, Stamps, Stencils, Brush Presets and Material, as tabs. `Tab` in the viewport switches between Sculpt Tools and Paint Tools, as in Mudbox |
+| Properties window | The **Properties** panel, top right: every setting of the current brush, in sections (Brush, Stamp, Stencil, Falloff, Stroke, Mirror) |
+| Layers, Object List | The **Layers**, **Paint Layers** and **Objects** tabs, bottom right |
+| Window > Layouts | **Windows > Layout**: Sculpting, Painting and Custom (**Save Layout as Custom**); **Reset Layout** puts every panel back |
+| Quick brush settings, finding a command | **Shift+Space** (quick brush settings at the pointer) and **F3** (**Find Command**, which finds every command, brush, stamp, stencil, preset and panel) |
+| What is the brush set to? | The **status bar**: the tool line names the brush, stamp, stencil and mirror in use, and the level text shows the subdivision level |
+
 ## What Cumadh cannot import yet
 
 These gaps make the migration lossier than it needs to be; each is on the list for a later version:
