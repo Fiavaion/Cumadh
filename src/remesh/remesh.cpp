@@ -189,25 +189,40 @@ RemeshResult run(const RemeshSource& source, const RemeshOptions& options, Repro
         // of its shape collapsed (on the Skull's thin incisors, 74 to 110 quads of 200, the
         // well-formed teeth 70 % or more), or close its cut (above): such a piece is
         // remeshed again, at most twice, each time asking for what the last attempt's yield
-        // says should give its target (retryTarget, mesh_pieces.h). The usable attempt with the
-        // most faces, but no more than kRetryCeiling times the target, is kept; failing all, the
-        // piece is kept as its triangles rather than lost. Shortness is always measured against
-        // the piece's own target: measured against the doubled ask, a retry could go on to four
-        // times. A single piece reports its failure, as before.
+        // says should give its target (retryTarget, mesh_pieces.h), never again for a count that
+        // already gave nothing usable. The usable attempt with the most faces, but no more than
+        // kRetryCeiling times the target, is kept; when only larger attempts are usable, the
+        // smallest of them (with symmetry the Skull's jaw closes its cut at its 764 quads and
+        // stays open only at 1 528 asked, 1 782 made); failing all, the piece is kept as its
+        // triangles rather than lost. Shortness is always measured against the piece's own
+        // target: measured against the doubled ask, a retry could go on to four times. A single
+        // piece reports its failure, as before.
         const auto ceiling = static_cast<uint64_t>(kRetryCeiling * static_cast<double>(targets[p]));
         uint32_t asked = targets[p];
         uint32_t got = usable(piece) ? piece.base.faceCount() : 0;
+        uint32_t unusableAsk = got == 0 ? asked : 0; // the largest ask that gave nothing usable
+        std::optional<PieceRemesh> over;             // the smallest usable attempt past the ceiling
         for (uint32_t retry = 1; parts.size() > 1 && retry <= 2 && !piece.cancelled; ++retry) {
             if (!shortOf(piece, targets[p])) {
                 break;
             }
             asked = retryTarget(targets[p], asked, got);
+            if (asked <= unusableAsk) {
+                break;
+            }
             PieceRemesh finer = remeshPiece(parts[p], asked, options, report, part(control, from, to));
             got = usable(finer) ? finer.base.faceCount() : 0;
+            unusableAsk = got == 0 ? std::max(unusableAsk, asked) : unusableAsk;
             if (finer.cancelled || (usable(finer) && finer.base.faceCount() <= ceiling &&
                                     (!usable(piece) || finer.base.faceCount() > piece.base.faceCount()))) {
                 piece = std::move(finer);
+            } else if (usable(finer) && finer.base.faceCount() > ceiling &&
+                       (!over || finer.base.faceCount() < over->base.faceCount())) {
+                over = std::move(finer);
             }
+        }
+        if (!piece.cancelled && !usable(piece) && over) {
+            piece = std::move(*over);
         }
         if (piece.cancelled || control.cancelled()) {
             result.cancelled = true;
