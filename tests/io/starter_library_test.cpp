@@ -124,6 +124,31 @@ TEST_CASE("Cumadh's own animal starters are all quads, one closed piece and mirr
     }
 }
 
+// World X symmetry mirrors strokes across x = 0. Blender Studio's bundle lays its models out side by
+// side, and the first export kept that: the Head sat at x = 1.6 to 1.9, so its mirrored strokes
+// landed in empty space (owner, hand test 2026-12-03).
+TEST_CASE("Every starter is centred on x = 0, so World X symmetry mirrors across its middle",
+          "[io][starters]") {
+    std::string error;
+    const std::optional<StarterLibrary> library = loadStarterLibrary(startersDir(), error);
+    REQUIRE(library);
+    for (const StarterEntry& entry : library->entries) {
+        INFO(entry.id);
+        const SceneReadResult read = importScene(entry.file);
+        REQUIRE(read.ok());
+        const Mesh& mesh = read.scene.objects.front().mesh.active();
+        REQUIRE(!mesh.positions.empty());
+        Vec3 lo = mesh.positions.front();
+        Vec3 hi = lo;
+        for (const Vec3& p : mesh.positions) {
+            lo = {std::min(lo.x, p.x), std::min(lo.y, p.y), std::min(lo.z, p.z)};
+            hi = {std::max(hi.x, p.x), std::max(hi.y, p.y), std::max(hi.z, p.z)};
+        }
+        const float size = std::max({hi.x - lo.x, hi.y - lo.y, hi.z - lo.z});
+        CHECK(std::abs(lo.x + hi.x) / 2 <= 1e-4f * size);
+    }
+}
+
 TEST_CASE("A starter index refuses an entry without a licence, id or known kind", "[io][starters]") {
     const std::filesystem::path folder = startersDir();
     std::string error;

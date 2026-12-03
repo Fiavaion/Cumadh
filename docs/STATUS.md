@@ -1,6 +1,14 @@
 # STATUS.md: Cumadh
 
-Short and current. Updated 2026-12-02, late (C-004: few-seams Auto UV and painted density).
+Short and current. Updated 2026-12-03 (human starters centred on x = 0).
+
+**2026-12-03: owner hand test, "mirroring and its shortcut doesn't work".** Cause: the 13 human
+starters (C-003 part 2) kept Blender Studio's side-by-side layout (the Head at x = 1.65 to 1.92),
+so World X symmetry mirrored strokes into empty space; X itself toggles (`cumadh_smoke`, the
+tutorial smoke). Fix: `tools/export_blender_starters.py` centres each export on x = 0 and the
+committed OBJs were moved the same way (vertex lines only); new test "Every starter is centred
+on x = 0". `cumadh_headless "[starters],[fewseams]"` | uncommitted (assets/starters, tool,
+test, assets/README.md) | 15 test cases, 863 assertions, all pass. MSI rebuilt for the hand test.
 
 **2026-12-02, late: C-004, few-seams Auto UV (ADR-034; local, not pushed).** Owner decisions
 the same day: limbed meshes fall back to xatlas's charts (TD-093), the PRD M5 must keeps

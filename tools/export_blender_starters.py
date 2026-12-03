@@ -7,7 +7,7 @@ The bundle (v1.4.1) is https://download.blender.org/demo/asset-bundles/human-bas
 human-base-meshes-bundle-v1.4.1.zip, listed on https://www.blender.org/download/demo-files/; every
 asset in it carries license "CC0" in its asset metadata. Each mesh below is written as its base
 cage (modifiers off: the multires detail above it is not taken), without the separate eye
-objects, as Y-up OBJ facing +Z (Blender's -Y front), with its UVs. The OBJ's single object is
+objects, as Y-up OBJ facing +Z (Blender's -Y front), centred on x = 0, with its UVs. The OBJ's single object is
 named after its file, which is the starter's menu name (assets/starters/index.json).
 """
 
@@ -42,10 +42,16 @@ def export(name, object_name, folder):
     assert licences == {"CC0"}, f"{object_name}: asset licence {licences or 'missing'}, not CC0"
     for other in bpy.context.view_layer.objects:
         other.select_set(False)
-    # A copy with its modifiers dropped and its transform applied, so the file holds the cage
-    # where the bundle shows it.
+    # A copy with its modifiers dropped and its transform applied, then moved along X so its
+    # bounds are centred on x = 0: the bundle lays its models out side by side, and World X
+    # symmetry mirrors across x = 0 (a head left at x = 1.8 mirrored its strokes into empty
+    # space). Y and Z stay as the bundle has them (a body's feet on the floor).
     mesh = source.data.copy()
     mesh.transform(source.matrix_world)
+    xs = [v.co.x for v in mesh.vertices]
+    centre = (min(xs) + max(xs)) / 2
+    for v in mesh.vertices:
+        v.co.x -= centre
     copy = bpy.data.objects.new(name, mesh)
     bpy.context.scene.collection.objects.link(copy)
     copy.select_set(True)

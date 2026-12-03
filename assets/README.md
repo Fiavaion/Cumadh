@@ -41,7 +41,9 @@ licence**. Every entry must record both, and its licence must let Cumadh redistr
   listed on https://www.blender.org/download/demo-files/), by Dan Ulrich, Julien Kaspar, Paul
   Kotelevets and Tonatiuh de San Julián (each entry names its asset and author). Each asset's
   metadata in the bundle says **CC0**, so they are redistributed here without conditions; the
-  credit is a courtesy. Exported as their base cages, without the separate eyes, by
+  credit is a courtesy. Exported as their base cages, without the separate eyes, each moved
+  along X to be centred on x = 0 (the bundle lays them side by side; World X symmetry mirrors
+  across x = 0), by
   `blender -b human_base_meshes_bundle.blend --python tools/export_blender_starters.py -- assets/starters`,
   which refuses an asset whose licence is not CC0. Hand: the wrist is capped by one 22-sided face.
   Skull: the jaw and teeth are separate pieces of the one object. Not taken: the bundle's jaws
