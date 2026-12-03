@@ -7,7 +7,6 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
-#include <QSysInfo>
 #include <QTemporaryDir>
 #include <QThread>
 #include <QTimeZone>
@@ -275,11 +274,15 @@ TEST_CASE("An orphaned scene is offered to one running session at a time", "[app
     }
     SECTION("a session that crashed while offering it leaves a claim the next start takes over") {
         // What a crash leaves: the claim file, naming a process that is gone. QLockFile reads
-        // "pid\napp\nhost\n..." and takes a lock over when that process is not running.
+        // "pid\napp\nhost\n..." and takes a lock over when that process is not running on this
+        // host. The host line is left empty, which QLockFile counts as this host: it compares
+        // the line with its own machine name (the Windows computer name, MEDIAADMIN on the work
+        // desktop) exactly, and QSysInfo::machineHostName() gave "MediaAdmin" there, so the
+        // claim looked foreign and was never taken over (2026-12-03).
         first.endCleanly();
         QFile stale(folder + QStringLiteral("/claim.lock"));
         REQUIRE(stale.open(QIODevice::WriteOnly));
-        stale.write("2147483646\ncumadh\n" + QSysInfo::machineHostName().toUtf8() + "\n");
+        stale.write("2147483646\ncumadh\n\n");
         stale.close();
         CHECK(second.findOrphans().size() == 1);
     }
