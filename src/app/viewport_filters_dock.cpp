@@ -17,11 +17,13 @@
 #include <QListWidget>
 #include <QPixmap>
 #include <QRadioButton>
+#include <QResizeEvent>
 #include <QScrollArea>
 #include <QSignalBlocker>
 #include <QSpinBox>
 #include <QVBoxLayout>
 
+#include <algorithm>
 #include <cmath>
 
 namespace cumadh::app {
@@ -29,6 +31,26 @@ namespace {
 
 constexpr int kThumbnailPixels = 96; // drawn at 48 logical pixels: sharp up to 200 % scaling
 constexpr int kThumbnailLogical = 48;
+
+// The matcap library: as tall as its rows of thumbnails at the width it is given, so all
+// five show without scrolling in a wide panel or a narrow one (more rows when narrow).
+class MatcapList final : public QListWidget {
+  public:
+    using QListWidget::QListWidget;
+
+  protected:
+    void resizeEvent(QResizeEvent* event) override {
+        QListWidget::resizeEvent(event);
+        // The width without a scroll bar: at this height none is needed, so none shows.
+        const QSize cell = gridSize();
+        const int columns = std::max(1, (width() - 2 * frameWidth()) / std::max(1, cell.width()));
+        const int rows = (count() + columns - 1) / columns;
+        const int fitted = rows * cell.height() + 2 * frameWidth() + 4;
+        if (fitted != minimumHeight() || fitted != maximumHeight()) {
+            setFixedHeight(fitted);
+        }
+    }
+};
 
 QIcon matcapIcon(render::MatcapStyle style) {
     const render::MatcapImage matcap = render::generateMatcap(style, kThumbnailPixels);
@@ -108,7 +130,7 @@ ViewportFiltersDock::ViewportFiltersDock(ViewModesController* viewModes, Lightin
 
     // §10 "Matcap (with library)": thumbnails with their names.
     auto* matcapLabel = new QLabel(tr("Matcap:"), contents);
-    m_matcaps = new QListWidget(contents);
+    m_matcaps = new MatcapList(contents);
     matcapLabel->setBuddy(m_matcaps);
     m_matcaps->setAccessibleName(tr("Matcap library"));
     m_matcaps->setAccessibleDescription(tr("Choose the matcap that Matcap shading uses"));
@@ -118,8 +140,7 @@ ViewportFiltersDock::ViewportFiltersDock(ViewModesController* viewModes, Lightin
     m_matcaps->setWrapping(true);
     m_matcaps->setWordWrap(true);
     m_matcaps->setIconSize(QSize(kThumbnailLogical, kThumbnailLogical));
-    m_matcaps->setGridSize(QSize(kThumbnailLogical + 40, kThumbnailLogical + 40));
-    m_matcaps->setMinimumHeight(2 * (kThumbnailLogical + 40) + 8);
+    m_matcaps->setGridSize(QSize(kThumbnailLogical + 28, kThumbnailLogical + 40)); // names wrap
     m_matcaps->setSelectionMode(QAbstractItemView::SingleSelection);
     installItemDelegate(m_matcaps); // a visible selection and focus frame (item_delegate.h)
     for (std::size_t i = 0; i < render::kMatcapStyles.size(); ++i) {

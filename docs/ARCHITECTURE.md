@@ -267,7 +267,7 @@ ordinary `.cumadh` files written by the same writer.
 | ADR-031 | 2026-10-10 | A displacement or vector displacement map imported as a sculpt layer: read per corner of the chosen level against the surface it was extracted against (the chosen "made on" level subdivided by Cumadh's Catmull-Clark, UVs as at extraction), from the UDIM tile of the corner's face, bilinear, (value − midpoint) × scale, decoded in ADR-017's spaces in that corner's frame; a vertex on a seam takes the mean of its distinct (UV, tile) corners; the result added as a new layer in the level's own frames (final + d); map tiles read within a 4 GiB budget checked from their headers; one undoable layer command after a cancellable job |
 | ADR-032 | 2026-10-10 | Latency-oriented viewport pacing (amends ADR-006's "FIFO, present paces the frames"): MAILBOX presentation where the surface offers it (no tearing, present never blocks), FIFO otherwise, IMMEDIATE never by default; under MAILBOX the render thread paces itself to at most two frame starts per display refresh and draws nothing when nothing changed; one frame in flight while pen input is arriving (two otherwise); the newest patches, paint jobs, camera and cursor latched after the waits, right before recording; `--present-mode` and `--pace-hz` as test switches; `VK_KHR_present_wait` not used (it would help only the FIFO fallback, and MoltenVK lacks it) |
 | ADR-034 | 2026-12-02 | Auto UV "few seams" (fix request C-004; amends ADR-025): the default method cuts each piece into one chart along few, cheap seams (a cut graph from a maximum-cost dual spanning tree, a closed piece opened between its two farthest points, then cone cuts at the most squeezed points while they pay) and flattens it with LSCM then ARAP (Eigen SparseLU, `cumadh_uv_solver`); seams cost more on +Z-facing surface ("Keep seams off the front", on), less where attract is painted, more where protect is; a chart that still flips, overlaps or stretches past 1.5 gets xatlas's charts; painted density scales the flattening targets (xatlas charts: whole charts); xatlas's "Charts" stays a choice and is what the PRD M5 must tests; the packer now refuses a packing in which xatlas shrank a chart |
-| ADR-035 | 2026-12-03 | Viewport view modes and filters: a third shading mode, Flat (facet normals from screen-space derivatives, the clay colour and key light, in `mesh.frag`); five procedural matcaps (Clay keeps the old bytes); optional screen-space ambient occlusion and cavity, off by default, in every shading mode: with one on, the renderer splits its rendering into two scopes (surfaces, then overlays) with a compute pass between them that reads the sample-0 resolved depth and writes an RGBA16F factor image, which a depth-tested full-screen composite multiplies into the surfaces before the overlays; images made at the first filtered frame and freed with the targets; with the filters off the frame is recorded exactly as before |
+| ADR-035 | 2026-12-03 | Viewport view modes and filters: a third shading mode, Flat (facet normals from screen-space derivatives, the clay colour and key light, in `mesh.frag`); five procedural matcaps (Clay keeps the old bytes); optional screen-space ambient occlusion and cavity, off by default, in every shading mode: with one on, the renderer splits its rendering into two scopes (surfaces, then overlays); the first also writes the interpolated view-space normal to a second colour attachment (A2B10G10R10, averaged by the MSAA resolve), and a compute pass between the scopes reads it and the sample-0 resolved depth (Alchemy-style obscurance; cavity from the normals' divergence over a scene-relative length) into an RGBA16F factor image, which a depth-tested full-screen composite multiplies into the surfaces before the overlays; images made at the first filtered frame and freed when the filters go off or with the targets; with the filters off the frame is recorded exactly as before |
 
 ADR-009 amended 2026-10-02 (M4 slice 1, TD-006): on dense levels BVH leaves are cut below a base face into *cells* (runs of a lower level's face descendants), so a leaf never exceeds 1024 faces.
 
@@ -2911,18 +2911,53 @@ steps `view-*` (`src/app/smoke_pbr_view_modes.cpp`). User guide: `docs/user/view
   `X8_D24_UNORM_PACK32`) that the multisampled depth resolves into with
   `VK_RESOLVE_MODE_SAMPLE_ZERO_BIT` (core since Vulkan 1.2, and the one depth resolve mode
   every device supports); at 1x sampling the renderer's own depth target is made `SAMPLED`
-  instead of `TRANSIENT` and is read directly. One `R16G16B16A16_SFLOAT` storage image (a
-  required storage format) holds per pixel: r ambient occlusion, g the cavity factor, b view z
-  (for the blur), a surface or background. If the device cannot sample the depth format or
-  store the result format, `filtersSupported()` is false and the filters stay off.
-- **Pass order.** With a filter on and a mesh present, `Renderer::record` opens scope A
-  (grid, ground plane, meshes; colour and depth stored, depth resolved), ends it, and runs the
-  compute pass (8 x 8 groups): position rebuilt from reversed depth with the projection's six
-  non-zero terms (perspective and orthographic), the normal from depth (each axis taking the
-  neighbour nearer in depth, so silhouettes do not bend it), 16-sample cosine-weighted
-  hemisphere AO on a golden-angle spiral turned per pixel in a 4 x 4 pattern, with a range
-  check so distant surfaces in front do not occlude, and cavity as the divergence of the depth
-  normals at a 2-pixel step. Scope B loads colour and depth and first draws the composite: a
+  instead of `TRANSIENT` and is read directly. The normals: an `A2B10G10R10_UNORM_PACK32`
+  image (n x 0.5 + 0.5, about a tenth of a degree; drawing, blending, sampling and averaging
+  resolve are required of it on every device) and, multisampled, a `TRANSIENT` image at the
+  renderer's sample count that resolves into it with `VK_RESOLVE_MODE_AVERAGE_BIT` (the
+  compute pass renormalises the mean). One `R16G16B16A16_SFLOAT` storage image (a required
+  storage format) holds per pixel: r ambient occlusion, g the cavity factor, b view z (for the
+  blur), a surface or background. If the device lacks any of these formats' features,
+  `ViewportFiltersPass::normalFormat` is `UNDEFINED`, `filtersSupported()` is false, no
+  normals pipelines are made and the filters stay off. Where the filters are supported, the
+  renderer's multisampled colour and depth targets are not `TRANSIENT`: a filtered frame stores
+  them at the end of its first scope and loads them in the second, and on a tiler (MoltenVK)
+  a transient image may be memoryless.
+- **Normals pipelines.** Dynamic rendering needs a pipeline's colour attachment count to match
+  the scope's (`dynamicRenderingUnusedAttachments` is not core in Vulkan 1.3), so the grid,
+  the matcap/flat mesh pipeline and both lit pipelines have a second variant
+  (`gpu::GraphicsPipelineDesc::secondColorFormat`), with fragment shaders built again with
+  `CUMADH_NORMALS` (`render/CMakeLists.txt`): they write location 1 as well. The mesh shader
+  writes the normal it shades with: interpolated (turned to the viewer on a back face), or the
+  facet's in Flat shading, so the filters match what is drawn; the lit shader writes the
+  interpolated normal (not the bump or normal map's), turned into view space by rows added to
+  its lighting uniforms; the grid writes alpha 0, and the second attachment takes the first's
+  blend state (no `independentBlend`), so the grid leaves it as cleared. Filters-off frames
+  bind the original pipelines and shaders, byte for byte.
+- **Pass order.** With a filter on and a mesh present, `Renderer::record` opens scope A with
+  two colour attachments (grid, ground plane, meshes, through the normals pipelines; colour
+  and depth stored, depth resolved by sample 0, normals cleared, drawn and resolved by
+  average), ends it, and runs the compute pass (8 x 8 groups). Position is rebuilt from
+  reversed depth with the projection's six non-zero terms (perspective and orthographic); the
+  normal is read from the normals image (edge-clamped, so border pixels have their own).
+  Ambient obscurance (McGuire et al. 2011, "Alchemy"; the falloff of "Scalable Ambient
+  Obscurance", 2012), in units of the radius: 16 samples on a 7-turn spiral over the
+  radius's projected disk, turned and staggered per pixel by a 4 x 4 ordered pattern, each
+  rounded to the pixel it falls in and rebuilt at that pixel's centre; a sample occludes by
+  max(0, height above the normal's plane - 0.03 - 0.2 |v|) / (|v|^2 + 0.01), with a
+  (1 - |v|^2)^3 falloff to 0 at the radius. The bias is along the normal; the 0.2 |v| term
+  (about 11 degrees) absorbs the gentle folds between a coarse mesh's facets. Where the
+  smooth normal leans more than about 20 to 35 degrees off the triangle seen at the pixel (a
+  depth-derived plane, used only as this guard), the height is also capped at the height
+  above that plane, so large flat facets under strongly bent normals (a bust's shoulders and
+  base) do not occlude themselves. Cavity is the divergence of the normals: the normal
+  curvature dot(n1 - n0, p1 - p0) / |p1 - p0|^2 along screen x and y, from neighbours one
+  cavity scale away (0.02 of the scene radius, at least a pixel; a neighbour across a depth
+  step or on the background is left out), times the scale, so it is the normal's turn across
+  a fixed length of the model and does not change with zoom or screen density; past a dead
+  zone of 0.08 it is eased towards 1 (1 - e^(-x / 0.25)), so crevices darken by up to the
+  strength and ridges lighten by up to 0.4 of it. Scope B loads colour and depth and first
+  draws the composite: a
   full-screen triangle on the far plane, depth-tested `LESS`, so it reaches exactly the samples
   a surface covers (the background, the grid and multisampled silhouette edges keep their
   background samples). It blurs both factors over 4 x 4 pixels weighted by depth difference
@@ -2934,38 +2969,53 @@ steps `view-*` (`src/app/smoke_pbr_view_modes.cpp`). User guide: `docs/user/view
 - **Scene-relative settings.** Strength and radius are percentages; the radius is a fraction
   of the scene's bounding radius, so one setting suits any model size. AO is squared before
   strength is applied, so a half-open hemisphere reads as a clear shadow.
-- **Coarse meshes.** Normals from depth are triangle normals, so a low-poly mesh's facet
-  folds look like creases. AO starts its samples a little off the surface (0.04 of the radius)
-  and needs them 0.06 of the radius behind what is seen; cavity ignores curvature under a dead
-  zone (a turn of about 20 degrees between neighbours) and is blurred with the AO. On a level
-  0 base mesh, cavity can still mark the larger triangle edges; the guide says so.
+- **Coarse meshes.** The first version rebuilt normals from depth: those are the triangles'
+  own, which jump at every edge, and on the 6 610-triangle Head starter both filters speckled
+  along triangle edges (review, 2026-12-03). The interpolated normals are continuous, so
+  neither filter sees the edges; what is left on a very coarse mesh is cavity's soft patches
+  across large triangles (interpolated normals are linear across each), which the composite's
+  blur softens; the guide says so.
 - **Freeze overlay.** The freeze tint is drawn with the surfaces, so AO darkens frozen areas
   too. The stripes stay visible, so frozen state is still not shown by colour alone (lead
   decision, 2026-12-03).
 - **Lazy images, resize and teardown.** `Renderer::prepareFilters`, called by the render
   thread before recording, makes the images the first time a frame wants a filter, at the
-  current extent; `releaseTargets` (resize, swapchain loss, shutdown) frees them after the
-  device is idle, and the next filtered frame makes them again at the new size. With the
-  filters off nothing is allocated, the single-scope recording is unchanged, and the frame is
-  identical: the smoke checks that the AO-off and cavity-off frames are byte-equal to the
-  plain matcap frame.
+  current extent, and frees them (after waiting for the device) at the first frame that wants
+  none; `releaseTargets` (resize, swapchain loss, shutdown) frees them too, and the next
+  filtered frame makes them again at the new size. If they cannot be made (no memory), the
+  failure is reported once and not retried until the next resize. With the filters off none
+  of the filters' images exists, the single-scope recording and its pipelines are unchanged,
+  and the frame is identical: the smoke checks that the AO-off and cavity-off frames are
+  byte-equal to the plain matcap frame. The memory the filters hold while on, at 2880 x 1620
+  with 4x MSAA: resolved depth 18 MiB, result 36 MiB, normals 18 MiB plus the multisampled
+  normals 71 MiB (transient: memoryless where a tiler allows), 143 MiB in all (the bench's
+  `allocatedByCumadh`: 181.5 MiB off, 327.8 MiB on; 99 and 164.7 MiB at 1920 x 1080).
 - **Cost** (`cumadh --bench-render --bench-generate 1000000 --bench-viewport 1280x720
   --bench-filters ...`: 1920 x 1080 physical at 150 % scale, 4x MSAA, RTX 5070 Ti, debug
-  build, GPU frame p50 off screen): none 0.16 ms, AO 0.22 ms, cavity 0.21 ms, both 0.22 ms;
-  at 2880 x 1620, none 0.23 ms, AO or both 0.36 ms. Integrated GPUs are not yet measured.
+  build, GPU frame p50 off screen): none 0.16 ms, AO 0.26 ms, cavity 0.24 ms, both 0.26 ms
+  (normals from depth before: 0.22, 0.21, 0.22); at 2880 x 1620, none 0.23 ms, AO or both
+  0.46 ms, cavity 0.41 ms (before: 0.36, 0.33). Integrated GPUs are not yet measured.
 - **MoltenVK.** Everything used is Vulkan 1.3 core through the RHI: dynamic rendering, sync2
   barriers, depth resolve with SAMPLE_ZERO (Metal resolves depth by sample 0 natively),
-  RGBA16F storage images and a sampled depth texture (both supported on Apple GPUs; the
-  format check turns the filters off where not), no demote-to-helper, no
+  RGBA16F storage images, a sampled depth texture and an A2B10G10R10 colour attachment with
+  an averaging resolve (all supported on Apple GPUs; the format check turns the filters off
+  where not), two colour attachments with one blend state (no `independentBlend`), no
+  transient image that is stored or loaded, no demote-to-helper, no
   `shaderStorageImageReadWithoutFormat` (the image is `writeonly` in the compute shader and
   sampled in the composite). Not yet run on macOS.
 - **Persistence.** `app::ViewSettings` (`view/shading`, `view/matcap`, `view/ambientOcclusion`,
   `view/aoStrengthPercent`, `view/aoRadiusPercent`, `view/cavity`, `view/cavityStrengthPercent`)
   in the app settings, read at start in normal runs only (smokes and tests leave them alone).
   The Viewport Filters panel (`dock.viewportFilters`, closed by default) raised the layout
-  state version to 3.
-- **Rejected.** Normals from a G-buffer pass (another attachment or mesh pass every frame,
-  against "no cost when off"); HBAO or GTAO (more cost and code for a viewport aid); a
+  state version to 3. Its matcap library is as tall as its rows of thumbnails at the width it
+  is given, so all five show without scrolling (the `--smoke-pbr --smoke-output` gallery
+  checks it at 1280 x 690 and 640 x 690 logical pixels).
+- **Rejected.** Normals rebuilt from depth (the first version: exact facet normals that jump
+  at every triangle edge, so both filters speckled there on coarse meshes); a separate normals
+  pre-pass (a second draw of every mesh on filtered frames; the second attachment of scope A
+  costs only its writes, and frames without filters pay nothing, since they bind the original
+  pipelines with one attachment); `dynamicRenderingUnusedAttachments` instead of pipeline
+  variants (an extension, not core 1.3); HBAO or GTAO (more cost and code for a viewport aid); a
   separate blur pass (the composite's 4 x 4 gather matches the 4 x 4 pattern); `discard` in
   the composite (demote-to-helper, above). Not built: vertex-colour display (the mesh has no
   colour data), depth of field, and a status-line indicator.

@@ -46,6 +46,28 @@ foreach(shader IN ITEMS pbr.vert pbr.frag)
     VERBATIM)
   list(APPEND shader_outputs "${output}")
 endforeach()
+# The fragment shaders of a filtered frame's first scope again with CUMADH_NORMALS: the
+# variants that also write the interpolated view-space normal into a second colour
+# attachment for the viewport filters (render/viewport_filters.h, ADR-035). normals_uv_pbr
+# is the UV variant of the lit shader (CUMADH_UV as well).
+foreach(variant IN ITEMS mesh.frag grid.frag pbr.frag uv_pbr.frag)
+  set(source "${variant}")
+  set(defines -DCUMADH_NORMALS=1)
+  if(variant STREQUAL "uv_pbr.frag")
+    set(source pbr.frag)
+    list(APPEND defines -DCUMADH_UV=1)
+  endif()
+  set(output "${shader_output_dir}/normals_${variant}.spv.inc")
+  add_custom_command(
+    OUTPUT "${output}"
+    COMMAND "${CMAKE_COMMAND}" -E make_directory "${shader_output_dir}"
+    COMMAND "${CUMADH_GLSLC}" --target-env=vulkan1.3 -O -Werror ${defines} -mfmt=c -o "${output}"
+            "${shader_dir}/${source}"
+    DEPENDS "${shader_dir}/${source}"
+    COMMENT "glslc ${source} (${defines})"
+    VERBATIM)
+  list(APPEND shader_outputs "${output}")
+endforeach()
 
 add_library(cumadh_render STATIC
   display_vertices.h

@@ -4,33 +4,58 @@
 // Occlusion (SSAO) ... Cavity (should)"; render/viewport_filters.h, ADR-035).
 //
 // Reads the frame's single-sample depth (reversed: 1 near, 0 far, 0 also where nothing
-// was drawn) and writes, per pixel:
+// was drawn) and its view-space normals (written by the surfaces' shaders: the interpolated,
+// smooth-shading normal, or the facet's in Flat shading; multisampled frames average them),
+// and writes, per pixel:
 //   r: ambient occlusion, 1 open .. 0 enclosed (1 when AO is off)
 //   g: the cavity factor, < 1 in crevices, > 1 on ridges (1 when Cavity is off)
 //   b: the view-space depth (z), for the composite's depth-aware blur
 //   a: 1 on a surface, 0 on the background
-// The composite (viewport_filters.frag) blurs r and multiplies the frame by it and g.
+// The composite (viewport_filters.frag) blurs r and g and multiplies the frame by them.
 //
 // Positions are rebuilt from depth with the projection's six non-zero terms, which cover
 // both the perspective and the orthographic camera (core/scene/camera.h): x_clip = P00 x,
-// y_clip = P11 y, z_clip = P22 z + P23, w = P32 z + P33.
+// y_clip = P11 y, z_clip = P22 z + P23, w = P32 z + P33. Normals are not rebuilt from depth:
+// those are the triangles' own, which jump at every edge of a coarse mesh and made both
+// filters speckle along them.
 
 layout(local_size_x = 8, local_size_y = 8) in;
 
 layout(set = 0, binding = 0) uniform sampler2D depthMap;
 layout(set = 0, binding = 1, rgba16f) uniform writeonly image2D result;
+layout(set = 0, binding = 2) uniform sampler2D normalMap; // view space, as n * 0.5 + 0.5
 
 layout(push_constant) uniform Push {
     vec4 projection;  // P00, P11, P22, P23
     vec4 projectionW; // P32, P33, AO radius in view units, AO on (1) or off (0)
-    vec4 params;      // cavity strength (0: off), 1 / width, 1 / height, unused
+    vec4 params;      // cavity strength (0: off), 1 / width, 1 / height, cavity scale in view units
 } pc;
 
 const int kSamples = 16;
-const float kGoldenAngle = 2.39996323;
-const int kCavityStep = 2;      // pixels between the normals the curvature compares
-const float kCavityGain = 1.5;      // curvature -> brightness change at strength 1
-const float kCavityDeadZone = 0.35; // curvature below this is ignored: a coarse mesh's facet edges
+const float kSpiralTurns = 7.0; // turns of the sample spiral (coprime with kSamples)
+// Ambient obscurance (McGuire et al. 2011, "The Alchemy Screen-Space Ambient Obscurance
+// Algorithm"; the falloff of McGuire et al. 2012, "Scalable Ambient Obscurance"), in units
+// of the radius: a neighbour occludes by how far it rises above the tangent plane, less a
+// bias along the normal that absorbs a coarse mesh's flat facets lying under its smooth
+// normals (a facet's sag is a few thousandths of the scene, the bias three hundredths of
+// the radius), divided by its squared distance (plus an epsilon) and faded to 0 at the radius.
+const float kAoBias = 0.03;
+const float kAoSlope = 0.2;
+const float kAoEpsilon = 0.01;
+const float kAoIntensity = 2.0;
+// Cavity: the curvature (the normal's turn across the cavity scale) past a dead zone (a large
+// model's gentle convexity is not a ridge), eased towards 1 (a softness of 0.25: a quarter
+// turn is three quarters of the way), so a tight crease and a tighter one, or the facets of
+// a small coarse sphere, read alike; then the most a crevice darkens and a ridge lightens at
+// strength 1.
+const float kCavityDeadZone = 0.08;
+const float kCavitySoftness = 0.25;
+const float kCavityDarken = 1.0;
+const float kRidgeLighten = 0.4;
+
+// A 4 x 4 ordered pattern of the 16 rotations: each 4 x 4 block of pixels holds every one,
+// so the composite's 4 x 4 blur averages them (viewport_filters.frag).
+const int kPattern[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
 
 ivec2 size;
 
@@ -49,98 +74,125 @@ vec3 viewPosition(ivec2 p, float depth) {
 
 vec3 positionAt(ivec2 p) { return viewPosition(p, depthAt(p)); }
 
-// The surface normal from the depth of the four neighbours, each axis taking the side whose
-// depth is nearer the centre's, so an edge behind a silhouette does not bend it. Screen x
-// runs along view +x and screen y (down) along view -y, so dy x dx faces the camera.
-vec3 normalAt(ivec2 p, vec3 centre) {
+// The surface normal the shaders wrote (edge-clamped, so border pixels have their own).
+vec3 normalAt(ivec2 p) {
+    const vec3 n = texelFetch(normalMap, clamp(p, ivec2(0), size - 1), 0).xyz * 2.0 - 1.0;
+    const float len = length(n);
+    return len > 1e-4 ? n / len : vec3(0.0, 0.0, 1.0);
+}
+
+// The plane of the triangle seen at p, from the depth of its four neighbours, each axis
+// taking the side nearer in depth (so a silhouette does not bend it); the shaded normal
+// where that fails (a one-pixel sliver, the frame's border). Only a guard for the obscurance
+// below: exact on a facet, but at a triangle edge it mixes the two facets.
+vec3 facetNormalAt(ivec2 p, vec3 centre, vec3 shaded) {
     const vec3 right = positionAt(p + ivec2(1, 0)) - centre;
     const vec3 left = centre - positionAt(p - ivec2(1, 0));
     const vec3 down = positionAt(p + ivec2(0, 1)) - centre;
     const vec3 up = centre - positionAt(p - ivec2(0, 1));
     const vec3 dx = abs(right.z) < abs(left.z) ? right : left;
     const vec3 dy = abs(down.z) < abs(up.z) ? down : up;
-    const vec3 n = cross(dy, dx);
+    const vec3 n = cross(dy, dx); // screen y runs down, along view -y: this faces the camera
     const float len = length(n);
-    return len > 0.0 ? n / len : vec3(0.0, 0.0, 1.0);
+    return len > 0.0 && !isinf(len) && !isnan(len) ? n / len : shaded;
 }
 
-// Hemisphere sampling about the normal: 16 directions on a cosine-weighted spiral, turned per
-// pixel by one of 16 angles in a 4 x 4 pattern (the composite's 4 x 4 blur averages them out),
-// at lengths that favour points near the surface. A sample counts as occluded when the
-// surface seen at its pixel is in front of it, by less than the radius (farther surfaces in
-// front belong to another object and fade out).
+// Framebuffer pixels per view unit, at view depth z (the same along x and y).
+float pixelsPerUnit(float z) {
+    const float w = pc.projectionW.x * z + pc.projectionW.y;
+    return 0.5 * float(size.x) * abs(pc.projection.x) / max(abs(w), 1e-6);
+}
+
+// Obscurance from kSamples neighbours on a spiral over the projected disk of the radius,
+// turned per pixel by the 4 x 4 pattern. Sample points are rounded to the pixel they fall
+// in, and that pixel's own centre is what is rebuilt, so offset and position agree.
 float occlusion(ivec2 p, vec3 position, vec3 normal) {
+    const vec3 facet = facetNormalAt(p, position, normal);
+    // How far the shaded normal leans off the triangle: none up to about 20 degrees (a fine
+    // mesh, whose depth normals are noisy at the edges), fully from about 35 (coarse facets).
+    const float guard = smoothstep(0.94, 0.82, dot(normal, facet));
     const float radius = pc.projectionW.z;
-    const vec3 helper = abs(normal.x) < 0.9 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0);
-    const vec3 t0 = normalize(cross(helper, normal));
-    const vec3 b0 = cross(normal, t0);
-    const float turn = float((p.x & 3) + 4 * (p.y & 3)) * (6.28318531 / 16.0);
-    const vec3 tangent = cos(turn) * t0 + sin(turn) * b0;
-    const vec3 bitangent = cross(normal, tangent);
-    // Samples start a little off the surface and must be clearly behind what is seen there,
-    // so the slight concave folds between a coarse mesh's flat facets do not occlude.
-    const float bias = 0.06 * radius;
-    const vec3 origin = position + normal * (0.04 * radius);
-
-    float occluded = 0.0;
+    const float diskPixels = radius * pixelsPerUnit(position.z);
+    if (diskPixels < 1.0) {
+        return 1.0; // the whole hemisphere is under one pixel
+    }
+    const int index = kPattern[(p.x & 3) + 4 * (p.y & 3)];
+    const float turn = float(index) * (6.28318531 / 16.0);
+    const float inner = (float(index) + 0.5) / 16.0; // staggers the sample distances too
+    float sum = 0.0;
     for (int i = 0; i < kSamples; ++i) {
-        const float u = (float(i) + 0.5) / float(kSamples);
-        const float phi = float(i) * kGoldenAngle;
-        const float sinTheta = sqrt(u);
-        const float cosTheta = sqrt(1.0 - u);
-        const vec3 direction =
-            (tangent * cos(phi) + bitangent * sin(phi)) * sinTheta + normal * cosTheta;
-        float scale = fract(float(i) * 0.618034 + 0.31);
-        scale = mix(0.1, 1.0, scale * scale);
-        const vec3 s = origin + direction * (radius * scale);
-
-        const float w = pc.projectionW.x * s.z + pc.projectionW.y;
-        if (w <= 0.0) {
-            continue;
-        }
-        const vec2 ndc = vec2(pc.projection.x * s.x, pc.projection.y * s.y) / w;
-        const ivec2 q = ivec2((ndc * 0.5 + 0.5) * vec2(size));
-        if (any(lessThan(q, ivec2(0))) || any(greaterThanEqual(q, size))) {
+        const float alpha = (float(i) + inner) / float(kSamples);
+        const float angle = alpha * (kSpiralTurns * 6.28318531) + turn;
+        const vec2 offset = vec2(cos(angle), sin(angle)) * (alpha * diskPixels);
+        const ivec2 q = ivec2(floor(vec2(p) + 0.5 + offset));
+        if (q == p || any(lessThan(q, ivec2(0))) || any(greaterThanEqual(q, size))) {
             continue;
         }
         const float depth = depthAt(q);
         if (depth <= 0.0) {
             continue; // the background occludes nothing
         }
-        const float sceneZ = viewZ(depth);
-        const float nearness = smoothstep(0.0, 1.0, radius / max(abs(position.z - sceneZ), 1e-6));
-        occluded += (sceneZ >= s.z + bias ? 1.0 : 0.0) * nearness;
+        const vec3 v = (viewPosition(q, depth) - position) / radius;
+        const float vv = dot(v, v);
+        const float f = max(1.0 - vv, 0.0);
+        // Height above the shaded normal's plane and, where it leans well off the triangle,
+        // no more than above the triangle's own: a coarse mesh's flat facets lie under its
+        // smooth normals, so their neighbours rise above the first plane but not the second.
+        const float shadedHeight = dot(v, normal);
+        const float height = mix(shadedHeight, min(shadedHeight, dot(v, facet)), guard);
+        sum += f * f * f * max((height - kAoBias - kAoSlope * sqrt(vv)) / (vv + kAoEpsilon), 0.0);
     }
-    return 1.0 - occluded / float(kSamples);
+    return max(0.0, 1.0 - sum * kAoIntensity * (5.0 / float(kSamples)));
 }
 
-// A neighbour's normal for the curvature; the centre's own where the neighbour is background
-// or across a depth step (a silhouette is not a ridge).
-vec3 neighbourNormal(ivec2 q, vec3 centre, vec3 centreNormal) {
-    const float depth = depthAt(q);
-    if (depth <= 0.0) {
-        return centreNormal;
+// The normal curvature along one screen axis, from the neighbours `step` pixels either side:
+// dot(n1 - n0, p1 - p0) / |p1 - p0|^2 (1 / the radius of curvature: positive convex,
+// negative concave). A neighbour on the background or across a depth step (a silhouette
+// is not a ridge) is left out, and the centre stands in for it.
+float axisCurvature(ivec2 p, ivec2 step, vec3 centre, vec3 normal, float limit) {
+    vec3 p0 = centre;
+    vec3 n0 = normal;
+    vec3 p1 = centre;
+    vec3 n1 = normal;
+    const float d1 = depthAt(p + step);
+    if (d1 > 0.0) {
+        const vec3 q = viewPosition(p + step, d1);
+        if (abs(q.z - centre.z) <= limit) {
+            p1 = q;
+            n1 = normalAt(p + step);
+        }
     }
-    const vec3 position = viewPosition(q, depth);
-    if (abs(position.z - centre.z) > 0.05 * max(abs(centre.z), 1e-3) + 4.0 * pc.projectionW.z) {
-        return centreNormal;
+    const float d0 = depthAt(p - step);
+    if (d0 > 0.0) {
+        const vec3 q = viewPosition(p - step, d0);
+        if (abs(q.z - centre.z) <= limit) {
+            p0 = q;
+            n0 = normalAt(p - step);
+        }
     }
-    return normalAt(q, position);
+    const vec3 dp = p1 - p0;
+    const float dd = dot(dp, dp);
+    return dd > 0.0 ? dot(n1 - n0, dp) / dd : 0.0;
 }
 
-// Screen-space curvature: how the normal spreads across the pixel's neighbours. Convex
-// (a ridge: normals turning away from each other) is positive, concave (a crevice) negative.
-// Normals from depth are those of the triangles, so the gentle edges between the facets of a
-// coarse mesh would all show as ridges: curvature under kCavityDeadZone (a turn of about 20
-// degrees between neighbours) counts as none, so only real crevices and ridges remain.
+// Cavity: the divergence of the normals (the sum of two normal curvatures), measured over
+// the cavity scale, a length in the scene (a fraction of its radius), so it does not change
+// with zoom or screen density; at least one pixel. Multiplied by the scale it is the turn of
+// the normal across it: crevices negative, ridges positive.
 float cavityFactor(ivec2 p, vec3 centre, vec3 normal) {
-    const vec3 r = neighbourNormal(p + ivec2(kCavityStep, 0), centre, normal);
-    const vec3 l = neighbourNormal(p - ivec2(kCavityStep, 0), centre, normal);
-    const vec3 d = neighbourNormal(p + ivec2(0, kCavityStep), centre, normal); // screen down: view -y
-    const vec3 u = neighbourNormal(p - ivec2(0, kCavityStep), centre, normal);
-    const float raw = (r.x - l.x) + (u.y - d.y);
-    const float curvature = sign(raw) * max(abs(raw) - kCavityDeadZone, 0.0);
-    return clamp(1.0 + pc.params.x * kCavityGain * curvature, 0.25, 1.75);
+    const float scale = pc.params.w;
+    const float perUnit = pixelsPerUnit(centre.z);
+    const int stepPixels = max(1, int(round(scale * perUnit)));
+    const float reach = float(stepPixels) / perUnit; // the step in view units
+    // Steeper than about 80 degrees across one step counts as a depth step.
+    const float limit = 6.0 * reach;
+    const float curvature = (axisCurvature(p, ivec2(stepPixels, 0), centre, normal, limit) +
+                             axisCurvature(p, ivec2(0, stepPixels), centre, normal, limit)) *
+                            scale;
+    const float shaped =
+        sign(curvature) * (1.0 - exp(-max(abs(curvature) - kCavityDeadZone, 0.0) / kCavitySoftness));
+    const float gain = shaped < 0.0 ? kCavityDarken : kRidgeLighten;
+    return clamp(1.0 + pc.params.x * gain * shaped, 0.0, 2.0);
 }
 
 void main() {
@@ -155,7 +207,7 @@ void main() {
         return;
     }
     const vec3 position = viewPosition(p, depth);
-    const vec3 normal = normalAt(p, position);
+    const vec3 normal = normalAt(p);
     const float ao = pc.projectionW.w > 0.5 ? occlusion(p, position, normal) : 1.0;
     const float cavity = pc.params.x > 0.0 ? cavityFactor(p, position, normal) : 1.0;
     imageStore(result, p, vec4(ao, cavity, position.z, 1.0));

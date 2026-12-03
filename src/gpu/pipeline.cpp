@@ -136,10 +136,13 @@ Pipeline createGraphicsPipeline(const Device& device, const GraphicsPipelineDesc
         blendAttachment.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
         blendAttachment.alphaBlendOp = VK_BLEND_OP_ADD;
     }
+    const bool second = desc.secondColorFormat != VK_FORMAT_UNDEFINED;
+    const VkPipelineColorBlendAttachmentState blendAttachments[2] = {blendAttachment, blendAttachment};
+    const VkFormat colorFormats[2] = {desc.colorFormat, desc.secondColorFormat};
     VkPipelineColorBlendStateCreateInfo blend = {};
     blend.sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO;
-    blend.attachmentCount = 1;
-    blend.pAttachments = &blendAttachment;
+    blend.attachmentCount = second ? 2 : 1;
+    blend.pAttachments = blendAttachments;
 
     const VkDynamicState dynamicStates[] = {VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR};
     VkPipelineDynamicStateCreateInfo dynamic = {};
@@ -150,8 +153,8 @@ Pipeline createGraphicsPipeline(const Device& device, const GraphicsPipelineDesc
     // Dynamic rendering: the attachment formats replace a render pass.
     VkPipelineRenderingCreateInfo rendering = {};
     rendering.sType = VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO;
-    rendering.colorAttachmentCount = 1;
-    rendering.pColorAttachmentFormats = &desc.colorFormat;
+    rendering.colorAttachmentCount = second ? 2 : 1;
+    rendering.pColorAttachmentFormats = colorFormats;
     rendering.depthAttachmentFormat = desc.depthFormat;
 
     VkGraphicsPipelineCreateInfo info = {};

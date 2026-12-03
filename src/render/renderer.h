@@ -11,9 +11,10 @@
 //      the environment, render/pbr_pass.h, ADR-018), with the freeze overlay: blue tint and
 //      stripes where frozen (§7, ADR-014)
 //   2a. the viewport filters, optional (§10 "Ambient Occlusion (SSAO)", "Cavity";
-//      render/viewport_filters.h, ADR-035): when one is on, the rendering scope ends here,
-//      a compute pass reads the depth and a second scope begins by multiplying the
-//      surfaces by its result; the overlays below are drawn after, unaffected
+//      render/viewport_filters.h, ADR-035): when one is on, passes 1 and 2 also write the
+//      view-space normals to a second attachment, the rendering scope ends here, a compute
+//      pass reads depth and normals and a second scope begins by multiplying the surfaces
+//      by its result; the overlays below are drawn after, unaffected
 //   3. wireframe overlay of the polygon edges, optional  (§10, hotkey W in §8)
 //      then the guide curves, depth tested over the surface (Cumadh extension, PRD M5;
 //      ADR-026: the remesher's guides, an object's curves as a line list)
@@ -153,9 +154,11 @@ class Renderer {
     void releaseTargets();
 
     // Makes the viewport filters' images (ViewportFiltersPass::prepare) when `options` asks
-    // for a filter and they are missing; call before recording a frame, after resize(). A
-    // frame whose filters are not prepared is drawn without them. False with `error` when
-    // a filter is wanted and cannot be had (unsupported device, no memory).
+    // for a filter and they are missing, and frees them (after waiting for the GPU) when it
+    // asks for none; call before recording a frame, after resize(). A frame whose filters
+    // are not prepared is drawn without them. False with `error` the first time a filter is
+    // wanted and its images cannot be had (no memory); not tried again until the next
+    // resize(). An unsupported device is logged once at creation.
     bool prepareFilters(const DisplayOptions& options, std::string& error);
     // Whether this device can draw the viewport filters (ADR-035).
     bool filtersSupported() const { return m_filters->supported(); }
@@ -215,19 +218,21 @@ class Renderer {
     explicit Renderer(gpu::Device& device) : m_device(device) {}
     bool createMatcap(std::string& error);
     bool createPipelines(std::string& error);
+    // `normals`: a filtered frame's first scope, with the normals attachment (ADR-035).
     void recordMeshes(VkCommandBuffer commands, const Camera& camera, float aspect,
-                      const DisplayOptions& options, const std::vector<bool>& visible) const;
+                      const DisplayOptions& options, const std::vector<bool>& visible, bool normals) const;
     void recordMatcapMeshes(VkCommandBuffer commands, const Camera& camera, float aspect,
                             const DisplayOptions& options, float freezeOpacity,
-                            const std::vector<bool>& visible) const;
+                            const std::vector<bool>& visible, bool normals) const;
     void recordWireframe(VkCommandBuffer commands, const Camera& camera, float aspect,
                          const std::vector<bool>& visible) const;
     // The attachments of one rendering scope: the first clears, a second (after the
-    // viewport filters' compute pass) loads; `last` resolves into the frame target.
+    // viewport filters' compute pass) loads; `last` resolves into the frame target;
+    // `normals` adds the filters' normals attachment.
     void beginScope(VkCommandBuffer commands, const FrameTarget& target, bool first, bool last,
-                    bool resolveDepth) const;
+                    bool resolveDepth, bool normals) const;
     void recordGrid(VkCommandBuffer commands, const Camera& camera, float aspect,
-                    const DisplayOptions& options) const;
+                    const DisplayOptions& options, bool normals) const;
     void recordCursor(VkCommandBuffer commands, VkExtent2D extent, const BrushCursor& cursor) const;
     void recordGuides(VkCommandBuffer commands, const Camera& camera, float aspect) const;
 
@@ -252,10 +257,14 @@ class Renderer {
     gpu::Pipeline m_meshPipeline;
     gpu::Pipeline m_wireframePipeline;
     gpu::Pipeline m_gridPipeline;
+    // A filtered frame's first scope (ADR-035); empty where the filters are unsupported.
+    gpu::Pipeline m_meshNormalsPipeline;
+    gpu::Pipeline m_gridNormalsPipeline;
     gpu::Pipeline m_cursorPipeline;
     std::unique_ptr<StencilOverlayPass> m_stencil;
     std::unique_ptr<PbrPass> m_pbr;
     std::unique_ptr<ViewportFiltersPass> m_filters;
+    bool m_filtersFailed = false; // prepare failed at this size: not tried every frame
     std::shared_ptr<const std::vector<Vec3>> m_guideLines; // what m_guideBuffer holds
     gpu::Buffer m_guideBuffer;
     uint32_t m_guideVertices = 0;

@@ -18,7 +18,7 @@ namespace {
 struct ComputePush {
     float projection[4];  // P00, P11, P22, P23
     float projectionW[4]; // P32, P33, AO radius (view units), AO on
-    float params[4];      // cavity strength (0: off), 1 / width, 1 / height, unused
+    float params[4];      // cavity strength (0: off), 1 / width, 1 / height, cavity scale (view units)
 };
 struct CompositePush {
     float params[4]; // AO strength, AO radius (view units), AO on, unused
@@ -26,7 +26,13 @@ struct CompositePush {
 static_assert(sizeof(ComputePush) == 48 && sizeof(CompositePush) == 16);
 
 constexpr VkFormat kResultFormat = VK_FORMAT_R16G16B16A16_SFLOAT; // a required storage format
-constexpr uint32_t kGroupSize = 8;                                // viewport_filters.comp
+// Ten bits a component: a normal to about a tenth of a degree, in 4 bytes. Drawing, blending
+// and sampling it are required of every device (MoltenVK included); averaging resolve is
+// required of every colour attachment format that is not an integer one.
+constexpr VkFormat kNormalFormat = VK_FORMAT_A2B10G10R10_UNORM_PACK32;
+constexpr uint32_t kGroupSize = 8; // viewport_filters.comp
+// The cavity's scale: the length its curvature is measured over, x the scene radius.
+constexpr float kCavityScale = 0.02f;
 
 bool hasFeatures(const gpu::Device& device, VkFormat format, VkFormatFeatureFlags wanted) {
     VkFormatProperties properties = {};
@@ -40,19 +46,31 @@ float radiusInView(const ViewportFilters& filters, float sceneRadius) {
 
 } // namespace
 
+VkFormat ViewportFiltersPass::normalFormat(const gpu::Device& device, VkFormat depthFormat) {
+    const bool supported =
+        hasFeatures(device, depthFormat, VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT) &&
+        hasFeatures(device, kResultFormat,
+                    VK_FORMAT_FEATURE_STORAGE_IMAGE_BIT | VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT) &&
+        hasFeatures(device, kNormalFormat,
+                    VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT | VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BLEND_BIT |
+                        VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT);
+    return supported ? kNormalFormat : VK_FORMAT_UNDEFINED;
+}
+
 std::unique_ptr<ViewportFiltersPass> ViewportFiltersPass::create(gpu::Device& device, VkFormat colorFormat,
                                                                  VkFormat depthFormat,
                                                                  VkSampleCountFlagBits samples,
                                                                  std::string& error) {
     std::unique_ptr<ViewportFiltersPass> pass(new ViewportFiltersPass(device));
     pass->m_depthFormat = depthFormat;
-    pass->m_supported =
-        hasFeatures(device, depthFormat, VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT) &&
-        hasFeatures(device, kResultFormat,
-                    VK_FORMAT_FEATURE_STORAGE_IMAGE_BIT | VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT);
+    pass->m_samples = samples;
+    pass->m_normalFormat = normalFormat(device, depthFormat);
+    pass->m_supported = pass->m_normalFormat != VK_FORMAT_UNDEFINED;
     if (!pass->m_supported) {
-        spdlog::warn("Viewport filters unavailable: the device cannot sample depth format {} or store {}",
-                     static_cast<int>(depthFormat), static_cast<int>(kResultFormat));
+        spdlog::warn("Viewport filters unavailable: the device cannot sample depth format {}, store {} "
+                     "or draw and sample {}",
+                     static_cast<int>(depthFormat), static_cast<int>(kResultFormat),
+                     static_cast<int>(kNormalFormat));
     }
     if (!pass->createDescriptors(error)) {
         return nullptr;
@@ -94,12 +112,15 @@ bool ViewportFiltersPass::createDescriptors(std::string& error) {
     samplerInfo.addressModeV = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
     samplerInfo.addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
 
-    // Compute: 0 the depth (sampled), 1 the result (storage). Composite: 0 the result.
-    const std::array<VkDescriptorSetLayoutBinding, 2> computeBindings = {
+    // Compute: 0 the depth (sampled), 1 the result (storage), 2 the normals (sampled).
+    // Composite: 0 the result.
+    const std::array<VkDescriptorSetLayoutBinding, 3> computeBindings = {
         VkDescriptorSetLayoutBinding{0, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1,
                                      VK_SHADER_STAGE_COMPUTE_BIT, nullptr},
         VkDescriptorSetLayoutBinding{1, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1, VK_SHADER_STAGE_COMPUTE_BIT,
-                                     nullptr}};
+                                     nullptr},
+        VkDescriptorSetLayoutBinding{2, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1,
+                                     VK_SHADER_STAGE_COMPUTE_BIT, nullptr}};
     const VkDescriptorSetLayoutBinding compositeBinding{0, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1,
                                                         VK_SHADER_STAGE_FRAGMENT_BIT, nullptr};
     VkDescriptorSetLayoutCreateInfo computeInfo = {};
@@ -111,7 +132,7 @@ bool ViewportFiltersPass::createDescriptors(std::string& error) {
     compositeInfo.pBindings = &compositeBinding;
 
     const std::array<VkDescriptorPoolSize, 2> poolSizes = {
-        VkDescriptorPoolSize{VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 2},
+        VkDescriptorPoolSize{VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 3},
         VkDescriptorPoolSize{VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1}};
     VkDescriptorPoolCreateInfo poolInfo = {};
     poolInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
@@ -186,6 +207,23 @@ bool ViewportFiltersPass::prepare(VkExtent2D extent, const gpu::Image* ownDepth,
     } else {
         m_depthView = ownDepth->view();
     }
+    // The normals: drawn at the renderer's sampling, read single-sampled.
+    gpu::ImageDesc normals;
+    normals.format = m_normalFormat;
+    normals.extent = extent;
+    normals.usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
+    m_normals = m_device.createImage(normals);
+    if (m_samples != VK_SAMPLE_COUNT_1_BIT && m_normals) {
+        // Used within the first scope only (cleared, drawn, resolved, not stored): transient.
+        normals.usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSIENT_ATTACHMENT_BIT;
+        normals.samples = m_samples;
+        m_normalsMultisampled = m_device.createImage(normals);
+    }
+    if (!m_normals || (m_samples != VK_SAMPLE_COUNT_1_BIT && !m_normalsMultisampled)) {
+        release();
+        error = "no memory for the viewport filters' normals";
+        return false;
+    }
     gpu::ImageDesc result;
     result.format = kResultFormat;
     result.extent = extent;
@@ -202,7 +240,9 @@ bool ViewportFiltersPass::prepare(VkExtent2D extent, const gpu::Image* ownDepth,
     const VkDescriptorImageInfo storageInfo{VK_NULL_HANDLE, m_result.view(), VK_IMAGE_LAYOUT_GENERAL};
     const VkDescriptorImageInfo resultInfo{m_sampler, m_result.view(),
                                            VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
-    std::array<VkWriteDescriptorSet, 3> writes = {};
+    const VkDescriptorImageInfo normalsInfo{m_sampler, m_normals.view(),
+                                            VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+    std::array<VkWriteDescriptorSet, 4> writes = {};
     for (VkWriteDescriptorSet& write : writes) {
         write.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
         write.descriptorCount = 1;
@@ -218,6 +258,9 @@ bool ViewportFiltersPass::prepare(VkExtent2D extent, const gpu::Image* ownDepth,
     writes[2].dstSet = m_compositeSet;
     writes[2].dstBinding = 0;
     writes[2].pImageInfo = &resultInfo;
+    writes[3].dstSet = m_computeSet;
+    writes[3].dstBinding = 2;
+    writes[3].pImageInfo = &normalsInfo;
     m_device.vk().vkUpdateDescriptorSets(m_device.handle(), static_cast<uint32_t>(writes.size()),
                                          writes.data(), 0, nullptr);
     spdlog::info("Viewport filters: images made at {} x {}", extent.width, extent.height);
@@ -226,12 +269,49 @@ bool ViewportFiltersPass::prepare(VkExtent2D extent, const gpu::Image* ownDepth,
 
 void ViewportFiltersPass::release() {
     m_resolvedDepth = gpu::Image{};
+    m_normals = gpu::Image{};
+    m_normalsMultisampled = gpu::Image{};
     m_result = gpu::Image{};
     m_depthView = VK_NULL_HANDLE;
     m_extent = {};
 }
 
+VkRenderingAttachmentInfo ViewportFiltersPass::normalAttachment() const {
+    VkRenderingAttachmentInfo normals = {};
+    normals.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
+    normals.imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+    normals.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+    normals.clearValue.color = {{0.5f, 0.5f, 1.0f, 0.0f}}; // facing the viewer; never read: no depth
+    if (m_normalsMultisampled) {
+        normals.imageView = m_normalsMultisampled.view();
+        normals.storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+        // Averaged; the compute pass makes the mean unit length again.
+        normals.resolveMode = VK_RESOLVE_MODE_AVERAGE_BIT;
+        normals.resolveImageView = m_normals.view();
+        normals.resolveImageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+    } else {
+        normals.imageView = m_normals.view();
+        normals.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+    }
+    return normals;
+}
+
 void ViewportFiltersPass::recordFrameStart(VkCommandBuffer commands) const {
+    const gpu::DeviceFunctions& vk = m_device.vk();
+    const VkPipelineStageFlags2 colorStage = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
+    // The normals: read by the previous frame's compute pass, written (drawn or resolved)
+    // in the colour attachment output stage.
+    gpu::transitionImage(vk, commands,
+                         {m_normals.handle(), VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_UNDEFINED,
+                          VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,
+                          VK_ACCESS_2_NONE, colorStage, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT});
+    if (m_normalsMultisampled) {
+        gpu::transitionImage(vk, commands,
+                             {m_normalsMultisampled.handle(), VK_IMAGE_ASPECT_COLOR_BIT,
+                              VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, colorStage,
+                              VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT, colorStage,
+                              VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT});
+    }
     if (!m_resolvedDepth) {
         return;
     }
@@ -256,6 +336,13 @@ void ViewportFiltersPass::recordCompute(VkCommandBuffer commands, VkImage depthI
          VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, depthWriteStages,
          VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
          VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT});
+    // The normals, drawn or resolved by the first scope.
+    gpu::transitionImage(vk, commands,
+                         {m_normals.handle(), VK_IMAGE_ASPECT_COLOR_BIT,
+                          VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+                          VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
+                          VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,
+                          VK_ACCESS_2_SHADER_SAMPLED_READ_BIT});
     // The previous frame's composite read the result: this frame overwrites all of it.
     gpu::transitionImage(vk, commands,
                          {m_result.handle(), VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_UNDEFINED,
@@ -267,7 +354,8 @@ void ViewportFiltersPass::recordCompute(VkCommandBuffer commands, VkImage depthI
         {projection.at(3, 2), projection.at(3, 3), radiusInView(filters, sceneRadius),
          filters.ambientOcclusion ? 1.0f : 0.0f},
         {filters.cavity ? std::clamp(filters.cavityStrength, 0.0f, 1.0f) : 0.0f,
-         1.0f / static_cast<float>(m_extent.width), 1.0f / static_cast<float>(m_extent.height), 0.0f}};
+         1.0f / static_cast<float>(m_extent.width), 1.0f / static_cast<float>(m_extent.height),
+         kCavityScale * std::max(sceneRadius, 1e-6f)}};
     vk.vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_COMPUTE, m_compute.handle());
     vk.vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_COMPUTE, m_compute.layout(), 0, 1,
                                &m_computeSet, 0, nullptr);

@@ -35,7 +35,8 @@
 //      the background as they were; off again (the matcap frame, pixel for pixel); Cavity on
 //      (the crease darkens, the background stays) and off (the matcap frame again). With
 //      --smoke-output, the starter head in every mode and the Viewport Filters panel in the
-//      Light and Dark themes are saved too.
+//      Light and Dark themes are saved too, and the panel at 1280 x 690 and 640 x 690
+//      (every matcap thumbnail whole, the library not scrolling).
 // --smoke-output saves every frame. Fails on any Vulkan validation error. Exit code 0
 // means pass.
 
@@ -107,6 +108,7 @@ class PbrSmokeTest final : public QObject {
     // smoke_pbr_view_modes.cpp: step 10.
     void addViewModeSteps();
     void addGallerySteps();
+    QString checkPanelSizes(); // the gallery's panel pictures at two window sizes
     void trigger(const QString& commandId);
     const std::vector<render::Rgb8>* savedFrame(const QString& name) const;
 

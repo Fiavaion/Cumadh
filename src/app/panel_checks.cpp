@@ -35,6 +35,7 @@ constexpr PanelCommand kPanels[] = {
     {"window.materialPanel", "dock.material"},
     {"window.lightsPanel", "dock.lights"},
     {"window.cameraPanel", "dock.camera"},
+    {"window.viewportFiltersPanel", "dock.viewportFilters"},
     {"window.tabletDiagnostics", "dock.tabletDiagnostics"},
 };
 // More than any window's focus order: Tab must come back round before this.

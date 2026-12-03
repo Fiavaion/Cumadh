@@ -50,6 +50,10 @@ struct GraphicsPipelineDesc {
     bool scaleBlend = false;
 
     VkFormat colorFormat = VK_FORMAT_UNDEFINED;
+    // A second colour attachment (location 1), when not UNDEFINED: the viewport filters'
+    // normals (ADR-035). It takes the first one's blend state, so no device needs the
+    // independentBlend feature; a blended shader writes alpha 0 there to leave it unchanged.
+    VkFormat secondColorFormat = VK_FORMAT_UNDEFINED;
     VkFormat depthFormat = VK_FORMAT_UNDEFINED;
     VkSampleCountFlagBits samples = VK_SAMPLE_COUNT_1_BIT;
 

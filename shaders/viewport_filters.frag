@@ -28,8 +28,8 @@ void main() {
     const ivec2 size = textureSize(filterMap, 0);
     const ivec2 p = ivec2(gl_FragCoord.xy);
     const vec4 centre = texelFetch(filterMap, p, 0);
-    // Both factors are blurred: AO for its rotation pattern, cavity so the facet edges of a
-    // coarse mesh soften into shading instead of lines.
+    // Both factors are blurred: AO for its rotation pattern, cavity so the steps of a coarse
+    // mesh's interpolated normals (linear across each triangle) soften.
     const float radius = max(pc.params.y, 1e-6);
     vec2 sum = vec2(0.0);
     float weights = 0.0;

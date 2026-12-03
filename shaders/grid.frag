@@ -9,6 +9,12 @@ layout(push_constant) uniform Push {
 
 layout(location = 0) in vec2 planePosition;
 layout(location = 0) out vec4 outColor;
+#ifdef CUMADH_NORMALS
+// A filtered frame's normals (ADR-035; built twice, render/CMakeLists.txt). The pipeline
+// blends this attachment as the colour, so alpha 0 leaves its cleared value: the grid is
+// not a surface the filters shade.
+layout(location = 1) out vec4 outNormal;
+#endif
 
 // Display colours (sRGB-encoded) and opacities.
 const vec3 kGroundColor = vec3(0.30, 0.33, 0.38);
@@ -61,4 +67,7 @@ void main() {
     // `discard`: for Vulkan 1.3 glslc compiles it to demote-to-helper, which needs a
     // device feature this renderer does not otherwise use.)
     outColor = vec4(kOutputIsSrgb ? srgbToLinear(color.rgb) : color.rgb, color.a);
+#ifdef CUMADH_NORMALS
+    outNormal = vec4(0.0);
+#endif
 }

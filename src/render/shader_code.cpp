@@ -70,6 +70,18 @@ constexpr uint32_t kViewportFiltersVert[] =
 constexpr uint32_t kViewportFiltersFrag[] =
 #include "viewport_filters.frag.spv.inc"
 ;
+constexpr uint32_t kNormalsMeshFrag[] =
+#include "normals_mesh.frag.spv.inc"
+;
+constexpr uint32_t kNormalsGridFrag[] =
+#include "normals_grid.frag.spv.inc"
+;
+constexpr uint32_t kNormalsPbrFrag[] =
+#include "normals_pbr.frag.spv.inc"
+;
+constexpr uint32_t kNormalsPbrUvFrag[] =
+#include "normals_uv_pbr.frag.spv.inc"
+;
 // clang-format on
 
 } // namespace
@@ -95,5 +107,9 @@ std::span<const uint32_t> paintPyramidComp() { return kPaintPyramidComp; }
 std::span<const uint32_t> viewportFiltersComp() { return kViewportFiltersComp; }
 std::span<const uint32_t> viewportFiltersVert() { return kViewportFiltersVert; }
 std::span<const uint32_t> viewportFiltersFrag() { return kViewportFiltersFrag; }
+std::span<const uint32_t> meshNormalsFrag() { return kNormalsMeshFrag; }
+std::span<const uint32_t> gridNormalsFrag() { return kNormalsGridFrag; }
+std::span<const uint32_t> pbrNormalsFrag() { return kNormalsPbrFrag; }
+std::span<const uint32_t> pbrUvNormalsFrag() { return kNormalsPbrUvFrag; }
 
 } // namespace cumadh::render::shaders

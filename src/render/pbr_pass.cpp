@@ -26,6 +26,7 @@ struct LightingUniforms {
     float sh[9][4];
     float environment[4];
     float exposure[4];
+    float viewRows[3][4]; // the world -> view rotation, by rows: the normals variants' (ADR-035)
 };
 struct MaterialUniforms {
     float channelValue[kMaterialChannelCount][4];
@@ -39,7 +40,7 @@ struct PbrPush {
     float towardViewer[4];
     float freezeOverlay[4];
 };
-static_assert(sizeof(LightingUniforms) == 272 && sizeof(MaterialUniforms) == 3040 && sizeof(PbrPush) == 112);
+static_assert(sizeof(LightingUniforms) == 320 && sizeof(MaterialUniforms) == 3040 && sizeof(PbrPush) == 112);
 // vkCmdUpdateBuffer takes at most 65536 bytes, in multiples of 4.
 static_assert(sizeof(MaterialUniforms) % 4 == 0 && sizeof(MaterialUniforms) <= 65536);
 
@@ -120,17 +121,17 @@ PbrPass::PbrPass(gpu::Device& device) : m_device(device), m_live(device) {}
 
 std::unique_ptr<PbrPass> PbrPass::create(gpu::Device& device, VkFormat colorFormat, bool srgbTarget,
                                          VkFormat depthFormat, VkSampleCountFlagBits samples,
-                                         std::string& error) {
+                                         VkFormat normalFormat, std::string& error) {
     std::unique_ptr<PbrPass> pass(new PbrPass(device));
     const VkPhysicalDeviceLimits& limits = device.properties().limits;
     // Two sampled images for the environment and the BRDF table; uniform buffers and the
-    // output count against the per-stage resources.
+    // outputs (colour, and the filters' normals) count against the per-stage resources.
     const uint32_t sampled =
         std::min(limits.maxPerStageDescriptorSampledImages, limits.maxDescriptorSetSampledImages);
-    pass->m_maxTextures = std::clamp(std::min({kMostTextures, sampled - 2, limits.maxPerStageResources - 6}),
+    pass->m_maxTextures = std::clamp(std::min({kMostTextures, sampled - 2, limits.maxPerStageResources - 7}),
                                      1u, kMostTextures);
     if (!pass->createResources(error) ||
-        !pass->createPipelines(colorFormat, srgbTarget, depthFormat, samples, error)) {
+        !pass->createPipelines(colorFormat, srgbTarget, depthFormat, samples, normalFormat, error)) {
         return nullptr;
     }
     spdlog::info("Lit shading: {} textures per material, UDIM textures {}", pass->m_maxTextures,
@@ -212,7 +213,7 @@ bool PbrPass::createResources(std::string& error) {
 }
 
 bool PbrPass::createPipelines(VkFormat colorFormat, bool srgbTarget, VkFormat depthFormat,
-                              VkSampleCountFlagBits samples, std::string& error) {
+                              VkSampleCountFlagBits samples, VkFormat normalFormat, std::string& error) {
     const gpu::VertexStream vec3Stream{sizeof(Vec3), VK_FORMAT_R32G32B32_SFLOAT};
     const gpu::VertexStream floatStream{sizeof(float), VK_FORMAT_R32_SFLOAT};
     gpu::GraphicsPipelineDesc desc;
@@ -232,6 +233,14 @@ bool PbrPass::createPipelines(VkFormat colorFormat, bool srgbTarget, VkFormat de
     if (!m_plainPipeline) {
         return false;
     }
+    // A filtered frame's variants (ADR-035): the same, with the normals as a second attachment.
+    const bool normals = normalFormat != VK_FORMAT_UNDEFINED;
+    gpu::GraphicsPipelineDesc normalsDesc = desc;
+    normalsDesc.fragmentShader = shaders::pbrNormalsFrag();
+    normalsDesc.secondColorFormat = normalFormat;
+    if (normals && !(m_plainNormalsPipeline = gpu::createGraphicsPipeline(m_device, normalsDesc, error))) {
+        return false;
+    }
     if (!m_device.nonUniformTextureIndexing()) {
         return true; // meshes with UVs draw untextured, through the plain pipeline
     }
@@ -240,7 +249,17 @@ bool PbrPass::createPipelines(VkFormat colorFormat, bool srgbTarget, VkFormat de
     desc.vertexStreams.push_back({sizeof(Vec2), VK_FORMAT_R32G32_SFLOAT});             // UVs
     desc.vertexStreams.push_back({4 * sizeof(int16_t), VK_FORMAT_R16G16B16A16_SNORM}); // tangents
     m_uvPipeline = gpu::createGraphicsPipeline(m_device, desc, error);
-    return static_cast<bool>(m_uvPipeline);
+    if (!m_uvPipeline) {
+        return false;
+    }
+    if (normals) {
+        normalsDesc = desc;
+        normalsDesc.fragmentShader = shaders::pbrUvNormalsFrag();
+        normalsDesc.secondColorFormat = normalFormat;
+        m_uvNormalsPipeline = gpu::createGraphicsPipeline(m_device, normalsDesc, error);
+        return static_cast<bool>(m_uvNormalsPipeline);
+    }
+    return true;
 }
 
 std::shared_ptr<PbrPass::GpuTexture> PbrPass::textureFor(const std::shared_ptr<const Image>& image,
@@ -484,6 +503,12 @@ void PbrPass::recordUpdates(VkCommandBuffer commands, const Camera& camera, cons
     lighting.environment[3] = m_environmentLastLevel;
     lighting.exposure[0] = std::exp2(lights.exposure);
     lighting.exposure[1] = lights.toneMapping ? 1.0f : 0.0f;
+    const Mat4 view = camera.viewMatrix();
+    for (int row = 0; row < 3; ++row) {
+        for (int column = 0; column < 3; ++column) {
+            lighting.viewRows[row][column] = view.at(row, column);
+        }
+    }
 
     const gpu::DeviceFunctions& vk = m_device.vk();
     const VkPipelineStageFlags2 shaders =
@@ -507,7 +532,7 @@ void PbrPass::recordUpdates(VkCommandBuffer commands, const Camera& camera, cons
 
 void PbrPass::recordMeshes(VkCommandBuffer commands, std::span<const std::unique_ptr<GpuMesh>> meshes,
                            const std::vector<bool>& visible, const Camera& camera, float aspect,
-                           float freezeOpacity, float freezeStripePixels) const {
+                           float freezeOpacity, float freezeStripePixels, bool normals) const {
     const gpu::DeviceFunctions& vk = m_device.vk();
     PbrPush push{camera.viewProjection(aspect), {}, {}, {}};
     const bool perspective = camera.projection == ProjectionMode::Perspective;
@@ -523,7 +548,8 @@ void PbrPass::recordMeshes(VkCommandBuffer commands, std::span<const std::unique
         }
         const GpuMesh& mesh = *meshes[i];
         const bool textured = mesh.hasUvs() && m_uvPipeline;
-        const gpu::Pipeline* pipeline = textured ? &m_uvPipeline : &m_plainPipeline;
+        const gpu::Pipeline* pipeline = textured ? (normals ? &m_uvNormalsPipeline : &m_uvPipeline)
+                                                 : (normals ? &m_plainNormalsPipeline : &m_plainPipeline);
         if (pipeline != bound) {
             vk.vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline->handle());
             vk.vkCmdPushConstants(commands, pipeline->layout(),

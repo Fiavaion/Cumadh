@@ -46,8 +46,10 @@ The filters shade only the model. The grid, the wireframe, the brush cursor and 
 are drawn over them unchanged. Ambient occlusion also darkens frozen areas, but their stripes
 stay visible.
 
-On a coarse mesh, such as a level 0 base mesh, cavity can mark the edges between large
-triangles. Subdivide the mesh, or turn the cavity strength down.
+Both filters follow the model's smooth shading, and both measure in proportion to the model's
+size, so they look the same as you zoom in and out. On a very coarse mesh, such as a level 0
+base mesh, cavity can show soft patches across its largest triangles. Subdivide the mesh, or
+turn the cavity strength down.
 
 ## The Viewport Filters panel
 

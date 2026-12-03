@@ -13,7 +13,10 @@
 // PBR Neutral) or a clamp, and sRGB encoding. The freeze overlay (§7, ADR-014) is drawn as
 // in the matcap shader, on the display colour.
 //
-// Built twice (render/CMakeLists.txt). With CUMADH_UV the channels may be textures, looked
+// Built four times (render/CMakeLists.txt): with and without CUMADH_UV, and each with and
+// without CUMADH_NORMALS, the variants for a frame with a viewport filter on (ADR-035), which
+// also write the interpolated normal (not the bump or normal map's), in view space and
+// encoded as n * 0.5 + 0.5, to a second colour attachment. With CUMADH_UV the channels may be textures, looked
 // up per UDIM tile in a descriptor-indexed array (`nonuniformEXT`: the tile, and so the
 // texture, can change from pixel to pixel), and the Bump and Normal channels perturb the
 // normal: Bump by the surface gradient of its height (Mikkelsen 2010, "Bump Mapping
@@ -32,6 +35,7 @@ layout(set = 0, binding = 0) uniform Lighting {
     vec4 sh[9];             // irradiance / pi, SH coefficients (render/ibl.h)
     vec4 environment;       // x cos(rotation), y sin(rotation), z intensity, w the last mip level
     vec4 exposure;          // x 2^EV, y tone mapping on (1) or a clamp (0)
+    vec4 viewRows[3];       // the world -> view rotation, by rows (CUMADH_NORMALS)
 } lighting;
 layout(set = 0, binding = 1) uniform sampler2D environmentMap;
 layout(set = 0, binding = 2) uniform sampler2D brdfLut;
@@ -59,6 +63,9 @@ layout(location = 3) in vec2 uv;
 layout(location = 4) in vec4 tangent;
 #endif
 layout(location = 0) out vec4 outColor;
+#ifdef CUMADH_NORMALS
+layout(location = 1) out vec4 outNormal;
+#endif
 
 const float kPi = 3.14159265358979;
 const int kDiffuse = 0;
@@ -173,6 +180,11 @@ void main() {
     float backFacing = gl_FrontFacing ? 1.0 : -1.0; // the inside of an open mesh: as the outside
     vec3 vertexNormal = worldNormal * backFacing;
     vec3 n = length(vertexNormal) > 1e-8 ? normalize(vertexNormal) : vec3(0.0, 0.0, 1.0);
+#ifdef CUMADH_NORMALS
+    outNormal = vec4(vec3(dot(lighting.viewRows[0].xyz, n), dot(lighting.viewRows[1].xyz, n),
+                          dot(lighting.viewRows[2].xyz, n)) * 0.5 + 0.5,
+                     1.0);
+#endif
     vec3 v = pc.eye.w > 0.5 ? normalize(pc.eye.xyz - worldPosition) : pc.towardViewer.xyz;
 
     vec3 diffuse = material.channelValue[kDiffuse].rgb;

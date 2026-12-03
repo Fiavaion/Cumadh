@@ -84,9 +84,11 @@ inline constexpr int kShownTiles = 100;
 
 class PbrPass {
   public:
+    // `normalFormat`: the viewport filters' normals attachment (ADR-035), for the pipelines
+    // of a filtered frame; UNDEFINED where the filters are not supported.
     static std::unique_ptr<PbrPass> create(gpu::Device& device, VkFormat colorFormat, bool srgbTarget,
                                            VkFormat depthFormat, VkSampleCountFlagBits samples,
-                                           std::string& error);
+                                           VkFormat normalFormat, std::string& error);
     ~PbrPass();
     PbrPass(const PbrPass&) = delete;
     PbrPass& operator=(const PbrPass&) = delete;
@@ -103,10 +105,11 @@ class PbrPass {
     // Outside rendering, before the frame's draws: this frame's lighting and material
     // uniforms (vkCmdUpdateBuffer, between barriers).
     void recordUpdates(VkCommandBuffer commands, const Camera& camera, const LightRig& lights) const;
-    // Inside rendering: the shown meshes, lit.
+    // Inside rendering: the shown meshes, lit. `normals`: a filtered frame's first scope,
+    // which has the normals attachment as well (render/viewport_filters.h).
     void recordMeshes(VkCommandBuffer commands, std::span<const std::unique_ptr<GpuMesh>> meshes,
                       const std::vector<bool>& visible, const Camera& camera, float aspect,
-                      float freezeOpacity, float freezeStripePixels) const;
+                      float freezeOpacity, float freezeStripePixels, bool normals) const;
 
     uint32_t maxTextures() const { return m_maxTextures; }
     bool texturesSupported() const { return m_uvPipeline.operator bool(); }
@@ -119,7 +122,7 @@ class PbrPass {
     explicit PbrPass(gpu::Device& device);
     bool createResources(std::string& error);
     bool createPipelines(VkFormat colorFormat, bool srgbTarget, VkFormat depthFormat,
-                         VkSampleCountFlagBits samples, std::string& error);
+                         VkSampleCountFlagBits samples, VkFormat normalFormat, std::string& error);
     std::unique_ptr<GpuMaterial> buildMaterial(const std::shared_ptr<const MaterialBinding>& binding,
                                                std::string& error);
     std::shared_ptr<GpuTexture> textureFor(const std::shared_ptr<const Image>& image, bool colour,
@@ -134,7 +137,9 @@ class PbrPass {
     VkSampler m_lutSampler = VK_NULL_HANDLE;
     VkSampler m_textureSampler = VK_NULL_HANDLE;
     gpu::Pipeline m_plainPipeline;
-    gpu::Pipeline m_uvPipeline; // empty without non-uniform texture indexing
+    gpu::Pipeline m_uvPipeline;           // empty without non-uniform texture indexing
+    gpu::Pipeline m_plainNormalsPipeline; // a filtered frame's (empty when they are unsupported)
+    gpu::Pipeline m_uvNormalsPipeline;
     gpu::Buffer m_lightingBuffer;
     gpu::Image m_brdfLut;
     gpu::Image m_environment;

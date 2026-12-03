@@ -175,6 +175,10 @@ bool Renderer::createMatcap(std::string& error) {
 
 bool Renderer::createPipelines(std::string& error) {
     const std::vector<uint32_t> srgbConstant = {m_targetIsSrgb ? 1u : 0u};
+    // A filtered frame's first scope draws the grid and the surfaces with a second colour
+    // attachment, the normals (ADR-035): pipelines must match the scope's attachments, so
+    // each of those has a variant for it.
+    const VkFormat normalFormat = ViewportFiltersPass::normalFormat(m_device, m_depthFormat);
     const gpu::VertexStream vec3Stream{sizeof(Vec3), VK_FORMAT_R32G32B32_SFLOAT};
 
     gpu::GraphicsPipelineDesc mesh;
@@ -193,6 +197,14 @@ bool Renderer::createPipelines(std::string& error) {
     mesh.descriptorSetLayout = m_setLayout;
     mesh.pushConstantBytes = sizeof(MeshPush);
     m_meshPipeline = gpu::createGraphicsPipeline(m_device, mesh, error);
+    if (m_meshPipeline && normalFormat != VK_FORMAT_UNDEFINED) {
+        mesh.fragmentShader = shaders::meshNormalsFrag();
+        mesh.secondColorFormat = normalFormat;
+        m_meshNormalsPipeline = gpu::createGraphicsPipeline(m_device, mesh, error);
+        if (!m_meshNormalsPipeline) {
+            return false;
+        }
+    }
 
     gpu::GraphicsPipelineDesc wireframe;
     wireframe.vertexShader = shaders::wireframeVert();
@@ -223,6 +235,14 @@ bool Renderer::createPipelines(std::string& error) {
     if (m_wireframePipeline) {
         m_gridPipeline = gpu::createGraphicsPipeline(m_device, grid, error);
     }
+    if (m_gridPipeline && normalFormat != VK_FORMAT_UNDEFINED) {
+        grid.fragmentShader = shaders::gridNormalsFrag();
+        grid.secondColorFormat = normalFormat;
+        m_gridNormalsPipeline = gpu::createGraphicsPipeline(m_device, grid, error);
+        if (!m_gridNormalsPipeline) {
+            return false;
+        }
+    }
 
     gpu::GraphicsPipelineDesc cursor;
     cursor.vertexShader = shaders::brushCursorVert();
@@ -244,7 +264,8 @@ bool Renderer::createPipelines(std::string& error) {
                                                m_samples, error);
     }
     if (m_stencil) {
-        m_pbr = PbrPass::create(m_device, m_targetFormat, m_targetIsSrgb, m_depthFormat, m_samples, error);
+        m_pbr = PbrPass::create(m_device, m_targetFormat, m_targetIsSrgb, m_depthFormat, m_samples,
+                                normalFormat, error);
     }
     if (m_pbr) {
         m_filters = ViewportFiltersPass::create(m_device, m_targetFormat, m_depthFormat, m_samples, error);
@@ -255,11 +276,18 @@ bool Renderer::createPipelines(std::string& error) {
 bool Renderer::resize(VkExtent2D extent) {
     releaseTargets();
     m_extent = extent;
+    m_filtersFailed = false; // a new size may fit where the old one did not
+    // A filtered frame stores the multisampled colour and depth at the end of its first
+    // scope and loads them in the second (ADR-035), so where the filters can run they are
+    // not transient: on a tiler (MoltenVK) transient may mean memoryless, with nothing kept.
+    const VkImageUsageFlags transient = m_filters->supported()
+                                            ? VkImageUsageFlags{0}
+                                            : VkImageUsageFlags{VK_IMAGE_USAGE_TRANSIENT_ATTACHMENT_BIT};
     if (m_samples != VK_SAMPLE_COUNT_1_BIT) {
         gpu::ImageDesc color;
         color.format = m_targetFormat;
         color.extent = extent;
-        color.usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSIENT_ATTACHMENT_BIT;
+        color.usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | transient;
         color.samples = m_samples;
         m_colorTarget = m_device.createImage(color);
     }
@@ -269,8 +297,7 @@ bool Renderer::resize(VkExtent2D extent) {
     // Single-sampled, the viewport filters read this depth itself (ADR-035), so it is
     // sampleable; multisampled, they read a resolved copy of their own.
     depth.usage = VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT |
-                  (m_samples == VK_SAMPLE_COUNT_1_BIT ? VK_IMAGE_USAGE_SAMPLED_BIT
-                                                      : VK_IMAGE_USAGE_TRANSIENT_ATTACHMENT_BIT);
+                  (m_samples == VK_SAMPLE_COUNT_1_BIT ? VK_IMAGE_USAGE_SAMPLED_BIT : transient);
     depth.samples = m_samples;
     depth.aspect = VK_IMAGE_ASPECT_DEPTH_BIT;
     m_depthTarget = m_device.createImage(depth);
@@ -314,10 +341,25 @@ bool Renderer::setMaterials(std::span<const std::shared_ptr<const MaterialBindin
 }
 
 bool Renderer::prepareFilters(const DisplayOptions& options, std::string& error) {
-    if (!options.filters.any() || m_meshes.empty() || !m_depthTarget || !m_filters->supported()) {
-        return true; // nothing to filter, or a device without them (logged once at start)
+    if (!options.filters.any()) {
+        if (m_filters->ready()) {
+            // Turned off: the images go at once, between frames, once the GPU is done with
+            // them, so a frame without filters never has them allocated.
+            m_device.waitIdle();
+            m_filters->release();
+        }
+        return true;
     }
-    return m_filters->prepare(m_extent, m_samples == VK_SAMPLE_COUNT_1_BIT ? &m_depthTarget : nullptr, error);
+    if (m_meshes.empty() || !m_depthTarget || !m_filters->supported() || m_filtersFailed) {
+        // Nothing to filter, a device without them (logged once at start), or images that
+        // could not be had at this size (reported once; tried again after the next resize).
+        return true;
+    }
+    if (!m_filters->prepare(m_extent, m_samples == VK_SAMPLE_COUNT_1_BIT ? &m_depthTarget : nullptr, error)) {
+        m_filtersFailed = true;
+        return false;
+    }
+    return true;
 }
 
 void Renderer::releaseTargets() {
@@ -432,7 +474,7 @@ void Renderer::record(VkCommandBuffer commands, const FrameTarget& target, const
         m_filters->recordFrameStart(commands);
     }
 
-    beginScope(commands, target, true, !filtered, filtered && multisampled);
+    beginScope(commands, target, true, !filtered, filtered && multisampled, filtered);
     const VkViewport viewport{
         0.0f, 0.0f, static_cast<float>(target.extent.width), static_cast<float>(target.extent.height),
         0.0f, 1.0f};
@@ -445,10 +487,10 @@ void Renderer::record(VkCommandBuffer commands, const FrameTarget& target, const
     // The grid first, as a backdrop (it writes no depth): the meshes then cover it
     // wherever they are, also below y = 0.
     if (options.grid || options.groundPlane) {
-        recordGrid(commands, camera, aspect, options);
+        recordGrid(commands, camera, aspect, options, filtered);
     }
     if (!m_meshes.empty()) {
-        recordMeshes(commands, camera, aspect, options, visible);
+        recordMeshes(commands, camera, aspect, options, visible, filtered);
     }
     if (filtered) {
         // The surfaces are drawn: the filters' compute pass reads their depth, then a second
@@ -465,7 +507,7 @@ void Renderer::record(VkCommandBuffer commands, const FrameTarget& target, const
                            VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT | colorWrite |
                                VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_READ_BIT |
                                VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT);
-        beginScope(commands, target, false, true, false);
+        beginScope(commands, target, false, true, false, false);
         vk.vkCmdSetViewport(commands, 0, 1, &viewport);
         vk.vkCmdSetScissor(commands, 0, 1, &scissor);
         m_filters->recordComposite(commands, options.filters, sceneRadius);
@@ -492,7 +534,7 @@ void Renderer::record(VkCommandBuffer commands, const FrameTarget& target, const
 }
 
 void Renderer::beginScope(VkCommandBuffer commands, const FrameTarget& target, bool first, bool last,
-                          bool resolveDepth) const {
+                          bool resolveDepth, bool normals) const {
     const bool multisampled = m_samples != VK_SAMPLE_COUNT_1_BIT;
     // The background, converted so the presented bytes equal kBackgroundColor.
     const auto channel = [this](uint8_t value) {
@@ -534,25 +576,30 @@ void Renderer::beginScope(VkCommandBuffer commands, const FrameTarget& target, b
         depth.resolveImageLayout = VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL;
     }
 
+    // The viewport filters' normals, location 1 of the surfaces' shaders.
+    const std::array<VkRenderingAttachmentInfo, 2> colors = {color, normals ? m_filters->normalAttachment()
+                                                                            : VkRenderingAttachmentInfo{}};
+
     VkRenderingInfo rendering = {};
     rendering.sType = VK_STRUCTURE_TYPE_RENDERING_INFO;
     rendering.renderArea = {{0, 0}, target.extent};
     rendering.layerCount = 1;
-    rendering.colorAttachmentCount = 1;
-    rendering.pColorAttachments = &color;
+    rendering.colorAttachmentCount = normals ? 2 : 1;
+    rendering.pColorAttachments = colors.data();
     rendering.pDepthAttachment = &depth;
     m_device.vk().vkCmdBeginRendering(commands, &rendering);
 }
 
 // The surfaces: lit, or matcap and flat with the matcap pipeline.
 void Renderer::recordMeshes(VkCommandBuffer commands, const Camera& camera, float aspect,
-                            const DisplayOptions& options, const std::vector<bool>& visible) const {
+                            const DisplayOptions& options, const std::vector<bool>& visible,
+                            bool normals) const {
     const float freezeOpacity = options.showFreeze ? std::clamp(options.freezeOpacity, 0.0f, 1.0f) : 0.0f;
     if (options.shading == ShadingMode::Lit) {
         m_pbr->recordMeshes(commands, m_meshes, visible, camera, aspect, freezeOpacity,
-                            options.freezeStripePixels);
+                            options.freezeStripePixels, normals);
     } else {
-        recordMatcapMeshes(commands, camera, aspect, options, freezeOpacity, visible);
+        recordMatcapMeshes(commands, camera, aspect, options, freezeOpacity, visible, normals);
     }
 }
 
@@ -584,7 +631,7 @@ void Renderer::recordWireframe(VkCommandBuffer commands, const Camera& camera, f
 // camera are bound once for all of them.
 void Renderer::recordMatcapMeshes(VkCommandBuffer commands, const Camera& camera, float aspect,
                                   const DisplayOptions& options, float freezeOpacity,
-                                  const std::vector<bool>& visible) const {
+                                  const std::vector<bool>& visible, bool normals) const {
     const gpu::DeviceFunctions& vk = m_device.vk();
     const auto shown = [&visible](std::size_t index) { return index >= visible.size() || visible[index]; };
     const VkDeviceSize offsets[] = {0, 0, 0};
@@ -600,10 +647,11 @@ void Renderer::recordMatcapMeshes(VkCommandBuffer commands, const Camera& camera
     push.freezeOverlay[2] = options.shading == ShadingMode::Flat ? 1.0f : 0.0f;
     const auto style = static_cast<std::size_t>(options.matcap);
     const VkDescriptorSet matcap = m_matcapSets[style < m_matcapSets.size() ? style : 0];
-    vk.vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, m_meshPipeline.handle());
-    vk.vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, m_meshPipeline.layout(), 0, 1,
-                               &matcap, 0, nullptr);
-    vk.vkCmdPushConstants(commands, m_meshPipeline.layout(),
+    const gpu::Pipeline& pipeline = normals ? m_meshNormalsPipeline : m_meshPipeline;
+    vk.vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline.handle());
+    vk.vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline.layout(), 0, 1, &matcap, 0,
+                               nullptr);
+    vk.vkCmdPushConstants(commands, pipeline.layout(),
                           VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(push), &push);
     for (std::size_t i = 0; i < m_meshes.size(); ++i) {
         if (!shown(i)) {
@@ -618,7 +666,7 @@ void Renderer::recordMatcapMeshes(VkCommandBuffer commands, const Camera& camera
 }
 
 void Renderer::recordGrid(VkCommandBuffer commands, const Camera& camera, float aspect,
-                          const DisplayOptions& options) const {
+                          const DisplayOptions& options, bool normals) const {
     // Spacing follows the model's size: major lines at the power of ten nearest its
     // radius, minor lines ten per major cell. The plane reaches well past the model.
     const Aabb bounds = sceneBounds();
@@ -629,8 +677,9 @@ void Renderer::recordGrid(VkCommandBuffer commands, const Camera& camera, float 
     GridPush push{camera.viewProjection(aspect),
                   {major / 10.0f, halfSize, options.grid ? 1.0f : 0.0f, options.groundPlane ? 1.0f : 0.0f}};
     const gpu::DeviceFunctions& vk = m_device.vk();
-    vk.vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, m_gridPipeline.handle());
-    vk.vkCmdPushConstants(commands, m_gridPipeline.layout(),
+    const gpu::Pipeline& pipeline = normals ? m_gridNormalsPipeline : m_gridPipeline;
+    vk.vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline.handle());
+    vk.vkCmdPushConstants(commands, pipeline.layout(),
                           VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(push), &push);
     vk.vkCmdDraw(commands, 6, 1, 0, 0);
 }

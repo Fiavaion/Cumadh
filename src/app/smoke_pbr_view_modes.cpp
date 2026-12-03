@@ -20,7 +20,9 @@
 #include <QAction>
 #include <QCoreApplication>
 #include <QDir>
+#include <QListWidget>
 #include <QScreen>
+#include <QScrollBar>
 
 #include <algorithm>
 #include <cmath>
@@ -362,8 +364,74 @@ void PbrSmokeTest::addGallerySteps() {
                  }
              }
              applyColourTheme(ColourTheme::System);
-             return QString();
+             return checkPanelSizes();
          }});
+}
+
+// The panel at the sizes the layout checks use (layout_checks.cpp): every matcap thumbnail
+// shows whole, the library without a scroll bar of its own, in a full-height window and a
+// half-width one. A picture of each.
+QString PbrSmokeTest::checkPanelSizes() {
+    QDockWidget* dock = m_window->viewportFiltersDock();
+    auto* list = dock->findChild<QListWidget*>();
+    if (list == nullptr) {
+        return QStringLiteral("the Viewport Filters panel has no matcap library");
+    }
+    const QSize savedSize = m_window->size();
+    const bool savedMaximised = m_window->isMaximized();
+    if (savedMaximised) {
+        m_window->showNormal();
+    }
+    const auto settle = [] {
+        for (int i = 0; i < 20; ++i) {
+            QCoreApplication::processEvents();
+        }
+    };
+    struct Target {
+        int width;
+        int height;
+        const char* name;
+    };
+    const Target targets[] = {{1280, 690, "1920 x 1080 at 150 %"},
+                              {640, 690, "half of 1920 x 1080 at 150 %"}};
+    QString failure;
+    for (const Target& target : targets) {
+        const QSize frame = m_window->frameGeometry().size() - m_window->size();
+        m_window->resize(QSize(target.width, target.height) - frame);
+        settle();
+        dock->raise();
+        list->scrollToItem(list->item(0)); // the library itself never scrolls; the panel may
+        settle();
+        int whole = 0;
+        for (int i = 0; i < list->count(); ++i) {
+            whole += list->viewport()->rect().contains(list->visualItemRect(list->item(i))) ? 1 : 0;
+        }
+        m_log << QStringLiteral("panel at %1: %2 of %3 matcaps whole, library %4 x %5")
+                     .arg(QString::fromLatin1(target.name))
+                     .arg(whole)
+                     .arg(list->count())
+                     .arg(list->width())
+                     .arg(list->height());
+        if (failure.isEmpty() && (whole != list->count() || list->verticalScrollBar()->maximum() > 0)) {
+            failure = QStringLiteral("at %1 only %2 of %3 matcaps show without scrolling")
+                          .arg(QString::fromLatin1(target.name))
+                          .arg(whole)
+                          .arg(list->count());
+        }
+        if (QScreen* screen = m_window->screen()) {
+            screen->grabWindow(m_window->winId())
+                .save(QDir(m_outputDirectory)
+                          .filePath(QStringLiteral("viewport_filters_panel_%1x%2.png")
+                                        .arg(target.width)
+                                        .arg(target.height)));
+        }
+    }
+    m_window->resize(savedSize);
+    if (savedMaximised) {
+        m_window->showMaximized();
+    }
+    settle();
+    return failure;
 }
 
 } // namespace cumadh::app

@@ -9,6 +9,11 @@
 // stream of its own), lit as the default clay matcap is lit (render/matcap.cpp, Clay), so
 // it reads as faceted clay whichever matcap is chosen.
 //
+// Built twice (render/CMakeLists.txt): with CUMADH_NORMALS, for a frame with a viewport filter
+// on (ADR-035), it also writes the normal it shades with, in view space and encoded as
+// n * 0.5 + 0.5, to a second colour attachment: the facet's in Flat, the interpolated one
+// (turned towards the viewer on a back face) otherwise.
+//
 // The freeze overlay (MUDBOX_PARITY §7 "frozen shown as blue overlay with adjustable
 // opacity"; ADR-014): frozen surface is tinted blue in proportion to its mask value and
 // darkened in diagonal stripes, so it never reads by colour alone
@@ -28,6 +33,9 @@ layout(location = 0) in vec3 viewNormal;
 layout(location = 1) in float freeze;
 layout(location = 2) in vec3 viewAxesPosition;
 layout(location = 0) out vec4 outColor;
+#ifdef CUMADH_NORMALS
+layout(location = 1) out vec4 outNormal;
+#endif
 
 const vec3 kFreezeBlue = vec3(0.18, 0.36, 0.95); // display (sRGB-encoded) colour
 const float kFreezeTint = 0.7;    // how far a fully frozen, fully opaque overlay moves to blue
@@ -60,16 +68,17 @@ vec3 clay(vec3 n) {
 
 void main() {
     vec3 color;
+    vec3 n;
     if (pc.freezeOverlay.z > 0.5) {
         // Screen x runs along view +x and screen y (down) along view -y, so dy x dx faces the
         // camera on either side of the triangle.
         vec3 facet = cross(dFdy(viewAxesPosition), dFdx(viewAxesPosition));
         float facetLength = length(facet);
-        vec3 n = facetLength > 1e-20 ? facet / facetLength : vec3(0.0, 0.0, 1.0);
+        n = facetLength > 1e-20 ? facet / facetLength : vec3(0.0, 0.0, 1.0);
         color = linearToSrgb(clamp(clay(n), 0.0, 1.0)); // display colours, as the matcap holds
     } else {
         float len = length(viewNormal);
-        vec3 n = len > 1e-8 ? viewNormal / len : vec3(0.0, 0.0, 1.0);
+        n = len > 1e-8 ? viewNormal / len : vec3(0.0, 0.0, 1.0);
         // The inside of an open mesh is shaded like the outside.
         if (!gl_FrontFacing) {
             n = -n;
@@ -78,6 +87,9 @@ void main() {
         vec2 uv = vec2(n.x, -n.y) * 0.495 + 0.5;
         color = texture(matcap, uv).rgb;
     }
+#ifdef CUMADH_NORMALS
+    outNormal = vec4(n * 0.5 + 0.5, 1.0);
+#endif
     float amount = clamp(freeze, 0.0, 1.0) * pc.freezeOverlay.x;
     if (amount > 0.0) {
         color = mix(color, kFreezeBlue, amount * kFreezeTint);
