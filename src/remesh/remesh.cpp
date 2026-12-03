@@ -302,10 +302,13 @@ uint64_t estimateRemeshBytes(uint64_t triangles, const RemeshOptions& options) {
     // 0.6 kB a triangle QuadriFlow solves on, with no fixed part worth the name. Each term is
     // rounded up by a quarter or more, so the estimate is 18-37 % above every peak measured
     // from 2 000 quads up (7.6 GiB measured at 200 000 quads on 2 M triangles, 9.8 GiB
-    // estimated); the source term covers the triangulated copy and the decimation's quadrics.
+    // estimated); the source term covers the triangulated copy and the decimation's quadrics,
+    // and since the remesh rework most likely the cage fit's search structure over the full
+    // piece (cage_fit.h; not measured stage by stage): the peak at 20 000 quads on 2 M triangles rose from 816 to 1 309 MiB, about
+    // 260 B a source triangle, so the term went from 64 to 352 B (1 670 MiB estimated, 28 % above).
     constexpr uint64_t kBytesPerTargetQuad = 44'000;
     constexpr uint64_t kBytesPerSolvedTriangle = 800;
-    constexpr uint64_t kBytesPerSourceTriangle = 64;
+    constexpr uint64_t kBytesPerSourceTriangle = 352;
     constexpr uint64_t kFixedBytes = 8u << 20;
     const uint64_t target = std::max<uint32_t>(options.targetFaces, 4);
     // Pre-coarsening as run() does it (symmetry halves both the target and the triangles, so
