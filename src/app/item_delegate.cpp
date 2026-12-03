@@ -2,6 +2,7 @@
 
 #include "app/check_indicator.h"
 #include "app/colour_contrast.h"
+#include "app/colour_theme.h"
 
 #include <QAbstractItemView>
 #include <QApplication>
@@ -64,9 +65,18 @@ void ItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& option,
     item.state &= ~QStyle::State_HasFocus; // this delegate draws the focus frame
 
     if (selected) {
-        background = selectionFill(item.palette, group);
-        const QColor text = selectionText(background);
+        // Calm (UI overhaul P10): a muted tint with the view's own text colour on it, and a bar in
+        // the accent at the row's start as the 3:1 indicator, so the selection is a shape as well as
+        // a colour and the eye has somewhere to rest.
+        const QColor base = item.palette.color(group, QPalette::Base);
+        const QColor text = item.palette.color(group, QPalette::Text);
+        background = calmFill(item.palette, group, QPalette::Base, QPalette::Text);
         painter->fillRect(item.rect, background);
+        if (index.column() == 0) {
+            painter->fillRect(
+                QRect(item.rect.left(), item.rect.top(), kSelectionBarWidth, item.rect.height()),
+                accentIndicator(item.palette, group, {base, background}));
+        }
         // Let the style draw the rest as an unselected, unhovered cell in the chosen
         // text colour: its own selection and hover fills would cover this one.
         item.state &= ~(QStyle::State_Selected | QStyle::State_MouseOver);
@@ -85,7 +95,7 @@ void ItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& option,
         // Over the style's box: this delegate's own (see the header).
         const QRect check = style->subElementRect(QStyle::SE_ItemViewItemCheckIndicator, &item, widget);
         drawCheckIndicator(painter, check, item.checkState, viewPalette.color(group, QPalette::Base),
-                           viewPalette.color(group, QPalette::Text), background);
+                           viewPalette.color(group, QPalette::Text), selectionFill(viewPalette, group));
     }
 
     if (state & QStyle::State_HasFocus) {

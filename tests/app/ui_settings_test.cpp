@@ -18,6 +18,7 @@
 
 #include <bit>
 #include <cstdint>
+#include <utility>
 #include <vector>
 
 using namespace cumadh::app;
@@ -138,6 +139,47 @@ TEST_CASE("Colour theme: the fallback palettes meet WCAG 2.2 AA", "[ui-settings]
                             palette.color(QPalette::Disabled, QPalette::Window)) >= 4.5);
         const bool dark = relativeLuminance(palette.color(QPalette::Window)) < 0.2;
         CHECK(dark == (scheme == Qt::ColorScheme::Dark));
+    }
+}
+
+TEST_CASE("Colour theme: the calm selection keeps 4.5:1 text and a 3:1 indicator", "[ui-settings]") {
+    // The shipped fallback palettes, and the accents a system theme can bring: a saturated red,
+    // a yellow of high contrast, a pale one and a near-black one, on both backgrounds.
+    struct Case {
+        QPalette palette;
+        const char* name;
+    };
+    std::vector<Case> cases;
+    for (const Qt::ColorScheme scheme : {Qt::ColorScheme::Light, Qt::ColorScheme::Dark}) {
+        const char* schemeName = scheme == Qt::ColorScheme::Dark ? "dark" : "light";
+        cases.push_back({fallbackPalette(scheme), schemeName});
+        for (const QColor accent :
+             {QColor(0xe8, 0x11, 0x23), QColor(0xff, 0xff, 0x00), QColor(0xf2, 0xf2, 0xff),
+              QColor(0x05, 0x05, 0x20), QColor(0x00, 0x78, 0xd4)}) {
+            QPalette palette = fallbackPalette(scheme);
+            palette.setColor(QPalette::Highlight, accent);
+            cases.push_back({palette, schemeName});
+        }
+    }
+    for (const Case& c : cases) {
+        for (const QPalette::ColorGroup group : {QPalette::Active, QPalette::Inactive}) {
+            const std::pair<QPalette::ColorRole, QPalette::ColorRole> surfaces[] = {
+                {QPalette::Base, QPalette::Text}, {QPalette::Window, QPalette::WindowText}};
+            for (const auto& [background, text] : surfaces) {
+                const QColor base = c.palette.color(group, background);
+                const QColor accent = c.palette.color(group, QPalette::Highlight);
+                INFO(c.name << ", accent " << accent.name().toStdString() << " on "
+                            << base.name().toStdString());
+                const QColor tint = calmFill(c.palette, group, background, text);
+                CHECK(contrastRatio(c.palette.color(group, text), tint) >= 4.5);
+                // A tint, never the accent itself.
+                CHECK(tint != accent);
+                CHECK(contrastRatio(tint, base) <= kCalmTintMostContrast);
+                const QColor indicator = accentIndicator(c.palette, group, {base, tint});
+                CHECK(contrastRatio(indicator, base) >= 3.0);
+                CHECK(contrastRatio(indicator, tint) >= 3.0);
+            }
+        }
     }
 }
 

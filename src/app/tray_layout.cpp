@@ -6,9 +6,12 @@
 
 namespace cumadh::app {
 
-TrayLayout::TrayLayout(QWidget* parent, int minColumns, int maxColumns)
+TrayLayout::TrayLayout(QWidget* parent, int minColumns, int maxColumns, int preferredColumns)
     : QLayout(parent), m_minColumns(std::max(1, minColumns)),
-      m_maxColumns(std::max(m_minColumns, maxColumns)), m_columns(m_maxColumns) {}
+      m_maxColumns(std::max(m_minColumns, maxColumns)),
+      m_preferredColumns(preferredColumns > 0 ? std::clamp(preferredColumns, m_minColumns, m_maxColumns)
+                                              : m_maxColumns),
+      m_columns(m_maxColumns) {}
 
 TrayLayout::~TrayLayout() {
     while (QLayoutItem* item = takeAt(0)) {
@@ -55,12 +58,16 @@ int TrayLayout::columnsFor(int width) const {
     const QMargins m = contentsMargins();
     const int inner = width - m.left() - m.right();
     const int fit = c.width() > 0 ? (inner + gap) / (c.width() + gap) : m_maxColumns;
-    return std::clamp(fit, m_minColumns, m_maxColumns);
+    // Balanced: the fewest rows that fit, then the fewest columns that keep those rows, so 18 tiles
+    // in a width for 17 sit nine and nine, not 17 and one.
+    const int widest = std::clamp(fit, m_minColumns, m_maxColumns);
+    const int rows = (count() + widest - 1) / std::max(1, widest);
+    return rows > 0 ? std::clamp((count() + rows - 1) / rows, m_minColumns, m_maxColumns) : widest;
 }
 
 int TrayLayout::heightForWidth(int width) const { return sizeFor(columnsFor(width)).height(); }
 
-QSize TrayLayout::sizeHint() const { return sizeFor(m_maxColumns); }
+QSize TrayLayout::sizeHint() const { return sizeFor(m_preferredColumns); }
 
 QSize TrayLayout::minimumSize() const { return {sizeFor(m_minColumns).width(), sizeFor(m_columns).height()}; }
 

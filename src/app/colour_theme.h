@@ -18,9 +18,12 @@
 // so the model's shading, the freeze and stencil overlays and the golden images do not
 // change with the interface.
 
+#include <QColor>
 #include <QPalette>
 #include <QString>
 #include <Qt>
+
+#include <initializer_list>
 
 namespace cumadh::app {
 
@@ -45,5 +48,26 @@ bool colourThemeFallbackActive();
 // text 4.5:1 or more against its background in every active and inactive role, the
 // selection's text against the selection likewise, and the selection 3:1 against the base.
 QPalette fallbackPalette(Qt::ColorScheme scheme);
+
+// Calm selection and active state (UI overhaul P10): a selected list row or an active tool tile
+// is a muted tint of the accent with the ordinary text colour on it, marked by a bar or border in
+// the accent (a shape, so not by colour alone), not a full saturated fill with inverted text.
+//
+// The tint: `background` (a palette role: Base for lists, Window for tiles) mixed with the
+// palette's Highlight, as strongly as keeps `text` (a role) at 4.5:1 or more on it. Never more
+// than kCalmTintShare of the accent, so it stays a tint.
+inline constexpr double kCalmTintShare = 0.25;
+// ...and it stays faint: at most this contrast with the background it tints (the indicator carries
+// the 3:1, the tint only says "this row" softly).
+inline constexpr double kCalmTintMostContrast = 2.0;
+QColor calmFill(const QPalette& palette, QPalette::ColorGroup group, QPalette::ColorRole background,
+                QPalette::ColorRole text);
+
+// The accent for a selection bar or an active border: Highlight, made darker or lighter only as far
+// as needed to reach 3:1 against every colour in `against` (the surroundings it sits on and next
+// to). Where no hue can (the accent against a pair of colours far apart), black or white, whichever
+// does better.
+QColor accentIndicator(const QPalette& palette, QPalette::ColorGroup group,
+                       std::initializer_list<QColor> against);
 
 } // namespace cumadh::app

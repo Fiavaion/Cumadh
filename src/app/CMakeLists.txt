@@ -219,6 +219,8 @@ add_executable(cumadh
   item_delegate.h
   layout_checks.h
   layout_checks.cpp
+  tool_tile.h
+  tool_tile.cpp
   tray_layout.h
   tray_layout.cpp
   item_delegate.cpp

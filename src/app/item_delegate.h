@@ -7,11 +7,13 @@
 //
 // Some styles mark the selection with a fill barely different from the background:
 // Windows 11 draws #f5f5f5 on #ffffff (1.09:1), the same as its hover fill, and #393939
-// on #2d2d2d (1.19:1) in the dark scheme. This delegate fills a selected cell with the
-// palette's Highlight colour instead, made darker or lighter only when needed to reach
-// 3:1 against the view's Base colour, and draws its text in black or white, whichever
-// reaches 4.5:1 on that fill. Unselected cells, hover included, are left to the style,
-// so hover stays faint and clearly different from the selection.
+// on #2d2d2d (1.19:1) in the dark scheme. A selected row is drawn here as a calm tint of
+// the palette's Highlight over Base (calmFill, colour_theme.h: the view's own text colour
+// stays at 4.5:1 on it) with a bar in the accent at the row's start, held to 3:1 against Base
+// and the tint (accentIndicator). The bar is the indicator, a shape not only a colour, and the
+// tint is no stronger than the hover fill needs to be told from. Unselected cells, hover
+// included, are left to the style. (UI overhaul P10: the full saturated bar shouted with the
+// active tool and the slider.)
 //
 // A check box in a selected cell is drawn by the delegate with Cumadh's indicator
 // (check_indicator.h) from the view's colours before the selection: on the view's Base
@@ -54,6 +56,8 @@ class ItemDelegate final : public QStyledItemDelegate {
     // pixels.
     static constexpr int kFocusFrameWidth = 2;
     static constexpr int kFocusFrameGap = 2;
+    // The selection's bar at the start of a row, in device-independent pixels.
+    static constexpr int kSelectionBarWidth = 3;
 
     void paint(QPainter* painter, const QStyleOptionViewItem& option,
                const QModelIndex& index) const override;

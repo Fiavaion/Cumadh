@@ -1,10 +1,10 @@
 #pragma once
 
-// The Sculpt Tools panel (MUDBOX_PARITY §1 "tool trays", §3): a button per brush. The current
-// brush's settings are the Properties panel's (properties_dock.h). The brush buttons show the
+// The Sculpt Tools panel (MUDBOX_PARITY §1 "tool trays", §3): a tile per brush (tool_tile.h). The current
+// brush's settings are the Properties panel's (properties_dock.h). The brush tiles show the
 // Sculpt menu's actions, so their hotkeys are the hotkey system's (remappable) and the menu and
-// the panel stay in step. Every button is a Tab stop with an accessible name; Space presses a
-// focused button (widget_keys.h).
+// the panel stay in step. Every tile is a Tab stop with an accessible name; Space presses a
+// focused tile (widget_keys.h).
 
 #include "sculpt/ops/brush_op.h"
 

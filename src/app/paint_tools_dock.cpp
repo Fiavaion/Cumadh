@@ -1,18 +1,24 @@
 #include "app/paint_tools_dock.h"
 
+#include "app/alpha_shelf.h"
+#include "app/tool_tile.h"
+#include "app/tray_layout.h"
 #include "app/widget_keys.h"
 
+#include "paint/paint_settings.h"
+
 #include <QAction>
-#include <QGridLayout>
-#include <QToolButton>
+#include <QDir>
 #include <QVBoxLayout>
 
 namespace cumadh::app {
 namespace {
 
-// Two, so the tray (its names are long: "Paint Brush", "Projection") does not hold the
-// panel wider than a half-screen window allows (QA 2026-10; main_window_layout.cpp).
-constexpr std::size_t kButtonColumns = 2;
+// Seven tiles (Paint Mode and the six brushes): one row when wide, balanced over rows as the tray
+// narrows, three to a row at the fewest (tray_layout.h).
+constexpr int kMostButtonColumns = 7;
+constexpr int kFewestButtonColumns = 3;
+constexpr int kPreferredButtonColumns = 4; // what the tray asks the window for
 
 } // namespace
 
@@ -23,24 +29,15 @@ PaintToolsDock::PaintToolsDock(const std::array<QAction*, 6>& brushActions, QAct
     auto* panel = new QWidget(this);
     auto* brushes = new QWidget(panel);
 
-    // Paint Mode, then the brushes (§9's order of the six).
-    auto* buttons = new QGridLayout(brushes);
-    auto* mode = new QToolButton(brushes);
-    mode->setDefaultAction(paintMode);
-    mode->setToolButtonStyle(Qt::ToolButtonTextOnly);
-    mode->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-    mode->setFocusPolicy(Qt::StrongFocus);
-    mode->setAccessibleName(paintMode->text().remove(QLatin1Char('&')));
-    buttons->addWidget(mode, 0, 0, 1, static_cast<int>(kButtonColumns));
+    // Paint Mode (a command, so a text-only tile), then the brushes (§9's order of the six).
+    auto* buttons =
+        new TrayLayout(brushes, kFewestButtonColumns, kMostButtonColumns, kPreferredButtonColumns);
+    buttons->addWidget(new ToolTile(paintMode, QString(), brushes));
+    const QDir thumbnails(QDir(defaultAssetsDirectory()).filePath(QStringLiteral("brush_thumbnails/paint")));
     for (std::size_t k = 0; k < brushActions.size(); ++k) {
-        auto* button = new QToolButton(brushes);
-        button->setDefaultAction(brushActions[k]);
-        button->setToolButtonStyle(Qt::ToolButtonTextOnly);
-        button->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-        button->setFocusPolicy(Qt::StrongFocus);
-        button->setAccessibleName(brushActions[k]->text().remove(QLatin1Char('&')));
-        buttons->addWidget(button, 1 + static_cast<int>(k / kButtonColumns),
-                           static_cast<int>(k % kButtonColumns));
+        const auto id = QString::fromLatin1(paint::paintBrushId(static_cast<paint::PaintBrushKind>(k)));
+        buttons->addWidget(
+            new ToolTile(brushActions[k], thumbnails.filePath(id + QStringLiteral(".png")), brushes));
     }
 
     auto* panelLayout = new QVBoxLayout(panel);

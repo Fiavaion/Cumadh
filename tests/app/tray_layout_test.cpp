@@ -45,3 +45,25 @@ TEST_CASE("The tray reflows from five columns to three as it narrows", "[app][la
     layout->setGeometry(QRect(0, 0, wide.width(), wide.height()));
     CHECK(layout->minimumSize().height() == wide.height());
 }
+
+TEST_CASE("The tray balances its rows and asks for no more width than it prefers", "[app][layout]") {
+    QWidget tray;
+    auto* layout = new cumadh::app::TrayLayout(&tray, 3, 18, 9);
+    for (int i = 0; i < 18; ++i) {
+        auto* button = new QToolButton(&tray);
+        button->setText(QStringLiteral("Contrast"));
+        layout->addWidget(button);
+    }
+    layout->setSpacing(0);
+    layout->setContentsMargins(0, 0, 0, 0);
+    const int cell = layout->sizeHint().width() / 9;
+    // The size hint is nine columns wide, not eighteen.
+    CHECK(layout->sizeHint().width() == 9 * cell);
+    CHECK(layout->heightForWidth(9 * cell) == layout->sizeHint().height());
+    // Room for seventeen or twelve: nine and nine, not seventeen and one.
+    CHECK(layout->columnsFor(17 * cell) == 9);
+    CHECK(layout->columnsFor(12 * cell) == 9);
+    // Room for eighteen: one row. Room for eight: three rows of six.
+    CHECK(layout->columnsFor(18 * cell) == 18);
+    CHECK(layout->columnsFor(8 * cell) == 6);
+}

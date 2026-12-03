@@ -1,11 +1,15 @@
 #include "app/colour_theme.h"
 
+#include "app/colour_contrast.h"
+
 #include <QApplication>
 #include <QColor>
 #include <QEvent>
 #include <QStyleHints>
 #include <QTimer>
 #include <QWidget>
+
+#include <algorithm>
 
 namespace cumadh::app {
 namespace {
@@ -159,6 +163,54 @@ QPalette fallbackPalette(Qt::ColorScheme scheme) {
         palette.setColor(group, QPalette::Accent, c.highlight);
     }
     return palette;
+}
+
+QColor calmFill(const QPalette& palette, QPalette::ColorGroup group, QPalette::ColorRole background,
+                QPalette::ColorRole text) {
+    const QColor base = palette.color(group, background);
+    const QColor accent = palette.color(group, QPalette::Highlight);
+    const QColor ink = palette.color(group, text);
+    constexpr int kSteps = 7; // from kCalmTintShare down to none, in equal steps
+    QColor tint = base;
+    for (int step = 0; step <= kSteps; ++step) {
+        const double share = kCalmTintShare * (kSteps - step) / kSteps;
+        tint = QColor::fromRgbF(base.redF() + (accent.redF() - base.redF()) * share,
+                                base.greenF() + (accent.greenF() - base.greenF()) * share,
+                                base.blueF() + (accent.blueF() - base.blueF()) * share);
+        if (contrastRatio(ink, tint) >= 4.5 && contrastRatio(tint, base) <= kCalmTintMostContrast) {
+            break;
+        }
+    }
+    return tint;
+}
+
+QColor accentIndicator(const QPalette& palette, QPalette::ColorGroup group,
+                       std::initializer_list<QColor> against) {
+    const auto worst = [&against](const QColor& colour) {
+        double lowest = 21.0;
+        for (const QColor& other : against) {
+            lowest = std::min(lowest, contrastRatio(colour, other));
+        }
+        return lowest;
+    };
+    QColor accent = palette.color(group, QPalette::Highlight).toHsl();
+    // Away from the surroundings: darker when black contrasts with them more than white does.
+    double blackTotal = 0.0;
+    double whiteTotal = 0.0;
+    for (const QColor& other : against) {
+        blackTotal += contrastRatio(other, QColor(Qt::black));
+        whiteTotal += contrastRatio(other, QColor(Qt::white));
+    }
+    const float direction = blackTotal >= whiteTotal ? -1.0f : 1.0f;
+    for (int step = 0; step < 20 && worst(accent) < 3.0; ++step) {
+        accent.setHslF(accent.hslHueF(), accent.hslSaturationF(),
+                       std::clamp(accent.lightnessF() + direction * 0.05f, 0.0f, 1.0f));
+    }
+    const QColor result = accent.toRgb();
+    if (worst(result) >= 3.0) {
+        return result;
+    }
+    return worst(QColor(Qt::black)) >= worst(QColor(Qt::white)) ? QColor(Qt::black) : QColor(Qt::white);
 }
 
 } // namespace cumadh::app

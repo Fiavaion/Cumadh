@@ -1,6 +1,8 @@
 #include "app/shell_layout_checks.h"
 
 #include "app/app_settings.h"
+#include "app/colour_contrast.h"
+#include "app/colour_theme.h"
 #include "app/dock_panels.h"
 #include "app/help/tutorial_controller.h"
 #include "app/help/tutorial_dock.h"
@@ -10,17 +12,25 @@
 #include "app/properties/collapsible_section.h"
 #include "app/properties/falloff_section.h"
 #include "app/properties_dock.h"
+#include "app/tool_tile.h"
 
 #include <QAction>
 #include <QApplication>
 #include <QCoreApplication>
+#include <QDir>
 #include <QDockWidget>
 #include <QElapsedTimer>
+#include <QImage>
+#include <QKeySequence>
+#include <QListView>
 #include <QMenu>
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QSettings>
 #include <QTabBar>
+#include <QToolButton>
+
+#include <string_view>
 
 namespace cumadh::app {
 namespace {
@@ -284,6 +294,68 @@ void checkWindowsMenu(MainWindow* window, QStringList& notes, QStringList& failu
     }
 }
 
+// S3's open question: at the default tray height, does the Stamps grid show a whole row of its
+// tiles (None and the 11 stamps) without clipping? Measured at the size the installed app opens at
+// on a 2560 x 1440 screen at 150 %, with the tray at the preset's height.
+void checkStampsRow(MainWindow* window, QStringList& notes, QStringList& failures) {
+    QDockWidget* stamps = dockNamed(window, "dock.stamps");
+    if (stamps == nullptr) {
+        failures << QStringLiteral("shell: no Stamps panel");
+        return;
+    }
+    const QSize saved = window->size();
+    const bool savedMaximised = window->isMaximized();
+    if (savedMaximised) {
+        window->showNormal();
+        settle();
+    }
+    window->resize(1295, 919);
+    settle();
+    window->layoutPresets()->reset(); // the tray at its default height for this window
+    settle();
+    stamps->raise();
+    settle();
+    int whole = 0;
+    int all = 0;
+    int firstRowItems = 0;
+    int firstRowWhole = 0;
+    if (auto* view = stamps->findChild<QListView*>()) {
+        all = view->model()->rowCount();
+        const QRect viewport = view->viewport()->rect();
+        const int firstTop = view->visualRect(view->model()->index(0, 0)).top();
+        for (int row = 0; row < all; ++row) {
+            const QRect item = view->visualRect(view->model()->index(row, 0));
+            const bool inside = viewport.contains(item);
+            whole += inside ? 1 : 0;
+            if (item.top() == firstTop) {
+                ++firstRowItems;
+                firstRowWhole += inside ? 1 : 0;
+            }
+        }
+        notes << QStringLiteral("shell: at 1295 x 919 the tool tray is %1 x %2 and the Stamps grid (%3 x %4) "
+                                "has %5 of %6 tiles whole, its first row %7 of %8")
+                     .arg(stamps->width())
+                     .arg(stamps->height())
+                     .arg(viewport.width())
+                     .arg(viewport.height())
+                     .arg(whole)
+                     .arg(all)
+                     .arg(firstRowWhole)
+                     .arg(firstRowItems);
+    }
+    if (firstRowItems == 0 || firstRowWhole != firstRowItems) {
+        failures << QStringLiteral("shell: at 1295 x 919 the Stamps grid does not show a whole first row "
+                                   "(%1 of %2 tiles)")
+                        .arg(firstRowWhole)
+                        .arg(firstRowItems);
+    }
+    window->resize(saved);
+    if (savedMaximised) {
+        window->showMaximized();
+    }
+    settle();
+}
+
 void checkRoundTrip(MainWindow* window, QStringList& notes, QStringList& failures) {
     HotkeyManager* hotkeys = window->hotkeys();
     QAction* save = hotkeys->action(QStringLiteral("window.saveLayoutAsCustom"));
@@ -389,9 +461,143 @@ void checkShellLayout(MainWindow* window, QStringList& notes, QStringList& failu
         window->resize(saved);
         settle();
     }
+    checkStampsRow(window, notes, failures);
     checkRoundTrip(window, notes, failures);
     window->layoutPresets()->reset(); // the Sculpting preset, for the checks after these
     settle();
+}
+
+void checkToolTiles(MainWindow* window, const QString& outputDirectory, const QString& scheme,
+                    QStringList& notes, QStringList& failures) {
+    const QString where = QStringLiteral("tool tiles (%1)").arg(scheme);
+    struct Tray {
+        const char* dock;
+        int tiles;
+        QString file;
+    };
+    // The tray tab in front now, to bring it back after the other has been looked at.
+    QDockWidget* front = nullptr;
+    for (const char* name : {"dock.sculptTools", "dock.paintTools", "dock.stamps", "dock.stencils",
+                             "dock.brushPresets", "dock.material"}) {
+        QDockWidget* dock = dockNamed(window, name);
+        if (front == nullptr && dock != nullptr && panelOnScreen(dock)) {
+            front = dock;
+        }
+    }
+    const Tray trays[] = {{"dock.sculptTools", 18, QStringLiteral("tray_sculpt_%1.png")},
+                          {"dock.paintTools", 7, QStringLiteral("tray_paint_%1.png")}};
+    for (const Tray& tray : trays) {
+        QDockWidget* dock = dockNamed(window, tray.dock);
+        if (dock == nullptr) {
+            failures << QStringLiteral("%1: no %2").arg(where, QString::fromLatin1(tray.dock));
+            continue;
+        }
+        dock->raise();
+        settle();
+        const QList<ToolTile*> tiles = dock->findChildren<ToolTile*>();
+        int withImage = 0;
+        int checkedTiles = 0;
+        int withHotkeyTip = 0;
+        for (ToolTile* tile : tiles) {
+            const bool isCommand = tile->defaultAction()->objectName() == QStringLiteral("paint.mode");
+            withImage += tile->hasThumbnail() ? 1 : 0;
+            if (!tile->hasThumbnail() && !isCommand) {
+                failures
+                    << QStringLiteral("%1: '%2' has no thumbnail loaded").arg(where, tile->accessibleName());
+            }
+            // The tip: name, the hotkey as it is now (here after a remap and back), one line.
+            QAction* action = tile->defaultAction();
+            const QKeySequence saved = action->shortcut();
+            const QKeySequence remapped(QStringLiteral("Ctrl+Alt+Shift+F9"));
+            action->setShortcut(remapped);
+            QCoreApplication::processEvents();
+            const QString tip = tile->toolTip();
+            action->setShortcut(saved);
+            QCoreApplication::processEvents();
+            const bool tipOk = tip.contains(remapped.toString(QKeySequence::NativeText)) &&
+                               tip.contains(tile->accessibleName()) && tip.contains(QLatin1Char('\n')) &&
+                               tile->toolTip().contains(saved.toString(QKeySequence::NativeText));
+            withHotkeyTip += tipOk ? 1 : 0;
+            if (!tipOk) {
+                failures
+                    << QStringLiteral("%1: '%2' tooltip is '%3'").arg(where, tile->accessibleName(), tip);
+            }
+            if (tile->focusPolicy() != Qt::StrongFocus || tile->accessibleName().isEmpty()) {
+                failures << QStringLiteral("%1: '%2' is not a Tab stop with a name").arg(where, tile->text());
+            }
+            checkedTiles += tile->isChecked() ? 1 : 0;
+        }
+        notes << QStringLiteral("%1: %2 has %3 tiles (%6 x %7 each, tray %8 x %9), %4 with an image, %5 with "
+                                "a live-hotkey tooltip")
+                     .arg(where, QString::fromLatin1(tray.dock))
+                     .arg(tiles.size())
+                     .arg(withImage)
+                     .arg(withHotkeyTip)
+                     .arg(tiles.isEmpty() ? 0 : tiles.first()->width())
+                     .arg(tiles.isEmpty() ? 0 : tiles.first()->height())
+                     .arg(dock->width())
+                     .arg(dock->height());
+        if (tiles.size() != tray.tiles || withHotkeyTip != tiles.size()) {
+            failures << QStringLiteral("%1: %2 has %3 tiles (want %4), %5 with a tooltip naming the hotkey")
+                            .arg(where, QString::fromLatin1(tray.dock))
+                            .arg(tiles.size())
+                            .arg(tray.tiles)
+                            .arg(withHotkeyTip);
+        }
+        if (!outputDirectory.isEmpty()) {
+            dock->grab().save(QDir(outputDirectory).filePath(tray.file.arg(scheme)));
+        }
+
+        // The active tile as drawn: its border against the window and the tint, the label on it.
+        for (ToolTile* tile : tiles) {
+            if (!tile->isChecked() || tile->defaultAction()->objectName() == QStringLiteral("paint.mode")) {
+                continue;
+            }
+            const QPixmap pixmap = tile->grab();
+            const QImage image = pixmap.toImage();
+            const double ratio = pixmap.devicePixelRatio();
+            const auto at = [&](int x, int y) {
+                return QColor(image.pixel(static_cast<int>(x * ratio), static_cast<int>(y * ratio)));
+            };
+            const QColor border = at(0, tile->height() / 2);
+            const QColor tint = at(ToolTile::kImageSize / 8 + 2, tile->height() - 3);
+            const QColor outside = tile->palette().color(QPalette::Window);
+            const QColor text = tile->palette().color(QPalette::WindowText);
+            const double borderOnWindow = contrastRatio(border, outside);
+            const double borderOnTint = contrastRatio(border, tint);
+            const double textOnTint = contrastRatio(text, tint);
+            notes << QStringLiteral(
+                         "%1: active %2 border %3 on window %4 = %5:1, on tint %6 = %7:1, text on tint "
+                         "%8:1")
+                         .arg(where, tile->accessibleName(), border.name(), outside.name())
+                         .arg(borderOnWindow, 0, 'f', 2)
+                         .arg(tint.name())
+                         .arg(borderOnTint, 0, 'f', 2)
+                         .arg(textOnTint, 0, 'f', 2);
+            if (borderOnWindow < 3.0 || borderOnTint < 3.0 || textOnTint < 4.5) {
+                failures
+                    << QStringLiteral("%1: the active tile needs a 3:1 border and 4.5:1 text").arg(where);
+            }
+            break;
+        }
+        if (checkedTiles != 1 && std::string_view(tray.dock) == "dock.sculptTools") {
+            failures << QStringLiteral("%1: %2 tiles are active, not 1").arg(where).arg(checkedTiles);
+        }
+    }
+
+    if (front != nullptr) {
+        front->raise();
+        settle();
+    }
+
+    // A tile whose image is missing is a text-only tile of the same size, not blank, no crash.
+    QAction missingAction(QStringLiteral("Missing"));
+    missingAction.setStatusTip(QStringLiteral("A line"));
+    ToolTile missing(&missingAction, QStringLiteral("no/such/image.png"), nullptr);
+    ToolTile reference(&missingAction, QString(), nullptr);
+    if (missing.hasThumbnail() || missing.sizeHint() != reference.sizeHint() || missing.toolTip().isEmpty()) {
+        failures << QStringLiteral("%1: a tile with a missing image is not the text-only tile").arg(where);
+    }
 }
 
 } // namespace cumadh::app

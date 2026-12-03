@@ -6,8 +6,8 @@
 // channel, its own options) are the Properties panel's in paint mode (properties_dock.h).
 // Projection paints the active stencil's image.
 //
-// The brush buttons and Paint Mode show the Paint menu's actions, so their hotkeys are the
-// hotkey system's (remappable). Every button is a Tab stop with an accessible name.
+// The brush tiles and Paint Mode show the Paint menu's actions, so their hotkeys are the
+// hotkey system's (remappable). Every tile is a Tab stop with an accessible name.
 
 #include <QDockWidget>
 

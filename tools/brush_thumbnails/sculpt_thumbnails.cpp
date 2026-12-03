@@ -38,26 +38,49 @@ enum class Relief {
     Flat,       // only the gentle dome every patch has
     Bumps,      // an egg-crate of round lumps
     FaintBumps, // the same, low: detail for Contrast to exaggerate
-    Lumps,      // raised lumps on flat ground, for Scrape to shave off (it leaves hollows alone)
-    Pits,       // dimples in flat ground, for Fill to fill (it leaves high points alone)
-    Grain,      // fine irregular grain, a few quads across: what Smooth visibly relaxes in one stroke
+    Mound,      // one round hill in flat ground, for Scrape to shave (it leaves hollows alone) and
+                // for Smear to drag
+    Crater,     // one round hollow in flat ground, for Fill to fill (it leaves high points alone)
+    Grain,      // random grain, a few quads across: what Smooth visibly relaxes in one stroke
     FaintGrain, // the same, low: detail for Amplify (which works on the difference from smoothed)
-    Ridges,     // parallel ridges along Z (upright on screen), for Pinch to draw together
+    Crest,      // one broad rounded ridge along Z (upright on screen), for Pinch to draw to a crest
 };
 
 constexpr float kTwoPi = 2.0f * std::numbers::pi_v<float>;
 
-// Three crossing waves of near periods: an irregular, noise-like grain without a generator.
-float grain(float x, float z) {
-    return std::sin(kTwoPi * (0.80f * x + 0.60f * z) / 0.100f) +
-           std::sin(kTwoPi * (-0.50f * x + 0.87f * z) / 0.118f) +
-           std::sin(kTwoPi * (0.20f * x - 0.98f * z) / 0.088f);
+// A pseudo-random value in [-1, 1] for the lattice point (i, j): an integer hash, so the grain is
+// the same on every machine and run.
+float lattice(int i, int j) {
+    uint32_t h = static_cast<uint32_t>(i) * 0x9E3779B1u ^ static_cast<uint32_t>(j) * 0x85EBCA77u;
+    h ^= h >> 15;
+    h *= 0x2C1B3C6Du;
+    h ^= h >> 12;
+    h *= 0x297A2D39u;
+    h ^= h >> 15;
+    return static_cast<float>(h & 0xFFFFu) / 32767.5f - 1.0f;
 }
 
-// Round lumps in every other cell of a 0.30 grid, 0 between them and 1 at their tops.
-float lump(float x, float z) {
-    return std::max(0.0f, std::sin(kTwoPi * x / 0.30f) * std::sin(kTwoPi * z / 0.30f));
+// Smooth value noise on a lattice of `cell`: random hills and hollows with no regular direction.
+float valueNoise(float x, float z, float cell) {
+    const float u = x / cell;
+    const float v = z / cell;
+    const float fu = std::floor(u);
+    const float fv = std::floor(v);
+    const float a = u - fu;
+    const float b = v - fv;
+    const float sa = a * a * (3.0f - 2.0f * a);
+    const float sb = b * b * (3.0f - 2.0f * b);
+    const int i = static_cast<int>(fu);
+    const int j = static_cast<int>(fv);
+    const float top = lattice(i, j) + (lattice(i + 1, j) - lattice(i, j)) * sa;
+    const float bottom = lattice(i, j + 1) + (lattice(i + 1, j + 1) - lattice(i, j + 1)) * sa;
+    return top + (bottom - top) * sb;
 }
+
+// Two octaves of it: grain a few quads across with a little larger unevenness under it.
+float grain(float x, float z) { return valueNoise(x, z, 0.09f) + 0.5f * valueNoise(x + 3.7f, z - 1.9f, 0.047f); }
+
+float gaussian(float x, float z, float spread) { return std::exp(-(x * x + z * z) / (spread * spread)); }
 
 float reliefHeight(Relief relief, float x, float z) {
     // The dome: a slight rise towards the middle, so the light varies across the tile.
@@ -67,11 +90,11 @@ float reliefHeight(Relief relief, float x, float z) {
     case Relief::Bumps: return dome + 0.026f * std::sin(kTwoPi * x / 0.26f) * std::sin(kTwoPi * z / 0.26f);
     case Relief::FaintBumps:
         return dome + 0.010f * std::sin(kTwoPi * x / 0.20f) * std::sin(kTwoPi * z / 0.20f);
-    case Relief::Lumps: return dome + 0.032f * lump(x, z);
-    case Relief::Pits: return dome - 0.032f * lump(x, z);
-    case Relief::Grain: return dome + 0.0080f * grain(x, z);
-    case Relief::FaintGrain: return dome + 0.0018f * grain(x, z);
-    case Relief::Ridges: return dome + 0.014f * std::cos(kTwoPi * x / 0.18f);
+    case Relief::Mound: return dome + 0.200f * gaussian(x, z, 0.34f);
+    case Relief::Crater: return dome - 0.200f * gaussian(x, z, 0.34f);
+    case Relief::Grain: return dome + 0.0090f * grain(x, z);
+    case Relief::FaintGrain: return dome + 0.0020f * grain(x, z);
+    case Relief::Crest: return dome + 0.110f * gaussian(x, 0.0f, 0.30f);
     }
     return dome;
 }
@@ -175,21 +198,30 @@ Recipe recipeFor(BrushKind kind) {
         // One drag upwards from the middle: the latched surface follows the cursor.
         return stroke(Relief::Flat, pathStroke({0.50f, 0.68f}, {0.52f, 0.42f}, 0.0f, false), 120.0f, 100.0f);
     case BrushKind::Pinch:
-        // Down the middle, along the ridges: the ridges either side are drawn in to the line.
-        return stroke(Relief::Ridges, pathStroke({0.50f, 0.04f}, {0.50f, 0.96f}, 0.0f, true), 100.0f, 100.0f);
+        // Down the middle of a broad ridge: the surface either side is drawn in to the line.
+        return stroke(Relief::Crest, pathStroke({0.50f, 0.04f}, {0.50f, 0.96f}, 0.0f, true), 100.0f, 100.0f);
     case BrushKind::Flatten: return stroke(Relief::Bumps, sCurveStroke(), 84.0f, 100.0f);
     case BrushKind::Foamy: return stroke(Relief::Flat, sCurveStroke(), 44.0f, 60.0f);
     case BrushKind::Spray: return stroke(Relief::Flat, sCurveStroke(), 64.0f, 100.0f);
     case BrushKind::Repeat: return stroke(Relief::Flat, sCurveStroke(), 34.0f, 100.0f);
     case BrushKind::Imprint: return stroke(Relief::Flat, clickStroke({0.5f, 0.5f}), 150.0f, 100.0f);
     case BrushKind::Wax: return stroke(Relief::Flat, sCurveStroke(), 40.0f, 100.0f);
-    case BrushKind::Scrape: return stroke(Relief::Lumps, sCurveStroke(), 84.0f, 100.0f);
-    case BrushKind::Fill: return stroke(Relief::Pits, sCurveStroke(), 84.0f, 100.0f);
+    case BrushKind::Scrape:
+        // From the side to the middle of a hill: that half is shaved down to the surface under the
+        // brush, the other half stands.
+        return stroke(Relief::Mound, pathStroke({0.06f, 0.50f}, {0.52f, 0.50f}, 0.0f, false), 56.0f, 100.0f);
+    case BrushKind::Fill:
+        // From the side to the middle of a hollow: that half is built up to the surface under the
+        // brush, the other half stays hollow.
+        return stroke(Relief::Crater, pathStroke({0.06f, 0.50f}, {0.52f, 0.50f}, 0.0f, false), 56.0f, 100.0f);
     case BrushKind::Knife: return stroke(Relief::Flat, sCurveStroke(), 20.0f, 100.0f);
     case BrushKind::Smear:
-        // One drag sideways: the latched lumps slide along the surface after the cursor.
-        return stroke(Relief::Bumps, pathStroke({0.36f, 0.52f}, {0.62f, 0.48f}, 0.0f, false), 110.0f, 100.0f);
-    case BrushKind::Bulge: return stroke(Relief::Bumps, sCurveStroke(), 50.0f, 70.0f);
+        // One drag sideways across a hill: the latched skin slides along the surface after the
+        // cursor, leaving the hill pulled out into a streak.
+        return stroke(Relief::Mound, pathStroke({0.40f, 0.50f}, {0.64f, 0.50f}, 0.0f, false), 90.0f, 100.0f);
+    case BrushKind::Bulge:
+        // A short stroke with a big brush on flat ground: a broad swelling, not a ridge.
+        return stroke(Relief::Flat, pathStroke({0.26f, 0.62f}, {0.74f, 0.38f}, 0.0f, true), 100.0f, 90.0f);
     case BrushKind::Amplify: return stroke(Relief::FaintGrain, sCurveStroke(), 64.0f, 100.0f, 1);
     case BrushKind::Contrast: return stroke(Relief::FaintBumps, sCurveStroke(), 50.0f, 100.0f);
     case BrushKind::Freeze: return stroke(Relief::Flat, sCurveStroke(), 36.0f, 100.0f);

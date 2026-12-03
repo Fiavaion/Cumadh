@@ -68,9 +68,10 @@ Keeps MUDBOX_PARITY §1 to the letter, and adds the patterns above where §1 is 
 - **Bottom tray** (full width under the viewport), tabs on top: **Sculpt Tools**, **Paint
   Tools**, **Stamps**, **Stencils**, **Brush Presets**, **Materials** (Falloff was here in the
   first draft; from S2 its curve editor lives in Properties, so the tray has no Falloff tab). Tools are
-  icon + label tiles in one row that scrolls sideways; libraries are thumbnail grids with a
-  search box, Favourites and Recent first. The tray's height is one row of tiles (about
-  110 px), resizable.
+  icon + label tiles; libraries are thumbnail grids with a search box, Favourites and Recent
+  first. The tray is resizable. As built (S4b): the 18 sculpt tiles sit in one row from about
+  1300 px of tray width and in balanced rows (nine and nine) below that, so every brush stays in
+  view without scrolling (the 640 x 690 narrow-window check needs all 18 visible).
 - **Right column, top: Properties**, the active tool's settings and only those, in collapsible
   sections: *Brush* (size, strength, spacing, steady stroke, smoothing), *Stamp* (thumbnail
   button + its options), *Stencil* (thumbnail button + options), *Falloff* (curve thumbnail +

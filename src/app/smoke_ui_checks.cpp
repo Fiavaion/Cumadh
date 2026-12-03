@@ -219,10 +219,11 @@ void checkHotkeyImport(MainWindow* window, QStringList& failures) {
         failures << QStringLiteral("Export Hotkeys that could not write did not say why");
     }
 }
-// What marks the selected row, measured against an unselected row: the row's fill
-// (WCAG 3:1 for a UI indicator; the hover fill is too faint to be mistaken for it) and
-// the command's text on that fill (4.5:1).
+// What marks the selected row, measured against an unselected row: the accent bar at its start
+// (WCAG 3:1 for a UI indicator, UI overhaul P10: the row's fill is a calm tint) and the
+// command's text on the tint (4.5:1).
 struct SelectionContrast {
+    QRgb bar = 0;
     QRgb fill = 0;
     QRgb plain = 0;
     QRgb text = 0;
@@ -254,7 +255,10 @@ SelectionContrast sampleSelection(QTableWidget* table, int selectedRow, int plai
     SelectionContrast result;
     result.fill = fillOf(selectedCell);
     result.plain = fillOf(plainCell);
-    result.fillRatio = contrastRatio(QColor(result.fill), QColor(result.plain));
+    result.bar = image.pixel(scaled(selectedCell.left() + 1), scaled(selectedCell.center().y()));
+    result.fillRatio =
+        contrastRatio(QColor(result.bar),
+                      QColor(image.pixel(scaled(plainCell.left() + 1), scaled(plainCell.center().y()))));
     // The text colour is the pixel inside the letters that differs most from the fill
     // (antialiased edges are in between). The band is inset from the cell's edges so a
     // focus frame is not taken for text.
@@ -278,8 +282,8 @@ SelectionContrast sampleSelection(QTableWidget* table, int selectedRow, int plai
 }
 
 QString describe(const SelectionContrast& c) {
-    return QStringLiteral("fill %1 on %2 = %3:1, text %4 on the fill = %5:1")
-        .arg(QColor(c.fill).name(), QColor(c.plain).name())
+    return QStringLiteral("bar %1 on the plain row = %3:1, tint %2, text %4 on the tint = %5:1")
+        .arg(QColor(c.bar).name(), QColor(c.fill).name())
         .arg(c.fillRatio, 0, 'f', 2)
         .arg(QColor(c.text).name())
         .arg(c.textRatio, 0, 'f', 2);
@@ -326,7 +330,7 @@ QString measureSelection(PreferencesDialog& dialog, const QString& outputDirecto
             .arg(QApplication::style()->name(), scheme, describe(focused), describe(unfocused));
     for (const SelectionContrast* state : {&focused, &unfocused}) {
         if (state->fillRatio < kIndicatorRatio || state->textRatio < kTextRatio) {
-            failures << QStringLiteral("%1: the selection needs a 3:1 fill and 4.5:1 text").arg(note);
+            failures << QStringLiteral("%1: the selection needs a 3:1 bar and 4.5:1 text").arg(note);
             break;
         }
     }
@@ -391,6 +395,7 @@ void checkBothThemes(MainWindow* window, PreferencesDialog& dialog, const QStrin
         }
         notes << QStringLiteral("%1 theme: %2 keyboard-readable labels checked").arg(inEffect).arg(labels);
         notes << measureSelection(dialog, outputDirectory, inEffect, failures);
+        checkToolTiles(window, outputDirectory, inEffect, notes, failures);
         QString checkNote;
         if (const QString failure = checkPlainCheckBox(window, outputDirectory, checkNote);
             !failure.isEmpty()) {

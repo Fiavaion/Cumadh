@@ -1,20 +1,23 @@
 #include "app/brush_dock.h"
 
+#include "app/alpha_shelf.h"
+#include "app/tool_tile.h"
 #include "app/tray_layout.h"
 #include "app/widget_keys.h"
 
 #include <QAction>
-#include <QToolButton>
+#include <QDir>
 #include <QVBoxLayout>
 
 namespace cumadh::app {
 namespace {
 
-// The brush buttons: 18 brushes in rows of up to nine (two rows in the full-width tool tray
-// under the viewport, layout_presets.h); in a narrow window, rows of three (tray_layout.h; QA
-// 2026-10, half-screen windows).
-constexpr int kMostButtonColumns = 9;
+// The brush tiles: all 18 in one row in a wide tool tray under the viewport (layout_presets.h);
+// as it narrows, the tray balances them over more rows, nine to a row at half a screen at 150 %
+// (tray_layout.h; QA 2026-10, half-screen windows), down to three.
+constexpr int kMostButtonColumns = 18;
 constexpr int kFewestButtonColumns = 3;
+constexpr int kPreferredButtonColumns = 9; // what the tray asks the window for
 
 } // namespace
 
@@ -25,16 +28,13 @@ BrushDock::BrushDock(const std::array<QAction*, sculpt::kBrushKindCount>& brushA
     auto* brushes = new QWidget(panel);
 
     // The brushes in §3's order, row by row (Tab follows the same order).
-    auto* buttons = new TrayLayout(brushes, kFewestButtonColumns, kMostButtonColumns);
+    auto* buttons =
+        new TrayLayout(brushes, kFewestButtonColumns, kMostButtonColumns, kPreferredButtonColumns);
+    const QDir thumbnails(QDir(defaultAssetsDirectory()).filePath(QStringLiteral("brush_thumbnails/sculpt")));
     for (std::size_t k = 0; k < brushActions.size(); ++k) {
-        QAction* action = brushActions[k];
-        auto* button = new QToolButton(brushes);
-        button->setDefaultAction(action);
-        button->setToolButtonStyle(Qt::ToolButtonTextOnly);
-        button->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-        button->setFocusPolicy(Qt::StrongFocus); // a Tab stop, pressed with Space
-        button->setAccessibleName(action->text().remove(QLatin1Char('&')));
-        buttons->addWidget(button);
+        const auto id = QString::fromLatin1(sculpt::brushId(static_cast<sculpt::BrushKind>(k)));
+        buttons->addWidget(
+            new ToolTile(brushActions[k], thumbnails.filePath(id + QStringLiteral(".png")), brushes));
     }
 
     auto* panelLayout = new QVBoxLayout(panel);

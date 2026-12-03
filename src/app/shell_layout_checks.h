@@ -17,6 +17,7 @@
 //     before the save goes back to the preset's place on Reset and returns on Custom.
 // The window is left as the Sculpting preset arranges it.
 
+#include <QString>
 #include <QStringList>
 
 class QMainWindow;
@@ -26,6 +27,16 @@ namespace cumadh::app {
 class MainWindow;
 
 void checkShellLayout(MainWindow* window, QStringList& notes, QStringList& failures);
+
+// The Sculpt Tools and Paint Tools tiles in the colour scheme `scheme` (a name for the notes and
+// screenshots; the palette in effect is what is measured): every tile has its image (all but
+// Paint Mode, a command), a tooltip with its name, one line and the hotkey as it is now (checked
+// by remapping and restoring), is a named Tab stop; the active tile's border is 3:1 against the
+// window and its tint and the label 4.5:1 on the tint; a tile with a missing image is the
+// text-only tile. With an output folder the two trays are saved as tray_sculpt_<scheme>.png and
+// tray_paint_<scheme>.png.
+void checkToolTiles(MainWindow* window, const QString& outputDirectory, const QString& scheme,
+                    QStringList& notes, QStringList& failures);
 
 // The visible dock tab labels of `window` that are cut short (narrower than their text), and
 // any dock tab bar set to elide or without scroll buttons; empty when every label is whole.
