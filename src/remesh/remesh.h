@@ -15,8 +15,9 @@
 //      (mesh_pieces.h, ADR-024 amendment "Per piece"): steps 2-4 run per piece
 //      (remesh_piece.h), each piece given its area's share of the target and at least
 //      kMinimumPieceQuads; a piece QuadriFlow fails on (no faces, far fewer than asked, or,
-//      with symmetry, its cut closed) is tried again with twice and four times the quads and
-//      otherwise kept as its triangles. A piece denser than the target needs is decimated
+//      with symmetry, its cut closed) is tried again up to twice, asked for more quads by its
+//      shortfall and kept at no more than 1.25 times its share (mesh_pieces.h retryTarget),
+//      and otherwise kept as its triangles. A piece denser than the target needs is decimated
 //      to RemeshOptions::coarseTrianglesPerQuad triangles per target quad (decimate.h,
 //      ADR-024 amendment "Pre-coarsening"); only steps 3 and 4 see the coarser surface,
 //      reprojection samples the full source.

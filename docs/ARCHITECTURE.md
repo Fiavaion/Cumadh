@@ -2076,8 +2076,15 @@ share of the target, at least `kMinimumPieceQuads` (200; the rest shared by area
 larger pieces), and goes through pre-coarsening, the frozen border, QuadriFlow, clean-up and
 untangling on its own; the new pieces are joined, then mirrored and welded. A piece QuadriFlow
 fails on (an error, no faces, under 0.6 of its target, or with symmetry its cut closed so the
-halves cannot weld: the Skull's jaw, which gave 31 pieces from 30) is tried with twice and then
-four times the quads, the usable attempt with the most faces kept; a piece still unusable, or
+halves cannot weld: the Skull's jaw, which gave 31 pieces from 30) is tried again up to twice
+(amended in rework R6: each time asked for its target divided by the last attempt's yield, or
+twice the last ask when it gave nothing usable, between 1 and 4 times the target;
+`retryTarget`), the usable attempt with the most faces but at most 1.25 times the target kept
+(before R6 the retries asked twice and four times the target and measured shortness against
+the doubled ask, so the Skull's guided cranium, whose first solve had failed, came out at 23 069
+quads for 12 873 asked and took 200 s; the failure itself was QuadriFlow's slope estimate running
+out of memory in a stuck walk after 170 s, now bounded, `third_party/quadriflow/README.cumadh.md`);
+a piece still unusable, or
 of under `kMinimumRemeshTriangles`, is kept as its triangles (`RemeshReport::keptPieces`)
 rather than failing the whole remesh (a single-piece source reports QuadriFlow's error as
 before). Reprojection then searches

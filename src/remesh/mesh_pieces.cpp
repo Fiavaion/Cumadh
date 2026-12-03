@@ -137,4 +137,12 @@ std::vector<uint32_t> pieceTargets(std::span<const double> areas, uint32_t targe
     }
 }
 
+uint32_t retryTarget(uint32_t target, uint32_t asked, uint32_t got) {
+    target = std::max<uint32_t>(target, 1);
+    const uint64_t most = static_cast<uint64_t>(kMaxRetryFactor) * target;
+    const uint64_t ask = got == 0 ? 2 * static_cast<uint64_t>(asked)
+                                  : (static_cast<uint64_t>(asked) * target + got - 1) / got; // rounded up
+    return static_cast<uint32_t>(std::clamp<uint64_t>(ask, target, most));
+}
+
 } // namespace cumadh::remesh

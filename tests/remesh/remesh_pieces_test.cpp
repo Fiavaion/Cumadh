@@ -89,6 +89,22 @@ TEST_CASE("Each piece gets its area's share of the target, and at least the mini
     CHECK(pieceTargets(std::vector<double>{3.0}, 500, 200) == std::vector<uint32_t>{500});
 }
 
+TEST_CASE("A short piece is retried by its shortfall, between 1 and 4 times its target", "[remesh]") {
+    // A thin tooth: 74 of 200 quads, so ask 200 / (74 / 200).
+    CHECK(retryTarget(200, 200, 74) == 541);
+    // Nothing usable: twice the last ask, at most 4 times the target.
+    CHECK(retryTarget(200, 200, 0) == 400);
+    CHECK(retryTarget(200, 800, 0) == 800);
+    CHECK(retryTarget(200, 200, 10) == 800);
+    // The Skull's guided cranium before R6: asked 25 746 (twice 12 873), it gave 23 069, over the
+    // ceiling; the next ask comes back down towards the target and stays under the ceiling.
+    const uint32_t next = retryTarget(12873, 25746, 23069);
+    CHECK(next >= 12873);
+    CHECK(static_cast<double>(next) <= kRetryCeiling * 12873.0);
+    // An attempt over the target never asks for less than the target.
+    CHECK(retryTarget(1000, 1000, 3000) == 1000);
+}
+
 TEST_CASE("A region search takes only the surface facing its way, inside its sphere", "[remesh]") {
     // A slab 0.02 thick: its top faces +z at z = 0.01, its bottom -z at z = -0.01.
     Mesh slab = remesh_test::makeBoxMesh(4);

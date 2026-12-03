@@ -61,6 +61,11 @@ the upstream files listed above to get these). In short:
   splits, about 24 times what Cumadh's test inputs need. Upstream split edges until memory ran
   out (8 GB in ten minutes on a collinear mesh, M5 review 2026-10-09), and Cumadh's Cancel, checked
   between steps, could not stop it. `src/remesh/remesh.cpp` refuses an area-less surface first.
+- **`TravelField` ends a stuck walk.** `EstimateSlope` (adaptive scale) walks one target edge
+  length across the faces from each face; a walk that has crossed `kMaxTravelFieldSteps` (4 096)
+  faces ends where it is, as at a border. Upstream walked on: on the Skull starter's cranium with
+  guide curves a walk made steps of no length at a vertex and its list of normals grew for
+  170 s until `std::bad_alloc` (rework R6).
 - **A target scale per vertex** (`Hierarchy::mTargetScale`) as the data term of
   `optimize_scale`'s adaptive mode (upstream: 1 everywhere), for adaptive density.
 - **LEMON under C++20:** `std::allocator::construct`/`destroy` (removed in C++20) became

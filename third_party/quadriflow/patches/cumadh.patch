@@ -122,7 +122,17 @@
          }
          //		printf("status: %f %f %d\n", len, max_len, f);
          if (max_len >= len) {
-@@ -434,8 +434,7 @@
+@@ -347,6 +347,9 @@
+     }
+     return p;
+ }
++// Cumadh: the most faces TravelField crosses (EstimateSlope walks one target edge length,
++// a few faces of the split mesh).
++constexpr int kMaxTravelFieldSteps = 4096;
+ inline Vector3d TravelField(Vector3d p, Vector3d &pt, double &len, int &f, VectorXi &E2E,
+                             MatrixXd &V, MatrixXi &F, MatrixXd &NF, MatrixXd &QF, MatrixXd &QV,
+                             MatrixXd &NV, std::vector<MatrixXd> &triangle_space, double *tx = 0,
+@@ -434,8 +437,7 @@
          }
  
          if (!found) {
@@ -132,6 +142,18 @@
          }
          //		printf("status: %f %f %d\n", len, max_len, f);
          if (max_len >= len) {
+@@ -454,7 +456,10 @@
+         }
+         p = V.col(F(0, f)) + t1 * w1 + t2 * w2;
+         len -= max_len;
+-        if (next_f == -1) {
++        // Cumadh: a walk that has crossed kMaxTravelFieldSteps faces without covering `len` is
++        // stuck (steps of no length back and forth at a vertex) and ends where it is, as at a
++        // border. Upstream walked on, growing Ns until memory ran out.
++        if (next_f == -1 || count >= kMaxTravelFieldSteps) {
+             if (tx && ty) {
+                 *tx = w1;
+                 *ty = w2;
 --- a/src/flow.hpp
 +++ b/src/flow.hpp
 @@ -2,22 +2,20 @@

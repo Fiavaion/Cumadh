@@ -188,17 +188,24 @@ RemeshResult run(const RemeshSource& source, const RemeshOptions& options, Repro
         // QuadriFlow can still give a small piece no faces, or far fewer than asked, the rest
         // of its shape collapsed (on the Skull's thin incisors, 74 to 110 quads of 200, the
         // well-formed teeth 70 % or more), or close its cut (above): such a piece is
-        // remeshed again with twice the quads, then four times, the usable attempt with the
-        // most faces kept; failing all, it is kept as its triangles rather than lost. A single
-        // piece reports its failure, as before.
+        // remeshed again, at most twice, each time asking for what the last attempt's yield
+        // says should give its target (retryTarget, mesh_pieces.h). The usable attempt with the
+        // most faces, but no more than kRetryCeiling times the target, is kept; failing all, the
+        // piece is kept as its triangles rather than lost. Shortness is always measured against
+        // the piece's own target: measured against the doubled ask, a retry could go on to four
+        // times. A single piece reports its failure, as before.
+        const auto ceiling = static_cast<uint64_t>(kRetryCeiling * static_cast<double>(targets[p]));
+        uint32_t asked = targets[p];
+        uint32_t got = usable(piece) ? piece.base.faceCount() : 0;
         for (uint32_t retry = 1; parts.size() > 1 && retry <= 2 && !piece.cancelled; ++retry) {
-            if (!shortOf(piece, targets[p] << (retry - 1))) {
+            if (!shortOf(piece, targets[p])) {
                 break;
             }
-            PieceRemesh finer =
-                remeshPiece(parts[p], targets[p] << retry, options, report, part(control, from, to));
-            if (finer.cancelled ||
-                (usable(finer) && (!usable(piece) || finer.base.faceCount() > piece.base.faceCount()))) {
+            asked = retryTarget(targets[p], asked, got);
+            PieceRemesh finer = remeshPiece(parts[p], asked, options, report, part(control, from, to));
+            got = usable(finer) ? finer.base.faceCount() : 0;
+            if (finer.cancelled || (usable(finer) && finer.base.faceCount() <= ceiling &&
+                                    (!usable(piece) || finer.base.faceCount() > piece.base.faceCount()))) {
                 piece = std::move(finer);
             }
         }

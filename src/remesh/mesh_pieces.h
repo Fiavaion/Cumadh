@@ -40,4 +40,14 @@ Mesh joinPieces(std::span<const Mesh> parts);
 // minimum, so the total can exceed the target. Every value is at least 1.
 std::vector<uint32_t> pieceTargets(std::span<const double> areas, uint32_t target, uint32_t minimum);
 
+// A piece that came out of QuadriFlow short of its `target` is remeshed again (remesh.cpp):
+// what to ask for next, after an attempt asked for `asked` gave `got` usable quads (0: none
+// usable). QuadriFlow gave got / asked of what it was asked, so asking target / (got / asked)
+// should give about `target`; with nothing to scale by, twice `asked`. At least `target`, at most
+// kMaxRetryFactor times it. A retried attempt is kept only up to kRetryCeiling times `target`:
+// asked twice the quads, the Skull starter's guided cranium came out at 1.8 times its target.
+uint32_t retryTarget(uint32_t target, uint32_t asked, uint32_t got);
+inline constexpr uint32_t kMaxRetryFactor = 4;
+inline constexpr double kRetryCeiling = 1.25;
+
 } // namespace cumadh::remesh
