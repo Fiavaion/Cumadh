@@ -54,8 +54,9 @@ struct RemeshOptions {
     // Quads wanted in the new base mesh (QuadriFlow's target face count). The result
     // lands near it, not on it.
     uint32_t targetFaces = 20000;
-    // Smaller quads where the surface curves more (QuadriFlow's adaptive scale).
-    bool adaptiveDensity = false;
+    // Smaller quads where the surface curves more or is thin (remesh_density.h), larger where
+    // it is flat; on by default, as in the Remesh dialog (rework R4).
+    bool adaptiveDensity = true;
     // Creases sharper than 60 degrees become edge loops of the new mesh.
     bool preserveSharpEdges = false;
     // Mirrored topology: one half is remeshed and mirrored, the halves welded on the plane.

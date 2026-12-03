@@ -68,6 +68,7 @@ RemeshDialog::RemeshDialog(std::vector<RemeshObject> objects, std::size_t curren
     m_adaptive->setObjectName(QStringLiteral("remesh.adaptive"));
     m_adaptive->setAccessibleDescription(
         tr("Smaller quads where the surface curves more, larger where it is flat"));
+    m_adaptive->setChecked(remesh::RemeshOptions{}.adaptiveDensity); // on by default (rework R4)
     form->addRow(QString(), m_adaptive);
 
     m_sharp = new QCheckBox(tr("Preserve s&harp edges"), this);

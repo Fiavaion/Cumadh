@@ -194,6 +194,9 @@ TEST_CASE("Preserving sharp edges puts edge loops on a box's edges", "[remesh]")
     RemeshOptions options;
     options.targetFaces = 600;
     options.levels = 1;
+    // Measured in uniform quad sides: uniform density (adaptive density is on by default since
+    // rework R4 and would put smaller quads along the edges).
+    options.adaptiveDensity = false;
     const RemeshResult rounded = run(box, options);
     options.preserveSharpEdges = true;
     const RemeshResult sharp = run(box, options);
@@ -264,6 +267,7 @@ TEST_CASE("Adaptive density gives smaller quads where the surface curves", "[rem
     RemeshOptions options;
     options.targetFaces = 600;
     options.levels = 1;
+    options.adaptiveDensity = false; // on by default (rework R4)
     const RemeshResult even = run(box, options);
     options.adaptiveDensity = true;
     const RemeshResult adaptive = run(box, options);

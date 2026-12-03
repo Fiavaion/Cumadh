@@ -28,6 +28,8 @@ add_library(cumadh_remesh STATIC
   remesh.cpp
   remesh_command.h
   remesh_command.cpp
+  remesh_density.h
+  remesh_density.cpp
   remesh_options.h
   remesh_piece.h
   remesh_piece.cpp

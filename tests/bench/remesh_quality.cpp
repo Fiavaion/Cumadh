@@ -1,8 +1,9 @@
 // cumadh_remesh_quality: the remesh rework's measuring tool (docs/design/remesh-rework.md
 // R1). Remeshes the §3 starters as a user would (each given subdivision levels until it has
 // at least --min-faces faces, then remeshed at the Remesh dialog's defaults: 20 000 quads,
-// automatic levels), plus Head and Skull plain, with adaptive density, with symmetry (world
-// X) and with a fixed set of guide curves, and a Head at four levels (pre-coarsening, F5).
+// automatic levels, adaptive density), plus Head and Skull plain, with uniform density
+// (adaptive density off, as before rework R4), with symmetry (world X) and with a fixed set
+// of guide curves, and a Head at four levels (pre-coarsening, F5).
 // Prints §2's measures per case (tests/remesh/remesh_quality.h defines each), writes a CSV and
 // pictures, and exits 2 if any case misses a §2 target (0 with --no-fail), 1 on a usage or
 // load error.
@@ -60,7 +61,7 @@ struct QualityCase {
     std::string starter;      // assets/starters/<starter>.obj
     bool subdivided = true;   // given levels up to --min-faces; false: as shipped
     uint32_t extraLevels = 0; // levels beyond that (the dense case)
-    bool adaptive = false;
+    bool uniform = false;     // adaptive density off (the dialog's default is on)
     bool symmetry = false;
     bool guides = false;
     std::string unguided; // for a guided case, the same case without guides
@@ -91,10 +92,10 @@ std::vector<QualityCase> allCases() {
         c.subdivided = false;
         cases.push_back(c);
         c.subdivided = true;
-        c.name = lower + "-adaptive";
-        c.adaptive = true;
+        c.name = lower + "-uniform";
+        c.uniform = true;
         cases.push_back(c);
-        c.adaptive = false;
+        c.uniform = false;
         c.name = lower + "-symmetry";
         c.symmetry = true;
         cases.push_back(c);
@@ -282,7 +283,9 @@ CaseResult runCase(const QualityCase& spec, const Settings& settings, const Reme
 
     remesh::RemeshOptions options; // the Remesh dialog's defaults (remesh_dialog.cpp)
     options.targetFaces = settings.target;
-    options.adaptiveDensity = spec.adaptive;
+    if (spec.uniform) {
+        options.adaptiveDensity = false;
+    }
     if (spec.symmetry) {
         options.symmetry = remesh::MirrorPlane{0, 0.0f};
     }
@@ -333,7 +336,7 @@ const char* kCsvHeader =
     "smoothing_steps,coarsened_triangles,f5_smoothing,f5_decimated,f5_triangles,f5_out_max,f5_out_mean,"
     "f5_back_max,f5_back_mean,guide_edges,guide_mean_deg,guide_aligned_share,singular_near,singular_far,"
     "singular_vs_unguided,load_s,coarsen_s,quad_s,reproject_s,remesh_s,measure_s,source_folded,"
-    "folded_beyond_source,region_fallbacks,guarded_spikes,unwelded_seam,failures";
+    "folded_beyond_source,region_fallbacks,guarded_spikes,unwelded_seam,seed_retries,density_s,failures";
 
 std::string csvRow(const CaseResult& r, const Settings& s, const RemeshQuality* unguided) {
     const RemeshQuality& q = r.quality;
@@ -353,9 +356,9 @@ std::string csvRow(const CaseResult& r, const Settings& s, const RemeshQuality* 
         "4f,"
         "%.5f,%.4f,%.5f,%.4f,%llu,%llu,%llu,%llu,%llu,%llu,%llu,%llu,%llu,%u,%llu,%u,%d,%llu,%.4f,%.5f,%.4f,%"
         ".5f,"
-        "%zu,%.3f,%.4f,%llu,%llu,%.3f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%llu,%llu,%llu,%llu,%llu,\"%s\"",
+        "%zu,%.3f,%.4f,%llu,%llu,%.3f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%llu,%llu,%llu,%llu,%llu,%u,%.2f,\"%s\"",
         r.spec.name.c_str(), r.spec.starter.c_str(), r.levelsAdded,
-        static_cast<unsigned long long>(r.sourceFaces), s.target, r.spec.adaptive, r.spec.symmetry,
+        static_cast<unsigned long long>(r.sourceFaces), s.target, !r.spec.uniform, r.spec.symmetry,
         r.spec.guides, r.ok, q.piecesIn, q.piecesOut, static_cast<unsigned long long>(q.baseFaces),
         q.quadShare, static_cast<unsigned long long>(q.nonManifoldEdges),
         static_cast<unsigned long long>(q.boundaryEdges), static_cast<unsigned long long>(q.singularities),
@@ -378,7 +381,7 @@ std::string csvRow(const CaseResult& r, const Settings& s, const RemeshQuality* 
         static_cast<unsigned long long>(q.foldedBeyondSource),
         static_cast<unsigned long long>(p.regionFallbacks),
         static_cast<unsigned long long>(p.reprojectSpikes), static_cast<unsigned long long>(p.unweldedSeam),
-        failures.c_str());
+        p.seedRetries, p.densitySeconds, failures.c_str());
     return line;
 }
 

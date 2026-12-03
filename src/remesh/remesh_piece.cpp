@@ -2,14 +2,13 @@
 
 #include "bake/correspondence.h"
 #include "core/mesh/adjacency.h"
-#include "core/mesh/freeze_mask.h"
 #include "core/mesh/normals.h"
 #include "remesh/cage_fit.h"
 #include "remesh/closest_point.h"
 #include "remesh/decimate.h"
 #include "remesh/frozen_border.h"
 #include "remesh/guide_field.h"
-#include "remesh/vertex_smoothing.h"
+#include "remesh/remesh_density.h"
 
 #include <algorithm>
 #include <chrono>
@@ -22,24 +21,6 @@
 
 namespace cumadh::remesh {
 namespace {
-
-// Adaptive density (RemeshOptions::adaptiveDensity, ADR-024): more quads where the
-// surface curves more. The relative curvature (core/mesh/freeze_mask.h, dimensionless:
-// a sphere reads about 1) is smoothed over about a quad's width and taken relative to its
-// mean; the density is 1 plus that, at most 5: a part curving like the average gets twice
-// the quads per area of a flat one.
-std::vector<float> curvatureDensity(const Mesh& tri, uint32_t targetFaces) {
-    std::vector<float> curvature =
-        smoothVertexValues(tri, relativeCurvature(tri), quadScale(tri, targetFaces).passes);
-    double mean = 0.0;
-    for (const float k : curvature) {
-        mean += static_cast<double>(k) / static_cast<double>(curvature.size());
-    }
-    for (float& k : curvature) {
-        k = mean > 0.0 ? 1.0f + std::min(4.0f, static_cast<float>(k / mean)) : 1.0f;
-    }
-    return curvature;
-}
 
 // Guide curves (RemeshOptions::guideCurves, ADR-026): orientation constraints for the whole
 // curve band (FieldConstraints::guides), hard within half a quad of a curve and easing out
@@ -93,16 +74,21 @@ void applyGuides(const Mesh& tri, const RemeshOptions& options, uint32_t targetF
 // its neighbours, as at 19 000 target quads on the test head) opens only a little each
 // round, hence the many passes and rounds; the knots are small, so they cost little. Border
 // vertices stay (with symmetry the cut, which must stay on the plane). Returns the vertices
-// moved, counted once each.
+// moved, counted once each, and the folded edges left.
 constexpr float kFoldedCosine = 0.0f;         // cos 90 degrees
 constexpr float kFoldedCosineSharp = -0.866f; // cos 150 degrees
 constexpr int kUntangleRounds = 20;
 constexpr int kUntangleRings = 2;
 constexpr int kUntanglePasses = 32;
 
-uint64_t untangleFolds(Mesh& mesh, const Mesh& surface, float foldedCosine) {
+struct Untangled {
+    uint64_t moved = 0;
+    uint64_t folded = 0; // folded edges left where the surface does not fold as much
+};
+
+Untangled untangleFolds(Mesh& mesh, const Mesh& surface, float foldedCosine) {
     if (mesh.faceCount() == 0) {
-        return 0;
+        return {};
     }
     const Adjacency adjacency = buildAdjacency(mesh);
     std::vector<char> border(mesh.vertexCount(), 0);
@@ -114,7 +100,7 @@ uint64_t untangleFolds(Mesh& mesh, const Mesh& surface, float foldedCosine) {
     bake::SourceSurface target;
     std::string error;
     if (!bake::buildSourceSurface(surface, true, target, error)) {
-        return 0;
+        return {};
     }
     std::vector<char> moved(mesh.vertexCount(), 0);
     std::vector<Vec3> normals(mesh.faceCount());
@@ -237,7 +223,40 @@ uint64_t untangleFolds(Mesh& mesh, const Mesh& surface, float foldedCosine) {
             }
         }
     }
-    return static_cast<uint64_t>(std::count(moved.begin(), moved.end(), char{1}));
+    Untangled result;
+    result.moved = static_cast<uint64_t>(std::count(moved.begin(), moved.end(), char{1}));
+    for (uint32_t f = 0; f < mesh.faceCount(); ++f) {
+        normals[f] = faceNormal(f);
+    }
+    for (uint32_t e = 0; e < adjacency.edges.size(); ++e) {
+        result.folded += foldedEdge(e) ? 1 : 0;
+    }
+    return result;
+}
+
+// QuadriFlow runs on a piece with other seeds while it leaves folds (remeshPiece), when the
+// piece is asked for at least kSeedRetryQuads: a smaller one (a tooth) that comes out short is
+// remeshed finer instead (remesh.cpp), and seeds on top of that multiplied the Skull starter's
+// time five times over.
+constexpr uint32_t kSeedAttempts = 3;
+constexpr uint32_t kSeedRetryQuads = 1000;
+
+// The largest distance of a face centre of `base` from `surface`'s triangles.
+float farthestFaceCentre(const Mesh& base, const bake::SourceSurface& surface) {
+    float farthest = 0.0f;
+    for (uint32_t f = 0; f < base.faceCount(); ++f) {
+        Vec3 centre{};
+        const std::span<const uint32_t> corners = base.faceVertices(f);
+        for (const uint32_t v : corners) {
+            centre += base.positions[v];
+        }
+        const ClosestPoint nearest =
+            closestPoint(*surface.bvh, *surface.mesh, centre / static_cast<float>(corners.size()));
+        if (nearest.found) {
+            farthest = std::max(farthest, nearest.distance);
+        }
+    }
+    return farthest;
 }
 
 // A base vertex within this many quad sides of a frozen-border feature edge is on the loop
@@ -353,7 +372,8 @@ PieceRemesh remeshPiece(const Mesh& piece, uint32_t targetFaces, const RemeshOpt
     // 422 k triangles to 20 k quads: the cage's largest distance 1.74 to 1.23 % of the
     // diagonal; the top level's source-to-new distance 1.49 to 0.82 %, the Skull's 2.33 to
     // 1.83 %, with the rework's reprojection and cage fit). Not on every starter: on the decimated Rabbit
-    // QuadriFlow leaves a knot at a paw that the untangling does not open (folded edges 4 to 126). Borders
+    // QuadriFlow left a knot at a paw that the untangling did not open (folded edges 4 to 126; since
+    // rework R4, adaptive density and the seed retries below). Borders
     // (the symmetry cut among them, which must stay on the plane) and the frozen region's
     // border stay; no detail is lost: reprojection samples `source.surface`.
     const uint64_t coarse = static_cast<uint64_t>(options.coarseTrianglesPerQuad) * targetFaces;
@@ -394,7 +414,9 @@ PieceRemesh remeshPiece(const Mesh& piece, uint32_t targetFaces, const RemeshOpt
         return out;
     }
     if (options.adaptiveDensity) {
-        input.density = curvatureDensity(*tri, targetFaces);
+        const auto densityStart = Clock::now();
+        input.density = adaptiveDensity(*tri, targetFaces);
+        report.densitySeconds += std::chrono::duration<double>(Clock::now() - densityStart).count();
     }
     input.triangles = tri;
     input.targetFaces = targetFaces;
@@ -403,27 +425,64 @@ PieceRemesh remeshPiece(const Mesh& piece, uint32_t targetFaces, const RemeshOpt
     // Open borders keep their shape; with symmetry the cut is one of them and must stay on
     // the plane for the halves to weld.
     input.preserveBoundary = true;
-    input.seed = options.seed;
     if (!options.guideCurves.empty()) {
         applyGuides(*tri, options, targetFaces, input);
     }
-    QuadRemeshOutput quads = quadRemesh(input, control);
-    if (quads.cancelled || control.cancelled()) {
-        out.cancelled = true;
-        return out;
+    // QuadriFlow can leave a knot the untangling does not open (on the decimated Rabbit, one at
+    // a paw: all of its top level's folds). Where it does, the piece is solved again with the
+    // next seeds, at most kSeedAttempts in all (on pieces asked for kSeedRetryQuads or more), and
+    // the attempt with the fewest folds left kept, then the one whose faces lie nearest the
+    // surface: the same options and seed still give the same mesh.
+    const float foldedCosine = options.preserveSharpEdges ? kFoldedCosineSharp : kFoldedCosine;
+    std::optional<bake::SourceSurface> indexed;
+    uint64_t bestFolds = 0;
+    float bestDistance = 0.0f;
+    const uint32_t attempts = targetFaces >= kSeedRetryQuads ? kSeedAttempts : 1;
+    for (uint32_t attempt = 0; attempt < attempts; ++attempt) {
+        input.seed = options.seed + attempt;
+        report.seedRetries += attempt > 0 ? 1 : 0;
+        QuadRemeshOutput quads = quadRemesh(input, control);
+        if (quads.cancelled || control.cancelled()) {
+            out.cancelled = true;
+            return out;
+        }
+        if (!quads.ok) {
+            if (attempt == 0) {
+                out.error = quads.error;
+                return out;
+            }
+            continue; // the attempt kept so far stands
+        }
+        Mesh base = std::move(quads.mesh);
+        const CleanupStats cleanup = cleanQuadMesh(base);
+        const Untangled untangled = untangleFolds(base, *tri, foldedCosine);
+        float distance = 0.0f;
+        if (attempt > 0 || untangled.folded > 0) {
+            if (!indexed) {
+                indexed.emplace();
+                std::string error;
+                if (!bake::buildSourceSurface(*tri, true, *indexed, error)) {
+                    indexed.reset();
+                }
+            }
+            distance = indexed ? farthestFaceCentre(base, *indexed) : 0.0f;
+        }
+        const bool better = attempt == 0 || untangled.folded < bestFolds ||
+                            (untangled.folded == bestFolds && distance < bestDistance);
+        if (better) {
+            out.base = std::move(base);
+            bestFolds = untangled.folded;
+            bestDistance = distance;
+            report.cleanup.degenerate += cleanup.degenerate;
+            report.cleanup.duplicates += cleanup.duplicates;
+            report.cleanup.nonManifold += cleanup.nonManifold;
+            report.cleanup.unusedVertices += cleanup.unusedVertices;
+            report.untangledVertices += untangled.moved;
+        }
+        if (bestFolds == 0) {
+            break;
+        }
     }
-    if (!quads.ok) {
-        out.error = quads.error;
-        return out;
-    }
-    out.base = std::move(quads.mesh);
-    const CleanupStats cleanup = cleanQuadMesh(out.base);
-    report.cleanup.degenerate += cleanup.degenerate;
-    report.cleanup.duplicates += cleanup.duplicates;
-    report.cleanup.nonManifold += cleanup.nonManifold;
-    report.cleanup.unusedVertices += cleanup.unusedVertices;
-    report.untangledVertices +=
-        untangleFolds(out.base, *tri, options.preserveSharpEdges ? kFoldedCosineSharp : kFoldedCosine);
     out.solvedArea = surfaceArea(*tri);
 
     // The cage fit (cage_fit.h) against the piece's own full surface (not the coarsened one),

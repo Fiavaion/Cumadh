@@ -350,6 +350,9 @@ void GuidesSmokeTest::buildRemeshSteps() {
         request.object = 0;
         request.options.targetFaces = kQuads;
         request.options.levels = 1;
+        // The signed-off goldens were remeshed with uniform density (adaptive density has been
+        // on by default since the remesh rework's R4).
+        request.options.adaptiveDensity = false;
         request.useGuides = useGuides;
         m_window->remesh()->run(request, false);
     };

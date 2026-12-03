@@ -91,6 +91,7 @@ add_executable(cumadh_headless
   remesh/guide_remesh_test.cpp
   remesh/quad_remesh_test.cpp
   remesh/remesh_head_test.cpp
+  remesh/remesh_density_test.cpp
   remesh/remesh_options_test.cpp
   remesh/remesh_pieces_test.cpp
   remesh/remesh_quality.h
