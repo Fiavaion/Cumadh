@@ -304,8 +304,9 @@ uint64_t estimateRemeshBytes(uint64_t triangles, const RemeshOptions& options) {
     // from 2 000 quads up (7.6 GiB measured at 200 000 quads on 2 M triangles, 9.8 GiB
     // estimated); the source term covers the triangulated copy and the decimation's quadrics,
     // and since the remesh rework most likely the cage fit's search structure over the full
-    // piece (cage_fit.h; not measured stage by stage): the peak at 20 000 quads on 2 M triangles rose from 816 to 1 309 MiB, about
-    // 260 B a source triangle, so the term went from 64 to 352 B (1 670 MiB estimated, 28 % above).
+    // piece (cage_fit.h; not measured stage by stage): the peak at 20 000 quads on 2 M
+    // triangles rose from 816 to 1 309 MiB, about 260 B a source triangle, so the term went
+    // from 64 to 352 B (1 670 MiB estimated, 28 % above).
     constexpr uint64_t kBytesPerTargetQuad = 44'000;
     constexpr uint64_t kBytesPerSolvedTriangle = 800;
     constexpr uint64_t kBytesPerSourceTriangle = 352;
