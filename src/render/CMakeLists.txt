@@ -18,7 +18,8 @@ set(shader_includes "${shader_dir}/paint_common.glsl" "${shader_dir}/paint_displ
 foreach(shader IN ITEMS mesh.vert mesh.frag wireframe.vert wireframe.frag grid.vert grid.frag
                         brush_cursor.vert brush_cursor.frag stencil_overlay.vert stencil_overlay.frag
                         pbr.vert pbr.frag paint_dab.comp paint_composite.comp paint_display.comp
-                        paint_pyramid.comp)
+                        paint_pyramid.comp viewport_filters.comp viewport_filters.vert
+                        viewport_filters.frag)
   set(output "${shader_output_dir}/${shader}.spv.inc")
   add_custom_command(
     OUTPUT "${output}"
@@ -74,6 +75,8 @@ add_library(cumadh_render STATIC
   shader_code.cpp
   stencil_overlay.h
   stencil_overlay.cpp
+  viewport_filters.h
+  viewport_filters.cpp
   ${shader_outputs})
 
 target_include_directories(cumadh_render PRIVATE "${shader_output_dir}")

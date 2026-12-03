@@ -22,7 +22,7 @@ namespace {
 struct MeshPush {
     Mat4 viewProjection;
     float viewRows[3][4];   // the view matrix's rotation, by rows
-    float freezeOverlay[4]; // opacity (0: hidden), stripe period in framebuffer pixels, unused x2
+    float freezeOverlay[4]; // opacity (0: hidden), stripe period in framebuffer pixels, flat (1), unused
 };
 struct WireframePush {
     Mat4 viewProjection;
@@ -85,7 +85,7 @@ Renderer::~Renderer() {
     m_device.waitIdle();
     const gpu::DeviceFunctions& vk = m_device.vk();
     if (m_descriptorPool != VK_NULL_HANDLE) {
-        vk.vkDestroyDescriptorPool(m_device.handle(), m_descriptorPool, nullptr); // frees m_matcapSet
+        vk.vkDestroyDescriptorPool(m_device.handle(), m_descriptorPool, nullptr); // frees m_matcapSets
     }
     if (m_setLayout != VK_NULL_HANDLE) {
         vk.vkDestroyDescriptorSetLayout(m_device.handle(), m_setLayout, nullptr);
@@ -96,16 +96,19 @@ Renderer::~Renderer() {
 }
 
 bool Renderer::createMatcap(std::string& error) {
-    const MatcapImage matcap = generateClayMatcap(kMatcapSize);
-    gpu::ImageDesc desc;
-    desc.format =
-        VK_FORMAT_R8G8B8A8_UNORM; // holds sRGB-encoded bytes; the shader treats them as display colours
-    desc.extent = {matcap.size, matcap.size};
-    desc.usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
-    m_matcap = m_device.createImage(desc);
-    if (!m_matcap || !m_device.uploadImage(m_matcap, std::as_bytes(std::span(matcap.rgba)))) {
-        error = "could not upload the matcap image";
-        return false;
+    // MUDBOX_PARITY §10 "Matcap (with library)": every style on the GPU, 1 MiB in all.
+    for (std::size_t i = 0; i < kMatcapStyles.size(); ++i) {
+        const MatcapImage matcap = generateMatcap(kMatcapStyles[i], kMatcapSize);
+        gpu::ImageDesc desc;
+        desc.format =
+            VK_FORMAT_R8G8B8A8_UNORM; // holds sRGB-encoded bytes; the shader treats them as display colours
+        desc.extent = {matcap.size, matcap.size};
+        desc.usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+        m_matcaps[i] = m_device.createImage(desc);
+        if (!m_matcaps[i] || !m_device.uploadImage(m_matcaps[i], std::as_bytes(std::span(matcap.rgba)))) {
+            error = "could not upload the matcap images";
+            return false;
+        }
     }
 
     const gpu::DeviceFunctions& vk = m_device.vk();
@@ -118,7 +121,7 @@ bool Renderer::createMatcap(std::string& error) {
     samplerInfo.addressModeV = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
     samplerInfo.addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
 
-    // One descriptor set: binding 0 = the matcap, sampled in the fragment shader.
+    // One descriptor set per matcap: binding 0 = the matcap, sampled in the fragment shader.
     VkDescriptorSetLayoutBinding binding = {};
     binding.binding = 0;
     binding.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
@@ -129,10 +132,11 @@ bool Renderer::createMatcap(std::string& error) {
     layoutInfo.bindingCount = 1;
     layoutInfo.pBindings = &binding;
 
-    const VkDescriptorPoolSize poolSize{VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1};
+    const auto count = static_cast<uint32_t>(kMatcapStyles.size());
+    const VkDescriptorPoolSize poolSize{VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, count};
     VkDescriptorPoolCreateInfo poolInfo = {};
     poolInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
-    poolInfo.maxSets = 1;
+    poolInfo.maxSets = count;
     poolInfo.poolSizeCount = 1;
     poolInfo.pPoolSizes = &poolSize;
 
@@ -143,25 +147,29 @@ bool Renderer::createMatcap(std::string& error) {
         return false;
     }
 
+    std::array<VkDescriptorSetLayout, kMatcapStyles.size()> layouts;
+    layouts.fill(m_setLayout);
     VkDescriptorSetAllocateInfo allocInfo = {};
     allocInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
     allocInfo.descriptorPool = m_descriptorPool;
-    allocInfo.descriptorSetCount = 1;
-    allocInfo.pSetLayouts = &m_setLayout;
-    if (vk.vkAllocateDescriptorSets(m_device.handle(), &allocInfo, &m_matcapSet) != VK_SUCCESS) {
-        error = "could not allocate the matcap descriptor set";
+    allocInfo.descriptorSetCount = count;
+    allocInfo.pSetLayouts = layouts.data();
+    if (vk.vkAllocateDescriptorSets(m_device.handle(), &allocInfo, m_matcapSets.data()) != VK_SUCCESS) {
+        error = "could not allocate the matcap descriptor sets";
         return false;
     }
-    const VkDescriptorImageInfo imageInfo{m_sampler, m_matcap.view(),
-                                          VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
-    VkWriteDescriptorSet write = {};
-    write.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
-    write.dstSet = m_matcapSet;
-    write.dstBinding = 0;
-    write.descriptorCount = 1;
-    write.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-    write.pImageInfo = &imageInfo;
-    vk.vkUpdateDescriptorSets(m_device.handle(), 1, &write, 0, nullptr);
+    for (std::size_t i = 0; i < kMatcapStyles.size(); ++i) {
+        const VkDescriptorImageInfo imageInfo{m_sampler, m_matcaps[i].view(),
+                                              VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+        VkWriteDescriptorSet write = {};
+        write.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+        write.dstSet = m_matcapSets[i];
+        write.dstBinding = 0;
+        write.descriptorCount = 1;
+        write.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+        write.pImageInfo = &imageInfo;
+        vk.vkUpdateDescriptorSets(m_device.handle(), 1, &write, 0, nullptr);
+    }
     return true;
 }
 
@@ -238,7 +246,10 @@ bool Renderer::createPipelines(std::string& error) {
     if (m_stencil) {
         m_pbr = PbrPass::create(m_device, m_targetFormat, m_targetIsSrgb, m_depthFormat, m_samples, error);
     }
-    return m_pbr != nullptr;
+    if (m_pbr) {
+        m_filters = ViewportFiltersPass::create(m_device, m_targetFormat, m_depthFormat, m_samples, error);
+    }
+    return m_filters != nullptr;
 }
 
 bool Renderer::resize(VkExtent2D extent) {
@@ -255,7 +266,11 @@ bool Renderer::resize(VkExtent2D extent) {
     gpu::ImageDesc depth;
     depth.format = m_depthFormat;
     depth.extent = extent;
-    depth.usage = VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSIENT_ATTACHMENT_BIT;
+    // Single-sampled, the viewport filters read this depth itself (ADR-035), so it is
+    // sampleable; multisampled, they read a resolved copy of their own.
+    depth.usage = VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT |
+                  (m_samples == VK_SAMPLE_COUNT_1_BIT ? VK_IMAGE_USAGE_SAMPLED_BIT
+                                                      : VK_IMAGE_USAGE_TRANSIENT_ATTACHMENT_BIT);
     depth.samples = m_samples;
     depth.aspect = VK_IMAGE_ASPECT_DEPTH_BIT;
     m_depthTarget = m_device.createImage(depth);
@@ -298,8 +313,16 @@ bool Renderer::setMaterials(std::span<const std::shared_ptr<const MaterialBindin
     return m_pbr->setMaterials(materials, error);
 }
 
+bool Renderer::prepareFilters(const DisplayOptions& options, std::string& error) {
+    if (!options.filters.any() || m_meshes.empty() || !m_depthTarget || !m_filters->supported()) {
+        return true; // nothing to filter, or a device without them (logged once at start)
+    }
+    return m_filters->prepare(m_extent, m_samples == VK_SAMPLE_COUNT_1_BIT ? &m_depthTarget : nullptr, error);
+}
+
 void Renderer::releaseTargets() {
     m_device.waitIdle();
+    m_filters->release();
     m_colorTarget = gpu::Image{};
     m_depthTarget = gpu::Image{};
     m_extent = {};
@@ -372,14 +395,20 @@ void Renderer::record(VkCommandBuffer commands, const FrameTarget& target, const
                       const BrushCursor& cursor, const StencilOverlay& stencil) const {
     const gpu::DeviceFunctions& vk = m_device.vk();
     const bool multisampled = m_samples != VK_SAMPLE_COUNT_1_BIT;
+    // The viewport filters split the frame into two rendering scopes (ADR-035); without
+    // them it is one scope, recorded exactly as before they existed.
+    const bool filtered = options.filters.any() && !m_meshes.empty() && m_filters->ready();
 
     // Start of frame: every attachment's old contents are discarded (UNDEFINED). The
     // source stages also make this frame wait for the previous frame's writes to the
-    // shared colour and depth targets.
+    // shared colour and depth targets (and, once the filters have run, their reads).
     const VkAccessFlags2 colorWrite = VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT;
     const VkPipelineStageFlags2 colorStage = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
     const VkPipelineStageFlags2 depthStages =
         VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT;
+    const VkPipelineStageFlags2 depthReaders = !multisampled && m_filters->ready()
+                                                   ? depthStages | VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT
+                                                   : depthStages;
     if (options.shading == ShadingMode::Lit && !m_meshes.empty()) {
         m_pbr->recordUpdates(commands, camera, options.lights); // outside the rendering scope
     }
@@ -396,49 +425,14 @@ void Renderer::record(VkCommandBuffer commands, const FrameTarget& target, const
     gpu::transitionImage(
         vk, commands,
         {m_depthTarget.handle(), VK_IMAGE_ASPECT_DEPTH_BIT, VK_IMAGE_LAYOUT_UNDEFINED,
-         VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL, depthStages,
+         VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL, depthReaders,
          VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT, depthStages,
          VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_READ_BIT | VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT});
-
-    // The background, converted so the presented bytes equal kBackgroundColor.
-    const auto channel = [this](uint8_t value) {
-        const float c = static_cast<float>(value) / 255.0f;
-        return m_targetIsSrgb ? srgbToLinear(c) : c;
-    };
-    VkRenderingAttachmentInfo color = {};
-    color.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
-    color.imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
-    color.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
-    color.clearValue.color = {
-        {channel(kBackgroundColor.r), channel(kBackgroundColor.g), channel(kBackgroundColor.b), 1.0f}};
-    if (multisampled) {
-        // Render into the multisampled target; resolve (average) into the frame target.
-        color.imageView = m_colorTarget.view();
-        color.storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
-        color.resolveMode = VK_RESOLVE_MODE_AVERAGE_BIT;
-        color.resolveImageView = target.view;
-        color.resolveImageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
-    } else {
-        color.imageView = target.view;
-        color.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+    if (filtered) {
+        m_filters->recordFrameStart(commands);
     }
-    VkRenderingAttachmentInfo depth = {};
-    depth.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
-    depth.imageView = m_depthTarget.view();
-    depth.imageLayout = VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL;
-    depth.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
-    depth.storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
-    depth.clearValue.depthStencil = {0.0f, 0}; // reversed depth: 0 is the far plane
 
-    VkRenderingInfo rendering = {};
-    rendering.sType = VK_STRUCTURE_TYPE_RENDERING_INFO;
-    rendering.renderArea = {{0, 0}, target.extent};
-    rendering.layerCount = 1;
-    rendering.colorAttachmentCount = 1;
-    rendering.pColorAttachments = &color;
-    rendering.pDepthAttachment = &depth;
-    vk.vkCmdBeginRendering(commands, &rendering);
-
+    beginScope(commands, target, true, !filtered, filtered && multisampled);
     const VkViewport viewport{
         0.0f, 0.0f, static_cast<float>(target.extent.width), static_cast<float>(target.extent.height),
         0.0f, 1.0f};
@@ -455,6 +449,29 @@ void Renderer::record(VkCommandBuffer commands, const FrameTarget& target, const
     }
     if (!m_meshes.empty()) {
         recordMeshes(commands, camera, aspect, options, visible);
+    }
+    if (filtered) {
+        // The surfaces are drawn: the filters' compute pass reads their depth, then a second
+        // scope continues on the same attachments, multiplying the surfaces by its result
+        // before the overlays go on top.
+        vk.vkCmdEndRendering(commands);
+        const float sceneRadius = sceneBounds().radius();
+        m_filters->recordCompute(
+            commands, multisampled ? m_filters->resolvedDepth().handle() : m_depthTarget.handle(),
+            !multisampled, camera.projectionMatrix(aspect), options.filters, sceneRadius);
+        gpu::memoryBarrier(vk, commands, colorStage | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT,
+                           colorWrite | VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT,
+                           colorStage | depthStages,
+                           VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT | colorWrite |
+                               VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_READ_BIT |
+                               VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT);
+        beginScope(commands, target, false, true, false);
+        vk.vkCmdSetViewport(commands, 0, 1, &viewport);
+        vk.vkCmdSetScissor(commands, 0, 1, &scissor);
+        m_filters->recordComposite(commands, options.filters, sceneRadius);
+    }
+    if (options.wireframe && !m_meshes.empty()) {
+        recordWireframe(commands, camera, aspect, visible);
     }
     if (m_guideVertices > 0) {
         recordGuides(commands, camera, aspect);
@@ -474,22 +491,76 @@ void Renderer::record(VkCommandBuffer commands, const FrameTarget& target, const
                           forCopy ? VK_ACCESS_2_TRANSFER_READ_BIT : VK_ACCESS_2_NONE});
 }
 
-// One indexed draw per shown object (and one more per object for the wireframe); the
-// pipeline, matcap and camera are bound once for all of them.
+void Renderer::beginScope(VkCommandBuffer commands, const FrameTarget& target, bool first, bool last,
+                          bool resolveDepth) const {
+    const bool multisampled = m_samples != VK_SAMPLE_COUNT_1_BIT;
+    // The background, converted so the presented bytes equal kBackgroundColor.
+    const auto channel = [this](uint8_t value) {
+        const float c = static_cast<float>(value) / 255.0f;
+        return m_targetIsSrgb ? srgbToLinear(c) : c;
+    };
+    VkRenderingAttachmentInfo color = {};
+    color.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
+    color.imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+    color.loadOp = first ? VK_ATTACHMENT_LOAD_OP_CLEAR : VK_ATTACHMENT_LOAD_OP_LOAD;
+    color.clearValue.color = {
+        {channel(kBackgroundColor.r), channel(kBackgroundColor.g), channel(kBackgroundColor.b), 1.0f}};
+    if (multisampled) {
+        // Render into the multisampled target; the last scope resolves (averages) it into
+        // the frame target, an earlier one keeps it for the next.
+        color.imageView = m_colorTarget.view();
+        color.storeOp = last ? VK_ATTACHMENT_STORE_OP_DONT_CARE : VK_ATTACHMENT_STORE_OP_STORE;
+        if (last) {
+            color.resolveMode = VK_RESOLVE_MODE_AVERAGE_BIT;
+            color.resolveImageView = target.view;
+            color.resolveImageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+        }
+    } else {
+        color.imageView = target.view;
+        color.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+    }
+    VkRenderingAttachmentInfo depth = {};
+    depth.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
+    depth.imageView = m_depthTarget.view();
+    depth.imageLayout = VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL;
+    depth.loadOp = first ? VK_ATTACHMENT_LOAD_OP_CLEAR : VK_ATTACHMENT_LOAD_OP_LOAD;
+    depth.storeOp = last ? VK_ATTACHMENT_STORE_OP_DONT_CARE : VK_ATTACHMENT_STORE_OP_STORE;
+    depth.clearValue.depthStencil = {0.0f, 0}; // reversed depth: 0 is the far plane
+    if (resolveDepth) {
+        // Sample 0 of each pixel, for the viewport filters (every Vulkan 1.2+ device and
+        // MoltenVK offer this mode).
+        depth.resolveMode = VK_RESOLVE_MODE_SAMPLE_ZERO_BIT;
+        depth.resolveImageView = m_filters->resolvedDepth().view();
+        depth.resolveImageLayout = VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL;
+    }
+
+    VkRenderingInfo rendering = {};
+    rendering.sType = VK_STRUCTURE_TYPE_RENDERING_INFO;
+    rendering.renderArea = {{0, 0}, target.extent};
+    rendering.layerCount = 1;
+    rendering.colorAttachmentCount = 1;
+    rendering.pColorAttachments = &color;
+    rendering.pDepthAttachment = &depth;
+    m_device.vk().vkCmdBeginRendering(commands, &rendering);
+}
+
+// The surfaces: lit, or matcap and flat with the matcap pipeline.
 void Renderer::recordMeshes(VkCommandBuffer commands, const Camera& camera, float aspect,
                             const DisplayOptions& options, const std::vector<bool>& visible) const {
-    const gpu::DeviceFunctions& vk = m_device.vk();
-    const auto shown = [&visible](std::size_t index) { return index >= visible.size() || visible[index]; };
     const float freezeOpacity = options.showFreeze ? std::clamp(options.freezeOpacity, 0.0f, 1.0f) : 0.0f;
     if (options.shading == ShadingMode::Lit) {
         m_pbr->recordMeshes(commands, m_meshes, visible, camera, aspect, freezeOpacity,
                             options.freezeStripePixels);
     } else {
-        recordMatcapMeshes(commands, camera, aspect, freezeOpacity, options.freezeStripePixels, visible);
+        recordMatcapMeshes(commands, camera, aspect, options, freezeOpacity, visible);
     }
-    if (!options.wireframe) {
-        return;
-    }
+}
+
+// One line-list draw per shown object; the pipeline and camera are bound once.
+void Renderer::recordWireframe(VkCommandBuffer commands, const Camera& camera, float aspect,
+                               const std::vector<bool>& visible) const {
+    const gpu::DeviceFunctions& vk = m_device.vk();
+    const auto shown = [&visible](std::size_t index) { return index >= visible.size() || visible[index]; };
     WireframePush wirePush{camera.viewProjection(aspect), {}};
     std::copy(std::begin(kWireframeColor), std::end(kWireframeColor), wirePush.color);
     vk.vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, m_wireframePipeline.handle());
@@ -509,10 +580,10 @@ void Renderer::recordMeshes(VkCommandBuffer commands, const Camera& camera, floa
     }
 }
 
-// The matcap surfaces: one indexed draw per shown object; the pipeline, matcap and camera
-// are bound once for all of them.
+// The matcap and flat surfaces: one indexed draw per shown object; the pipeline, matcap and
+// camera are bound once for all of them.
 void Renderer::recordMatcapMeshes(VkCommandBuffer commands, const Camera& camera, float aspect,
-                                  float freezeOpacity, float freezeStripePixels,
+                                  const DisplayOptions& options, float freezeOpacity,
                                   const std::vector<bool>& visible) const {
     const gpu::DeviceFunctions& vk = m_device.vk();
     const auto shown = [&visible](std::size_t index) { return index >= visible.size() || visible[index]; };
@@ -525,10 +596,13 @@ void Renderer::recordMatcapMeshes(VkCommandBuffer commands, const Camera& camera
         }
     }
     push.freezeOverlay[0] = freezeOpacity;
-    push.freezeOverlay[1] = freezeStripePixels;
+    push.freezeOverlay[1] = options.freezeStripePixels;
+    push.freezeOverlay[2] = options.shading == ShadingMode::Flat ? 1.0f : 0.0f;
+    const auto style = static_cast<std::size_t>(options.matcap);
+    const VkDescriptorSet matcap = m_matcapSets[style < m_matcapSets.size() ? style : 0];
     vk.vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, m_meshPipeline.handle());
     vk.vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, m_meshPipeline.layout(), 0, 1,
-                               &m_matcapSet, 0, nullptr);
+                               &matcap, 0, nullptr);
     vk.vkCmdPushConstants(commands, m_meshPipeline.layout(),
                           VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(push), &push);
     for (std::size_t i = 0; i < m_meshes.size(); ++i) {

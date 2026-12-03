@@ -171,8 +171,8 @@ falloff and its Strength / Size on Pressure curves (the same type) through the
   patch is a few hundred kilobytes).
 - **Renderer (`render/`):** passes: opaque (matcap | PBR), wireframe overlay, freeze
   overlay, stencil overlay (screen-space quad), grid, gizmos, id-buffer for picking.
-  SSAO optional pass. As built: matcap or lit (PBR: `render::PbrPass`, materials, three
-  lights and image-based lighting, ADR-018) with the freeze overlay (a third vertex stream,
+  SSAO optional pass (built with cavity, ADR-035). As built: matcap, flat or lit
+  (PBR: `render::PbrPass`, materials, three lights and image-based lighting, ADR-018) with the freeze overlay (a third vertex stream,
   blue tint and screen-space stripes, ADR-014), wireframe, grid, and the brush cursor ring
   (`render::BrushCursor`, screen space, no depth test; the UI thread places it through
   `VulkanViewport::showBrushCursor` and it travels in the `FrameState`). Material textures:
@@ -267,6 +267,7 @@ ordinary `.cumadh` files written by the same writer.
 | ADR-031 | 2026-10-10 | A displacement or vector displacement map imported as a sculpt layer: read per corner of the chosen level against the surface it was extracted against (the chosen "made on" level subdivided by Cumadh's Catmull-Clark, UVs as at extraction), from the UDIM tile of the corner's face, bilinear, (value − midpoint) × scale, decoded in ADR-017's spaces in that corner's frame; a vertex on a seam takes the mean of its distinct (UV, tile) corners; the result added as a new layer in the level's own frames (final + d); map tiles read within a 4 GiB budget checked from their headers; one undoable layer command after a cancellable job |
 | ADR-032 | 2026-10-10 | Latency-oriented viewport pacing (amends ADR-006's "FIFO, present paces the frames"): MAILBOX presentation where the surface offers it (no tearing, present never blocks), FIFO otherwise, IMMEDIATE never by default; under MAILBOX the render thread paces itself to at most two frame starts per display refresh and draws nothing when nothing changed; one frame in flight while pen input is arriving (two otherwise); the newest patches, paint jobs, camera and cursor latched after the waits, right before recording; `--present-mode` and `--pace-hz` as test switches; `VK_KHR_present_wait` not used (it would help only the FIFO fallback, and MoltenVK lacks it) |
 | ADR-034 | 2026-12-02 | Auto UV "few seams" (fix request C-004; amends ADR-025): the default method cuts each piece into one chart along few, cheap seams (a cut graph from a maximum-cost dual spanning tree, a closed piece opened between its two farthest points, then cone cuts at the most squeezed points while they pay) and flattens it with LSCM then ARAP (Eigen SparseLU, `cumadh_uv_solver`); seams cost more on +Z-facing surface ("Keep seams off the front", on), less where attract is painted, more where protect is; a chart that still flips, overlaps or stretches past 1.5 gets xatlas's charts; painted density scales the flattening targets (xatlas charts: whole charts); xatlas's "Charts" stays a choice and is what the PRD M5 must tests; the packer now refuses a packing in which xatlas shrank a chart |
+| ADR-035 | 2026-12-03 | Viewport view modes and filters: a third shading mode, Flat (facet normals from screen-space derivatives, the clay colour and key light, in `mesh.frag`); five procedural matcaps (Clay keeps the old bytes); optional screen-space ambient occlusion and cavity, off by default, in every shading mode: with one on, the renderer splits its rendering into two scopes (surfaces, then overlays) with a compute pass between them that reads the sample-0 resolved depth and writes an RGBA16F factor image, which a depth-tested full-screen composite multiplies into the surfaces before the overlays; images made at the first filtered frame and freed with the targets; with the filters off the frame is recorded exactly as before |
 
 ADR-009 amended 2026-10-02 (M4 slice 1, TD-006): on dense levels BVH leaves are cut below a base face into *cells* (runs of a lower level's face descendants), so a leaf never exceeds 1024 faces.
 
@@ -2877,3 +2878,94 @@ density is painted only (no automatic density from curvature or view). Code:
   (collapses limbs to slivers that ARAP cannot open). Cutting by stretch (the unbounded measure
   cut slivers forever) instead of the bounded squeeze. A third-party parameterisation
   dependency: Eigen is already vendored by vcpkg for QuadriFlow (RESEARCH, MPL-2 only).
+
+### ADR-035: viewport view modes: flat shading, a matcap library, screen-space AO and cavity
+
+**Status: accepted and implemented (2026-12-03).** The owner asked for "view modes, flat
+shaded, lit, AO, wireframe, etc" (MUDBOX_PARITY §10: "Matcap (with library)", "Viewport
+filters: Ambient Occlusion (SSAO) ... Cavity (should)"; §6 above: "SSAO optional pass"). Code:
+`src/render/matcap.h`, `src/render/viewport_filters.h`, `src/render/renderer.cpp`,
+`shaders/mesh.frag`, `shaders/viewport_filters.{comp,vert,frag}`;
+`src/app/view_modes_controller.h`, `src/app/viewport_filters_dock.h`,
+`src/app/view_settings.h`, `src/app/main_window_view_modes.cpp`. Tests:
+`tests/render/matcap_test.cpp`, `tests/app/view_settings_test.cpp`, and the `--smoke-pbr`
+steps `view-*` (`src/app/smoke_pbr_view_modes.cpp`). User guide: `docs/user/viewport.md`.
+
+- **Shading modes.** `render::ShadingMode` is Matcap, Lit or Flat. Flat is the matcap
+  pipeline with a push-constant switch (`freezeOverlay.z`): `mesh.vert` passes the view-axes
+  position and `mesh.frag` takes the facet normal from `cross(dFdy, dFdx)` and shades it with
+  a GLSL copy of the Clay matcap's lighting, so each triangle is one tone in the clay colour.
+  No geometry is duplicated, and the freeze tint, its stripes, the wireframe and the stencil
+  overlay work as in the other modes. In the interface the three are an exclusive group
+  (View > Shading, the panel's radios); `L` still toggles Lit (back to Matcap); Flat and
+  Matcap have remappable commands with no default key.
+- **Matcap library.** `render::MatcapStyle` Clay, Red Wax, White Porcelain, Dark Slate and
+  Cavity Grey, each a `Look` (albedo, wrapped key, fill, sky, contrast, specular, rim) shaded
+  procedurally on the CPU: no third-party or copied art. Clay's values reproduce the original
+  generator's bytes, so the brush goldens and earlier smokes are unchanged. All five are
+  uploaded at start (5 x 256 x 256 RGBA8, 1.3 MiB) with a descriptor set each; changing the
+  matcap is a set bind, not an upload. Ids (`clay`, `redWax`, `porcelain`, `slate`, `cavity`)
+  are what settings store; an unknown id gives Clay.
+- **Filters: targets and formats.** `render::ViewportFiltersPass` owns, at the renderer's
+  size: a single-sample depth image in the device's depth format (`D32_SFLOAT`, or
+  `X8_D24_UNORM_PACK32`) that the multisampled depth resolves into with
+  `VK_RESOLVE_MODE_SAMPLE_ZERO_BIT` (core since Vulkan 1.2, and the one depth resolve mode
+  every device supports); at 1x sampling the renderer's own depth target is made `SAMPLED`
+  instead of `TRANSIENT` and is read directly. One `R16G16B16A16_SFLOAT` storage image (a
+  required storage format) holds per pixel: r ambient occlusion, g the cavity factor, b view z
+  (for the blur), a surface or background. If the device cannot sample the depth format or
+  store the result format, `filtersSupported()` is false and the filters stay off.
+- **Pass order.** With a filter on and a mesh present, `Renderer::record` opens scope A
+  (grid, ground plane, meshes; colour and depth stored, depth resolved), ends it, and runs the
+  compute pass (8 x 8 groups): position rebuilt from reversed depth with the projection's six
+  non-zero terms (perspective and orthographic), the normal from depth (each axis taking the
+  neighbour nearer in depth, so silhouettes do not bend it), 16-sample cosine-weighted
+  hemisphere AO on a golden-angle spiral turned per pixel in a 4 x 4 pattern, with a range
+  check so distant surfaces in front do not occlude, and cavity as the divergence of the depth
+  normals at a 2-pixel step. Scope B loads colour and depth and first draws the composite: a
+  full-screen triangle on the far plane, depth-tested `LESS`, so it reaches exactly the samples
+  a surface covers (the background, the grid and multisampled silhouette edges keep their
+  background samples). It blurs both factors over 4 x 4 pixels weighted by depth difference
+  and multiplies them in with a "scale" blend (`gpu::GraphicsPipelineDesc::scaleBlend`:
+  destination x (source.rgb + source.a), so cavity can lighten ridges as well as darken
+  crevices). Scope B then draws the wireframe, guide curves, stencil and brush cursor, which
+  the filters therefore never touch, and resolves colour. The composite uses no `discard`:
+  glslc turns it into demote-to-helper for Vulkan 1.3, a feature Cumadh does not enable.
+- **Scene-relative settings.** Strength and radius are percentages; the radius is a fraction
+  of the scene's bounding radius, so one setting suits any model size. AO is squared before
+  strength is applied, so a half-open hemisphere reads as a clear shadow.
+- **Coarse meshes.** Normals from depth are triangle normals, so a low-poly mesh's facet
+  folds look like creases. AO starts its samples a little off the surface (0.04 of the radius)
+  and needs them 0.06 of the radius behind what is seen; cavity ignores curvature under a dead
+  zone (a turn of about 20 degrees between neighbours) and is blurred with the AO. On a level
+  0 base mesh, cavity can still mark the larger triangle edges; the guide says so.
+- **Freeze overlay.** The freeze tint is drawn with the surfaces, so AO darkens frozen areas
+  too. The stripes stay visible, so frozen state is still not shown by colour alone (lead
+  decision, 2026-12-03).
+- **Lazy images, resize and teardown.** `Renderer::prepareFilters`, called by the render
+  thread before recording, makes the images the first time a frame wants a filter, at the
+  current extent; `releaseTargets` (resize, swapchain loss, shutdown) frees them after the
+  device is idle, and the next filtered frame makes them again at the new size. With the
+  filters off nothing is allocated, the single-scope recording is unchanged, and the frame is
+  identical: the smoke checks that the AO-off and cavity-off frames are byte-equal to the
+  plain matcap frame.
+- **Cost** (`cumadh --bench-render --bench-generate 1000000 --bench-viewport 1280x720
+  --bench-filters ...`: 1920 x 1080 physical at 150 % scale, 4x MSAA, RTX 5070 Ti, debug
+  build, GPU frame p50 off screen): none 0.16 ms, AO 0.22 ms, cavity 0.21 ms, both 0.22 ms;
+  at 2880 x 1620, none 0.23 ms, AO or both 0.36 ms. Integrated GPUs are not yet measured.
+- **MoltenVK.** Everything used is Vulkan 1.3 core through the RHI: dynamic rendering, sync2
+  barriers, depth resolve with SAMPLE_ZERO (Metal resolves depth by sample 0 natively),
+  RGBA16F storage images and a sampled depth texture (both supported on Apple GPUs; the
+  format check turns the filters off where not), no demote-to-helper, no
+  `shaderStorageImageReadWithoutFormat` (the image is `writeonly` in the compute shader and
+  sampled in the composite). Not yet run on macOS.
+- **Persistence.** `app::ViewSettings` (`view/shading`, `view/matcap`, `view/ambientOcclusion`,
+  `view/aoStrengthPercent`, `view/aoRadiusPercent`, `view/cavity`, `view/cavityStrengthPercent`)
+  in the app settings, read at start in normal runs only (smokes and tests leave them alone).
+  The Viewport Filters panel (`dock.viewportFilters`, closed by default) raised the layout
+  state version to 3.
+- **Rejected.** Normals from a G-buffer pass (another attachment or mesh pass every frame,
+  against "no cost when off"); HBAO or GTAO (more cost and code for a viewport aid); a
+  separate blur pass (the composite's 4 x 4 gather matches the 4 x 4 pattern); `discard` in
+  the composite (demote-to-helper, above). Not built: vertex-colour display (the mesh has no
+  colour data), depth of field, and a status-line indicator.

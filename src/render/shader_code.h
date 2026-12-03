@@ -29,5 +29,10 @@ std::span<const uint32_t> paintDabComp();
 std::span<const uint32_t> paintCompositeComp();
 std::span<const uint32_t> paintDisplayComp();
 std::span<const uint32_t> paintPyramidComp();
+// The viewport filters (ADR-035): ambient occlusion and cavity from depth, and their
+// composite (a full-screen triangle).
+std::span<const uint32_t> viewportFiltersComp();
+std::span<const uint32_t> viewportFiltersVert();
+std::span<const uint32_t> viewportFiltersFrag();
 
 } // namespace cumadh::render::shaders

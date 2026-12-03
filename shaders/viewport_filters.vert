@@ -1,0 +1,9 @@
+#version 450
+
+// The viewport filters' composite (render/viewport_filters.h, ADR-035): one triangle that
+// covers the whole framebuffer. No vertex buffer: the corners come from gl_VertexIndex.
+
+void main() {
+    const vec2 corner = vec2(float((gl_VertexIndex << 1) & 2), float(gl_VertexIndex & 2));
+    gl_Position = vec4(corner * 2.0 - 1.0, 0.0, 1.0);
+}

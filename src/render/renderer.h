@@ -6,9 +6,14 @@
 //   1. ground plane and grid on y = 0, each optional     (§10). A backdrop: drawn
 //      first and writing no depth, so the meshes always cover it, even where they
 //      reach below y = 0 (no translucent plane fogging the lower half of a model)
-//   2. mesh surfaces, one draw per object (MUDBOX_PARITY §10, §11), matcap shaded or lit
-//      (PBR: materials, three lights and the environment, render/pbr_pass.h, ADR-018),
-//      with the freeze overlay: blue tint and stripes where frozen (§7, ADR-014)
+//   2. mesh surfaces, one draw per object (MUDBOX_PARITY §10, §11), matcap shaded (one of
+//      the library, render/matcap.h), flat shaded or lit (PBR: materials, three lights and
+//      the environment, render/pbr_pass.h, ADR-018), with the freeze overlay: blue tint and
+//      stripes where frozen (§7, ADR-014)
+//   2a. the viewport filters, optional (§10 "Ambient Occlusion (SSAO)", "Cavity";
+//      render/viewport_filters.h, ADR-035): when one is on, the rendering scope ends here,
+//      a compute pass reads the depth and a second scope begins by multiplying the
+//      surfaces by its result; the overlays below are drawn after, unaffected
 //   3. wireframe overlay of the polygon edges, optional  (§10, hotkey W in §8)
 //      then the guide curves, depth tested over the surface (Cumadh extension, PRD M5;
 //      ADR-026: the remesher's guides, an object's curves as a line list)
@@ -26,9 +31,12 @@
 #include "gpu/resources.h"
 #include "render/gpu_mesh.h"
 #include "render/ibl.h"
+#include "render/matcap.h"
 #include "render/pbr_pass.h"
 #include "render/stencil_overlay.h"
+#include "render/viewport_filters.h"
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <deque>
@@ -64,11 +72,28 @@ struct Rgb8 {
 // pixels hold exactly these bytes where nothing is drawn.
 inline constexpr Rgb8 kBackgroundColor{38, 44, 56}; // dark slate
 
-// How surfaces are shaded (MUDBOX_PARITY §10 "Shading: Matcap (with library), Lit (PBR)").
-enum class ShadingMode { Matcap, Lit };
+// How surfaces are shaded (MUDBOX_PARITY §10 "Shading: Matcap (with library), Lit (PBR),
+// Flat"). Flat shows each triangle as one facet, in the clay matcap's colour and light.
+enum class ShadingMode { Matcap, Lit, Flat };
+
+// The screen-space viewport filters (MUDBOX_PARITY §10 "Viewport filters: Ambient
+// Occlusion (SSAO) ... Cavity (should)"; ADR-035), off by default. Lengths are fractions of
+// the scene's bounding radius, so a filter looks the same on a small or a large model.
+struct ViewportFilters {
+    bool ambientOcclusion = false;
+    float aoStrength = 1.0f; // 0..1: how far occluded surface darkens
+    float aoRadius = 0.10f;  // the sampled hemisphere's radius, x the scene radius
+    bool cavity = false;
+    float cavityStrength = 0.5f; // 0..1: crevices darker, ridges lighter
+
+    bool any() const { return ambientOcclusion || cavity; }
+    friend bool operator==(const ViewportFilters&, const ViewportFilters&) = default;
+};
 
 struct DisplayOptions {
     ShadingMode shading = ShadingMode::Matcap;
+    MatcapStyle matcap = MatcapStyle::Clay; // the matcap shading's look
+    ViewportFilters filters;
     // The lights of the lit mode (§10 "Lighting: 3-point default, IBL from EXR"): directions,
     // colours, the environment's rotation and intensity, exposure and tone mapping. The
     // environment's maps and the materials are set apart (Renderer::setEnvironment,
@@ -124,8 +149,16 @@ class Renderer {
 
     // (Re)creates the multisample colour and depth targets for a new frame size.
     bool resize(VkExtent2D extent);
-    // Frees them (e.g. while the window is hidden).
+    // Frees them (e.g. while the window is hidden), the viewport filters' images too.
     void releaseTargets();
+
+    // Makes the viewport filters' images (ViewportFiltersPass::prepare) when `options` asks
+    // for a filter and they are missing; call before recording a frame, after resize(). A
+    // frame whose filters are not prepared is drawn without them. False with `error` when
+    // a filter is wanted and cannot be had (unsupported device, no memory).
+    bool prepareFilters(const DisplayOptions& options, std::string& error);
+    // Whether this device can draw the viewport filters (ADR-035).
+    bool filtersSupported() const { return m_filters->supported(); }
 
     // Replaces the displayed meshes, one GpuMesh (buffer set) per scene object, in
     // order. Frees the old ones first, after waiting for the GPU to finish with them.
@@ -184,8 +217,15 @@ class Renderer {
     bool createPipelines(std::string& error);
     void recordMeshes(VkCommandBuffer commands, const Camera& camera, float aspect,
                       const DisplayOptions& options, const std::vector<bool>& visible) const;
-    void recordMatcapMeshes(VkCommandBuffer commands, const Camera& camera, float aspect, float freezeOpacity,
-                            float freezeStripePixels, const std::vector<bool>& visible) const;
+    void recordMatcapMeshes(VkCommandBuffer commands, const Camera& camera, float aspect,
+                            const DisplayOptions& options, float freezeOpacity,
+                            const std::vector<bool>& visible) const;
+    void recordWireframe(VkCommandBuffer commands, const Camera& camera, float aspect,
+                         const std::vector<bool>& visible) const;
+    // The attachments of one rendering scope: the first clears, a second (after the
+    // viewport filters' compute pass) loads; `last` resolves into the frame target.
+    void beginScope(VkCommandBuffer commands, const FrameTarget& target, bool first, bool last,
+                    bool resolveDepth) const;
     void recordGrid(VkCommandBuffer commands, const Camera& camera, float aspect,
                     const DisplayOptions& options) const;
     void recordCursor(VkCommandBuffer commands, VkExtent2D extent, const BrushCursor& cursor) const;
@@ -201,11 +241,13 @@ class Renderer {
     gpu::Image m_depthTarget;
     VkExtent2D m_extent{};
 
-    gpu::Image m_matcap;
+    // The matcap library (render/matcap.h), one image and descriptor set per style, in
+    // kMatcapStyles order.
+    std::array<gpu::Image, kMatcapStyles.size()> m_matcaps;
     VkSampler m_sampler = VK_NULL_HANDLE;
     VkDescriptorSetLayout m_setLayout = VK_NULL_HANDLE;
     VkDescriptorPool m_descriptorPool = VK_NULL_HANDLE;
-    VkDescriptorSet m_matcapSet = VK_NULL_HANDLE;
+    std::array<VkDescriptorSet, kMatcapStyles.size()> m_matcapSets{};
 
     gpu::Pipeline m_meshPipeline;
     gpu::Pipeline m_wireframePipeline;
@@ -213,6 +255,7 @@ class Renderer {
     gpu::Pipeline m_cursorPipeline;
     std::unique_ptr<StencilOverlayPass> m_stencil;
     std::unique_ptr<PbrPass> m_pbr;
+    std::unique_ptr<ViewportFiltersPass> m_filters;
     std::shared_ptr<const std::vector<Vec3>> m_guideLines; // what m_guideBuffer holds
     gpu::Buffer m_guideBuffer;
     uint32_t m_guideVertices = 0;

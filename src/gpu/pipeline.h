@@ -44,6 +44,10 @@ struct GraphicsPipelineDesc {
     float depthBiasSlope = 0.0f;
 
     bool alphaBlend = false; // standard "over" blending of the fragment's alpha
+    // "Scale" blending (the viewport filters' composite, ADR-035): result = destination x
+    // (source.rgb + source.a), alpha kept, so a factor f in 0..2 written as rgb = min(f, 1),
+    // a = max(f - 1, 0) darkens and lightens alike. Not with alphaBlend.
+    bool scaleBlend = false;
 
     VkFormat colorFormat = VK_FORMAT_UNDEFINED;
     VkFormat depthFormat = VK_FORMAT_UNDEFINED;

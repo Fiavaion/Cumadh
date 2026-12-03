@@ -61,6 +61,15 @@ constexpr uint32_t kPaintDisplayComp[] =
 constexpr uint32_t kPaintPyramidComp[] =
 #include "paint_pyramid.comp.spv.inc"
 ;
+constexpr uint32_t kViewportFiltersComp[] =
+#include "viewport_filters.comp.spv.inc"
+;
+constexpr uint32_t kViewportFiltersVert[] =
+#include "viewport_filters.vert.spv.inc"
+;
+constexpr uint32_t kViewportFiltersFrag[] =
+#include "viewport_filters.frag.spv.inc"
+;
 // clang-format on
 
 } // namespace
@@ -83,5 +92,8 @@ std::span<const uint32_t> paintDabComp() { return kPaintDabComp; }
 std::span<const uint32_t> paintCompositeComp() { return kPaintCompositeComp; }
 std::span<const uint32_t> paintDisplayComp() { return kPaintDisplayComp; }
 std::span<const uint32_t> paintPyramidComp() { return kPaintPyramidComp; }
+std::span<const uint32_t> viewportFiltersComp() { return kViewportFiltersComp; }
+std::span<const uint32_t> viewportFiltersVert() { return kViewportFiltersVert; }
+std::span<const uint32_t> viewportFiltersFrag() { return kViewportFiltersFrag; }
 
 } // namespace cumadh::render::shaders
