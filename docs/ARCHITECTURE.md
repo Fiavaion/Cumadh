@@ -2149,17 +2149,16 @@ is a line a vertex or two wide, so its density is first spread to the vertices w
 side (the larger kept), then the whole is smoothed over a quad's width and capped at 8 times the
 area-weighted mean (quads at most 8 times smaller in area than the average); QuadriFlow's scale
 target normalises it per piece as before, so the target count and the per-piece minimum still
-set the totals. On the decimated triangles it costs 0.3-0.8 s a remesh (`densitySeconds`). A
-piece asked for 1 000 quads or more whose QuadriFlow output still folds where the source does not
-after the untangling is solved again with the next seeds (at most 3 attempts in all; the fewest
-folds kept, then the smallest distance of the faces' centres from the surface; same options and
-seed, same mesh; `seedRetries`); smaller pieces are retried finer instead, as before. Measured
-(`cumadh_remesh_quality --all`, against R3): the Head's top level 0.447 / 0.821 to 0.295 /
-0.441 % of the diagonal both ways and its cage 1.231 to 0.755 % (within §2), the Foot's folded
+set the totals. On the decimated triangles it costs 0.3-0.8 s a remesh (`densitySeconds`).
+Measured (`cumadh_remesh_quality --all`, against R3): the Head's top level 0.447 / 0.821 to
+0.295 / 0.441 % of the diagonal both ways and its cage 1.231 to 0.755 %, the Foot's folded
 edges 48 to 5 and crease spikes 28 to 3, the Rabbit's 126 to 75; but QuadriFlow folds more with a
 varying scale: the Head's folded edges 261 to 382, the Skull's 1 460 to 2 330, the Female Body's
-564 to 1 041, and the seed retries triple the time of a piece that keeps folding (Head 20 to 58 s).
-The tool's former "-adaptive" cases are now "-uniform" (adaptive density off).
+564 to 1 041. The tool's former "-adaptive" cases are now "-uniform" (adaptive density off).
+R4 also solved a piece of 1 000 quads or more that still folded after the untangling again with
+the next seeds (at most 3 attempts); removed in R6: it did not open the Rabbit's knot and
+tripled the Head's QuadriFlow time (20 to 60 s). The folded edges the untangling leaves are
+counted instead (`RemeshReport::untangleFoldsLeft`).
 
 ### ADR-025: Auto UV: base UVs, xatlas with a light fork, two passes, painted controls
 

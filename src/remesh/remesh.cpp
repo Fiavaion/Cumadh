@@ -196,7 +196,7 @@ RemeshResult run(const RemeshSource& source, const RemeshOptions& options, Repro
                 break;
             }
             PieceRemesh finer =
-                remeshPiece(parts[p], targets[p] << retry, options, report, part(control, from, to), false);
+                remeshPiece(parts[p], targets[p] << retry, options, report, part(control, from, to));
             if (finer.cancelled ||
                 (usable(finer) && (!usable(piece) || finer.base.faceCount() > piece.base.faceCount()))) {
                 piece = std::move(finer);

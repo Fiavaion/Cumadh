@@ -336,7 +336,8 @@ const char* kCsvHeader =
     "smoothing_steps,coarsened_triangles,f5_smoothing,f5_decimated,f5_triangles,f5_out_max,f5_out_mean,"
     "f5_back_max,f5_back_mean,guide_edges,guide_mean_deg,guide_aligned_share,singular_near,singular_far,"
     "singular_vs_unguided,load_s,coarsen_s,quad_s,reproject_s,remesh_s,measure_s,source_folded,"
-    "folded_beyond_source,region_fallbacks,guarded_spikes,unwelded_seam,seed_retries,density_s,failures";
+    "folded_beyond_source,region_fallbacks,guarded_spikes,unwelded_seam,untangle_folds_left,density_s,"
+    "failures";
 
 std::string csvRow(const CaseResult& r, const Settings& s, const RemeshQuality* unguided) {
     const RemeshQuality& q = r.quality;
@@ -356,7 +357,8 @@ std::string csvRow(const CaseResult& r, const Settings& s, const RemeshQuality* 
         "4f,"
         "%.5f,%.4f,%.5f,%.4f,%llu,%llu,%llu,%llu,%llu,%llu,%llu,%llu,%llu,%u,%llu,%u,%d,%llu,%.4f,%.5f,%.4f,%"
         ".5f,"
-        "%zu,%.3f,%.4f,%llu,%llu,%.3f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%llu,%llu,%llu,%llu,%llu,%u,%.2f,\"%s\"",
+        "%zu,%.3f,%.4f,%llu,%llu,%.3f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%llu,%llu,%llu,%llu,%llu,%llu,%.2f,\"%"
+        "s\"",
         r.spec.name.c_str(), r.spec.starter.c_str(), r.levelsAdded,
         static_cast<unsigned long long>(r.sourceFaces), s.target, !r.spec.uniform, r.spec.symmetry,
         r.spec.guides, r.ok, q.piecesIn, q.piecesOut, static_cast<unsigned long long>(q.baseFaces),
@@ -381,7 +383,7 @@ std::string csvRow(const CaseResult& r, const Settings& s, const RemeshQuality* 
         static_cast<unsigned long long>(q.foldedBeyondSource),
         static_cast<unsigned long long>(p.regionFallbacks),
         static_cast<unsigned long long>(p.reprojectSpikes), static_cast<unsigned long long>(p.unweldedSeam),
-        p.seedRetries, p.densitySeconds, failures.c_str());
+        static_cast<unsigned long long>(p.untangleFoldsLeft), p.densitySeconds, failures.c_str());
     return line;
 }
 
