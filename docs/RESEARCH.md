@@ -224,6 +224,7 @@ used directly by Cumadh code):
 | PCRE2 | BSD-3 (with PCRE2 exception) | Qt |
 | zlib | zlib | Qt, libpng, freetype, OpenImageIO, libtiff, minizip-ng |
 | md4c | MIT | Qt |
+| HarfBuzz 14.5 | MIT ("Old MIT" variant and MIT) | Qt's `harfbuzz` feature on Windows (vcpkg.json, owner approval 2026-12-03): without it Qt drops private-use characters and the Windows 11 style's icons are blank. Port default-features off, so no FreeType on Windows |
 | libb2 (BLAKE2) | CC0-1.0 | Qt (macOS, Linux) |
 | OpenGL-Registry / EGL-Registry headers | Apache-2 / MIT | Qt (headers only) |
 | FreeType | FTL (BSD-style; chosen over its GPL-2 option) | Qt (Linux) |

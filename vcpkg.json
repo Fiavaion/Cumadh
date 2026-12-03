@@ -61,6 +61,21 @@
           ]
         },
         {
+          "name": "qtbase",
+          "$comment": "Text shaping. Without HarfBuzz, Qt drops private-use characters, so the Windows 11 style's icons (drawn from the Segoe Fluent Icons font: submenu and combo-box arrows, menu check marks, dock buttons) were blank (owner hand test 2026-12-03). CI's prebuilt Qt has it built in.",
+          "default-features": false,
+          "features": [
+            "harfbuzz"
+          ],
+          "platform": "windows"
+        },
+        {
+          "name": "harfbuzz",
+          "$comment": "Pulled in by qtbase's harfbuzz feature. Qt shapes through its own font functions, so not the port's default FreeType.",
+          "default-features": false,
+          "platform": "windows"
+        },
+        {
           "name": "qttools",
           "default-features": false,
           "features": [

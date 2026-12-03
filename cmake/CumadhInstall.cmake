@@ -75,7 +75,7 @@ install(FILES "${PROJECT_SOURCE_DIR}/LICENSE"
 # A port missing from the triplet is skipped. The macOS and Linux additions come from the
 # dependency survey, not yet from a built package (TD-037).
 set(cumadh_vcpkg_runtime_ports
-  qtbase double-conversion pcre2 md4c zlib libpng                        # Qt and its libraries
+  qtbase double-conversion pcre2 md4c zlib libpng harfbuzz               # Qt and its libraries
   openimageio openexr imath openjph libdeflate libjpeg-turbo libspng tiff # image files
   opencolorio expat yaml-cpp pystring robin-map                          # OpenImageIO's
   minizip-ng spdlog fmt opensubdiv mikktspace fast-float eigen3

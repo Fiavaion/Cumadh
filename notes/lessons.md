@@ -754,3 +754,4 @@ retrospectively.
 - **LESSON-BUILD-037:** A branch with commits "not in main" may still be fully there under
   other titles (a redone or rebased line of work). Compare its added lines with `main`'s files
   per commit, then read the few that differ, before a forced delete.
+- **LESSON-BUILD-038:** vcpkg's `qtbase` with `default-features: false` has no HarfBuzz, and without it Qt's text layout drops every private-use character, so the Windows 11 style's icons (drawn from the Segoe Fluent Icons font) were all blank: submenu, combo and spin arrows, menu ticks, dock buttons. CI's prebuilt Qt has HarfBuzz, so only the local build and its MSI showed it, and no test looked. A Qt feature list trimmed by hand needs a rendered check of what the style draws, not only of what Cumadh draws.

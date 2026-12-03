@@ -34,12 +34,15 @@
 #include <QKeyEvent>
 #include <QLabel>
 #include <QMap>
+#include <QMenu>
 #include <QMenuBar>
+#include <QPainter>
 #include <QPalette>
 #include <QPixmap>
 #include <QScreen>
 #include <QStackedWidget>
 #include <QStyle>
+#include <QStyleOption>
 #include <QTabBar>
 #include <QTabWidget>
 #include <QTableWidget>
@@ -611,8 +614,56 @@ QStringList duplicateMnemonics(QWidget* window) {
     return clashes;
 }
 
+// The Windows 11 style draws its small icons as glyphs of the Segoe Fluent Icons font. A Qt
+// built without HarfBuzz drops those private-use characters, so submenus had no arrow and
+// checked menu items no tick, nor did combo boxes, spin boxes or dock buttons have theirs
+// (owner hand test 2026-12-03; vcpkg.json now turns Qt's harfbuzz on). Paints a checked
+// submenu item with the application's style on a transparent image and counts the inked
+// pixels where the tick and the arrow go, either side of the text (Qt 6.11.2, Windows 11
+// style at 100 %: tick 17, arrow 14; none without HarfBuzz).
+void checkMenuIcons(QStringList& notes, QStringList& failures) {
+    QMenu menu;
+    QStyleOptionMenuItem option;
+    option.initFrom(&menu);
+    option.state = QStyle::State_Enabled;
+    option.menuItemType = QStyleOptionMenuItem::SubMenu;
+    option.checkType = QStyleOptionMenuItem::NonExclusive;
+    option.checked = true;
+    option.menuHasCheckableItems = true;
+    option.text = QStringLiteral("Humans");
+    option.font = menu.font();
+    option.rect = QRect(0, 0, 240, 32);
+    QImage image(option.rect.size(), QImage::Format_ARGB32_Premultiplied);
+    image.fill(Qt::transparent);
+    {
+        QPainter painter(&image);
+        QApplication::style()->drawControl(QStyle::CE_MenuItem, &option, &painter, &menu);
+    }
+    const int checkEnd = 8 + QApplication::style()->pixelMetric(QStyle::PM_IndicatorWidth, &option, &menu);
+    const auto inked = [&image](int from, int to) {
+        int count = 0;
+        for (int y = 0; y < image.height(); ++y) {
+            for (int x = from; x < to; ++x) {
+                // The glyphs are thin anti-aliased strokes; with them dropped nothing is drawn.
+                count += qAlpha(image.pixel(x, y)) >= 32 ? 1 : 0;
+            }
+        }
+        return count;
+    };
+    const int tick = inked(0, checkEnd);
+    const int arrow = inked(image.width() - 28, image.width());
+    notes << QStringLiteral("menu icons: tick %1 px, submenu arrow %2 px").arg(tick).arg(arrow);
+    if (tick < 4 || arrow < 4) {
+        failures << QStringLiteral("a checked submenu item is drawn without its tick (%1 px) or its arrow (%2 px): "
+                                   "the style's icon glyphs are not drawn")
+                        .arg(tick)
+                        .arg(arrow);
+    }
+}
+
 QStringList runUiChecks(MainWindow* window, const QString& outputDirectory, QStringList& notes) {
     QStringList failures;
+    checkMenuIcons(notes, failures);
     for (const QString& clash : duplicateMnemonics(window)) {
         failures << QStringLiteral("main window mnemonic clash %1").arg(clash);
     }
