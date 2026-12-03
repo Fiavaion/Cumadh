@@ -140,11 +140,9 @@ namespace {
 
 // Calls visit(face, fan, a, b, c, tri) for every fan triangle of a leaf whose box reaches
 // `region`'s sphere and that faces the region's way, depth first in node order (so the
-// order, and with the callers' tie-breaks the result, does not depend on anything else).
-// `prune(box distance squared to the centre, node bounds)` may skip more boxes.
-template <typename Prune, typename Visit>
-void forRegionTriangles(const LevelBvh& bvh, const Mesh& mesh, const SurfaceRegion& region, Prune&& prune,
-                        Visit&& visit) {
+// order, and with the caller's tie-break the result, does not depend on anything else).
+template <typename Visit>
+void forRegionTriangles(const LevelBvh& bvh, const Mesh& mesh, const SurfaceRegion& region, Visit&& visit) {
     const std::vector<LevelBvh::Node>& nodes = bvh.nodes();
     if (nodes.empty() || !(region.radius >= 0.0f)) {
         return;
@@ -157,7 +155,7 @@ void forRegionTriangles(const LevelBvh& bvh, const Mesh& mesh, const SurfaceRegi
         const uint32_t index = stack.back();
         stack.pop_back();
         const LevelBvh::Node& node = nodes[index];
-        if (boxDistanceSquared(node.bounds, region.centre) > radiusSquared || prune(node.bounds)) {
+        if (boxDistanceSquared(node.bounds, region.centre) > radiusSquared) {
             continue;
         }
         if (node.leaf == LevelBvh::kNoIndex) {
@@ -204,7 +202,7 @@ ClosestPoint regionHit(const LevelBvh& bvh, const Mesh& mesh, Vec3 origin, Vec3 
     const Ray forward{origin, direction};
     const Ray backward{origin, direction * -1.0f};
     forRegionTriangles(
-        bvh, mesh, region, [](const Aabb&) { return false; },
+        bvh, mesh, region,
         [&](uint32_t f, std::size_t k, Vec3 a, Vec3 b, Vec3 c, const std::array<uint32_t, 3>& tri) {
             for (const Ray* ray : {&forward, &backward}) {
                 const TriangleHit hit = intersectTriangle(*ray, a, b, c);
@@ -233,37 +231,83 @@ ClosestPoint regionHit(const LevelBvh& bvh, const Mesh& mesh, Vec3 origin, Vec3 
     return best;
 }
 
+// Nearest boxes first, as closestPoint, skipping boxes outside the sphere and boxes farther
+// from `p` than the best point so far. The best is the least (squared distance, face, fan
+// triangle), an order of its own, so the traversal order does not change the result; walked
+// in node order instead, the first candidate was any leaf's and the bound pruned little: the
+// cage fit's unbounded searches took 0.95 s a round on the 2 M bench (2026-12-03).
 ClosestPoint regionClosest(const LevelBvh& bvh, const Mesh& mesh, Vec3 p, const SurfaceRegion& region) {
     ClosestPoint best;
     float bestSquared = std::numeric_limits<float>::max();
     std::size_t bestFan = 0;
+    const std::vector<LevelBvh::Node>& nodes = bvh.nodes();
+    if (nodes.empty() || !(region.radius >= 0.0f)) {
+        return best;
+    }
     const float radiusSquared = region.radius * region.radius;
-    forRegionTriangles(
-        bvh, mesh, region,
-        [&](const Aabb& box) { return best.found && boxDistanceSquared(box, p) > bestSquared; },
-        [&](uint32_t f, std::size_t k, Vec3 a, Vec3 b, Vec3 c, const std::array<uint32_t, 3>& tri) {
-            Vec3 w = closestOnTriangle(p, a, b, c);
-            Vec3 q = a * w.x + b * w.y + c * w.z;
-            if (const Vec3 d = q - region.centre; dot(d, d) > radiusSquared) {
-                w = closestOnTriangle(region.centre, a, b, c);
-                q = a * w.x + b * w.y + c * w.z;
-                if (const Vec3 e = q - region.centre; dot(e, e) > radiusSquared) {
-                    return;
+    std::vector<std::pair<float, uint32_t>> stack; // (box distance squared to p, node)
+    stack.reserve(64);
+    stack.emplace_back(boxDistanceSquared(nodes[0].bounds, p), 0u);
+    while (!stack.empty()) {
+        const auto [boxDistance, index] = stack.back();
+        stack.pop_back();
+        const LevelBvh::Node& node = nodes[index];
+        if ((best.found && boxDistance > bestSquared) ||
+            boxDistanceSquared(node.bounds, region.centre) > radiusSquared) {
+            continue;
+        }
+        if (node.leaf == LevelBvh::kNoIndex) {
+            const uint32_t left = index + 1;
+            const uint32_t right = node.right;
+            const float dl = boxDistanceSquared(nodes[left].bounds, p);
+            const float dr = boxDistanceSquared(nodes[right].bounds, p);
+            // The nearer child is popped first.
+            if (dl <= dr) {
+                stack.emplace_back(dr, right);
+                stack.emplace_back(dl, left);
+            } else {
+                stack.emplace_back(dl, left);
+                stack.emplace_back(dr, right);
+            }
+            continue;
+        }
+        for (uint32_t cell = node.cellBegin; cell < node.cellEnd; ++cell) {
+            const FaceRun run = bvh.faceRun(cell);
+            for (uint32_t f = run.first; f < run.first + run.count; ++f) {
+                const std::span<const uint32_t> v = mesh.faceVertices(f);
+                for (std::size_t k = 1; k + 1 < v.size(); ++k) {
+                    const std::array<uint32_t, 3> tri{v[0], v[k], v[k + 1]};
+                    const Vec3 a = mesh.positions[tri[0]];
+                    const Vec3 b = mesh.positions[tri[1]];
+                    const Vec3 c = mesh.positions[tri[2]];
+                    if (dot(cross(b - a, c - a), region.facing) < 0.0f) {
+                        continue;
+                    }
+                    Vec3 w = closestOnTriangle(p, a, b, c);
+                    Vec3 q = a * w.x + b * w.y + c * w.z;
+                    if (const Vec3 d = q - region.centre; dot(d, d) > radiusSquared) {
+                        w = closestOnTriangle(region.centre, a, b, c);
+                        q = a * w.x + b * w.y + c * w.z;
+                        if (const Vec3 e = q - region.centre; dot(e, e) > radiusSquared) {
+                            continue;
+                        }
+                    }
+                    const Vec3 d = q - p;
+                    const float squared = dot(d, d);
+                    if (!beats(squared, f, k, best, bestSquared, bestFan)) {
+                        continue;
+                    }
+                    best.found = true;
+                    best.point = q;
+                    best.face = f;
+                    best.triangle = tri;
+                    best.barycentric = w;
+                    bestSquared = squared;
+                    bestFan = k;
                 }
             }
-            const Vec3 d = q - p;
-            const float squared = dot(d, d);
-            if (!beats(squared, f, k, best, bestSquared, bestFan)) {
-                return;
-            }
-            best.found = true;
-            best.point = q;
-            best.face = f;
-            best.triangle = tri;
-            best.barycentric = w;
-            bestSquared = squared;
-            bestFan = k;
-        });
+        }
+    }
     if (best.found) {
         best.distance = std::sqrt(bestSquared);
     }

@@ -34,8 +34,10 @@
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <limits>
 #include <numeric>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -159,6 +161,81 @@ TEST_CASE("A region search takes only the surface facing its way, inside its sph
     const SurfaceRegion far{{5, 5, 5}, 0.1f, {0, 0, 1}};
     CHECK_FALSE(regionClosest(*surface.bvh, slab, p, far).found);
     CHECK_FALSE(regionHit(*surface.bvh, slab, p, {0, 0, 1}, 1.0f, far).found);
+}
+
+TEST_CASE("A region search finds what a search of every triangle finds", "[remesh]") {
+    // A box of 8 x 8 quads a side, its vertices jittered so faces lean every way, searched from
+    // points inside and outside it, in spheres of every size (unbounded as the cage fit asks),
+    // facing every way: the BVH's nearest-first walk must give the least (distance, face, fan)
+    // that a pass over all triangles gives.
+    Mesh box = remesh_test::makeBoxMesh(8);
+    uint32_t state = 12345u;
+    const auto next = [&state]() {
+        state = state * 1664525u + 1013904223u;
+        return static_cast<float>(state >> 8) / static_cast<float>(1u << 24) * 2.0f - 1.0f;
+    };
+    for (Vec3& p : box.positions) {
+        p += Vec3{next(), next(), next()} * 0.04f;
+    }
+    bake::SourceSurface surface;
+    std::string error;
+    REQUIRE(bake::buildSourceSurface(box, true, surface, error));
+    const auto everyTriangle = [&box](Vec3 p, const SurfaceRegion& region) {
+        ClosestPoint best;
+        float bestSquared = std::numeric_limits<float>::max();
+        const float radiusSquared = region.radius * region.radius;
+        for (uint32_t f = 0; f < box.faceCount(); ++f) {
+            const std::span<const uint32_t> v = box.faceVertices(f);
+            for (std::size_t k = 1; k + 1 < v.size(); ++k) {
+                const Vec3 a = box.positions[v[0]];
+                const Vec3 b = box.positions[v[k]];
+                const Vec3 c = box.positions[v[k + 1]];
+                if (dot(cross(b - a, c - a), region.facing) < 0.0f) {
+                    continue;
+                }
+                Vec3 w = closestOnTriangle(p, a, b, c);
+                Vec3 q = a * w.x + b * w.y + c * w.z;
+                if (const Vec3 d = q - region.centre; dot(d, d) > radiusSquared) {
+                    w = closestOnTriangle(region.centre, a, b, c);
+                    q = a * w.x + b * w.y + c * w.z;
+                    if (const Vec3 e = q - region.centre; dot(e, e) > radiusSquared) {
+                        continue;
+                    }
+                }
+                const Vec3 d = q - p;
+                if (const float squared = dot(d, d); !best.found || squared < bestSquared) {
+                    best.found = true; // faces and fans in increasing order: the first of a tie stays
+                    best.point = q;
+                    best.face = f;
+                    bestSquared = squared;
+                }
+            }
+        }
+        return best;
+    };
+    const float radii[] = {0.05f, 0.3f, 1.0f, std::numeric_limits<float>::max()};
+    int compared = 0;
+    int found = 0;
+    for (int i = 0; i < 200; ++i) {
+        const Vec3 p = Vec3{next(), next(), next()} * 1.5f;
+        const Vec3 centre = p + Vec3{next(), next(), next()} * 0.2f;
+        const Vec3 facing = i % 5 == 0 ? Vec3{} : Vec3{next(), next(), next()};
+        for (const float radius : radii) {
+            const SurfaceRegion region{centre, radius, facing};
+            const ClosestPoint expected = everyTriangle(p, region);
+            const ClosestPoint got = regionClosest(*surface.bvh, box, p, region);
+            INFO("query " << i << ", radius " << radius);
+            REQUIRE(got.found == expected.found);
+            if (got.found) {
+                CHECK(got.face == expected.face);
+                CHECK(got.point == expected.point);
+                ++found;
+            }
+            ++compared;
+        }
+    }
+    CHECK(compared == 800);
+    CHECK(found > 400); // the small spheres miss the surface often; most others reach it
 }
 
 TEST_CASE("Two touching pieces are remeshed and reprojected each on its own", "[remesh]") {

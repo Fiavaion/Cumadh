@@ -103,7 +103,8 @@ int main(int argc, char** argv) {
         "{\"input_triangles\": %zu, \"input_vertices\": %u, \"target_faces\": %u, \"threads\": %u, "
         "\"coarsened_triangles\": %llu, \"coarsen_s\": %.3f, \"start_mib\": %.1f, "
         "\"quad_peak_above_start_mib\": %.1f, \"quad_estimate_mib\": %.1f, "
-        "\"generate_s\": %.3f, \"quad_remesh_s\": %.3f, \"reproject_s\": %.3f, \"total_s\": %.3f, "
+        "\"generate_s\": %.3f, \"quad_remesh_s\": %.3f, \"cage_fit_s\": %.3f, \"reproject_s\": %.3f, "
+        "\"total_s\": %.3f, "
         "\"base\": {\"faces\": %llu, \"quads\": %llu, \"triangles\": %llu, \"quad_fraction\": %.5f, "
         "\"non_manifold_edges\": %llu, \"boundary_edges\": %llu, \"inconsistent_edges\": %llu}, "
         "\"removed\": {\"degenerate\": %llu, \"duplicates\": %llu, \"non_manifold\": %llu}, "
@@ -115,9 +116,10 @@ int main(int argc, char** argv) {
         static_cast<unsigned long long>(r.coarsenedTriangles), r.coarsenSeconds, startBytes / kMiB,
         quadPeakBytes > startBytes ? static_cast<double>(quadPeakBytes - startBytes) / kMiB : 0.0,
         static_cast<double>(remesh::estimateRemeshBytes(source.surface, options)) / kMiB, seconds(t0, t1),
-        r.quadSeconds, r.reprojectSeconds, seconds(t1, t2), static_cast<unsigned long long>(r.base.faces()),
-        static_cast<unsigned long long>(r.base.quads), static_cast<unsigned long long>(r.base.triangles),
-        r.base.quadFraction(), static_cast<unsigned long long>(r.base.nonManifoldEdges),
+        r.quadSeconds, r.cageFitSeconds, r.reprojectSeconds, seconds(t1, t2),
+        static_cast<unsigned long long>(r.base.faces()), static_cast<unsigned long long>(r.base.quads),
+        static_cast<unsigned long long>(r.base.triangles), r.base.quadFraction(),
+        static_cast<unsigned long long>(r.base.nonManifoldEdges),
         static_cast<unsigned long long>(r.base.boundaryEdges),
         static_cast<unsigned long long>(r.base.inconsistentEdges),
         static_cast<unsigned long long>(r.cleanup.degenerate),
