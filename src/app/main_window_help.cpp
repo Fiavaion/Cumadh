@@ -23,6 +23,7 @@ void MainWindow::createHelpMenu() {
                                 QStringLiteral("F1"), tr("Open Cumadh's user guide"));
     QAction* keys = addCommand(helpMenu, QStringLiteral("help.hotkeys"), tr("&Hotkeys"), QString(),
                                tr("List every default key and where it matches Mudbox"));
+    createFindCommand(helpMenu); // F3, main_window_quick.cpp
     helpMenu->addSeparator();
     QAction* tutorial = addCommand(helpMenu, QStringLiteral("help.startTutorial"), tr("Start &Tutorial"),
                                    QString(), tr("Open the tutorial scene and its step-by-step panel"));

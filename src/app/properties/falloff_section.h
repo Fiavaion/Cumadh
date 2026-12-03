@@ -18,7 +18,10 @@
 // Each brush keeps its own curves for the session; saving them with brush presets is M3
 // (PRD). Every control is a Tab stop with a label.
 
+#include <QString>
 #include <QWidget>
+
+#include <string_view>
 
 class QCheckBox;
 class QComboBox;
@@ -28,6 +31,10 @@ namespace cumadh::app {
 
 class CurveEditor;
 class StrokeController;
+
+// A falloff preset's name in the interface language, from its id ("hard" -> "Hard Edge";
+// falloffPresets() names are English ids). The quick popup's falloff list uses it too.
+QString falloffPresetName(std::string_view id);
 
 class FalloffSection final : public QWidget {
     Q_OBJECT

@@ -29,6 +29,7 @@ class CameraDock;
 class DisplacementImportController;
 class ExportController;
 class RemeshController;
+class CommandSearch;
 class ExtractMapsController;
 class FreezeController;
 class GuideController;
@@ -52,6 +53,7 @@ class LibraryView;
 class PresetDock;
 class PropertiesDock;
 class ProjectController;
+class QuickPopup;
 class RecoveryDialog;
 class RecoverySession;
 struct RecoveryCandidate;
@@ -147,6 +149,10 @@ class MainWindow final : public QMainWindow {
     UvLayoutDock* uvLayoutDock() const { return m_uvLayoutDock; }
     // Windows > Layout (layout_presets.h). main.cpp restores the saved layout in normal runs.
     LayoutPresets* layoutPresets() const { return m_layoutPresets; }
+    // main_window_quick.cpp: Sculpt > Quick Brush Settings (quick_popup.h) and Help > Find Command
+    // (command_search.h), each while it is open (else null).
+    QuickPopup* quickPopup() const;
+    CommandSearch* commandSearch() const;
     QLabel* levelIndicator() const { return m_levelIndicator; }
     AutosaveController* autosave() const { return m_autosave; }
     RecoveryDialog* recoveryDialog() const; // while it is shown
@@ -218,7 +224,8 @@ class MainWindow final : public QMainWindow {
     void createPropertiesPanel();
     // The Stamp or Stencil thumbnail button of the Properties panel: the stamp or stencil library
     // as a popup at the button (library_popup.h), with Show in Tray for the full panel.
-    void chooseAlpha(sculpt::AlphaKind kind);
+    // `anchor`: the button the popup opens at (default: the Properties panel's).
+    void chooseAlpha(sculpt::AlphaKind kind, QWidget* anchor = nullptr);
     // The Brush section's preset button: the brush presets as a popup at the button.
     void choosePreset();
     // Opens `source`'s library as a popup at `anchor`; its Show in Tray shows `dock`.
@@ -237,6 +244,15 @@ class MainWindow final : public QMainWindow {
     // main_window_help.cpp: the Help menu (User Guide, Hotkeys, Start Tutorial) and the
     // tutorial (PRD M6, ADR-030). After createMenus, before arrangeDocks.
     void createHelpMenu();
+    // main_window_quick.cpp: Sculpt > Quick Brush Settings (Shift+Space) and its popup at the
+    // pointer; Help > Find Command (F3) and its popup (docs/design/ui-overhaul.md option A).
+    QAction* createQuickPopupCommand(QMenu* sculptMenu);
+    QAction* createFindCommand(QMenu* helpMenu);
+    void openQuickPopup();
+    void openCommandSearch();
+    // Where the keyboard focus goes back to when a popup closes: the focused control, or the
+    // viewport when it had the focus (or nothing did).
+    QWidget* focusToReturnTo() const;
     // Windows > <panel> (show, bring to the front, focus) and Windows > Close Panel:
     // dock_panels.h. In main_window_alphas.cpp with the dock arrangement.
     void addPanelCommands(QMenu* windowsMenu);
@@ -291,7 +307,11 @@ class MainWindow final : public QMainWindow {
     StampDock* m_stampDock = nullptr;
     StencilDock* m_stencilDock = nullptr;
     PresetDock* m_presetDock = nullptr;
-    QAction* m_favouriteAction = nullptr; // library.toggleFavourite (library_view.h)
+    QAction* m_favouriteAction = nullptr;   // library.toggleFavourite (library_view.h), Edit menu
+    QAction* m_quickPopupAction = nullptr;  // brush.quickPopup
+    QAction* m_findCommandAction = nullptr; // help.findCommand
+    QPointer<QuickPopup> m_quickPopup;
+    QPointer<CommandSearch> m_commandSearch;
     LightingController* m_lighting = nullptr;
     MaterialController* m_materials = nullptr;
     MaterialDock* m_materialDock = nullptr;

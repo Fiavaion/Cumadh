@@ -57,6 +57,13 @@ add_executable(cumadh
   library_popup.cpp
   library_view.h
   library_view.cpp
+  command_search.h
+  command_search.cpp
+  main_window_quick.cpp
+  quick_popup.h
+  quick_popup.cpp
+  quick_command_checks.h
+  quick_command_checks.cpp
   alpha_shelf.h
   alpha_shelf.cpp
   app_settings.h

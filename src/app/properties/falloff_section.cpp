@@ -14,10 +14,8 @@
 #include <QVBoxLayout>
 
 namespace cumadh::app {
-namespace {
 
-// The preset's name in the interface language (falloffPresets() names are English ids).
-QString presetName(std::string_view id) {
+QString falloffPresetName(std::string_view id) {
     if (id == "smooth")
         return FalloffSection::tr("Smooth");
     if (id == "linear")
@@ -45,8 +43,6 @@ QString presetName(std::string_view id) {
     return QString::fromLatin1(id.data(), static_cast<qsizetype>(id.size()));
 }
 
-} // namespace
-
 FalloffSection::FalloffSection(StrokeController* strokes, QWidget* parent)
     : QWidget(parent), m_strokes(strokes) {
     setObjectName(QStringLiteral("properties.falloff"));
@@ -61,7 +57,7 @@ FalloffSection::FalloffSection(StrokeController* strokes, QWidget* parent)
 
     m_preset = new QComboBox(this);
     for (const sculpt::FalloffPreset& preset : sculpt::falloffPresets()) {
-        m_preset->addItem(presetName(preset.id));
+        m_preset->addItem(falloffPresetName(preset.id));
     }
     //: The falloff preset list's entry for a curve that matches no preset
     m_preset->addItem(tr("Custom")); // last: shown, not chosen (applyPreset ignores it)

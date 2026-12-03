@@ -11,7 +11,12 @@
 #include "app/stroke_controller.h"
 #include "app/widget_keys.h"
 
+#include <QAbstractButton>
+#include <QKeySequence>
+#include <QLabel>
+#include <QPointer>
 #include <QScrollArea>
+#include <QShortcut>
 #include <QToolButton>
 #include <QVBoxLayout>
 
@@ -71,6 +76,7 @@ PropertiesDock::PropertiesDock(const Sources& sources, QWidget* parent)
     for (qsizetype i = 1; i < order.size(); ++i) {
         QWidget::setTabOrder(order[i - 1], order[i]);
     }
+    keepMnemonicsWhenCollapsed();
 
     // One vertical scroll area: a short window scrolls the sections, never clips them.
     m_scroll = scrollingPanel(contents);
@@ -85,6 +91,43 @@ PropertiesDock::PropertiesDock(const Sources& sources, QWidget* parent)
     connect(m_paint, &PaintController::modeChanged, this, &PropertiesDock::updateTitle);
     updateTitle();
     keepKeysForWidgets(contents);
+}
+
+void PropertiesDock::keepMnemonicsWhenCollapsed() {
+    // A collapsed section's controls are hidden, and Qt ignores the Alt letters of hidden labels
+    // and buttons. While it is collapsed, a shortcut on its (visible) header stands in for each
+    // of them: it expands the section and focuses the control, as the letter would if it showed.
+    for (CollapsibleSection* section : m_sections) {
+        QList<std::pair<QKeySequence, QWidget*>> letters;
+        for (QLabel* label : section->body()->findChildren<QLabel*>()) {
+            if (label->buddy() != nullptr) {
+                letters.append({QKeySequence::mnemonic(label->text()), label->buddy()});
+            }
+        }
+        for (QAbstractButton* button : section->body()->findChildren<QAbstractButton*>()) {
+            letters.append({QKeySequence::mnemonic(button->text()), button});
+        }
+        for (const auto& [key, target] : letters) {
+            if (key.isEmpty()) {
+                continue;
+            }
+            auto* shortcut = new QShortcut(key, section->header()); // window-wide, as a label's own
+            shortcut->setEnabled(!section->isExpanded());
+            connect(section, &CollapsibleSection::expandedChanged, shortcut,
+                    [shortcut](bool expanded) { shortcut->setEnabled(!expanded); });
+            connect(shortcut, &QShortcut::activated, this,
+                    [this, section, target = QPointer<QWidget>(target)] {
+                        section->setExpanded(true);
+                        if (target != nullptr && target->isVisibleTo(section) && target->isEnabled()) {
+                            target->setFocus(Qt::ShortcutFocusReason);
+                            m_scroll->ensureWidgetVisible(target);
+                        } else {
+                            section->header()->setFocus(
+                                Qt::ShortcutFocusReason); // its row is not shown in this mode
+                        }
+                    });
+        }
+    }
 }
 
 void PropertiesDock::updateTitle() {

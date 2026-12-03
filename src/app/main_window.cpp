@@ -304,7 +304,7 @@ void MainWindow::createMenus() {
     connect(m_levels, &LevelController::busyChanged, this, &MainWindow::updateHistoryActions);
     connect(m_strokes, &StrokeController::strokeStateChanged, this, &MainWindow::updateHistoryActions);
     updateHistoryActions();
-    editMenu->addSeparator();
+    QAction* beforePreferences = editMenu->addSeparator();
     QAction* preferencesAction = addCommand(editMenu, QStringLiteral("edit.preferences"), tr("&Preferences…"),
                                             QStringLiteral("Ctrl+,"), tr("Change navigation and hotkeys"));
     preferencesAction->setMenuRole(QAction::PreferencesRole);
@@ -312,6 +312,10 @@ void MainWindow::createMenus() {
 
     createMeshMenu();
     createSculptMenu();
+    // The libraries' Add to or Remove from Favourites (createAlphaPanels), between the history and
+    // Preferences: enabled while a stamp, stencil or preset library has the keyboard focus.
+    editMenu->insertAction(beforePreferences, m_favouriteAction);
+    editMenu->insertSeparator(m_favouriteAction);
     createViewMenu();
     createProjectCommands(fileMenu);
 }
@@ -380,6 +384,7 @@ void MainWindow::createSculptMenu() {
     adjustStrength->setAutoRepeat(false);
     connect(adjustSize, &QAction::triggered, m_strokes, &StrokeController::armSizeAdjust);
     connect(adjustStrength, &QAction::triggered, m_strokes, &StrokeController::armStrengthAdjust);
+    createQuickPopupCommand(sculptMenu); // the brush's essentials at the pointer (Shift+Space)
 
     m_brushDock = new BrushDock(brushActions, this);
     addDockWidget(Qt::BottomDockWidgetArea, m_brushDock); // the tool tray, MUDBOX_PARITY §1

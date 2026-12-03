@@ -193,6 +193,8 @@ void heldKeysTable(QString& out) {
 
 } // namespace
 
+QStringList menuPathOf(const QAction* action) { return placeOf(action).path; }
+
 QString hotkeySheetMarkdown(const HotkeyManager& hotkeys) {
     const input::HotkeyMap& map = hotkeys.map();
     std::map<std::string, std::string> mudboxKey;

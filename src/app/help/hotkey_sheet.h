@@ -13,10 +13,17 @@
 // the guide (docs/user is English-only for now, TD-041).
 
 #include <QString>
+#include <QStringList>
+
+class QAction;
 
 namespace cumadh::app {
 
 class HotkeyManager;
+
+// The menus `action` sits in, outermost first and without mnemonics ({"Windows", "Layout"}); empty
+// when it is in no menu. The page groups commands by it; Find Command (command_search.h) shows it.
+QStringList menuPathOf(const QAction* action);
 
 // The page's Markdown, from the default shortcut of every action `hotkeys` registered.
 QString hotkeySheetMarkdown(const HotkeyManager& hotkeys);

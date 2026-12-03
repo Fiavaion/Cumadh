@@ -49,6 +49,19 @@ with an arrow; click it, or press `Space` or `Enter` on it, to show or hide the 
 closed. Cumadh remembers which sections you left open. The **Stamp** and **Stencil** sections
 start with a button showing the current image: press it to choose another in the Stamps or
 Stencils library.
+A letter key with **Alt** that belongs to a control in a closed section opens the section and
+moves the keyboard focus to that control.
+
+### Finding a command
+
+Press **F3** (**Help > Find Command**) and type a few words of what you want, in any order:
+"reset lay" finds **Windows > Layout > Reset Layout**. It finds every menu command, every sculpt
+and paint brush, every stamp, stencil and brush preset, and every panel. Each result shows where
+it lives and its key. `Up` and `Down` move through the results, `Enter` runs the one you are on
+(a brush becomes the current brush, a stamp or preset goes to the brush you are using, a panel
+opens) and `Esc` closes the list. A command that cannot run just now is greyed and marked
+"unavailable now". Both F3 and the quick popup's `Shift+Space` (see Sculpting) can be changed
+in **Edit > Preferences** like every hotkey.
 
 **Windows > Layout** arranges the panels: **Sculpting** (Sculpt Tools and Layers in front),
 **Painting** (Paint Tools, Material and Paint Layers) or **Custom**, the arrangement you kept

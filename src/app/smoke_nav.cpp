@@ -3,6 +3,7 @@
 #include "app/hotkeys.h"
 #include "app/main_window.h"
 #include "app/objects_dock.h"
+#include "app/quick_command_checks.h"
 #include "app/smoke_ui_checks.h"
 #include "app/viewport/viewport_navigator.h"
 #include "app/viewport/vulkan_viewport.h"
@@ -410,7 +411,11 @@ void NavigationSmokeTest::buildSteps() {
     // Keyboard and accessibility checks on the real widgets (smoke_ui_checks.h).
     m_steps.push_back(
         {QStringLiteral("keyboard-ui"),
-         [this] { m_uiFailures = runUiChecks(m_window, m_outputDirectory, m_uiNotes); },
+         [this] {
+             m_uiFailures = runUiChecks(m_window, m_outputDirectory, m_uiNotes);
+             // The quick popup and Find Command (quick_command_checks.h), last: Enter runs Reset Layout.
+             m_uiFailures += runQuickCommandChecks(m_window, m_outputDirectory, m_uiNotes);
+         },
          [this](const Camera&, const Camera&) { return m_uiFailures.join(QStringLiteral("; ")); },
          Picture::Any});
 }

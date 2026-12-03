@@ -47,6 +47,14 @@ you can give each one a key in Edit > Preferences > Hotkeys.
 - **Ctrl** + middle drag changes the size and **Ctrl** + right drag the strength, as in
   Mudbox (when your navigation scheme does not use those buttons).
 - Each brush remembers its own size and strength.
+- Press **Shift+Space** (**Sculpt > Quick Brush Settings**) for a small window at the pointer
+  (or in the middle of the viewport when the pointer is elsewhere) with the brush's **Size**,
+  **Strength**, **Falloff** and **Stamp**. The keyboard focus starts on Size, so you can type a
+  size straight away; `Tab` moves round its controls, **Edit Curve…** opens the falloff curve in
+  Properties, and the Stamp button opens the stamp library. `Esc`, `Shift+Space` again or a click
+  outside closes it, and the focus goes back to the viewport. It changes the same settings as
+  Properties, so both always agree. In paint mode it shows the paint brush's settings. It does not
+  open while a stroke is being applied: let go first.
 
 The Brush section also has **Dab spacing** (how far apart the dabs of a stroke are). The
 **Stroke** section has **Steady stroke** with its **String length** (the brush trails behind
@@ -95,8 +103,9 @@ Every library (stamps, stencils and brush presets) works the same way:
 - Type in the search box to see only the items whose name or tags hold every word you type
   (try "pattern" or "organic" for stamps). Down moves into the pictures; Esc clears the search.
 - **Favourites** come first: right-click a picture and choose **Add to Favourites**, or press
-  **Ctrl+D** while it has the keyboard focus (remappable in Preferences, as "Add to or Remove
-  from Favourites"). A star in the picture's corner marks a favourite.
+  **Ctrl+D** while it has the keyboard focus (**Edit > Add to or Remove from Favourites**, which
+  is available while a library has the focus; remappable in Preferences). A star in the picture's
+  corner marks a favourite.
 - **Recent** lists the last six you chose, newest first.
 - A tick in the corner marks the one in use.
 

@@ -38,6 +38,7 @@
 #include <QApplication>
 #include <QDir>
 #include <QMenu>
+#include <QMenuBar>
 #include <QStatusBar>
 #include <QToolButton>
 
@@ -96,14 +97,22 @@ void MainWindow::createAlphaPanels(QMenu* sculptMenu) {
     m_presetDock = new PresetDock(m_brushPresets, m_strokes, this);
     connect(m_presetDock, &PresetDock::message, this, showMessage);
 
-    // Favourites in the libraries (library_view.h): one remappable command, not in a menu, that
-    // acts on the focused library's current item; the popups add it to their own window.
-    m_favouriteAction = new QAction(tr("Add to or Remove from Favourites"), this);
+    // Favourites in the libraries (library_view.h): one remappable command, in the Edit menu
+    // (createMenus puts it there), that acts on the focused library's current item; the popups add
+    // it to their own window. It is enabled only while a library has the keyboard focus; a menu or
+    // the menu bar taking the focus to show it leaves it as it was.
+    m_favouriteAction = new QAction(tr("Add to or Remove from &Favourites"), this);
     m_favouriteAction->setObjectName(QStringLiteral("library.toggleFavourite"));
     m_favouriteAction->setStatusTip(tr(
         "In a stamp, stencil or brush preset library: put the current item in Favourites, or take it out"));
-    addAction(m_favouriteAction); // its shortcut works in the window
     m_hotkeys->registerAction(m_favouriteAction, QStringLiteral("Ctrl+D"));
+    m_favouriteAction->setEnabled(false);
+    connect(qApp, &QApplication::focusChanged, m_favouriteAction, [this](QWidget*, QWidget* now) {
+        if (qobject_cast<QMenu*>(now) != nullptr || qobject_cast<QMenuBar*>(now) != nullptr) {
+            return;
+        }
+        m_favouriteAction->setEnabled(LibraryView::of(now) != nullptr);
+    });
     connect(m_favouriteAction, &QAction::triggered, this, [] {
         if (LibraryView* library = LibraryView::of(QApplication::focusWidget())) {
             library->toggleFavourite();
@@ -141,17 +150,18 @@ void MainWindow::createPropertiesPanel() {
     connect(m_propertiesDock, &PropertiesDock::choosePresetRequested, this, &MainWindow::choosePreset);
 }
 
-void MainWindow::chooseAlpha(sculpt::AlphaKind kind) {
+void MainWindow::chooseAlpha(sculpt::AlphaKind kind, QWidget* anchor) {
     // The library at the thumbnail button (MUDBOX_PARITY §5 library panels; ui-overhaul.md option
     // A); the tray panel stays the full browser (Show in Tray).
     if (kind == sculpt::AlphaKind::Stamp) {
-        LibraryPopup* popup = openLibraryPopup(*m_stampDock->library(), m_stampDock, tr("Choose a Stamp"),
-                                               m_propertiesDock->stamp()->stampButton());
+        LibraryPopup* popup =
+            openLibraryPopup(*m_stampDock->library(), m_stampDock, tr("Choose a Stamp"),
+                             anchor != nullptr ? anchor : m_propertiesDock->stamp()->stampButton());
         connect(popup, &LibraryPopup::chosen, m_stampDock, &StampDock::choose);
     } else {
         LibraryPopup* popup =
             openLibraryPopup(*m_stencilDock->library(), m_stencilDock, tr("Choose a Stencil"),
-                             m_propertiesDock->stencil()->stencilButton());
+                             anchor != nullptr ? anchor : m_propertiesDock->stencil()->stencilButton());
         connect(popup, &LibraryPopup::chosen, m_stencilDock, &StencilDock::choose);
     }
 }

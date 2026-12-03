@@ -22,7 +22,8 @@
 // The sections scroll in one vertical scroll area that keeps the focused control in view, so a
 // short window never clips them. The libraries stay in the tool tray: pressing the Stamp, Stencil
 // or brush preset button asks for them as a popup at the button (chooseStampRequested,
-// chooseStencilRequested, choosePresetRequested; library_popup.h). Every
+// chooseStencilRequested, choosePresetRequested; library_popup.h). The Alt letter of a control in a
+// collapsed section expands the section and focuses the control (keepMnemonicsWhenCollapsed). Every
 // control is a Tab stop with an accessible name; keys without Ctrl or Alt stay with the focused
 // control (widget_keys.h).
 
@@ -85,6 +86,8 @@ class PropertiesDock final : public QDockWidget {
 
   private:
     void updateTitle();
+    // The Alt letters of a collapsed section's controls expand it and focus the control.
+    void keepMnemonicsWhenCollapsed();
 
     StrokeController* m_strokes;
     PaintController* m_paint;

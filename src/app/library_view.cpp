@@ -322,8 +322,17 @@ void LibraryView::setInUse(const QString& name) {
 
 void LibraryView::setFavouriteAction(QAction* action) {
     m_favouriteAction = action;
+    m_favouriteKey = favouriteKeyText();
     if (action != nullptr) {
-        connect(action, &QAction::changed, this, &LibraryView::rebuild); // a remapped key in the tooltips
+        // A remapped key in the tooltips. Only then: the action also changes when it is enabled or
+        // disabled (as the focus enters or leaves a library), and a rebuild during a focus change
+        // would pull the model from under the view.
+        connect(action, &QAction::changed, this, [this] {
+            if (const QString key = favouriteKeyText(); key != m_favouriteKey) {
+                m_favouriteKey = key;
+                rebuild();
+            }
+        });
     }
     rebuild();
 }

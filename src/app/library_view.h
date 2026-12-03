@@ -150,6 +150,7 @@ class LibraryView final : public QWidget {
     QString m_inUse;
     bool m_chooseOnClick = false;
     QPointer<QAction> m_favouriteAction;
+    QString m_favouriteKey; // its key as the tooltips show it
     QHBoxLayout* m_searchRow = nullptr;
     QLineEdit* m_search = nullptr;
     QListView* m_grid = nullptr;

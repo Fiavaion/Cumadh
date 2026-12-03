@@ -73,6 +73,7 @@ Preferences > Interface chooses the navigation scheme. Maya is the default and w
 | `Ctrl+Z` | Undo | Edit | Same |
 | `Ctrl+Y` | Redo | Edit | Same |
 | `Ctrl+,` | Preferences | Edit | Not in Mudbox |
+| `Ctrl+D` | Add to or Remove from Favourites | Edit | Not in Mudbox |
 
 ### Mesh
 
@@ -89,6 +90,7 @@ Preferences > Interface chooses the navigation scheme. Maya is the default and w
 |---|---|---|---|
 | `B` | Adjust Brush Size | Sculpt | Same |
 | `M` | Adjust Brush Strength | Sculpt | Same |
+| `Shift+Space` | Quick Brush Settings | Sculpt | Not in Mudbox |
 | `X` | X (World) | Sculpt > Mirror Mode | Same |
 | `Y` | Y (World) | Sculpt > Mirror Mode | Same |
 | `Z` | Z (World) | Sculpt > Mirror Mode | Same |
@@ -148,13 +150,13 @@ Preferences > Interface chooses the navigation scheme. Maya is the default and w
 | Key | Command | Menu | Mudbox |
 |---|---|---|---|
 | `F1` | User Guide | Help | Not in Mudbox |
+| `F3` | Find Command | Help | Not in Mudbox |
 
 ### Not in a menu
 
 | Key | Command | Menu | Mudbox |
 |---|---|---|---|
 | `Ctrl+Shift+Z` | Redo (Alternative Key) | - | Not in Mudbox |
-| `Ctrl+D` | Add to or Remove from Favourites | - | Not in Mudbox |
 
 ## Commands without a default key
 
