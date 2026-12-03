@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cumadh UI overhaul: layouts for review</title>
+<style>
+  :root {
+    --bg: #161616; --win: #1e1e1e; --panel: #262626; --raised: #2f2f2f; --line: #3a3a3a;
+    --text: #ececec; --muted: #a8a8a8; --accent: #e7382e; --accent-soft: #4a2321; --vp: #26303f;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 15px/1.45 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1280px; margin: 0 auto; padding: 32px 24px 64px; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  h2 { font-size: 20px; margin: 48px 0 8px; }
+  p.lead { color: var(--muted); margin: 0 0 24px; max-width: 75ch; }
+  .note { color: var(--muted); max-width: 80ch; }
+  .tag { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 10px;
+         background: var(--accent-soft); color: #ffb3ad; margin-left: 8px; vertical-align: 3px; }
+  img.shot { width: 100%; border: 1px solid var(--line); border-radius: 6px; }
+  ol.callouts li { margin: 4px 0; }
+
+  /* Schematic window */
+  .window { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--win);
+            display: grid; font-size: 13px; user-select: none; }
+  .menubar { grid-area: menu; display: flex; gap: 18px; padding: 6px 12px; background: #1a1a1a;
+             border-bottom: 1px solid var(--line); color: var(--muted); }
+  .menubar b { color: var(--text); font-weight: 600; }
+  .viewport { grid-area: vp; background: radial-gradient(circle at 50% 48%, #cbbfb5 0 70px, transparent 71px), var(--vp);
+              display: flex; align-items: flex-end; justify-content: flex-start; padding: 8px; color: #b9c3d3; }
+  .dock { background: var(--panel); border-left: 1px solid var(--line); display: flex; flex-direction: column; min-width: 0; }
+  .tabs { display: flex; gap: 2px; padding: 4px 6px 0; background: var(--win); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .tabs span { padding: 4px 10px; border-radius: 5px 5px 0 0; color: var(--muted); }
+  .tabs span.on { background: var(--panel); color: var(--text); box-shadow: inset 0 2px 0 var(--accent); }
+  .title { padding: 6px 10px; font-weight: 600; border-bottom: 1px solid var(--line); background: var(--raised); }
+  .section { padding: 6px 10px; border-bottom: 1px solid var(--line); }
+  .section h4 { margin: 0 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+  .section h4::before { content: "▾ "; }
+  .section.closed h4::before { content: "▸ "; }
+  .row { display: flex; align-items: center; gap: 8px; margin: 3px 0; }
+  .row label { width: 64px; color: var(--muted); }
+  .slider { flex: 1; height: 4px; background: var(--line); border-radius: 2px; position: relative; }
+  .slider i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent); border-radius: 2px; }
+  .val { width: 44px; text-align: right; }
+  .thumb { width: 34px; height: 34px; border-radius: 5px; border: 1px solid var(--line);
+           background: radial-gradient(circle, #fff 0 30%, #777 60%, #222 75%); flex: none; }
+  .thumb.st { background: repeating-linear-gradient(45deg, #ddd 0 4px, #555 4px 8px); }
+  .thumb.fo { background: linear-gradient(160deg, #222 30%, #ddd 31% 34%, #222 35%); }
+  .tray { grid-area: tray; background: var(--panel); border-top: 1px solid var(--line); display: flex; flex-direction: column; }
+  .tiles { display: flex; gap: 6px; padding: 8px; overflow: hidden; }
+  .tile { width: 62px; flex: none; text-align: center; padding: 6px 2px 4px; border-radius: 6px; border: 1px solid transparent; color: var(--muted); }
+  .tile .ic { width: 30px; height: 30px; margin: 0 auto 4px; border-radius: 50%;
+              background: radial-gradient(circle at 40% 35%, #eee, #666 70%); }
+  .tile.on { border-color: var(--accent); color: var(--text); background: #33201f; }
+  .search { margin: 8px 8px 0; padding: 4px 8px; border: 1px solid var(--line); border-radius: 5px; color: var(--muted); width: 220px; }
+  .status { grid-area: status; display: flex; justify-content: space-between; padding: 3px 10px; background: #1a1a1a;
+            border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+  .list { padding: 4px 8px; }
+  .list div { padding: 3px 6px; border-radius: 4px; }
+  .list div.on { background: #3a2b2a; box-shadow: inset 3px 0 0 var(--accent); }
+  .toolbar { grid-area: tools; background: var(--panel); border-right: 1px solid var(--line); padding: 6px 4px;
+             display: flex; flex-direction: column; gap: 6px; align-items: center; }
+  .toolbar .ic { width: 30px; height: 30px; border-radius: 6px; background: radial-gradient(circle at 40% 35%, #eee, #666 70%); opacity: .8; }
+  .toolbar .ic.on { outline: 2px solid var(--accent); opacity: 1; }
+  .header { grid-area: header; display: flex; gap: 14px; align-items: center; padding: 5px 10px; background: var(--raised); border-bottom: 1px solid var(--line); }
+  .header .slider { width: 110px; flex: none; }
+  .popup { position: absolute; background: #2b2b2b; border: 1px solid #555; border-radius: 8px; padding: 8px 10px; width: 210px;
+           box-shadow: 0 8px 24px #0009; font-size: 12px; }
+  .vp-wrap { position: relative; grid-area: vp; display: grid; }
+  .key { font: 12px ui-monospace, Consolas, monospace; background: #333; border: 1px solid #555; border-radius: 4px; padding: 0 5px; }
+  table { border-collapse: collapse; margin: 8px 0; }
+  td, th { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; }
+  th { background: var(--raised); }
+
+  .a { grid-template-columns: 1fr 300px; grid-template-rows: auto 1fr 150px auto;
+       grid-template-areas: "menu menu" "vp right" "tray right" "status status"; height: 640px; }
+  .a .right { grid-area: right; }
+  .b { grid-template-columns: 46px 1fr 280px; grid-template-rows: auto auto 1fr 120px auto;
+       grid-template-areas: "menu menu menu" "header header header" "tools vp right" "tools shelf right" "status status status"; height: 640px; }
+  .b .right { grid-area: right; }
+  .b .shelf { grid-area: shelf; background: var(--panel); border-top: 1px solid var(--line); display: flex; flex-direction: column; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Cumadh UI overhaul: layouts for review</h1>
+  <p class="lead">Schematic, not pixel-final: it shows where things go, not how they will finally look.
+  The spec is <code>docs/design/ui-overhaul.md</code>. Pick option A or B (or ask for changes) before anything is built.</p>
+
+  <h2>Today</h2>
+  <img class="shot" src="ui-now.png" alt="Cumadh's current window: Stamps panel on the left with its tabs at the bottom, Camera and Sculpt Tools panels on the right with their tabs at the bottom">
+  <ol class="callouts">
+    <li><b>Tabs under their panels</b> (Stamps / Tutorial / Stencils..., Objects / Layers / Camera..., Sculpt Tools / Paint Tools): clicking a tab changes the panel above it.</li>
+    <li><b>One brush, four panels:</b> size and strength in Sculpt Tools, its stamp options in Stamps, falloff in Falloff, stencil in Stencils.</li>
+    <li><b>Libraries hidden behind tabs</b>, big list rows, no search or favourites.</li>
+    <li><b>Text-only brush buttons</b>; Camera competes with Layers for the same space; no saved or preset layouts.</li>
+  </ol>
+
+  <h2>Option A: Mudbox shell, done properly <span class="tag">recommended</span></h2>
+  <p class="note">Tool trays at the bottom, Properties on the right (MUDBOX_PARITY §1 as written). Tabs on top. The tray holds the tools and the libraries; Properties holds every setting of the active tool and nothing else.</p>
+  <div class="window a">
+    <div class="menubar"><b>File</b><b>Edit</b><b>Mesh</b><b>Sculpt</b><b>Paint</b><b>View</b><b>Windows</b><b>Help</b></div>
+    <div class="vp-wrap">
+      <div class="viewport">Head · level 2 · 98 k faces</div>
+      <div class="popup" style="left: 58%; top: 34%;">
+        <div style="color:var(--muted);margin-bottom:4px">Quick popup <span class="key">Shift+Space</span></div>
+        <div class="row"><label>Size</label><div class="slider"><i style="width:30%"></i></div><span class="val">40 px</span></div>
+        <div class="row"><label>Strength</label><div class="slider"><i style="width:25%"></i></div><span class="val">25</span></div>
+        <div class="row"><label>Falloff</label><span class="thumb fo"></span><label>Stamp</label><span class="thumb"></span></div>
+      </div>
+    </div>
+    <div class="tray">
+      <div class="tabs"><span class="on">Sculpt Tools</span><span>Paint Tools</span><span>Stamps</span><span>Stencils</span><span>Falloff</span><span>Brush Presets</span><span>Materials</span></div>
+      <div class="tiles">
+        <div class="tile on"><div class="ic"></div>Sculpt</div><div class="tile"><div class="ic"></div>Smooth</div>
+        <div class="tile"><div class="ic"></div>Grab</div><div class="tile"><div class="ic"></div>Pinch</div>
+        <div class="tile"><div class="ic"></div>Flatten</div><div class="tile"><div class="ic"></div>Foamy</div>
+        <div class="tile"><div class="ic"></div>Spray</div><div class="tile"><div class="ic"></div>Repeat</div>
+        <div class="tile"><div class="ic"></div>Imprint</div><div class="tile"><div class="ic"></div>Wax</div>
+        <div class="tile"><div class="ic"></div>Scrape</div><div class="tile"><div class="ic"></div>Fill</div>
+        <div class="tile"><div class="ic"></div>Knife</div><div class="tile"><div class="ic"></div>Smear</div>
+      </div>
+    </div>
+    <div class="dock right">
+      <div class="title">Properties: Sculpt brush</div>
+      <div class="section"><h4>Brush</h4>
+        <div class="row"><label>Size</label><div class="slider"><i style="width:30%"></i></div><span class="val">40 px</span></div>
+        <div class="row"><label>Strength</label><div class="slider"><i style="width:25%"></i></div><span class="val">25</span></div>
+        <div class="row"><label>Spacing</label><span class="val" style="width:auto">10 % of radius</span></div>
+      </div>
+      <div class="section"><h4>Stamp</h4><div class="row"><span class="thumb"></span><span>Round Soft<br><span style="color:var(--muted)">click to choose · rotation, scale…</span></span></div></div>
+      <div class="section closed"><h4>Stencil</h4></div>
+      <div class="section"><h4>Falloff</h4><div class="row"><span class="thumb fo"></span><span>Falloff curve</span></div></div>
+      <div class="section closed"><h4>Stroke: steady, smoothing</h4></div>
+      <div class="section closed"><h4>Mirror</h4></div>
+      <div class="tabs" style="margin-top:auto"><span class="on">Layers</span><span>Objects</span></div>
+      <div class="list"><div class="on">Layer 2 · 100 %</div><div>Layer 1 · 60 %</div><div>Base</div></div>
+    </div>
+    <div class="status"><span>Sculpt · Stamp Round Soft · Mirror X</span><span>Head: level 2 of 0–3 · 98 k faces · 60 fps</span></div>
+  </div>
+
+  <h2>Option B: modern editor layout</h2>
+  <p class="note">Blender / Substance style: tools down the left, the essentials in a bar under the menus, the libraries in a bottom shelf. Changes MUDBOX_PARITY §1 (tool trays at the bottom).</p>
+  <div class="window b">
+    <div class="menubar"><b>File</b><b>Edit</b><b>Mesh</b><b>Sculpt</b><b>Paint</b><b>View</b><b>Windows</b><b>Help</b></div>
+    <div class="header"><b>Sculpt</b>
+      <span>Size</span><div class="slider"><i style="width:30%"></i></div><span>40 px</span>
+      <span>Strength</span><div class="slider"><i style="width:25%"></i></div><span>25</span>
+      <span class="thumb fo" style="width:24px;height:24px"></span><span class="thumb" style="width:24px;height:24px"></span><span class="thumb st" style="width:24px;height:24px"></span><span>Mirror X ▾</span></div>
+    <div class="toolbar"><div class="ic on"></div><div class="ic"></div><div class="ic"></div><div class="ic"></div><div class="ic"></div><div class="ic"></div><div class="ic"></div><div class="ic"></div><div class="ic"></div></div>
+    <div class="viewport">Head · level 2 · 98 k faces</div>
+    <div class="shelf">
+      <div class="tabs"><span class="on">Stamps</span><span>Stencils</span><span>Brush Presets</span><span>Materials</span></div>
+      <div class="tiles"><span class="search">Search stamps…</span></div>
+    </div>
+    <div class="dock right">
+      <div class="title">Properties: Sculpt brush</div>
+      <div class="section"><h4>Stamp options</h4></div>
+      <div class="section closed"><h4>Stencil</h4></div>
+      <div class="section closed"><h4>Stroke</h4></div>
+      <div class="tabs" style="margin-top:auto"><span class="on">Layers</span><span>Objects</span></div>
+      <div class="list"><div class="on">Layer 2 · 100 %</div><div>Layer 1 · 60 %</div><div>Base</div></div>
+    </div>
+    <div class="status"><span>Sculpt · Stamp Round Soft · Mirror X</span><span>Head: level 2 of 0–3</span></div>
+  </div>
+
+  <h2>Both options also get</h2>
+  <table>
+    <tr><th>Feature</th><th>What it does</th></tr>
+    <tr><td>Windows menu and layouts</td><td>Every panel listed; Layout: Sculpting / Painting / Custom; Save Layout as Custom; Reset Layout. Saved on quit, restored on start.</td></tr>
+    <tr><td>Find command <span class="key">F3</span></td><td>Type any command, brush, stamp, stencil, preset or panel; Enter runs or shows it; the hotkey is shown beside each.</td></tr>
+    <tr><td>Quick popup <span class="key">Shift+Space</span></td><td>Size, strength, falloff and stamp at the cursor; Esc or a click outside closes it.</td></tr>
+    <tr><td>Library grids</td><td>Thumbnails with search, Favourites and Recent first; also open as a popup from the Properties thumbnail.</td></tr>
+    <tr><td>Brush icons and tooltips</td><td>Cumadh's own simple icon per brush; every tooltip gives name, hotkey and one line.</td></tr>
+    <tr><td>Calmer selection</td><td>A selected row gets a thin accent edge on a dark tint instead of a full red bar (contrast rules kept).</td></tr>
+  </table>
+</main>
+</body>
+</html>
