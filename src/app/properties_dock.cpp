@@ -22,7 +22,8 @@ PropertiesDock::PropertiesDock(const Sources& sources, QWidget* parent)
     setObjectName(QStringLiteral("dock.properties"));
     auto* contents = new QWidget;
 
-    m_brush = new BrushSection(sources.strokes, sources.paint, sources.setUpChannel, contents);
+    m_brush =
+        new BrushSection(sources.strokes, sources.paint, sources.presets, sources.setUpChannel, contents);
     m_stamp = new StampSection(sources.strokes, sources.stamps, contents);
     m_stencil = new StencilSection(sources.stencil, sources.stencils, sources.showStencil,
                                    sources.transformStencil, contents);
@@ -78,6 +79,7 @@ PropertiesDock::PropertiesDock(const Sources& sources, QWidget* parent)
 
     connect(m_stamp, &StampSection::chooseRequested, this, &PropertiesDock::chooseStampRequested);
     connect(m_stencil, &StencilSection::chooseRequested, this, &PropertiesDock::chooseStencilRequested);
+    connect(m_brush, &BrushSection::choosePresetRequested, this, &PropertiesDock::choosePresetRequested);
     connect(m_strokes, &StrokeController::brushChanged, this, &PropertiesDock::updateTitle);
     connect(m_paint, &PaintController::brushChanged, this, &PropertiesDock::updateTitle);
     connect(m_paint, &PaintController::modeChanged, this, &PropertiesDock::updateTitle);

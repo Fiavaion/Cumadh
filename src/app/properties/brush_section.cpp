@@ -1,5 +1,6 @@
 #include "app/properties/brush_section.h"
 
+#include "app/brush_presets.h"
 #include "app/colour_button.h"
 #include "app/paint_controller.h"
 #include "app/stroke_controller.h"
@@ -39,10 +40,19 @@ QHBoxLayout* sliderRow(QSlider* slider, QSpinBox* box) {
 
 } // namespace
 
-BrushSection::BrushSection(StrokeController* strokes, PaintController* paint, QAction* setUpChannel,
-                           QWidget* parent)
-    : QWidget(parent), m_strokes(strokes), m_paint(paint) {
+BrushSection::BrushSection(StrokeController* strokes, PaintController* paint, BrushPresets* presets,
+                           QAction* setUpChannel, QWidget* parent)
+    : QWidget(parent), m_strokes(strokes), m_paint(paint), m_presets(presets) {
     setObjectName(QStringLiteral("properties.brush"));
+
+    // ---- Sculpt mode: the brush preset (PRD M3 brush presets), a popup of the presets library ----
+    m_preset = new QToolButton(this);
+    m_preset->setObjectName(QStringLiteral("properties.presetButton"));
+    m_preset->setToolButtonStyle(Qt::ToolButtonTextOnly);
+    m_preset->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    m_preset->setFocusPolicy(Qt::StrongFocus); // a Tab stop, pressed with Space
+    auto* presetLabel = new QLabel(tr("Preset:"), this);
+    presetLabel->setBuddy(m_preset);
 
     // ---- Sculpt mode: Size and Strength of the current sculpt brush (§3) ----
     m_sizeSlider = new QSlider(Qt::Horizontal, this);
@@ -162,6 +172,7 @@ BrushSection::BrushSection(StrokeController* strokes, PaintController* paint, QA
     m_form = new QFormLayout(this);
     m_form->setContentsMargins(0, 0, 0, 0);
     m_form->setRowWrapPolicy(QFormLayout::WrapLongRows); // a field under its label in a narrow column
+    m_form->addRow(presetLabel, m_preset);
     m_form->addRow(sizeLabel, sliderRow(m_sizeSlider, m_sizeBox));
     m_form->addRow(strengthLabel, sliderRow(m_strengthSlider, m_strengthBox));
     m_form->addRow(paintSizeLabel, sliderRow(m_paintSizeSlider, m_paintSizeBox));
@@ -174,7 +185,7 @@ BrushSection::BrushSection(StrokeController* strokes, PaintController* paint, QA
     m_form->addRow(setUp);
     m_form->addRow(dryLabel, m_dryDepth);
     m_form->addRow(cloneLabel, cloneRow);
-    m_sculptRows = {sizeLabel, strengthLabel};
+    m_sculptRows = {presetLabel, sizeLabel, strengthLabel};
     m_paintRows = {paintSizeLabel, paintStrengthLabel, colourLabel, swatchLabel, channelLabel, m_channelState,
                    setUp,          dryLabel,           cloneLabel};
 
@@ -205,7 +216,10 @@ BrushSection::BrushSection(StrokeController* strokes, PaintController* paint, QA
     connect(m_cloneU, &QDoubleSpinBox::valueChanged, this, setClone);
     connect(m_cloneV, &QDoubleSpinBox::valueChanged, this, setClone);
 
+    connect(m_preset, &QToolButton::clicked, this, &BrushSection::choosePresetRequested);
     connect(m_strokes, &StrokeController::settingsChanged, this, &BrushSection::syncSculpt);
+    connect(m_strokes, &StrokeController::settingsChanged, this, &BrushSection::syncPreset);
+    connect(m_presets, &BrushPresets::changed, this, &BrushSection::syncPreset);
     connect(m_strokes, &StrokeController::settingsChanged, this, &BrushSection::syncPaint); // B / M in paint
     connect(m_paint, &PaintController::settingsChanged, this, &BrushSection::syncPaint);
     connect(m_paint, &PaintController::brushChanged, this, &BrushSection::syncPaint);
@@ -214,6 +228,7 @@ BrushSection::BrushSection(StrokeController* strokes, PaintController* paint, QA
     connect(m_paint, &PaintController::layersChanged, this, &BrushSection::syncChannel);
     connect(m_paint, &PaintController::modeChanged, this, &BrushSection::showMode);
     syncSculpt();
+    syncPreset();
     syncPaint();
     syncSwatches();
     syncChannel();
@@ -246,6 +261,18 @@ void BrushSection::syncSculpt() {
     m_strengthSlider->setValue(strength);
     m_strengthBox->setValue(strength);
     m_spacingBox->setValue(static_cast<int>(std::lround(m_strokes->activePreset().spacing * 100.0f)));
+}
+
+void BrushSection::syncPreset() {
+    const QString name = QString::fromStdString(m_strokes->preset(m_strokes->brush()).name);
+    const bool known = m_presets->find(name) != nullptr;
+    const QString shown = known ? name : tr("No preset");
+    m_preset->setText(shown);
+    //: %1 the preset's name, or "No preset"
+    m_preset->setAccessibleName(tr("Brush preset: %1").arg(shown));
+    m_preset->setAccessibleDescription(tr("Press to choose another from the brush presets"));
+    m_preset->setToolTip(known ? tr("The preset this brush was last given. Press to choose another")
+                               : tr("Press to choose a brush preset"));
 }
 
 void BrushSection::syncPaint() {

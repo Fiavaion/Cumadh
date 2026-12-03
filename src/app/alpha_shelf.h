@@ -47,6 +47,7 @@ class AlphaShelf final : public QObject {
     struct Item {
         QString name;
         QString description;
+        QStringList tags; // the index's, searched by the library view (library_view.h)
         QString path;
         bool user = false;
         std::shared_ptr<const sculpt::AlphaImage> image;

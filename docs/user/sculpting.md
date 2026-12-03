@@ -84,20 +84,34 @@ The status line under Mirror tells you what is mirrored, or why it is not.
 ## Stamps
 
 A stamp is a greyscale image that shapes each dab of the brush (white is full effect, black
-none). In the **Stamps** panel, choose one from the list (or **None (no stamp)**); the stamp
-button in the **Stamp** section of Properties shows the brush's stamp and opens the list. The
-Stamp section also sets the stamp's **Rotation** (Fixed angle, Follow stroke or Random),
+none). The quickest way to change it is the stamp button in the **Stamp** section of
+Properties: it shows the brush's stamp and opens the stamp library next to the button. Click a
+picture, or move with the arrow keys and press Enter; **Esc** or a click outside closes it
+unchanged, and **Show in Tray** opens the **Stamps** panel in the tool tray instead, which
+shows the same library. **None (no stamp)** comes first and turns the stamp off.
+
+Every library (stamps, stencils and brush presets) works the same way:
+
+- Type in the search box to see only the items whose name or tags hold every word you type
+  (try "pattern" or "organic" for stamps). Down moves into the pictures; Esc clears the search.
+- **Favourites** come first: right-click a picture and choose **Add to Favourites**, or press
+  **Ctrl+D** while it has the keyboard focus (remappable in Preferences, as "Add to or Remove
+  from Favourites"). A star in the picture's corner marks a favourite.
+- **Recent** lists the last six you chose, newest first.
+- A tick in the corner marks the one in use.
+
+The Stamp section also sets the stamp's **Rotation** (Fixed angle, Follow stroke or Random),
 **Angle**, **Scale**, random rotation, scale and strength, **Random flip**, **Invert stamp**,
 **Fade** and its spacing. **Add Images…** in the Stamps panel adds your own PNG, TIFF or EXR
-images to the list.
+images to the library.
 
 ## Stencils
 
 A stencil is an image laid over the viewport: wherever it is dark, your strokes have less
 effect. It works with sculpt and paint brushes.
 
-- Choose a stencil in the **Stencils** panel (the stencil button in the **Stencil** section of
-  Properties opens it). **Q** shows or hides it; a hidden stencil does nothing.
+- Choose a stencil with the stencil button in the **Stencil** section of Properties, which
+  opens the stencil library next to it, or in the **Stencils** panel of the tool tray. **Q** shows or hides it; a hidden stencil does nothing.
 - Hold **S** and drag in the viewport: the left button moves the stencil, the middle button
   turns it and the right button scales it.
 - The Stencil section of Properties has **Show stencil**, **Invert stencil**, **Tile
@@ -106,8 +120,11 @@ effect. It works with sculpt and paint brushes.
 ## Brush presets
 
 The **Brush Presets** panel keeps brush settings (size, strength, falloff, stamp…) under a
-name. **Save Current Brush…** saves the brush you are using; **Load** brings a preset back;
-**Export…** and **Import…** move presets between computers as files.
+name; each picture shows the preset's falloff. **Save Current Brush…** saves the brush you are
+using; **Load** (or Enter, or a double click) brings the chosen preset back; **Export…** and
+**Import…** move presets between computers as files. The **Preset** button at the top of the
+**Brush** section of Properties names the preset the brush was last given and opens the presets
+library next to it: choosing one there loads it.
 
 ## Freezing (masking)
 

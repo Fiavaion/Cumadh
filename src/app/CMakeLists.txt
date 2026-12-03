@@ -53,6 +53,10 @@ add_executable(cumadh
   main.cpp
   alpha_list.h
   alpha_list.cpp
+  library_popup.h
+  library_popup.cpp
+  library_view.h
+  library_view.cpp
   alpha_shelf.h
   alpha_shelf.cpp
   app_settings.h
@@ -158,6 +162,7 @@ add_executable(cumadh
   properties/stroke_section.cpp
   smoke_stamps.h
   smoke_stamps.cpp
+  smoke_stamps_library.cpp
   stamp_dock.h
   stamp_dock.cpp
   stencil_controller.h

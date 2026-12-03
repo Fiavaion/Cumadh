@@ -154,6 +154,7 @@ Preferences > Interface chooses the navigation scheme. Maya is the default and w
 | Key | Command | Menu | Mudbox |
 |---|---|---|---|
 | `Ctrl+Shift+Z` | Redo (Alternative Key) | - | Not in Mudbox |
+| `Ctrl+D` | Add to or Remove from Favourites | - | Not in Mudbox |
 
 ## Commands without a default key
 

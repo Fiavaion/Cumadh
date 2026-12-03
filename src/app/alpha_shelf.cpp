@@ -162,6 +162,9 @@ void AlphaShelf::addFolder(const QString& folder, bool user) {
             item.name = QCoreApplication::translate("AlphaShelf", "%1 (user)").arg(item.name);
         }
         item.description = QString::fromStdString(entry.description);
+        for (const std::string& tag : entry.tags) {
+            item.tags << QString::fromStdString(tag);
+        }
         item.path = path;
         item.user = user;
         item.thumbnail = alphaThumbnail(*image, kThumbnailSize);

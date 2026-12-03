@@ -13,6 +13,8 @@
 #include "app/hotkeys.h"
 #include "app/layers_dock.h"
 #include "app/layout_presets.h"
+#include "app/library_popup.h"
+#include "app/library_view.h"
 #include "app/lights_dock.h"
 #include "app/main_window.h"
 #include "app/material_dock.h"
@@ -21,6 +23,9 @@
 #include "app/paint_tools_dock.h"
 #include "app/preferences/app_preferences.h"
 #include "app/preset_dock.h"
+#include "app/properties/brush_section.h"
+#include "app/properties/stamp_section.h"
+#include "app/properties/stencil_section.h"
 #include "app/properties_dock.h"
 #include "app/stamp_dock.h"
 #include "app/stencil_controller.h"
@@ -30,10 +35,11 @@
 #include "app/uv_layout_dock.h"
 
 #include <QAction>
+#include <QApplication>
 #include <QDir>
-#include <QListWidget>
 #include <QMenu>
 #include <QStatusBar>
+#include <QToolButton>
 
 #include <optional>
 
@@ -89,6 +95,23 @@ void MainWindow::createAlphaPanels(QMenu* sculptMenu) {
     m_stencilDock = new StencilDock(m_stencil, m_stencils, this);
     m_presetDock = new PresetDock(m_brushPresets, m_strokes, this);
     connect(m_presetDock, &PresetDock::message, this, showMessage);
+
+    // Favourites in the libraries (library_view.h): one remappable command, not in a menu, that
+    // acts on the focused library's current item; the popups add it to their own window.
+    m_favouriteAction = new QAction(tr("Add to or Remove from Favourites"), this);
+    m_favouriteAction->setObjectName(QStringLiteral("library.toggleFavourite"));
+    m_favouriteAction->setStatusTip(tr(
+        "In a stamp, stencil or brush preset library: put the current item in Favourites, or take it out"));
+    addAction(m_favouriteAction); // its shortcut works in the window
+    m_hotkeys->registerAction(m_favouriteAction, QStringLiteral("Ctrl+D"));
+    connect(m_favouriteAction, &QAction::triggered, this, [] {
+        if (LibraryView* library = LibraryView::of(QApplication::focusWidget())) {
+            library->toggleFavourite();
+        }
+    });
+    for (LibraryView* library : {m_stampDock->library(), m_stencilDock->library(), m_presetDock->library()}) {
+        library->setFavouriteAction(m_favouriteAction);
+    }
     for (QDockWidget* dock :
          {static_cast<QDockWidget*>(m_stampDock), static_cast<QDockWidget*>(m_stencilDock),
           static_cast<QDockWidget*>(m_presetDock)}) {
@@ -103,6 +126,7 @@ void MainWindow::createPropertiesPanel() {
     sources.paint = m_paint;
     sources.stamps = m_stamps;
     sources.stencils = m_stencils;
+    sources.presets = m_brushPresets;
     sources.stencil = m_stencil;
     sources.showStencil = m_showStencilAction;
     sources.transformStencil = m_transformStencilAction;
@@ -114,19 +138,37 @@ void MainWindow::createPropertiesPanel() {
             [this] { chooseAlpha(sculpt::AlphaKind::Stamp); });
     connect(m_propertiesDock, &PropertiesDock::chooseStencilRequested, this,
             [this] { chooseAlpha(sculpt::AlphaKind::Stencil); });
+    connect(m_propertiesDock, &PropertiesDock::choosePresetRequested, this, &MainWindow::choosePreset);
 }
 
 void MainWindow::chooseAlpha(sculpt::AlphaKind kind) {
-    // The library panel in front of the tool tray, the focus in its list on the current choice:
-    // the arrow keys then choose (MUDBOX_PARITY §5 library panels).
-    const bool stamp = kind == sculpt::AlphaKind::Stamp;
-    QDockWidget* dock = stamp ? static_cast<QDockWidget*>(m_stampDock) : m_stencilDock;
-    QListWidget* list = stamp ? m_stampDock->list() : m_stencilDock->list();
-    showPanel(dock);
-    list->setFocus(Qt::ShortcutFocusReason);
-    if (QListWidgetItem* current = list->currentItem()) {
-        list->scrollToItem(current);
+    // The library at the thumbnail button (MUDBOX_PARITY §5 library panels; ui-overhaul.md option
+    // A); the tray panel stays the full browser (Show in Tray).
+    if (kind == sculpt::AlphaKind::Stamp) {
+        LibraryPopup* popup = openLibraryPopup(*m_stampDock->library(), m_stampDock, tr("Choose a Stamp"),
+                                               m_propertiesDock->stamp()->stampButton());
+        connect(popup, &LibraryPopup::chosen, m_stampDock, &StampDock::choose);
+    } else {
+        LibraryPopup* popup =
+            openLibraryPopup(*m_stencilDock->library(), m_stencilDock, tr("Choose a Stencil"),
+                             m_propertiesDock->stencil()->stencilButton());
+        connect(popup, &LibraryPopup::chosen, m_stencilDock, &StencilDock::choose);
     }
+}
+
+void MainWindow::choosePreset() {
+    LibraryPopup* popup =
+        openLibraryPopup(*m_presetDock->library(), m_presetDock, tr("Choose a Brush Preset"),
+                         m_propertiesDock->brush()->presetButton());
+    connect(popup, &LibraryPopup::chosen, m_presetDock, &PresetDock::load);
+}
+
+LibraryPopup* MainWindow::openLibraryPopup(const LibraryView& source, QDockWidget* dock, const QString& title,
+                                           QWidget* anchor) {
+    auto* popup = new LibraryPopup(source, title, anchor);
+    connect(popup, &LibraryPopup::showInTrayRequested, dock, [dock] { showPanel(dock); });
+    popup->open();
+    return popup;
 }
 
 void MainWindow::addPanelCommands(QMenu* windowsMenu) {

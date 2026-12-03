@@ -1,6 +1,7 @@
 #include "app/smoke_stamps.h"
 
 #include "app/alpha_shelf.h"
+#include "app/app_settings.h"
 #include "app/brush_presets.h"
 #include "app/check_box_checks.h"
 #include "app/dock_panels.h"
@@ -8,6 +9,7 @@
 #include "app/layer_controller.h"
 #include "app/layers_dock.h"
 #include "app/level_controller.h"
+#include "app/library_view.h"
 #include "app/main_window.h"
 #include "app/objects_dock.h"
 #include "app/preferences/app_preferences.h"
@@ -75,7 +77,8 @@ constexpr int kTimeoutMs = 240'000;
 constexpr double kChangedAtLeast = 0.005; // 0.5 % of pixels differ: "the picture changed"
 constexpr double kSameAtMost = 0.001;     // at most 0.1 % differ: "the same picture"
 constexpr int kMinimumRows = 4;
-constexpr float kVisibleMove = 1e-4f; // the sphere's radius is 1; a stroke moves it by about 1e-2
+constexpr int kMinimumStampTiles = 12; // "None" and the 11 default stamps
+constexpr float kVisibleMove = 1e-4f;  // the sphere's radius is 1; a stroke moves it by about 1e-2
 
 void pump(int milliseconds) {
     QEventLoop loop;
@@ -120,14 +123,6 @@ void sendKey(QWidget* target, int key) {
     QCoreApplication::sendEvent(target, &release);
 }
 
-QStringList rowNames(const QListWidget* list) {
-    QStringList names;
-    for (int i = 0; i < list->count(); ++i) {
-        names << list->item(i)->text();
-    }
-    return names;
-}
-
 } // namespace
 
 StampsSmokeTest::StampsSmokeTest(MainWindow* window, const QString& outputDirectory)
@@ -160,6 +155,8 @@ void StampsSmokeTest::run() {
         checkDocks();
         checkLibraries();
         checkKeyboardSelection();
+        checkLibraryGrid();
+        checkPopups();
         checkStencilDrag();
         checkOverlay();
         checkStrokes();
@@ -177,6 +174,7 @@ void StampsSmokeTest::finish() {
     }
     finished = true;
     QDir(m_scratch).removeRecursively();
+    appSettings().remove(QStringLiteral("library")); // no Favourites or Recent left for other runs
     const int validation = validationErrorCount();
     check(validation == 0, QStringLiteral("%1 Vulkan validation errors").arg(validation));
     const bool pass = m_failures.isEmpty();
@@ -236,6 +234,11 @@ bool StampsSmokeTest::load() {
     m_window->stamps()->reload();
     m_window->stencils()->reload();
     m_window->brushPresets()->load(nullptr);
+    appSettings().remove(QStringLiteral("library")); // Favourites and Recent of an earlier run
+    for (LibraryView* library : {m_window->stampDock()->library(), m_window->stencilDock()->library(),
+                                 m_window->presetDock()->library()}) {
+        library->store()->reload();
+    }
     QDir().mkpath(m_scratch);
 
     auto scene = std::make_shared<Scene>();
@@ -298,13 +301,13 @@ void StampsSmokeTest::checkDocks() {
 void StampsSmokeTest::checkLibraries() {
     struct Shelf {
         AlphaShelf* shelf;
-        QListWidget* list;
+        LibraryView* library;
         QString folder;
     };
     const QDir assets(defaultAssetsDirectory());
     for (const Shelf& s :
-         {Shelf{m_window->stamps(), m_window->stampDock()->list(), QStringLiteral("stamps")},
-          Shelf{m_window->stencils(), m_window->stencilDock()->list(), QStringLiteral("stencils")}}) {
+         {Shelf{m_window->stamps(), m_window->stampDock()->library(), QStringLiteral("stamps")},
+          Shelf{m_window->stencils(), m_window->stencilDock()->library(), QStringLiteral("stencils")}}) {
         std::string error;
         const std::optional<sculpt::AlphaLibrary> library =
             sculpt::loadAlphaFolder(toPath(assets.filePath(s.folder)), s.shelf->kind(), error);
@@ -316,7 +319,11 @@ void StampsSmokeTest::checkLibraries() {
         for (const sculpt::AlphaEntry& entry : library->entries) {
             expected << QString::fromStdString(entry.name);
         }
-        const QStringList shown = rowNames(s.list).mid(1); // after "None"
+        // No Favourites or Recent yet: "None", then the library in its order.
+        const QStringList all = s.library->shownNames();
+        check(!all.isEmpty() && all.front().isEmpty(),
+              QStringLiteral("the %1 grid does not start with None").arg(s.folder));
+        const QStringList shown = all.mid(1);
         check(shown == expected,
               QStringLiteral("the %1 panel lists %2, not the library's %3")
                   .arg(s.folder, shown.join(QLatin1Char(',')), expected.join(QLatin1Char(','))));
@@ -333,58 +340,6 @@ void StampsSmokeTest::checkLibraries() {
               QStringLiteral("%1 warnings: %2").arg(s.folder, s.shelf->warnings().join(QLatin1Char(' '))));
         m_notes << QStringLiteral("%1 panel: %2 images").arg(s.folder).arg(thumbnails);
     }
-}
-
-void StampsSmokeTest::checkKeyboardSelection() {
-    StrokeController* strokes = m_window->strokes();
-    strokes->setBrush(sculpt::BrushKind::Sculpt);
-    QListWidget* stamps = m_window->stampDock()->list();
-    m_window->stampDock()->raise();
-    stamps->setFocus(Qt::OtherFocusReason);
-    check(stamps->currentRow() == 0, QStringLiteral("Sculpt's stamp row is not None"));
-    sendKey(stamps, Qt::Key_Down);
-    const sculpt::StampOptions& stamp = strokes->preset(sculpt::BrushKind::Sculpt).stamp;
-    check(stamp.enabled && QString::fromStdString(stamp.image) == stamps->item(1)->text(),
-          QStringLiteral("Down in the Stamps list did not give the brush the first stamp"));
-    // The Properties panel's Stamp button names the stamp chosen, and pressing it brings the
-    // Stamps panel to the front with the focus in its list (MainWindow::chooseAlpha).
-    QToolButton* stampButton = m_window->propertiesDock()->stamp()->stampButton();
-    check(stampButton->text() == stamps->item(1)->text() && !stampButton->icon().isNull(),
-          QStringLiteral("the Properties Stamp button shows '%1', not the chosen stamp '%2' and its picture")
-              .arg(stampButton->text(), stamps->item(1)->text()));
-    m_window->stencilDock()->raise();
-    pump(50);
-    stampButton->click();
-    pump(50);
-    check(panelOnScreen(m_window->stampDock()) && QApplication::focusWidget() == stamps,
-          QStringLiteral("the Properties Stamp button did not bring the Stamps list to the front, focused"));
-    sendKey(stamps, Qt::Key_Down);
-    check(QString::fromStdString(strokes->preset(sculpt::BrushKind::Sculpt).stamp.image) ==
-              stamps->item(2)->text(),
-          QStringLiteral("Down again did not choose the second stamp"));
-    sendKey(stamps, Qt::Key_Home);
-    check(!strokes->preset(sculpt::BrushKind::Sculpt).stamp.enabled,
-          QStringLiteral("Home (None) did not turn the brush's stamp off"));
-    // The list follows the brush: Repeat's default stamp is shown when Repeat is chosen.
-    strokes->setBrush(sculpt::BrushKind::Repeat);
-    check(stamps->currentItem()->text() == QStringLiteral("Crater"),
-          QStringLiteral("the Stamps list does not show the Repeat brush's stamp"));
-    strokes->setBrush(sculpt::BrushKind::Sculpt);
-
-    QListWidget* stencils = m_window->stencilDock()->list();
-    m_window->propertiesDock()->stencil()->stencilButton()->click();
-    pump(50);
-    check(panelOnScreen(m_window->stencilDock()) && QApplication::focusWidget() == stencils,
-          QStringLiteral(
-              "the Properties Stencil button did not bring the Stencils list to the front, focused"));
-    stencils->setFocus(Qt::OtherFocusReason);
-    sendKey(stencils, Qt::Key_Down);
-    StencilController* stencil = m_window->stencil();
-    check(stencil->hasStencil() && stencil->name() == stencils->item(1)->text(),
-          QStringLiteral("Down in the Stencils list did not choose the first stencil"));
-    sendKey(stencils, Qt::Key_Home);
-    check(!stencil->hasStencil(), QStringLiteral("Home (None) did not remove the stencil"));
-    m_window->stampDock()->raise();
 }
 
 void StampsSmokeTest::pressKey(int key) {
@@ -618,17 +573,15 @@ void StampsSmokeTest::checkStrokes() {
 
     StrokeController* strokes = m_window->strokes();
     strokes->setBrush(sculpt::BrushKind::Sculpt);
-    QListWidget* list = m_window->stampDock()->list();
-    const QList<QListWidgetItem*> found = list->findItems(QStringLiteral("smoke_black"), Qt::MatchExactly);
-    check(found.size() == 1, QStringLiteral("the user stamp is not listed"));
-    if (found.size() == 1) {
-        list->setCurrentItem(found.front());
-    }
+    LibraryView* library = m_window->stampDock()->library();
+    check(library->shownNames().count(QStringLiteral("smoke_black")) == 1,
+          QStringLiteral("the user stamp is not listed"));
+    m_window->stampDock()->choose(QStringLiteral("smoke_black"));
     sculpt::StampOptions stamp = strokes->preset(sculpt::BrushKind::Sculpt).stamp;
     stamp.scale = 3.0f; // the black square covers the whole dab
     strokes->setStamp(stamp);
     check(!strokeMoves(), QStringLiteral("a stroke with a black stamp moved the surface"));
-    list->setCurrentRow(0); // None
+    m_window->stampDock()->choose(QString()); // None
     check(strokeMoves(), QStringLiteral("a stroke without a stamp did not move the surface"));
 
     StencilController* stencil = m_window->stencil();
@@ -674,8 +627,8 @@ void StampsSmokeTest::checkPresets() {
 
     strokes->setBrush(sculpt::BrushKind::Sculpt);
     strokes->setStamp(sculpt::StampOptions{});
-    dock->list()->setFocus(Qt::OtherFocusReason);
-    sendKey(dock->list(), Qt::Key_Return); // loads the current row
+    dock->library()->grid()->setFocus(Qt::OtherFocusReason);
+    sendKey(dock->library()->grid(), Qt::Key_Return); // loads the current preset
     sculpt::BrushPreset loaded = strokes->preset(sculpt::BrushKind::Wax);
     check(strokes->brush() == sculpt::BrushKind::Wax,
           QStringLiteral("loading the preset did not choose Wax"));
@@ -702,10 +655,7 @@ void StampsSmokeTest::checkPresets() {
 
     // Delete (the panel asks first) both, files included.
     for (const QString& name : {QStringLiteral("Smoke Wax"), QStringLiteral("Flatten_02")}) {
-        const QList<QListWidgetItem*> rows = dock->list()->findItems(name, Qt::MatchStartsWith);
-        if (!rows.isEmpty()) {
-            dock->list()->setCurrentItem(rows.front());
-        }
+        dock->library()->setCurrentName(name);
         answerNextDialog(QString());
         dock->findChild<QPushButton*>(QStringLiteral("presets.delete"))->click();
         check(presets->find(name) == nullptr, QStringLiteral("%1 was not deleted").arg(name));
@@ -748,16 +698,30 @@ void StampsSmokeTest::checkCheckBoxes() {
 
 void StampsSmokeTest::checkSizes() {
     const QSize saved = m_window->size();
+    // The stamp grid as a first run shows it: no Favourites or Recent headings and copies.
+    LibraryView* stamps = m_window->stampDock()->library();
+    const QStringList favourites = stamps->store()->favourites();
+    for (const QString& name : favourites) {
+        stamps->store()->setFavourite(name, false);
+    }
+    appSettings().remove(QStringLiteral("library/stamps/recent"));
+    stamps->store()->reload();
     for (const QSize size : {QSize(1366, 768), QSize(1920, 1080)}) {
         m_window->resize(size);
         pump(300);
         QListWidget* layers = m_window->layersDock()->list();
-        QListWidget* stamps = m_window->stampDock()->list();
         m_window->layersDock()->raise();
         m_window->stampDock()->raise();
         pump(100);
         const int layerRows = layers->viewport()->height() / std::max(1, layers->sizeHintForRow(0));
-        const int stampRows = stamps->viewport()->height() / std::max(1, stamps->sizeHintForRow(0));
+        // ui-overhaul.md P4: 7 of the 12 stamp rows fitted before; every stamp should now.
+        const int stampTiles = stamps->tilesInView();
+        const int stampCount = static_cast<int>(stamps->shownNames().size());
+        if (!m_outputDirectory.isEmpty()) {
+            m_window->grab().save(
+                QDir(m_outputDirectory)
+                    .filePath(QStringLiteral("stamps_tray_%1x%2.png").arg(size.width()).arg(size.height())));
+        }
         // Sculpt Tools shares the tool tray with Stamps: to the front for its brush buttons.
         if (auto* tools = m_window->findChild<QDockWidget*>(QStringLiteral("dock.sculptTools"))) {
             tools->raise();
@@ -768,8 +732,11 @@ void StampsSmokeTest::checkSizes() {
                                   .arg(size.height())
                                   .arg(m_window->width())
                                   .arg(m_window->height());
-        m_notes
-            << QStringLiteral("%1: Layers shows %2 rows, Stamps %3").arg(where).arg(layerRows).arg(stampRows);
+        m_notes << QStringLiteral("%1: Layers shows %2 rows, Stamps %3 of %4 pictures")
+                       .arg(where)
+                       .arg(layerRows)
+                       .arg(stampTiles)
+                       .arg(stampCount);
         check(layerRows >= kMinimumRows,
               QStringLiteral("%1: the Layers list shows %2 rows").arg(where).arg(layerRows));
         // Every brush button of the Sculpt Tools panel wholly in view (none scrolled away).
@@ -793,8 +760,11 @@ void StampsSmokeTest::checkSizes() {
         check(
             brushes == static_cast<int>(sculpt::kBrushKindCount) && brushesInView == brushes,
             QStringLiteral("%1: %2 of %3 brush buttons in view").arg(where).arg(brushesInView).arg(brushes));
-        check(stampRows >= kMinimumRows,
-              QStringLiteral("%1: the Stamps list shows %2 rows").arg(where).arg(stampRows));
+        check(stampTiles >= kMinimumStampTiles,
+              QStringLiteral("%1: the Stamps grid shows %2 pictures without scrolling, not %3")
+                  .arg(where)
+                  .arg(stampTiles)
+                  .arg(kMinimumStampTiles));
         if (!m_outputDirectory.isEmpty()) {
             m_window->grab().save(
                 QDir(m_outputDirectory)
@@ -802,6 +772,9 @@ void StampsSmokeTest::checkSizes() {
         }
     }
     m_window->resize(saved);
+    for (const QString& name : favourites) {
+        stamps->store()->setFavourite(name, true);
+    }
     pump(100);
 }
 

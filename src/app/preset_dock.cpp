@@ -1,25 +1,56 @@
 #include "app/preset_dock.h"
 
 #include "app/brush_presets.h"
-#include "app/item_delegate.h"
+#include "app/library_view.h"
 #include "app/scroll_focus.h"
 #include "app/stroke_controller.h"
 #include "app/widget_keys.h"
+#include "sculpt/stroke_fixture.h"
 
 #include <QFileDialog>
 #include <QGridLayout>
 #include <QInputDialog>
-#include <QListWidget>
 #include <QMessageBox>
+#include <QPainter>
 #include <QPushButton>
 #include <QScrollArea>
-#include <QSignalBlocker>
 #include <QVBoxLayout>
+
+#include <cmath>
 
 namespace cumadh::app {
 namespace {
 
-constexpr int kNameRole = Qt::UserRole;
+// The preset's picture: its falloff (MUDBOX_PARITY §4) as a profile across the brush, light on
+// dark like the alpha pictures, at twice the tile's size for scaled screens.
+QImage falloffPicture(const sculpt::FalloffCurve& falloff) {
+    constexpr int side = 2 * LibraryView::kPictureSize;
+    QImage picture(side, side, QImage::Format_RGB32);
+    picture.fill(QColor(0x30, 0x30, 0x30));
+    QPainter painter(&picture);
+    const int baseline = side * 7 / 8;
+    const int height = side * 5 / 8;
+    for (int x = 0; x < side; ++x) {
+        const float across = std::abs((static_cast<float>(x) + 0.5f) / side * 2.0f - 1.0f); // 0 centre
+        const int top = baseline - static_cast<int>(std::lround(falloff.evaluate(across) * height));
+        painter.fillRect(x, top, 1, baseline - top, QColor(0xd8, 0xd8, 0xd8));
+    }
+    return picture;
+}
+
+LibraryItem presetItem(const sculpt::BrushPreset& preset, bool user) {
+    LibraryItem item;
+    item.name = QString::fromStdString(preset.name);
+    const QString brush = sculpt::brushKindFromId(preset.brush)
+                              ? brushName(*sculpt::brushKindFromId(preset.brush))
+                              : QString::fromStdString(preset.brush);
+    item.text = user ? PresetDock::tr("%1 (yours)").arg(item.name) : item.name;
+    item.description =
+        user ? PresetDock::tr("Your preset, for the %1 brush").arg(brush) : PresetDock::tr("Default preset");
+    item.tags = {brush, user ? PresetDock::tr("yours") : PresetDock::tr("default")};
+    item.picture = falloffPicture(preset.falloff);
+    return item;
+}
 
 } // namespace
 
@@ -27,10 +58,8 @@ PresetDock::PresetDock(BrushPresets* presets, StrokeController* strokes, QWidget
     : QDockWidget(tr("Brush Presets"), parent), m_presets(presets), m_strokes(strokes) {
     setObjectName(QStringLiteral("dock.brushPresets"));
     auto* contents = new QWidget(this);
-    m_list = new QListWidget(contents);
-    m_list->setAccessibleName(tr("Brush presets"));
-    m_list->setSelectionMode(QAbstractItemView::SingleSelection);
-    installItemDelegate(m_list); // a visible selection and focus frame
+    m_store = new LibraryStore(QStringLiteral("library/brushPresets"), this);
+    m_library = new LibraryView(m_store, tr("Brush presets"), contents);
     m_load = new QPushButton(tr("Load"), contents);
     m_load->setToolTip(tr("Make the chosen preset the settings of its brush, and use that brush"));
     m_save = new QPushButton(tr("Save Current Brush…"), contents);
@@ -54,51 +83,48 @@ PresetDock::PresetDock(BrushPresets* presets, StrokeController* strokes, QWidget
     buttons->addWidget(m_export, 1, 1);
     buttons->addWidget(m_import, 2, 0);
     auto* layout = new QVBoxLayout(contents);
-    layout->addWidget(m_list, 1);
+    layout->addWidget(m_library, 1);
     layout->addLayout(buttons);
     setWidget(scrollingPanel(contents)); // narrow windows: scrolls, not as wide as its buttons
 
-    connect(m_list, &QListWidget::currentRowChanged, this, &PresetDock::updateButtons);
-    connect(m_list, &QListWidget::itemActivated, this, [this] { loadCurrent(); }); // Enter, double click
+    connect(m_library, &LibraryView::currentChanged, this, &PresetDock::updateButtons);
+    connect(m_library, &LibraryView::chosen, this, [this] { loadCurrent(); }); // Enter, double click
     connect(m_load, &QPushButton::clicked, this, [this] { loadCurrent(); });
     connect(m_save, &QPushButton::clicked, this, &PresetDock::saveCurrentBrush);
     connect(m_delete, &QPushButton::clicked, this, &PresetDock::deleteCurrent);
     connect(m_export, &QPushButton::clicked, this, &PresetDock::exportCurrent);
     connect(m_import, &QPushButton::clicked, this, &PresetDock::importFile);
     connect(m_presets, &BrushPresets::changed, this, &PresetDock::fill);
+    connect(m_strokes, &StrokeController::settingsChanged, this, &PresetDock::syncInUse);
     fill();
     keepKeysForWidgets(contents);
 }
 
 void PresetDock::fill() {
     const QString current = currentName();
-    {
-        const QSignalBlocker blocker(m_list);
-        m_list->clear();
-        for (const sculpt::BrushPreset& preset : m_presets->defaults().presets) {
-            auto* item = new QListWidgetItem(QString::fromStdString(preset.name), m_list);
-            item->setData(kNameRole, QString::fromStdString(preset.name));
-            item->setToolTip(tr("Default preset"));
-        }
-        for (const sculpt::BrushPreset& preset : m_presets->user().presets) {
-            const QString name = QString::fromStdString(preset.name);
-            auto* item = new QListWidgetItem(tr("%1 (yours)").arg(name), m_list);
-            item->setData(kNameRole, name);
-            item->setToolTip(tr("Your preset, for the %1 brush").arg(QString::fromStdString(preset.brush)));
-        }
-        int row = 0;
-        for (int i = 0; i < m_list->count(); ++i) {
-            row = m_list->item(i)->data(kNameRole).toString() == current ? i : row;
-        }
-        m_list->setCurrentRow(row);
+    std::vector<LibraryItem> items;
+    for (const sculpt::BrushPreset& preset : m_presets->defaults().presets) {
+        items.push_back(presetItem(preset, false));
+    }
+    for (const sculpt::BrushPreset& preset : m_presets->user().presets) {
+        items.push_back(presetItem(preset, true));
+    }
+    m_library->setItems(std::move(items));
+    syncInUse();
+    if (!m_library->setCurrentName(current) && !m_library->hasCurrent() && !m_library->items().empty()) {
+        m_library->setCurrentName(m_library->items().front().name);
     }
     updateButtons();
 }
 
-QString PresetDock::currentName() const {
-    const QListWidgetItem* item = m_list->currentItem();
-    return item != nullptr ? item->data(kNameRole).toString() : QString();
+void PresetDock::syncInUse() {
+    // The preset the current sculpt brush was last given (StrokeController::applyPreset keeps its
+    // name), if it is still in the library.
+    const QString name = QString::fromStdString(m_strokes->preset(m_strokes->brush()).name);
+    m_library->setInUse(m_presets->find(name) != nullptr ? name : QString());
 }
+
+QString PresetDock::currentName() const { return m_library->currentName(); }
 
 void PresetDock::updateButtons() {
     const QString name = currentName();
@@ -106,6 +132,8 @@ void PresetDock::updateButtons() {
     m_export->setEnabled(!name.isEmpty());
     m_delete->setEnabled(m_presets->isUser(name));
 }
+
+bool PresetDock::load(const QString& name) { return m_library->setCurrentName(name) && loadCurrent(); }
 
 bool PresetDock::loadCurrent() {
     const sculpt::BrushPreset* preset = m_presets->find(currentName());
@@ -131,11 +159,7 @@ void PresetDock::saveCurrentBrush() {
                              tr("The preset could not be saved: %1").arg(error));
         return;
     }
-    for (int i = 0; i < m_list->count(); ++i) {
-        if (m_list->item(i)->data(kNameRole).toString() == *given) {
-            m_list->setCurrentRow(i);
-        }
-    }
+    m_library->setCurrentName(*given);
     emit message(tr("Saved the brush preset “%1”").arg(*given));
 }
 

@@ -4,7 +4,8 @@
 // active stencil at a time"; "Show/hide Q"; "Opacity slider; Invert; Tile"):
 //
 //   stencil button  the active stencil, its thumbnail and name ("None" without one); pressing it
-//                   asks for the stencil library (chooseRequested, stencil_dock.h)
+//                   asks for the stencil library (chooseRequested), a popup at the button
+//                   (library_popup.h)
 //   Show stencil    the "Show Stencil" command (§8 Q): a hidden stencil does not act
 //   Opacity, Invert stencil, Tile stencil   the stencil's options
 //   Position X, Position Y, Angle, Scale     the stencil's placement as numbers: the keyboard's

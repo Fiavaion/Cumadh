@@ -2,14 +2,13 @@
 
 #include "app/alpha_list.h"
 #include "app/alpha_shelf.h"
+#include "app/library_view.h"
 #include "app/stroke_controller.h"
 #include "app/widget_keys.h"
 
 #include <QFileDialog>
-#include <QListWidget>
 #include <QMessageBox>
 #include <QPushButton>
-#include <QSignalBlocker>
 #include <QVBoxLayout>
 
 namespace cumadh::app {
@@ -19,16 +18,18 @@ StampDock::StampDock(StrokeController* strokes, AlphaShelf* stamps, QWidget* par
     setObjectName(QStringLiteral("dock.stamps"));
     auto* contents = new QWidget(this);
 
-    m_list = makeAlphaList(contents, tr("Stamps"));
+    m_store = new LibraryStore(QStringLiteral("library/stamps"), this);
+    m_library = new LibraryView(m_store, tr("Stamps"), contents);
+    m_library->setChooseOnClick(true);
     m_add = new QPushButton(tr("Add Images…"), contents);
     m_add->setToolTip(tr("Copy PNG or TIFF images into your stamp folder and list them here"));
+    m_library->addBesideSearch(m_add);
 
     auto* layout = new QVBoxLayout(contents);
-    layout->addWidget(m_list, 1);
-    layout->addWidget(m_add);
+    layout->addWidget(m_library, 1);
     setWidget(contents);
 
-    connect(m_list, &QListWidget::currentRowChanged, this, &StampDock::chooseRow);
+    connect(m_library, &LibraryView::chosen, this, &StampDock::choose);
     connect(m_add, &QPushButton::clicked, this, &StampDock::addImages);
     connect(m_strokes, &StrokeController::settingsChanged, this, &StampDock::sync);
     connect(m_stamps, &AlphaShelf::changed, this, &StampDock::fillList);
@@ -37,19 +38,23 @@ StampDock::StampDock(StrokeController* strokes, AlphaShelf* stamps, QWidget* par
 }
 
 void StampDock::fillList() {
-    fillAlphaList(m_list, *m_stamps, tr("None (no stamp)"));
+    m_library->setItems(alphaLibraryItems(*m_stamps, tr("None (no stamp)")));
     sync();
 }
 
 void StampDock::sync() {
     const sculpt::StampOptions& stamp = m_strokes->activePreset().stamp;
-    const QSignalBlocker blocker(m_list);
-    selectAlphaRow(m_list, stamp.enabled ? QString::fromStdString(stamp.image) : QString());
+    const QString name = stamp.enabled ? QString::fromStdString(stamp.image) : QString();
+    if (name != m_library->inUse()) {
+        m_library->setInUse(name);
+        if (!m_library->hasCurrent() || m_library->currentName() != name) {
+            m_library->setCurrentName(name); // the grid follows the brush, not the cursor's group
+        }
+    }
 }
 
-void StampDock::chooseRow(int row) {
+void StampDock::choose(const QString& name) {
     sculpt::StampOptions stamp = m_strokes->activePreset().stamp;
-    const QString name = alphaNameAt(m_list, row);
     stamp.enabled = !name.isEmpty(); // §3 Use Stamp
     if (stamp.enabled) {
         stamp.image = name.toStdString();

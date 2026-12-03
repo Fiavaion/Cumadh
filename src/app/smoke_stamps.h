@@ -8,11 +8,22 @@
 //              front (Camera opens there); Stamps, Stencils, Brush Presets and Sculpt Tools
 //              another in the tool tray under the viewport, Sculpt Tools in front
 //              (layout_presets.h)
-//   libraries  the Stamps and Stencils panels list "None" and every image of the
-//              default libraries (assets/), in their order, each with a thumbnail and a
+//   libraries  the Stamps and Stencils grids (library_view.h) show "None" and every image of
+//              the default libraries (assets/), in their order, each with a thumbnail and a
 //              decoded image; no warnings
-//   keyboard   arrow keys in the Stamps list give the current brush that stamp (and
-//              Home, "None", takes it away); in the Stencils list they choose the stencil
+//   keyboard   arrow keys move in the Stamps grid and Enter gives the current brush that
+//              stamp (Home and Enter, "None", takes it away); the Properties Stamp button
+//              names it with its picture; the grid follows the brush; in the Stencils grid
+//              Enter chooses the stencil (smoke_stamps_library.cpp)
+//   grid       a tag typed in the search box narrows the grid to the items with that tag,
+//              Esc clears it; a favourite (Add to or Remove from Favourites, Ctrl+D) comes
+//              first under Favourites and is still there after the store is read again; a
+//              choice goes to the front of Recent
+//   popups     the Properties Stamp button opens the library as a popup on screen, focused on
+//              the stamp in use; Right and Enter choose the next stamp and close it, the focus
+//              back on the button; Esc closes it without a change; the Stencil button's
+//              popup chooses a stencil, and its Show in Tray brings the Stencils panel forward;
+//              the Brush section's preset button loads the preset chosen in its popup
 //   drag       S held (the Transform Stencil hotkey, default S, remappable) with a left,
 //              middle or right drag moves, turns and scales the stencil by dragStencil's
 //              amounts, without sculpting or moving the camera; releasing S disarms it
@@ -27,8 +38,10 @@
 //              Import… round-trips a default preset; Delete removes it and its file
 //   check boxes  a selected row's visibility check box in the Objects and Layers panels
 //              shows its checked state (check_box_checks.h)
-//   sizes      at 1366 x 768 and 1920 x 1080 the Layers and Stamps lists show at least
-//              four rows (window grabs saved with --smoke-output)
+//   sizes      at 1366 x 768 and 1920 x 1080 the Layers list shows at least four rows and
+//              the Stamps grid at least 12 pictures without scrolling (window grabs saved with
+//              --smoke-output: docks_*.png with Sculpt Tools in front, stamps_tray_*.png with
+//              Stamps in front; popup_stamp.png of the open popup)
 // Fails on any Vulkan validation error.
 
 #include "app/smoke_test.h"
@@ -60,7 +73,10 @@ class StampsSmokeTest final : public QObject {
     bool load();
     void checkDocks();
     void checkLibraries();
+    // smoke_stamps_library.cpp
     void checkKeyboardSelection();
+    void checkLibraryGrid();
+    void checkPopups();
     void checkStencilDrag();
     void checkStencilKeyboard(const sculpt::StencilPlacement& dragged);
     void checkOverlay();

@@ -29,9 +29,9 @@ Cumadh has one main window:
 | Sculpt Tools | The sculpt brushes |
 | Paint Tools | Paint Mode and the paint brushes |
 | Paint Layers | Paint layers of the current channel, with blend modes |
-| Stamps | The library of images that shape each dab of a brush |
-| Stencils | The library of images to lay over the viewport and mask your strokes |
-| Brush Presets | Saved brush settings |
+| Stamps | The library of images that shape each dab of a brush, as pictures with search, Favourites and Recent |
+| Stencils | The library of images to lay over the viewport and mask your strokes (pictures, search, Favourites, Recent) |
+| Brush Presets | Saved brush settings (pictures, search, Favourites, Recent) |
 | Material, Lights | The model's material and the lighting (for lit shading and painting) |
 | UV Layout | The model's UVs |
 | Tutorial | The first-run tutorial's steps |

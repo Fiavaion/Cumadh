@@ -10,6 +10,7 @@
 #include <vector>
 
 class QAction;
+class QDockWidget;
 class QLabel;
 class QMenu;
 class QVulkanInstance;
@@ -46,6 +47,8 @@ class PaintController;
 class PaintLayersDock;
 class PaintToolsDock;
 class PointerInputRecorder;
+class LibraryPopup;
+class LibraryView;
 class PresetDock;
 class PropertiesDock;
 class ProjectController;
@@ -213,10 +216,14 @@ class MainWindow final : public QMainWindow {
     void createPaintPanels(QMenu* viewMenu);
     // main_window_alphas.cpp: the Properties panel (properties_dock.h). After the paint panels.
     void createPropertiesPanel();
-    // The Stamp or Stencil thumbnail button of the Properties panel: the library to choose from,
-    // now the Stamps or Stencils tray panel in front with the focus in its list (one place, so
-    // the libraries' popup can take its part later).
+    // The Stamp or Stencil thumbnail button of the Properties panel: the stamp or stencil library
+    // as a popup at the button (library_popup.h), with Show in Tray for the full panel.
     void chooseAlpha(sculpt::AlphaKind kind);
+    // The Brush section's preset button: the brush presets as a popup at the button.
+    void choosePreset();
+    // Opens `source`'s library as a popup at `anchor`; its Show in Tray shows `dock`.
+    LibraryPopup* openLibraryPopup(const LibraryView& source, QDockWidget* dock, const QString& title,
+                                   QWidget* anchor);
     // main_window_project.cpp: File > New, Open, Open Recent, Save, Save As and Export, and
     // Mesh > Extract Texture Maps (MUDBOX_PARITY §1, §6, §12, ADR-020, ADR-021).
     void createProjectCommands(QMenu* fileMenu);
@@ -284,6 +291,7 @@ class MainWindow final : public QMainWindow {
     StampDock* m_stampDock = nullptr;
     StencilDock* m_stencilDock = nullptr;
     PresetDock* m_presetDock = nullptr;
+    QAction* m_favouriteAction = nullptr; // library.toggleFavourite (library_view.h)
     LightingController* m_lighting = nullptr;
     MaterialController* m_materials = nullptr;
     MaterialDock* m_materialDock = nullptr;
