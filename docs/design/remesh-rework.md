@@ -23,10 +23,18 @@ follow-up only if §6 shows the edge flow is still the weak point.
 | F4 | With guide curves: wobbly patches of singularities over the cheeks, the neck and the chest; a jagged bottom border | `quad_remesh.cpp` constraints, `guide_field.h` | The constraints are hard on a half-quad band and carried up QuadriFlow's whole hierarchy (ADR-026), where one coarse vertex stands for a wide area and many curve directions. They fight the field instead of steering it, and the guide density raises the scale abruptly. To be measured in R1 before it is fixed. |
 | F5 | Detail lost before QuadriFlow sees the mesh | `remesh.cpp` steps 2 (Catmull-Clark smoothing of a coarse source, decimation of a dense one) | Smoothing rounds small features off; the decimation does not weight curvature. Measured in R1; changed only if R1 shows it matters. |
 | F6 | None of this was caught before the hand test, twice | `tests/remesh/` | The tests use generated shapes (a sphere head, a scan, the tutorial head) and check quad share, manifoldness, folds and the PRD's 0.2 % on one synthetic mesh. No test remeshes the starters, and none counts spikes or measures volume. |
+| F7 | Shards along thin walls, socket rims and tooth edges (Skull) | `remesh.cpp` `untangleFolds` | Measured 2026-12-03: it took every edge sharper than 90 degrees as a knot, though thin walls are that sharp in the source too, relaxed them and snapped them to the nearest surface, often the wall's other side. With it off, the Skull's top-level flipped faces fell from 17 145 to 1 507. |
+| F8 | Teeth missing or blobs (Skull) | QuadriFlow per model | One quad size for the whole model: a tooth's share of 20 000 quads is 17 to 46, and QuadriFlow gives a piece that small no faces or a blob (4 of 30 pieces lost). |
 
-Work in progress folded in: the Skull remesh agent's uncommitted change (per-piece sources, and a
-hit that must face the sample's way, `facingHit`) addresses part of F1 for models of several
-pieces. It is not committed on its own; R2 starts from it.
+Work in progress folded in (uncommitted, 2026-12-03, Skull with two levels, defaults): each piece
+remeshed on its own with at least 200 quads (retried larger if it comes out short, kept as its
+own triangles if QuadriFlow cannot do it); reprojection per piece, taking a hit that faces the
+sample's way (`facingHit`); `untangleFolds` counting a fold only where the source does not fold
+as much, and keeping a round only if it untangles. Top level: flipped faces 7 766 to 625, the
+largest source-to-new distance 5.35 % to 1.66 % of the diagonal, all 30 pieces kept; the inside of
+the nasal cavity is still ragged (walls thinner than a quad: R4's thinness density). Open: an
+Eigen range assertion inside QuadriFlow on the whole plain Skull at 5 000 quads, and 6 open edges
+on the cranium at 8 000. It is not committed on its own; R2 starts from it.
 
 ## 2. Targets: what "maintains volume and shape" means
 

@@ -91,6 +91,11 @@ add_executable(cumadh_headless
   remesh/quad_remesh_test.cpp
   remesh/remesh_head_test.cpp
   remesh/remesh_options_test.cpp
+  remesh/remesh_quality.h
+  remesh/remesh_quality.cpp
+  remesh/remesh_render.h
+  remesh/remesh_render.cpp
+  remesh/remesh_starters_test.cpp
   remesh/remesh_test_meshes.h
   remesh/remesh_test_meshes.cpp
   remesh/remesh_test_support.h
@@ -275,6 +280,27 @@ set_tests_properties(cumadh_remesh_bench_small PROPERTIES LABELS bench TIMEOUT 3
 add_test(NAME cumadh_remesh_bench_must CONFIGURATIONS Release
   COMMAND cumadh_remesh_bench --triangles 2000000 --faces 20000)
 set_tests_properties(cumadh_remesh_bench_must PROPERTIES LABELS bench TIMEOUT 300 RUN_SERIAL TRUE)
+
+# cumadh_remesh_quality: the remesh rework's measuring tool (docs/design/remesh-rework.md R1):
+# remeshes the starters as a user would and prints the §2 measures (distance both ways, volume,
+# spikes, folds, flipped faces, the cage, quads, singularities, guide alignment), writes a CSV
+# and pictures, and exits non-zero past a target. The full set (--all) is by hand in a release
+# build; ctest runs one small case end to end without failing on the targets. Label `bench`:
+# excluded from CI.
+add_executable(cumadh_remesh_quality
+  bench/remesh_quality.cpp
+  remesh/remesh_quality.h
+  remesh/remesh_quality.cpp
+  remesh/remesh_render.h
+  remesh/remesh_render.cpp
+  remesh/remesh_test_support.h)
+target_include_directories(cumadh_remesh_quality PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/remesh")
+target_link_libraries(cumadh_remesh_quality PRIVATE cumadh_core cumadh_bake cumadh_remesh cumadh_io)
+target_compile_definitions(cumadh_remesh_quality PRIVATE CUMADH_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets")
+cumadh_set_warnings(cumadh_remesh_quality)
+add_test(NAME cumadh_remesh_quality_small
+  COMMAND cumadh_remesh_quality --case head-plain --quick --no-pictures --no-fail)
+set_tests_properties(cumadh_remesh_quality_small PROPERTIES LABELS bench TIMEOUT 600)
 
 # cumadh_render_tests: CPU-side tests of the renderer's module. It links Vulkan headers
 # (through cumadh_render) but never calls Vulkan, so it runs without a GPU.
