@@ -1,5 +1,6 @@
 #include "app/smoke_remesh.h"
 
+#include "app/alpha_shelf.h"
 #include "app/level_controller.h"
 #include "app/lighting_controller.h"
 #include "app/main_window.h"
@@ -44,6 +45,7 @@ namespace {
 
 constexpr int kWarmupFrames = 5;
 constexpr int kTimeoutMs = 300'000;
+constexpr int kStarterTimeoutMs = 1'800'000;
 constexpr double kChangedAtLeast = 0.005; // 0.5 % of pixels differ: "the picture changed"
 constexpr double kSameAtMost = 0.001;     // at most 0.1 % differ: "the same picture"
 constexpr std::size_t kLevel = 2;
@@ -144,7 +146,9 @@ RemeshSmokeTest::RemeshSmokeTest(MainWindow* window, const QString& outputDirect
 }
 
 void RemeshSmokeTest::start() {
-    m_watchdog.start(kTimeoutMs);
+    // The starter remeshes (--smoke-output) take about a minute in a release build, many in a
+    // debug one.
+    m_watchdog.start(m_outputDirectory.isEmpty() ? kTimeoutMs : kStarterTimeoutMs);
     m_window->viewport()->requestUpdate();
 }
 
@@ -387,6 +391,9 @@ void RemeshSmokeTest::buildSteps() {
                        },
                        Picture::Any, QString(), QStringLiteral("remeshed")});
     buildUvPaintSteps();
+    if (!m_outputDirectory.isEmpty()) {
+        buildStarterSteps();
+    }
 }
 
 // Remesh, then Auto UV, then paint (ADR-024, ADR-025): the remeshed model has no UVs and no
@@ -512,6 +519,131 @@ void RemeshSmokeTest::buildUvPaintSteps() {
                                       : QStringLiteral("Undo did not give back the old mesh's paint");
                        },
                        Picture::Any});
+}
+
+// With --smoke-output only: the Head and Skull starters remeshed at the dialog's defaults
+// (adaptive density on, 20 000 quads; remesh rework R6), each at the quality tool's levels
+// (cumadh_remesh_quality's "head" and "skull" cases: 3 and 2 levels added), then close-ups of
+// the places that broke (the Head's ear, eye and mouth, the Skull's nose and mouth and right eye;
+// the quality tool's own close-ups, orthographic), shaded at the top level and wireframed at the
+// base, for a person to look at. Checked only that each remesh succeeds; the pictures are not
+// compared with anything.
+void RemeshSmokeTest::buildStarterSteps() {
+    LevelController* levels = m_window->levels();
+    const auto mesh = [this]() -> const MultiresMesh& {
+        return m_window->viewport()->scene()->objects.front().mesh;
+    };
+    const auto setWireframe = [this](bool on) {
+        render::DisplayOptions options = m_window->viewport()->displayOptions();
+        options.wireframe = on;
+        m_window->viewport()->setDisplayOptions(options);
+    };
+    struct CloseUp {
+        const char* name;
+        Vec3 centre;
+        float halfHeight; // world units, from the centre to the frame's top
+        float yawDegrees; // 0: from the front (+Z), 90: from the right (+X)
+    };
+    struct Starter {
+        const char* name;
+        std::size_t levels;
+        std::vector<CloseUp> closeUps;
+    };
+    const std::vector<Starter> starters = {
+        {"Head",
+         3,
+         {{"ear", {0.08f, 0.746f, 0.042f}, 0.03f, 90.0f},
+          {"eye", {0.033f, 0.767f, 0.13f}, 0.022f, 0.0f},
+          {"mouth", {0.0f, 0.69f, 0.15f}, 0.035f, 0.0f}}},
+        {"Skull",
+         2,
+         {{"nosemouth", {0.0f, 0.295f, 0.0f}, 0.045f, 0.0f},
+          {"righteye", {-0.0244f, 0.342f, 0.0f}, 0.025f, 0.0f}}},
+    };
+    const auto look = [this](const CloseUp& c) {
+        Camera& camera = m_window->viewport()->camera();
+        camera.projection = ProjectionMode::Orthographic;
+        camera.yaw = c.yawDegrees * 3.1415927f / 180.0f;
+        camera.pitch = 0.0f;
+        camera.focus = camera.pivot = c.centre;
+        camera.distance = c.halfHeight / std::tan(0.5f * camera.fieldOfViewY);
+        camera.farClip = 10.0f; // the depth range is centred on the eye: the whole model shows
+        m_window->viewport()->requestUpdate();
+    };
+    for (const Starter& starter : starters) {
+        const QString name = QString::fromLatin1(starter.name).toLower();
+        const std::size_t wanted = starter.levels;
+        m_steps.push_back(
+            {QStringLiteral("%1-open").arg(name),
+             [this, setWireframe, file = QString::fromLatin1(starter.name)] {
+                 QString error;
+                 const QString path =
+                     QDir(defaultAssetsDirectory()).filePath(QStringLiteral("starters/%1.obj").arg(file));
+                 if (!m_window->importMeshFile(path, &error)) {
+                     m_log << error;
+                 }
+                 setWireframe(false);
+             },
+             [this, levels, mesh, wanted] {
+                 if (const QString busy = idle(); !busy.isEmpty()) {
+                     return busy;
+                 }
+                 if (mesh().levelCount() < wanted + 1) {
+                     levels->addLevel();
+                     return QStringLiteral("wait");
+                 }
+                 return QString();
+             },
+             Picture::Any});
+        m_steps.push_back({QStringLiteral("%1-remesh").arg(name),
+                           [this] {
+                               m_remeshDone = false;
+                               RemeshRequest request;
+                               request.object = 0; // the dialog's defaults otherwise
+                               m_window->remesh()->run(request, false);
+                           },
+                           [this] {
+                               if (!m_remeshDone || !idle().isEmpty()) {
+                                   return QStringLiteral("wait");
+                               }
+                               m_log << m_remeshMessage;
+                               return m_remeshOk
+                                          ? QString()
+                                          : QStringLiteral("the remesh failed: %1").arg(m_remeshMessage);
+                           },
+                           Picture::Any});
+        for (const bool base : {false, true}) {
+            for (std::size_t k = 0; k < starter.closeUps.size(); ++k) {
+                const CloseUp c = starter.closeUps[k];
+                const QString stage = base ? QStringLiteral("basewire") : QStringLiteral("top");
+                const bool first = k == 0;
+                m_steps.push_back({QStringLiteral("%1-%2-%3").arg(name, stage, QString::fromLatin1(c.name)),
+                                   [look, c, setWireframe, base, first] {
+                                       if (first) {
+                                           setWireframe(base);
+                                       }
+                                       look(c);
+                                   },
+                                   [this, levels, mesh, base] {
+                                       if (const QString busy = idle(); !busy.isEmpty()) {
+                                           return busy;
+                                       }
+                                       const std::size_t target = base ? 0 : mesh().highestLevel();
+                                       if (mesh().activeLevel() > target) {
+                                           levels->stepDown();
+                                           return QStringLiteral("wait");
+                                       }
+                                       if (mesh().activeLevel() < target) {
+                                           levels->stepUp();
+                                           return QStringLiteral("wait");
+                                       }
+                                       return QString();
+                                   },
+                                   Picture::Any,
+                                   QStringLiteral("%1_%2_%3").arg(name, stage, QString::fromLatin1(c.name))});
+            }
+        }
+    }
 }
 
 void RemeshSmokeTest::dab(QPointF from, QPointF to) {

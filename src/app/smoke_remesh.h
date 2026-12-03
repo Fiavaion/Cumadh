@@ -16,7 +16,10 @@
 // model, a new Diffuse channel and a red dab (the paint lands in the new UVs: UV coverage is
 // built for them, not taken from the old mesh's, MultiresMesh::uvGeneration), and Undo back
 // through the dab (the frame before it again, pixel for pixel), Auto UV (no UVs) and the
-// remesh (the old mesh and its own paint). Fails on any Vulkan validation error.
+// remesh (the old mesh and its own paint). With --smoke-output, then the Head and Skull
+// starters remeshed at the dialog's defaults and close-ups of each, shaded at the top level and
+// wireframed at the base (remesh_NN_<starter>_<stage>_<place>.png; remesh rework R6). Fails
+// on any Vulkan validation error.
 
 #include "app/smoke_test.h"
 #include "core/math/vec.h"
@@ -65,6 +68,7 @@ class RemeshSmokeTest final : public QObject {
 
     void buildSteps();
     void buildUvPaintSteps();
+    void buildStarterSteps();
     // A short paint stroke from `from` to `to` (viewport pixels), released at `to`.
     void dab(QPointF from, QPointF to);
     bool load();
