@@ -184,7 +184,8 @@ RemeshResult run(const RemeshSource& source, const RemeshOptions& options, Repro
             return !usable(r) ||
                    static_cast<double>(r.base.faceCount()) < kPieceShortfall * static_cast<double>(asked);
         };
-        PieceRemesh piece = remeshPiece(parts[p], targets[p], options, report, part(control, from, to));
+        PieceRemesh piece = remeshPiece(parts[p], targets[p], options, part(control, from, to));
+        addPieceTimes(report, piece.report);
         // QuadriFlow can still give a small piece no faces, or far fewer than asked, the rest
         // of its shape collapsed (on the Skull's thin incisors, 74 to 110 quads of 200, the
         // well-formed teeth 70 % or more), or close its cut (above): such a piece is
@@ -210,7 +211,8 @@ RemeshResult run(const RemeshSource& source, const RemeshOptions& options, Repro
             if (asked <= unusableAsk) {
                 break;
             }
-            PieceRemesh finer = remeshPiece(parts[p], asked, options, report, part(control, from, to));
+            PieceRemesh finer = remeshPiece(parts[p], asked, options, part(control, from, to));
+            addPieceTimes(report, finer.report);
             got = usable(finer) ? finer.base.faceCount() : 0;
             unusableAsk = got == 0 ? std::max(unusableAsk, asked) : unusableAsk;
             if (finer.cancelled || (usable(finer) && finer.base.faceCount() <= ceiling &&
@@ -238,6 +240,7 @@ RemeshResult run(const RemeshSource& source, const RemeshOptions& options, Repro
             result.error = piece.error;
             return result;
         }
+        addPieceCounts(report, piece.report); // the kept attempt's only (remesh_piece.h)
         solvedArea += piece.solvedArea;
         bases.push_back(std::move(piece.base));
     }

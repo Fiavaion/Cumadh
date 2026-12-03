@@ -335,10 +335,30 @@ RemeshControl part(const RemeshControl& control, double from, double to) {
     return sub;
 }
 
+void addPieceTimes(RemeshReport& into, const RemeshReport& attempt) {
+    into.coarsenSeconds += attempt.coarsenSeconds;
+    into.densitySeconds += attempt.densitySeconds;
+    into.cageFitSeconds += attempt.cageFitSeconds;
+}
+
+void addPieceCounts(RemeshReport& into, const RemeshReport& attempt) {
+    into.coarsenedTriangles += attempt.coarsenedTriangles;
+    into.frozenBorderEdges += attempt.frozenBorderEdges;
+    into.cleanup.degenerate += attempt.cleanup.degenerate;
+    into.cleanup.duplicates += attempt.cleanup.duplicates;
+    into.cleanup.nonManifold += attempt.cleanup.nonManifold;
+    into.cleanup.unusedVertices += attempt.cleanup.unusedVertices;
+    into.untangledVertices += attempt.untangledVertices;
+    into.untangleFoldsLeft += attempt.untangleFoldsLeft;
+    into.cageFitVertices += attempt.cageFitVertices;
+    into.cageFitUndone += attempt.cageFitUndone;
+}
+
 PieceRemesh remeshPiece(const Mesh& piece, uint32_t targetFaces, const RemeshOptions& options,
-                        RemeshReport& report, const RemeshControl& control) {
+                        const RemeshControl& control) {
     using Clock = std::chrono::steady_clock;
     PieceRemesh out;
+    RemeshReport& report = out.report;
     // Pre-coarsening (ADR-024 amendment): QuadriFlow's time grows with the mesh it solves
     // on, which it never makes coarser than about 10 triangles per target quad (it splits
     // longer edges), so a 2 M-triangle scan to 20 k quads is first decimated to 10 per quad.
