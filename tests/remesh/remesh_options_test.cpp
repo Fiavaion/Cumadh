@@ -4,6 +4,7 @@
 #include "core/mesh/primitives.h"
 #include "remesh/frozen_border.h"
 #include "remesh/remesh.h"
+#include "remesh/remesh_piece.h"
 #include "remesh_test_meshes.h"
 #include "remesh_test_support.h"
 
@@ -280,9 +281,35 @@ TEST_CASE("Adaptive density gives smaller quads where the surface curves", "[rem
     const double adaptiveRatio = ratio(adaptive.mesh->base());
     INFO("quad area near the box's edges over inside its faces: even "
          << evenRatio << ", adaptive " << adaptiveRatio << "; faces " << even.mesh->base().faceCount() << ", "
-         << adaptive.mesh->base().faceCount());
+         << adaptive.mesh->base().faceCount() << "; untangled " << even.report.untangledVertices << ", "
+         << adaptive.report.untangledVertices << " (folds left " << even.report.untangleFoldsLeft << ", "
+         << adaptive.report.untangleFoldsLeft << ")");
     CHECK(adaptiveRatio < 0.7 * evenRatio);
     // The density is normalised: the face count stays near the target.
     CHECK(adaptive.mesh->base().faceCount() > 400);
     CHECK(adaptive.mesh->base().faceCount() < 900);
+}
+
+TEST_CASE("With no levels the new mesh has the target's faces and lies on the surface", "[remesh]") {
+    // The 2026-12-04 hand test: a remesh to 20 000 quads showed 300 000 faces (two automatic
+    // levels on top). With levels 0 the base is the result: near the target's count, and its
+    // vertices on the old surface rather than a cage outside it.
+    RemeshOptions options;
+    options.targetFaces = 1500;
+    options.levels = 0;
+    const RemeshResult result = run(remesh_test::makeScanLikeMesh(60000), options);
+    INFO(result.error);
+    REQUIRE(result.ok);
+    const MultiresMesh& mesh = *result.mesh;
+    CHECK(mesh.levelCount() == 1);
+    const Mesh& base = mesh.base();
+    INFO("faces " << base.faceCount() << ", retries " << result.report.seedRetries);
+    CHECK(std::fabs(static_cast<double>(base.faceCount()) - 1500.0) <= kCountTolerance * 1500.0);
+    float farthest = 0.0f;
+    for (const Vec3 p : base.positions) {
+        const float r = length(p);
+        farthest = std::max(farthest, std::fabs(r - remesh_test::scanRadius(p * (1.0f / r))));
+    }
+    INFO("farthest vertex from the surface: " << farthest);
+    CHECK(farthest < 0.01f);
 }

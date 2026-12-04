@@ -127,7 +127,10 @@ TEST_CASE("The tutorial head remeshes without a fold at targets that used to lea
         const RemeshResult result = remeshSurface(source, options, {}, {});
         INFO(result.error);
         REQUIRE(result.ok);
-        CHECK(result.report.untangledVertices > 0);
+        // The target still leaves QuadriFlow a fold to deal with: the untangling opened one,
+        // or a seed retry was needed (since 2026-12-04 a retry can also correct the count,
+        // and the attempt kept may be one that never folded).
+        CHECK((result.report.untangledVertices > 0 || result.report.seedRetries > 0));
         CHECK(foldedEdges(result.mesh->level(result.mesh->highestLevel())) == 0);
     }
 }

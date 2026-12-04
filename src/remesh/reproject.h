@@ -35,6 +35,17 @@
 // tests/remesh/remesh_quality.h): it is replaced by its unflagged neighbours' mean offset, at
 // most kSpikeLength edges long, and counted (spikes).
 //
+// The fold repair (2026-12-04 hand test: the Rabbit's hind paw against its belly, the ear
+// and the eye socket). Where the old surface nearly touches itself (a paw lying against the
+// belly, a crevice a few level edges wide) a vertex's region holds both walls, and
+// neighbours take one wall and the other: the level pleats, faces turned right round (at the
+// Rabbit's paw, 83 of the 180 faces at its 90 folded edges pointed against the source's
+// normal there). So after the spike guard, each face of the level whose normal points against
+// the source's where its corners landed (the sum of their hit triangles' normals) has its
+// corners' offsets relaxed to their neighbours' mean, the relaxed set growing by those of
+// faces still turned, at most kFlipRounds rounds (counted, flipsRepaired). A crease of the
+// source is left as it is: its faces each face the source's way.
+//
 // A model of several pieces (ADR-024 amendment "Per piece") is searched per piece: each new
 // piece only on the old piece most of its base vertices are nearest to.
 //
@@ -58,10 +69,10 @@
 namespace cumadh::remesh {
 
 struct ReprojectSettings {
-    uint32_t levels = 0;        // 0: automatic (above)
-    uint32_t maxLevels = 6;     // the most the automatic choice takes
-    MemoryBudget budget;        // zero: no limit
-    uint64_t heldElsewhere = 0; // RAM the budget must also cover (the old mesh, the history)
+    std::optional<uint32_t> levels; // unset: automatic (above); 0: none, the base alone
+    uint32_t maxLevels = 6;         // the most the automatic choice takes
+    MemoryBudget budget;            // zero: no limit
+    uint64_t heldElsewhere = 0;     // RAM the budget must also cover (the old mesh, the history)
     // The surface size, in quads, the automatic choice matches; 0: the source's own. The
     // remesh sets the user's level here when it reprojects from a smoothed copy of it.
     uint64_t sourceQuads = 0;
@@ -79,6 +90,7 @@ struct ReprojectResult {
     uint64_t regionFallbacks = 0;  // of which the line found nothing in the region (above)
     uint64_t nearestFallbacks = 0; // ... nor the region any point: the whole surface's nearest
     uint64_t spikes = 0;           // offsets the spike guard replaced
+    uint64_t flipsRepaired = 0;    // vertices the fold repair relaxed
 };
 
 // The search region's radius beyond its parents' spread, and the spike guard's limits, in
@@ -88,6 +100,7 @@ inline constexpr float kRegionSlack = 1.0f;
 inline constexpr float kSpikeLength = 3.0f;
 inline constexpr float kSpikeDeviation = 2.0f;
 inline constexpr float kCreaseReach = 2.0f;
+inline constexpr uint32_t kFlipRounds = 8;
 
 // The levels the automatic choice takes for a base of `baseFaces` faces over a surface of
 // `sourceQuads` quad-equivalent faces, at most `maxLevels`.

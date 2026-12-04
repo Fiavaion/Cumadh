@@ -107,18 +107,22 @@ RemeshDialog::RemeshDialog(std::vector<RemeshObject> objects, std::size_t curren
     form->addRow(tr("Density along &curves:"), m_guideDensity);
     connect(m_guides, &QCheckBox::toggled, m_guideDensity, &QWidget::setEnabled);
 
-    m_levels = new QSpinBox(this);
+    m_levels = new QComboBox(this);
     m_levels->setObjectName(QStringLiteral("remesh.levels"));
-    m_levels->setRange(0, 6);
-    m_levels->setSpecialValueText(tr("Automatic"));
+    m_levels->addItem(tr("None: the new mesh only"), 0);
+    m_levels->addItem(tr("Automatic"), -1);
+    for (int k = 1; k <= 6; ++k) {
+        m_levels->addItem(QString::number(k), k);
+    }
     m_levels->setAccessibleDescription(
-        tr("Subdivision levels rebuilt on the new base to carry the detail; automatic takes as many as "
-           "the detail needs and the memory allows"));
+        tr("Subdivision levels rebuilt on the new mesh to carry the finer detail. None keeps the new mesh at "
+           "the target's quads; automatic takes as many as the detail needs and the memory allows"));
     form->addRow(tr("Levels to &rebuild:"), m_levels);
 
     auto* note = new QLabel(
-        tr("The new mesh replaces the old one; Undo brings the old one back. Its levels carry the source "
-           "level's surface, visible sculpt layers included (the layers themselves are not kept). The freeze "
+        tr("The new mesh replaces the old one; Undo brings the old one back. It takes the source level's "
+           "shape, and any levels rebuilt its finer detail, visible sculpt layers included (the layers "
+           "themselves are not kept). The freeze "
            "mask is carried over. Paint is removed: the new mesh has no UVs."),
         this);
     note->setObjectName(QStringLiteral("remesh.note"));
@@ -229,7 +233,9 @@ RemeshRequest RemeshDialog::request() const {
     options.adaptiveDensity = m_adaptive->isChecked();
     options.preserveSharpEdges = m_sharp->isChecked();
     options.keepFrozenBoundary = m_frozen->isEnabled() && m_frozen->isChecked();
-    options.levels = static_cast<uint32_t>(m_levels->value());
+    if (const int levels = m_levels->currentData().toInt(); levels >= 0) {
+        options.levels = static_cast<uint32_t>(levels);
+    }
     request.useGuides = m_guides->isEnabled() && m_guides->isChecked();
     options.guideDensity = static_cast<float>(m_guideDensity->value());
     const RemeshObject* object = request.object < m_objects.size() ? &m_objects[request.object] : nullptr;

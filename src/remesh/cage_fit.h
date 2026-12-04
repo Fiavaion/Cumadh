@@ -45,6 +45,11 @@ struct CageFitOptions {
     float seamSnap = 0.0f;           // an open-border vertex this near the plane is on the cut
     std::vector<uint8_t> held;       // per base vertex, not moved; empty: none
     float sharpDegrees = 0.0f;       // > 0: vertices of edges whose faces turn more are held
+    // The vertices themselves are fitted, not their limit positions: for a base that gets no
+    // levels (RemeshOptions::levels 0), shown as its polygons, whose vertices belong on the
+    // old surface (QuadriFlow's are on the coarsened copy it solved on, or moved off it by
+    // the untangling). Same rounds, facing search, reach and fold guards.
+    bool polygonal = false;
 };
 
 struct CageFit {

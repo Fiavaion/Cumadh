@@ -131,7 +131,7 @@ inline constexpr uint32_t kMinimumPieceQuads = 200;
 inline constexpr uint32_t kMaxSmoothingSteps = 4;
 
 // Remeshes `source` (see above). `levels` sets the reprojection's level count, memory budget
-// and what else the budget must cover; options.levels, when not 0, overrides its count.
+// and what else the budget must cover; options.levels, when set, overrides its count.
 // With a CPU budget, a remesh whose estimate (estimateRemeshBytes), with the source and
 // levels.heldElsewhere, exceeds it is refused before any work, saying how much it needs.
 // Never throws: failures, out-of-memory included, come back in `error`.

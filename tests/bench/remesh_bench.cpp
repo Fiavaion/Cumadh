@@ -65,7 +65,9 @@ int main(int argc, char** argv) {
     remesh::RemeshOptions options;
     options.targetFaces = faces;
     options.seed = seed;
-    options.levels = levels;
+    if (levels > 0) {
+        options.levels = levels; // 0: automatic
+    }
     options.coarseTrianglesPerQuad = coarse;
     // Peak memory: the high-water mark when reprojection starts (progress 0.6) minus the
     // memory in use before the remesh (the scan itself).

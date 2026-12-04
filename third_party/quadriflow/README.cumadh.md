@@ -66,6 +66,14 @@ the upstream files listed above to get these). In short:
   faces ends where it is, as at a border. Upstream walked on: on the Skull starter's cranium with
   guide curves a walk made steps of no length at a vertex and its list of normals grew for
   170 s until `std::bad_alloc` (rework R6).
+- **The integer solve can run again.** `ComputeIndexMap` is its two halves,
+  `ComputeIndexMapFlow` (the edge values, the integer constraints and the flow, before anything
+  changes the mesh; it clears what it fills first) and `ComputeIndexMapExtract`; the first
+  returns `LatticeQuads()`, the quads its lattice covers (each face's signed area), which the
+  extraction makes within about 0.5 %. `src/remesh/quad_remesh.cpp` solves the position field
+  and the flow again at other scales and extracts the one nearest the face count wanted: the
+  flow pairs up the position field's singularities, and the quads it makes went from 78 to
+  98 % of the ask between asks a few hundred quads apart (2026-12-04, the Hand starter).
 - **A target scale per vertex** (`Hierarchy::mTargetScale`) as the data term of
   `optimize_scale`'s adaptive mode (upstream: 1 everywhere), for adaptive density.
 - **LEMON under C++20:** `std::allocator::construct`/`destroy` (removed in C++20) became

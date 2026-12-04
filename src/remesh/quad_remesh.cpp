@@ -14,6 +14,7 @@
 #include <new>
 #include <unordered_map>
 #include <utility>
+#include <vector>
 
 namespace cumadh::remesh {
 namespace {
@@ -158,6 +159,100 @@ void constrainToGuides(qflow::Hierarchy& h, const FieldConstraints& constraints,
     }
 }
 
+// Crease steering (2026-12-04 hand test: shards along the Head's eyelids and where the ear
+// meets the head). Where the surface turns sharply across a band about as wide as a quad (an
+// eyelid's rim against the eyeball, the fold behind an ear's helix: a rounded groove a few
+// triangles wide, not a line of sharp edges; edges over 60 degrees found nothing long there),
+// a field free to run across the crease at 45 degrees gives quads whose corners land on one
+// side and the other in turn: a zigzag of faces turned into the crease, each corner on the
+// surface, which no later step can open. Edges along the crease have none. So on the finest
+// levels (as the guides, at most kCreaseLevelSpacing quad sides apart), each vertex whose
+// normal differs from its two rings' by a root mean square over kCreaseLow (as unit vectors)
+// in mostly one direction is pulled along the crease: the tangent across which the normals
+// change least, from the 2x2 tensor of their differences in the tangent plane. Its weight
+// eases from 0 to kCreaseWeight between kCreaseLow and kCreaseHigh, times how much one
+// direction dominates beyond kCreaseAnisotropy (a dome or a saddle has none to follow).
+// A vertex already held as firmly (an open or frozen border, a guide) keeps its constraint.
+constexpr double kCreaseLevelSpacing = 3.0;
+constexpr double kCreaseLow = 0.25;       // about 14 degrees
+constexpr double kCreaseHigh = 0.6;       // about 35 degrees
+constexpr double kCreaseAnisotropy = 0.5; // (largest - smallest) / (sum) of the tensor
+constexpr double kCreaseWeight = 0.8;
+
+void steerAlongCreases(qflow::Hierarchy& h) {
+    for (std::size_t level = 0; level < h.mV.size(); ++level) {
+        const Eigen::Index count = h.mV[level].cols();
+        if (count == 0 ||
+            std::sqrt(h.mA[level].sum() / static_cast<double>(count)) > kCreaseLevelSpacing * h.mScale) {
+            break; // this level and all coarser
+        }
+        const auto& adjacency = h.mAdj[level];
+        const Eigen::MatrixXd& normals = h.mN[level];
+        std::vector<Eigen::Index> mark(static_cast<std::size_t>(count), -1);
+        std::vector<int> ring;
+        for (Eigen::Index i = 0; i < count; ++i) {
+            const Eigen::Vector3d n = normals.col(i);
+            if (n.squaredNorm() < 0.5 || static_cast<std::size_t>(i) >= adjacency.size()) {
+                continue;
+            }
+            // The two rings around i.
+            ring.clear();
+            mark[static_cast<std::size_t>(i)] = i;
+            for (const qflow::Link& first : adjacency[static_cast<std::size_t>(i)]) {
+                if (mark[static_cast<std::size_t>(first.id)] != i) {
+                    mark[static_cast<std::size_t>(first.id)] = i;
+                    ring.push_back(first.id);
+                }
+            }
+            const std::size_t inner = ring.size();
+            for (std::size_t k = 0; k < inner; ++k) {
+                for (const qflow::Link& second : adjacency[static_cast<std::size_t>(ring[k])]) {
+                    if (mark[static_cast<std::size_t>(second.id)] != i) {
+                        mark[static_cast<std::size_t>(second.id)] = i;
+                        ring.push_back(second.id);
+                    }
+                }
+            }
+            if (ring.size() < 3) {
+                continue;
+            }
+            const Eigen::Vector3d t1 =
+                (std::abs(n.x()) < 0.9 ? Eigen::Vector3d::UnitX() : Eigen::Vector3d::UnitY())
+                    .cross(n)
+                    .normalized();
+            const Eigen::Vector3d t2 = n.cross(t1);
+            double a = 0.0, b = 0.0, c = 0.0;
+            for (const int j : ring) {
+                const Eigen::Vector3d d = normals.col(j) - n;
+                const double u = d.dot(t1);
+                const double v = d.dot(t2);
+                a += u * u;
+                b += u * v;
+                c += v * v;
+            }
+            const auto size = static_cast<double>(ring.size());
+            a /= size;
+            b /= size;
+            c /= size;
+            const double rms = std::sqrt(a + c);
+            const double spread = std::sqrt(0.25 * (a - c) * (a - c) + b * b);
+            const double anisotropy = a + c > 0.0 ? 2.0 * spread / (a + c) : 0.0;
+            const double strength =
+                std::clamp((rms - kCreaseLow) / (kCreaseHigh - kCreaseLow), 0.0, 1.0) *
+                std::clamp((anisotropy - kCreaseAnisotropy) / (1.0 - kCreaseAnisotropy), 0.0, 1.0);
+            const double weight = kCreaseWeight * strength;
+            if (weight <= 0.0 || weight <= h.mCQw[level][i]) {
+                continue;
+            }
+            // The direction the normals change most along, then the crease: across it.
+            const double angle = 0.5 * std::atan2(2.0 * b, a - c);
+            const Eigen::Vector3d across = std::cos(angle) * t1 + std::sin(angle) * t2;
+            h.mCQ[level].col(i) = n.cross(across).normalized();
+            h.mCQw[level][i] = weight;
+        }
+    }
+}
+
 // The scale field's target from the wanted density (QuadRemeshInput::density): a quad's
 // side goes as 1 / sqrt(density), scaled so that the density weighted by the vertices'
 // areas averages 1 (the face count stays near the target), and kept within [0.35, 3]
@@ -187,6 +282,38 @@ void setTargetScale(qflow::Hierarchy& h, const std::vector<float>& density,
     for (std::size_t v = 0; v < d.size(); ++v) {
         h.mTargetScale[v] = std::clamp(1.0 / std::sqrt(d[v] * normal), 0.35, 3.0);
     }
+}
+
+// The count draws (QuadRemeshInput::countDraws). Each ask after the first is the wanted count
+// over the yield of the draws so far (the quads their lattices gave over the quads asked for,
+// summed), within kDrawAskRange of the wanted count either way. An ask within kDrawSpacing
+// of one already tried is moved on by kDrawSpacing per draw made: the yield does not follow
+// the ask smoothly (the Hand starter: 19 800 quads asked gave 19 391, 19 700 gave 16 394),
+// so a near ask is a new draw.
+constexpr double kDrawAskRange = 1.5;
+constexpr double kDrawSpacing = 0.01;
+
+struct Draw {
+    double ask = 0.0;
+    long long quads = 0; // Parametrizer::LatticeQuads
+};
+
+double nextAsk(const std::vector<Draw>& draws, double wanted) {
+    double asked = 0.0;
+    double made = 0.0;
+    for (const Draw& d : draws) {
+        asked += d.ask;
+        made += static_cast<double>(std::max(1LL, d.quads));
+    }
+    double ask = std::clamp(wanted * asked / made, wanted / kDrawAskRange, wanted * kDrawAskRange);
+    const auto near = [&](double a) {
+        return std::any_of(draws.begin(), draws.end(),
+                           [&](const Draw& d) { return std::fabs(d.ask - a) < kDrawSpacing * wanted; });
+    };
+    for (std::size_t k = 0; k < draws.size() && near(ask); ++k) {
+        ask += kDrawSpacing * wanted;
+    }
+    return ask;
 }
 
 QuadRemeshOutput run(const QuadRemeshInput& input, const RemeshControl& control) {
@@ -287,6 +414,9 @@ QuadRemeshOutput run(const QuadRemeshInput& input, const RemeshControl& control)
         }
     }
     h.propagateConstraints();
+    if (input.steerCreases && !input.preserveSharp) {
+        steerAlongCreases(h);
+    }
     if (!input.constraints.guides.empty() && input.constraints.guideReach > 0.0f) {
         constrainToGuides(h, input.constraints, scale, offset);
     }
@@ -309,21 +439,63 @@ QuadRemeshOutput run(const QuadRemeshInput& input, const RemeshControl& control)
     if (cancelled()) {
         return out;
     }
-    qflow::Optimizer::optimize_positions(h, field->flag_adaptive_scale);
-    field->ComputePositionSingularities();
+    // The position field and the integer solve, at each count draw's ask (see the header):
+    // the quad side goes as 1 / sqrt(ask), every draw from the same starting positions.
+    const double wanted = input.wantedFaces > 0 ? input.wantedFaces : input.targetFaces;
+    const uint32_t drawLimit = std::max(1u, input.countDraws);
+    const double baseScale = h.mScale;
+    const std::vector<Eigen::MatrixXd> startPositions = drawLimit > 1 ? h.mO : std::vector<Eigen::MatrixXd>{};
+    std::vector<Draw> draws;
+    std::size_t best = 0;
+    const auto solve = [&](double ask) {
+        if (!startPositions.empty()) {
+            h.mO = startPositions;
+        }
+        h.mScale = baseScale * std::sqrt(static_cast<double>(input.targetFaces) / ask);
+        qflow::Optimizer::optimize_positions(h, field->flag_adaptive_scale);
+        field->ComputePositionSingularities();
+        return field->ComputeIndexMapFlow();
+    };
+    const auto off = [&](const Draw& d) { return std::fabs(static_cast<double>(d.quads) - wanted); };
+    double ask = input.targetFaces;
+    for (uint32_t k = 0; k < drawLimit; ++k) {
+        draws.push_back({ask, solve(ask)});
+        if (off(draws.back()) < off(draws[best])) {
+            best = draws.size() - 1;
+        }
+        control.report(0.35 + 0.15 * static_cast<double>(k + 1) / drawLimit);
+        if (cancelled()) {
+            return out;
+        }
+        if (off(draws[best]) <= input.countTolerance * wanted) {
+            break;
+        }
+        ask = nextAsk(draws, wanted);
+    }
+    if (best + 1 != draws.size()) {
+        solve(draws[best].ask); // the closest again: the same positions, the same solve
+    }
+    out.draws = static_cast<uint32_t>(draws.size() + (best + 1 != draws.size() ? 1 : 0));
     control.report(0.5);
     if (cancelled()) {
         return out;
     }
     // With adaptive density the final position pass must keep the scale field's sizes too
     // (QuadriFlow's main.cpp leaves it at 0, which evens the quads out again).
-    field->ComputeIndexMap(input.adaptive ? 1 : 0);
+    field->ComputeIndexMapExtract(input.adaptive ? 1 : 0);
     control.report(1.0);
 
-    // Back to world space.
+    // Back to world space. A position that is not a finite number fails the run: on the Head
+    // starter, seed 2 asked for 19 713 quads (a count-corrected retry, remesh_piece.cpp) gave
+    // every vertex as NaN, and the run went on to keep it and hang the measuring.
     out.mesh.positions.reserve(field->O_compact.size());
     for (const Eigen::Vector3d& o : field->O_compact) {
         const Eigen::Vector3d p = o * scale + offset;
+        if (!p.allFinite()) {
+            out.mesh = {};
+            out.error = "the remesher's solution was not a valid surface (try another target)";
+            return out;
+        }
         out.mesh.positions.push_back(
             {static_cast<float>(p.x()), static_cast<float>(p.y()), static_cast<float>(p.z())});
     }

@@ -169,6 +169,73 @@ struct LevelSearch {
     uint64_t nearestFallbacks = 0;
 };
 
+// The unit normal of the source triangle a search found (zero for a degenerate one).
+Vec3 hitNormal(const Mesh& mesh, const ClosestPoint& hit) {
+    const Vec3 a = mesh.positions[hit.triangle[0]];
+    const Vec3 n = cross(mesh.positions[hit.triangle[1]] - a, mesh.positions[hit.triangle[2]] - a);
+    const float l = length(n);
+    return l > 0.0f ? n / l : Vec3{};
+}
+
+// The fold repair (the header): the level's faces at `smoothed + offsets` that point against
+// the source where their corners landed, their corners relaxed, at most kFlipRounds rounds.
+// Returns the vertices relaxed.
+uint64_t repairFlips(const Mesh& fine, const Adjacency& adjacency, std::span<const Vec3> smoothed,
+                     std::span<const Vec3> sourceNormal, std::vector<Vec3>& offsets) {
+    const uint32_t count = fine.vertexCount();
+    std::vector<uint8_t> relaxed(count, 0);
+    std::vector<uint8_t> flipped(fine.faceCount(), 0);
+    std::vector<Vec3> next;
+    for (uint32_t round = 0; round < kFlipRounds; ++round) {
+        std::atomic<uint64_t> found = 0;
+        parallelFor(fine.faceCount(), 4096, [&](std::size_t begin, std::size_t end) {
+            uint64_t local = 0;
+            for (std::size_t f = begin; f < end; ++f) {
+                const std::span<const uint32_t> corners = fine.faceVertices(static_cast<uint32_t>(f));
+                Vec3 normal{};
+                Vec3 source{};
+                for (std::size_t i = 0; i < corners.size(); ++i) {
+                    const uint32_t a = corners[i];
+                    const uint32_t b = corners[(i + 1) % corners.size()];
+                    normal += cross(smoothed[a] + offsets[a], smoothed[b] + offsets[b]);
+                    source += sourceNormal[a];
+                }
+                flipped[f] = dot(normal, source) < 0.0f ? 1 : 0;
+                local += flipped[f];
+            }
+            found += local;
+        });
+        if (found.load() == 0) {
+            break;
+        }
+        for (uint32_t f = 0; f < fine.faceCount(); ++f) {
+            if (flipped[f] != 0) {
+                for (const uint32_t v : fine.faceVertices(f)) {
+                    relaxed[v] = 1;
+                }
+            }
+        }
+        // Every vertex relaxed so far moves to its neighbours' mean offset (all at once).
+        next = offsets;
+        parallelFor(count, 4096, [&](std::size_t begin, std::size_t end) {
+            for (std::size_t v = begin; v < end; ++v) {
+                const std::span<const uint32_t> around =
+                    adjacency.verticesAroundVertex(static_cast<uint32_t>(v));
+                if (relaxed[v] == 0 || around.empty()) {
+                    continue;
+                }
+                Vec3 mean{};
+                for (const uint32_t u : around) {
+                    mean += offsets[u];
+                }
+                next[v] = mean / static_cast<float>(around.size());
+            }
+        });
+        offsets.swap(next);
+    }
+    return static_cast<uint64_t>(std::count(relaxed.begin(), relaxed.end(), uint8_t{1}));
+}
+
 } // namespace
 
 uint32_t automaticLevels(uint64_t baseFaces, uint64_t sourceQuads, uint32_t maxLevels) {
@@ -230,8 +297,8 @@ ReprojectResult reproject(Mesh base, const Mesh& source, const ReprojectSettings
     const uint64_t baseFaces = base.faceCount();
     MultiresMesh mesh(std::move(base));
     result.wantedLevels =
-        settings.levels > 0
-            ? settings.levels
+        settings.levels
+            ? *settings.levels
             : automaticLevels(baseFaces,
                               settings.sourceQuads != 0 ? settings.sourceQuads : quadEquivalent(source),
                               settings.maxLevels);
@@ -300,6 +367,7 @@ ReprojectResult reproject(Mesh base, const Mesh& source, const ReprojectSettings
 
         // Each vertex's source point, as an offset from its smoothed position.
         std::vector<Vec3> offsets(count);
+        std::vector<Vec3> sourceNormal(count);
         std::atomic<uint64_t> regionFallbacks = 0;
         std::atomic<uint64_t> nearestFallbacks = 0;
         parallelFor(count, 4096, [&](std::size_t begin, std::size_t end) {
@@ -316,13 +384,16 @@ ReprojectResult reproject(Mesh base, const Mesh& source, const ReprojectSettings
                 if (const ClosestPoint hit = regionHit(ownBvh(v), ownMesh(v), p, n, reach, region);
                     hit.found) {
                     target = hit.point;
+                    sourceNormal[v] = hitNormal(ownMesh(v), hit);
                 } else if (const ClosestPoint near = regionClosest(ownBvh(v), ownMesh(v), p, region);
                            near.found) {
                     target = near.point;
+                    sourceNormal[v] = hitNormal(ownMesh(v), near);
                     ++local.regionFallbacks;
                 } else if (const ClosestPoint nearest = closestPoint(ownBvh(v), ownMesh(v), p);
                            nearest.found) {
                     target = nearest.point;
+                    sourceNormal[v] = hitNormal(ownMesh(v), nearest);
                     ++local.nearestFallbacks;
                 }
                 offsets[v] = target - p;
@@ -389,6 +460,7 @@ ReprojectResult reproject(Mesh base, const Mesh& source, const ReprojectSettings
             guarded[v] = offset;
             ++replaced;
         }
+        result.flipsRepaired += repairFlips(fine, adjacency, level.smoothed, sourceNormal, guarded);
         std::vector<Vec3>& positions = level.mesh->positions;
         for (uint32_t v = 0; v < count; ++v) {
             level.detail[v] = level.frames[v].toLocal(guarded[v]);

@@ -267,7 +267,7 @@ RemeshResult run(const RemeshSource& source, const RemeshOptions& options, Repro
     control.report(0.6);
     report.quadSeconds = std::chrono::duration<double>(Clock::now() - start).count();
 
-    if (options.levels > 0) {
+    if (options.levels) {
         levels.levels = options.levels;
     }
     const auto reprojectStart = Clock::now();

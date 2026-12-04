@@ -12,8 +12,10 @@
 #include "remesh/remesh_density.h"
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
+#include <limits>
 #include <optional>
 #include <string>
 #include <unordered_map>
@@ -68,20 +70,43 @@ void applyGuides(const Mesh& tri, const RemeshOptions& options, uint32_t targetF
 // than 90 degrees along an edge, which a remesh that rounds sharp edges should never leave.
 // With preserveSharpEdges a box's kept edges are 90 degrees, so there only faces nearly back
 // to back, at more than 150, count as folded. Each round finds those edges, takes the
-// vertices of their faces and kUntangleRings rings around them, relaxes them by
-// kUntanglePasses passes (each vertex to its edge neighbours' mean), then puts them back onto
-// `surface` (the triangles QuadriFlow solved on), until no fold is left or kUntangleRounds
-// have run. Snapping only after the passes matters: snapped every pass, a knot on a narrow
-// ridge collapses into slivers instead of opening. A pleat (a strip of quads folded under
-// its neighbours, as at 19 000 target quads on the test head) opens only a little each
-// round, hence the many passes and rounds; the knots are small, so they cost little. Border
-// vertices stay (with symmetry the cut, which must stay on the plane). Returns the vertices
-// moved, counted once each, and the folded edges left.
+// vertices of their faces and a few rings around them, relaxes them by kUntanglePasses passes
+// (each vertex to its edge neighbours' mean), then puts them back onto `surface` (the
+// triangles QuadriFlow solved on), until no fold is left or kUntangleRounds have run.
+// Snapping only after the passes matters: snapped every pass, a knot on a narrow ridge
+// collapses into slivers instead of opening. A pleat (a strip of quads folded under its
+// neighbours, as at 19 000 target quads on the test head) opens only a little each round,
+// hence the many passes and rounds; the knots are small, so they cost little. Border vertices
+// stay (with symmetry the cut, which must stay on the plane). Returns the vertices moved,
+// counted once each, and the folded edges left.
+//
+// Knot by knot (2026-12-04 hand test: shards at the Head's eye corner and where the ear meets
+// the head, with the untangling moving no vertex at all): each knot (its vertices joined
+// through faces) is kept or put back on its own, by whether its region came out less tangled,
+// so one knot that will not open no longer undoes the others; a knot that will not open is
+// tried again with more rings around it (kUntangleRingSteps), a larger patch to relax. And a
+// vertex goes back onto the surface on its own side: the nearest point on a triangle facing
+// the way the surface faced where the vertex was before the untangling (SurfaceRegion), so a
+// vertex in a crease (an eyelid's corner, the fold behind an ear) is not snapped across onto
+// the crease's other wall, which folded the patch again. A knot is kept only if its region
+// also comes out no rougher, within kUntangleRoughness: the excess of its edges sharper than
+// kRoughCosine (60 degrees) summed. Under the Rabbit's belly, where the hind paw lies against
+// it, a knot of one folded edge opened by making 11 such edges 17 (excess 3.96 to 4.97), and
+// its levels had 61 folded edges instead of none; the Head's and the Hand's knots that open
+// come out smoother, or at most 8 % rougher while a pleat opens over several rounds.
 constexpr float kFoldedCosine = 0.0f;         // cos 90 degrees
 constexpr float kFoldedCosineSharp = -0.866f; // cos 150 degrees
+// A fold is the faces turning where the surface does not: the surface under the two faces
+// must turn at least kFoldMarginDegrees less than the fold angle. Without the margin a box's
+// 90-degree edges counted (their surface turns exactly the fold angle, the test's dot within
+// rounding of 0), which the all-or-nothing untangling hid by putting everything back; knot by
+// knot, it flattened most of a 600-quad box.
+constexpr float kFoldMarginDegrees = 45.0f;
 constexpr int kUntangleRounds = 20;
-constexpr int kUntangleRings = 2;
+constexpr std::array<int, 3> kUntangleRingSteps = {2, 3, 5};
 constexpr int kUntanglePasses = 32;
+constexpr float kRoughCosine = 0.5f; // cos 60 degrees
+constexpr double kUntangleRoughness = 1.1;
 
 struct Untangled {
     uint64_t moved = 0;
@@ -93,7 +118,8 @@ Untangled untangleFolds(Mesh& mesh, const Mesh& surface, float foldedCosine) {
         return {};
     }
     const Adjacency adjacency = buildAdjacency(mesh);
-    std::vector<char> border(mesh.vertexCount(), 0);
+    const uint32_t vertexCount = mesh.vertexCount();
+    std::vector<char> border(vertexCount, 0);
     for (uint32_t e = 0; e < adjacency.edges.size(); ++e) {
         if (adjacency.facesAroundEdge(e).size() != 2) {
             border[adjacency.edges[e].v0] = border[adjacency.edges[e].v1] = 1;
@@ -104,7 +130,12 @@ Untangled untangleFolds(Mesh& mesh, const Mesh& surface, float foldedCosine) {
     if (!bake::buildSourceSurface(surface, true, target, error)) {
         return {};
     }
-    std::vector<char> moved(mesh.vertexCount(), 0);
+    const auto triangleNormal = [&](const ClosestPoint& nearest) {
+        const Vec3 a = surface.positions[nearest.triangle[0]];
+        return normalize(
+            cross(surface.positions[nearest.triangle[1]] - a, surface.positions[nearest.triangle[2]] - a));
+    };
+    std::vector<char> moved(vertexCount, 0);
     std::vector<Vec3> normals(mesh.faceCount());
     const auto faceNormal = [&](uint32_t f) { return normalize(polygonNormalTimesTwoArea(mesh, f)); };
     // The normal of `surface` nearest face f's centre: where it turns as sharply as the
@@ -117,119 +148,207 @@ Untangled untangleFolds(Mesh& mesh, const Mesh& surface, float foldedCosine) {
         }
         const ClosestPoint nearest =
             closestPoint(*target.bvh, surface, centre / static_cast<float>(corners.size()));
-        if (!nearest.found) {
-            return faceNormal(f);
-        }
-        const Vec3 a = surface.positions[nearest.triangle[0]];
-        return normalize(
-            cross(surface.positions[nearest.triangle[1]] - a, surface.positions[nearest.triangle[2]] - a));
+        return nearest.found ? triangleNormal(nearest) : faceNormal(f);
     };
+    const float surfaceCosine = static_cast<float>(std::cos(std::acos(static_cast<double>(foldedCosine)) -
+                                                            kFoldMarginDegrees * 3.14159265358979 / 180.0));
     const auto foldedEdge = [&](uint32_t e) {
         const std::span<const uint32_t> faces = adjacency.facesAroundEdge(e);
         return faces.size() == 2 && dot(normals[faces[0]], normals[faces[1]]) < foldedCosine &&
-               dot(sourceNormal(faces[0]), sourceNormal(faces[1])) >= foldedCosine;
+               dot(sourceNormal(faces[0]), sourceNormal(faces[1])) >= surfaceCosine;
     };
-    for (int round = 0; round < kUntangleRounds; ++round) {
+    // Each vertex's side of the surface (above), found when it is first in a knot.
+    std::vector<Vec3> side(vertexCount);
+    std::vector<char> sided(vertexCount, 0);
+    const auto refreshNormals = [&] {
         for (uint32_t f = 0; f < mesh.faceCount(); ++f) {
             normals[f] = faceNormal(f);
         }
-        std::vector<char> knot(mesh.vertexCount(), 0);
-        bool folded = false;
-        for (uint32_t e = 0; e < adjacency.edges.size(); ++e) {
-            if (foldedEdge(e)) {
-                folded = true;
-                for (const uint32_t f : adjacency.facesAroundEdge(e)) {
-                    for (const uint32_t v : mesh.faceVertices(f)) {
-                        knot[v] = 1;
+    };
+
+    for (const int rings : kUntangleRingSteps) {
+        for (int round = 0; round < kUntangleRounds; ++round) {
+            refreshNormals();
+            std::vector<char> knot(vertexCount, 0);
+            bool folded = false;
+            for (uint32_t e = 0; e < adjacency.edges.size(); ++e) {
+                if (foldedEdge(e)) {
+                    folded = true;
+                    for (const uint32_t f : adjacency.facesAroundEdge(e)) {
+                        for (const uint32_t v : mesh.faceVertices(f)) {
+                            knot[v] = 1;
+                        }
                     }
                 }
             }
-        }
-        if (!folded) {
-            break;
-        }
-        for (int ring = 0; ring < kUntangleRings; ++ring) {
-            std::vector<char> grown = knot;
-            for (uint32_t v = 0; v < mesh.vertexCount(); ++v) {
-                if (knot[v]) {
-                    for (const uint32_t n : adjacency.verticesAroundVertex(v)) {
-                        grown[n] = 1;
+            if (!folded) {
+                break;
+            }
+            for (int ring = 0; ring < rings; ++ring) {
+                std::vector<char> grown = knot;
+                for (uint32_t v = 0; v < vertexCount; ++v) {
+                    if (knot[v]) {
+                        for (const uint32_t n : adjacency.verticesAroundVertex(v)) {
+                            grown[n] = 1;
+                        }
                     }
                 }
+                knot = std::move(grown);
             }
-            knot = std::move(grown);
-        }
-        // How tangled the knot's region is: its folded edges and its faces turned against the
-        // surface. A round is kept only if it leaves the region less tangled: relaxed and
-        // snapped, a small piece (a tooth of a few hundred quads, nearly all of it inside the
-        // rings) or a thin wall can crumple instead of opening (the Skull starter's teeth).
-        std::vector<uint32_t> region;
-        for (uint32_t f = 0; f < mesh.faceCount(); ++f) {
-            const std::span<const uint32_t> corners = mesh.faceVertices(f);
-            if (std::any_of(corners.begin(), corners.end(), [&](uint32_t v) { return knot[v] != 0; })) {
-                region.push_back(f);
-            }
-        }
-        const auto tangle = [&] {
-            uint64_t count = 0;
-            for (const uint32_t f : region) {
-                normals[f] = faceNormal(f);
-            }
-            for (const uint32_t f : region) {
-                count += dot(normals[f], sourceNormal(f)) < 0.0f ? 1 : 0;
-                const std::span<const uint32_t> corners = mesh.faceVertices(f);
-                for (std::size_t k = 0; k < corners.size(); ++k) {
-                    const uint32_t a = corners[k];
-                    const uint32_t b = corners[(k + 1) % corners.size()];
-                    const std::optional<uint32_t> e = adjacency.findEdge(a, b);
-                    // Each edge once: from its first face.
-                    if (e && adjacency.facesAroundEdge(*e).front() == f && foldedEdge(*e)) {
-                        ++count;
-                    }
-                }
-            }
-            return count;
-        };
-        const uint64_t before = tangle();
-        const std::vector<Vec3> kept = mesh.positions;
-        for (int pass = 0; pass < kUntanglePasses; ++pass) {
-            std::vector<Vec3> next = mesh.positions;
-            for (uint32_t v = 0; v < mesh.vertexCount(); ++v) {
-                const std::span<const uint32_t> around = adjacency.verticesAroundVertex(v);
-                if (!knot[v] || border[v] || around.empty()) {
+            // The knots: knot vertices joined through the faces they share. A face with a knot
+            // corner belongs to that corner's knot (its knot corners are all of one knot).
+            constexpr uint32_t kNone = ~0u;
+            std::vector<uint32_t> component(vertexCount, kNone);
+            uint32_t knots = 0;
+            std::vector<uint32_t> stack;
+            for (uint32_t seed = 0; seed < vertexCount; ++seed) {
+                if (!knot[seed] || component[seed] != kNone) {
                     continue;
                 }
-                Vec3 mean{};
-                for (const uint32_t n : around) {
-                    mean += mesh.positions[n];
+                component[seed] = knots;
+                stack.push_back(seed);
+                while (!stack.empty()) {
+                    const uint32_t v = stack.back();
+                    stack.pop_back();
+                    for (const uint32_t f : adjacency.facesAroundVertex(v)) {
+                        for (const uint32_t u : mesh.faceVertices(f)) {
+                            if (knot[u] && component[u] == kNone) {
+                                component[u] = knots;
+                                stack.push_back(u);
+                            }
+                        }
+                    }
                 }
-                next[v] = mean / static_cast<float>(around.size());
+                ++knots;
             }
-            mesh.positions = std::move(next);
-        }
-        for (uint32_t v = 0; v < mesh.vertexCount(); ++v) {
-            if (knot[v] && !border[v]) {
-                const ClosestPoint onSurface = closestPoint(*target.bvh, surface, mesh.positions[v]);
-                if (onSurface.found) {
-                    mesh.positions[v] = onSurface.point;
+            std::vector<uint32_t> faceKnot(mesh.faceCount(), kNone);
+            for (uint32_t f = 0; f < mesh.faceCount(); ++f) {
+                for (const uint32_t v : mesh.faceVertices(f)) {
+                    if (component[v] != kNone) {
+                        faceKnot[f] = component[v];
+                        break;
+                    }
                 }
             }
-        }
-        if (tangle() >= before) {
-            mesh.positions = kept; // no better: the same knot would only do the same again
-            break;
-        }
-        for (uint32_t v = 0; v < mesh.vertexCount(); ++v) {
-            if (knot[v] && !border[v]) {
-                moved[v] = 1;
+            // How tangled each knot's region is: its folded edges and its faces turned against
+            // the surface. A knot is kept only if its region comes out less tangled: relaxed
+            // and snapped, a small piece (a tooth of a few hundred quads, nearly all of it
+            // inside the rings) or a thin wall can crumple instead of opening (the Skull
+            // starter's teeth).
+            const auto tangles = [&] {
+                std::vector<uint64_t> count(knots, 0);
+                for (uint32_t f = 0; f < mesh.faceCount(); ++f) {
+                    if (faceKnot[f] != kNone) {
+                        normals[f] = faceNormal(f);
+                    }
+                }
+                for (uint32_t f = 0; f < mesh.faceCount(); ++f) {
+                    if (faceKnot[f] != kNone && dot(normals[f], sourceNormal(f)) < 0.0f) {
+                        ++count[faceKnot[f]];
+                    }
+                }
+                for (uint32_t e = 0; e < adjacency.edges.size(); ++e) {
+                    const std::span<const uint32_t> faces = adjacency.facesAroundEdge(e);
+                    uint32_t k = kNone;
+                    for (const uint32_t f : faces) {
+                        k = k == kNone ? faceKnot[f] : k;
+                    }
+                    if (k != kNone && foldedEdge(e)) {
+                        ++count[k];
+                    }
+                }
+                return count;
+            };
+            const std::vector<uint64_t> before = tangles();
+            // How rough each knot's region is: the excess of its edges sharper than kRoughCosine.
+            const auto roughness = [&] {
+                std::vector<double> excess(knots, 0.0);
+                for (uint32_t f = 0; f < mesh.faceCount(); ++f) {
+                    if (faceKnot[f] != kNone) {
+                        normals[f] = faceNormal(f);
+                    }
+                }
+                for (uint32_t e = 0; e < adjacency.edges.size(); ++e) {
+                    const std::span<const uint32_t> faces = adjacency.facesAroundEdge(e);
+                    if (faces.size() != 2) {
+                        continue;
+                    }
+                    const uint32_t k = faceKnot[faces[0]] != kNone ? faceKnot[faces[0]] : faceKnot[faces[1]];
+                    const float d = dot(normals[faces[0]], normals[faces[1]]);
+                    if (k != kNone && d < kRoughCosine) {
+                        excess[k] += static_cast<double>(kRoughCosine - d);
+                    }
+                }
+                return excess;
+            };
+            const std::vector<double> roughBefore = roughness();
+            const std::vector<Vec3> kept = mesh.positions;
+            for (uint32_t v = 0; v < vertexCount; ++v) {
+                if (knot[v] && !sided[v]) {
+                    const ClosestPoint nearest = closestPoint(*target.bvh, surface, mesh.positions[v]);
+                    side[v] = nearest.found ? triangleNormal(nearest) : Vec3{};
+                    sided[v] = 1;
+                }
+            }
+            for (int pass = 0; pass < kUntanglePasses; ++pass) {
+                std::vector<Vec3> next = mesh.positions;
+                for (uint32_t v = 0; v < vertexCount; ++v) {
+                    const std::span<const uint32_t> around = adjacency.verticesAroundVertex(v);
+                    if (!knot[v] || border[v] || around.empty()) {
+                        continue;
+                    }
+                    Vec3 mean{};
+                    for (const uint32_t n : around) {
+                        mean += mesh.positions[n];
+                    }
+                    next[v] = mean / static_cast<float>(around.size());
+                }
+                mesh.positions = std::move(next);
+            }
+            parallelFor(vertexCount, 1024, [&](std::size_t begin, std::size_t end) {
+                for (std::size_t v = begin; v < end; ++v) {
+                    if (!knot[v] || border[v]) {
+                        continue;
+                    }
+                    const Vec3 p = mesh.positions[v];
+                    ClosestPoint onSurface =
+                        regionClosest(*target.bvh, surface, p,
+                                      SurfaceRegion{p, std::numeric_limits<float>::max(), side[v]});
+                    if (!onSurface.found) {
+                        onSurface = closestPoint(*target.bvh, surface, p);
+                    }
+                    if (onSurface.found) {
+                        mesh.positions[v] = onSurface.point;
+                    }
+                }
+            });
+            const std::vector<uint64_t> after = tangles();
+            const std::vector<double> roughAfter = roughness();
+            std::vector<char> better(knots, 0);
+            uint32_t opened = 0;
+            for (uint32_t k = 0; k < knots; ++k) {
+                better[k] =
+                    after[k] < before[k] && roughAfter[k] <= kUntangleRoughness * roughBefore[k] ? 1 : 0;
+                opened += better[k];
+            }
+            for (uint32_t v = 0; v < vertexCount; ++v) {
+                if (component[v] == kNone || border[v]) {
+                    continue;
+                }
+                if (!better[component[v]]) {
+                    mesh.positions[v] = kept[v]; // no better: the same knot would only do the same again
+                } else {
+                    moved[v] = 1;
+                }
+            }
+            if (opened == 0) {
+                break; // the next ring step, a larger patch
             }
         }
     }
     Untangled result;
     result.moved = static_cast<uint64_t>(std::count(moved.begin(), moved.end(), char{1}));
-    for (uint32_t f = 0; f < mesh.faceCount(); ++f) {
-        normals[f] = faceNormal(f);
-    }
+    refreshNormals();
     for (uint32_t e = 0; e < adjacency.edges.size(); ++e) {
         result.folded += foldedEdge(e) ? 1 : 0;
     }
@@ -249,10 +368,12 @@ constexpr uint32_t kBackSamples = 1u << 18;
 // (whose BVH is built): from each base vertex's limit position (cage_fit.h limitPositions) to
 // the piece, and from the piece's vertices (at most kBackSamples of them) to the base's faces
 // at their limit positions, a cage of the limit surface as fine as the base. The base level
-// itself if OpenSubdiv refuses its topology.
-float fittedDistance(const Mesh& base, const bake::SourceSurface& surface) {
+// itself if OpenSubdiv refuses its topology, or with `polygonal` (no levels: the base is what
+// is seen).
+float fittedDistance(const Mesh& base, const bake::SourceSurface& surface, bool polygonal) {
     Mesh limit = base;
-    if (std::vector<Vec3> limits = limitPositions(base, base.positions); !limits.empty()) {
+    if (std::vector<Vec3> limits = polygonal ? std::vector<Vec3>{} : limitPositions(base, base.positions);
+        !limits.empty()) {
         limit.positions = std::move(limits);
     }
     std::vector<float> outward(limit.vertexCount(), 0.0f);
@@ -401,6 +522,9 @@ RemeshControl part(const RemeshControl& control, double from, double to) {
 }
 
 bool preferAttempt(const AttemptScore& candidate, const AttemptScore& kept) {
+    if (candidate.countOk != kept.countOk) {
+        return candidate.countOk; // the count set is the count wanted (2026-12-04)
+    }
     // Shape first (the Head's out/back distance was what the retries were for), but a much
     // nearer attempt does not win by folding far more: then neither is clearly better.
     const bool candidateNearer = kAttemptRatio * candidate.distance < kept.distance;
@@ -498,6 +622,9 @@ PieceRemesh remeshPiece(const Mesh& piece, uint32_t targetFaces, const RemeshOpt
     }
     input.triangles = tri;
     input.targetFaces = targetFaces;
+    input.wantedFaces = targetFaces;
+    input.countDraws = kCountDraws;
+    input.countTolerance = kDrawTolerance;
     input.adaptive = options.adaptiveDensity;
     input.preserveSharp = options.preserveSharpEdges;
     // Open borders keep their shape; with symmetry the cut is one of them and must stay on
@@ -523,16 +650,28 @@ PieceRemesh remeshPiece(const Mesh& piece, uint32_t targetFaces, const RemeshOpt
     fitting.seam = options.symmetry;
     fitting.seamSnap = 0.25f * side;
     fitting.sharpDegrees = options.preserveSharpEdges ? kSharpDegrees : 0.0f;
+    fitting.polygonal = options.levels && *options.levels == 0; // no levels: the base is what is seen
     bake::SourceSurface surface;
     bool indexed = false;
 
+    // The face count (2026-12-04 hand test: the count set is the count wanted). Each QuadriFlow
+    // run tries up to kCountDraws asks for the target itself (QuadRemeshInput::countDraws: its
+    // integer solve's yield went from 78 to 98 % of the ask). An attempt still more than
+    // kCountTolerance off the target is retried too, as one that left folds is, asking for what
+    // its yield says gives the target, within kCountCorrection, with the same seed (a new seed
+    // only for folds): its draws then start from another ask.
     const uint32_t attempts = seedRetries && targetFaces >= kSeedRetryQuads ? kSeedAttempts : 1;
+    uint32_t asked = targetFaces;
+    uint32_t seed = options.seed;
+    bool kept = false;   // an attempt has succeeded
+    std::string failure; // the last failed attempt's error
     AttemptScore best;
     CleanupStats keptCleanup;
     Untangled keptUntangled;
     CageFit keptFit;
     for (uint32_t attempt = 0; attempt < attempts; ++attempt) {
-        input.seed = options.seed + attempt;
+        input.seed = seed;
+        input.targetFaces = asked;
         report.seedRetries += attempt > 0 ? 1 : 0;
         QuadRemeshOutput quads = quadRemesh(input, control);
         if (quads.cancelled || control.cancelled()) {
@@ -540,18 +679,16 @@ PieceRemesh remeshPiece(const Mesh& piece, uint32_t targetFaces, const RemeshOpt
             return out;
         }
         if (!quads.ok) {
-            if (attempt == 0) {
-                out.error = quads.error;
-                return out;
-            }
-            continue; // the attempt kept so far stands
+            failure = quads.error; // the attempt kept so far stands; the next seed is tried
+            ++seed;
+            continue;
         }
         Mesh base = std::move(quads.mesh);
         const CleanupStats cleanup = cleanQuadMesh(base);
         const Untangled untangled = untangleFolds(base, *tri, foldedCosine);
         CageFit fit;
         const auto fitStart = Clock::now();
-        if (attempt == 0) {
+        if (!kept) { // the first attempt that succeeded
             std::string error;
             indexed = bake::buildSourceSurface(piece, true, surface, error);
         }
@@ -564,21 +701,37 @@ PieceRemesh remeshPiece(const Mesh& piece, uint32_t targetFaces, const RemeshOpt
         // folds are the fitted base's, not those the untangling left: on the Rabbit those were 2,
         // 2 and 1 for seeds 0 to 2, the fitted base's 1, 4 and 6, and its top level's 1, 47 and 75.
         AttemptScore score;
-        if (indexed && attempts > 1 && (attempt > 0 || untangled.folded > 0)) {
+        const uint32_t made = base.faceCount();
+        score.countOk = std::fabs(static_cast<double>(made) - static_cast<double>(targetFaces)) <=
+                        kCountTolerance * static_cast<double>(targetFaces);
+        if (indexed && attempts > 1 && (attempt > 0 || untangled.folded > 0 || !score.countOk)) {
             score.folds = foldedEdges(base, foldedCosine);
-            score.distance = fittedDistance(base, surface);
+            score.distance = fittedDistance(base, surface, fitting.polygonal);
         }
-        if (attempt == 0 || preferAttempt(score, best)) {
+        if (!kept || preferAttempt(score, best)) {
+            kept = true;
             out.base = std::move(base);
             best = score;
             keptCleanup = cleanup;
             keptUntangled = untangled;
             keptFit = fit;
         }
-        // Retried while the attempt kept still has folds the untangling left, as R4 did.
-        if (keptUntangled.folded == 0) {
+        // Retried while the attempt kept still has folds the untangling left, as R4 did, or
+        // misses the count.
+        if (keptUntangled.folded == 0 && best.countOk) {
             break;
         }
+        seed += untangled.folded > 0 ? 1 : 0;
+        if (made > 0) {
+            const double next = static_cast<double>(asked) * static_cast<double>(targetFaces) / made;
+            asked = static_cast<uint32_t>(
+                std::lround(std::clamp(next, static_cast<double>(targetFaces) / kCountCorrection,
+                                       static_cast<double>(targetFaces) * kCountCorrection)));
+        }
+    }
+    if (!kept) {
+        out.error = failure;
+        return out;
     }
     report.cleanup.degenerate += keptCleanup.degenerate;
     report.cleanup.duplicates += keptCleanup.duplicates;

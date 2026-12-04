@@ -124,6 +124,9 @@ TEST_CASE("A seed retry is kept only when clearly better, nearer first", "[remes
     CHECK_FALSE(preferAttempt({140, 0.7f}, seed0));
     // Much farther loses despite fewer folds.
     CHECK_FALSE(preferAttempt({50, 1.4f}, seed0));
+    // Within the count tolerance wins over outside it, whatever else (2026-12-04).
+    CHECK(preferAttempt({200, 2.0f, true}, AttemptScore{0, 1.0f, false}));
+    CHECK_FALSE(preferAttempt({0, 0.5f, false}, seed0));
 
     // As measured (fitted base's folds, distance in model units). The Head: seed 1 is much
     // nearer than seed 0, then seed 2 has fewer folds at a comparable distance.

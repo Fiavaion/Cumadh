@@ -1,6 +1,39 @@
 # STATUS.md: Cumadh
 
-Short and current. Updated 2026-12-03 (remesh rework R1 to R6; UI overhaul S1 to S6; human starters centred on x = 0; Qt's HarfBuzz on Windows).
+Short and current. Updated 2026-12-04 (remesh hand-test fixes: face count, crevice folds; before: remesh rework R1 to R6; UI overhaul S1 to S6; human starters centred on x = 0; Qt's HarfBuzz on Windows).
+
+**2026-12-04: owner hand test of the remesh, "still needs improvement - eye socket and ear", "the
+mesh should have the poly count I set" (local, not pushed).** Owner's decisions: the count is the
+target (no levels by default, within about 3 %; Automatic stays); shards fixed locally first.
+- **Levels**: None (the default), Automatic or 1 to 6 in the dialog (`RemeshOptions::levels`
+  optional); with none the cage fit fits the polygons themselves (`CageFitOptions::polygonal`).
+- **Face count**: QuadriFlow's integer solve pairs up the position field's singularities (about
+  760 on the Hand at 20 k) and each pairing adds or takes away a strip: it made 78 to 98 % of the
+  ask between asks a few hundred quads apart (not the scale field, which asks for the target
+  within 0.4 %; not the routing: min-cost flow and other region radii gave the same). The count
+  the solve's lattice covers predicts the extracted mesh within 0.5 %, so each run tries up to 6
+  asks (`QuadRemeshInput::countDraws`, QuadriFlow's `ComputeIndexMap` split in two,
+  `third_party/quadriflow/README.cumadh.md`) and extracts the nearest. Starters at 20 k: Head
+  19 550, Head (Stylised) 20 272, Skull 20 119, Planar Head 20 121, Hand 20 378, Foot 19 729,
+  Female Body 20 052, Rabbit 20 114, Bear 20 492 (all within 3 %; before: Hand 16 455, Head 18 771,
+  Planar Head 21 654). A try costs about 6 s on the Hand, 2 s on the 2 M bench.
+- **Shards**: crease steering of the field (`steerAlongCreases`); the untangling's knots in ring
+  steps 2, 3, 5, kept only if no rougher (`kUntangleRoughness`); in reprojection a **fold
+  repair** (`reproject.h`): a level face turned against the source where its corners landed has
+  its corners relaxed, at most 8 rounds. Folded edges over all levels, without → with the repair:
+  Head 348 → 152, Head (Stylised) 1 154 → 393, Skull 3 362 → 1 189, Female Body 797 → 252,
+  Hand 28 → 8, Rabbit 6 → 2; crease spikes down 88 to 97 %; largest distances up on some (Female
+  Body source → new 0.226 → 0.514 % of the diagonal, Head new → source 0.365 → 0.546): the relaxed
+  vertices bridge the crevice instead of pleating on its walls. Still open: the Head's ear lobe
+  (the base folds there, the levels follow it blockily) and the Skull's nasal cavity.
+- `tests/golden/guides_off.png` and `guides_on.png` no longer match: candidates (unguided 22.07
+  degrees, guided 11.05, 9 784 and 10 015 quads) wait for the owner's sign-off.
+- **Gate records** (uncommitted, the files of this entry's commit): `cumadh_headless
+  "[remesh]~[.]"` (release) | 51 test cases, 15 811 assertions, all pass (113 s; was about 11 min);
+  `ctest -R` remesh degenerate input, bench small, quality small, `cumadh_smoke_remesh` | 4 of 4;
+  `cumadh_smoke_guides` | fails on `guides_off.png` (mean 7.59, limit 2), the goldens above;
+  `cumadh_remesh_bench` 2 M | 23.3 s in all (quad remesh 21.0 s), 20 222 faces, all four passes;
+  `cumadh_remesh_quality` nine starters (release) | all within 3 % of the count. Full suite not run.
 
 **2026-12-03: remesh rework R1 to R6 (docs/design/remesh-rework.md; local, not pushed).** Owner's
 hand test: "remesh is all over the place", "maintain volume and shape". R1 quality tool

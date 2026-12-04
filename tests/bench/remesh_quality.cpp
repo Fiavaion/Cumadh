@@ -64,7 +64,9 @@ struct QualityCase {
     bool uniform = false;     // adaptive density off (the dialog's default is on)
     bool symmetry = false;
     bool guides = false;
-    std::string unguided; // for a guided case, the same case without guides
+    bool sharp = false;    // preserve sharp edges on
+    bool noLevels = false; // levels 0: the new base alone, the dialog's default since 2026-12-04
+    std::string unguided;  // for a guided case, the same case without guides
 };
 
 std::vector<QualityCase> allCases() {
@@ -105,6 +107,19 @@ std::vector<QualityCase> allCases() {
         c.unguided = lower;
         cases.push_back(c);
     }
+    QualityCase base;
+    base.name = "head-base";
+    base.starter = "Head";
+    base.noLevels = true;
+    cases.push_back(base);
+    base.name = "skull-base";
+    base.starter = "Skull";
+    cases.push_back(base);
+    QualityCase sharp;
+    sharp.name = "head-sharp";
+    sharp.starter = "Head";
+    sharp.sharp = true;
+    cases.push_back(sharp);
     QualityCase dense;
     dense.name = "head-dense";
     dense.starter = "Head";
@@ -291,6 +306,10 @@ CaseResult runCase(const QualityCase& spec, const Settings& settings, const Reme
     }
     if (spec.guides) {
         options.guideCurves = curves;
+    }
+    options.preserveSharpEdges = spec.sharp;
+    if (spec.noLevels) {
+        options.levels = 0;
     }
     remesh::RemeshSource remeshSource;
     remeshSource.surface = source;

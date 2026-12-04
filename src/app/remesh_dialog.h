@@ -6,7 +6,8 @@
 //
 // The model and the level remeshed (the highest by default: its surface is what the new
 // mesh's levels reproduce), the quads wanted, the options, and how many levels to rebuild
-// (automatic: enough for the top level to hold the source's detail), and whether to follow
+// (none by default, so the new mesh has the quads asked for; automatic: enough for the top
+// level to hold the source's detail; or 1 to 6), and whether to follow
 // the model's guide curves and how much denser to make the quads along them (PRD M5 "curve
 // density influence", ADR-026). Below the target, the memory the remesh is estimated to take,
 // updated as the target or level changes; the target is capped at the largest the memory budget
@@ -88,7 +89,7 @@ class RemeshDialog final : public QDialog {
     QCheckBox* m_frozen = nullptr;
     QCheckBox* m_guides = nullptr;
     QDoubleSpinBox* m_guideDensity = nullptr;
-    QSpinBox* m_levels = nullptr;
+    QComboBox* m_levels = nullptr; // its items' data: the level count, -1 automatic
 };
 
 } // namespace cumadh::app

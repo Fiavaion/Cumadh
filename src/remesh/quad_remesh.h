@@ -69,6 +69,9 @@ struct QuadRemeshInput {
     bool adaptive = false;
     bool preserveSharp = false;
     bool preserveBoundary = false; // open borders become edge loops, their shape kept
+    // The field pulled along the surface's creases (quad_remesh.cpp steerAlongCreases); not
+    // with preserveSharp, whose sharp edges QuadriFlow keeps itself.
+    bool steerCreases = true;
     uint32_t seed = 0;
     FieldConstraints constraints;
     // With `adaptive`: the relative density of quads wanted at each input vertex (> 0; 2
@@ -77,6 +80,17 @@ struct QuadRemeshInput {
     // the face count stays near `targetFaces`. Empty: QuadriFlow's own adaptive scale,
     // which follows the field's bending only.
     std::vector<float> density;
+    // The face count (2026-12-04 hand test: the count set is the count wanted). QuadriFlow's
+    // integer solve pairs up the position field's singularities (some 760 on the Hand starter
+    // at 20 k quads), and each pairing adds or takes away a strip of quads: the quads it makes
+    // went from 78 to 98 % of the ask from one ask to the next 100 or 700 quads away. The count
+    // the solve's lattice gives is known before the mesh is extracted, within 0.5 % of it, so
+    // with `countDraws` above 1 the position field and the solve run again at up to that many
+    // asks (quad_remesh.cpp) until that count is within `countTolerance` of `wantedFaces`
+    // (0: `targetFaces`), and the closest is extracted. The same input gives the same mesh.
+    uint32_t wantedFaces = 0;
+    uint32_t countDraws = 1;
+    double countTolerance = 0.0;
 };
 
 struct QuadRemeshOutput {
@@ -85,6 +99,7 @@ struct QuadRemeshOutput {
     std::string error; // English; QuadriFlow's own failures start with "QuadriFlow: "
     Mesh mesh;         // QuadriFlow's quads as it gives them (before cleanQuadMesh)
     double seconds = 0.0;
+    uint32_t draws = 0; // the integer solves run (see QuadRemeshInput::countDraws)
 };
 
 // Remeshes `input` (see above). Never throws: QuadriFlow's exceptions, out-of-memory

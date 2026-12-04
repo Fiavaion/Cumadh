@@ -282,14 +282,16 @@ CageFit fitCage(Mesh& base, const bake::SourceSurface& target, const CageFitOpti
         whole->place(base.positions, *options.seam);
     }
     std::optional<LimitStencil> stencil;
-    if (whole) {
+    if (options.polygonal) {
+        whole.reset(); // the half's own vertices are fitted; its image follows at the weld
+    } else if (whole) {
         stencil.emplace(whole->mesh, whole->mesh.positions);
         if (!stencil->ok()) {
             stencil.reset();
             whole.reset();
         }
     }
-    if (!stencil) {
+    if (!stencil && !options.polygonal) {
         stencil.emplace(base, base.positions);
         if (!stencil->ok()) {
             return fit;
@@ -313,10 +315,14 @@ CageFit fitCage(Mesh& base, const bake::SourceSurface& target, const CageFitOpti
     // The difference from each limit position to its nearest facing surface point.
     const auto differences = [&]() {
         double largest = 0.0;
-        if (whole) {
+        if (options.polygonal) {
+            limits = base.positions;
+            normals = computeVertexNormals(base);
+        } else if (whole) {
             whole->place(base.positions, *options.seam);
         }
-        if (!stencil->evaluate(whole ? std::span<const Vec3>(whole->mesh.positions) : base.positions, limits,
+        if (!options.polygonal &&
+            !stencil->evaluate(whole ? std::span<const Vec3>(whole->mesh.positions) : base.positions, limits,
                                normals)) {
             return -1.0;
         }

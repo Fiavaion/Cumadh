@@ -54,6 +54,10 @@ class Parametrizer {
 
     // Integer Grid Map Pipeline
     void ComputeIndexMap(int with_scale = 0);
+    // Cumadh: ComputeIndexMap in its two halves; the first returns LatticeQuads().
+    long long ComputeIndexMapFlow();
+    void ComputeIndexMapExtract(int with_scale = 0);
+    long long LatticeQuads() const;
     void BuildEdgeInfo();
     void ComputeMaxFlow();
     void MarkInteger();

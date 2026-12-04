@@ -67,9 +67,13 @@ struct RemeshOptions {
     // The level remeshed (and whose surface the detail is projected from); kHighestLevel:
     // the highest.
     std::size_t sourceLevel = kHighestLevel;
-    // Subdivision levels rebuilt on the new base by reprojection; 0: as many as it takes
-    // for the top level to have at least the source level's faces (reproject.h).
-    uint32_t levels = 0;
+    // Subdivision levels rebuilt on the new base by reprojection. Unset: automatic, as many as
+    // it takes for the top level to have at least the source level's faces (reproject.h). 0:
+    // none, the new base alone, which then has the target's faces (the Remesh dialog's
+    // default since the 2026-12-04 hand test: a remesh to 20 000 quads that showed a top
+    // level of 300 000 faces read as the target not being kept), and its vertices stay on the
+    // old surface (no cage fit, cage_fit.h: that is for a base whose levels smooth it).
+    std::optional<uint32_t> levels;
     // QuadriFlow's random seed: the same input, options and seed give the same mesh.
     uint32_t seed = 0;
     // Pre-coarsening (ADR-024 amendment): a source of more than this many triangles per

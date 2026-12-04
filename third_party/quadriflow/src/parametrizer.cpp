@@ -18,14 +18,22 @@
 namespace qflow {
 
 void Parametrizer::ComputeIndexMap(int with_scale) {
-    // build edge info
-    auto& V = hierarchy.mV[0];
+    ComputeIndexMapFlow();
+    ComputeIndexMapExtract(with_scale);
+}
+
+// Cumadh: the integer solve, before anything changes the mesh. It may run again after the
+// position field is solved again (Cumadh's face count, src/remesh/quad_remesh.cpp): what it
+// fills starts empty each time.
+long long Parametrizer::ComputeIndexMapFlow() {
     auto& F = hierarchy.mF;
     auto& Q = hierarchy.mQ[0];
     auto& N = hierarchy.mN[0];
     auto& O = hierarchy.mO[0];
-    auto& S = hierarchy.mS[0];
-    // ComputeOrientationSingularities();
+    face_edgeIds.clear();
+    allow_changes.clear();
+    variables.clear();
+    hierarchy.mSing.clear();
 
     BuildEdgeInfo();
 
@@ -47,7 +55,6 @@ void Parametrizer::ComputeIndexMap(int with_scale) {
             }
         }
     }
-    std::map<int, std::pair<Vector3d, Vector3d>> sharp_constraints;
     std::set<int> sharpvert;
     for (int i = 0; i < sharp_edges.size(); ++i) {
         if (sharp_edges[i]) {
@@ -75,6 +82,31 @@ void Parametrizer::ComputeIndexMap(int with_scale) {
     BuildIntegerConstraints();
 
     ComputeMaxFlow();
+    return LatticeQuads();
+}
+
+// Cumadh: the quads the integer solve's lattice covers, its faces' signed areas summed (a
+// flipped face's counts against it). The extraction that follows makes about as many (the
+// Hand starter: 19 317 for 19 337, 15 995 for 16 073): the flip repair collapses a flipped
+// patch together with as much of its unflipped surroundings.
+long long Parametrizer::LatticeQuads() const {
+    long long doubled = 0;
+    for (int i = 0; i < (int)face_edgeIds.size(); ++i) {
+        Vector2i d1 = rshift90(edge_diff[face_edgeIds[i][0]], face_edgeOrients[i][0]);
+        Vector2i d2 = rshift90(edge_diff[face_edgeIds[i][1]], face_edgeOrients[i][1]);
+        doubled += (long long)d1[0] * d2[1] - (long long)d1[1] * d2[0];
+    }
+    return doubled / 2;
+}
+
+void Parametrizer::ComputeIndexMapExtract(int with_scale) {
+    auto& V = hierarchy.mV[0];
+    auto& F = hierarchy.mF;
+    auto& Q = hierarchy.mQ[0];
+    auto& N = hierarchy.mN[0];
+    auto& O = hierarchy.mO[0];
+    auto& S = hierarchy.mS[0];
+    std::map<int, std::pair<Vector3d, Vector3d>> sharp_constraints;
     // potential bug
 #ifdef LOG_OUTPUT
     printf("subdivide...\n");
