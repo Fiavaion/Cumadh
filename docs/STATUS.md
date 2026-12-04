@@ -1,6 +1,29 @@
 # STATUS.md: Cumadh
 
-Short and current. Updated 2026-12-04 (remesh hand-test fixes: face count, crevice folds; before: remesh rework R1 to R6; UI overhaul S1 to S6; human starters centred on x = 0; Qt's HarfBuzz on Windows).
+Short and current. Updated 2026-12-04 (remesh hand-test fixes: face count, crevice folds, thin-wall bridges; before: remesh rework R1 to R6; UI overhaul S1 to S6; human starters centred on x = 0; Qt's HarfBuzz on Windows).
+
+**2026-12-04, later: the ear lobe (local, not pushed).** The Head's lobe came out blocky: on a
+wall thinner than a quad QuadriFlow's integer solve made quads 1.6 to 2.7 times the side its scale
+field asked (the scale field followed the density), each spanning both sides of the lobe. Such a
+quad is a **bridge** (`remesh/bridges.h`: corners' nearest points facing more than 120 degrees
+apart, each behind the other's surface; not two walls facing across a gap). A piece left with
+bridges is solved again with the same seed and twice the density around them while that cuts them
+to 3/4 or fewer, else with the next seed from the density first asked for. Seeds put the bad spots
+in different places (on the Head seed 0 had clean ears and 36 eyelid bridges, seed 1 bad lobes),
+which is why the same seed matters. Committed → now (largest distance both ways, % of the
+diagonal; folded edges; flipped faces): Head without levels (the default) 1.34 → 0.87, 28 → 44,
+6 → 9; Skull without levels 3.26 → 2.77, 377 → 355, 102 → 96; Head with levels 1.37 → 0.94,
+152 → 126, 53 → 89; Head (Stylised) 1.23 → 1.27, 393 → 366, 397 → 70 (crease spikes 66 → 14);
+Skull 2.79 → 3.41, 1 189 → 1 004, 1 208 → 878 (its nasal rim now spiky at the top level, shredded
+inside before); the other six unchanged (Female Body kept its first attempt, five had no
+bridges). The lobe comes out in quads of the size asked; the mouth's corners are as before.
+- **Gate records** (uncommitted: `src/remesh/bridges.h`, `bridges.cpp`, `CMakeLists.txt`,
+  `remesh_piece.cpp`, `tests/remesh/remesh_pieces_test.cpp`, this file):
+  `cumadh_headless "[remesh]~[.]"` (release) |
+  53 test cases, 16 210 assertions, all pass (133 s); `ctest -R "remesh|smoke_guides"` | 5 of 6,
+  `cumadh_smoke_guides` fails as above (mean 7.589, the same candidates); `cumadh_remesh_bench` 2 M |
+  26.4 s (quad remesh 23.8 s), 20 222 faces, all four passes; `cumadh_remesh_quality` the nine
+  starters, `head-base`, `skull-base` (release) | numbers above. Full suite not run.
 
 **2026-12-04: owner hand test of the remesh, "still needs improvement - eye socket and ear", "the
 mesh should have the poly count I set" (local, not pushed).** Owner's decisions: the count is the

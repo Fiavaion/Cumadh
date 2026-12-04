@@ -17,6 +17,7 @@
 #include "core/mesh/primitives.h"
 #include "core/multires/multires_mesh.h"
 #include "io/obj.h"
+#include "remesh/bridges.h"
 #include "remesh/closest_point.h"
 #include "remesh/mesh_cleanup.h"
 #include "remesh/mesh_pieces.h"
@@ -138,6 +139,74 @@ TEST_CASE("A seed retry is kept only when clearly better, nearer first", "[remes
     // The Female Body: seed 0 is much nearer than either other, which have far fewer folds.
     CHECK_FALSE(preferAttempt({141, 0.03265f}, AttemptScore{233, 0.01299f}));
     CHECK_FALSE(preferAttempt({171, 0.01850f}, AttemptScore{233, 0.01299f}));
+}
+
+TEST_CASE("A quad across a wall thinner than itself is a bridge; on one side or across a gap it is not",
+          "[remesh]") {
+    // Two slabs 0.02 thick, 0.1 apart: A's top faces +z at z = 0.01, B's bottom -z at z = 0.09.
+    Mesh slabs = remesh_test::makeBoxMesh(4);
+    for (Vec3& p : slabs.positions) {
+        p.z *= 0.01f;
+    }
+    const Mesh a = slabs;
+    const auto offset = static_cast<uint32_t>(a.vertexCount());
+    for (const Vec3& p : a.positions) {
+        slabs.positions.push_back({p.x, p.y, p.z + 0.1f});
+    }
+    for (uint32_t f = 0; f < a.faceCount(); ++f) {
+        const std::span<const uint32_t> v = a.faceVertices(f);
+        slabs.addFace({v[0] + offset, v[1] + offset, v[2] + offset});
+    }
+    bake::SourceSurface surface;
+    std::string error;
+    REQUIRE(bake::buildSourceSurface(slabs, true, surface, error));
+
+    Mesh base;
+    base.positions = {// on A's top
+                      {0.0f, 0.0f, 0.01f},
+                      {0.2f, 0.0f, 0.01f},
+                      {0.2f, 0.2f, 0.01f},
+                      {0.0f, 0.2f, 0.01f},
+                      // over A's edge-on wall: two corners on its top, two on its bottom
+                      {0.5f, 0.5f, 0.01f},
+                      {0.7f, 0.5f, 0.01f},
+                      {0.7f, 0.7f, -0.01f},
+                      {0.5f, 0.7f, -0.01f},
+                      // across the gap: two on A's top, two on B's bottom, facing each other
+                      {-0.5f, -0.5f, 0.01f},
+                      {-0.3f, -0.5f, 0.01f},
+                      {-0.3f, -0.3f, 0.09f},
+                      {-0.5f, -0.3f, 0.09f}};
+    base.addFace({0, 1, 2, 3});
+    base.addFace({4, 5, 6, 7});
+    base.addFace({8, 9, 10, 11});
+    const std::vector<Vec3> centres = bridgeCentres(base, surface);
+    REQUIRE(centres.size() == 1);
+    CHECK(length(centres[0] - Vec3{0.6f, 0.6f, 0.0f}) < 1e-5f);
+}
+
+TEST_CASE("The density is raised around bridges, fully within the band, eased out to the reach", "[remesh]") {
+    const Mesh box = remesh_test::makeBoxMesh(8); // vertices 0.25 apart on [-1, 1]^3
+    std::vector<float> density(box.vertexCount(), 1.0f);
+    const float side = 0.2f; // the band 0.2, the reach 0.4
+    const std::vector<Vec3> centres = {{0.0f, 0.0f, 1.0f}};
+    raiseDensity(density, box, centres, side);
+    for (uint32_t v = 0; v < box.vertexCount(); ++v) {
+        const float d = length(box.positions[v] - centres[0]);
+        if (d <= kBridgeBand * side) {
+            CHECK(density[v] == kBridgeBoost);
+        } else if (d >= kBridgeReach * side) {
+            CHECK(density[v] == 1.0f);
+        } else {
+            CHECK(density[v] > 1.0f);
+            CHECK(density[v] < kBridgeBoost);
+        }
+    }
+    CHECK(density[0] == 1.0f);
+    // A density of another size (uniform: none) is left as it is.
+    std::vector<float> none;
+    raiseDensity(none, box, centres, side);
+    CHECK(none.empty());
 }
 
 TEST_CASE("A region search takes only the surface facing its way, inside its sphere", "[remesh]") {

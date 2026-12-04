@@ -4,6 +4,7 @@
 #include "core/math/parallel_for.h"
 #include "core/mesh/adjacency.h"
 #include "core/mesh/normals.h"
+#include "remesh/bridges.h"
 #include "remesh/cage_fit.h"
 #include "remesh/closest_point.h"
 #include "remesh/decimate.h"
@@ -638,7 +639,10 @@ PieceRemesh remeshPiece(const Mesh& piece, uint32_t targetFaces, const RemeshOpt
     // next seeds, at most kSeedAttempts in all (on pieces asked for kSeedRetryQuads or more, not
     // already being remeshed finer), each attempt cleaned, untangled and cage-fitted, and kept by
     // preferAttempt: the fitted base's folded edges and the largest distance both ways between its
-    // limit surface and the piece (fittedDistance). The same options and seed give the same mesh.
+    // limit surface and the piece (fittedDistance). A piece that comes out with bridges (quads
+    // across a thin wall, bridges.h) is solved again too, with the same seed and more
+    // density around them while that takes them down, else with the next seed. The same
+    // options and seed give the same mesh.
     const float foldedCosine = options.preserveSharpEdges ? kFoldedCosineSharp : kFoldedCosine;
     out.solvedArea = surfaceArea(*tri);
     const auto side = static_cast<float>(std::sqrt(out.solvedArea / static_cast<double>(targetFaces)));
@@ -669,6 +673,9 @@ PieceRemesh remeshPiece(const Mesh& piece, uint32_t targetFaces, const RemeshOpt
     CleanupStats keptCleanup;
     Untangled keptUntangled;
     CageFit keptFit;
+    std::size_t keptBridges = 0;
+    std::size_t raisedFrom = 0; // the bridges the density was last raised around, on this seed
+    const std::vector<float> askedDensity = attempts > 1 ? input.density : std::vector<float>{};
     for (uint32_t attempt = 0; attempt < attempts; ++attempt) {
         input.seed = seed;
         input.targetFaces = asked;
@@ -704,7 +711,10 @@ PieceRemesh remeshPiece(const Mesh& piece, uint32_t targetFaces, const RemeshOpt
         const uint32_t made = base.faceCount();
         score.countOk = std::fabs(static_cast<double>(made) - static_cast<double>(targetFaces)) <=
                         kCountTolerance * static_cast<double>(targetFaces);
-        if (indexed && attempts > 1 && (attempt > 0 || untangled.folded > 0 || !score.countOk)) {
+        const std::vector<Vec3> bridged =
+            indexed && attempts > 1 ? bridgeCentres(base, surface) : std::vector<Vec3>{};
+        if (indexed && attempts > 1 &&
+            (attempt > 0 || untangled.folded > 0 || !score.countOk || !bridged.empty())) {
             score.folds = foldedEdges(base, foldedCosine);
             score.distance = fittedDistance(base, surface, fitting.polygonal);
         }
@@ -715,13 +725,26 @@ PieceRemesh remeshPiece(const Mesh& piece, uint32_t targetFaces, const RemeshOpt
             keptCleanup = cleanup;
             keptUntangled = untangled;
             keptFit = fit;
+            keptBridges = bridged.size();
         }
-        // Retried while the attempt kept still has folds the untangling left, as R4 did, or
-        // misses the count.
-        if (keptUntangled.folded == 0 && best.countOk) {
+        // Retried while the attempt kept still has folds the untangling left, as R4 did, misses
+        // the count, or has bridges.
+        if (keptUntangled.folded == 0 && best.countOk && keptBridges == 0) {
             break;
         }
-        seed += untangled.folded > 0 ? 1 : 0;
+        const bool raising = !bridged.empty() && !input.density.empty() &&
+                             (raisedFrom == 0 || static_cast<double>(bridged.size()) <=
+                                                     kBridgeProgress * static_cast<double>(raisedFrom));
+        if (raising) {
+            raiseDensity(input.density, *tri, bridged, side); // the same seed, more density there
+            raisedFrom = bridged.size();
+        } else if (!bridged.empty()) {
+            ++seed; // the raise stalled (or uniform): the next seed, from the density first asked for
+            input.density = askedDensity;
+            raisedFrom = 0;
+        } else {
+            seed += untangled.folded > 0 ? 1 : 0;
+        }
         if (made > 0) {
             const double next = static_cast<double>(asked) * static_cast<double>(targetFaces) / made;
             asked = static_cast<uint32_t>(
