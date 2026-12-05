@@ -165,15 +165,15 @@ These have no key until you give them one in Preferences > Hotkeys.
 - **File > New From Starter > Primitives:** Sphere, Cube, Plane, Cylinder, Torus
 - **File > New From Starter > Humans:** Head, Head (Stylised), Planar Head, Skull, Planar Skull, Male Body, Male Body (Stylised), Female Body, Female Body (Stylised), Hand, Hand (Stylised), Foot, Foot (Stylised)
 - **File > New From Starter > Animals:** Dog, Cat, Horse, Cow, Pig, Bear, Rabbit, Bird, Fish
-- **Mesh:** Delete Highest Level, Delete Lower Levels, Extract Texture Maps, Import Displacement Map as Layer, Remesh
+- **Mesh:** Delete Highest Level, Delete Lower Levels, Extract Texture Maps, Import Displacement Map as Layer, Remesh (Beta)
 - **Mesh > Sculpt Layers:** New Layer, Duplicate Layer, Merge Layer Down, Move Layer Up, Move Layer Down, Rename Layer, Show or Hide Layer, Lock or Unlock Layer
 - **Mesh > Freeze:** Invert Freeze, Clear Freeze, Freeze by Curvature, Freeze Border, Show Freeze, Freeze Overlay Opacity
-- **Mesh > UV:** Auto UV
-- **Mesh > UV > Protect:** Set from Freeze, Show as Freeze, Clear
-- **Mesh > UV > Attract:** Set from Freeze, Show as Freeze, Clear
-- **Mesh > UV > Seams:** Set from Freeze, Show as Freeze, Clear
-- **Mesh > UV > Density:** Set from Freeze, Show as Freeze, Clear
-- **Mesh > Guide Curves:** Draw Guide Curves, Clear Guide Curves, Show Guide Curves
+- **Mesh > UV (Beta):** Auto UV
+- **Mesh > UV (Beta) > Protect:** Set from Freeze, Show as Freeze, Clear
+- **Mesh > UV (Beta) > Attract:** Set from Freeze, Show as Freeze, Clear
+- **Mesh > UV (Beta) > Seams:** Set from Freeze, Show as Freeze, Clear
+- **Mesh > UV (Beta) > Density:** Set from Freeze, Show as Freeze, Clear
+- **Mesh > Guide Curves (Beta):** Draw Guide Curves, Clear Guide Curves, Show Guide Curves
 - **Sculpt:** Sculpt, Smooth, Grab, Pinch, Flatten, Foamy, Spray, Repeat, Imprint, Wax, Scrape, Fill, Knife, Smear, Bulge, Amplify, Contrast, Freeze
 - **Sculpt > Mirror Mode:** Off, Local X, Local Y, Local Z, Tangent, Topological, Find Centre Edge, Pick Centre Edge
 - **Sculpt > Stencil:** Fit Stencil to View

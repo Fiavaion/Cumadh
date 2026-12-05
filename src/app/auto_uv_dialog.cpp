@@ -18,10 +18,12 @@ namespace cumadh::app {
 AutoUvDialog::AutoUvDialog(const QString& objectName, const uv::UnwrapOptions& options,
                            const QString& controls, QWidget* parent)
     : QDialog(parent) {
-    setWindowTitle(tr("Auto UV"));
+    setWindowTitle(tr("Auto UV (Beta)"));
     auto* layout = new QVBoxLayout(this);
     auto* intro = new QLabel(
-        tr("Unwrap %1 automatically. Its UVs are replaced; Edit > Undo puts them back.").arg(objectName),
+        tr("<b>Early beta.</b> Unwrap %1 automatically. Its UVs are replaced; check them in the UV Layout "
+           "panel, and Edit > Undo puts the old ones back.")
+            .arg(objectName.toHtmlEscaped()),
         this);
     intro->setWordWrap(true);
     layout->addWidget(intro);

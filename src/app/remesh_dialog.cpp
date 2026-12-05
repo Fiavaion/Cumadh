@@ -30,9 +30,15 @@ constexpr int kMaximumTarget = 2'000'000;
 RemeshDialog::RemeshDialog(std::vector<RemeshObject> objects, std::size_t current, uint64_t budgetBytes,
                            QWidget* parent)
     : QDialog(parent), m_objects(std::move(objects)), m_budget(budgetBytes) {
-    setWindowTitle(tr("Remesh"));
+    setWindowTitle(tr("Remesh (Beta)"));
     setObjectName(QStringLiteral("dialog.remesh"));
     auto* column = new QVBoxLayout(this);
+    auto* beta = new QLabel(tr("<b>Early beta.</b> Check the new mesh before you sculpt on it: thin parts "
+                               "can come out rough. Edit > Undo brings the old mesh back."),
+                            this);
+    beta->setObjectName(QStringLiteral("remesh.beta"));
+    beta->setWordWrap(true);
+    column->addWidget(beta);
     auto* form = new QFormLayout;
     column->addLayout(form);
 

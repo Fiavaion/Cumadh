@@ -49,7 +49,7 @@ UvController::UvController(VulkanViewport* viewport, LevelController* levels, Pa
                            QWidget* dialogParent, QObject* parent)
     : QObject(parent), m_viewport(viewport), m_levels(levels), m_paint(paint), m_symmetry(symmetry),
       m_dialogParent(dialogParent) {
-    QMenu* menu = meshMenu->addMenu(tr("U&V"));
+    QMenu* menu = meshMenu->addMenu(tr("U&V (Beta)"));
     std::vector<QAction*> actions;
     const auto addCommand = [hotkeys, &actions](QMenu* to, const QString& id, const QString& text,
                                                 const QString& tip) {
@@ -62,7 +62,7 @@ UvController::UvController(VulkanViewport* viewport, LevelController* levels, Pa
     };
     QAction* autoUv =
         addCommand(menu, QStringLiteral("uv.autoUnwrap"), tr("&Auto UV…"),
-                   tr("Unwrap the current object's UVs automatically, with seams where they show "
+                   tr("Early beta: unwrap the current object's UVs automatically, with seams where they show "
                       "least, packed into UDIM tiles"));
     connect(autoUv, &QAction::triggered, this, &UvController::openAutoUv);
     menu->addSeparator();

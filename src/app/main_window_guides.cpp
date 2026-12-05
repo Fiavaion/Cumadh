@@ -21,11 +21,11 @@ void MainWindow::createGuideCommands(QMenu* meshMenu) {
     connect(m_guides, &GuideController::message, this,
             [this](const QString& text) { statusBar()->showMessage(text, 10'000); });
 
-    QMenu* menu = meshMenu->addMenu(tr("&Guide Curves"));
+    QMenu* menu = meshMenu->addMenu(tr("&Guide Curves (Beta)"));
     QAction* draw =
         addCommand(menu, QStringLiteral("guides.draw"), tr("&Draw Guide Curves"), QString(),
-                   tr("Draw curves on the model that the remesher's edge loops follow; hold Ctrl to "
-                      "erase curves"));
+                   tr("Early beta: draw curves on the model that the remesher's edge loops follow; hold Ctrl "
+                      "to erase curves"));
     draw->setCheckable(true);
     QAction* clear = addCommand(menu, QStringLiteral("guides.clear"), tr("&Clear Guide Curves"), QString(),
                                 tr("Remove every guide curve of the current model"));
