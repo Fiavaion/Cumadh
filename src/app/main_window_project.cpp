@@ -156,9 +156,9 @@ void MainWindow::createProjectCommands(QMenu* fileMenu) {
                                                             m_meshMenu, m_hotkeys, refusal);
     connect(m_displacementImport, &DisplacementImportController::message, this, status);
     // Cumadh extension, PRD M5 (ADR-024): Mudbox has no remesher.
-    QAction* remeshAction =
-        addCommand(m_meshMenu, QStringLiteral("mesh.remesh"), tr("&Remesh (Beta)…"), QString(),
-                   tr("Early beta: rebuild the model as an all-quad base mesh with new levels that keep its detail"));
+    QAction* remeshAction = addCommand(
+        m_meshMenu, QStringLiteral("mesh.remesh"), tr("&Remesh (Beta)…"), QString(),
+        tr("Early beta: rebuild the model as an all-quad base mesh with new levels that keep its detail"));
     connect(remeshAction, &QAction::triggered, m_remesh, &RemeshController::showDialog);
     createGuideCommands(m_meshMenu); // the curves the remesher follows, beside it
 }
