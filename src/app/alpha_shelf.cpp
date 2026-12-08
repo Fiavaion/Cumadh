@@ -46,7 +46,13 @@ QString defaultAssetsDirectory() {
             return candidate;
         }
     }
-    return QStringLiteral(CUMADH_SOURCE_ASSETS_DIR);
+    // No source-tree fallback: it would put the build machine's path in every shipped binary
+    // (TD-098), and the build copies the assets beside the executable anyway.
+    const QString expected = QDir::cleanPath(executableDir.filePath(QStringLiteral("assets")));
+    spdlog::warn(
+        "Cumadh's assets were not found beside the executable ({}): the libraries and starters are empty",
+        expected.toStdString());
+    return expected;
 }
 
 std::shared_ptr<const sculpt::AlphaImage> decodeAlphaImage(const QString& path, QString* error) {

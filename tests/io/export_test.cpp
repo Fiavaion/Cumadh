@@ -206,6 +206,30 @@ TEST_CASE("two textures with one file name are both copied, the second under ano
     CHECK(parseMtl(readText(fixture.out.path() / "again.mtl")).at("Tile_Clay").at("norm") == "albedo.png");
 }
 
+TEST_CASE("a texture path that names no image is not copied beside the export", "[io][export]") {
+    // A crafted project's material.json could name any file (release gate 2026-12-08).
+    Fixture fixture;
+    const std::filesystem::path secret = fixture.sources.path() / "letter.docx";
+    {
+        std::ofstream file(secret, std::ios::binary);
+        file << "not a texture";
+    }
+    const std::u8string u = secret.u8string();
+    fixture.materials[0]->channel(MaterialChannel::Normal).texture = std::string(u.begin(), u.end());
+    const io::ExportResult result =
+        fixture.run("tile.obj", io::LayerExport::Flattened, io::LayerExport::Flattened);
+    INFO(result.error);
+    REQUIRE(result.ok());
+    CHECK_FALSE(std::filesystem::exists(fixture.out.path() / "letter.docx"));
+    CHECK(std::any_of(result.notes.begin(), result.notes.end(), [](const std::string& note) {
+        return note.find("letter.docx is not an image file") != std::string::npos;
+    }));
+    const auto mtl = parseMtl(readText(fixture.out.path() / "tile.mtl"));
+    const auto& clay = mtl.at("Tile_Clay");
+    CHECK(clay.count("norm") == 0);
+    CHECK(clay.at("map_Ks") == "albedo.png"); // the real image is still copied
+}
+
 TEST_CASE("exported paint is the composite bit for bit, and each layer when asked", "[io][export]") {
     Fixture fixture;
     const io::ExportResult result =

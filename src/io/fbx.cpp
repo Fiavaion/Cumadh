@@ -1,12 +1,15 @@
 #include "io/fbx.h"
 
 #include "io/file_util.h"
+#include "platform/process_memory.h"
 
 #include <ufbx.h>
 
+#include <algorithm>
 #include <cstdint>
 #include <limits>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -29,6 +32,18 @@ std::string describe(const ufbx_error& error) {
 }
 
 std::string toString(const ufbx_string& text) { return std::string(text.data, text.length); }
+
+// ufbx sets no memory limit of its own, and a crafted FBX (deflate-compressed arrays) can ask
+// for far more memory than its size: a third of the computer's RAM each for loading and for
+// the result, or 4 GiB each where the OS does not say (release gate 2026-12-08).
+std::size_t fbxMemoryLimit() {
+    uint64_t limit = uint64_t{4} << 30;
+    if (const std::optional<platform::SystemMemory> memory = platform::systemMemory();
+        memory && memory->totalBytes > 0) {
+        limit = memory->totalBytes / 3;
+    }
+    return static_cast<std::size_t>(std::min<uint64_t>(limit, std::numeric_limits<std::size_t>::max()));
+}
 
 // The object name for a node: its own name, else its mesh's, else "mesh" (made unique
 // by the caller).
@@ -86,10 +101,17 @@ SceneReadResult readFbx(std::string_view data) {
 
     ufbx_load_opts options{}; // zero means "default" for every ufbx option
     options.target_axes = ufbx_axes_right_handed_y_up;
+    options.temp_allocator.memory_limit = fbxMemoryLimit();
+    options.result_allocator.memory_limit = options.temp_allocator.memory_limit;
     ufbx_error error{};
     const ScenePtr scene(ufbx_load_memory(data.data(), data.size(), &options, &error));
     if (!scene) {
-        result.error = "cannot read FBX: " + describe(error);
+        if (error.type == UFBX_ERROR_MEMORY_LIMIT) {
+            result.error = "cannot read FBX: it needs more memory than Cumadh allows an import (" +
+                           std::to_string(options.temp_allocator.memory_limit >> 20) + " MB)";
+        } else {
+            result.error = "cannot read FBX: " + describe(error);
+        }
         return result;
     }
 

@@ -21,7 +21,11 @@ QString findDocsDirectory(const QString& executableDir, const QString& fallbackD
 }
 
 QString defaultDocsDirectory() {
-    return findDocsDirectory(QCoreApplication::applicationDirPath(), QStringLiteral(CUMADH_SOURCE_DOCS_DIR));
+    // Not the source tree's docs/user: that would put the build machine's path in every shipped
+    // binary (TD-098), and the build copies the guide beside the executable anyway.
+    const QString executableDir = QCoreApplication::applicationDirPath();
+    return findDocsDirectory(executableDir,
+                             QDir::cleanPath(QDir(executableDir).filePath(QStringLiteral("docs"))));
 }
 
 QStringList localLinkTargets(const QString& markdown) {

@@ -23,10 +23,10 @@ inline constexpr const char* kGuideIndexPage = "index.md";
 inline constexpr const char* kHotkeysPage = "hotkeys.md";
 
 // The first of the layouts above, relative to `executableDir`, that holds index.md;
-// else `fallbackDir` (normally the source tree's docs/user).
+// else `fallbackDir`.
 QString findDocsDirectory(const QString& executableDir, const QString& fallbackDir);
 
-// findDocsDirectory for the running executable.
+// findDocsDirectory for the running executable, with docs/ beside it as the fallback.
 QString defaultDocsDirectory();
 
 // The targets of the Markdown links in `markdown` that name a page of the guide: relative

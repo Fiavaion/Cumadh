@@ -31,6 +31,9 @@ are used as they are.
 - The internal `Mesh` stores both per face / per edge (flags `HasPolygons`, `HasEdgeCosts`),
   and `ChartGroup::createMesh` copies them into each chart group's mesh.
 
+- `XA_ASSERT`'s warning names `xatlas.cpp` instead of `__FILE__`, which put the build
+  machine's absolute path into every release binary (release gate 2026-12-08, TD-098).
+
 Not covered by the fork: xatlas's piecewise fallback (charts whose LSCM parameterisation is
 invalid are re-grown triangle by triangle) can still split a polygon. Cumadh detects and repairs
 that case after unwrapping (`src/uv/unwrap.cpp`, counted in `UnwrapResult::repairedFaces`).

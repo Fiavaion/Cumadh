@@ -32,7 +32,7 @@ namespace cumadh::app {
 
 // The folder Cumadh's default assets are in: assets/ next to the executable (Windows installs;
 // the build copies it there), Resources/assets in a macOS app bundle, share/cumadh/assets beside
-// a Linux bin/ folder, else the source tree's (a build run in place).
+// a Linux bin/ folder; else assets/ next to the executable, with a warning in the log.
 QString defaultAssetsDirectory();
 
 // Decodes `path` into an alpha image, or returns null with `error` set.

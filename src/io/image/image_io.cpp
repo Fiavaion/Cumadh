@@ -1,6 +1,7 @@
 #include "io/image/image_io.h"
 
 #include "io/file_util.h"
+#include "platform/process_memory.h"
 
 #include <OpenImageIO/filesystem.h>
 #include <OpenImageIO/imageio.h>
@@ -8,6 +9,8 @@
 #include <algorithm>
 #include <cctype>
 #include <memory>
+#include <optional>
+#include <string>
 #include <system_error>
 #include <utility>
 
@@ -132,6 +135,21 @@ ImageReadResult readOpened(OIIO::ImageInput& input, const std::filesystem::path&
         return result;
     }
     const PixelType type = pixelTypeOf(spec);
+    // The samples are allocated (and zeroed) from the header alone, before a pixel is read: a
+    // small crafted file could otherwise make the computer page to disk. An image larger than
+    // the free memory is refused (release gate 2026-12-08, TD-096).
+    if (spec.width > 0 && spec.height > 0) {
+        const uint64_t bytes =
+            uint64_t(spec.width) * uint64_t(spec.height) * uint64_t(spec.nchannels) * bytesPerSample(type);
+        if (const std::optional<platform::SystemMemory> memory = platform::systemMemory();
+            memory && memory->availableBytes > 0 && bytes > memory->availableBytes) {
+            result.error = detail::displayPath(path) + " is " + std::to_string(spec.width) + " x " +
+                           std::to_string(spec.height) + " pixels, which needs " +
+                           std::to_string(bytes >> 20) + " MB; only " +
+                           std::to_string(memory->availableBytes >> 20) + " MB of memory is free";
+            return result;
+        }
+    }
     std::string error;
     std::optional<Image> image =
         Image::create(spec.width, spec.height, spec.nchannels, type, error, colorSpaceOf(spec, type));

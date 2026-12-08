@@ -76,7 +76,7 @@ Copyright (c) 2012 Brandon Pelfrey
 #define XA_XSTR(x) XA_STR(x)
 
 #ifndef XA_ASSERT
-#define XA_ASSERT(exp) if (!(exp)) { XA_PRINT_WARNING("\rASSERT: %s %s %d\n", XA_XSTR(exp), __FILE__, __LINE__); }
+#define XA_ASSERT(exp) if (!(exp)) { XA_PRINT_WARNING("\rASSERT: %s xatlas.cpp %d\n", XA_XSTR(exp), __LINE__); } // Cumadh: no __FILE__ (FORK.md)
 #endif
 
 #ifndef XA_DEBUG_ASSERT

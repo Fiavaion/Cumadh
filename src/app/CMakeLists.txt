@@ -21,8 +21,6 @@ add_library(cumadh_help STATIC
 set_target_properties(cumadh_help PROPERTIES AUTOMOC ON)
 target_include_directories(cumadh_help PUBLIC "${PROJECT_SOURCE_DIR}/src")
 target_link_libraries(cumadh_help PUBLIC Qt6::Widgets)
-# The source tree's guide, for a build run in place (help/docs_locator.h).
-target_compile_definitions(cumadh_help PRIVATE CUMADH_SOURCE_DOCS_DIR="${PROJECT_SOURCE_DIR}/docs/user")
 cumadh_set_warnings(cumadh_help)
 
 # cumadh_ui_settings: the interface settings that need no main window (PRD M6 preferences):
@@ -350,9 +348,8 @@ set_target_properties(cumadh PROPERTIES
 
 target_compile_definitions(cumadh PRIVATE CUMADH_VERSION="${PROJECT_VERSION}")
 # The default stamp and stencil libraries (MUDBOX_PARITY §5): copied next to the
-# executable after every build (assets/), with the source tree's as the fallback for a
-# build run in place (app/alpha_shelf.h defaultAssetsDirectory).
-target_compile_definitions(cumadh PRIVATE CUMADH_SOURCE_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets")
+# executable after every build (assets/), where app/alpha_shelf.h defaultAssetsDirectory
+# finds them. No source-tree path is compiled in: it would ship in every binary (TD-098).
 add_custom_command(TARGET cumadh POST_BUILD
   COMMAND "${CMAKE_COMMAND}" -E copy_directory_if_different "${PROJECT_SOURCE_DIR}/assets" "$<TARGET_FILE_DIR:cumadh>/assets"
   VERBATIM)

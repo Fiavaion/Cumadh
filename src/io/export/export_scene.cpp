@@ -67,6 +67,23 @@ void setMap(ExportMaterial& material, MapSlot slot, std::filesystem::path file) 
     }
 }
 
+// Whether `path` names an image a material can use: the formats Cumadh reads and the other
+// common texture formats an imported FBX can reference.
+bool isTextureFile(const std::filesystem::path& path) {
+    if (isImageFileExtension(path)) {
+        return true;
+    }
+    std::string extension = utf8(path.extension());
+    std::transform(extension.begin(), extension.end(), extension.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    for (const char* known : {".tga", ".bmp", ".hdr", ".dds", ".psd", ".tx", ".webp"}) {
+        if (extension == known) {
+            return true;
+        }
+    }
+    return false;
+}
+
 class Exporter {
   public:
     Exporter(const ExportOptions& options, ExportResult& result)
@@ -78,6 +95,12 @@ class Exporter {
         const std::filesystem::path source = fromUtf8(texture);
         if (!m_options.copyTextures) {
             setMap(material, slot, source);
+            return true;
+        }
+        // The path comes from the project (material.json): only images are copied, so a crafted
+        // project cannot have any other file copied beside the export (release gate 2026-12-08).
+        if (!isTextureFile(source)) {
+            m_result.notes.push_back("the texture " + texture + " is not an image file and is left out");
             return true;
         }
         std::vector<std::filesystem::path> files;
