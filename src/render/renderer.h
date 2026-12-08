@@ -160,8 +160,6 @@ class Renderer {
     // wanted and its images cannot be had (no memory); not tried again until the next
     // resize(). An unsupported device is logged once at creation.
     bool prepareFilters(const DisplayOptions& options, std::string& error);
-    // Whether this device can draw the viewport filters (ADR-035).
-    bool filtersSupported() const { return m_filters->supported(); }
 
     // Replaces the displayed meshes, one GpuMesh (buffer set) per scene object, in
     // order. Frees the old ones first, after waiting for the GPU to finish with them.
@@ -205,8 +203,6 @@ class Renderer {
     // setMaterials): call before recording a frame; the same pointers again do nothing.
     bool setEnvironment(const std::shared_ptr<const EnvironmentMaps>& maps, std::string& error);
     bool setMaterials(std::span<const std::shared_ptr<const MaterialBinding>> materials, std::string& error);
-    // Whether lit meshes with UVs can show textures (PbrPass::texturesSupported).
-    bool materialTexturesSupported() const { return m_pbr->texturesSupported(); }
     // The paint textures' images (PbrPass::liveTextures).
     LiveTextureStore& liveTextures() { return m_pbr->liveTextures(); }
 

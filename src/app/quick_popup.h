@@ -52,10 +52,8 @@ class QuickPopup final : public QFrame {
 
     QSlider* sizeSlider() const { return m_sizeSlider; }
     QSpinBox* sizeBox() const { return m_sizeBox; }
-    QSlider* strengthSlider() const { return m_strengthSlider; }
     QSpinBox* strengthBox() const { return m_strengthBox; }
     QComboBox* falloffBox() const { return m_falloff; }
-    QPushButton* editFalloffButton() const { return m_editFalloff; }
     QToolButton* stampButton() const { return m_stamp; }
 
   signals:

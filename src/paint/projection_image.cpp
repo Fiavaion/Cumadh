@@ -16,10 +16,6 @@ float decode(const Image& image, int x, int y, int c, bool colour) {
     return image.sample(x, y, c);
 }
 
-Rgba lerp(const Rgba& a, const Rgba& b, float t) {
-    return {a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t, a.a + (b.a - a.a) * t};
-}
-
 } // namespace
 
 std::shared_ptr<const ProjectionImage> ProjectionImage::fromImage(const Image& image) {

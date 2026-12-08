@@ -263,6 +263,7 @@ class RenderThread {
     enum class FrameResult { Presented, Retry, Skipped, Stop };
 
     void run();
+    void loop(); // start() and the frame loop, until a stop; run() catches what they throw
     bool start();
     bool stopRequested() const;
     // Calls one of m_callbacks unless stop() has given up on this thread.

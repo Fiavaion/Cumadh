@@ -52,7 +52,7 @@ QString defaultAssetsDirectory() {
 std::shared_ptr<const sculpt::AlphaImage> decodeAlphaImage(const QString& path, QString* error) {
     const io::ImageReadResult read = io::readImage(toPath(path));
     if (!read.ok()) {
-        spdlog::info("{}", read.error);
+        spdlog::warn("An alpha image could not be read: {}", read.error);
         if (error != nullptr) {
             *error = QCoreApplication::translate("AlphaShelf", "%1 is not an image Cumadh can read")
                          .arg(QFileInfo(path).fileName());

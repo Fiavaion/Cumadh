@@ -111,7 +111,6 @@ class PbrPass {
                       const std::vector<bool>& visible, const Camera& camera, float aspect,
                       float freezeOpacity, float freezeStripePixels, bool normals) const;
 
-    uint32_t maxTextures() const { return m_maxTextures; }
     bool texturesSupported() const { return m_uvPipeline.operator bool(); }
     // The paint textures' images (render/live_texture.h).
     LiveTextureStore& liveTextures() { return m_live; }

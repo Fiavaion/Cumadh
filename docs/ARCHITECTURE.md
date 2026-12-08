@@ -3077,7 +3077,7 @@ steps `view-*` (`src/app/smoke_pbr_view_modes.cpp`). User guide: `docs/user/view
   compute pass renormalises the mean). One `R16G16B16A16_SFLOAT` storage image (a required
   storage format) holds per pixel: r ambient occlusion, g the cavity factor, b view z (for the
   blur), a surface or background. If the device lacks any of these formats' features,
-  `ViewportFiltersPass::normalFormat` is `UNDEFINED`, `filtersSupported()` is false, no
+  `ViewportFiltersPass::normalFormat` is `UNDEFINED`, the pass's `supported()` is false, no
   normals pipelines are made and the filters stay off. Where the filters are supported, the
   renderer's multisampled colour and depth targets are not `TRANSIENT`: a filtered frame stores
   them at the end of its first scope and loads them in the second, and on a tiler (MoltenVK)

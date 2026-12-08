@@ -45,6 +45,11 @@ struct Rgba {
     friend bool operator==(const Rgba&, const Rgba&) = default;
 };
 
+// Per channel, alpha too: a + (b - a) * t.
+inline Rgba lerp(const Rgba& a, const Rgba& b, float t) {
+    return {a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t, a.a + (b.a - a.a) * t};
+}
+
 struct TextureFormat {
     PixelType type = PixelType::UInt8;
     int channels = 4; // 2 or 4, alpha last

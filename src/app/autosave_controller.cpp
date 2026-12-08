@@ -186,7 +186,10 @@ AutosaveController::Outcome AutosaveController::attempt(QString* why) {
         m_folderKey = key;
     }
     const QString folder = m_session->sceneFolder(QFileInfo(m_folder).fileName()); // made again if gone
-    writeSceneInfo(folder, m_project->displayName(), m_project->currentPath());
+    if (!writeSceneInfo(folder, m_project->displayName(), m_project->currentPath())) {
+        // Recovery still offers the autosave, only without the scene's name and source.
+        spdlog::warn("Autosave: the scene info file in {} could not be written", folder.toStdString());
+    }
 
     m_write = std::make_shared<Write>();
     m_write->snapshot = std::move(snapshot);

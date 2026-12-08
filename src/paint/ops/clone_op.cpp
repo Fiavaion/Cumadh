@@ -6,14 +6,6 @@
 #include <cmath>
 
 namespace cumadh::paint {
-namespace {
-
-Rgba lerp(const Rgba& a, const Rgba& b, float t) {
-    return {a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t, a.a + (b.a - a.a) * t};
-}
-
-} // namespace
-
 void CloneOp::cache(TileKey key, const StrokeStartTiles& start) {
     if (m_sources.count(key) != 0) {
         return;

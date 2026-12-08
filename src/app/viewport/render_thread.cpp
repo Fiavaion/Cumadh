@@ -2,6 +2,7 @@
 
 #include "core/bvh/level_bvh.h"
 #include "core/bvh/vertex_patch.h"
+#include "core/math/run_catching.h"
 #include "core/mesh/mesh.h"
 #include "gpu/device.h"
 #include "gpu/swapchain.h"
@@ -41,10 +42,8 @@ double msBetween(uint64_t fromNs, uint64_t toNs) {
 }
 
 void runJob(const RenderThread::Job& job, RenderContext* context) {
-    try {
-        job(context);
-    } catch (const std::exception& e) {
-        spdlog::error("A render-thread job failed: {}", e.what());
+    if (const ThreadFailure failure = runCatching([&] { job(context); }); failure.failed()) {
+        spdlog::error("A render-thread job failed: {}", failure.describe());
     }
 }
 
@@ -197,6 +196,24 @@ bool RenderThread::call(const Job& job, std::chrono::milliseconds timeout) {
 
 void RenderThread::run() {
     platform::prepareThreadForCrashes(); // a stack overflow here still gets a crash file (TD-045)
+    // An exception that left this function would end the process (std::terminate): stop
+    // rendering and say so instead, as a lost device does.
+    if (const ThreadFailure failure = runCatching([this] { loop(); }); failure.failed()) {
+        runCatching([&] {
+            const std::string what = failure.describe();
+            spdlog::error("The viewport stopped rendering: {}", what);
+            report([&] { m_callbacks.failed(RenderFailure::Lost, what); });
+        });
+    }
+    shutDown();
+    {
+        const std::lock_guard lock(m_mutex);
+        m_exited = true;
+    }
+    m_exit.notify_all(); // the last use of this object on this thread
+}
+
+void RenderThread::loop() {
     bool running = start();
     while (running) {
         std::unique_lock lock(m_mutex);
@@ -292,12 +309,6 @@ void RenderThread::run() {
         case FrameResult::Stop: running = false; break;
         }
     }
-    shutDown();
-    {
-        const std::lock_guard lock(m_mutex);
-        m_exited = true;
-    }
-    m_exit.notify_all(); // the last use of this object on this thread
 }
 
 bool RenderThread::start() {

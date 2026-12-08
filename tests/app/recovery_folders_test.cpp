@@ -276,8 +276,8 @@ TEST_CASE("An orphaned scene is offered to one running session at a time", "[app
         // What a crash leaves: the claim file, naming a process that is gone. QLockFile reads
         // "pid\napp\nhost\n..." and takes a lock over when that process is not running on this
         // host. The host line is left empty, which QLockFile counts as this host: it compares
-        // the line with its own machine name (the Windows computer name, MEDIAADMIN on the work
-        // desktop) exactly, and QSysInfo::machineHostName() gave "MediaAdmin" there, so the
+        // the line with its own machine name (the Windows computer name, all capitals on the work
+        // desktop) exactly, and QSysInfo::machineHostName() gave it in mixed case there, so the
         // claim looked foreign and was never taken over (2026-12-03).
         first.endCleanly();
         QFile stale(folder + QStringLiteral("/claim.lock"));

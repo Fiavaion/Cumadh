@@ -138,13 +138,10 @@ class MainWindow final : public QMainWindow {
     LightingController* lighting() const { return m_lighting; }
     MaterialController* materials() const { return m_materials; }
     MaterialDock* materialDock() const { return m_materialDock; }
-    LightsDock* lightsDock() const { return m_lightsDock; }
     // main_window_view_modes.cpp: the matcap and viewport filters, and their panel (ADR-035).
     ViewModesController* viewModes() const { return m_viewModes; }
     ViewportFiltersDock* viewportFiltersDock() const { return m_viewportFiltersDock; }
     PaintController* paint() const { return m_paint; }
-    PaintToolsDock* paintToolsDock() const { return m_paintToolsDock; }
-    PaintLayersDock* paintLayersDock() const { return m_paintLayersDock; }
     ProjectController* project() const { return m_project; }
     ExtractMapsController* extractMaps() const { return m_extractMaps; }
     DisplacementImportController* displacementImport() const { return m_displacementImport; }
