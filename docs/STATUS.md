@@ -2,6 +2,18 @@
 
 Short and current. Updated 2026-12-04 (remesh hand-test fixes: face count, crevice folds, thin-wall bridges; before: remesh rework R1 to R6; UI overhaul S1 to S6; human starters centred on x = 0; Qt's HarfBuzz on Windows).
 
+**2026-12-08: release gate (`/release`; local, not pushed).** Security, slop, humanize and
+production-readiness scans over the change since `origin/main` (pattern searches over the whole
+tree), one fresh-context review. Fixed in `6f00da9`: the render thread's last-line catch (an
+exception from a frame or from start-up stopped the process; now the viewport stops with a
+message), dead accessors, one paint `lerp`, autosave and alpha logging, the work desktop's host
+name. Deferred: TD-095 to TD-098. The guides goldens were rebuilt from the 2026-12-04 remesh
+rework with the owner's sign-off. Gate: `ctest --preset windows-msvc-debug` 804 of 805 on
+`62040b6` plus the fixes (the one failure the stale guides golden), GPU label 35 of 36 after the
+last render-thread edit, then `cumadh_smoke_guides` 1 of 1 on the new goldens. Owner decisions
+open: git author email, crafted-file limits (image, FBX, manifest JSON, export texture copy),
+cancel and close behaviour, `.github` permissions.
+
 **2026-12-04, later: the ear lobe (local, not pushed).** The Head's lobe came out blocky: on a
 wall thinner than a quad QuadriFlow's integer solve made quads 1.6 to 2.7 times the side its scale
 field asked (the scale field followed the density), each spanning both sides of the lobe. Such a
