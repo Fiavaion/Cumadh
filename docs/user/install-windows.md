@@ -38,7 +38,7 @@ file's hash) until signed builds exist.
 Run from an elevated command prompt or your deployment tool's system context:
 
 ```bat
-msiexec /i Cumadh-0.0.1-x64.msi /qn /norestart /l*v "%TEMP%\cumadh-install.log"
+msiexec /i Cumadh-0.1.0-x64.msi /qn /norestart /l*v "%TEMP%\cumadh-install.log"
 ```
 
 - `/qn` shows no interface at all; `/qb` shows only a progress bar.
@@ -55,7 +55,7 @@ Properties you can set on the command line:
 
 For detection rules, use the MSI product code that your tool reads from the package, or
 the presence of `C:\Program Files\Cumadh\cumadh.exe` with its file version, which matches the
-installer's version (`0.0.1.0` for `Cumadh-0.0.1-x64.msi`). Every Cumadh installer
+installer's version (`0.1.0.0` for `Cumadh-0.1.0-x64.msi`). Every Cumadh installer
 shares one **UpgradeCode**, `{B7BF5701-D4A3-41E7-8546-A462D09FA81E}`, which never
 changes.
 
@@ -69,7 +69,7 @@ hotkeys, brush presets and logs are not touched by an upgrade (see below).
 ### Uninstalling
 
 ```bat
-msiexec /x Cumadh-0.0.1-x64.msi /qn /norestart /l*v "%TEMP%\cumadh-uninstall.log"
+msiexec /x Cumadh-0.1.0-x64.msi /qn /norestart /l*v "%TEMP%\cumadh-uninstall.log"
 ```
 
 or by product code: `msiexec /x {product-code} /qn`. Settings > Apps > Installed apps
@@ -105,7 +105,7 @@ uninstalls it again, checking each step. It needs an elevated PowerShell on a ma
 a Vulkan GPU and Cumadh not yet installed:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File tools\msi_smoke.ps1 -Msi Cumadh-0.0.1-x64.msi -Mesh C:\path\to\any.obj
+powershell -ExecutionPolicy Bypass -File tools\msi_smoke.ps1 -Msi Cumadh-0.1.0-x64.msi -Mesh C:\path\to\any.obj
 ```
 
 To check that a machine's GPU and driver can run Cumadh without the test script, run

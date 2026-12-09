@@ -43,7 +43,7 @@ File > Open Project).
 The app is self-contained: copy it into `/Applications` and it runs for every user.
 
 ```sh
-hdiutil attach -nobrowse -readonly -mountpoint /tmp/cumadh-dmg Cumadh-0.0.1-macos-arm64.dmg
+hdiutil attach -nobrowse -readonly -mountpoint /tmp/cumadh-dmg Cumadh-0.1.0-macos-arm64.dmg
 sudo ditto /tmp/cumadh-dmg/Cumadh.app /Applications/Cumadh.app
 hdiutil detach /tmp/cumadh-dmg
 ```

@@ -9,7 +9,7 @@ design students on Windows, macOS and Linux.
 
 ## Status
 
-**Pre-release (0.0.1). There are no downloads yet: you build it from source.**
+**Pre-release (0.1.0). There are no downloads yet: you build it from source.**
 
 The planned feature set (milestones M0 to M6 in [docs/PRD.md](docs/PRD.md)) is implemented
 on `main`, and CI builds and tests it on Windows, macOS and Linux. What is still open before

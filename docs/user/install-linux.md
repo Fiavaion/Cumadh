@@ -44,10 +44,10 @@ found:
 ## Running
 
 ```sh
-chmod +x Cumadh-0.0.1-x86_64.AppImage
-./Cumadh-0.0.1-x86_64.AppImage                 # start Cumadh
-./Cumadh-0.0.1-x86_64.AppImage scan.obj        # import a mesh
-./Cumadh-0.0.1-x86_64.AppImage project.cumadh     # open a project
+chmod +x Cumadh-0.1.0-x86_64.AppImage
+./Cumadh-0.1.0-x86_64.AppImage                 # start Cumadh
+./Cumadh-0.1.0-x86_64.AppImage scan.obj        # import a mesh
+./Cumadh-0.1.0-x86_64.AppImage project.cumadh     # open a project
 ```
 
 If it does not start and the message mentions FUSE, either install FUSE 2 (Ubuntu 24.04:
@@ -61,8 +61,8 @@ it for you; by hand, for one user (the AppImage carries the menu entry, the icon
 `.cumadh` file type):
 
 ```sh
-mkdir -p ~/Applications && mv Cumadh-0.0.1-x86_64.AppImage ~/Applications/
-APP=~/Applications/Cumadh-0.0.1-x86_64.AppImage
+mkdir -p ~/Applications && mv Cumadh-0.1.0-x86_64.AppImage ~/Applications/
+APP=~/Applications/Cumadh-0.1.0-x86_64.AppImage
 cd "$(mktemp -d)" && "$APP" --appimage-extract >/dev/null
 mkdir -p ~/.local/share/applications ~/.local/share/icons/hicolor/256x256/apps ~/.local/share/mime/packages
 sed "s|^Exec=cumadh|Exec=$APP|" squashfs-root/usr/share/applications/cumadh.desktop > ~/.local/share/applications/cumadh.desktop
@@ -72,7 +72,7 @@ update-mime-database ~/.local/share/mime && update-desktop-database ~/.local/sha
 ```
 
 For every user of a lab machine, put the AppImage in `/opt/cumadh/` and the same three files
-under `/usr/local/share` (with `Exec=/opt/cumadh/Cumadh-0.0.1-x86_64.AppImage %f`), then run the
+under `/usr/local/share` (with `Exec=/opt/cumadh/Cumadh-0.1.0-x86_64.AppImage %f`), then run the
 two update commands on those folders with `sudo`. Upgrading is replacing the file;
 uninstalling is deleting it (and those three files).
 
@@ -84,7 +84,7 @@ saves them. Delete both folders to reset a user's settings.
 
 ## Checking an install
 
-`./Cumadh-0.0.1-x86_64.AppImage --smoke` starts Cumadh's Vulkan self-test: exit code 0 means Vulkan
+`./Cumadh-0.1.0-x86_64.AppImage --smoke` starts Cumadh's Vulkan self-test: exit code 0 means Vulkan
 started and the viewport drew. It uses a separate scratch profile, so it leaves the user's
 settings alone.
 

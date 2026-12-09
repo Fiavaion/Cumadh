@@ -7,7 +7,7 @@
 .DESCRIPTION
     Run from an elevated PowerShell on a machine with a Vulkan 1.3 GPU and no Cumadh installed:
 
-        powershell -ExecutionPolicy Bypass -File tools\msi_smoke.ps1 [-Msi dist\Cumadh-0.0.1-x64.msi]
+        powershell -ExecutionPolicy Bypass -File tools\msi_smoke.ps1 [-Msi dist\Cumadh-0.1.0-x64.msi]
 
     1. msiexec /i <msi> /qn /l*v: checks cumadh.exe, the Start-menu shortcut, the .cumadh file type
        and the Add/Remove Programs entry are there.
