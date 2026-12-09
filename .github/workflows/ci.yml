@@ -11,6 +11,9 @@ concurrency:
   # Superseded pull-request runs are cancelled; pushes to main always finish.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# CI only reads the repository: the token gets no write scope (release gate 2026-12-08).
+permissions:
+  contents: read
 
 jobs:
   build-test:
@@ -97,7 +100,8 @@ jobs:
 
       - name: Install prebuilt Qt ${{ matrix.qt_version }}
         if: matrix.qt_source == 'prebuilt'
-        uses: jurplel/install-qt-action@v4
+        # Third-party: pinned by commit, not by a tag its owner can move.
+        uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
         with:
           version: ${{ matrix.qt_version }}
           arch: ${{ matrix.qt_arch }}

@@ -2,6 +2,15 @@
 
 Short and current. Updated 2026-12-04 (remesh hand-test fixes: face count, crevice folds, thin-wall bridges; before: remesh rework R1 to R6; UI overhaul S1 to S6; human starters centred on x = 0; Qt's HarfBuzz on Windows).
 
+**2026-12-08/09: launch hardening (local, not pushed).** `e1fb5ee`: no build-machine path in
+the binaries (TD-098: the source-tree fallbacks for assets and docs removed, xatlas's assert
+without `__FILE__`; the release `cumadh.exe` searched clean), export's Copy textures copies image
+files only (new test), FBX import with a ufbx memory limit, images larger than the free memory
+refused before allocating (TD-096 in part). Then `.github/workflows/ci.yml` with a read-only token
+and the Qt action pinned by commit, and this repo's git email set to the GitHub no-reply address
+(owner decisions 2026-12-09). Gate: `ctest --preset windows-msvc-debug` 806 of 806 on `e1fb5ee`.
+Open for after launch: cancel on close for export and subdivision, the viewport after a lost GPU.
+
 **2026-12-08: release gate (`/release`; local, not pushed).** Security, slop, humanize and
 production-readiness scans over the change since `origin/main` (pattern searches over the whole
 tree), one fresh-context review. Fixed in `6f00da9`: the render thread's last-line catch (an
