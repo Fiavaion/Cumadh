@@ -8,7 +8,9 @@ written for any program), the in-app tutorial, Help menu and tooltip text, and t
 (no comparison column; `writeHotkeySheet` now refuses to write while a default key differs from
 MUDBOX_PARITY §8, so `cumadh_hotkeys_doc_is_current` still guards parity). The release notes and
 repo description were edited on GitHub. Code comments, the internal specs and git history keep the
-name. The MSI is rebuilt and the release download replaced (its app text changed).
+name. The release download is replaced by an MSI built from `5870d33` (still 0.1.0; SHA-256
+`F2652A8C...56F01`; `--smoke` and `--smoke-tutorial` pass on an administrative extract). The tag
+`v0.1.0` stays on `50bc232`: moving it would need a force-push.
 
 **2026-12-09: 0.1.0 beta released (owner decision).** Version 0.1.0 (`50bc232`); `origin/main`'s
 `.gitignore` sweep (`c87c302`) merged, not rebased, so the hashes above stay valid; `main` pushed;
