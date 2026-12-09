@@ -72,6 +72,10 @@ LightsDock::LightsDock(LightingController* lighting, QAction* litAction, QWidget
     buttons->addWidget(load);
     buttons->addWidget(studio);
     auto* environmentForm = new QFormLayout(environment);
+    // Fields grow to the row's width, as in every Qt style but macOS's, which keeps them at their
+    // size hint: the wrapped label beside them asks for no width (QSizePolicy::Ignored), so on
+    // macOS it was 0 pixels wide and its text never showed.
+    environmentForm->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
     environmentForm->addRow(m_environment);
     environmentForm->addRow(buttons);
     environmentForm->addRow(tr("Rotation:"), m_rotation);
