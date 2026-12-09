@@ -9,11 +9,13 @@ design students on Windows, macOS and Linux.
 
 ## Status
 
-**Pre-release (0.1.0). There are no downloads yet: you build it from source.**
+**Beta (0.1.0).** Windows: download `Cumadh-0.1.0-x64.msi` from
+[Releases](https://github.com/Fiavaion/Cumadh/releases) (unsigned: see
+[Installing on Windows](docs/user/install-windows.md)). macOS and Linux: build from source for now.
+Remesh, Guide Curves and Auto UV are early-beta features and say so in the app.
 
 The planned feature set (milestones M0 to M6 in [docs/PRD.md](docs/PRD.md)) is implemented
-on `main`, and CI builds and tests it on Windows, macOS and Linux. What is still open before
-a first release:
+on `main`, and CI builds and tests it on Windows, macOS and Linux. Still open:
 
 - the installer has not been run on a fresh Windows 11 lab image;
 - the macOS app bundle has never been built or launched on a real Mac;

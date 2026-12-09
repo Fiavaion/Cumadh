@@ -2,6 +2,12 @@
 
 Short and current. Updated 2026-12-04 (remesh hand-test fixes: face count, crevice folds, thin-wall bridges; before: remesh rework R1 to R6; UI overhaul S1 to S6; human starters centred on x = 0; Qt's HarfBuzz on Windows).
 
+**2026-12-09: 0.1.0 beta released (owner decision).** Version 0.1.0 (`50bc232`); `origin/main`'s
+`.gitignore` sweep (`c87c302`) merged, not rebased, so the hashes above stay valid; `main` pushed;
+GitHub pre-release `v0.1.0` on `50bc232` with `Cumadh-0.1.0-x64.msi` (SHA-256 `2563441E...EFB93`,
+built from that tree; six installed-layout smokes pass on an administrative extract). README and
+docs/user/install-windows.md point at Releases.
+
 **2026-12-09: unpushed commits re-authored (owner decision).** The 57 commits after `origin/main`
 carry the GitHub no-reply address instead of a personal one (dates kept, trees identical); their
 hashes changed and are updated in this file and docs/fix-requests.md (the filmed e159151 is now

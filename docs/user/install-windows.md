@@ -5,6 +5,9 @@ installs for every user of the machine into `C:\Program Files\Cumadh`, adds **Cu
 Start menu, and opens `.cumadh` project files when you double-click them. Cumadh needs no
 licence server, no account and no network connection.
 
+Download the installer from Cumadh's releases page,
+<https://github.com/Fiavaion/Cumadh/releases>. Version 0.1.0 is a beta.
+
 ## System requirements
 
 | | |
