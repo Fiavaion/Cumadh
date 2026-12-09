@@ -1,5 +1,9 @@
 # Installing Cumadh on macOS
 
+> **Not available yet.** Cumadh 0.1.0 is for Windows only; macOS and Linux versions are
+> planned. The current code does not yet build on macOS (2026-12-09), so this page describes
+> the planned package.
+
 Cumadh ships for macOS as two disk images, one per kind of Mac:
 
 | Disk image | For |

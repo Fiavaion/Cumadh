@@ -1,5 +1,9 @@
 # Installing Cumadh on Linux
 
+> **Not available yet.** Cumadh 0.1.0 is for Windows only; macOS and Linux versions are
+> planned. The current code does not yet build on Linux (2026-12-09), so this page describes
+> the planned package.
+
 Cumadh ships for Linux as one AppImage, `Cumadh-<version>-x86_64.AppImage`: a single file that
 runs on most 64-bit (x86_64) distributions without being installed and without
 administrator rights. Cumadh needs no licence server, no account and no network connection.

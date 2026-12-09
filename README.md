@@ -1,7 +1,7 @@
 # Cumadh
 
 Free, open-source digital sculpting, with a quad remesher and automatic UV unwrapping,
-built for art and design students on Windows, macOS and Linux.
+built for art and design students. For Windows; macOS and Linux versions are planned.
 
 *Cumadh* is Irish for shaping or forming. Until 2026-11-25 it was called *Cré* (clay); its
 `.cre` projects and `cre-*` settings files still open.
@@ -10,13 +10,15 @@ built for art and design students on Windows, macOS and Linux.
 
 **Beta (0.1.0).** Windows: download `Cumadh-0.1.0-x64.msi` from
 [Releases](https://github.com/Fiavaion/Cumadh/releases) (unsigned: see
-[Installing on Windows](docs/user/install-windows.md)). macOS and Linux: build from source for now.
+[Installing on Windows](docs/user/install-windows.md)). macOS and Linux: not available yet (the
+code does not yet build there).
 Remesh, Guide Curves and Auto UV are early-beta features and say so in the app.
 
 The planned feature set (milestones M0 to M6 in [docs/PRD.md](docs/PRD.md)) is implemented
-on `main`, and CI builds and tests it on Windows, macOS and Linux. Still open:
+on `main`, and CI builds and tests it on Windows. Still open:
 
-- the installer has not been run on a fresh Windows 11 lab image;
+- the installer has not yet been tested on a clean install of Windows 11;
+- the macOS and Linux builds fail to compile (CI, 2026-12-09) and are to be fixed;
 - the macOS app bundle has never been built or launched on a real Mac;
 - the Windows installer and the app are not code-signed;
 - no usability test with students has been held yet.

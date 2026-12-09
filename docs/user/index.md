@@ -33,8 +33,8 @@ you start Cumadh.
 ## Installing and moving from another program
 
 - [Installing on Windows](install-windows.md), including silent installs for lab machines.
-- [Installing on macOS](install-macos.md)
-- [Installing on Linux](install-linux.md)
+- [Installing on macOS](install-macos.md) (planned; not available yet)
+- [Installing on Linux](install-linux.md) (planned; not available yet)
 - [Bringing your work from another sculpting program](moving-from-another-program.md)
 
 Press **F1** in Cumadh at any time to open this guide.

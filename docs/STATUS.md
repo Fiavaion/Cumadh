@@ -2,6 +2,13 @@
 
 Short and current. Updated 2026-12-04 (remesh hand-test fixes: face count, crevice folds, thin-wall bridges; before: remesh rework R1 to R6; UI overhaul S1 to S6; human starters centred on x = 0; Qt's HarfBuzz on Windows).
 
+**2026-12-09: macOS and Linux marked not available (owner decision).** CI on `c88c206`: both
+fail to compile, under warnings Clang and GCC treat as errors and MSVC does not
+(`src/app/properties_dock.cpp:119` -Wshadow on macOS, `src/render/renderer.cpp:300` -Wextra on
+Linux; more are likely behind them). The README, the repo description, the release notes and the
+macOS and Linux install pages now say 0.1.0 is Windows only, those two planned. Fixing the builds
+is its own phase, not started. Windows CI and clang-format pass.
+
 **2026-12-09: Mudbox removed from public-facing text (owner decision).** README, CONTRIBUTING,
 the issue and PR templates, docs/user (the migration page is now `moving-from-another-program.md`,
 written for any program), the in-app tutorial, Help menu and tooltip text, and the hotkey page
