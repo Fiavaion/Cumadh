@@ -53,11 +53,11 @@
 <context>
     <name>cumadh::app::AutoUvDialog</name>
     <message>
-        <source>Auto UV</source>
+        <source>Auto UV (Beta)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Unwrap %1 automatically. Its UVs are replaced; Edit &gt; Undo puts them back.</source>
+        <source>&lt;b&gt;Early beta.&lt;/b&gt; Unwrap %1 automatically. Its UVs are replaced; check them in the UV Layout panel, and Edit &gt; Undo puts the old ones back.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -847,7 +847,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>The level the map was extracted against; maps from Mudbox and Cumadh are usually made on level 0</source>
+        <source>The level the map was extracted against; maps are usually made on level 0</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4027,15 +4027,11 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>&amp;Remesh…</source>
+        <source>&amp;Remesh (Beta)…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Rebuild the model as an all-quad base mesh with new levels that keep its detail</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>&amp;Guide Curves</source>
+        <source>Early beta: rebuild the model as an all-quad base mesh with new levels that keep its detail</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4043,7 +4039,11 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Draw curves on the model that the remesher&apos;s edge loops follow; hold Ctrl to erase curves</source>
+        <source>&amp;Guide Curves (Beta)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Early beta: draw curves on the model that the remesher&apos;s edge loops follow; hold Ctrl to erase curves</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4079,7 +4079,7 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>List every default key and where it matches Mudbox</source>
+        <source>List every default key</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -5676,6 +5676,14 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Remesh (Beta)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;Early beta.&lt;/b&gt; Check the new mesh before you sculpt on it: thin parts can come out rough. Edit &gt; Undo brings the old mesh back.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>The level whose surface is remeshed and whose detail the new levels take on</source>
         <translation type="unfinished"></translation>
     </message>
@@ -5768,19 +5776,23 @@ Use it for %3 instead, and remove it from %2?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>None: the new mesh only</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Automatic</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Subdivision levels rebuilt on the new base to carry the detail; automatic takes as many as the detail needs and the memory allows</source>
+        <source>Subdivision levels rebuilt on the new mesh to carry the finer detail. None keeps the new mesh at the target&apos;s quads; automatic takes as many as the detail needs and the memory allows</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The new mesh replaces the old one; Undo brings the old one back. It takes the source level&apos;s shape, and any levels rebuilt its finer detail, visible sculpt layers included (the layers themselves are not kept). The freeze mask is carried over. Paint is removed: the new mesh has no UVs.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Levels to &amp;rebuild:</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The new mesh replaces the old one; Undo brings the old one back. Its levels carry the source level&apos;s surface, visible sculpt layers included (the layers themselves are not kept). The freeze mask is carried over. Paint is removed: the new mesh has no UVs.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -6757,10 +6769,6 @@ Press Esc to cancel.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Hold &lt;b&gt;Alt&lt;/b&gt; and drag in the viewport: the &lt;b&gt;left&lt;/b&gt; button tumbles around the head, the &lt;b&gt;middle&lt;/b&gt; button tracks (pans) and the &lt;b&gt;right&lt;/b&gt; button dollies (zooms). The mouse wheel zooms too. Do all three.&lt;br&gt;&lt;br&gt;These are Mudbox&apos;s keys; other schemes are in Edit &gt; Preferences &gt; Interface.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Press &lt;b&gt;X&lt;/b&gt; to mirror strokes across the head&apos;s centre (Sculpt &gt; Mirror Mode &gt; X (World)). Then drag across one cheek: the other cheek changes too.&lt;br&gt;&lt;br&gt;Hold Ctrl to dig in, Shift to smooth.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -6781,10 +6789,6 @@ Press Esc to cancel.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Sculpt layers belong to a subdivision level, so work on level 1 or higher. In the &lt;b&gt;Layers&lt;/b&gt; panel (bottom right), click &lt;b&gt;New&lt;/b&gt; to add a sculpt layer. Sculpt a stroke on it, then change the layer&apos;s &lt;b&gt;Opacity&lt;/b&gt; (Mudbox&apos;s layer strength): the stroke fades in and out.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Choose the &lt;b&gt;Freeze&lt;/b&gt; brush (Sculpt &gt; Freeze, or on the Sculpt Tools tab) and paint over the nose. Frozen areas are tinted blue and striped, and no brush moves them.&lt;br&gt;&lt;br&gt;Hold Ctrl to unfreeze. Mesh &gt; Freeze has Invert Freeze and Clear Freeze.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -6793,7 +6797,15 @@ Press Esc to cancel.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>A short tour for Mudbox users. Do each step in the viewport and the panels; the tutorial moves on by itself. Skip any step you already know. The Windows menu opens any panel and arranges them; Stamps and Stencils are tabs of the tool tray, with a search box.</source>
+        <source>Hold &lt;b&gt;Alt&lt;/b&gt; and drag in the viewport: the &lt;b&gt;left&lt;/b&gt; button tumbles around the head, the &lt;b&gt;middle&lt;/b&gt; button tracks (pans) and the &lt;b&gt;right&lt;/b&gt; button dollies (zooms). The mouse wheel zooms too. Do all three.&lt;br&gt;&lt;br&gt;These are the default (Maya) keys; other schemes are in Edit &gt; Preferences &gt; Interface.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sculpt layers belong to a subdivision level, so work on level 1 or higher. In the &lt;b&gt;Layers&lt;/b&gt; panel (bottom right), click &lt;b&gt;New&lt;/b&gt; to add a sculpt layer. Sculpt a stroke on it, then change the layer&apos;s &lt;b&gt;Opacity&lt;/b&gt;: the stroke fades in and out.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A short tour of Cumadh. Do each step in the viewport and the panels; the tutorial moves on by itself. Skip any step you already know. The Windows menu opens any panel and arranges them; Stamps and Stencils are tabs of the tool tray, with a search box.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -6895,15 +6907,15 @@ Press Esc to cancel.</source>
 <context>
     <name>cumadh::app::UvController</name>
     <message>
-        <source>U&amp;V</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>&amp;Auto UV…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Unwrap the current object&apos;s UVs automatically, with seams where they show least, packed into UDIM tiles</source>
+        <source>U&amp;V (Beta)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Early beta: unwrap the current object&apos;s UVs automatically, with seams where they show least, packed into UDIM tiles</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

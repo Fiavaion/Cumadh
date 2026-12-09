@@ -17,6 +17,6 @@
 
 - [ ] `src/core`, `sculpt`, `bake`, `remesh` and `uv` still build without Qt or Vulkan
 - [ ] Mesh edits go through the undo system
-- [ ] Behaviour that mirrors Mudbox cites its section of `docs/MUDBOX_PARITY.md`
+- [ ] Behaviour the spec covers cites its section of `docs/MUDBOX_PARITY.md`
 - [ ] No new dependency, or it was agreed in an issue first
 - [ ] Nothing here comes from Autodesk or Maxon code, assets or documentation

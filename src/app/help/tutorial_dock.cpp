@@ -45,7 +45,8 @@ QString TutorialDock::stepInstructions(Step step) {
     case Step::Navigate:
         return tr("Hold <b>Alt</b> and drag in the viewport: the <b>left</b> button tumbles around the head, "
                   "the <b>middle</b> button tracks (pans) and the <b>right</b> button dollies (zooms). The "
-                  "mouse wheel zooms too. Do all three.<br><br>These are Mudbox's keys; other schemes are in "
+                  "mouse wheel zooms too. Do all three.<br><br>These are the default (Maya) keys; other "
+                  "schemes are in "
                   "Edit > Preferences > Interface.");
     case Step::Brush:
         return tr(
@@ -70,7 +71,7 @@ QString TutorialDock::stepInstructions(Step step) {
             "Sculpt layers belong to a subdivision level, so work on level 1 or higher. In the "
             "<b>Layers</b> panel (bottom right), click <b>New</b> to add a sculpt layer. Sculpt a stroke on "
             "it, then "
-            "change the layer's <b>Opacity</b> (Mudbox's layer strength): the stroke fades in and out.");
+            "change the layer's <b>Opacity</b>: the stroke fades in and out.");
     case Step::Freeze:
         return tr("Choose the <b>Freeze</b> brush (Sculpt > Freeze, or on the Sculpt Tools tab) and paint "
                   "over the nose. Frozen areas are tinted blue and striped, and no brush moves them.<br><br>"
@@ -92,7 +93,7 @@ TutorialDock::TutorialDock(TutorialController* controller, QWidget* parent)
     setObjectName(QStringLiteral("dock.tutorial"));
 
     auto* contents = new QWidget;
-    m_intro = new QLabel(tr("A short tour for Mudbox users. Do each step in the viewport and the panels; the "
+    m_intro = new QLabel(tr("A short tour of Cumadh. Do each step in the viewport and the panels; the "
                             "tutorial moves on by itself. Skip any step you already know. The Windows menu "
                             "opens any panel and arranges them; Stamps and Stencils are tabs of the tool "
                             "tray, with a search box."),

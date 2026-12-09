@@ -2,8 +2,6 @@
 
 [Back to the guide](index.md)
 
-Mudbox has no remesher or automatic UV tool; these are Cumadh's own.
-
 **Early beta.** Remesh, Guide Curves and Auto UV are early beta features, marked **(Beta)**
 in the Mesh menu. They work, but some models come out with rough spots: thin parts such as
 an ear lobe or the bone of a skull, and folds where the surface turns sharply. Check the result

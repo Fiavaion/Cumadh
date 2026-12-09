@@ -85,14 +85,14 @@ where the chosen layout has it. The panels are as you left them the next time Cu
 **Windows > Layout > Sculpting** and **Painting** are made by Cumadh, so they never go out of
 date. **Save Layout as Custom** keeps the arrangement you have now; **Custom** brings it back.
 
-The tabs of the tool tray share one place, like Mudbox's tool trays: when the viewport has
+The tabs of the tool tray share one place: when the viewport has
 the keyboard focus (click in it), `Tab` brings the other one to the front (**View > Next Tool
 Tray**). In panels and dialogs `Tab` moves the keyboard focus as usual; from the viewport,
 `Ctrl+Tab` moves it to the panels and `Shift+Tab` back.
 
 ## Moving around the model
 
-Cumadh uses Mudbox's navigation by default (the Maya scheme):
+Cumadh uses the Maya navigation scheme by default:
 
 | Do this | To |
 |---|---|

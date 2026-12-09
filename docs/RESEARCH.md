@@ -144,7 +144,7 @@ Pressure → size/strength mapping is per-brush with editable curves, as in Mudb
 - Maps: EXR (32f), TIFF (16/32), PNG (8/16), Ptex.
 - Mudbox `.mud`: not importable. No public specification or reader exists and reverse
   engineering is excluded; migration goes through OBJ/FBX and images (ADR-029,
-  `docs/user/migrating-from-mudbox.md`).
+  `docs/user/moving-from-another-program.md`).
 
 ### 3.10 Text-to-tileable-texture via ComfyUI (M10 input, researched 2026-10-03)
 Not verified against a running server; web facts from docs and community sources.

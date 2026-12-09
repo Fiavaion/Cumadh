@@ -4,11 +4,12 @@
 // bindings so that it cannot drift from them (PRD M6 "Full hotkey parity table with Mudbox",
 // MUDBOX_PARITY §8). `cumadh --write-hotkeys-doc <file>` writes it; the ctest
 // cumadh_hotkeys_doc_is_current fails when the committed page differs from what the app would
-// write (cmake/CheckHotkeysDoc.cmake), and says how to regenerate it.
+// write (cmake/CheckHotkeysDoc.cmake), and says how to regenerate it. Writing fails while a
+// default key differs from MUDBOX_PARITY §8, so the same test guards parity.
 //
 // The page lists the mouse and held keys (fixed in the stroke and navigation code, not in
-// the hotkey table), then every command with a default key, grouped by menu, with a column
-// saying whether it matches Mudbox's default (§8), then the commands without a default key,
+// the hotkey table), then every command with a default key, grouped by menu, then the commands
+// without a default key,
 // then how Tab shares the viewport with the keyboard focus. It is English, like the rest of
 // the guide (docs/user is English-only for now, TD-041).
 

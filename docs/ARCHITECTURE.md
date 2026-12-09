@@ -2603,7 +2603,7 @@ layouts and the signing set-up are hard to change once machines have the app. Co
 `MoltenVK_icd.json`, `qt.conf`, `cumadh.icns`), `packaging/linux/` (`cumadh.desktop`, `cumadh-mime.xml`,
 `qt.conf`, `cumadh.png`), `tools/package_macos.sh`, `tools/package_linux.sh`, `tools/gen_icon.py`,
 `src/platform/vulkan_environment_apple.cpp`, `src/app/alpha_shelf.cpp`; user documentation
-`docs/user/install-macos.md`, `docs/user/install-linux.md`, `docs/user/migrating-from-mudbox.md`.
+`docs/user/install-macos.md`, `docs/user/install-linux.md`, `docs/user/moving-from-another-program.md`.
 
 - **One install tree per platform, from `cmake --install`,** as on Windows (ADR-027): Windows
   flat (unchanged, its staged file list identical), macOS a `Cumadh.app` bundle, Linux an FHS tree
@@ -2670,7 +2670,7 @@ layouts and the signing set-up are hard to change once machines have the app. Co
   distribution packages (a store runtime or per-distribution work; the PRD names AppImage).
 - **No `.mud` import.** `.mud` is Mudbox's undocumented binary format: Autodesk publishes no
   specification and no SDK reads it, and no open-source reader exists, so the only route would be
-  reverse engineering, which CLAUDE.md excludes. Instead `docs/user/migrating-from-mudbox.md`
+  reverse engineering, which CLAUDE.md excludes. Instead `docs/user/moving-from-another-program.md`
   documents the path through files both programs read, limited to what Cumadh does today: import the
   highest level as OBJ (keeps shape, UVs and so the textures, which load into material channels
   as EXR/TIFF/PNG), or import it and Remesh with levels rebuilt (levels back; new topology and

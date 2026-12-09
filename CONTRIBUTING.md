@@ -36,13 +36,13 @@ not by tests alone.
   not go in `core`, and UI state does not go in `sculpt`.
 - **Mesh edits go through the undo system** (`core/undo`); the UI never writes vertices
   directly.
-- **Mudbox parity:** behaviour that mirrors Mudbox cites the section of
-  [docs/MUDBOX_PARITY.md](docs/MUDBOX_PARITY.md) it implements, in a comment.
+- **Behaviour spec:** behaviour the spec in [docs/MUDBOX_PARITY.md](docs/MUDBOX_PARITY.md)
+  describes cites the section it implements, in a comment.
 - **Files stay under about 800 lines.**
 - **Dependencies:** ask in an issue first. Only MIT, BSD, Apache-2.0, MPL-2.0 or
   dynamically linked LGPL libraries are accepted; GPL is not.
 - **No Autodesk or Maxon material:** no code, assets, icons, shaders or documentation text
-  from Mudbox or ZBrush, and nothing obtained by reverse-engineering their binaries.
+  from their programs, and nothing obtained by reverse-engineering their binaries.
   Behavioural parity comes from using the programs and reading public documentation.
 
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains the module layout and the reasons

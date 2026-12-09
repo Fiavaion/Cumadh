@@ -13,7 +13,6 @@
 #include <QStringList>
 
 #include <algorithm>
-#include <map>
 #include <string>
 #include <vector>
 
@@ -23,7 +22,9 @@
 namespace cumadh::app {
 namespace {
 
-// MUDBOX_PARITY §8, row by row: the command that implements each key and Mudbox's default.
+// MUDBOX_PARITY §8, row by row: the command that implements each key and its parity default.
+// The page does not print the comparison; writeHotkeySheet refuses to write while a default
+// differs, so the doc test (cumadh_hotkeys_doc_is_current) still guards parity.
 struct ParityKey {
     const char* id;
     const char* mudbox; // normalised portable text
@@ -129,7 +130,6 @@ struct Row {
     QString key;
     QString command;
     QString menu;
-    QString mudbox;
 };
 
 // Commands without a key, under one menu path ("Mesh > UV > Protect").
@@ -152,21 +152,16 @@ QString tableRow(const QStringList& cells) {
 void navigationTables(QString& out) {
     out += QStringLiteral("## Navigation\n\n");
     out += QStringLiteral(
-        "Preferences > Interface chooses the navigation scheme. Maya is the default and works as "
-        "in Mudbox. The tables are each built-in scheme's mouse bindings.\n\n");
+        "Preferences > Interface chooses the navigation scheme. Maya is the default. The tables are "
+        "each built-in scheme's mouse bindings.\n\n");
     for (const input::NavigationScheme& scheme : input::builtinSchemes()) {
         const bool maya = scheme.id == input::kDefaultSchemeId;
         out += QStringLiteral("### %1%2\n\n")
                    .arg(QString::fromStdString(scheme.name), maya ? QStringLiteral(" (default)") : QString());
-        out += maya ? tableRow({QStringLiteral("Mouse"), QStringLiteral("Does"), QStringLiteral("Mudbox")})
-                    : tableRow({QStringLiteral("Mouse"), QStringLiteral("Does")});
-        out += maya ? QStringLiteral("|---|---|---|\n") : QStringLiteral("|---|---|\n");
+        out += tableRow({QStringLiteral("Mouse"), QStringLiteral("Does")});
+        out += QStringLiteral("|---|---|\n");
         for (const input::NavBinding& binding : scheme.bindings) {
-            QStringList cells = {code(describeNavInput(binding)), describeNavAction(binding.action)};
-            if (maya) {
-                cells << QStringLiteral("Same");
-            }
-            out += tableRow(cells);
+            out += tableRow({code(describeNavInput(binding)), describeNavAction(binding.action)});
         }
         out += QLatin1Char('\n');
     }
@@ -175,19 +170,17 @@ void navigationTables(QString& out) {
 void heldKeysTable(QString& out) {
     // Fixed in the stroke code (app/stroke_controller.h), not in the hotkey table.
     out += QStringLiteral("## Held keys while sculpting\n\n");
-    out += tableRow({QStringLiteral("Hold"), QStringLiteral("Does"), QStringLiteral("Mudbox")});
-    out += QStringLiteral("|---|---|---|\n");
-    out += tableRow({code(QStringLiteral("Shift")), QStringLiteral("Smooth with any sculpt brush"),
-                     QStringLiteral("Same")});
+    out += tableRow({QStringLiteral("Hold"), QStringLiteral("Does")});
+    out += QStringLiteral("|---|---|\n");
+    out += tableRow({code(QStringLiteral("Shift")), QStringLiteral("Smooth with any sculpt brush")});
     out += tableRow({code(QStringLiteral("Ctrl")),
-                     QStringLiteral("Invert the brush (dig in instead of raising; unfreeze with Freeze)"),
-                     QStringLiteral("Same")});
+                     QStringLiteral("Invert the brush (dig in instead of raising; unfreeze with Freeze)")});
     out += tableRow({code(QStringLiteral("Ctrl")) + QStringLiteral(" + middle drag"),
-                     QStringLiteral("Change the brush size"), QStringLiteral("Same")});
+                     QStringLiteral("Change the brush size")});
     out += tableRow({code(QStringLiteral("Ctrl")) + QStringLiteral(" + right drag"),
-                     QStringLiteral("Change the brush strength"), QStringLiteral("Same")});
+                     QStringLiteral("Change the brush strength")});
     out += tableRow({code(QStringLiteral("Alt")) + QStringLiteral(" during a stroke"),
-                     QStringLiteral("End the stroke and navigate"), QStringLiteral("Same")});
+                     QStringLiteral("End the stroke and navigate")});
     out += QLatin1Char('\n');
 }
 
@@ -197,10 +190,6 @@ QStringList menuPathOf(const QAction* action) { return placeOf(action).path; }
 
 QString hotkeySheetMarkdown(const HotkeyManager& hotkeys) {
     const input::HotkeyMap& map = hotkeys.map();
-    std::map<std::string, std::string> mudboxKey;
-    for (const ParityKey& parity : kParity) {
-        mudboxKey[parity.id] = parity.mudbox;
-    }
 
     std::vector<Group> groups;
     const auto groupFor = [&groups](const MenuPlace& place) -> Group& {
@@ -236,13 +225,7 @@ QString hotkeySheetMarkdown(const HotkeyManager& hotkeys) {
             }
             continue;
         }
-        QString mudbox = QStringLiteral("Not in Mudbox");
-        if (const auto it = mudboxKey.find(id); it != mudboxKey.end()) {
-            mudbox = shortcut == input::normalizeShortcut(it->second)
-                         ? QStringLiteral("Same")
-                         : QStringLiteral("Mudbox: ") + code(QString::fromStdString(it->second));
-        }
-        group.keyed.push_back({key, name, menu, mudbox});
+        group.keyed.push_back({key, name, menu});
     }
     std::stable_sort(groups.begin(), groups.end(),
                      [](const Group& a, const Group& b) { return a.barIndex < b.barIndex; });
@@ -255,8 +238,7 @@ QString hotkeySheetMarkdown(const HotkeyManager& hotkeys) {
         "page and the app disagree. -->\n\n");
     out += QStringLiteral(
         "Cumadh's default keys. Every key can be changed in Edit > Preferences > Hotkeys, and the "
-        "set exported and imported as a file. The **Mudbox** column says whether a key "
-        "matches Mudbox's default.\n\n");
+        "set exported and imported as a file.\n\n");
     out += QStringLiteral("- `Num+1` is 1 on the numeric keypad; `PgUp` and `PgDown` are Page Up and Page "
                           "Down.\n");
     out += QStringLiteral("- On a Mac, `Ctrl` in these tables is the Command key.\n");
@@ -271,12 +253,10 @@ QString hotkeySheetMarkdown(const HotkeyManager& hotkeys) {
             continue;
         }
         out += QStringLiteral("### %1\n\n").arg(group.title);
-        out += tableRow({QStringLiteral("Key"), QStringLiteral("Command"), QStringLiteral("Menu"),
-                         QStringLiteral("Mudbox")});
-        out += QStringLiteral("|---|---|---|---|\n");
+        out += tableRow({QStringLiteral("Key"), QStringLiteral("Command"), QStringLiteral("Menu")});
+        out += QStringLiteral("|---|---|---|\n");
         for (const Row& row : group.keyed) {
-            out += tableRow(
-                {row.key, row.command, row.menu.isEmpty() ? QStringLiteral("-") : row.menu, row.mudbox});
+            out += tableRow({row.key, row.command, row.menu.isEmpty() ? QStringLiteral("-") : row.menu});
         }
         out += QLatin1Char('\n');
     }
@@ -294,8 +274,8 @@ QString hotkeySheetMarkdown(const HotkeyManager& hotkeys) {
 
     out += QStringLiteral("## Tab and the keyboard focus\n\n");
     out += QStringLiteral(
-        "- In the viewport, `Tab` brings the next tool tray (Sculpt Tools, Paint Tools) to the front, as in "
-        "Mudbox. Paint Mode is `P`.\n"
+        "- In the viewport, `Tab` brings the next tool tray (Sculpt Tools, Paint Tools) to the front. "
+        "Paint Mode is `P`.\n"
         "- In panels and dialogs, `Tab` and `Shift+Tab` move the keyboard focus. From the viewport, "
         "`Ctrl+Tab` moves it to the panels and `Shift+Tab` back.\n"
         "- A focused button, slider or list in a panel keeps only the keys that work it (`Space`, `Enter`, "
@@ -305,6 +285,22 @@ QString hotkeySheetMarkdown(const HotkeyManager& hotkeys) {
 }
 
 bool writeHotkeySheet(const HotkeyManager& hotkeys, const QString& path, QString* error) {
+    QStringList drifted;
+    for (const ParityKey& parity : kParity) {
+        const std::string actual = hotkeys.map().defaultShortcut(parity.id);
+        if (actual != input::normalizeShortcut(parity.mudbox)) {
+            drifted << QStringLiteral("%1 is \"%2\", not %3")
+                           .arg(QString::fromUtf8(parity.id), QString::fromStdString(actual),
+                                QString::fromUtf8(parity.mudbox));
+        }
+    }
+    if (!drifted.isEmpty()) {
+        if (error != nullptr) {
+            *error = QStringLiteral("default keys differ from MUDBOX_PARITY §8: ") +
+                     drifted.join(QStringLiteral("; "));
+        }
+        return false;
+    }
     QFile file(path);
     if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
         if (error != nullptr) {

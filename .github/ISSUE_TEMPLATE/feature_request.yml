@@ -7,7 +7,7 @@ body:
       value: |
         The scope up to the first release is fixed in
         [docs/PRD.md](https://github.com/Fiavaion/Cumadh/blob/main/docs/PRD.md)
-        (milestones M0 to M6: Mudbox parity, quad remeshing and automatic UVs). Requests
+        (milestones M0 to M6: sculpting, painting and maps, quad remeshing and automatic UVs). Requests
         outside it are welcome, but they are likely to wait until after that release.
   - type: textarea
     id: problem
@@ -26,12 +26,12 @@ body:
   - type: dropdown
     id: parity
     attributes:
-      label: Does Mudbox do this
+      label: Do other sculpting programs do this
       description: >-
-        Behaviour Mudbox has and Cumadh lacks is a parity gap, which is in scope. Please
-        describe it in your own words; do not paste Autodesk documentation.
+        A common sculpting feature that Cumadh lacks is likely in scope. Please describe it
+        in your own words; do not paste another program's documentation.
       options:
-        - "Yes, Mudbox does this"
+        - "Yes, other programs do this"
         - "No, this is new"
         - "I don't know"
     validations:

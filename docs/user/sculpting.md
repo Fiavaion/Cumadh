@@ -46,8 +46,8 @@ status bar always names the brush, stamp, stencil and mirror in use.
 - **Size** is the brush radius in screen pixels; **Strength** runs from 0 to 100.
 - Use the sliders in the Brush section of Properties, or press **B** (size) or **M**
   (strength) and then drag left or right in the viewport.
-- **Ctrl** + middle drag changes the size and **Ctrl** + right drag the strength, as in
-  Mudbox (when your navigation scheme does not use those buttons).
+- **Ctrl** + middle drag changes the size and **Ctrl** + right drag the strength
+  (when your navigation scheme does not use those buttons).
 - Each brush remembers its own size and strength.
 - Press **Shift+Space** (**Sculpt > Quick Brush Settings**) for a small window at the pointer
   (or in the middle of the viewport when the pointer is elsewhere) with the brush's **Size**,

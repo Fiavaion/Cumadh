@@ -1,8 +1,7 @@
 # Cumadh
 
-Free, open-source digital sculpting. A from-scratch replacement for the discontinued
-Autodesk Mudbox, with a quad remesher and automatic UV unwrapping, built for art and
-design students on Windows, macOS and Linux.
+Free, open-source digital sculpting, with a quad remesher and automatic UV unwrapping,
+built for art and design students on Windows, macOS and Linux.
 
 *Cumadh* is Irish for shaping or forming. Until 2026-11-25 it was called *Cré* (clay); its
 `.cre` projects and `cre-*` settings files still open.
@@ -28,7 +27,7 @@ you care about.
 
 ## What it does
 
-- **Sculpting:** Mudbox-style brushes with falloff curves, stamps and stencils, mirror and
+- **Sculpting:** brushes with falloff curves, stamps and stencils, mirror and
   topological symmetry, freezing, and pressure-sensitive tablet input.
 - **Subdivision levels and sculpt layers:** Catmull-Clark multiresolution (OpenSubdiv), with
   layers you can blend and toggle.
@@ -41,7 +40,7 @@ you care about.
   import; OBJ and FBX export.
 
 The user guide starts at [docs/user/index.md](docs/user/index.md). If you are coming from
-Mudbox, see [Moving your work from Mudbox](docs/user/migrating-from-mudbox.md).
+another sculpting program, see [Bringing your work from another sculpting program](docs/user/moving-from-another-program.md).
 
 ## System requirements
 
@@ -90,7 +89,6 @@ install pages of the user guide: [Windows](docs/user/install-windows.md),
 | [docs/user/](docs/user/index.md) | The user guide (also opened by F1 in the app) |
 | [docs/PRD.md](docs/PRD.md) | Vision, scope, binding decisions, milestones with acceptance criteria |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Module layout, data model, threading, rendering, file format, decision records |
-| [docs/MUDBOX_PARITY.md](docs/MUDBOX_PARITY.md) | What behavioural parity with the final Mudbox release means |
 | [docs/RESEARCH.md](docs/RESEARCH.md) | Prior art, library survey, licences |
 | [docs/STATUS.md](docs/STATUS.md) | What works, what is broken, what is next |
 | [CLAUDE.md](CLAUDE.md) | Working rules for AI coding agents; much of Cumadh is written with Claude Code |
@@ -107,5 +105,4 @@ Apache-2.0; see [LICENSE](LICENSE). Cumadh has no GPL dependencies
 [third_party/](third_party/) (QuadriFlow, ufbx, xatlas) keep their own licence files.
 
 Cumadh is an independent project. It is not affiliated with or endorsed by Autodesk or
-Maxon, and contains none of their code or assets. Mudbox is a trademark of Autodesk, Inc.;
-ZBrush is a trademark of Maxon Computer GmbH.
+Maxon, and contains none of their code or assets. ZBrush is a trademark of Maxon Computer GmbH.

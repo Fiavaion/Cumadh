@@ -36,7 +36,7 @@ Saving and opening large projects shows a progress window. Keep projects in your
   not change.
 
 To bake detail into texture maps instead, see [Extracting maps](map-extraction.md). To move
-work from Mudbox, see [Moving your work from Mudbox](migrating-from-mudbox.md).
+work from another sculpting program, see [Bringing your work from another sculpting program](moving-from-another-program.md).
 
 ## Autosave and crash recovery
 

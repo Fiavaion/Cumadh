@@ -2,6 +2,14 @@
 
 Short and current. Updated 2026-12-04 (remesh hand-test fixes: face count, crevice folds, thin-wall bridges; before: remesh rework R1 to R6; UI overhaul S1 to S6; human starters centred on x = 0; Qt's HarfBuzz on Windows).
 
+**2026-12-09: Mudbox removed from public-facing text (owner decision).** README, CONTRIBUTING,
+the issue and PR templates, docs/user (the migration page is now `moving-from-another-program.md`,
+written for any program), the in-app tutorial, Help menu and tooltip text, and the hotkey page
+(no comparison column; `writeHotkeySheet` now refuses to write while a default key differs from
+MUDBOX_PARITY §8, so `cumadh_hotkeys_doc_is_current` still guards parity). The release notes and
+repo description were edited on GitHub. Code comments, the internal specs and git history keep the
+name. The MSI is rebuilt and the release download replaced (its app text changed).
+
 **2026-12-09: 0.1.0 beta released (owner decision).** Version 0.1.0 (`50bc232`); `origin/main`'s
 `.gitignore` sweep (`c87c302`) merged, not rebased, so the hashes above stay valid; `main` pushed;
 GitHub release `v0.1.0` (a full release, the beta; owner decision) on `50bc232` with `Cumadh-0.1.0-x64.msi` (SHA-256 `2563441E...EFB93`,

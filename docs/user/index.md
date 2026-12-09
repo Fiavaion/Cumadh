@@ -1,8 +1,7 @@
 # Cumadh User Guide
 
-Cumadh is a free, open-source digital sculpting program. If you have used Mudbox, most of it
-will feel familiar: the same navigation, the same brushes, subdivision levels, sculpt and
-paint layers, stamps, stencils and map extraction. Cumadh adds a quad remesher and automatic UV
+Cumadh is a free, open-source digital sculpting program: brushes, subdivision levels, sculpt
+and paint layers, stamps, stencils and map extraction, with a quad remesher and automatic UV
 unwrapping.
 
 New to Cumadh? Start with the tutorial: **Help > Start Tutorial** opens a practice head and a
@@ -28,14 +27,14 @@ you start Cumadh.
   autosave and crash recovery.
 - [Preferences](preferences.md): navigation schemes, hotkeys, tablet settings, what Cumadh remembers
   and where it keeps your settings.
-- [Hotkeys](hotkeys.md): every default key, and where it matches Mudbox.
+- [Hotkeys](hotkeys.md): every default key.
 - [Troubleshooting](troubleshooting.md): graphics drivers, tablets, log files.
 
-## Installing and moving from Mudbox
+## Installing and moving from another program
 
 - [Installing on Windows](install-windows.md), including silent installs for lab machines.
 - [Installing on macOS](install-macos.md)
 - [Installing on Linux](install-linux.md)
-- [Moving your work from Mudbox](migrating-from-mudbox.md)
+- [Bringing your work from another sculpting program](moving-from-another-program.md)
 
 Press **F1** in Cumadh at any time to open this guide.

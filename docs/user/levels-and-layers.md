@@ -32,7 +32,7 @@ In the **Layers** panel (or **Mesh > Sculpt Layers**):
 
 - **New** adds an empty layer on top. Strokes go to the current (highlighted) layer. The first
   row, **Base (no layer)**, sends strokes to the level itself.
-- **Opacity** fades a layer from -100 % to 100 %. In Mudbox this is the layer's strength.
+- **Opacity** fades a layer from -100 % to 100 %.
   Negative values turn the layer's effect inside out.
 - **Visible** hides or shows a layer; **Locked** stops strokes from changing it.
 - **Duplicate**, **Move Up**, **Move Down**, **Merge Down** (into the layer below, or into the

@@ -8,7 +8,7 @@ apply when you click **OK**.
 
 ## Interface
 
-- **Navigation scheme**: **Maya** (the default, as in Mudbox), **ZBrush** or **Blender**. The
+- **Navigation scheme**: **Maya** (the default), **ZBrush** or **Blender**. The
   text under the list shows the chosen scheme's mouse buttons; the [Hotkeys](hotkeys.md) page
   lists all three.
 - **Tumble on object**: clicking with the scheme's pivot button (Maya: `Alt` + middle click)
@@ -66,8 +66,8 @@ same.
 **Length units**: **Centimetres** (the default), **Millimetres**, **Metres** or **Inches**, for the
 lengths Cumadh shows and you type: the near and far clipping planes in the Camera panel, and the
 search, occlusion and cavity distances in Extract Texture Maps. One unit of your model is one
-centimetre, as in Mudbox and Maya and in the FBX files Cumadh exports; the setting changes only how
-lengths are shown, never your model or its files. Brush sizes are in screen pixels, as in Mudbox.
+centimetre, as in Maya and in the FBX files Cumadh exports; the setting changes only how
+lengths are shown, never your model or its files. Brush sizes are in screen pixels.
 
 ## Where Cumadh keeps your settings
 

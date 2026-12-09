@@ -119,7 +119,7 @@ DisplacementImportDialog::DisplacementImportDialog(const QString& objectName, st
     m_baseLevel = new QSpinBox(this);
     m_baseLevel->setRange(0, static_cast<int>(levels) - 2);
     m_baseLevel->setAccessibleName(tr("Level the map was made on"));
-    m_baseLevel->setToolTip(tr("The level the map was extracted against; maps from Mudbox and Cumadh are "
+    m_baseLevel->setToolTip(tr("The level the map was extracted against; maps are "
                                "usually made on level 0"));
 
     m_level = new QSpinBox(this);

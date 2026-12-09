@@ -2,7 +2,7 @@
 
 // Mesh > Import Displacement Map as Layer… (MUDBOX_PARITY §6 "Vector displacement
 // round-trip: Mudbox's 'Displacement Map -> Sculpt Layer' import applies a scalar/vector
-// map back to a level as a new layer"; ADR-031; docs/user/migrating-from-mudbox.md).
+// map back to a level as a new layer"; ADR-031; docs/user/moving-from-another-program.md).
 //
 // The dialog (displacement_import_dialog.h) for the current object, then a background job
 // with progress and Cancel (background_job.h): the map's tiles are read within a memory
