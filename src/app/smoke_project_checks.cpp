@@ -43,8 +43,13 @@ QString closeOpenFailureBox(QWidget* window, const QString& plainWords) {
     if (box == nullptr || !box->isVisible()) {
         return QStringLiteral("no \"Could not open project\" box was shown");
     }
+    // Qt drops a message box's title where the platform's guidelines say alerts have none
+    // (macOS): ask Qt rather than naming platforms here.
+    QMessageBox probe;
+    probe.setWindowTitle(QStringLiteral("title"));
+    const bool titlesKept = !probe.windowTitle().isEmpty();
     QString problem;
-    if (box->windowTitle() != QStringLiteral("Could not open project")) {
+    if (titlesKept && box->windowTitle() != QStringLiteral("Could not open project")) {
         problem = QStringLiteral("the box is titled \"%1\"").arg(box->windowTitle());
     } else if (!box->informativeText().contains(plainWords)) {
         problem = QStringLiteral("the box does not say \"%1\": %2").arg(plainWords, box->informativeText());

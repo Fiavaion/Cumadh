@@ -19,8 +19,10 @@ else()
 endif()
 if(APPLE)
   set(vulkan_environment_source vulkan_environment_apple.cpp)
+  set(viewport_surface_source viewport_surface_apple.mm)
 else()
   set(vulkan_environment_source vulkan_environment_other.cpp)
+  set(viewport_surface_source viewport_surface_other.cpp)
 endif()
 
 add_library(cumadh_platform STATIC
@@ -54,9 +56,17 @@ endif()
 add_library(cumadh_platform_gui STATIC
   tablet_api.h
   tablet_api_common.cpp
-  ${tablet_api_source})
+  ${tablet_api_source}
+  viewport_surface.h
+  ${viewport_surface_source})
 
 target_include_directories(cumadh_platform_gui PUBLIC "${PROJECT_SOURCE_DIR}/src")
 target_compile_features(cumadh_platform_gui PUBLIC cxx_std_20)
-target_link_libraries(cumadh_platform_gui PRIVATE Qt6::Gui Qt6::GuiPrivate)
+target_link_libraries(cumadh_platform_gui PUBLIC Vulkan::Headers PRIVATE Qt6::Gui Qt6::GuiPrivate)
 cumadh_set_warnings(cumadh_platform_gui)
+if(APPLE)
+  # The viewport's own CAMetalLayer (viewport_surface.h, ADR-036). AppKit and QuartzCore are
+  # part of macOS, so no new dependency.
+  set_source_files_properties(viewport_surface_apple.mm PROPERTIES COMPILE_OPTIONS -fobjc-arc)
+  target_link_libraries(cumadh_platform_gui PRIVATE "-framework AppKit" "-framework QuartzCore")
+endif()

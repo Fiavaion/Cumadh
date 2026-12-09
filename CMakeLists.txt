@@ -5,6 +5,13 @@ project(cumadh
   DESCRIPTION "Cumadh: free, open-source digital sculpting"
   LANGUAGES CXX)
 
+# macOS: the viewport's Metal layer (src/platform/viewport_surface_apple.mm, ADR-036) is
+# Objective-C++. Enabled here, the directory common to cumadh_platform_gui and the
+# application that links it.
+if(APPLE)
+  enable_language(OBJCXX)
+endif()
+
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)

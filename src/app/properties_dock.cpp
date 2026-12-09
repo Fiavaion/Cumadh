@@ -116,11 +116,11 @@ void PropertiesDock::keepMnemonicsWhenCollapsed() {
             connect(section, &CollapsibleSection::expandedChanged, shortcut,
                     [shortcut](bool expanded) { shortcut->setEnabled(!expanded); });
             connect(shortcut, &QShortcut::activated, this,
-                    [this, section, target = QPointer<QWidget>(target)] {
+                    [this, section, buddy = QPointer<QWidget>(target)] {
                         section->setExpanded(true);
-                        if (target != nullptr && target->isVisibleTo(section) && target->isEnabled()) {
-                            target->setFocus(Qt::ShortcutFocusReason);
-                            m_scroll->ensureWidgetVisible(target);
+                        if (buddy != nullptr && buddy->isVisibleTo(section) && buddy->isEnabled()) {
+                            buddy->setFocus(Qt::ShortcutFocusReason);
+                            m_scroll->ensureWidgetVisible(buddy);
                         } else {
                             section->header()->setFocus(
                                 Qt::ShortcutFocusReason); // its row is not shown in this mode

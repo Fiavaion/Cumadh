@@ -111,6 +111,10 @@ MaterialDock::MaterialDock(MaterialController* materials, LightingController* li
     textureButtons->addWidget(m_loadTexture);
     textureButtons->addWidget(m_clearTexture);
     m_form = new QFormLayout;
+    // Fields grow to the row's width, as in every Qt style but macOS's, which keeps them at their
+    // size hint: the wrapped label beside them asks for no width (QSizePolicy::Ignored), so on
+    // macOS it was 0 pixels wide and its text never showed.
+    m_form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
     // No mnemonics: Tab reaches every control (the letters are taken elsewhere in the window).
     auto* colourLabel = new QLabel(tr("Colour:"), contents);
     colourLabel->setBuddy(m_colour);

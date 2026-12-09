@@ -60,6 +60,10 @@ struct Scene;
 struct VertexPatch;
 } // namespace cumadh
 
+namespace cumadh::platform {
+class ViewportSurface;
+} // namespace cumadh::platform
+
 namespace cumadh::app {
 
 // A presented frame copied back to the CPU, decoded to RGB whatever the swapchain's
@@ -293,6 +297,9 @@ class VulkanViewport final : public QWindow {
     void onRenderFailure(RenderFailure failure, const QString& detail);
     void frameIfPending();
 
+    // The surface the render thread draws to (ADR-036); made with the thread, destroyed once
+    // it has been joined. Declared first so that it goes after the thread.
+    std::unique_ptr<platform::ViewportSurface> m_surface;
     std::unique_ptr<RenderThread> m_renderThread;
     // Shared with patch sinks on other threads: the running render thread, or null.
     struct PatchGate {

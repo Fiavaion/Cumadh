@@ -61,6 +61,12 @@ QSpinBox* spinBoxNamed(MainWindow* window, const QString& accessibleName) {
 } // namespace
 
 void checkMnemonicFocusInView(MainWindow* window, QStringList& notes, QStringList& failures) {
+    // Qt gives no mnemonics where the platform has none (macOS: QKeySequence::mnemonic is
+    // empty there), so there is nothing to reach: ask Qt rather than naming platforms here.
+    if (QKeySequence::mnemonic(QStringLiteral("&x")).isEmpty()) {
+        notes << QStringLiteral("mnemonics into scrolling panels: none on this platform");
+        return;
+    }
     const QSize savedSize = window->size();
     // Every Properties section expanded, so the collapsed ones' mnemonics (Alt+H String length,
     // Alt+Y Mirror type) are reached too; as they were afterwards.

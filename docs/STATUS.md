@@ -2,6 +2,23 @@
 
 Short and current. Updated 2026-12-04 (remesh hand-test fixes: face count, crevice folds, thin-wall bridges; before: remesh rework R1 to R6; UI overhaul S1 to S6; human starters centred on x = 0; Qt's HarfBuzz on Windows).
 
+**2026-12-09, later: the macOS build on a real Mac (branch `macos-build`, not pushed).** First
+build and run on a Mac (Apple M5 Pro, macOS 26.6.2, Xcode's AppleClang 21; Homebrew's
+`vulkan-loader` and `molten-vk` 1.4.2, `QT_VULKAN_LIB=/opt/homebrew/lib/libvulkan.1.dylib` in
+the build tree). Fixed: `0ca222a` the -Wshadow capture (the only compile error); `abde370` the
+head-fold test's premise checked on Windows only (macOS QuadriFlow leaves no fold at 19 000; the
+zero-fold check still runs); `b497419` **the viewport never drew on macOS** (ADR-036: MoltenVK's
+per-present `setNeedsDisplay` took Qt's `QMetalLayer` display lock on the render thread; the
+viewport now has its own `CAMetalLayer`); `54f7425` the Material and Lights form labels were
+0 px wide under the macOS style; `74084fb` smoke checks ask Qt for the platform's conventions (no
+mnemonics, alert titles or full Tab on macOS). Gate: `ctest --preset macos-clang-debug -LE bench`
+| `74084fb` | 795 of 797 pass; the two failures are TD-099 (dark-theme ticked check box 2.89:1,
+`cumadh_smoke_nav`) and TD-100 (Layers 3 rows at 1366 x 768, `cumadh_smoke_stamps`), both owner
+decisions. TD-035 narrowed: the bundle assembles and its smoke passes; the DMG needs the LunarG
+SDK's loader (Homebrew's is built for macOS 26). TD-082 and TD-092's timing tests passed on this
+Mac in the gate. Still open: the DMG, Developer ID signing and notarisation (owner's Apple
+account), Intel, the Linux `renderer.cpp:300` warning, the owner's pen-tablet check.
+
 **2026-12-09: macOS and Linux marked not available (owner decision).** CI on `c88c206`: both
 fail to compile, under warnings Clang and GCC treat as errors and MSVC does not
 (`src/app/properties_dock.cpp:119` -Wshadow on macOS, `src/render/renderer.cpp:300` -Wextra on

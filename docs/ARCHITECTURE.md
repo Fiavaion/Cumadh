@@ -268,6 +268,7 @@ ordinary `.cumadh` files written by the same writer.
 | ADR-032 | 2026-10-10 | Latency-oriented viewport pacing (amends ADR-006's "FIFO, present paces the frames"): MAILBOX presentation where the surface offers it (no tearing, present never blocks), FIFO otherwise, IMMEDIATE never by default; under MAILBOX the render thread paces itself to at most two frame starts per display refresh and draws nothing when nothing changed; one frame in flight while pen input is arriving (two otherwise); the newest patches, paint jobs, camera and cursor latched after the waits, right before recording; `--present-mode` and `--pace-hz` as test switches; `VK_KHR_present_wait` not used (it would help only the FIFO fallback, and MoltenVK lacks it) |
 | ADR-034 | 2026-12-02 | Auto UV "few seams" (fix request C-004; amends ADR-025): the default method cuts each piece into one chart along few, cheap seams (a cut graph from a maximum-cost dual spanning tree, a closed piece opened between its two farthest points, then cone cuts at the most squeezed points while they pay) and flattens it with LSCM then ARAP (Eigen SparseLU, `cumadh_uv_solver`); seams cost more on +Z-facing surface ("Keep seams off the front", on), less where attract is painted, more where protect is; a chart that still flips, overlaps or stretches past 1.5 gets xatlas's charts; painted density scales the flattening targets (xatlas charts: whole charts); xatlas's "Charts" stays a choice and is what the PRD M5 must tests; the packer now refuses a packing in which xatlas shrank a chart |
 | ADR-035 | 2026-12-03 | Viewport view modes and filters: a third shading mode, Flat (facet normals from screen-space derivatives, the clay colour and key light, in `mesh.frag`); five procedural matcaps (Clay keeps the old bytes); optional screen-space ambient occlusion and cavity, off by default, in every shading mode: with one on, the renderer splits its rendering into two scopes (surfaces, then overlays); the first also writes the interpolated view-space normal to a second colour attachment (A2B10G10R10, averaged by the MSAA resolve), and a compute pass between the scopes reads it and the sample-0 resolved depth (Alchemy-style obscurance; cavity from the normals' divergence over a scene-relative length) into an RGBA16F factor image, which a depth-tested full-screen composite multiplies into the surfaces before the overlays; images made at the first filtered frame and freed when the filters go off or with the targets; with the filters off the frame is recorded exactly as before |
+| ADR-036 | 2026-12-09 | macOS viewport surface: the viewport presents to a `CAMetalLayer` of Cumadh's own over Qt's content layer (`platform/viewport_surface.h`), not to Qt's `QMetalLayer`, whose display lock MoltenVK's per-present `setNeedsDisplay` took on the render thread and kept, so the window was never exposed; Windows and Linux keep Qt's surface |
 
 ADR-009 amended 2026-10-02 (M4 slice 1, TD-006): on dense levels BVH leaves are cut below a base face into *cells* (runs of a lower level's face descendants), so a leaf never exceeds 1024 faces.
 
@@ -3178,3 +3179,38 @@ steps `view-*` (`src/app/smoke_pbr_view_modes.cpp`). User guide: `docs/user/view
   separate blur pass (the composite's 4 x 4 gather matches the 4 x 4 pattern); `discard` in
   the composite (demote-to-helper, above). Not built: vertex-colour display (the mesh has no
   colour data), depth of field, and a status-line indicator.
+
+### ADR-036: macOS: the viewport draws to its own Metal layer
+
+**Status: accepted and implemented (2026-12-09), found on the first run on a real Mac (TD-035).**
+Code: `src/platform/viewport_surface.h`, `viewport_surface_apple.mm`,
+`viewport_surface_other.cpp`; `src/app/viewport/vulkan_viewport.cpp` (`startRendering`,
+`stopRendering`, `resizeEvent`, `event`).
+
+- **What happened.** On macOS, Qt 6.11 backs a `QSurface::VulkanSurface` window with a
+  `QMetalLayer`. It takes a recursive read-write lock for writing in `setNeedsDisplayInRect:`,
+  on whichever thread calls it, and the main thread's `displayLayer:` releases it after the
+  display cycle. Qt's update-request delivery only tries the lock for reading and, failing,
+  defers. MoltenVK 1.4.2 calls `setNeedsDisplay` on the surface's layer in every
+  `vkQueuePresentKHR` (`MVKSwapchain::setLayerNeedsDisplay`, for VK_KHR_incremental_present).
+  Cumadh presents on its render thread (ADR-006), so that thread took the lock and never
+  released it: every update request was deferred, the main thread's redraws timed out after
+  5 s ("Timed out waiting for display lock") and the viewport was never exposed. `--smoke`
+  passed only when the first present came after Qt's first display (a race); the GPU tests
+  timed out with no frames.
+- **Decision.** On macOS `platform::ViewportSurface` adds a plain `CAMetalLayer` as a sublayer
+  of the view's layer, above Qt's content layer, and makes the surface on it with
+  `vkCreateMetalSurfaceEXT` (Qt's instance already enables VK_EXT_metal_surface). MoltenVK's
+  `setNeedsDisplay` now reaches a layer without a lock; Qt's layer is displayed by the main
+  thread only, as Qt expects, so expose events and update requests flow. The layer's frame and
+  `contentsScale` are set from the window on every resize and pixel-ratio change, with implicit
+  animations off, not by autoresizing (Qt's container layer notes that drifting). Windows and
+  Linux keep `QVulkanInstance::surfaceForWindow`, which Qt owns.
+- **Lifetime.** The viewport makes the surface with the render thread and destroys it (surface,
+  then layer) only after the thread is joined; if the thread is stuck in the driver and is
+  detached (ADR-006 "Bounded waits"), the surface is leaked with it. `SurfaceAboutToBeDestroyed`
+  stops rendering first, so the surface goes before Qt's view.
+- **Rejected.** Presenting on the main thread (undoes ADR-006's frame pacing off the UI
+  thread); holding Qt's lock for reading around the present (the same thread then waits on
+  its own write lock in `setNeedsDisplayInRect:` for 5 s); `QT_MAC_NO_CONTAINER_LAYER` or
+  other Qt environment switches (none changes the content layer's class).

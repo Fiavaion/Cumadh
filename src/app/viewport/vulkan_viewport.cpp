@@ -5,6 +5,7 @@
 #include "core/mesh/mesh.h"
 #include "core/scene/navigation.h"
 #include "core/scene/scene.h"
+#include "platform/viewport_surface.h"
 
 #include <QExposeEvent>
 #include <QPlatformSurfaceEvent>
@@ -61,7 +62,12 @@ VulkanViewport::~VulkanViewport() { stopRendering(); }
 bool VulkanViewport::event(QEvent* event) {
     switch (event->type()) {
     case QEvent::UpdateRequest: scheduleFrame(); return true;
-    case QEvent::DevicePixelRatioChange: emit scaleChanged(); break;
+    case QEvent::DevicePixelRatioChange:
+        if (m_surface) {
+            m_surface->windowChanged();
+        }
+        emit scaleChanged();
+        break;
     case QEvent::PlatformSurface:
         // The swapchain must go before the surface Qt is about to destroy.
         if (static_cast<QPlatformSurfaceEvent*>(event)->surfaceEventType() ==
@@ -85,6 +91,9 @@ void VulkanViewport::exposeEvent(QExposeEvent*) {
 }
 
 void VulkanViewport::resizeEvent(QResizeEvent*) {
+    if (m_surface) {
+        m_surface->windowChanged(); // before the frame below picks up the new size
+    }
     frameIfPending();
     scheduleFrame();
 }
@@ -185,8 +194,10 @@ void VulkanViewport::startRendering() {
     if (m_renderThread || m_renderFailed || instance == nullptr) {
         return;
     }
-    const VkSurfaceKHR surface = QVulkanInstance::surfaceForWindow(this);
+    m_surface = std::make_unique<platform::ViewportSurface>(*this);
+    const VkSurfaceKHR surface = m_surface->surface();
     if (surface == VK_NULL_HANDLE) {
+        m_surface.reset();
         onRenderFailure(RenderFailure::Start, QStringLiteral("no Vulkan surface for the window"));
         return;
     }
@@ -259,12 +270,14 @@ void VulkanViewport::stopRendering() {
     }
     if (m_renderThread->stop()) {
         m_renderThread.reset(); // joined: the GPU is idle and the swapchain is gone
+        m_surface.reset();
         return;
     }
     // The thread is stuck in the driver and has been detached. It still uses the
     // RenderThread object, so that is leaked on purpose, with its device (ADR-006
     // "Bounded waits"). Do not start another on this window.
     static_cast<void>(m_renderThread.release());
+    static_cast<void>(m_surface.release()); // its swapchain may still be in use
     m_renderFailed = true;
 }
 

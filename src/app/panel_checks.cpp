@@ -9,9 +9,11 @@
 #include <QDockWidget>
 #include <QElapsedTimer>
 #include <QEventLoop>
+#include <QGuiApplication>
 #include <QKeyEvent>
 #include <QMainWindow>
 #include <QSet>
+#include <QStyleHints>
 
 #include <map>
 
@@ -99,6 +101,12 @@ void checkPanelKeyboard(MainWindow* window, QStringList& notes, QStringList& fai
     }
     QSet<QString> offScreen; // each widget reported once
     QStringList stops;
+    // Tab to every control, as Windows and Linux do. macOS stops only at text and list
+    // controls unless the user turns Keyboard Navigation on (Qt's TabFocusBehavior follows
+    // it); the ring checked here is Cumadh's own focus order, the same on each platform.
+    QStyleHints* hints = QGuiApplication::styleHints();
+    const Qt::TabFocusBehavior tabBehaviour = hints->tabFocusBehavior();
+    hints->setTabFocusBehavior(Qt::TabFocusAllControls);
     for (const PanelCommand& panel : kPanels) {
         QAction* action = window->hotkeys()->action(QString::fromLatin1(panel.action));
         auto* dock = window->findChild<QDockWidget*>(QString::fromLatin1(panel.dock));
@@ -151,6 +159,7 @@ void checkPanelKeyboard(MainWindow* window, QStringList& notes, QStringList& fai
                  "panels: every Windows panel command showed its panel in front with the focus inside; "
                  "Tab stops round the window from each: %1")
                  .arg(stops.join(QStringLiteral(", ")));
+    hints->setTabFocusBehavior(tabBehaviour);
 
     // Back as arranged (layout_presets.h): the same panels shown, Layers and Sculpt Tools in
     // front, the viewport focused.
