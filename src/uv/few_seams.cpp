@@ -82,6 +82,8 @@ struct Cutter {
     std::vector<std::vector<uint32_t>> vertexEdges;
     std::vector<double> weight; // per edge: length x cost multiplier
 
+    Cutter(const Mesh& m, const Adjacency& a, const FewSeamsInput& i) : mesh(m), adjacency(a), input(i) {}
+
     uint32_t other(uint32_t e, uint32_t v) const {
         return adjacency.edges[e].v0 == v ? adjacency.edges[e].v1 : adjacency.edges[e].v0;
     }
