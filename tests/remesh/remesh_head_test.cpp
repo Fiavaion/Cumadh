@@ -129,8 +129,12 @@ TEST_CASE("The tutorial head remeshes without a fold at targets that used to lea
         REQUIRE(result.ok);
         // The target still leaves QuadriFlow a fold to deal with: the untangling opened one,
         // or a seed retry was needed (since 2026-12-04 a retry can also correct the count,
-        // and the attempt kept may be one that never folded).
+        // and the attempt kept may be one that never folded). Checked on Windows only, where
+        // these targets were measured: on macOS (2026-12-09, AppleClang 21) target 19 000
+        // gives QuadriFlow no fold at all, so there is nothing to untangle.
+#ifdef _WIN32
         CHECK((result.report.untangledVertices > 0 || result.report.seedRetries > 0));
+#endif
         CHECK(foldedEdges(result.mesh->level(result.mesh->highestLevel())) == 0);
     }
 }
