@@ -2,23 +2,28 @@
 
 Short and current. Updated 2026-12-04 (remesh hand-test fixes: face count, crevice folds, thin-wall bridges; before: remesh rework R1 to R6; UI overhaul S1 to S6; human starters centred on x = 0; Qt's HarfBuzz on Windows).
 
-**2026-12-08/09: launch hardening (local, not pushed).** `e1fb5ee`: no build-machine path in
+**2026-12-09: unpushed commits re-authored (owner decision).** The 57 commits after `origin/main`
+carry the GitHub no-reply address instead of a personal one (dates kept, trees identical); their
+hashes changed and are updated in this file and docs/fix-requests.md (the filmed e159151 is now
+`2b9a2bf`). The old chain is on the local branch `backup/pre-reauthor-2026-12-09`.
+
+**2026-12-08/09: launch hardening (local, not pushed).** `ab0657b`: no build-machine path in
 the binaries (TD-098: the source-tree fallbacks for assets and docs removed, xatlas's assert
 without `__FILE__`; the release `cumadh.exe` searched clean), export's Copy textures copies image
 files only (new test), FBX import with a ufbx memory limit, images larger than the free memory
 refused before allocating (TD-096 in part). Then `.github/workflows/ci.yml` with a read-only token
 and the Qt action pinned by commit, and this repo's git email set to the GitHub no-reply address
-(owner decisions 2026-12-09). Gate: `ctest --preset windows-msvc-debug` 806 of 806 on `e1fb5ee`.
+(owner decisions 2026-12-09). Gate: `ctest --preset windows-msvc-debug` 806 of 806 on `ab0657b`.
 Open for after launch: cancel on close for export and subdivision, the viewport after a lost GPU.
 
 **2026-12-08: release gate (`/release`; local, not pushed).** Security, slop, humanize and
 production-readiness scans over the change since `origin/main` (pattern searches over the whole
-tree), one fresh-context review. Fixed in `6f00da9`: the render thread's last-line catch (an
+tree), one fresh-context review. Fixed in `555f00b`: the render thread's last-line catch (an
 exception from a frame or from start-up stopped the process; now the viewport stops with a
 message), dead accessors, one paint `lerp`, autosave and alpha logging, the work desktop's host
 name. Deferred: TD-095 to TD-098. The guides goldens were rebuilt from the 2026-12-04 remesh
 rework with the owner's sign-off. Gate: `ctest --preset windows-msvc-debug` 804 of 805 on
-`62040b6` plus the fixes (the one failure the stale guides golden), GPU label 35 of 36 after the
+`0ab6773` plus the fixes (the one failure the stale guides golden), GPU label 35 of 36 after the
 last render-thread edit, then `cumadh_smoke_guides` 1 of 1 on the new goldens. Owner decisions
 open: git author email, crafted-file limits (image, FBX, manifest JSON, export texture copy),
 cancel and close behaviour, `.github` permissions.
@@ -105,26 +110,26 @@ third of the time: 19 s against about 60); the Skull's nasal cavity and thin wal
 is within target everywhere. Guide row (10 degrees, 1.10 times the singularities): Head 10.56,
 1.00 (angle just missed; 8.87 without the seed retries); Skull 11.21, 1.03 (angle missed; R5's
 9.53 came from a cranium at 1.8 times its share). 2 M bench (no seed retry on it), idle, release:
-at `73a9bcc` 30.0 s quad remesh (of which the cage fit 5.2 s), 3.35 s reprojection, 33.3 s in all;
+at `f728564` 30.0 s quad remesh (of which the cage fit 5.2 s), 3.35 s reprojection, 33.3 s in all;
 with the region search walked nearest first (same results, `cage_fit_s` now in the bench's JSON)
 26.5 s quad remesh (cage fit 0.62 s), 2.6 s reprojection, **29.1 s** in all, so §2's 3 s for
 reprojection and cage fit together is 3.2 s, within the 10 % tolerance; peak 1 310 MiB, estimate
 1 670 (28 % above). `tests/golden/guides_on.png` no longer matches (R5): a candidate waits for the owner's
-sign-off. The fresh-context review of R2 and R3 ran; its fixes are `6988739`, `00baec4`,
-`8d729fb`. Open: the owner's look at the pictures and hand test (MSI built at `73a9bcc`), the new
+sign-off. The fresh-context review of R2 and R3 ran; its fixes are `e7d2032`, `40070d8`,
+`f780cf8`. Open: the owner's look at the pictures and hand test (MSI built at `f728564`), the new
 golden. **Gate records** (region search nearest first): `cumadh_headless "[remesh]~[.]"`
-(release) | `f568f48` | 50 test cases, 15 601 assertions, all pass; `ctest -R
-"cumadh_remesh_quality_small|^cumadh_smoke_remesh$"` (release) | `f568f48` | 2 of 2;
-`cumadh_remesh_bench` 2 M | `f568f48` | 29.1 s, all four passes. (Seed retries restored):
-`cumadh_headless "[remesh]~[.]"` (Debug) | `7a0d3aa` | 49 test cases, 13 818 assertions, all
-pass; `ctest -R "cumadh_remesh_quality_small|^cumadh_smoke_remesh$"` | `7a0d3aa` | 2 of 2;
-`cumadh_remesh_quality --all` (release) | `498b79d` (`7a0d3aa` changes only when the BVH is built)
+(release) | `0da23e4` | 50 test cases, 15 601 assertions, all pass; `ctest -R
+"cumadh_remesh_quality_small|^cumadh_smoke_remesh$"` (release) | `0da23e4` | 2 of 2;
+`cumadh_remesh_bench` 2 M | `0da23e4` | 29.1 s, all four passes. (Seed retries restored):
+`cumadh_headless "[remesh]~[.]"` (Debug) | `546e3ea` | 49 test cases, 13 818 assertions, all
+pass; `ctest -R "cumadh_remesh_quality_small|^cumadh_smoke_remesh$"` | `546e3ea` | 2 of 2;
+`cumadh_remesh_quality --all` (release) | `5fc33d8` (`546e3ea` changes only when the BVH is built)
 | 18 cases run. (R6): `cumadh_headless "[remesh]~[.]"` (Debug)
-| `dea1ac7` | 46 test cases, 13 756 assertions, all pass; `ctest -R` remesh degenerate input,
-bench small, quality small, `cumadh_smoke_remesh` | `dea1ac7` | 4 of 4; `cumadh_smoke_guides` |
-`dea1ac7` | fails on `guides_on.png` only (mean 8.19, limit 2), as since R5. Full suite not run.
+| `d7da1d3` | 46 test cases, 13 756 assertions, all pass; `ctest -R` remesh degenerate input,
+bench small, quality small, `cumadh_smoke_remesh` | `d7da1d3` | 4 of 4; `cumadh_smoke_guides` |
+`d7da1d3` | fails on `guides_on.png` only (mean 8.19, limit 2), as since R5. Full suite not run.
 
-**2026-12-03: UI overhaul, option A (docs/design/ui-overhaul.md; local, not pushed).** Owner's hand-test request: tools, stamps, stencils and presets hard to find. Six slices: S1 shell (tabs on top, bottom tool tray, Properties top right, Layers and Objects bottom right, Windows menu, layouts Sculpting / Painting / Custom saved and restored), S2 one Properties panel in collapsible sections (the Falloff dock gone), S3 library grids with search, Favourites (Ctrl+D) and Recent, S4 brush tiles with rendered thumbnails (`tools/brush_thumbnails`, `--check` ctest) and calmer selection colours, S5 quick brush popup (Shift+Space) and Find Command (F3), S6 tool status line, tutorial, guide and translations. A LibraryView crash while a popup was destroyed with focus in its grid is fixed (`178a6b2`, regression step in the stamps smoke). Open: the Painting layout fix, one fresh-context review, the MSI for the owner's hand test.
+**2026-12-03: UI overhaul, option A (docs/design/ui-overhaul.md; local, not pushed).** Owner's hand-test request: tools, stamps, stencils and presets hard to find. Six slices: S1 shell (tabs on top, bottom tool tray, Properties top right, Layers and Objects bottom right, Windows menu, layouts Sculpting / Painting / Custom saved and restored), S2 one Properties panel in collapsible sections (the Falloff dock gone), S3 library grids with search, Favourites (Ctrl+D) and Recent, S4 brush tiles with rendered thumbnails (`tools/brush_thumbnails`, `--check` ctest) and calmer selection colours, S5 quick brush popup (Shift+Space) and Find Command (F3), S6 tool status line, tutorial, guide and translations. A LibraryView crash while a popup was destroyed with focus in its grid is fixed (`fd9cd3e`, regression step in the stamps smoke). Open: the Painting layout fix, one fresh-context review, the MSI for the owner's hand test.
 
 **2026-12-03: owner hand test, "mirroring and its shortcut doesn't work".** Cause: the 13 human
 starters (C-003 part 2) kept Blender Studio's side-by-side layout (the Head at x = 1.65 to 1.92),
@@ -157,15 +162,15 @@ testing the Charts method, "Keep seams off the front" on by default, density pai
   bump); dialog: Method, Keep seams off the front, Density strength (1-4, default 2).
 - **Packer fix:** a packing in which xatlas silently shrank a chart larger than the tile no
   longer counts as a fit (changes large charts' layout; the reported density is now true).
-- **Formatting:** `d466198` (remesh) was not clang-formatted, so CI would fail again; fixed in
+- **Formatting:** `d373db0` (remesh) was not clang-formatted, so CI would fail again; fixed in
   its own commit.
 - **Review:** one fresh-context pass; its two bugs (few seams could not be cancelled until it
   finished, Male Body 11 s in debug; a one-edge painted seam made a closed piece fall back)
-  are fixed in `5a4d4ac` with regression tests.
-- **Gate record:** `cumadh_headless "[uv],[io],[remesh]"` | `5a4d4ac` | 161 test cases, 493 391
-  assertions, all pass; `ctest -R` hotkeys doc, tutorial, uv and remesh smokes | `5a4d4ac` | 4
+  are fixed in `13b4d9f` with regression tests.
+- **Gate record:** `cumadh_headless "[uv],[io],[remesh]"` | `13b4d9f` | 161 test cases, 493 391
+  assertions, all pass; `ctest -R` hotkeys doc, tutorial, uv and remesh smokes | `13b4d9f` | 4
   of 4. Format check clean. Full suite not run (user rule).
-- **Commits:** `5c620de` (remesh formatting), `5a4d4ac` (C-004). Local `main` is now seven
+- **Commits:** `845ad43` (remesh formatting), `13b4d9f` (C-004). Local `main` is now seven
   commits ahead of `origin/main`.
 
 **2026-12-02, night: animal starters, more human starters, CI repair (local, not pushed).**
@@ -173,13 +178,13 @@ testing the Charts method, "Keep seams off the front" on by default, density pai
 commits. **Their push was refused by this session's permission check: the user pushes them.**
 
 - **CI on `71ae998` (run 46930539516) is red:** clang-format (the C-003 files were not
-  formatted; fixed in `f9b1113`) and two macOS tests. `The tutorial head's eye sockets remesh
+  formatted; fixed in `42148d4`) and two macOS tests. `The tutorial head's eye sockets remesh
   alike and without a crease` left 12 folded edges on macOS: on Windows, targets 19 000 and
-  30 000 left 20 and 4 the same way. `d466198`: without preserveSharpEdges a fold is any edge
+  30 000 left 20 and 4 the same way. `d373db0`: without preserveSharpEdges a fold is any edge
   past 90 degrees (150 with it), relaxed 32 passes a round for up to 20 rounds; new regression
   test for both targets. The other macOS failure is a stroke-timing test 0.06 ms over
   (TD-092, not touched by that push). Linux and Windows passed.
-- **C-003, part 3, `df0ac93`:** File > New From Starter has submenus Primitives, Humans,
+- **C-003, part 3, `36a3959`:** File > New From Starter has submenus Primitives, Humans,
   Animals (index kinds `primitive`, `human`, `animal`; `model` is gone). **Animals** (Dog, Cat,
   Horse, Cow, Pig, Bear, Rabbit, Bird, Fish) are Cumadh's own, from skeletons in
   `tools/build_animal_starters.py`: one closed, all-quad, mirrored piece each, 2 958 to 7 867
@@ -187,8 +192,8 @@ commits. **Their push was refused by this session's permission check: the user p
   meshes from the same Blender bundle (stylised head, bodies, hand and foot; realistic foot and
   skull; planar head and skull). 27 starters, about 13 MB of OBJ in `assets/starters`.
 - **Not started:** C-004 (density-aware Auto UV): it needs an ADR and the user's review first.
-- **Gate record:** `cumadh_headless "[io],[remesh]"` | `df0ac93` | 136 test cases, 408 618
-  assertions, all pass; `ctest -R` hotkeys doc, tutorial, remesh and guides smokes | `df0ac93` |
+- **Gate record:** `cumadh_headless "[io],[remesh]"` | `36a3959` | 136 test cases, 408 618
+  assertions, all pass; `ctest -R` hotkeys doc, tutorial, remesh and guides smokes | `36a3959` |
   4 of 4. Format check clean. Full suite not run (user rule: only when asked).
 
 **2026-12-02: work desktop, fix requests from FiavaionTuts (`docs/fix-requests.md`).** The user
