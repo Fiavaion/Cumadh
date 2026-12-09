@@ -2,6 +2,7 @@
 
 #include <QVulkanInstance>
 #include <QWindow>
+#include <qpa/qplatformwindow.h>
 
 #import <AppKit/AppKit.h>
 #import <QuartzCore/QuartzCore.h>
@@ -21,14 +22,21 @@ struct ViewportSurface::Impl {
     PFN_vkDestroySurfaceKHR destroySurface = nullptr;
     VkSurfaceKHR surface = VK_NULL_HANDLE;
 
-    // The layer covers the whole view, at the window's pixel ratio. Set explicitly on every
+    // The layer covers the whole view, at the screen's own pixel ratio. Set explicitly on every
     // change, not by autoresizing, which Qt's own container layer has seen drift out of step
-    // (qnsview_drawing.mm), and without CALayer's implicit animations.
+    // (qnsview_drawing.mm), and without CALayer's implicit animations. In native units, from
+    // the platform window: QWindow's size and devicePixelRatio() include QT_SCALE_FACTOR (some
+    // smokes set it), and with them the layer covered only part of the view.
     void fitToWindow() const {
+        const QPlatformWindow* native = window->handle();
+        if (native == nullptr) {
+            return;
+        }
+        const QSize points = native->geometry().size(); // Cocoa geometry is in points
         [CATransaction begin];
         [CATransaction setDisableActions:YES];
-        layer.frame = CGRectMake(0, 0, window->width(), window->height());
-        layer.contentsScale = window->devicePixelRatio();
+        layer.frame = CGRectMake(0, 0, points.width(), points.height());
+        layer.contentsScale = native->devicePixelRatio();
         [CATransaction commit];
     }
 };
