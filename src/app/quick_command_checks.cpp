@@ -514,7 +514,10 @@ void checkKeysAndLeftovers(MainWindow* window, QStringList& notes, QStringList& 
             letter = QKeySequence::mnemonic(label->text());
         }
     }
-    if (target == nullptr) {
+    if (QKeySequence::mnemonic(QStringLiteral("&x")).isEmpty()) {
+        // Qt gives no mnemonics where the platform has none (macOS): nothing to press.
+        notes << QStringLiteral("collapsed mnemonics: none on this platform");
+    } else if (target == nullptr) {
         failures << QStringLiteral(
             "collapsed mnemonics: the Stroke section has no control with an Alt letter");
     } else {
