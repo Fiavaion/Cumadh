@@ -4,7 +4,7 @@ Short and current. Updated 2026-12-04 (remesh hand-test fixes: face count, crevi
 
 **2026-12-09: 0.1.0 beta released (owner decision).** Version 0.1.0 (`50bc232`); `origin/main`'s
 `.gitignore` sweep (`c87c302`) merged, not rebased, so the hashes above stay valid; `main` pushed;
-GitHub pre-release `v0.1.0` on `50bc232` with `Cumadh-0.1.0-x64.msi` (SHA-256 `2563441E...EFB93`,
+GitHub release `v0.1.0` (a full release, the beta; owner decision) on `50bc232` with `Cumadh-0.1.0-x64.msi` (SHA-256 `2563441E...EFB93`,
 built from that tree; six installed-layout smokes pass on an administrative extract). README and
 docs/user/install-windows.md point at Releases.
 
